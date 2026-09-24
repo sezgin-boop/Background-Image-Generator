@@ -1,0 +1,10 @@
+# Cloudflare Pages: always check for a newer version of the app's code and styles, so an
+# update shows up on the next page load instead of hours later.
+/js/*
+  Cache-Control: public, max-age=0, must-revalidate
+/css/*
+  Cache-Control: public, max-age=0, must-revalidate
+/
+  Cache-Control: public, max-age=0, must-revalidate
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
