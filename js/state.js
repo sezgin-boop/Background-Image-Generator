@@ -1,11 +1,40 @@
 // Document state: defaults, merging, a small store with undo/redo, and share-link encoding.
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
+export const MAX_PATTERN_LAYERS = 4;
+
+export function defaultPatternLayer(type = 'grid') {
+  return {
+    type,
+    on: true,
+    color: '#ffffff',
+    blend: 'overlay',
+    opacity: 0.3,
+    scale: 32,
+    aspect: 1,
+    weight: 0.15,
+    rotation: 0,
+    offsetX: 0,
+    offsetY: 0,
+    subdiv: 0,
+    minor: 0.35,
+    dash: 0,
+    glow: 0,
+    fade: 0,
+    horizon: 0.55,
+    scrollX: 0,
+    scrollY: 0,
+    spin: 0,
+    pulse: 0,
+    pulseSpeed: 1,
+  };
+}
 
 export function defaultState() {
   return {
     version: STATE_VERSION,
     name: 'Untitled',
+    output: 'motion',
     canvas: { preset: 'fhd', width: 1920, height: 1080 },
     gradient: {
       space: 'oklab',
@@ -51,14 +80,24 @@ export function defaultState() {
       wavesAngle: 0,
       ripple: 0,
       rippleFreq: 6,
-      glass: 0,
-      glassCount: 24,
-      glassAngle: 0,
-      glassLight: 0.25,
       kaleido: 0,
       kaleidoAngle: 0,
       pixelate: 0,
       seed: 7,
+    },
+    glass: {
+      style: 'none',
+      strength: 0.6,
+      count: 24,
+      angle: 0,
+      curve: 0.5,
+      light: 0.3,
+      shadow: 0.15,
+      frost: 0,
+      dispersion: 0,
+      irregular: 0,
+      wave: 0.4,
+      drift: 0,
     },
     effects: {
       grain: 0.14,
@@ -66,12 +105,6 @@ export function defaultState() {
       grainMono: true,
       grainBlend: 'overlay',
       grainAnimated: true,
-      glitter: 0,
-      glitterScale: 36,
-      glitterSize: 1.4,
-      glitterRays: 0.6,
-      glitterTint: 0.35,
-      glitterBrightness: 1,
       soft: 0,
       glow: 0.15,
       glowThreshold: 0.55,
@@ -82,14 +115,50 @@ export function defaultState() {
       dither: 0,
       ditherScale: 2,
     },
-    pattern: {
-      type: 'none',
-      scale: 24,
-      width: 0.3,
-      opacity: 0.25,
-      rotation: 0,
-      blend: 'overlay',
+    glitter: {
+      amount: 0,
+      shape: 'star',
       color: '#ffffff',
+      tint: 0.35,
+      spacing: 36,
+      size: 1.4,
+      variation: 0.6,
+      rays: 0.6,
+      angle: 0,
+      brightness: 1,
+      twinkle: 2,
+      flicker: 1,
+    },
+    patterns: [],
+    dots: {
+      on: false,
+      layout: 'grid',
+      shape: 'circle',
+      colorMode: 'solid',
+      color: '#ffffff',
+      blend: 'screen',
+      opacity: 0.8,
+      spacing: 26,
+      aspect: 1,
+      size: 0.32,
+      sizeVar: 0,
+      jitter: 0,
+      density: 1,
+      rotation: 0,
+      offsetX: 0,
+      offsetY: 0,
+      softness: 0.1,
+      halftone: 0,
+      invert: false,
+      matte: 0,
+      fade: 0,
+      flicker: 0,
+      flickerSpeed: 2,
+      wave: 0,
+      waveFreq: 3,
+      waveSpeed: 1,
+      scrollX: 0,
+      scrollY: 0,
     },
     adjust: {
       exposure: 0,
@@ -108,7 +177,6 @@ export function defaultState() {
       meshMotion: 0.2,
       wavesSpeed: 1,
       rippleSpeed: 1,
-      twinkle: 2,
       hueCycle: 0,
     },
   };
@@ -131,9 +199,50 @@ export function mergeInto(base, patch) {
   return base;
 }
 
+/** Move version-1 fields (single pattern, glass/glitter inside distort/effects) to their v2 homes. */
+function migrate(partial) {
+  const p = clone(partial || {});
+  if (isObj(p.pattern) && !Array.isArray(p.patterns)) {
+    const old = p.pattern;
+    p.patterns = old.type && old.type !== 'none'
+      ? [{ type: old.type, color: old.color, blend: old.blend, opacity: old.opacity, scale: old.scale, weight: old.width, rotation: old.rotation }]
+      : [];
+  }
+  const d = p.distort || {};
+  if ('glass' in d && typeof d.glass === 'number') {
+    p.glass = {
+      style: d.glass > 0 ? 'ribs' : 'none',
+      strength: d.glass > 0 ? d.glass : 0.6,
+      count: d.glassCount,
+      angle: d.glassAngle,
+      light: d.glassLight,
+      ...(isObj(p.glass) ? p.glass : {}),
+    };
+  }
+  const e = p.effects || {};
+  if ('glitter' in e && typeof e.glitter === 'number') {
+    p.glitter = {
+      amount: e.glitter,
+      spacing: e.glitterScale,
+      size: e.glitterSize,
+      rays: e.glitterRays,
+      tint: e.glitterTint,
+      brightness: e.glitterBrightness,
+      twinkle: p.anim?.twinkle,
+      ...(isObj(p.glitter) ? p.glitter : {}),
+    };
+  }
+  for (const obj of [p.glass, p.glitter]) {
+    if (!isObj(obj)) continue;
+    for (const k of Object.keys(obj)) if (obj[k] === undefined) delete obj[k];
+  }
+  return p;
+}
+
 /** Build a complete, valid state from any partial object (presets, imports, share links). */
 export function hydrate(partial) {
-  const s = mergeInto(defaultState(), partial || {});
+  const src = migrate(partial);
+  const s = mergeInto(defaultState(), src);
   const stops = (s.gradient.stops || []).filter((st) => st && typeof st.color === 'string').slice(0, 16);
   s.gradient.stops = stops.length >= 2 ? stops : defaultState().gradient.stops;
   s.gradient.stops.forEach((st, i, arr) => {
@@ -141,8 +250,14 @@ export function hydrate(partial) {
     st.x = Number.isFinite(st.x) ? st.x : 0.2 + 0.6 * ((i * 0.618) % 1);
     st.y = Number.isFinite(st.y) ? st.y : 0.2 + 0.6 * ((i * 0.382 + 0.3) % 1);
   });
+  s.patterns = (Array.isArray(s.patterns) ? s.patterns : [])
+    .filter(isObj)
+    .slice(0, MAX_PATTERN_LAYERS)
+    .map((l) => mergeInto(defaultPatternLayer(l.type || 'grid'), l));
+  if (s.output !== 'still') s.output = 'motion';
   s.canvas.width = Math.max(16, Math.min(8192, Math.round(s.canvas.width)));
   s.canvas.height = Math.max(16, Math.min(8192, Math.round(s.canvas.height)));
+  s.version = STATE_VERSION;
   return s;
 }
 

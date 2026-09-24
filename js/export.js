@@ -3,6 +3,8 @@
 
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
+import { GifWriter, buildPalette } from './gif.js';
+import { zipStore } from './zip.js';
 
 let shared = null;
 
@@ -38,6 +40,25 @@ export function outputSize(state, scale, { even = false, max } = {}) {
     h -= h % 2;
   }
   return { width: w, height: h, clamped };
+}
+
+/** Output size whose shorter side is `short` px, keeping the canvas aspect ratio. */
+export function sizeForShortSide(state, short, { even = true, max = 4096 } = {}) {
+  const { width: w, height: h } = state.canvas;
+  const k = short / Math.min(w, h);
+  let ow = Math.round(w * k);
+  let oh = Math.round(h * k);
+  const limit = Math.min(max, exportRenderer().maxSize);
+  if (ow > limit || oh > limit) {
+    const f = limit / Math.max(ow, oh);
+    ow = Math.floor(ow * f);
+    oh = Math.floor(oh * f);
+  }
+  if (even) {
+    ow -= ow % 2;
+    oh -= oh % 2;
+  }
+  return { width: ow, height: oh };
 }
 
 /** Small preview image for preset cards. */
@@ -95,8 +116,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  * Render the loop frame by frame and encode it. Always frame-exact and seamless.
  * Returns { blob, ext, width, height, codec, frames }.
  */
-export async function exportVideo(state, { container = 'mp4', scale = 1, fps = 30, loops = 1, quality = 'high', onProgress, signal } = {}) {
-  const size = outputSize(state, scale, { even: true, max: 4096 });
+export async function exportVideo(state, { container = 'mp4', short = 1080, fps = 30, loops = 1, quality = 'high', onProgress, signal } = {}) {
+  const size = sizeForShortSide(state, short);
   const bitrate = Math.min(150e6, Math.round(size.width * size.height * fps * (QUALITY_BPP[quality] || 0.12)));
   const duration = state.anim.duration;
   const total = Math.max(1, Math.round(duration * loops * fps));
@@ -197,6 +218,74 @@ async function recordRealtime(state, size, { fps, total, bitrate, onProgress, si
   return { blob: new Blob(chunks, { type }), ext: type.split('/')[1], codec: mimeType, frames: total, realtime: true, ...size };
 }
 
+// ---------------------------------------------------------------------------- GIF
+
+function readPixels(canvas, w, h) {
+  const c = readPixels.c || (readPixels.c = document.createElement('canvas'));
+  if (c.width !== w) c.width = w;
+  if (c.height !== h) c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0, w, h);
+  return ctx.getImageData(0, 0, w, h).data;
+}
+
+/** Animated GIF of the loop. `width` is the output width; height follows the canvas aspect. */
+export async function exportGif(state, { width = 640, fps = 20, loops = 1, onProgress, signal } = {}) {
+  const w = Math.max(16, Math.round(width));
+  const h = Math.max(16, Math.round((w * state.canvas.height) / state.canvas.width));
+  const size = { width: w, height: h };
+  const duration = state.anim.duration;
+  const total = Math.max(1, Math.round(duration * loops * fps));
+  const delayCs = Math.max(2, Math.round(100 / fps));
+  const r = prepare(state);
+
+  // Palette from a handful of frames spread over the loop.
+  const samples = [];
+  for (let i = 0; i < 8; i++) {
+    r.render(state, i / 8, size);
+    samples.push(readPixels(r.canvas, w, h).slice());
+  }
+  const writer = new GifWriter(w, h, buildPalette(samples), { delayCs });
+  for (let i = 0; i < total; i++) {
+    if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+    r.render(state, ((i / fps) / duration) % 1, size);
+    writer.addFrame(readPixels(r.canvas, w, h));
+    onProgress?.((i + 1) / total);
+    await wait(0);
+  }
+  return { blob: writer.finish(), ext: 'gif', frames: total, codec: 'gif', ...size };
+}
+
+// ---------------------------------------------------------------------------- wallpaper pack
+
+export const PACK_SIZES = [
+  { id: 'desktop4k', label: 'Desktop 4K', w: 3840, h: 2160 },
+  { id: 'desktop', label: 'Desktop Full HD', w: 1920, h: 1080 },
+  { id: 'ultrawide', label: 'Ultrawide', w: 3440, h: 1440 },
+  { id: 'laptop', label: 'MacBook', w: 3024, h: 1964 },
+  { id: 'phone', label: 'Phone', w: 1179, h: 2556 },
+  { id: 'tablet', label: 'Tablet', w: 2048, h: 2732 },
+  { id: 'square', label: 'Square', w: 2048, h: 2048 },
+  { id: 'call', label: 'Video call', w: 1920, h: 1080 },
+];
+
+/** Render the same design at several device sizes and zip the images. */
+export async function exportPack(state, loopT, { ids, format = 'png', quality = 0.92, onProgress, signal } = {}) {
+  const chosen = PACK_SIZES.filter((p) => ids.includes(p.id));
+  const files = [];
+  const base = String(state.name || 'backdrop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'backdrop';
+  for (let i = 0; i < chosen.length; i++) {
+    if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+    const p = chosen[i];
+    const s = { ...state, canvas: { preset: 'custom', width: p.w, height: p.h } };
+    const res = await exportImage(s, loopT, { format, scale: 1, quality });
+    files.push({ name: `${base}-${p.id}-${res.width}x${res.height}.${res.ext}`, data: new Uint8Array(await res.blob.arrayBuffer()) });
+    onProgress?.((i + 1) / chosen.length);
+    await wait(0);
+  }
+  return { blob: zipStore(files), ext: 'zip', count: files.length };
+}
+
 // ---------------------------------------------------------------------------- live wallpaper
 
 function f32ToBase64(f32) {
@@ -207,7 +296,7 @@ function f32ToBase64(f32) {
 }
 
 /** A single self-contained HTML file that plays the animated background full screen. */
-export function exportHTML(state, { maxSide = 2560, fps = 60 } = {}) {
+export function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0 } = {}) {
   const { grad, curves } = bakeLuts(state);
   const json = JSON.stringify(state).replace(/</g, '\\u003c');
   const title = String(state.name || 'Backdrop').replace(/[<>&"]/g, '');
@@ -237,7 +326,7 @@ const CURVES = "${f32ToBase64(curves)}";
   const q = new URLSearchParams(location.search);
   const FPS = Math.max(1, +(q.get('fps') || ${fps}));
   const MAX = Math.max(256, +(q.get('max') || ${maxSide}));
-  const paused = q.has('paused');
+  const paused = q.has('paused') || STATE.output === 'still';
   const canvas = document.getElementById('c');
   let r;
   try { r = new Renderer(canvas); } catch (e) { document.body.innerHTML = '<p class="err">' + e.message + '</p>'; return; }
@@ -252,8 +341,8 @@ const CURVES = "${f32ToBase64(curves)}";
     return { width: Math.max(2, Math.round(w * k)), height: Math.max(2, Math.round(h * k)) };
   };
   let size = measure();
-  addEventListener('resize', () => { size = measure(); if (paused) r.render(STATE, 0, size); });
-  if (paused) { r.render(STATE, 0, size); return; }
+  addEventListener('resize', () => { size = measure(); if (paused) r.render(STATE, ${loopT}, size); });
+  if (paused) { r.render(STATE, ${loopT}, size); return; }
   const t0 = performance.now();
   let last = -1e9;
   const tick = (now) => {

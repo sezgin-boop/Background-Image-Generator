@@ -30,7 +30,9 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
   const needsCenter = (s) =>
     CENTER_MODES.has(s.shape.mode) ||
     s.distort.swirl !== 0 || s.distort.ripple !== 0 || s.distort.kaleido >= 2 ||
-    s.pattern.type === 'rings';
+    s.patterns.some((l) => l.on && l.type === 'rings') ||
+    (s.dots.on && (s.dots.layout === 'radial' || s.dots.wave > 0)) ||
+    (s.glass.style === 'rings' && s.glass.strength > 0);
 
   function dragHandle(el, onMove) {
     el.addEventListener('pointerdown', (e) => {

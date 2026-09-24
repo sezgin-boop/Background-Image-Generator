@@ -33,15 +33,107 @@ export const ALL_SIZES = SIZE_PRESETS.flatMap((g) => g.items);
 const stops = (list) =>
   list.map(([pos, color, x = 0.5, y = 0.5]) => ({ pos, color, x, y }));
 
+/** Pattern layer shorthand: only the fields that differ from the layer defaults. */
+const layer = (type, o = {}) => ({ type, ...o });
+
+export const PRESET_CATEGORIES = [
+  { id: 'all', label: 'All' },
+  { id: 'signature', label: 'Signature' },
+  { id: 'gradient', label: 'Gradients' },
+  { id: 'glass', label: 'Glass' },
+  { id: 'grid', label: 'Grids & lines' },
+  { id: 'dots', label: 'Dots' },
+  { id: 'sparkle', label: 'Sparkle' },
+];
+
 export const SCENE_PRESETS = [
+  // ---- Signature set
   {
-    id: 'velvet-dusk',
-    name: 'Velvet Dusk',
-    state: {},
+    id: 'friday',
+    name: 'Friday',
+    tags: ['signature', 'gradient', 'sparkle'],
+    state: {
+      gradient: { space: 'oklch', stops: stops([[0, '#3a0ca3', 0.1, 0.12], [0.3, '#ff3d7f', 0.78, 0.18], [0.55, '#ff7a18', 0.3, 0.72], [0.8, '#ffe29a', 0.88, 0.8], [1, '#b388ff', 0.55, 0.45]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.5 },
+      distort: { warp: 0.28, warpScale: 1.1, warpDetail: 3, liquid: 0.12, flow: 0.2, seed: 520 },
+      effects: { grain: 0.2, grainBlend: 'softLight', glow: 0.25, glowThreshold: 0.6, vignette: 0.15 },
+      glitter: { amount: 0.1, shape: 'bokeh', spacing: 90, size: 6, variation: 0.8, brightness: 0.55, tint: 0.85, twinkle: 1, flicker: 0.8 },
+      anim: { meshMotion: 0.35, evolve: 1, drift: 0.2 },
+    },
+  },
+  {
+    id: 'lau',
+    name: 'Lau',
+    tags: ['signature', 'glass'],
+    state: {
+      gradient: { space: 'oklab', easing: 'smooth', stops: stops([[0, '#06281d'], [0.3, '#1f7a4d'], [0.55, '#7bc47f'], [0.78, '#d9f99d'], [1, '#f7fee7']]) },
+      shape: { mode: 'curves', curveX: [[0, 0.1], [0.3, 0.8], [0.62, 0.35], [1, 0.95]], curveY: [[0, 0.9], [0.5, 0.35], [1, 0.05]], balance: 0.55 },
+      distort: { warp: 0.35, warpScale: 0.9, warpDetail: 3, liquid: 0.3, flow: 0.15, seed: 88 },
+      glass: { style: 'waves', strength: 0.45, count: 16, angle: 0, curve: 0.6, wave: 0.55, light: 0.35, shadow: 0.2 },
+      effects: { grain: 0.12, glow: 0.2, glowThreshold: 0.65, vignette: 0.25 },
+      anim: { evolve: 1, drift: 0.2 },
+    },
+  },
+  {
+    id: 'promin',
+    name: 'Promin',
+    tags: ['signature', 'gradient'],
+    state: {
+      gradient: { stops: stops([[0, '#000000'], [0.5, '#1a0500'], [0.72, '#8a1c00'], [0.88, '#ff5a00'], [1, '#ffe0a8']]) },
+      shape: { mode: 'noise', noiseScale: 1.2, noiseDetail: 3, zoom: 1, wrap: 'mirror', repeat: 1.4, tone: [[0, 0], [0.55, 0.3], [0.8, 0.8], [1, 1]] },
+      distort: { warp: 0.55, warpScale: 1.0, warpDetail: 4, liquid: 0.5, flow: 0.4, swirl: 0.12, swirlRadius: 0.7, seed: 311 },
+      effects: { grain: 0.12, glow: 0.9, glowThreshold: 0.35, glowRadius: 0.6, vignette: 0.5 },
+      anim: { evolve: 1, drift: 0.3 },
+    },
+  },
+  {
+    id: 'vertex',
+    name: 'Vertex',
+    tags: ['signature', 'glass', 'grid'],
+    state: {
+      gradient: { space: 'oklch', stops: stops([[0, '#050818'], [0.3, '#1b3bff'], [0.55, '#7a5cff'], [0.8, '#00e5ff'], [1, '#e0fbff']]) },
+      shape: { mode: 'diamond', angle: 12, zoom: 1.15, wrap: 'mirror', bands: 9, feather: 0.12 },
+      distort: { warp: 0.08, warpDetail: 2, liquid: 0, seed: 4 },
+      glass: { style: 'diamonds', strength: 0.45, count: 7, curve: 0.3, light: 0.5, shadow: 0.35, dispersion: 0.35 },
+      patterns: [layer('triangles', { scale: 60, weight: 0.03, opacity: 0.18, blend: 'screen', color: '#9fe8ff', fade: 0.6 })],
+      effects: { grain: 0.1, glow: 0.45, glowThreshold: 0.55, vignette: 0.35 },
+      anim: { cycle: 1, evolve: 0, drift: 0 },
+    },
+  },
+  {
+    id: 'giger',
+    name: 'Giger',
+    tags: ['signature', 'glass'],
+    state: {
+      gradient: { stops: stops([[0, '#030404'], [0.2, '#161b19'], [0.42, '#56625b'], [0.58, '#c9d1c4'], [0.75, '#2a302c'], [1, '#0a0c0b']]) },
+      shape: { mode: 'noise', noiseScale: 0.65, noiseDetail: 2, wrap: 'mirror', repeat: 1.7 },
+      distort: { warp: 0.35, warpScale: 0.8, warpDetail: 2, liquid: 0.45, flow: 0.1, seed: 666 },
+      glass: { style: 'ribs', strength: 0.55, count: 22, angle: 90, curve: 1.0, light: 0.75, shadow: 0.6, irregular: 0.6 },
+      patterns: [layer('contours', { scale: 26, weight: 0.04, opacity: 0.16, blend: 'overlay', color: '#dfe7da' })],
+      effects: { grain: 0.1, glow: 0.3, glowThreshold: 0.6, vignette: 0.55 },
+      adjust: { contrast: 1.12, saturation: 0.8 },
+      anim: { evolve: 1, drift: 0.15 },
+    },
+  },
+
+  // ---- Gradients
+  { id: 'velvet-dusk', name: 'Velvet Dusk', tags: ['gradient'], state: {} },
+  {
+    id: 'grain-orb',
+    name: 'Grain Orb',
+    tags: ['gradient'],
+    state: {
+      gradient: { stops: stops([[0, '#ffd3a1'], [0.18, '#ff4f1f'], [0.45, '#3b0f5c'], [0.75, '#0a0612'], [1, '#000000']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.62, zoom: 0.9, wrap: 'clamp' },
+      distort: { warp: 0.12, warpScale: 1.4, warpDetail: 2, liquid: 0, seed: 17 },
+      effects: { grain: 0.38, grainSize: 1.2, grainBlend: 'overlay', glow: 0.35, glowThreshold: 0.5, vignette: 0.2 },
+      anim: { evolve: 1, drift: 0.15 },
+    },
   },
   {
     id: 'aurora',
     name: 'Aurora',
+    tags: ['gradient'],
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#030a1a'], [0.35, '#0b3b5c'], [0.6, '#19c8a3'], [0.8, '#8cf2a8'], [1, '#b89cff']]) },
       shape: { mode: 'linear', angle: 100, zoom: 1.1, wrap: 'mirror', repeat: 1.3, tone: [[0, 0], [0.5, 0.35], [1, 1]] },
@@ -53,6 +145,7 @@ export const SCENE_PRESETS = [
   {
     id: 'liquid-chrome',
     name: 'Liquid Chrome',
+    tags: ['gradient'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#0c0d10'], [0.25, '#5a5f6b'], [0.45, '#f4f6fb'], [0.62, '#8f96a6'], [0.8, '#1d2027'], [1, '#d7dbe4']]) },
       shape: { mode: 'noise', zoom: 1, noiseScale: 0.75, noiseDetail: 2, wrap: 'mirror', repeat: 1.8 },
@@ -65,6 +158,7 @@ export const SCENE_PRESETS = [
   {
     id: 'peach-mesh',
     name: 'Peach Mesh',
+    tags: ['gradient'],
     state: {
       gradient: { stops: stops([[0, '#ffcfb3', 0.1, 0.15], [0.3, '#ff9eaa', 0.85, 0.2], [0.55, '#c9b6ff', 0.6, 0.55], [0.8, '#ffe8c2', 0.15, 0.85], [1, '#ff8f7a', 0.9, 0.9]]) },
       shape: { mode: 'mesh', meshSoftness: 1.4 },
@@ -76,6 +170,7 @@ export const SCENE_PRESETS = [
   {
     id: 'midnight-mesh',
     name: 'Midnight Mesh',
+    tags: ['gradient'],
     state: {
       gradient: { stops: stops([[0, '#05030f', 0.15, 0.2], [0.25, '#1b0f4d', 0.7, 0.1], [0.5, '#5b21b6', 0.3, 0.7], [0.75, '#db2777', 0.85, 0.65], [1, '#0e1b4d', 0.55, 0.95]]) },
       shape: { mode: 'mesh', meshSoftness: 1.8 },
@@ -85,42 +180,9 @@ export const SCENE_PRESETS = [
     },
   },
   {
-    id: 'reeded-glass',
-    name: 'Reeded Glass',
-    state: {
-      gradient: { stops: stops([[0, '#ff4d00', 0.2, 0.3], [0.35, '#ff2e93', 0.75, 0.25], [0.7, '#5b2eff', 0.35, 0.8], [1, '#00d4ff', 0.85, 0.85]]) },
-      shape: { mode: 'mesh', meshSoftness: 1.5 },
-      distort: { warp: 0.2, warpDetail: 2, liquid: 0, glass: 0.6, glassCount: 18, glassAngle: 0, glassLight: 0.45, seed: 5 },
-      effects: { grain: 0.1, glow: 0.2, vignette: 0.15 },
-      anim: { meshMotion: 0.3 },
-    },
-  },
-  {
-    id: 'neon-tokyo',
-    name: 'Neon Tokyo',
-    state: {
-      gradient: { stops: stops([[0, '#07010f'], [0.3, '#ff1f8e'], [0.55, '#1a0540'], [0.8, '#00f0ff'], [1, '#07010f']]) },
-      shape: { mode: 'conic', angle: -90, cy: 0.62, wrap: 'mirror', repeat: 2 },
-      distort: { warp: 0.15, liquid: 0, swirl: 0.12, swirlRadius: 0.6, seed: 9 },
-      effects: { grain: 0.1, glow: 0.6, glowThreshold: 0.35, glowRadius: 0.7, vignette: 0.45 },
-      pattern: { type: 'scanlines', scale: 5, width: 0.35, opacity: 0.35, blend: 'multiply', color: '#000000' },
-      anim: { rotate: 1, evolve: 1 },
-    },
-  },
-  {
-    id: 'holographic',
-    name: 'Holographic',
-    state: {
-      gradient: { space: 'oklch', stops: stops([[0, '#ffc6f0'], [0.2, '#b5c7ff'], [0.4, '#a8fff0'], [0.6, '#fffab0'], [0.8, '#ffc4a8'], [1, '#d7b3ff']]) },
-      shape: { mode: 'noise', noiseScale: 0.8, noiseDetail: 2, wrap: 'mirror', repeat: 2.2 },
-      distort: { warp: 0.35, warpScale: 1, warpDetail: 2, liquid: 0.3, flow: 0.15, seed: 77 },
-      effects: { grain: 0.1, chroma: 0.35, glitter: 0.25, glitterScale: 30, glitterSize: 1.1, glitterBrightness: 1.2, glow: 0.2, glowThreshold: 0.8, vignette: 0 },
-      anim: { cycle: 1, evolve: 1 },
-    },
-  },
-  {
     id: 'lava',
     name: 'Lava Lamp',
+    tags: ['gradient'],
     state: {
       gradient: { stops: stops([[0, '#1a0000'], [0.4, '#b3160b'], [0.65, '#ff6a00'], [0.85, '#ffc93c'], [1, '#fff4d6']]) },
       shape: { mode: 'noise', noiseScale: 1.3, noiseDetail: 2, wrap: 'clamp', repeat: 1.2, tone: [[0, 0], [0.45, 0.2], [0.6, 0.8], [1, 1]] },
@@ -130,43 +192,9 @@ export const SCENE_PRESETS = [
     },
   },
   {
-    id: 'topographic',
-    name: 'Topographic',
-    state: {
-      gradient: { stops: stops([[0, '#1e3a2f'], [0.35, '#4f7a52'], [0.6, '#c9b77a'], [0.85, '#e8dcc0'], [1, '#fbf7ee']]) },
-      shape: { mode: 'noise', noiseScale: 1.0, noiseDetail: 3 },
-      distort: { warp: 0.2, warpScale: 1, warpDetail: 2, liquid: 0.15, flow: 0.1, seed: 58 },
-      effects: { grain: 0.12, glow: 0, vignette: 0.2 },
-      pattern: { type: 'contours', scale: 40, width: 0.2, opacity: 0.6, blend: 'softLight', color: '#ffffff' },
-      anim: { evolve: 1, drift: 0.1 },
-    },
-  },
-  {
-    id: 'retro-sunset',
-    name: 'Retro Sunset',
-    state: {
-      gradient: { easing: 'smooth', stops: stops([[0, '#2b1055'], [0.35, '#7c2a7a'], [0.6, '#ff5f6d'], [0.8, '#ffa36c'], [1, '#ffe29a']]) },
-      shape: { mode: 'linear', angle: 90, wrap: 'clamp', bands: 9, feather: 0.12 },
-      distort: { warp: 0.05, liquid: 0, waves: 0.12, wavesFreq: 1.5, wavesAngle: 0, seed: 1 },
-      effects: { grain: 0.18, glow: 0.1, vignette: 0.3 },
-      pattern: { type: 'halftone', scale: 9, width: 0.45, opacity: 0.3, blend: 'softLight', color: '#1a0633' },
-      anim: { wavesSpeed: 1, evolve: 0, drift: 0 },
-    },
-  },
-  {
-    id: 'cosmic-glitter',
-    name: 'Cosmic Glitter',
-    state: {
-      gradient: { stops: stops([[0, '#f3b8ff'], [0.15, '#6a3df0'], [0.45, '#140b3c'], [1, '#02010a']]) },
-      shape: { mode: 'radial', cx: 0.62, cy: 0.38, zoom: 1.1, wrap: 'clamp' },
-      distort: { warp: 0.3, warpScale: 1.6, warpDetail: 4, liquid: 0.25, flow: 0.3, seed: 99 },
-      effects: { grain: 0.15, glitter: 0.35, glitterScale: 26, glitterSize: 1.2, glitterRays: 0.8, glitterTint: 0.4, glitterBrightness: 1.4, glow: 0.4, glowThreshold: 0.4, vignette: 0.35 },
-      anim: { twinkle: 2, evolve: 1, drift: 0.15 },
-    },
-  },
-  {
     id: 'silk',
     name: 'Champagne Silk',
+    tags: ['gradient'],
     state: {
       gradient: { stops: stops([[0, '#3b2a1e'], [0.3, '#a8805a'], [0.5, '#f7e3c6'], [0.7, '#b8906a'], [1, '#2a1d14']]) },
       shape: { mode: 'linear', angle: 35, wrap: 'mirror', repeat: 2.2 },
@@ -178,6 +206,7 @@ export const SCENE_PRESETS = [
   {
     id: 'mint-fog',
     name: 'Mint Fog',
+    tags: ['gradient'],
     state: {
       gradient: { stops: stops([[0, '#e8fff5', 0.2, 0.25], [0.35, '#9ee6cf', 0.8, 0.3], [0.7, '#c9e4ff', 0.35, 0.75], [1, '#f6f3ff', 0.85, 0.85]]) },
       shape: { mode: 'mesh', meshSoftness: 1.2 },
@@ -189,6 +218,7 @@ export const SCENE_PRESETS = [
   {
     id: 'kaleido-bloom',
     name: 'Kaleido Bloom',
+    tags: ['gradient'],
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#12002b'], [0.3, '#ff3cac'], [0.55, '#784ba0'], [0.8, '#2b86c5'], [1, '#e0f7ff']]) },
       shape: { mode: 'noise', noiseScale: 2.2, noiseDetail: 3, wrap: 'mirror', repeat: 1.6 },
@@ -198,32 +228,9 @@ export const SCENE_PRESETS = [
     },
   },
   {
-    id: 'ocean',
-    name: 'Ocean Depth',
-    state: {
-      gradient: { stops: stops([[0, '#9ff3ff'], [0.25, '#1fa2c7'], [0.55, '#0a4a74'], [1, '#020c1f']]) },
-      shape: { mode: 'radial', cx: 0.5, cy: 0.05, zoom: 1.4, wrap: 'clamp' },
-      distort: { ripple: 0.35, rippleFreq: 4, warp: 0.25, warpScale: 1.6, warpDetail: 2, liquid: 0.15, flow: 0.1, seed: 64 },
-      effects: { grain: 0.1, glow: 0.35, glowThreshold: 0.55, vignette: 0.3 },
-      pattern: { type: 'contours', scale: 50, width: 0.05, opacity: 0.18, blend: 'screen', color: '#bff8ff' },
-      anim: { rippleSpeed: 1, evolve: 1 },
-    },
-  },
-  {
-    id: 'paper',
-    name: 'Risograph',
-    state: {
-      gradient: { easing: 'smooth', stops: stops([[0, '#f4efe6'], [0.4, '#ffb4a2'], [0.7, '#3d5afe'], [1, '#1b1b3a']]) },
-      shape: { mode: 'curves', curveX: [[0, 0.2], [0.5, 0.7], [1, 0.4]], curveY: [[0, 0], [1, 1]], balance: 0.6 },
-      distort: { warp: 0.15, liquid: 0, seed: 2 },
-      effects: { grain: 0.22, grainSize: 1.5, grainBlend: 'overlay', grainMono: true, glow: 0, vignette: 0 },
-      pattern: { type: 'halftone', scale: 7, width: 0.6, opacity: 0.35, blend: 'multiply', color: '#1b1b3a', rotation: 15 },
-      adjust: { contrast: 1.05 },
-    },
-  },
-  {
     id: 'candy-swirl',
     name: 'Candy Swirl',
+    tags: ['gradient'],
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#ff9a9e'], [0.25, '#fecfef'], [0.5, '#a18cd1'], [0.75, '#84fab0'], [1, '#ff9a9e']]) },
       shape: { mode: 'spiral', twist: 2.2, wrap: 'repeat', repeat: 1 },
@@ -232,16 +239,304 @@ export const SCENE_PRESETS = [
       anim: { cycle: 1, rotate: 0 },
     },
   },
+
+  // ---- Glass
+  {
+    id: 'reeded-glass',
+    name: 'Reeded Glass',
+    tags: ['glass'],
+    state: {
+      gradient: { stops: stops([[0, '#ff4d00', 0.2, 0.3], [0.35, '#ff2e93', 0.75, 0.25], [0.7, '#5b2eff', 0.35, 0.8], [1, '#00d4ff', 0.85, 0.85]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.5 },
+      distort: { warp: 0.2, warpDetail: 2, liquid: 0, seed: 5 },
+      glass: { style: 'ribs', strength: 0.6, count: 18, angle: 0, curve: 0.5, light: 0.45, shadow: 0.15 },
+      effects: { grain: 0.1, glow: 0.2, vignette: 0.15 },
+      anim: { meshMotion: 0.3 },
+    },
+  },
+  {
+    id: 'wavy-glass',
+    name: 'Wavy Glass',
+    tags: ['glass'],
+    state: {
+      gradient: { space: 'oklch', stops: stops([[0, '#0f172a', 0.15, 0.8], [0.35, '#6366f1', 0.3, 0.2], [0.65, '#f472b6', 0.8, 0.35], [1, '#fde68a', 0.75, 0.9]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.6 },
+      distort: { warp: 0.15, warpDetail: 2, liquid: 0, seed: 71 },
+      glass: { style: 'waves', strength: 0.7, count: 22, angle: 0, curve: 0.6, wave: 0.7, light: 0.4, shadow: 0.2, dispersion: 0.25 },
+      effects: { grain: 0.1, glow: 0.2, vignette: 0.2 },
+      anim: { meshMotion: 0.3 },
+    },
+  },
+  {
+    id: 'glass-blocks',
+    name: 'Glass Blocks',
+    tags: ['glass'],
+    state: {
+      gradient: { stops: stops([[0, '#00c6ff', 0.2, 0.25], [0.35, '#0072ff', 0.8, 0.2], [0.7, '#f7797d', 0.3, 0.8], [1, '#fbd786', 0.85, 0.85]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.4 },
+      distort: { warp: 0.12, liquid: 0, seed: 23 },
+      glass: { style: 'tiles', strength: 0.75, count: 7, curve: 0.9, light: 0.45, shadow: 0.35 },
+      effects: { grain: 0.08, glow: 0.2, vignette: 0.1 },
+      anim: { meshMotion: 0.35 },
+    },
+  },
+  {
+    id: 'frosted-orbs',
+    name: 'Frosted Orbs',
+    tags: ['glass'],
+    state: {
+      gradient: { stops: stops([[0, '#f8f5ff', 0.5, 0.5], [0.3, '#7c3aed', 0.25, 0.35], [0.6, '#ec4899', 0.72, 0.62], [1, '#f59e0b', 0.85, 0.2]]) },
+      shape: { mode: 'mesh', meshSoftness: 2.2 },
+      distort: { warp: 0.1, liquid: 0, seed: 60 },
+      glass: { style: 'frosted', strength: 0.8, count: 24, frost: 0.45 },
+      effects: { grain: 0.14, grainBlend: 'softLight', soft: 0.15, glow: 0.2, vignette: 0 },
+      anim: { meshMotion: 0.45 },
+    },
+  },
+  {
+    id: 'crystal-shards',
+    name: 'Crystal Shards',
+    tags: ['glass', 'sparkle'],
+    state: {
+      gradient: { space: 'oklch', stops: stops([[0, '#ffc6f0'], [0.2, '#b5c7ff'], [0.4, '#a8fff0'], [0.6, '#fffab0'], [0.8, '#ffc4a8'], [1, '#d7b3ff']]) },
+      shape: { mode: 'noise', noiseScale: 0.8, noiseDetail: 2, wrap: 'mirror', repeat: 2 },
+      distort: { warp: 0.3, warpDetail: 2, liquid: 0.2, flow: 0.1, seed: 77 },
+      glass: { style: 'shards', strength: 0.9, count: 22, curve: 0.5, light: 0.5, shadow: 0.25, dispersion: 0.6, drift: 1 },
+      glitter: { amount: 0.18, shape: 'star', spacing: 34, size: 1.2, brightness: 1.2, twinkle: 2 },
+      effects: { grain: 0.08, glow: 0.2, glowThreshold: 0.8, vignette: 0 },
+      anim: { cycle: 1, evolve: 1 },
+    },
+  },
+  {
+    id: 'bubble-lens',
+    name: 'Bubble Lens',
+    tags: ['glass'],
+    state: {
+      gradient: { stops: stops([[0, '#12c2e9'], [0.5, '#c471ed'], [1, '#f64f59']]) },
+      shape: { mode: 'linear', angle: 35, wrap: 'mirror', repeat: 1.2 },
+      distort: { warp: 0.2, warpDetail: 2, liquid: 0.1, seed: 9 },
+      glass: { style: 'bubbles', strength: 0.85, count: 8, curve: 0.8, light: 0.45, shadow: 0.35, dispersion: 0.3, drift: 1 },
+      effects: { grain: 0.1, glow: 0.25, vignette: 0.2 },
+      anim: { evolve: 1, drift: 0.2 },
+    },
+  },
+  {
+    id: 'ring-lens',
+    name: 'Ring Lens',
+    tags: ['glass'],
+    state: {
+      gradient: { stops: stops([[0, '#fff1c1'], [0.3, '#ff8c42'], [0.6, '#b0306a'], [1, '#1b1035']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.2, wrap: 'clamp' },
+      distort: { warp: 0.2, warpDetail: 2, liquid: 0.1, seed: 19 },
+      glass: { style: 'rings', strength: 0.65, count: 20, curve: 0.6, light: 0.4, shadow: 0.2, drift: 1 },
+      effects: { grain: 0.12, glow: 0.35, vignette: 0.35 },
+      anim: { evolve: 1 },
+    },
+  },
+
+  // ---- Grids & lines
   {
     id: 'blueprint',
     name: 'Blueprint Grid',
+    tags: ['grid'],
     state: {
       gradient: { stops: stops([[0, '#0b1f3a'], [0.5, '#123d6b'], [1, '#1f6fb2']]) },
       shape: { mode: 'radial', cx: 0.3, cy: 0.3, zoom: 1.6, wrap: 'clamp' },
       distort: { warp: 0.1, liquid: 0, seed: 12 },
       effects: { grain: 0.08, glow: 0.2, vignette: 0.4 },
-      pattern: { type: 'grid', scale: 40, width: 0.05, opacity: 0.25, blend: 'screen', color: '#8fc9ff' },
+      patterns: [layer('grid', { scale: 96, weight: 0.12, opacity: 0.5, blend: 'screen', color: '#8fc9ff', subdiv: 5, minor: 0.35, glow: 0.15 })],
       anim: { evolve: 1, drift: 0.1 },
+    },
+  },
+  {
+    id: 'synthwave',
+    name: 'Synthwave Grid',
+    tags: ['grid'],
+    state: {
+      gradient: { easing: 'smooth', stops: stops([[0, '#0d0221'], [0.35, '#2a0a4a'], [0.6, '#ff2a6d'], [0.78, '#ff9e3d'], [1, '#ffe66d']]) },
+      shape: { mode: 'linear', angle: 270, wrap: 'clamp', zoom: 1.3, bands: 0 },
+      distort: { warp: 0.05, warpDetail: 2, liquid: 0, seed: 2 },
+      patterns: [
+        layer('perspective', { scale: 40, weight: 0.12, opacity: 0.9, blend: 'screen', color: '#ff3cf2', horizon: 0.58, glow: 0.7, fade: 0.35, scrollY: -4 }),
+        layer('scanlines', { scale: 5, weight: 0.4, opacity: 0.25, blend: 'multiply', color: '#000000' }),
+      ],
+      effects: { grain: 0.1, glow: 0.6, glowThreshold: 0.45, vignette: 0.45 },
+      anim: { evolve: 0, drift: 0 },
+    },
+  },
+  {
+    id: 'tech-grid',
+    name: 'Tech Grid',
+    tags: ['grid', 'dots'],
+    state: {
+      gradient: { stops: stops([[0, '#7df9ff'], [0.15, '#2563eb'], [0.45, '#0b1437'], [1, '#03050d']]) },
+      shape: { mode: 'radial', cx: 0.68, cy: 0.42, zoom: 1.1, wrap: 'clamp' },
+      distort: { warp: 0.12, warpDetail: 2, liquid: 0, seed: 31 },
+      patterns: [layer('grid', { scale: 48, weight: 0.05, opacity: 0.35, blend: 'screen', color: '#6ea8ff', fade: 0.7, dash: 0 })],
+      dots: { on: true, layout: 'grid', shape: 'plus', spacing: 48, size: 0.28, opacity: 0.7, color: '#bfe3ff', blend: 'screen', fade: 0.6, flicker: 0.6, flickerSpeed: 2, density: 0.45 },
+      effects: { grain: 0.08, glow: 0.5, glowThreshold: 0.5, vignette: 0.35 },
+      anim: { evolve: 1, drift: 0.1 },
+    },
+  },
+  {
+    id: 'graph-paper',
+    name: 'Graph Paper',
+    tags: ['grid'],
+    state: {
+      gradient: { stops: stops([[0, '#fbfaf6'], [0.6, '#f3efe4'], [1, '#e9e2d0']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.4, zoom: 1.6, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0, seed: 1 },
+      patterns: [layer('grid', { scale: 80, weight: 0.14, opacity: 0.8, blend: 'multiply', color: '#6b9bd4', subdiv: 5, minor: 0.45 })],
+      effects: { grain: 0.1, grainBlend: 'multiply', glow: 0, vignette: 0.1 },
+      anim: { evolve: 0, drift: 0 },
+    },
+  },
+  {
+    id: 'topographic',
+    name: 'Topographic',
+    tags: ['grid'],
+    state: {
+      gradient: { stops: stops([[0, '#1e3a2f'], [0.35, '#4f7a52'], [0.6, '#c9b77a'], [0.85, '#e8dcc0'], [1, '#fbf7ee']]) },
+      shape: { mode: 'noise', noiseScale: 1.0, noiseDetail: 3 },
+      distort: { warp: 0.2, warpScale: 1, warpDetail: 2, liquid: 0.15, flow: 0.1, seed: 58 },
+      effects: { grain: 0.12, glow: 0, vignette: 0.2 },
+      patterns: [layer('contours', { scale: 40, weight: 0.2, opacity: 0.6, blend: 'softLight', color: '#ffffff' })],
+      anim: { evolve: 1, drift: 0.1 },
+    },
+  },
+  {
+    id: 'neon-tokyo',
+    name: 'Neon Tokyo',
+    tags: ['grid', 'gradient'],
+    state: {
+      gradient: { stops: stops([[0, '#07010f'], [0.3, '#ff1f8e'], [0.55, '#1a0540'], [0.8, '#00f0ff'], [1, '#07010f']]) },
+      shape: { mode: 'conic', angle: -90, cy: 0.62, wrap: 'mirror', repeat: 2 },
+      distort: { warp: 0.15, liquid: 0, swirl: 0.12, swirlRadius: 0.6, seed: 9 },
+      effects: { grain: 0.1, glow: 0.6, glowThreshold: 0.35, glowRadius: 0.7, vignette: 0.45 },
+      patterns: [layer('scanlines', { scale: 5, weight: 0.35, opacity: 0.35, blend: 'multiply', color: '#000000' })],
+      anim: { rotate: 1, evolve: 1 },
+    },
+  },
+  {
+    id: 'ocean',
+    name: 'Ocean Depth',
+    tags: ['grid', 'gradient'],
+    state: {
+      gradient: { stops: stops([[0, '#9ff3ff'], [0.25, '#1fa2c7'], [0.55, '#0a4a74'], [1, '#020c1f']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.05, zoom: 1.4, wrap: 'clamp' },
+      distort: { ripple: 0.35, rippleFreq: 4, warp: 0.25, warpScale: 1.6, warpDetail: 2, liquid: 0.15, flow: 0.1, seed: 64 },
+      effects: { grain: 0.1, glow: 0.35, glowThreshold: 0.55, vignette: 0.3 },
+      patterns: [layer('contours', { scale: 50, weight: 0.05, opacity: 0.18, blend: 'screen', color: '#bff8ff', scrollY: 1 })],
+      anim: { rippleSpeed: 1, evolve: 1 },
+    },
+  },
+
+  // ---- Dots
+  {
+    id: 'led-matrix',
+    name: 'LED Matrix',
+    tags: ['dots'],
+    state: {
+      gradient: { space: 'oklch', stops: stops([[0, '#ff006e', 0.15, 0.25], [0.35, '#8338ec', 0.75, 0.2], [0.7, '#3a86ff', 0.35, 0.8], [1, '#ffbe0b', 0.85, 0.8]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.5 },
+      distort: { warp: 0.25, warpDetail: 2, liquid: 0.1, seed: 44 },
+      dots: { on: true, layout: 'grid', shape: 'circle', colorMode: 'image', blend: 'normal', opacity: 1, spacing: 14, size: 0.72, softness: 0.25, matte: 0.93, flicker: 0.25, flickerSpeed: 3 },
+      effects: { grain: 0.05, glow: 0.8, glowThreshold: 0.25, glowRadius: 0.3, vignette: 0.3 },
+      anim: { meshMotion: 0.4, evolve: 1 },
+    },
+  },
+  {
+    id: 'halftone-bloom',
+    name: 'Halftone Bloom',
+    tags: ['dots'],
+    state: {
+      gradient: { stops: stops([[0, '#fff4e6'], [0.35, '#ffb199'], [0.7, '#ff4f6d'], [1, '#6b0f3a']]) },
+      shape: { mode: 'radial', cx: 0.62, cy: 0.45, zoom: 1.3, wrap: 'clamp' },
+      distort: { warp: 0.15, warpDetail: 2, liquid: 0, seed: 7 },
+      dots: { on: true, layout: 'grid', shape: 'circle', colorMode: 'solid', color: '#2b0a1f', blend: 'multiply', opacity: 0.85, spacing: 18, size: 1.1, halftone: 1, rotation: 45, softness: 0.05 },
+      effects: { grain: 0.12, glow: 0, vignette: 0 },
+      anim: { evolve: 1, drift: 0.2 },
+    },
+  },
+  {
+    id: 'dot-wave',
+    name: 'Dot Wave',
+    tags: ['dots'],
+    state: {
+      gradient: { stops: stops([[0, '#1d1b4b'], [0.5, '#0c0b24'], [1, '#050510']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.2, wrap: 'clamp' },
+      distort: { warp: 0.05, liquid: 0, seed: 3 },
+      dots: { on: true, layout: 'radial', shape: 'circle', colorMode: 'solid', color: '#c7d2fe', blend: 'screen', opacity: 0.9, spacing: 22, size: 0.4, wave: 0.85, waveFreq: 4, waveSpeed: 2, fade: 0.55, scrollX: 1 },
+      effects: { grain: 0.08, glow: 0.4, glowThreshold: 0.4, vignette: 0.3 },
+      anim: { evolve: 0, drift: 0 },
+    },
+  },
+  {
+    id: 'retro-sunset',
+    name: 'Retro Sunset',
+    tags: ['dots', 'gradient'],
+    state: {
+      gradient: { easing: 'smooth', stops: stops([[0, '#2b1055'], [0.35, '#7c2a7a'], [0.6, '#ff5f6d'], [0.8, '#ffa36c'], [1, '#ffe29a']]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp', bands: 9, feather: 0.12 },
+      distort: { warp: 0.05, liquid: 0, waves: 0.12, wavesFreq: 1.5, wavesAngle: 0, seed: 1 },
+      effects: { grain: 0.18, glow: 0.1, vignette: 0.3 },
+      patterns: [layer('halftone', { scale: 9, weight: 0.45, opacity: 0.3, blend: 'softLight', color: '#1a0633' })],
+      anim: { wavesSpeed: 1, evolve: 0, drift: 0 },
+    },
+  },
+  {
+    id: 'paper',
+    name: 'Risograph',
+    tags: ['dots'],
+    state: {
+      gradient: { easing: 'smooth', stops: stops([[0, '#f4efe6'], [0.4, '#ffb4a2'], [0.7, '#3d5afe'], [1, '#1b1b3a']]) },
+      shape: { mode: 'curves', curveX: [[0, 0.2], [0.5, 0.7], [1, 0.4]], curveY: [[0, 0], [1, 1]], balance: 0.6 },
+      distort: { warp: 0.15, liquid: 0, seed: 2 },
+      effects: { grain: 0.22, grainSize: 1.5, grainBlend: 'overlay', grainMono: true, glow: 0, vignette: 0 },
+      patterns: [layer('halftone', { scale: 7, weight: 0.6, opacity: 0.35, blend: 'multiply', color: '#1b1b3a', rotation: 15 })],
+      adjust: { contrast: 1.05 },
+    },
+  },
+
+  // ---- Sparkle
+  {
+    id: 'cosmic-glitter',
+    name: 'Cosmic Glitter',
+    tags: ['sparkle'],
+    state: {
+      gradient: { stops: stops([[0, '#f3b8ff'], [0.15, '#6a3df0'], [0.45, '#140b3c'], [1, '#02010a']]) },
+      shape: { mode: 'radial', cx: 0.62, cy: 0.38, zoom: 1.1, wrap: 'clamp' },
+      distort: { warp: 0.3, warpScale: 1.6, warpDetail: 4, liquid: 0.25, flow: 0.3, seed: 99 },
+      effects: { grain: 0.15, glow: 0.4, glowThreshold: 0.4, vignette: 0.35 },
+      glitter: { amount: 0.35, spacing: 26, size: 1.2, rays: 0.8, tint: 0.4, brightness: 1.4, twinkle: 2 },
+      anim: { evolve: 1, drift: 0.15 },
+    },
+  },
+  {
+    id: 'starfield',
+    name: 'Starfield',
+    tags: ['sparkle', 'dots'],
+    state: {
+      gradient: { stops: stops([[0, '#4a2f9e'], [0.3, '#1a1f5c'], [0.65, '#080b26'], [1, '#010208']]) },
+      shape: { mode: 'radial', cx: 0.32, cy: 0.7, zoom: 1.3, wrap: 'clamp' },
+      distort: { warp: 0.35, warpScale: 1.2, warpDetail: 3, liquid: 0.3, flow: 0.2, seed: 140 },
+      dots: { on: true, layout: 'scatter', shape: 'circle', color: '#ffffff', blend: 'screen', opacity: 1, spacing: 16, size: 0.2, sizeVar: 0.9, density: 0.55, softness: 0.35, flicker: 0.7, flickerSpeed: 3 },
+      glitter: { amount: 0.3, shape: 'star6', spacing: 56, size: 2.2, rays: 1.2, brightness: 1.7, tint: 0.2, twinkle: 2 },
+      effects: { grain: 0.1, glow: 0.35, glowThreshold: 0.5, vignette: 0.3 },
+      anim: { evolve: 1, drift: 0.1 },
+    },
+  },
+  {
+    id: 'holographic',
+    name: 'Holographic',
+    tags: ['sparkle', 'gradient'],
+    state: {
+      gradient: { space: 'oklch', stops: stops([[0, '#ffc6f0'], [0.2, '#b5c7ff'], [0.4, '#a8fff0'], [0.6, '#fffab0'], [0.8, '#ffc4a8'], [1, '#d7b3ff']]) },
+      shape: { mode: 'noise', noiseScale: 0.8, noiseDetail: 2, wrap: 'mirror', repeat: 2.2 },
+      distort: { warp: 0.35, warpScale: 1, warpDetail: 2, liquid: 0.3, flow: 0.15, seed: 77 },
+      effects: { grain: 0.1, chroma: 0.35, glow: 0.2, glowThreshold: 0.8, vignette: 0 },
+      glitter: { amount: 0.25, spacing: 30, size: 1.1, brightness: 1.2 },
+      anim: { cycle: 1, evolve: 1 },
     },
   },
 ];

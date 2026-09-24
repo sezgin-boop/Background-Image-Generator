@@ -1,31 +1,62 @@
-// Export dialog: image, video, live wallpaper and project tabs.
+// Export dialog: image (+ wallpaper pack), video (MP4 / WebM / GIF), live wallpaper and project tabs.
 
 import { h, icon, toast, downloadBlob, slug } from './dom.js';
-import { exportImage, exportVideo, exportHTML, outputSize, videoSupport } from '../export.js';
+import {
+  exportImage, exportVideo, exportGif, exportPack, exportHTML, outputSize, sizeForShortSide, videoSupport, PACK_SIZES,
+} from '../export.js';
 import { encodeShare, hydrate } from '../state.js';
 
 const PREFS_KEY = 'backdrop:export';
 
 function loadPrefs() {
-  const base = { tab: 'image', format: 'png', scale: 1, quality: 0.92, vformat: 'mp4', vscale: 1, fps: 30, loops: 1, vquality: 'high', wmax: 2560, wfps: 60 };
+  const base = {
+    tab: 'image', format: 'png', scale: 1, quality: 0.92,
+    vformat: 'mp4', vshort: 1080, fps: 30, loops: 1, vquality: 'high', gifWidth: 640, gifFps: 20,
+    wmax: 2560, wfps: 60, pack: ['desktop4k', 'laptop', 'phone', 'tablet'],
+  };
   try {
-    return { ...base, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') };
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+    return { ...base, ...saved, pack: Array.isArray(saved.pack) ? saved.pack : base.pack };
   } catch {
     return base;
   }
 }
 
 function seg(options, get, set) {
-  const btns = options.map((o) => h('button', { type: 'button', class: 'seg-btn', onclick: () => { set(o.value); refresh(); } }, o.label));
+  const btns = options.map((o) => h('button', { type: 'button', class: 'seg-btn', title: o.title || '', onclick: () => { set(o.value); refresh(); } }, o.label));
   const refresh = () => btns.forEach((b, i) => b.classList.toggle('active', options[i].value === get()));
   refresh();
-  return { el: h('div', { class: 'segmented' }, btns), refresh };
+  return { el: h('div', { class: 'segmented wrap' }, btns), refresh };
 }
 
 const field = (label, control, hint) =>
   h('div', { class: 'field' }, h('div', { class: 'field-label' }, label, hint ? h('span', { class: 'field-hint' }, hint) : null), control);
 
-export function createExportDialog({ store, getLoopT, setBusy }) {
+function progressUI() {
+  const bar = h('div', { class: 'progress-bar' });
+  const text = h('span', { class: 'progress-text' }, '0%');
+  const el = h('div', { class: 'progress', hidden: true }, h('div', { class: 'progress-track' }, bar), text);
+  let t0 = 0;
+  return {
+    el,
+    start() {
+      t0 = performance.now();
+      el.hidden = false;
+      this.set(0);
+    },
+    set(p) {
+      bar.style.width = `${(p * 100).toFixed(1)}%`;
+      const secs = (performance.now() - t0) / 1000;
+      const eta = p > 0.02 ? Math.max(0, secs / p - secs) : null;
+      text.textContent = `${Math.round(p * 100)}%${eta != null ? ` · ${Math.ceil(eta)} s left` : ''}`;
+    },
+    stop() {
+      el.hidden = true;
+    },
+  };
+}
+
+export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion }) {
   const prefs = loadPrefs();
   const save = () => {
     try {
@@ -40,48 +71,76 @@ export function createExportDialog({ store, getLoopT, setBusy }) {
     update();
   };
   const get = (k) => () => prefs[k];
+  let busy = false;
+  let abort = null;
 
   // ---- Image tab
   const imgFormat = seg([{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }, { value: 'webp', label: 'WebP' }], get('format'), set('format'));
   const imgScale = seg([1, 2, 3, 4].map((v) => ({ value: v, label: `${v}×` })), get('scale'), set('scale'));
-  const qRange = h('input', { type: 'range', min: 0.5, max: 1, step: 0.01 });
+  const qRange = h('input', { type: 'range', min: 0.5, max: 1, step: 0.01, 'aria-label': 'Quality' });
   qRange.value = prefs.quality;
   qRange.addEventListener('input', () => set('quality')(parseFloat(qRange.value)));
   const qField = field('Quality', qRange);
   const imgSize = h('div', { class: 'out-size' });
+  const frameNote = h('p', { class: 'note' });
   const imgBtn = h('button', { type: 'button', class: 'btn primary wide', onclick: doImage }, icon('download', 16), 'Download image');
+
+  const packChips = PACK_SIZES.map((p) => {
+    const b = h('button', {
+      type: 'button', class: 'pack-chip', title: `${p.w} × ${p.h}`,
+      onclick: () => {
+        const on = prefs.pack.includes(p.id);
+        set('pack')(on ? prefs.pack.filter((x) => x !== p.id) : [...prefs.pack, p.id]);
+      },
+    }, h('span', { class: 'pack-name' }, p.label), h('span', { class: 'pack-size' }, `${p.w}×${p.h}`));
+    return { b, p };
+  });
+  const packProgress = progressUI();
+  const packBtn = h('button', { type: 'button', class: 'btn wide', onclick: doPack }, icon('download', 16), 'Download pack (.zip)');
   const imageTab = h('div', { class: 'tab-pane' },
     field('Format', imgFormat.el),
     field('Resolution', imgScale.el),
     qField,
     imgSize,
-    h('p', { class: 'note' }, 'Exports the frame currently shown in the preview, with every effect, at full resolution.'),
-    imgBtn);
+    frameNote,
+    imgBtn,
+    h('div', { class: 'pane-divider' }),
+    h('div', { class: 'field' },
+      h('div', { class: 'field-label' }, 'Wallpaper pack', h('span', { class: 'field-hint' }, 'same design, sized for each screen')),
+      h('div', { class: 'pack-grid' }, packChips.map((c) => c.b))),
+    packProgress.el,
+    packBtn);
 
   // ---- Video tab
-  const vFormat = seg([{ value: 'mp4', label: 'MP4 · H.264' }, { value: 'webm', label: 'WebM · VP9' }], get('vformat'), set('vformat'));
-  const vScale = seg([{ value: 0.5, label: '0.5×' }, { value: 1, label: '1×' }, { value: 2, label: '2×' }], get('vscale'), set('vscale'));
-  const vFps = seg([24, 30, 60].map((v) => ({ value: v, label: `${v} fps` })), get('fps'), set('fps'));
+  const vFormat = seg([
+    { value: 'mp4', label: 'MP4', title: 'H.264 — plays everywhere' },
+    { value: 'webm', label: 'WebM', title: 'VP9 — great for the web' },
+    { value: 'gif', label: 'GIF', title: 'Animated GIF — for slides, email and chat' },
+  ], get('vformat'), set('vformat'));
+  const vShort = seg([720, 1080, 1440, 2160].map((v) => ({ value: v, label: v === 2160 ? '4K' : `${v}p` })), get('vshort'), set('vshort'));
+  const vFps = seg([24, 25, 30, 50, 60].map((v) => ({ value: v, label: `${v}` })), get('fps'), set('fps'));
+  const gifWidth = seg([480, 640, 800, 1080].map((v) => ({ value: v, label: `${v}px` })), get('gifWidth'), set('gifWidth'));
+  const gifFps = seg([12, 15, 20, 25].map((v) => ({ value: v, label: `${v}` })), get('gifFps'), set('gifFps'));
   const vLoops = seg([1, 2, 3, 5].map((v) => ({ value: v, label: `${v}×` })), get('loops'), set('loops'));
   const vQuality = seg([{ value: 'standard', label: 'Standard' }, { value: 'high', label: 'High' }, { value: 'ultra', label: 'Ultra' }], get('vquality'), set('vquality'));
+  const fShort = field('Resolution', vShort.el, 'shorter side');
+  const fFps = field('Frame rate', vFps.el, 'fps');
+  const fGifW = field('Width', gifWidth.el);
+  const fGifFps = field('Frame rate', gifFps.el, 'fps');
+  const fQuality = field('Quality', vQuality.el);
   const vInfo = h('div', { class: 'out-size' });
-  const progressBar = h('div', { class: 'progress-bar' });
-  const progressText = h('span', { class: 'progress-text' }, '0%');
-  const progress = h('div', { class: 'progress', hidden: true }, h('div', { class: 'progress-track' }, progressBar), progressText);
+  const vProgress = progressUI();
   const vBtn = h('button', { type: 'button', class: 'btn primary wide', onclick: doVideo }, icon('film', 16), 'Render video');
   const cancelBtn = h('button', { type: 'button', class: 'btn wide', hidden: true, onclick: () => abort?.abort() }, 'Cancel');
   const support = videoSupport();
-  const videoTab = h('div', { class: 'tab-pane' },
-    field('Format', vFormat.el),
-    field('Resolution', vScale.el, 'max 4K'),
-    field('Frame rate', vFps.el),
-    field('Loops', vLoops.el, 'repeats in one file'),
-    field('Quality', vQuality.el),
-    vInfo,
-    h('p', { class: 'note' }, support.webcodecs
-      ? 'Rendered frame by frame (not screen-recorded), so motion is perfectly smooth and the end joins the start seamlessly — ideal for looping video backgrounds.'
-      : 'This browser lacks WebCodecs, so the video is recorded in real time as WebM. For MP4 use Chrome, Edge or Safari 17+.'),
-    progress, vBtn, cancelBtn);
+  const vNote = h('p', { class: 'note' });
+  const stillNotice = h('div', { class: 'still-notice' },
+    h('p', { class: 'lead' }, 'This design is set to Still, so it has no animation to record.'),
+    h('button', { type: 'button', class: 'btn primary wide', onclick: () => { onSwitchToMotion?.(); update(); } }, icon('motion', 16), 'Switch to Motion'));
+  const videoControls = h('div', { class: 'tab-stack' },
+    field('Format', vFormat.el), fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
+    vInfo, vNote, vProgress.el, vBtn, cancelBtn);
+  const videoTab = h('div', { class: 'tab-pane' }, stillNotice, videoControls);
 
   // ---- Live wallpaper tab
   const wMax = seg([{ value: 1920, label: '1080p' }, { value: 2560, label: '1440p' }, { value: 3840, label: '4K' }], get('wmax'), set('wmax'));
@@ -132,7 +191,7 @@ export function createExportDialog({ store, getLoopT, setBusy }) {
 
   const tabs = [
     { id: 'image', label: 'Image', icon: 'image', el: imageTab },
-    { id: 'video', label: 'Video', icon: 'film', el: videoTab },
+    { id: 'video', label: 'Video & GIF', icon: 'film', el: videoTab },
     { id: 'wallpaper', label: 'Live wallpaper', icon: 'code', el: wallTab },
     { id: 'project', label: 'Project', icon: 'file', el: projectTab },
   ];
@@ -149,27 +208,48 @@ export function createExportDialog({ store, getLoopT, setBusy }) {
   });
   document.body.append(backdrop);
 
-  let busy = false;
-  let abort = null;
-
   function update() {
     tabBtns.forEach((b, i) => b.classList.toggle('active', tabs[i].id === prefs.tab));
     tabs.forEach((t) => (t.el.hidden = t.id !== prefs.tab));
-    [imgFormat, imgScale, vFormat, vScale, vFps, vLoops, vQuality, wMax, wFps].forEach((s) => s.refresh());
-    qField.hidden = prefs.format === 'png';
+    [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps].forEach((x) => x.refresh());
     const s = store.state;
+    qField.hidden = prefs.format === 'png';
     const is = outputSize(s, prefs.scale);
     imgSize.textContent = `${is.width} × ${is.height} px${is.clamped ? ' (limited by your GPU)' : ''}`;
-    const vs = outputSize(s, prefs.vscale, { even: true, max: 4096 });
+    frameNote.textContent = s.output === 'still'
+      ? 'Exports the still frame shown in the preview, with every effect, at full resolution.'
+      : `Exports the frame at ${(getLoopT() * s.anim.duration).toFixed(1)} s, with every effect, at full resolution. Pause and scrub the timeline to pick another moment.`;
+    packChips.forEach(({ b, p }) => b.classList.toggle('active', prefs.pack.includes(p.id)));
+    packBtn.disabled = busy || prefs.pack.length === 0;
+
+    const isGif = prefs.vformat === 'gif';
+    stillNotice.hidden = s.output !== 'still';
+    videoControls.hidden = s.output === 'still';
+    fShort.hidden = isGif;
+    fFps.hidden = isGif;
+    fQuality.hidden = isGif;
+    fGifW.hidden = !isGif;
+    fGifFps.hidden = !isGif;
     const secs = s.anim.duration * prefs.loops;
-    vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.fps)} frames · seamless loop`;
+    if (isGif) {
+      const gh = Math.round((prefs.gifWidth * s.canvas.height) / s.canvas.width);
+      vInfo.textContent = `${prefs.gifWidth} × ${gh} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.gifFps)} frames · loops forever`;
+      vNote.textContent = 'GIFs are limited to 256 colors. Backdrop builds one palette for the whole loop and uses ordered dithering, so gradients stay smooth and don’t shimmer. Keep GIFs short and small; use MP4 for anything large.';
+    } else {
+      const vs = sizeForShortSide(s, prefs.vshort);
+      vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.fps)} frames · seamless loop`;
+      vNote.textContent = support.webcodecs
+        ? 'Rendered frame by frame (not screen-recorded), so motion is perfectly smooth and the end joins the start seamlessly — ideal for looping video backgrounds.'
+        : 'This browser lacks WebCodecs, so the video is recorded in real time as WebM. For MP4 use Chrome, Edge or Safari 17+.';
+    }
+    vBtn.lastChild.textContent = isGif ? 'Render GIF' : 'Render video';
     if (document.activeElement !== nameInput) nameInput.value = s.name;
   }
 
   function setWorking(on) {
     busy = on;
     setBusy?.(on);
-    [imgBtn, vBtn].forEach((b) => (b.disabled = on));
+    [imgBtn, vBtn, packBtn].forEach((b) => (b.disabled = on));
     closeBtn.disabled = on;
   }
 
@@ -188,25 +268,38 @@ export function createExportDialog({ store, getLoopT, setBusy }) {
     }
   }
 
+  async function doPack() {
+    setWorking(true);
+    packProgress.start();
+    try {
+      const res = await exportPack(store.state, getLoopT(), { ids: prefs.pack, format: prefs.format, quality: prefs.quality, onProgress: (p) => packProgress.set(p) });
+      if (await downloadBlob(res.blob, `${slug(store.state.name)}-wallpapers.zip`)) {
+        toast(`Saved ${res.count} wallpapers · ${(res.blob.size / 1048576).toFixed(1)} MB`);
+      }
+    } catch (e) {
+      console.error(e);
+      toast(e.message || 'Pack export failed', { error: true });
+    } finally {
+      packProgress.stop();
+      setWorking(false);
+      update();
+    }
+  }
+
   async function doVideo() {
     setWorking(true);
     abort = new AbortController();
-    progress.hidden = false;
+    vProgress.start();
     cancelBtn.hidden = false;
     vBtn.hidden = true;
-    const t0 = performance.now();
-    const onProgress = (p) => {
-      progressBar.style.width = `${(p * 100).toFixed(1)}%`;
-      const el = (performance.now() - t0) / 1000;
-      const eta = p > 0.02 ? Math.max(0, el / p - el) : null;
-      progressText.textContent = `${Math.round(p * 100)}%${eta != null ? ` · ${Math.ceil(eta)} s left` : ''}`;
-    };
-    onProgress(0);
+    const isGif = prefs.vformat === 'gif';
     try {
-      const res = await exportVideo(store.state, {
-        container: prefs.vformat, scale: prefs.vscale, fps: prefs.fps, loops: prefs.loops, quality: prefs.vquality, onProgress, signal: abort.signal,
-      });
-      const saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${prefs.fps}fps.${res.ext}`);
+      const opts = { loops: prefs.loops, onProgress: (p) => vProgress.set(p), signal: abort.signal };
+      const res = isGif
+        ? await exportGif(store.state, { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
+        : await exportVideo(store.state, { ...opts, container: prefs.vformat, short: prefs.vshort, fps: prefs.fps, quality: prefs.vquality });
+      const fps = isGif ? prefs.gifFps : prefs.fps;
+      const saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
       const mb = (res.blob.size / 1048576).toFixed(1);
       if (!saved) {
         // The save was declined or failed; downloadBlob already said why.
@@ -218,13 +311,13 @@ export function createExportDialog({ store, getLoopT, setBusy }) {
         toast(`Saved ${res.ext.toUpperCase()} · ${res.width}×${res.height} · ${mb} MB`);
       }
     } catch (e) {
-      if (e.name === 'AbortError') toast('Video export cancelled');
+      if (e.name === 'AbortError') toast('Export cancelled');
       else {
         console.error(e);
         toast(e.message || 'Video export failed', { error: true, ms: 5000 });
       }
     } finally {
-      progress.hidden = true;
+      vProgress.stop();
       cancelBtn.hidden = true;
       vBtn.hidden = false;
       abort = null;
@@ -233,7 +326,7 @@ export function createExportDialog({ store, getLoopT, setBusy }) {
   }
 
   async function doHTML(preview) {
-    const blob = exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps });
+    const blob = exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps, loopT: getLoopT() });
     if (preview) {
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener');

@@ -20,16 +20,40 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
 ### Distortion
 - **Warp and Liquid.** Two passes of domain-warped fractal "flow noise", with controls for scale, detail, flow and seed.
 - **Swirl**, **Waves**, **Ripple**, **Kaleidoscope** and **Pixelate**.
-- **Fluted glass.** A reeded-glass refraction effect with a rib count, an angle, and rib lighting.
+
+### Glass
+A textured glass pane in front of the background, in 9 styles: **ribs** (fluted/reeded), **waves**, **rings**, **tiles** (glass blocks), **hex**, **prism**, **bubbles**, **shards** (crystal) and **frosted**. Each style has controls for:
+- refraction, density, angle and lens curve
+- wave amount and irregular (hand-made) widths
+- highlight and edge shadow
+- frost and rainbow dispersion
+- drift animation
+
+### Pattern layers
+Stack up to 4 pattern layers on any design. There are 16 types:
+- grid, perspective grid, lines, crosshatch, wavy lines and zigzag
+- dots, halftone, checker, diamonds, hexagons, triangles and plus signs
+- scanlines, rings, and contour lines that follow the gradient like a topographic map
+
+Every layer has its own color, blend mode (13 modes), opacity, cell size, cell ratio, line width, rotation, X/Y position and edge fade. Line patterns add subdivisions (minor lines), dashes and a neon glow; the perspective grid adds a horizon. Layers animate with scroll X/Y, spin and pulse.
+
+### Dots
+A dedicated dots layer with:
+- **Layouts:** grid, hex, scatter and radial rings
+- **Shapes:** circle, square, diamond, ring, sparkle and plus
+- **Size & position:** spacing, row spacing, dot size, size variation, position jitter, density, rotation and X/Y position
+- **Look:** solid color or colors picked up from the background, halftone (size follows brightness), background dim for an LED-screen look, softness and edge fade
+- **Animation:** flicker, a wave of growing and shrinking dots from the focus point, and scrolling or orbiting
 
 ### Texture and lighting
 - **Grain.** Film grain that is animated or static, mono or color, with 13 blend modes.
-- **Glitter.** Star sparkles with twinkle, rays, tint, density and size controls.
-- **12 patterns:** dots, grid, lines, wavy lines, checker, hexagons, plus signs, halftone, scanlines, rings, and contour lines that follow the gradient like a topographic map.
+- **Glitter.** 6 sparkle shapes (4-ray star, 6-ray star, cross, dot, gem, bokeh) with color, background tint, spacing, size, size variation, ray length and angle, brightness, twinkle speed and depth.
 - **Light and lens.** Glow (bloom), soft focus, chromatic aberration, vignette, and retro ordered dithering.
 - **Color grading.** Exposure, contrast, brightness, saturation, hue shift (in OKLab) and temperature.
 
-### Motion
+### Still or Motion
+A **Still / Motion** switch under the preview picks what you're making. Still turns animation off, lets you scrub to the exact moment you want, and exports images. Motion plays the loop and unlocks video, GIF and live-wallpaper export.
+
 Every animated value is a whole number of cycles per loop, so every animation loops seamlessly. The animated values are:
 - noise evolution
 - warp drift
@@ -37,13 +61,18 @@ Every animated value is a whole number of cycles per loop, so every animation lo
 - rotation
 - mesh orbit
 - wave and ripple travel
-- glitter twinkle
 - hue cycling
 - film grain
+- pattern scroll, spin and pulse
+- dot flicker, waves and drift
+- glass drift and shard shimmer
+- glitter twinkle
 
 ### Export
 - **Image.** PNG, JPG or WebP at 1×, 2×, 3× or 4× the canvas size, up to your GPU's limit (usually 8K or more).
-- **Video.** MP4 (H.264) or WebM (VP9) at 24, 30 or 60 fps, up to 4K. Each frame is rendered and encoded individually with WebCodecs (not screen-recorded), so the loop is frame-exact. If WebCodecs is missing, the app falls back to real-time recording.
+- **Wallpaper pack.** The same design rendered for several screens at once (desktop 4K, Full HD, ultrawide, MacBook, phone, tablet, square, video call) and downloaded as one `.zip`.
+- **Video.** MP4 (H.264) or WebM (VP9) at 720p, 1080p, 1440p or 4K, and 24, 25, 30, 50 or 60 fps, with 1 to 5 loops per file. Each frame is rendered and encoded individually with WebCodecs (not screen-recorded), so the loop is frame-exact. If WebCodecs is missing, the app falls back to real-time recording.
+- **GIF.** An animated GIF (480 to 1080 px wide, 12 to 25 fps) that loops forever. It uses one palette for the whole loop plus ordered dithering, so gradients don't shimmer.
 - **Live wallpaper.** A single self-contained `.html` file (about 70 KB) that renders the animation live at any screen size. You can use it with:
   - Lively Wallpaper or Wallpaper Engine on Windows
   - Plash on macOS
@@ -52,7 +81,8 @@ Every animated value is a whole number of cycles per loop, so every animation lo
 - **Project.** Share links that contain the whole design, save and open `.json` files, and autosave in the browser.
 
 ### Workflow
-- 19 curated presets, plus **Surprise me** for random scenes and **R** for random palettes.
+- 38 curated presets in categories (Signature, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes and **R** for random palettes. The Signature set (Friday, Lau, Promin, Vertex, Giger) takes its names from Colir's templates, but the designs are original.
+- Chips at the top of the effects panel jump to any section, and they light up when that effect is on.
 - Undo and redo, double-click a slider label to reset it, and arrow keys to nudge values.
 - Canvas presets for desktop (up to 5K, ultrawide, MacBook and iMac), work (Zoom/Teams/Meet, slides, LinkedIn, X), and mobile or social sizes.
 - A fullscreen preview, a timeline scrubber, and on-canvas handles for mesh points and the focus point.
@@ -101,14 +131,16 @@ js/color.js             sRGB / linear / OKLab / OKLCH math, gradient baking, har
 js/curves.js            Monotone cubic curves and curve presets
 js/presets.js           Canvas sizes and scene presets
 js/random.js            Palette and scene randomizers
-js/export.js            Image, video (WebCodecs) and live-wallpaper export
+js/export.js            Image, wallpaper pack, video (WebCodecs), GIF and live-wallpaper export
+js/gif.js               Animated GIF encoder (median-cut palette, ordered dither, LZW)
+js/zip.js               Minimal ZIP writer for the wallpaper pack
 js/ui/*.js              Controls, panels, gradient editor, curve editor, stage, export dialog
 vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
 ```
 
 Rendering happens in two passes:
-1. **Scene pass.** Applies the distortions (pixelate → glass → kaleidoscope → swirl → waves → ripple → warp), evaluates the shape field, and looks up the baked gradient. It writes to a half-float texture, storing the field value in alpha so contour lines can follow it.
-2. **Post pass.** Samples that texture's mipmaps for glow and soft focus, then applies chromatic aberration, color grading, patterns, vignette, glitter, grain and dithering.
+1. **Scene pass.** Applies the distortions (pixelate → glass refraction → kaleidoscope → swirl → waves → ripple → warp), evaluates the shape field, and looks up the baked gradient. It writes to a half-float texture, storing the field value in alpha so contour lines can follow it.
+2. **Post pass.** Samples that texture's mipmaps for glow and soft focus, then applies glass dispersion, chromatic aberration, color grading, pattern layers, dots, vignette, glitter, grain and dithering.
 
 ## Credits
 

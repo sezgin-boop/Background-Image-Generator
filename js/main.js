@@ -3,7 +3,7 @@
 import { Store, hydrate, clone, decodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
-import { SCENE_PRESETS } from './presets.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES } from './presets.js';
 import { randomizeColors, randomScene } from './random.js';
 import { renderThumbnail } from './export.js';
 import { h, icon, toast } from './ui/dom.js';
@@ -63,6 +63,7 @@ async function main() {
   const listeners = new Map();
   const ui = {
     selectedStop: 0,
+    patternLayer: 0,
     loopT: 0,
     fullscreen: false,
     on(evt, fn) {
@@ -113,10 +114,36 @@ async function main() {
     h('span', { class: 'preset-thumb' }, icon('dice', 22)), h('span', { class: 'preset-name' }, 'Surprise me'));
   presetsGrid.append(surpriseCard);
 
+  // Category filter chips above the preset grid.
+  let presetFilter = 'all';
+  try {
+    presetFilter = localStorage.getItem('backdrop:presetFilter') || 'all';
+  } catch {
+    /* storage unavailable */
+  }
+  const filterBtns = PRESET_CATEGORIES.map((cat) =>
+    h('button', { type: 'button', class: 'filter-chip', 'data-cat': cat.id, onclick: () => setPresetFilter(cat.id) }, cat.label));
+  function setPresetFilter(id) {
+    presetFilter = PRESET_CATEGORIES.some((c) => c.id === id) ? id : 'all';
+    filterBtns.forEach((b) => b.classList.toggle('active', b.dataset.cat === presetFilter));
+    cards.forEach((c) => (c.card.hidden = presetFilter !== 'all' && !(c.p.tags || []).includes(presetFilter)));
+    try {
+      localStorage.setItem('backdrop:presetFilter', presetFilter);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  const presetsEl = h('div', { class: 'presets' }, h('div', { class: 'preset-filters' }, filterBtns), presetsGrid);
+  setPresetFilter(presetFilter);
+
   function applyPreset(p) {
-    store.replace(presetState(p, store.state.canvas));
+    const output = store.state.output;
+    const next = presetState(p, store.state.canvas);
+    next.output = output;
+    store.replace(next);
     ui.selectedStop = 0;
-    time = 0;
+    ui.patternLayer = 0;
+    time = output === 'still' ? time : 0;
     toast(`Preset · ${p.name}`);
   }
 
@@ -140,7 +167,7 @@ async function main() {
 
   // ---- Panels
   let panels = null;
-  panels = buildPanels({ store, ui, getLut, presetsEl: presetsGrid, left: $('panel-left'), right: $('panel-right') });
+  panels = buildPanels({ store, ui, getLut, presetsEl, left: $('panel-left'), right: $('panel-right') });
 
   // ---- Stage
   const stage = createStage({ store, ui, frame: $('frame'), overlay: $('overlay'), host: $('stage-inner') });
@@ -151,6 +178,7 @@ async function main() {
   const exportDialog = createExportDialog({
     store,
     getLoopT: () => ui.loopT,
+    onSwitchToMotion: () => setOutput('motion'),
     setBusy: (on) => {
       exporting = on;
     },
@@ -172,6 +200,27 @@ async function main() {
   };
   setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   playBtn.addEventListener('click', () => setPlaying(!playing));
+
+  // Still / Motion output switch.
+  const outputBtns = [
+    { value: 'still', label: 'Still', icon: 'still', title: 'Still image: animation off, export pictures' },
+    { value: 'motion', label: 'Motion', icon: 'motion', title: 'Motion: animated, export video, GIF or live wallpaper' },
+  ].map((o) => {
+    const b = h('button', { type: 'button', class: 'seg-btn', title: o.title, 'data-v': o.value, onclick: () => setOutput(o.value) }, icon(o.icon, 14), h('span', { class: 'label' }, o.label));
+    return b;
+  });
+  $('output').append(...outputBtns);
+  function setOutput(v) {
+    if (store.state.output === v) return;
+    store.set('output', v);
+    setPlaying(v === 'motion');
+  }
+  function syncOutput(s) {
+    outputBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === s.output));
+    document.body.dataset.output = s.output;
+    scrub.title = s.output === 'still' ? 'Choose the moment of the still image' : 'Timeline';
+    if (s.output === 'still' && playing) setPlaying(false);
+  }
   scrub.addEventListener('input', () => {
     time = parseFloat(scrub.value) * store.state.anim.duration;
     requestRender();
@@ -215,7 +264,7 @@ async function main() {
   $('share').prepend(icon('share', 16));
   $('share').addEventListener('click', () => exportDialog.copyLink());
   $('export').prepend(icon('download', 16));
-  $('export').addEventListener('click', () => exportDialog.open());
+  $('export').addEventListener('click', () => exportDialog.open(store.state.output === 'still' ? 'image' : null));
   $('help').append(icon('keyboard', 16));
   $('help').addEventListener('click', () => toggleHelp());
 
@@ -249,6 +298,7 @@ async function main() {
     if (p === '*' || p.startsWith('canvas')) stage.layout();
     if (time > s.anim.duration) time %= s.anim.duration;
     panels.sync(s);
+    syncOutput(s);
     undoBtn.disabled = !store.canUndo;
     redoBtn.disabled = !store.canRedo;
     if (document.activeElement !== nameEl) nameEl.value = s.name;
@@ -287,7 +337,8 @@ async function main() {
       case ' ':
         if (t instanceof HTMLButtonElement) return;
         e.preventDefault();
-        setPlaying(!playing);
+        if (store.state.output === 'still') setOutput('motion');
+        else setPlaying(!playing);
         break;
       case 'r':
         store.update((s) => randomizeColors(s), { path: 'gradient.stops' });
@@ -297,7 +348,7 @@ async function main() {
         break;
       case 'e':
       case 'E':
-        exportDialog.open();
+        exportDialog.open(store.state.output === 'still' ? 'image' : null);
         break;
       case 'f':
       case 'F':
@@ -344,7 +395,7 @@ async function main() {
     last = now;
     const s = store.state;
     const duration = s.anim.duration;
-    if (playing && !exporting) {
+    if (playing && !exporting && s.output === 'motion') {
       time = (time + dt) % duration;
       dirty = true;
       acc += dt;
@@ -382,12 +433,13 @@ async function main() {
 
     if (document.activeElement !== scrub) scrub.value = ui.loopT.toFixed(4);
     scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
-    timeLabel.textContent = `${time.toFixed(1)} / ${duration.toFixed(1)} s`;
+    timeLabel.textContent = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} / ${duration.toFixed(1)} s`;
     qualityEl.textContent = `${s.canvas.width} × ${s.canvas.height}${quality < 0.99 ? ` · preview ${Math.round(quality * 100)}%` : ''}`;
   }
 
   // ---- Go
   panels.sync(store.state);
+  syncOutput(store.state);
   stage.layout();
   nameEl.value = store.state.name;
   undoBtn.disabled = true;

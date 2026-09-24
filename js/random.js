@@ -2,6 +2,7 @@
 
 import { HARMONIES, harmonyPalette } from './color.js';
 import { CURVE_PRESETS } from './curves.js';
+import { defaultPatternLayer } from './state.js';
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const range = (a, b) => a + Math.random() * (b - a);
@@ -68,17 +69,26 @@ export function randomScene(state) {
   d.wavesFreq = round(range(0.8, 4));
   d.wavesAngle = Math.round(range(0, 180));
   d.ripple = round(chance(0.12) ? range(0.1, 0.4) : 0);
-  d.glass = round(chance(0.15) ? range(0.5, 1) : 0);
-  d.glassCount = Math.round(range(12, 40));
-  d.glassAngle = pick([0, 0, 90, 45]);
   d.kaleido = chance(0.08) ? pick([4, 6, 8, 12]) : 0;
   d.pixelate = 0;
   d.seed = Math.floor(range(0, 1000));
 
+  const g = s.glass;
+  g.style = chance(0.22) ? pick(['ribs', 'ribs', 'waves', 'tiles', 'hex', 'rings', 'bubbles', 'shards', 'frosted']) : 'none';
+  g.strength = round(range(0.4, 0.9));
+  g.count = Math.round(range(10, 36));
+  g.angle = pick([0, 0, 90, 45]);
+  g.curve = round(range(0.3, 0.8));
+  g.light = round(range(0.15, 0.5));
+  g.shadow = round(range(0, 0.3));
+  g.frost = chance(0.2) ? round(range(0.1, 0.5)) : 0;
+  g.dispersion = chance(0.25) ? round(range(0.1, 0.5)) : 0;
+  g.irregular = 0;
+  g.drift = 0;
+
   const e = s.effects;
   e.grain = round(range(0.06, 0.25));
   e.grainBlend = pick(['overlay', 'overlay', 'softLight']);
-  e.glitter = round(chance(0.18) ? range(0.1, 0.4) : 0);
   e.glow = round(chance(0.6) ? range(0.1, 0.5) : 0);
   e.glowThreshold = round(range(0.4, 0.7));
   e.chroma = round(chance(0.15) ? range(0.05, 0.3) : 0);
@@ -86,14 +96,30 @@ export function randomScene(state) {
   e.soft = 0;
   e.dither = 0;
 
-  const p = s.pattern;
-  p.type = chance(0.25) ? pick(['dots', 'grid', 'lines', 'contours', 'halftone', 'scanlines', 'hex', 'waves']) : 'none';
-  p.scale = Math.round(range(8, 40));
-  p.width = round(range(0.1, 0.5));
-  p.opacity = round(range(0.12, 0.35));
-  p.rotation = pick([0, 0, 45, 30]);
-  p.blend = pick(['overlay', 'softLight', 'screen', 'multiply']);
-  p.color = pick(['#ffffff', '#000000']);
+  const gl = s.glitter;
+  gl.amount = round(chance(0.18) ? range(0.1, 0.4) : 0);
+  gl.shape = pick(['star', 'star', 'star6', 'cross', 'dot', 'bokeh']);
+  gl.color = '#ffffff';
+
+  s.patterns = chance(0.3)
+    ? [Object.assign(defaultPatternLayer(pick(['dots', 'grid', 'lines', 'contours', 'halftone', 'scanlines', 'hex', 'waves', 'crosshatch', 'triangles'])), {
+        scale: Math.round(range(10, 48)),
+        weight: round(range(0.05, 0.4)),
+        opacity: round(range(0.12, 0.35)),
+        rotation: pick([0, 0, 45, 30]),
+        blend: pick(['overlay', 'softLight', 'screen', 'multiply']),
+        color: pick(['#ffffff', '#000000']),
+      })]
+    : [];
+
+  const dt = s.dots;
+  dt.on = chance(0.15);
+  dt.layout = pick(['grid', 'hex', 'scatter', 'radial']);
+  dt.shape = pick(['circle', 'circle', 'square', 'ring', 'sparkle']);
+  dt.spacing = Math.round(range(14, 40));
+  dt.size = round(range(0.15, 0.5));
+  dt.opacity = round(range(0.3, 0.8));
+  dt.flicker = chance(0.5) ? round(range(0.2, 0.8)) : 0;
 
   Object.assign(s.adjust, { exposure: 0, contrast: 1, brightness: 0, saturation: 1, hue: 0, temperature: 0 });
 

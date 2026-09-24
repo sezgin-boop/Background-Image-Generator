@@ -1,7 +1,8 @@
 // Declarative sidebar layout: every section and control, bound to store paths.
 
 import { h, icon } from './dom.js';
-import { slider, select, segmented, toggle, color, subhead, note, custom, section } from './controls.js';
+import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices } from './controls.js';
+import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
 import { gradientEditor } from './gradient-editor.js';
 import { curveEditor } from './curve-editor.js';
 import { SIZE_PRESETS, ALL_SIZES } from '../presets.js';
@@ -181,8 +182,15 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   add(left, section({ id: 'curves', title: 'Curves', items: [custom(ce.el, { sync: ce.sync })] }));
 
   // ---------------------------------------------------------------- right
-  add(right, section({
-    id: 'warp', title: 'Warp', items: [
+  const rightSecs = [];
+  const addR = (sec, chip) => {
+    rightSecs.push({ sec, chip });
+    add(right, sec);
+    return sec;
+  };
+
+  addR(section({
+    id: 'warp', title: 'Warp', badge: (s) => (s.distort.warp > 0 || s.distort.liquid > 0 ? 'On' : 'Off'), items: [
       slider(store, { path: 'distort.warp', label: 'Warp', min: 0, max: 1.5, step: 0.01, hint: 'Domain-warped fractal noise' }),
       slider(store, { path: 'distort.liquid', label: 'Liquid', min: 0, max: 1.5, step: 0.01, hint: 'Second warp pass for marbled, fluid folds' }),
       slider(store, { path: 'distort.warpScale', label: 'Scale', min: 0.2, max: 6, step: 0.01 }),
@@ -190,10 +198,12 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'distort.flow', label: 'Flow', min: 0, max: 1.5, step: 0.01, hint: 'Advects fine detail along the larger currents' }),
       slider(store, { path: 'distort.seed', label: 'Seed', min: 0, max: 999, step: 1, integer: true }),
     ],
-  }));
+  }), { label: 'Warp', active: (s) => s.distort.warp > 0 || s.distort.liquid > 0 });
 
-  add(right, section({
-    id: 'distort', title: 'Distort', open: false, items: [
+  addR(section({
+    id: 'distort', title: 'Distort', open: false,
+    badge: (s) => { const d = s.distort; const n = [d.swirl !== 0, d.waves > 0, d.ripple > 0, d.kaleido >= 2, d.pixelate > 0].filter(Boolean).length; return n ? `${n} on` : 'Off'; },
+    items: [
       subhead('Swirl'),
       slider(store, { path: 'distort.swirl', label: 'Swirl', min: -1, max: 1, step: 0.005 }),
       slider(store, { path: 'distort.swirlRadius', label: 'Radius', min: 0.05, max: 1.5, step: 0.01, when: (s) => s.distort.swirl !== 0 }),
@@ -209,65 +219,153 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'distort.kaleidoAngle', label: 'Rotation', min: 0, max: 360, step: 1, unit: '°', when: (s) => s.distort.kaleido >= 2 }),
       subhead('Pixelate'),
       slider(store, { path: 'distort.pixelate', label: 'Cell size', min: 0, max: 120, step: 1, unit: 'px', format: (v) => (v > 0 ? String(v) : 'Off') }),
-      note('Swirl, ripple and kaleidoscope use the focus point — drag it on the canvas.'),
+      note('Swirl, ripple and kaleidoscope use the focus point. Drag it on the canvas.'),
     ],
-  }));
+  }), { label: 'Distort', active: (s) => { const d = s.distort; return d.swirl !== 0 || d.waves > 0 || d.ripple > 0 || d.kaleido >= 2 || d.pixelate > 0; } });
 
-  add(right, section({
-    id: 'glass', title: 'Fluted glass', open: false, items: [
-      slider(store, { path: 'distort.glass', label: 'Refraction', min: 0, max: 2, step: 0.01, hint: 'Reeded-glass lens strength (0 = off)' }),
-      slider(store, { path: 'distort.glassCount', label: 'Ribs', min: 2, max: 160, step: 1, integer: true, when: (s) => s.distort.glass > 0 }),
-      slider(store, { path: 'distort.glassAngle', label: 'Angle', min: 0, max: 180, step: 1, unit: '°', when: (s) => s.distort.glass > 0 }),
-      slider(store, { path: 'distort.glassLight', label: 'Rib light', min: -1, max: 1, step: 0.01, when: (s) => s.distort.glass > 0 }),
+  // ---- Glass
+  const glassOn = (s) => s.glass.style !== 'none';
+  const glassIs = (...st) => (s) => st.includes(s.glass.style);
+  addR(section({
+    id: 'glass', title: 'Glass', badge: (s) => (glassOn(s) ? GLASS_STYLES.find((g) => g.value === s.glass.style)?.label : 'Off'), items: [
+      choices(store, {
+        path: 'glass.style', columns: 5, options: GLASS_STYLES,
+        onPick: (v) => store.update((s) => {
+          s.glass.style = v;
+          if (v !== 'none' && s.glass.strength <= 0) s.glass.strength = 0.6;
+        }, { path: 'glass' }),
+      }),
+      note('Pick a glass style to place a textured glass pane over your background.', { when: (s) => !glassOn(s) }),
+      slider(store, { path: 'glass.strength', label: 'Refraction', min: 0, max: 2, step: 0.01, when: glassOn, hint: 'How strongly the glass bends the image behind it' }),
+      slider(store, { path: 'glass.count', label: 'Density', min: 1, max: 160, step: 1, integer: true, when: glassOn, hint: 'Ribs, rings or cells per canvas height' }),
+      slider(store, { path: 'glass.angle', label: 'Angle', min: 0, max: 180, step: 1, unit: '°', when: (s) => glassOn(s) && !glassIs('rings', 'frosted')(s) }),
+      slider(store, { path: 'glass.curve', label: 'Lens curve', min: 0, max: 1.5, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted')(s), hint: 'Shape of each lens: flat to strongly curved (bubble size for Bubbles)' }),
+      slider(store, { path: 'glass.wave', label: 'Wave', min: 0, max: 1.5, step: 0.01, when: glassIs('waves') }),
+      slider(store, { path: 'glass.irregular', label: 'Irregular', min: 0, max: 1, step: 0.01, when: glassIs('ribs', 'waves', 'rings', 'tiles', 'diamonds'), hint: 'Uneven, hand-made widths' }),
+      subhead('Light', { when: glassOn }),
+      slider(store, { path: 'glass.light', label: 'Highlight', min: -1, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted')(s) }),
+      slider(store, { path: 'glass.shadow', label: 'Edge shadow', min: 0, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted')(s) }),
+      slider(store, { path: 'glass.frost', label: 'Frost', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Frosted, sandblasted scatter' }),
+      slider(store, { path: 'glass.dispersion', label: 'Dispersion', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Rainbow color fringes at the glass edges' }),
+      slider(store, { path: 'glass.drift', label: 'Drift', min: -6, max: 6, step: 1, integer: true, unit: '/loop', when: (s) => glassOn(s) && !glassIs('frosted')(s), hint: 'Glass slides (or shards shimmer) a whole number of times per loop' }),
     ],
-  }));
+  }), { label: 'Glass', active: glassOn });
 
-  add(right, section({
-    id: 'texture', title: 'Texture', items: [
-      subhead('Grain'),
+  // ---- Pattern layers
+  const L = (k) => () => `patterns.${ui.patternLayer}.${k}`;
+  const lay = (s) => s.patterns[ui.patternLayer];
+  const hasLayer = (s) => !!lay(s);
+  const lt = (...types) => (s) => hasLayer(s) && types.includes(lay(s).type);
+  const ltNot = (...types) => (s) => hasLayer(s) && !types.includes(lay(s).type);
+  const LINE_TYPES = ['grid', 'lines', 'waves', 'hex', 'rings', 'perspective', 'crosshatch', 'zigzag', 'triangles', 'contours'];
+  const layerDef = (k) => defaultPatternLayer()[k];
+  const LS = (k, o) => slider(store, { path: L(k), def: layerDef(k), ...o });
+  addR(section({
+    id: 'pattern', title: 'Pattern', badge: (s) => (s.patterns.length ? `${s.patterns.length} layer${s.patterns.length > 1 ? 's' : ''}` : 'Off'), items: [
+      patternLayers(store, ui),
+      note('Stack up to 4 pattern layers (grids, dots, lines, contours and more) on any preset.', { when: (s) => !s.patterns.length }),
+      select(store, { path: L('type'), label: 'Type', options: PATTERN_TYPES, when: hasLayer }),
+      toggle(store, { path: L('on'), label: 'Visible', when: hasLayer }),
+      color(store, { path: L('color'), label: 'Color', when: hasLayer }),
+      select(store, { path: L('blend'), label: 'Blend', options: BLEND_OPTIONS, when: hasLayer }),
+      LS('opacity', { label: 'Opacity', min: 0, max: 1, step: 0.01, when: hasLayer }),
+      subhead('Size & position', { when: hasLayer }),
+      LS('scale', { label: 'Cell size', min: 2, max: 240, step: 0.5, unit: 'px', when: ltNot('contours'), hint: 'Size of one grid cell / tile' }),
+      LS('scale', { label: 'Line count', min: 2, max: 200, step: 1, when: lt('contours') }),
+      LS('aspect', { label: 'Cell ratio', min: 0.2, max: 5, step: 0.01, when: ltNot('contours', 'rings', 'perspective', 'scanlines', 'halftone'), hint: 'Cell height ÷ width. Stretches cells into rectangles' }),
+      LS('weight', { label: 'Line width', min: 0, max: 1, step: 0.005, when: lt(...LINE_TYPES) }),
+      LS('weight', { label: 'Weight', min: 0, max: 1, step: 0.005, when: ltNot(...LINE_TYPES) }),
+      LS('rotation', { label: 'Rotation', min: -180, max: 180, step: 0.5, unit: '°', when: ltNot('contours', 'rings') }),
+      LS('offsetX', { label: 'Position X', min: -600, max: 600, step: 0.5, unit: 'px', when: ltNot('contours', 'rings') }),
+      LS('offsetY', { label: 'Position Y', min: -600, max: 600, step: 0.5, unit: 'px', when: ltNot('contours', 'rings', 'perspective') }),
+      LS('horizon', { label: 'Horizon', min: 0, max: 1, step: 0.005, when: lt('perspective'), hint: 'Height of the horizon line (0 = top)' }),
+      subhead('Line details', { when: lt('grid', 'lines', 'perspective', 'hex', 'rings', 'crosshatch', 'zigzag', 'triangles', 'waves', 'contours') }),
+      LS('subdiv', { label: 'Subdivisions', min: 0, max: 10, step: 1, integer: true, format: (v) => (v >= 2 ? String(v) : 'Off'), when: lt('grid', 'lines', 'perspective'), hint: 'Minor lines inside every cell' }),
+      LS('minor', { label: 'Minor line opacity', min: 0, max: 1, step: 0.01, when: (s) => lt('grid', 'lines', 'perspective')(s) && lay(s).subdiv >= 2 }),
+      LS('dash', { label: 'Dashes', min: 0, max: 0.9, step: 0.01, format: (v) => (v > 0 ? v.toFixed(2) : 'Solid'), when: lt('grid', 'lines', 'perspective') }),
+      LS('glow', { label: 'Glow', min: 0, max: 1.5, step: 0.01, when: lt(...LINE_TYPES), hint: 'Soft neon halo around the lines' }),
+      LS('fade', { label: 'Edge fade', min: 0, max: 1, step: 0.01, when: ltNot('perspective') }),
+      LS('fade', { label: 'Horizon fade', min: 0, max: 1, step: 0.01, when: lt('perspective') }),
+      subhead('Animation', { when: (s) => hasLayer(s) && s.output === 'motion' }),
+      LS('scrollX', { label: 'Scroll X', min: -8, max: 8, step: 1, integer: true, unit: 'cells', when: (s) => ltNot('contours', 'rings')(s) && s.output === 'motion' }),
+      LS('scrollY', { label: 'Scroll Y', min: -8, max: 8, step: 1, integer: true, unit: 'cells', when: (s) => ltNot('rings', 'contours')(s) && s.output === 'motion' }),
+      LS('scrollY', { label: 'Expand', min: -8, max: 8, step: 1, integer: true, when: (s) => lt('rings', 'contours')(s) && s.output === 'motion', hint: 'Rings or contour lines travel outward' }),
+      LS('spin', { label: 'Spin', min: -4, max: 4, step: 1, integer: true, unit: 'turns', when: (s) => ltNot('contours', 'rings')(s) && s.output === 'motion' }),
+      LS('pulse', { label: 'Pulse', min: 0, max: 1, step: 0.01, when: (s) => hasLayer(s) && s.output === 'motion', hint: 'Opacity breathes in and out' }),
+      LS('pulseSpeed', { label: 'Pulse speed', min: 1, max: 8, step: 1, integer: true, when: (s) => hasLayer(s) && s.output === 'motion' && lay(s).pulse > 0 }),
+    ],
+  }), { label: 'Pattern', active: (s) => s.patterns.some((l) => l.on) });
+
+  // ---- Dots
+  const dotsOn = (s) => s.dots.on;
+  const motion = (s) => s.output === 'motion';
+  addR(section({
+    id: 'dots', title: 'Dots', badge: (s) => (s.dots.on ? DOT_LAYOUTS.find((d) => d.value === s.dots.layout)?.label : 'Off'), items: [
+      toggle(store, { path: 'dots.on', label: 'Show dots' }),
+      choices(store, { path: 'dots.layout', label: 'Layout', columns: 4, options: DOT_LAYOUTS, when: dotsOn }),
+      choices(store, { path: 'dots.shape', label: 'Shape', columns: 3, options: DOT_SHAPES, when: dotsOn }),
+      segmented(store, { path: 'dots.colorMode', label: 'Color', when: dotsOn, options: [{ value: 'solid', label: 'Solid color' }, { value: 'image', label: 'From background' }] }),
+      color(store, { path: 'dots.color', label: 'Dot color', when: (s) => dotsOn(s) && s.dots.colorMode === 'solid' }),
+      select(store, { path: 'dots.blend', label: 'Blend', options: BLEND_OPTIONS, when: dotsOn }),
+      slider(store, { path: 'dots.opacity', label: 'Opacity', min: 0, max: 1, step: 0.01, when: dotsOn }),
+      subhead('Size & position', { when: dotsOn }),
+      slider(store, { path: 'dots.spacing', label: 'Spacing', min: 4, max: 200, step: 0.5, unit: 'px', when: dotsOn }),
+      slider(store, { path: 'dots.aspect', label: 'Row spacing', min: 0.25, max: 4, step: 0.01, when: dotsOn, hint: 'Row spacing relative to column spacing (ring spacing for Radial)' }),
+      slider(store, { path: 'dots.size', label: 'Dot size', min: 0.02, max: 1.4, step: 0.005, when: dotsOn }),
+      slider(store, { path: 'dots.sizeVar', label: 'Size variation', min: 0, max: 1, step: 0.01, when: dotsOn }),
+      slider(store, { path: 'dots.jitter', label: 'Position jitter', min: 0, max: 1, step: 0.01, when: dotsOn, hint: 'Random offset of each dot' }),
+      slider(store, { path: 'dots.density', label: 'Density', min: 0.02, max: 1, step: 0.01, when: dotsOn, hint: 'Share of dots that are drawn' }),
+      slider(store, { path: 'dots.rotation', label: 'Rotation', min: -180, max: 180, step: 0.5, unit: '°', when: dotsOn }),
+      slider(store, { path: 'dots.offsetX', label: 'Position X', min: -400, max: 400, step: 0.5, unit: 'px', when: dotsOn }),
+      slider(store, { path: 'dots.offsetY', label: 'Position Y', min: -400, max: 400, step: 0.5, unit: 'px', when: dotsOn }),
+      subhead('Look', { when: dotsOn }),
+      slider(store, { path: 'dots.softness', label: 'Softness', min: 0, max: 1, step: 0.01, when: dotsOn, hint: 'Blurry, glowing edges' }),
+      slider(store, { path: 'dots.halftone', label: 'Halftone', min: 0, max: 1, step: 0.01, when: dotsOn, hint: 'Dot size follows the brightness of the background' }),
+      toggle(store, { path: 'dots.invert', label: 'Bigger dots in light areas', when: (s) => dotsOn(s) && s.dots.halftone > 0 }),
+      slider(store, { path: 'dots.matte', label: 'Background dim', min: 0, max: 1, step: 0.01, when: dotsOn, hint: 'Darkens the space between dots. With “From background” it makes an LED-screen look' }),
+      slider(store, { path: 'dots.fade', label: 'Edge fade', min: 0, max: 1, step: 0.01, when: dotsOn }),
+      subhead('Animation', { when: (s) => dotsOn(s) && motion(s) }),
+      slider(store, { path: 'dots.flicker', label: 'Flicker', min: 0, max: 1, step: 0.01, when: (s) => dotsOn(s) && motion(s) }),
+      slider(store, { path: 'dots.flickerSpeed', label: 'Flicker speed', min: 1, max: 10, step: 1, integer: true, when: (s) => dotsOn(s) && motion(s) && s.dots.flicker > 0 }),
+      slider(store, { path: 'dots.wave', label: 'Wave', min: 0, max: 1, step: 0.01, when: (s) => dotsOn(s), hint: 'Rings of bigger and smaller dots around the focus point' }),
+      slider(store, { path: 'dots.waveFreq', label: 'Wave rings', min: 0.5, max: 16, step: 0.1, when: (s) => dotsOn(s) && s.dots.wave > 0 }),
+      slider(store, { path: 'dots.waveSpeed', label: 'Wave travel', min: -6, max: 6, step: 1, integer: true, when: (s) => dotsOn(s) && motion(s) && s.dots.wave > 0 }),
+      slider(store, { path: 'dots.scrollX', label: 'Scroll X', min: -8, max: 8, step: 1, integer: true, unit: 'cells', when: (s) => dotsOn(s) && motion(s) && s.dots.layout !== 'radial' }),
+      slider(store, { path: 'dots.scrollX', label: 'Orbit', min: -8, max: 8, step: 1, integer: true, when: (s) => dotsOn(s) && motion(s) && s.dots.layout === 'radial' }),
+      slider(store, { path: 'dots.scrollY', label: 'Scroll Y', min: -8, max: 8, step: 1, integer: true, unit: 'cells', when: (s) => dotsOn(s) && motion(s) && s.dots.layout !== 'radial' }),
+    ],
+  }), { label: 'Dots', active: dotsOn });
+
+  // ---- Glitter
+  const glitterOn = (s) => s.glitter.amount > 0;
+  addR(section({
+    id: 'glitter', title: 'Glitter', badge: (s) => (glitterOn(s) ? 'On' : 'Off'), items: [
+      slider(store, { path: 'glitter.amount', label: 'Density', min: 0, max: 1, step: 0.005, format: (v) => (v > 0 ? v.toFixed(3) : 'Off') }),
+      choices(store, { path: 'glitter.shape', label: 'Sparkle', columns: 3, options: GLITTER_SHAPES, when: glitterOn }),
+      color(store, { path: 'glitter.color', label: 'Color', when: glitterOn }),
+      slider(store, { path: 'glitter.tint', label: 'Pick up background', min: 0, max: 1, step: 0.01, when: glitterOn, hint: 'Mixes the sparkle color with the colors underneath' }),
+      slider(store, { path: 'glitter.spacing', label: 'Spacing', min: 4, max: 200, step: 1, unit: 'px', when: glitterOn }),
+      slider(store, { path: 'glitter.size', label: 'Size', min: 0.3, max: 12, step: 0.05, when: glitterOn }),
+      slider(store, { path: 'glitter.variation', label: 'Size variation', min: 0, max: 1, step: 0.01, when: glitterOn }),
+      slider(store, { path: 'glitter.rays', label: 'Ray length', min: 0, max: 2, step: 0.01, when: (s) => glitterOn(s) && ['star', 'star6', 'cross', 'diamond'].includes(s.glitter.shape) }),
+      slider(store, { path: 'glitter.angle', label: 'Ray angle', min: 0, max: 90, step: 0.5, unit: '°', when: (s) => glitterOn(s) && ['star', 'star6', 'cross', 'diamond'].includes(s.glitter.shape) }),
+      slider(store, { path: 'glitter.brightness', label: 'Brightness', min: 0, max: 4, step: 0.01, when: glitterOn }),
+      slider(store, { path: 'glitter.twinkle', label: 'Twinkle speed', min: 0, max: 8, step: 1, integer: true, format: (v) => (v > 0 ? String(v) : 'Static'), when: (s) => glitterOn(s) && motion(s) }),
+      slider(store, { path: 'glitter.flicker', label: 'Twinkle depth', min: 0, max: 1, step: 0.01, when: (s) => glitterOn(s) && motion(s) && s.glitter.twinkle > 0 }),
+    ],
+  }), { label: 'Glitter', active: glitterOn });
+
+  addR(section({
+    id: 'texture', title: 'Grain', badge: (s) => (s.effects.grain > 0 ? 'On' : 'Off'), items: [
       slider(store, { path: 'effects.grain', label: 'Grain', min: 0, max: 1, step: 0.005 }),
       slider(store, { path: 'effects.grainSize', label: 'Grain size', min: 0.5, max: 8, step: 0.1, when: (s) => s.effects.grain > 0 }),
       select(store, { path: 'effects.grainBlend', label: 'Blend', options: BLEND_OPTIONS, when: (s) => s.effects.grain > 0 }),
       toggle(store, { path: 'effects.grainMono', label: 'Monochrome', when: (s) => s.effects.grain > 0 }),
-      toggle(store, { path: 'effects.grainAnimated', label: 'Film grain (animated)', when: (s) => s.effects.grain > 0 }),
-      subhead('Glitter'),
-      slider(store, { path: 'effects.glitter', label: 'Density', min: 0, max: 1, step: 0.005 }),
-      slider(store, { path: 'effects.glitterScale', label: 'Spacing', min: 4, max: 200, step: 1, when: (s) => s.effects.glitter > 0 }),
-      slider(store, { path: 'effects.glitterSize', label: 'Size', min: 0.3, max: 10, step: 0.05, when: (s) => s.effects.glitter > 0 }),
-      slider(store, { path: 'effects.glitterRays', label: 'Star rays', min: 0, max: 2, step: 0.01, when: (s) => s.effects.glitter > 0 }),
-      slider(store, { path: 'effects.glitterBrightness', label: 'Brightness', min: 0, max: 4, step: 0.01, when: (s) => s.effects.glitter > 0 }),
-      slider(store, { path: 'effects.glitterTint', label: 'Tint', min: 0, max: 1, step: 0.01, when: (s) => s.effects.glitter > 0, hint: 'White sparkle ↔ picks up the colors below' }),
+      toggle(store, { path: 'effects.grainAnimated', label: 'Film grain (animated)', when: (s) => s.effects.grain > 0 && motion(s) }),
     ],
-  }));
+  }), { label: 'Grain', active: (s) => s.effects.grain > 0 });
 
-  add(right, section({
-    id: 'pattern', title: 'Pattern', open: false, items: [
-      select(store, {
-        path: 'pattern.type', label: 'Pattern', options: [
-          { value: 'none', label: 'None' },
-          { value: 'dots', label: 'Dots' },
-          { value: 'grid', label: 'Grid' },
-          { value: 'lines', label: 'Lines' },
-          { value: 'waves', label: 'Wavy lines' },
-          { value: 'checker', label: 'Checker' },
-          { value: 'hex', label: 'Hexagons' },
-          { value: 'cross', label: 'Plus signs' },
-          { value: 'halftone', label: 'Halftone' },
-          { value: 'scanlines', label: 'Scanlines' },
-          { value: 'contours', label: 'Contour lines' },
-          { value: 'rings', label: 'Rings' },
-        ],
-      }),
-      color(store, { path: 'pattern.color', label: 'Color', when: (s) => s.pattern.type !== 'none' }),
-      select(store, { path: 'pattern.blend', label: 'Blend', options: BLEND_OPTIONS, when: (s) => s.pattern.type !== 'none' }),
-      slider(store, { path: 'pattern.opacity', label: 'Opacity', min: 0, max: 1, step: 0.01, when: (s) => s.pattern.type !== 'none' }),
-      slider(store, { path: 'pattern.scale', label: 'Scale', min: 2, max: 200, step: 0.5, when: (s) => s.pattern.type !== 'none', hint: 'Cell size (for contours: line count)' }),
-      slider(store, { path: 'pattern.width', label: 'Weight', min: 0, max: 1, step: 0.01, when: (s) => s.pattern.type !== 'none' }),
-      slider(store, { path: 'pattern.rotation', label: 'Rotation', min: 0, max: 180, step: 1, unit: '°', when: (s) => !['none', 'contours', 'rings'].includes(s.pattern.type) }),
-    ],
-  }));
-
-  add(right, section({
+  addR(section({
     id: 'light', title: 'Light & lens', open: false, items: [
       slider(store, { path: 'effects.glow', label: 'Glow', min: 0, max: 2, step: 0.01, hint: 'Bloom around bright areas' }),
       slider(store, { path: 'effects.glowThreshold', label: 'Glow threshold', min: 0, max: 1, step: 0.01, when: (s) => s.effects.glow > 0 }),
@@ -280,9 +378,9 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'effects.dither', label: 'Dither levels', min: 0, max: 16, step: 1, integer: true, format: (v) => (v >= 2 ? String(v) : 'Off'), hint: 'Ordered (Bayer) dithering with N levels per channel' }),
       slider(store, { path: 'effects.ditherScale', label: 'Dither pixel', min: 1, max: 12, step: 0.5, when: (s) => s.effects.dither >= 2 }),
     ],
-  }));
+  }), { label: 'Light', active: (s) => s.effects.glow > 0 || s.effects.soft > 0 || s.effects.chroma > 0 || s.effects.vignette > 0 || s.effects.dither >= 2 });
 
-  add(right, section({
+  addR(section({
     id: 'adjust', title: 'Color grading', open: false, items: [
       slider(store, { path: 'adjust.exposure', label: 'Exposure', min: -3, max: 3, step: 0.01, unit: 'EV' }),
       slider(store, { path: 'adjust.contrast', label: 'Contrast', min: 0.3, max: 2, step: 0.01 }),
@@ -291,9 +389,9 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'adjust.hue', label: 'Hue shift', min: -180, max: 180, step: 1, unit: '°' }),
       slider(store, { path: 'adjust.temperature', label: 'Temperature', min: -1, max: 1, step: 0.01 }),
     ],
-  }));
+  }), { label: 'Color', active: (s) => { const a = s.adjust; return a.exposure !== 0 || a.contrast !== 1 || a.brightness !== 0 || a.saturation !== 1 || a.hue !== 0 || a.temperature !== 0; } });
 
-  add(right, section({
+  const motionSec = addR(section({
     id: 'motion', title: 'Motion', items: [
       note('Every motion is a whole number of cycles, so the animation loops seamlessly.'),
       slider(store, { path: 'anim.duration', label: 'Loop length', min: 2, max: 60, step: 0.5, unit: 's' }),
@@ -304,10 +402,23 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'anim.meshMotion', label: 'Mesh orbit', min: 0, max: 1, step: 0.01, when: is('mesh') }),
       slider(store, { path: 'anim.wavesSpeed', label: 'Wave travel', min: -6, max: 6, step: 1, integer: true, when: (s) => s.distort.waves > 0 }),
       slider(store, { path: 'anim.rippleSpeed', label: 'Ripple travel', min: -8, max: 8, step: 1, integer: true, when: (s) => s.distort.ripple > 0 }),
-      slider(store, { path: 'anim.twinkle', label: 'Twinkle', min: 0, max: 8, step: 1, integer: true, when: (s) => s.effects.glitter > 0 }),
       slider(store, { path: 'anim.hueCycle', label: 'Hue cycle', min: -3, max: 3, step: 1, integer: true, unit: 'turns' }),
+      note('Pattern, dots, glass and glitter each have their own animation controls in their sections.'),
     ],
-  }));
+  }), { label: 'Motion', active: motion });
+
+  // Quick navigation chips at the top of the right panel.
+  const chips = rightSecs.map(({ sec, chip }) => {
+    const b = h('button', {
+      type: 'button', class: 'nav-chip',
+      onclick: () => {
+        sec.open();
+        sec.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      },
+    }, h('span', { class: 'chip-dot' }), chip.label);
+    return { b, chip, sec };
+  });
+  right.prepend(h('nav', { class: 'panel-nav', 'aria-label': 'Effect sections' }, chips.map((c) => c.b)));
 
   function sync(state) {
     for (const c of all) {
@@ -318,6 +429,143 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       }
       c.sync(state);
     }
+    motionSec.el.hidden = state.output === 'still';
+    chips.forEach(({ b, chip, sec }) => {
+      b.classList.toggle('on', !!chip.active(state));
+      b.hidden = sec.el.hidden;
+    });
   }
   return { sync };
+}
+
+// ---------------------------------------------------------------- data & helpers
+
+const GLASS_STYLES = [
+  { value: 'none', label: 'Off', glyph: 'g-off' },
+  { value: 'ribs', label: 'Ribs', glyph: 'g-ribs' },
+  { value: 'waves', label: 'Waves', glyph: 'g-waves' },
+  { value: 'rings', label: 'Rings', glyph: 'g-rings' },
+  { value: 'tiles', label: 'Tiles', glyph: 'g-tiles' },
+  { value: 'hex', label: 'Hex', glyph: 'g-hex' },
+  { value: 'diamonds', label: 'Prism', glyph: 'g-diamonds' },
+  { value: 'bubbles', label: 'Bubble', glyph: 'g-bubbles' },
+  { value: 'shards', label: 'Shards', glyph: 'g-shards' },
+  { value: 'frosted', label: 'Frost', glyph: 'g-frosted' },
+];
+
+const DOT_LAYOUTS = [
+  { value: 'grid', label: 'Grid', char: '▦' },
+  { value: 'hex', label: 'Hex', char: '⬡' },
+  { value: 'scatter', label: 'Scatter', char: '⁘' },
+  { value: 'radial', label: 'Radial', char: '◎' },
+];
+
+const DOT_SHAPES = [
+  { value: 'circle', label: 'Circle', char: '●' },
+  { value: 'square', label: 'Square', char: '■' },
+  { value: 'diamond', label: 'Diamond', char: '◆' },
+  { value: 'ring', label: 'Ring', char: '○' },
+  { value: 'sparkle', label: 'Sparkle', char: '✦' },
+  { value: 'plus', label: 'Plus', char: '✚' },
+];
+
+const GLITTER_SHAPES = [
+  { value: 'star', label: 'Star', char: '✦' },
+  { value: 'star6', label: '6-ray', char: '✶' },
+  { value: 'cross', label: 'Cross', char: '✛' },
+  { value: 'dot', label: 'Dot', char: '•' },
+  { value: 'diamond', label: 'Gem', char: '◆' },
+  { value: 'bokeh', label: 'Bokeh', char: '◯' },
+];
+
+const PATTERN_TYPES = [
+  { value: 'grid', label: 'Grid' },
+  { value: 'perspective', label: 'Perspective grid' },
+  { value: 'lines', label: 'Lines' },
+  { value: 'crosshatch', label: 'Crosshatch' },
+  { value: 'waves', label: 'Wavy lines' },
+  { value: 'zigzag', label: 'Zigzag' },
+  { value: 'dots', label: 'Dots' },
+  { value: 'halftone', label: 'Halftone' },
+  { value: 'checker', label: 'Checker' },
+  { value: 'diamonds', label: 'Diamonds' },
+  { value: 'hex', label: 'Hexagons' },
+  { value: 'triangles', label: 'Triangles' },
+  { value: 'cross', label: 'Plus signs' },
+  { value: 'scanlines', label: 'Scanlines' },
+  { value: 'contours', label: 'Contour lines' },
+  { value: 'rings', label: 'Rings' },
+];
+
+const TYPE_LABEL = Object.fromEntries(PATTERN_TYPES.map((t) => [t.value, t.label]));
+
+/** Layer tabs for the pattern stack: select, add, duplicate, reorder, delete. */
+function patternLayers(store, ui) {
+  const tabs = h('div', { class: 'layer-tabs', role: 'tablist' });
+  const addBtn = h('button', {
+    type: 'button', class: 'layer-add', title: 'Add a pattern layer',
+    onclick: () => {
+      if (store.state.patterns.length >= MAX_PATTERN_LAYERS) return;
+      store.update((s) => s.patterns.push(defaultPatternLayer('grid')), { path: 'patterns' });
+      ui.patternLayer = store.state.patterns.length - 1;
+      store.emit({ path: 'patterns' });
+    },
+  }, icon('plus', 14), 'Add layer');
+  const act = (fn) => () => {
+    if (!store.state.patterns[ui.patternLayer]) return;
+    fn();
+  };
+  const dupBtn = h('button', {
+    type: 'button', class: 'icon-btn', title: 'Duplicate layer',
+    onclick: act(() => {
+      if (store.state.patterns.length >= MAX_PATTERN_LAYERS) return;
+      const i = ui.patternLayer;
+      store.update((s) => s.patterns.splice(i + 1, 0, JSON.parse(JSON.stringify(s.patterns[i]))), { path: 'patterns' });
+      ui.patternLayer = i + 1;
+      store.emit({ path: 'patterns' });
+    }),
+  }, icon('copy', 15));
+  const upBtn = h('button', {
+    type: 'button', class: 'icon-btn', title: 'Move layer up (drawn later)',
+    onclick: act(() => {
+      const i = ui.patternLayer;
+      if (i >= store.state.patterns.length - 1) return;
+      store.update((s) => s.patterns.splice(i, 2, s.patterns[i + 1], s.patterns[i]), { path: 'patterns' });
+      ui.patternLayer = i + 1;
+      store.emit({ path: 'patterns' });
+    }),
+  }, icon('arrowUp', 15));
+  const delBtn = h('button', {
+    type: 'button', class: 'icon-btn', title: 'Delete layer',
+    onclick: act(() => {
+      const i = ui.patternLayer;
+      store.update((s) => s.patterns.splice(i, 1), { path: 'patterns' });
+      ui.patternLayer = Math.max(0, Math.min(i, store.state.patterns.length - 1));
+      store.emit({ path: 'patterns' });
+    }),
+  }, icon('trash', 15));
+  const tools = h('div', { class: 'layer-tools' }, dupBtn, upBtn, delBtn);
+  const el = h('div', { class: 'ctl ctl-layers' }, h('div', { class: 'layer-row' }, tabs, addBtn), tools);
+
+  return custom(el, {
+    sync(state) {
+      const n = state.patterns.length;
+      if (ui.patternLayer >= n) ui.patternLayer = Math.max(0, n - 1);
+      tabs.innerHTML = '';
+      state.patterns.forEach((l, i) => {
+        tabs.append(h('button', {
+          type: 'button', role: 'tab', class: `layer-tab${i === ui.patternLayer ? ' active' : ''}${l.on ? '' : ' muted'}`,
+          title: `${TYPE_LABEL[l.type] || l.type}${l.on ? '' : ' (hidden)'}`,
+          onclick: () => {
+            ui.patternLayer = i;
+            store.emit({ path: 'patterns' });
+          },
+        }, h('span', { class: 'layer-num' }, String(i + 1)), TYPE_LABEL[l.type] || l.type));
+      });
+      addBtn.disabled = n >= MAX_PATTERN_LAYERS;
+      tools.hidden = n === 0;
+      dupBtn.disabled = n >= MAX_PATTERN_LAYERS;
+      upBtn.disabled = ui.patternLayer >= n - 1;
+    },
+  });
 }

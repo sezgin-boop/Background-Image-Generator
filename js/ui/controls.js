@@ -6,12 +6,16 @@ import { isHex, normalizeHex } from '../color.js';
 
 const DEFAULTS = defaultState();
 
+/** Paths may be strings or functions (for controls bound to the selected layer). */
+const resolve = (path) => (typeof path === 'function' ? path() : path);
+
 function decimals(step) {
   const s = String(step);
   return s.includes('.') ? s.split('.')[1].length : 0;
 }
 
-export function slider(store, { path, label, min, max, step = 0.01, unit = '', format, hint, when, integer }) {
+export function slider(store, { path: rawPath, label, min, max, step = 0.01, unit = '', format, hint, when, integer, def: defValue }) {
+  const path = () => resolve(rawPath);
   const dec = decimals(step);
   const fmt = format || ((v) => Number(v).toFixed(dec));
   const range = h('input', { type: 'range', min, max, step, 'aria-label': label });
@@ -25,11 +29,11 @@ export function slider(store, { path, label, min, max, step = 0.01, unit = '', f
     const n = Math.min(max, Math.max(min, v));
     return integer ? Math.round(n) : n;
   };
-  range.addEventListener('input', () => store.set(path, clampV(parseFloat(range.value)), { commit: false }));
+  range.addEventListener('input', () => store.set(path(), clampV(parseFloat(range.value)), { commit: false }));
   range.addEventListener('change', () => store.commit());
   const applyNum = () => {
     const v = parseFloat(num.value);
-    if (Number.isFinite(v)) store.set(path, clampV(v));
+    if (Number.isFinite(v)) store.set(path(), clampV(v));
     else sync(store.state);
   };
   num.addEventListener('change', applyNum);
@@ -37,18 +41,19 @@ export function slider(store, { path, label, min, max, step = 0.01, unit = '', f
     if (e.key === 'Enter') { applyNum(); num.blur(); }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const cur = getPath(store.state, path);
+      const cur = getPath(store.state, path());
       const mult = e.shiftKey ? 10 : 1;
-      store.set(path, clampV(cur + (e.key === 'ArrowUp' ? 1 : -1) * step * mult));
+      store.set(path(), clampV(cur + (e.key === 'ArrowUp' ? 1 : -1) * step * mult));
     }
   });
   lab.addEventListener('dblclick', () => {
-    const def = getPath(DEFAULTS, path);
-    if (def !== undefined) store.set(path, def);
+    const def = defValue !== undefined ? defValue : getPath(DEFAULTS, path());
+    if (def !== undefined) store.set(path(), def);
   });
 
   function sync(state) {
-    const v = getPath(state, path);
+    const v = getPath(state, path());
+    if (v === undefined) return;
     if (document.activeElement !== range) range.value = v;
     if (document.activeElement !== num) num.value = fmt(v);
     const pct = ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100;
@@ -57,7 +62,8 @@ export function slider(store, { path, label, min, max, step = 0.01, unit = '', f
   return { el: row, sync, when };
 }
 
-export function select(store, { path, label, options, when, hint, onChange }) {
+export function select(store, { path: rawPath, label, options, when, hint, onChange }) {
+  const path = rawPath ? () => resolve(rawPath) : null;
   const sel = h('select', { 'aria-label': label });
   const fill = (opts) => {
     sel.innerHTML = '';
@@ -72,7 +78,7 @@ export function select(store, { path, label, options, when, hint, onChange }) {
   fill(options);
   sel.addEventListener('change', () => {
     if (onChange) onChange(sel.value);
-    else store.set(path, sel.value);
+    else store.set(path(), sel.value);
   });
   const row = h('div', { class: 'ctl ctl-inline' },
     h('label', { class: 'ctl-label', title: hint || '' }, label),
@@ -82,14 +88,15 @@ export function select(store, { path, label, options, when, hint, onChange }) {
     when,
     select: sel,
     sync(state) {
-      if (path && document.activeElement !== sel) sel.value = getPath(state, path);
+      if (path && document.activeElement !== sel) sel.value = getPath(state, path());
     },
   };
 }
 
-export function segmented(store, { path, label, options, when, hint }) {
+export function segmented(store, { path: rawPath, label, options, when, hint }) {
+  const path = () => resolve(rawPath);
   const btns = options.map((o) =>
-    h('button', { type: 'button', class: 'seg-btn', 'data-v': o.value, title: o.title || o.label, onclick: () => store.set(path, o.value) },
+    h('button', { type: 'button', class: 'seg-btn', 'data-v': o.value, title: o.title || o.label, onclick: () => store.set(path(), o.value) },
       o.icon ? icon(o.icon, 14) : null, o.label));
   const row = h('div', { class: 'ctl ctl-seg' },
     label ? h('label', { class: 'ctl-label', title: hint || '' }, label) : null,
@@ -98,22 +105,23 @@ export function segmented(store, { path, label, options, when, hint }) {
     el: row,
     when,
     sync(state) {
-      const v = getPath(state, path);
+      const v = getPath(state, path());
       btns.forEach((b, i) => b.classList.toggle('active', options[i].value === v));
     },
   };
 }
 
-export function toggle(store, { path, label, when, hint }) {
+export function toggle(store, { path: rawPath, label, when, hint }) {
+  const path = () => resolve(rawPath);
   const input = h('input', { type: 'checkbox', role: 'switch' });
-  input.addEventListener('change', () => store.set(path, input.checked));
+  input.addEventListener('change', () => store.set(path(), input.checked));
   const row = h('label', { class: 'ctl ctl-inline ctl-toggle', title: hint || '' },
     h('span', { class: 'ctl-label' }, label), h('span', { class: 'switch' }, input, h('span', { class: 'switch-knob' })));
   return {
     el: row,
     when,
     sync(state) {
-      input.checked = !!getPath(state, path);
+      input.checked = !!getPath(state, path());
     },
   };
 }
@@ -150,15 +158,50 @@ export function colorInput({ value, onInput, onChange, label }) {
   };
 }
 
-export function color(store, { path, label, when }) {
+export function color(store, { path: rawPath, label, when }) {
+  const path = () => resolve(rawPath);
   const ci = colorInput({
-    value: getPath(store.state, path),
+    value: getPath(store.state, path()) || '#ffffff',
     label,
-    onInput: (v) => store.set(path, v, { commit: false }),
+    onInput: (v) => store.set(path(), v, { commit: false }),
     onChange: () => store.commit(),
   });
   const row = h('div', { class: 'ctl ctl-inline' }, h('label', { class: 'ctl-label' }, label), ci.el);
-  return { el: row, when, sync: (state) => ci.set(getPath(state, path)) };
+  return {
+    el: row,
+    when,
+    sync: (state) => {
+      const v = getPath(state, path());
+      if (v) ci.set(v);
+    },
+  };
+}
+
+/**
+ * Visual choice grid (buttons with a glyph and a label). `options`: [{ value, label, glyph, title }].
+ */
+export function choices(store, { path: rawPath, label, options, when, columns = 4, onPick }) {
+  const path = () => resolve(rawPath);
+  const btns = options.map((o) =>
+    h('button', {
+      type: 'button', class: 'choice-btn', title: o.title || o.label,
+      onclick: () => (onPick ? onPick(o.value) : store.set(path(), o.value)),
+    }, h('span', { class: `choice-glyph ${o.glyph || ''}` }, o.char || ''), h('span', { class: 'choice-label' }, o.label)));
+  const grid = h('div', { class: 'choice-grid', style: { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } }, btns);
+  const row = h('div', { class: 'ctl ctl-seg' }, label ? h('label', { class: 'ctl-label' }, label) : null, grid);
+  return {
+    el: row,
+    when,
+    sync(state) {
+      const v = getPath(state, path());
+      btns.forEach((b, i) => b.classList.toggle('active', options[i].value === v));
+    },
+  };
+}
+
+export function button(labelText, { onClick, iconName, when, variant = '' } = {}) {
+  const b = h('button', { type: 'button', class: `btn small wide-btn ${variant}`, onclick: onClick }, iconName ? icon(iconName, 15) : null, labelText);
+  return { el: h('div', { class: 'ctl' }, b), when, sync() {} };
 }
 
 export function subhead(text, { when, hint } = {}) {
@@ -176,7 +219,7 @@ export function custom(el, { sync, when } = {}) {
 /**
  * Collapsible panel section. `items` are control objects; returns { el, controls }.
  */
-export function section({ id, title, items, open = true, badge }) {
+export function section({ id, title, items, open = true, badge, hint }) {
   const saved = (() => {
     try {
       return localStorage.getItem(`backdrop:sec:${id}`);
@@ -186,13 +229,13 @@ export function section({ id, title, items, open = true, badge }) {
   })();
   const isOpen = saved == null ? open : saved === '1';
   const body = h('div', { class: 'section-body' }, items.map((c) => c.el));
-  const head = h('button', { type: 'button', class: 'section-head', 'aria-expanded': String(isOpen) },
+  const badgeEl = h('span', { class: 'section-badge', hidden: true });
+  const head = h('button', { type: 'button', class: 'section-head', 'aria-expanded': String(isOpen), title: hint || '' },
     h('span', { class: 'section-title' }, title),
-    badge ? h('span', { class: 'section-badge' }, badge) : null,
+    badgeEl,
     icon('chevron', 14));
   const el = h('section', { class: `section${isOpen ? ' open' : ''}`, 'data-id': id }, head, body);
-  head.addEventListener('click', () => {
-    const now = !el.classList.contains('open');
+  const setOpen = (now) => {
     el.classList.toggle('open', now);
     head.setAttribute('aria-expanded', String(now));
     try {
@@ -200,6 +243,19 @@ export function section({ id, title, items, open = true, badge }) {
     } catch {
       /* storage unavailable */
     }
-  });
-  return { el, controls: items };
+  };
+  head.addEventListener('click', () => setOpen(!el.classList.contains('open')));
+  const controls = [...items];
+  if (badge) {
+    controls.push({
+      el: badgeEl,
+      sync(state) {
+        const text = badge(state);
+        badgeEl.hidden = !text;
+        badgeEl.textContent = text || '';
+        badgeEl.classList.toggle('on', !!text && text !== 'Off');
+      },
+    });
+  }
+  return { el, controls, id, title, open: () => setOpen(true) };
 }
