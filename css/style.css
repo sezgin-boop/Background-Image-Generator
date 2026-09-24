@@ -47,8 +47,7 @@ button:disabled { cursor: default; opacity: 0.4; }
   grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--panel-w);
   grid-template-rows: 52px minmax(0, 1fr);
   grid-template-areas: "top top top" "left stage right";
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -657,9 +656,9 @@ kbd {
 
 @media (max-width: 1000px) {
   html, body { overflow: auto; height: auto; }
-  .app { display: flex; flex-direction: column; height: auto; min-height: 100dvh; }
-  .topbar { position: sticky; top: 0; height: 52px; flex: none; order: 0; }
-  .stage { position: sticky; top: 52px; z-index: 10; flex: none; order: 1; height: 46vh; height: 46dvh; border-bottom: 1px solid var(--line); }
+  .app { display: flex; flex-direction: column; height: auto; min-height: 100%; }
+  .topbar { position: sticky; top: env(safe-area-inset-top, 0px); height: 52px; flex: none; order: 0; }
+  .stage { position: sticky; top: calc(52px + env(safe-area-inset-top, 0px)); z-index: 10; flex: none; order: 1; height: 46vh; height: 46dvh; border-bottom: 1px solid var(--line); }
   .panel-left { order: 2; }
   .panel-right { order: 3; }
   .panel { overflow: visible; border: 0; }
@@ -673,7 +672,7 @@ kbd {
   .btn .label { display: none; }
   .btn { padding: 0 9px; }
   .btn.wide .label, .btn.wide { padding: 0 12px; }
-  .topbar { padding: 0 8px 0 12px; }
+  .topbar { padding: 0 12px 0 16px; }
   .time { min-width: 0; }
 }
 

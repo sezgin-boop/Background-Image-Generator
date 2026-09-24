@@ -66,13 +66,15 @@ export function toast(message, { error = false, ms = 2600 } = {}) {
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
-export function downloadBlob(blob, filename) {
+/** Save a file. Resolves true once the download has been handed to the browser. */
+export async function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: filename });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return true;
 }
 
 export function slug(str) {

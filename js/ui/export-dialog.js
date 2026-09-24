@@ -123,7 +123,7 @@ export function createExportDialog({ store, getLoopT, setBusy }) {
       h('button', {
         type: 'button', class: 'btn wide', onclick: () => {
           const blob = new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' });
-          downloadBlob(blob, `${slug(store.state.name)}.backdrop.json`);
+          downloadBlob(blob, `${slug(store.state.name)}.backdrop.json`).then((ok) => ok && toast('Project saved'));
         },
       }, icon('download', 16), 'Save .json')),
     h('button', { type: 'button', class: 'btn wide', onclick: () => fileInput.click() }, icon('upload', 16), 'Open project (.json)'),
@@ -177,8 +177,9 @@ export function createExportDialog({ store, getLoopT, setBusy }) {
     setWorking(true);
     try {
       const res = await exportImage(store.state, getLoopT(), { format: prefs.format, scale: prefs.scale, quality: prefs.quality });
-      downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}.${res.ext}`);
-      toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
+      if (await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}.${res.ext}`)) {
+        toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
+      }
     } catch (e) {
       console.error(e);
       toast(e.message || 'Image export failed', { error: true });
@@ -205,9 +206,11 @@ export function createExportDialog({ store, getLoopT, setBusy }) {
       const res = await exportVideo(store.state, {
         container: prefs.vformat, scale: prefs.vscale, fps: prefs.fps, loops: prefs.loops, quality: prefs.vquality, onProgress, signal: abort.signal,
       });
-      downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${prefs.fps}fps.${res.ext}`);
+      const saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${prefs.fps}fps.${res.ext}`);
       const mb = (res.blob.size / 1048576).toFixed(1);
-      if (res.ext === 'mp4' && !String(res.codec).startsWith('avc1')) {
+      if (!saved) {
+        // The save was declined or failed; downloadBlob already said why.
+      } else if (res.ext === 'mp4' && !String(res.codec).startsWith('avc1')) {
         toast(`Saved MP4 (${mb} MB) using VP9 — this browser can’t encode H.264, so some players (e.g. QuickTime) may not open it.`, { ms: 7000 });
       } else if (res.realtime) {
         toast(`Saved ${res.ext.toUpperCase()} (${mb} MB, recorded in real time)`);
@@ -229,15 +232,16 @@ export function createExportDialog({ store, getLoopT, setBusy }) {
     }
   }
 
-  function doHTML(preview) {
+  async function doHTML(preview) {
     const blob = exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps });
     if (preview) {
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } else {
-      downloadBlob(blob, `${slug(store.state.name)}-live.html`);
-      toast(`Saved live wallpaper · ${(blob.size / 1024).toFixed(0)} KB`);
+      if (await downloadBlob(blob, `${slug(store.state.name)}-live.html`)) {
+        toast(`Saved live wallpaper · ${(blob.size / 1024).toFixed(0)} KB`);
+      }
     }
   }
 
