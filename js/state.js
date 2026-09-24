@@ -6,7 +6,7 @@ export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
 export const MAX_LINES = 2;
-export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo'];
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob'];
 
 export function defaultPatternLayer(type = 'grid') {
   return {
@@ -75,6 +75,24 @@ export function defaultElement(type = 'orb') {
         ...common, size: 0.28, squash: 0.62, tilt: -18, head: 10, direction: 1, trail: 0.72, lead: 0.06,
         width: 0.004, spread: 0.35, glow: 1, brightness: 1.6, tailLevel: 0.5, drift: 0.06, outward: 0.6,
         color: '#ffffff', glowColor: '#dfe3ea', tailColor: '#9aa1ad',
+      };
+    case 'particles':
+      return {
+        ...common, size: 0.3, layout: 'ring', density: 40, spread: 0.14, dotSize: 0.3, arms: 3, twist: 1,
+        brightness: 1.4, haze: 0.4, squash: 1, tilt: 0, twinkle: 2, flicker: 0.5, seed: 1, spin: 1,
+        color: '#ffffff', glowColor: '#8fb6ff', accent: '#ffc58a',
+      };
+    case 'beams':
+      return {
+        ...common, x: 0.5, y: -0.08, size: 1.2, angle: 90, spread: 32, count: 7, sharpness: 0.5,
+        fog: 0.5, fogScale: 3, brightness: 0.9, falloff: 1.2, dust: 0.4, glow: 0.3, speed: 1, seed: 1,
+        color: '#fff1d6', hazeColor: '#9fb8ff', glowColor: '#fff8ea',
+      };
+    case 'blob':
+      return {
+        ...common, size: 0.2, blobs: 3, gooey: 0.35, wobble: 0.3, orbit: 0.55, reflect: 0.35, bands: 1,
+        horizon: 0, highlight: 1, rim: 0.6, shadow: 0.35, depth: 0.6, angle: 0, morph: 1, seed: 1,
+        color: '#eef3fb', shadowColor: '#2c313b', rimColor: '#a9d4ff',
       };
     case 'line':
       return {
@@ -230,6 +248,45 @@ export function defaultState() {
     patterns: [],
     elements: [],
     tracks: [],
+    image: {
+      on: false,
+      asset: '',
+      name: '',
+      fit: 'cover',
+      x: 0.5,
+      y: 0.5,
+      scale: 1,
+      rotation: 0,
+      opacity: 1,
+      blend: 'normal',
+      place: 'behind',
+      distort: false,
+      colorize: 0,
+      fill: false,
+      tint: '#ffffff',
+    },
+    text: {
+      on: false,
+      content: 'Backdrop',
+      font: 'sans',
+      weight: 700,
+      italic: false,
+      upper: false,
+      size: 0.14,
+      spacing: 0,
+      lineHeight: 1.1,
+      align: 'center',
+      color: '#ffffff',
+      glow: 0,
+      glowColor: '#ffffff',
+      x: 0.5,
+      y: 0.5,
+      rotation: 0,
+      opacity: 1,
+      blend: 'normal',
+      place: 'over',
+      distort: false,
+    },
     dots: {
       on: false,
       layout: 'grid',
@@ -291,6 +348,8 @@ export function defaultState() {
       curveWaveSpeed: 1,
       pace: 0,
       paceCycles: 1,
+      audioGain: 1,
+      audioSmooth: 0.5,
     },
   };
 }
@@ -401,6 +460,12 @@ export function hydrate(partial) {
       return e;
     });
   s.tracks = normalizeTracks(s.tracks);
+  // Image and text layers: an asset id is a short token, never a URL; text is capped.
+  if (!/^img-[a-z0-9-]{1,40}$/.test(s.image.asset)) s.image.asset = '';
+  s.image.name = s.image.name.slice(0, 80);
+  s.text.content = s.text.content.slice(0, 400);
+  if (s.image.place !== 'over') s.image.place = 'behind';
+  if (s.text.place !== 'behind') s.text.place = 'over';
   if (s.output !== 'still') s.output = 'motion';
   s.canvas.width = Math.max(16, Math.min(8192, Math.round(s.canvas.width)));
   s.canvas.height = Math.max(16, Math.min(8192, Math.round(s.canvas.height)));

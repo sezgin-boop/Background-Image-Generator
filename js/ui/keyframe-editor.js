@@ -3,7 +3,7 @@
 
 import { h, icon } from './dom.js';
 import { colorInput } from './controls.js';
-import { EASES, WAVES, trackValue, kindOf, waveShape, pathSeed } from '../keyframes.js';
+import { EASES, WAVES, AUDIO_BANDS, trackValue, kindOf, waveShape, pathSeed } from '../keyframes.js';
 import { getPath } from '../state.js';
 import { pathGroup, pathName } from './keys.js';
 
@@ -17,13 +17,14 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
   const addSel = h('select', { 'aria-label': 'Setting to animate' });
   const addKeysBtn = h('button', { type: 'button', class: 'btn small', disabled: true, title: 'Animate with keyframes' }, icon('key', 13), h('span', { class: 'label' }, 'Keys'));
   const addWaveBtn = h('button', { type: 'button', class: 'btn small', disabled: true, title: 'Animate with a looping wave' }, icon('wave', 13), h('span', { class: 'label' }, 'Wave'));
+  const addAudioBtn = h('button', { type: 'button', class: 'btn small', disabled: true, title: 'Make it follow the music' }, icon('music', 13), h('span', { class: 'label' }, 'Music'));
   const prevBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Previous keyframe', onclick: () => keys.jump(-1) }, icon('prev', 15));
   const nextBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Next keyframe', onclick: () => keys.jump(1) }, icon('next', 15));
   const clearBtn = h('button', { type: 'button', class: 'btn small ghost', title: 'Remove every animation (settings keep their current values)', onclick: () => keys.clearAll() }, 'Clear all');
   const closeBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Close (K)', 'aria-label': 'Close keyframe editor', onclick: () => setOpen(false) }, icon('close', 15));
   const head = h('div', { class: 'keys-head' },
     h('span', { class: 'keys-title' }, icon('keys', 15), 'Keyframes'),
-    h('div', { class: 'keys-add' }, h('div', { class: 'select-wrap' }, addSel, icon('chevron', 14)), addKeysBtn, addWaveBtn),
+    h('div', { class: 'keys-add' }, h('div', { class: 'select-wrap' }, addSel, icon('chevron', 14)), addKeysBtn, addWaveBtn, addAudioBtn),
     h('span', { class: 'grow' }),
     prevBtn, nextBtn, clearBtn, closeBtn);
 
@@ -32,7 +33,7 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
   const rulerRow = h('div', { class: 'keys-row keys-ruler-row' }, h('div', { class: 'keys-label muted' }, 'Time'), ruler);
   const rows = h('div', { class: 'keys-rows' });
   const empty = h('p', { class: 'keys-empty' },
-    'Nothing is animated yet. Click the ◆ next to any setting (or pick one above) to add a keyframe at the playhead, move the playhead, change the value, and it animates. Right-click a ◆ for a looping wave.');
+    'Nothing is animated yet. Click the ◆ next to any setting (or pick one above) to add a keyframe at the playhead, move the playhead, change the value, and it animates. Right-click a ◆ for a looping wave, or to make it react to music.');
   const playhead = h('div', { class: 'keys-playhead' });
   const lanesOverlay = h('div', { class: 'keys-overlay' }, playhead);
   const body = h('div', { class: 'keys-body' }, h('div', { class: 'keys-grid' }, rulerRow, rows, lanesOverlay), empty);
@@ -130,13 +131,13 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
       },
     }, icon('eye', 13));
     const modeBtn = h('button', {
-      type: 'button', class: 'icon-btn tiny', title: tr.mode === 'wave' ? 'Switch to keyframes' : 'Switch to a looping wave',
+      type: 'button', class: 'icon-btn tiny', title: tr.mode === 'keys' ? 'Switch to a looping wave' : 'Switch to keyframes',
       onclick: (e) => {
         e.stopPropagation();
         sel = { path: tr.path, key: -1 };
-        keys.setMode(tr.path, tr.mode === 'wave' ? 'keys' : 'wave');
+        keys.setMode(tr.path, tr.mode === 'keys' ? 'wave' : 'keys');
       },
-    }, icon(tr.mode === 'wave' ? 'key' : 'wave', 13));
+    }, icon(tr.mode === 'keys' ? 'wave' : 'key', 13));
     const delBtn = h('button', {
       type: 'button', class: 'icon-btn tiny', title: 'Remove this animation',
       onclick: (e) => {
@@ -147,8 +148,15 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
     }, icon('trash', 13));
     const label = h('div', { class: 'keys-label', onclick: () => select(tr.path, -1) }, muteBtn, name, modeBtn, delBtn);
 
-    const lane = h('div', { class: `keys-lane${tr.mode === 'wave' ? ' wave' : ''}` });
-    if (tr.mode === 'wave' && tr.wave) {
+    const lane = h('div', { class: `keys-lane${tr.mode === 'wave' ? ' wave' : tr.mode === 'audio' ? ' audio' : ''}` });
+    if (tr.mode === 'audio' && tr.audio) {
+      // A live meter of the band this setting follows.
+      const band = AUDIO_BANDS.find((b) => b.id === tr.audio.band);
+      const bar = h('span', { class: 'audio-meter', 'data-band': tr.audio.band });
+      lane.append(bar, h('span', { class: 'audio-tag' }, icon('music', 11), band?.label || 'Music'));
+      if (kindOf(tr.audio.from) === 'color') lane.style.setProperty('--wave-grad', `linear-gradient(90deg, ${tr.audio.from}, ${tr.audio.to})`);
+      lane.addEventListener('pointerdown', () => select(tr.path, -1));
+    } else if (tr.mode === 'wave' && tr.wave) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 100 26');
       svg.setAttribute('preserveAspectRatio', 'none');
@@ -287,6 +295,32 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
     }
     inspector.hidden = false;
     const title = h('span', { class: 'kfi-title' }, `${tr.label || pathName(tr.path)} · ${pathGroup(store.state, tr.path)}`);
+    const kind = kindOf(getPath(store.state, tr.path));
+    const modes = [['keys', 'Keys', 'key'], ['wave', 'Wave', 'wave'], ['audio', 'Music', 'music']];
+    const modeSeg = h('div', { class: 'segmented compact kfi-modes', role: 'group', 'aria-label': 'Animate with' },
+      modes.map(([m, label, ic]) => h('button', {
+        type: 'button', class: `seg-btn${tr.mode === m ? ' active' : ''}`, disabled: m !== 'keys' && kind !== 'num' && kind !== 'color',
+        onclick: () => {
+          sel = { path: tr.path, key: -1 };
+          keys.setMode(tr.path, m);
+        },
+      }, icon(ic, 12), label)));
+    if (tr.mode === 'audio' && tr.audio) {
+      const a = tr.audio;
+      const set = (k, v, commit = true) => {
+        a[k] = v;
+        keys.changed(commit);
+      };
+      const bandSel = h('select', { 'aria-label': 'Follows' }, AUDIO_BANDS.map((b) => h('option', { value: b.id, title: b.title }, b.label)));
+      bandSel.value = a.band;
+      bandSel.addEventListener('change', () => set('band', bandSel.value));
+      inspector.append(title, modeSeg,
+        field('Follows', h('div', { class: 'select-wrap' }, bandSel, icon('chevron', 14))),
+        field('Quiet', valueEditor(tr, a.from, (v, c) => set('from', v, c))),
+        field('Loud', valueEditor(tr, a.to, (v, c) => set('to', v, c))),
+        h('span', { class: 'kfi-note' }, ui.audioActive?.() ? 'Listening. Play some music.' : 'Start the microphone or a music file in Motion → Music. Exports use the quiet value.'));
+      return;
+    }
     if (tr.mode === 'wave' && tr.wave) {
       const w = tr.wave;
       const set = (k, v, commit = true) => {
@@ -296,7 +330,7 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
       const shapeSel = h('select', { 'aria-label': 'Wave shape' }, WAVES.map((x) => h('option', { value: x.id, title: x.title }, x.label)));
       shapeSel.value = w.shape;
       shapeSel.addEventListener('change', () => set('shape', shapeSel.value));
-      inspector.append(title,
+      inspector.append(title, modeSeg,
         field('Shape', h('div', { class: 'select-wrap' }, shapeSel, icon('chevron', 14))),
         field('From', valueEditor(tr, w.from, (v, c) => set('from', v, c))),
         field('To', valueEditor(tr, w.to, (v, c) => set('to', v, c))),
@@ -313,7 +347,7 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
     });
     const loopField = h('label', { class: 'kfi-field kfi-check', title: 'After the last key, animate back to the first one so the loop is seamless' }, loop, h('span', null, 'Loop back'));
     if (!k) {
-      inspector.append(title, h('span', { class: 'kfi-note' }, `${tr.keys.length} key${tr.keys.length === 1 ? '' : 's'}. Click a key to edit it; double-click the lane to add one.`), loopField);
+      inspector.append(title, modeSeg, h('span', { class: 'kfi-note' }, `${tr.keys.length} key${tr.keys.length === 1 ? '' : 's'}. Click a key to edit it; double-click the lane to add one.`), loopField);
       return;
     }
     const setKey = (patch, commit = true) => {
@@ -363,10 +397,18 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
       addSel.append(h('optgroup', { label: g }, items.map((it) => h('option', { value: it.path }, it.label))));
     }
     addSel.value = [...addSel.options].some((o) => o.value === prev) ? prev : '';
-    addKeysBtn.disabled = addWaveBtn.disabled = !addSel.value;
+    addKeysBtn.disabled = addWaveBtn.disabled = addAudioBtn.disabled = !addSel.value;
   }
   addSel.addEventListener('change', () => {
-    addKeysBtn.disabled = addWaveBtn.disabled = !addSel.value;
+    addKeysBtn.disabled = addWaveBtn.disabled = addAudioBtn.disabled = !addSel.value;
+  });
+  addAudioBtn.addEventListener('click', () => {
+    const path = addSel.value;
+    if (!path) return;
+    sel = { path, key: -1 };
+    keys.addAudio(path);
+    addSel.value = '';
+    render();
   });
   addKeysBtn.addEventListener('click', () => {
     const path = addSel.value;
@@ -395,7 +437,7 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
     rows.replaceChildren(...tracks.map(renderRow));
     empty.hidden = tracks.length > 0;
     clearBtn.disabled = !tracks.length;
-    prevBtn.disabled = nextBtn.disabled = !tracks.some((t) => t.mode !== 'wave' && t.keys.length);
+    prevBtn.disabled = nextBtn.disabled = !tracks.some((t) => t.mode === 'keys' && t.keys.length);
     fillAddList();
     renderInspector();
   }
@@ -403,7 +445,7 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
   panel.addEventListener('keydown', (e) => {
     if ((e.key === 'Delete' || e.key === 'Backspace') && !(e.target instanceof HTMLInputElement)) {
       const tr = sel.path && keys.find(sel.path);
-      if (tr && tr.mode !== 'wave' && tr.keys[sel.key]) {
+      if (tr && tr.mode === 'keys' && tr.keys[sel.key]) {
         e.preventDefault();
         e.stopPropagation();
         tr.keys.splice(sel.key, 1);
@@ -425,9 +467,10 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
       render();
     },
     /** Per frame: move the playhead and highlight keys under it. */
-    tick(t) {
+    tick(t, levels) {
       if (!open) return;
       playhead.style.left = `${t * 100}%`;
+      if (levels) rows.querySelectorAll('.audio-meter').forEach((m) => m.style.setProperty('--lvl', (levels[m.dataset.band] || 0).toFixed(3)));
     },
   };
 }

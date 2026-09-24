@@ -109,6 +109,31 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     maskSize.style.transform = `translate(${cx * fit.w}px, ${cy * fit.h}px)`;
   }
 
+  // ---- Image and text layers: a move handle at each center.
+  const layerHandle = (key, char, label) => {
+    const el = h('div', { class: 'handle layer-handle', title: `${label} — drag to move`, hidden: true }, char);
+    let start = null;
+    dragHandle(el, (x, y) => {
+      if (!start) return;
+      store.setMany({ [`${key}.x`]: r3(start.ox + x - start.px), [`${key}.y`]: r3(start.oy + y - start.py) }, { commit: false, path: key });
+    }, (px, py) => {
+      const L = store.view()[key];
+      start = { ox: L.x, oy: L.y, px, py };
+    });
+    overlay.append(el);
+    return el;
+  };
+  const imageHandle = layerHandle('image', '▣', 'Picture');
+  const textHandle = layerHandle('text', 'T', 'Text');
+  function updateLayerHandles(state, show) {
+    const im = state.image;
+    imageHandle.hidden = !show || !(im.on && im.asset);
+    imageHandle.style.transform = `translate(${im.x * fit.w}px, ${im.y * fit.h}px)`;
+    const tx = state.text;
+    textHandle.hidden = !show || !tx.on;
+    textHandle.style.transform = `translate(${tx.x * fit.w}px, ${tx.y * fit.h}px)`;
+  }
+
   function ensureMeshHandles(n) {
     if (meshHandles.length === n) return;
     meshHandles.forEach((m) => m.remove());
@@ -300,6 +325,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     centerHandle.style.transform = `translate(${state.shape.cx * fit.w}px, ${state.shape.cy * fit.h}px)`;
     updateElementHandles(state, loopT, show);
     updateMaskHandles(state, show);
+    updateLayerHandles(state, show);
   }
 
   return {

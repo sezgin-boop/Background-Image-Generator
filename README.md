@@ -11,6 +11,7 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
 - **Blend space.** Choose OKLab (smooth), OKLCH (vivid hues), linear RGB or sRGB, with linear or smooth easing between stops.
 - **Cinematic palettes.** 53 palettes in six groups: film looks (Teal & Orange, Neon Noir, Desert Epic, Tungsten 800, Bleach Bypass…), neon & night, light & nature, Aura (Sunrise Drift, Aurora Nova, Phantom Arc, Cosmic Dust…), mono, and thermal (Ironbow, Rainbow Heat, White Hot…). A palette is mapped onto your design by gradient order and lightness, so the image keeps its structure and only the colors change. Objects are recolored too, and film looks add a matching split-tone grade. The **Cinematic** button (or **R**) steps through them.
 - **Palette generator.** 13 color harmonies: analogous, complementary, triadic, pastel, neon and more.
+- **Colors from a picture.** Open a photo or screenshot (or use the image layer) and Backdrop finds its main colors by grouping similar pixels in OKLab. It offers three palettes (natural, vivid and night): apply one to recolor your design while keeping its lights and darks, or use its colors as the gradient directly.
 - **8 shape modes:**
   - **Curves** (Colir-style): X and Y curves sculpt how color flows. They're combined with one of 11 modes: mix, multiply, screen, overlay, hard light, soft light, lighten, darken, difference, exclusion or add. Press **C** to edit both curves directly on the canvas, like Colir: the X curve runs across the image, the Y curve (dashed) runs down it. Each curve also has strength, repeat and shift controls, smooth or straight segments, numeric point editing, mirror and random buttons, and can scroll or wave over time.
   - **Mesh**: color points you drag directly on the canvas.
@@ -40,13 +41,16 @@ A glass pane in front of the background, in 10 styles: **ribs** (fluted/reeded),
 - Drag the square handle on the canvas to move the mask and the corner handle to resize it. Every mask setting can be keyframed.
 
 ### Objects
-Up to 6 objects on top of any background. Each has its own position, size, opacity and motion (float path, pulse, spin), independent of the background. Drag them on the canvas and resize with the ring handle.
+Up to 6 objects on top of any background, of nine kinds. Each has its own position, size, opacity and motion (float path, pulse, spin), independent of the background. Drag them on the canvas and resize with the ring handle.
 - **Lens orb.** A glass ball that refracts whatever is behind it: magnify (0–1), flip like a crystal ball (above 1) or shrink (below 0). It has lens curve, squash, dispersion, highlight, edge shadow, rim light and tint.
 - **Sun.** Three styles: sun, eclipse and glowing ring. Controls include disc, glow and rim colors, glow size, glow that follows the bright arc, rim width, arc length and angle, a diamond-ring flare, and rays.
 - **Black hole.** A lensed accretion disk with an arch above and a ring below the shadow. It has hot, mid and cool colors, brightness, heat, disk tilt and length, ring size, streaks, Doppler brightening, a photon ring, angle and background lensing.
 - **Bubble.** Three styles: an Apple-style **bowl** (a dish with a ball, a lip that sweeps into wings, surround and side shadow), a glossy **sphere** and an iridescent **soap** bubble.
 - **Halo.** An elliptical ring of light that is sharp and bright at its head and spreads into a soft, smoky trail. You can set squash, tilt and light angle, trail direction and length, core width, trail spread (with an outward bias), trail brightness and drift, and core, glow and tail colors. Spin sends the head around the ring.
 - **Light line.** A curve of light through up to 8 points you drag on the canvas. It has core, rim and haze colors, and controls for where the light peaks and how it fades in either direction, rim width, haze spread, falloff and side, and glow reach. Its motion is sway and a traveling bright point.
+- **Particles.** Glowing specks arranged as a **ring**, a **disc**, **spiral** arms or **rays**. You can set density, speck size, spread, arm count and twist, a soft haze that follows the shape, and squash and tilt (a ring seen at an angle). They have inner, outer and accent colors, and they spin and twinkle.
+- **Light beams.** Shafts of light (god rays) fanning out from a source, broken up by drifting fog. You can set direction, spread, reach and falloff, number and sharpness of the shafts, fog amount and scale, glinting dust and a glow at the source. The shafts and fog shimmer a whole number of times per loop.
+- **Chrome blob.** A liquid-metal shape made of up to 5 drops that melt together and circle each other. It mirrors a studio sky and ground (or your own gradient) with a sharp horizon. You can set gooeyness, wobble, roundness, extra reflections, horizon, highlight, rim light and a soft shadow.
 
 ### Pattern layers
 Stack up to 4 pattern layers on any design. There are 16 types:
@@ -63,6 +67,10 @@ A dedicated dots layer with:
 - **Size & position:** spacing, row spacing, dot size, size variation, position jitter, density, rotation and X/Y position
 - **Look:** solid color or colors picked up from the background, halftone (size follows brightness), background dim for an LED-screen look, softness and edge fade
 - **Animation:** flicker, a wave of growing and shrinking dots from the focus point, and scrolling or orbiting
+
+### Image and text
+- **Image layer.** Add a photo, logo or screenshot (pick a file or drop it on the canvas). Place it **behind the glass**, where glass, lens objects and blur act on it (and, if you like, the warp and other distortions too), or **on top** of everything. You can set fill or fit, scale, position, rotation, opacity and 13 blend modes. **Colorize** tints it like a duotone, and **Solid color** paints a logo in one color. Drag the ▣ handle to move it. Pictures are kept on your device (in the browser's storage), not in share links.
+- **Text layer.** A title or a live clock: `{time}`, `{date}`, `{day}` and `{year}` update by themselves, also in the live wallpaper. It has system and web fonts (Space Grotesk, Syne, Bebas Neue, Playfair Display, Instrument Serif, Unbounded), weight, italic, uppercase, size, letter spacing, line height, alignment, color and glow. Like the image, it goes behind the glass (a frosted title) or on top. Drag the T handle to move it.
 
 ### Texture and lighting
 - **Grain.** Film grain that is animated or static, mono or color, with 13 blend modes.
@@ -96,7 +104,8 @@ Any setting can be animated, not just the built-in motion:
 - **Keyframe any setting.** Every slider and color has a ◆ button. Click it to add a keyframe at the playhead, move the playhead, then change the value: the setting animates between the keys. Once a setting is animated, every change you make (slider, color picker, or dragging on the canvas) sets a key at the current time.
 - **What can be animated.** Numbers, colors (blended in OKLab), gradient stop colors and positions, the X, Y and tone curves (they morph from one shape to the next, even with different point counts), object positions (the motion path is drawn on the canvas), sizes and colors, and light-line shapes.
 - **Waves.** Right-click a ◆ (or long-press it on touch) to make a setting swing between two values instead: sine, triangle, ramp up or down, square, pulse, bounce or smooth random, 1 to 16 cycles per loop, with an offset.
-- **Keyframe editor.** **Keys** in the timeline (or `K`) opens a dope sheet under the timeline. It has one row per animated setting: drag keys to retime them, double-click a lane to add a key, double-click a key to delete it, and click a row to edit it. The inspector sets each key's time, value and easing (smooth, linear, ease in, ease out, strong, overshoot, elastic, bounce or hold) and whether the animation loops back to the first key. Rows can be muted, switched between keys and wave, or removed. An "Animate a setting" menu adds new ones.
+- **Music.** Right-click a ◆ and choose **React to music** to make a setting follow the bass, mids, highs or overall volume: it moves between a quiet value and a loud value. In **Motion → Music**, listen through the **microphone** or play a **music file**, watch the four levels, and set the sensitivity and smoothing. Each level adjusts to the song by itself, so quiet and loud music both move the design. **Pulse to the beat** links a few settings in one click. Exports and live wallpapers show the quiet value.
+- **Keyframe editor.** **Keys** in the timeline (or `K`) opens a dope sheet under the timeline. It has one row per animated setting: drag keys to retime them, double-click a lane to add a key, double-click a key to delete it, and click a row to edit it. The inspector sets each key's time, value and easing (smooth, linear, ease in, ease out, strong, overshoot, elastic, bounce or hold) and whether the animation loops back to the first key. Rows can be muted, switched between keys, wave and music, or removed. An "Animate a setting" menu adds new ones.
 - Key times are stored as fractions of the loop, so changing the loop length keeps the timing. Keyframes play in the preview, every export and the live wallpaper, and they are saved in projects and share links.
 
 ### Export
@@ -104,19 +113,21 @@ Any setting can be animated, not just the built-in motion:
 - **Wallpaper pack.** The same design rendered for several screens at once (desktop 4K, Full HD, ultrawide, MacBook, phone, tablet, square, video call) and downloaded as one `.zip`.
 - **Video.** MP4 (H.264) or WebM (VP9) at 720p, 1080p, 1440p or 4K, and 24, 25, 30, 50 or 60 fps, with 1 to 5 loops per file. Each frame is rendered and encoded individually with WebCodecs (not screen-recorded), so the loop is frame-exact. If WebCodecs is missing, the app falls back to real-time recording.
 - **GIF.** An animated GIF (480 to 1080 px wide, 12 to 25 fps) that loops forever. It uses one palette for the whole loop plus ordered dithering, so gradients don't shimmer.
-- **Live wallpaper.** A single self-contained `.html` file (about 100 KB) that renders the animation live at any screen size. You can use it with:
+- **Live wallpaper.** A single self-contained `.html` file (about 100 KB, plus any picture you added) that renders the animation live at any screen size. You can use it with:
   - Lively Wallpaper or Wallpaper Engine on Windows
   - Plash on macOS
   - an OBS browser source or signage screen
   - an `<iframe>` hero background on a website
-- **Project.** Share links that contain the whole design, save and open `.json` files, and autosave in the browser.
+- **Project.** Share links that contain the whole design, save and open `.json` files (which include your picture), and autosave in the browser.
 
 ### Workflow
-- 99 curated presets in categories (Signature, Moodboard, Aura, Sun & space, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes.
+- 107 curated presets in categories (Signature, Moodboard, Aura, Sun & space, Light & chrome, Type, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes. Your picture and text stay when you switch to a preset that has none of its own.
   - **Signature** (Friday, Lau, Promin, Vertex, Giger) recreates Colir's templates of the same names in Backdrop's engine, matched side by side against screenshots of the originals. Giger uses Colir's own curves and soft-light blend.
   - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves, Ember Mirror, Silver Halo) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs, LED screens, grainy ember lobes and a ring of light with a smoky trail. In Teal Eclipse and Red Lens the ball and the beam move independently.
   - **Glass** includes masked panes: Glass Card (frosted glassmorphism), Liquid Glass (edge refraction), Fluted Panel, Porthole, Frosted Window and Glass Band.
-  - **Sun & space**: Comet Light, Eclipse, Black Hole, Red Giant, Ring of Fire and Sunset Mirror.
+  - **Sun & space**: Comet Light, Eclipse, Black Hole, Red Giant, Ring of Fire, Sunset Mirror, Stardust Ring and Galaxy.
+  - **Light & chrome**: God Rays, Stage Lights, Chrome Drop and Liquid Metal.
+  - **Type**: Frosted Title (big letters behind a frosted glass card) and Lock Screen (a live clock).
   - **Bubbles**: Apple Silver, Apple White, Bubble Magnifier (a lens gliding between the bowls), Glossy Bubbles and Soap Bubbles.
   - **Thermal & warp**: Thermal, Heat Map, Infrared, Warp Haze, Liquid Focus and Ember Warp.
   - **Aura** (27 presets) brings soft, ambient layered-light gradients inspired by the [Aura Gradients](https://auragradients.vercel.app/) catalog, compared side by side with it: horizon glows (Sunrise Drift, Golden Hour, Midnight Sapphire, Aurora Nova, Neon Skyline…), glowing arcs (Phantom Arc, Silver Edge, Eclipse Bloom), mesh blobs, nebulae with floating orbs and stars, prisms (Rainbow Flare, Iris Halo, Splitlight), grain, glass, flux and lattice styles. Many use keyframes and waves for their motion.
@@ -124,7 +135,7 @@ Any setting can be animated, not just the built-in motion:
 - Chips at the top of the effects panel jump to any section, and they light up when that effect is on.
 - Undo and redo, double-click a slider label to reset it, and arrow keys to nudge values.
 - Canvas presets for desktop (up to 5K, ultrawide, MacBook and iMac), work (Zoom/Teams/Meet, slides, LinkedIn, X), and mobile or social sizes.
-- A fullscreen preview, a timeline scrubber above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size and light-line points.
+- A fullscreen preview, a timeline scrubber above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size, light-line points, the glass mask, the picture and the text.
 - The preview automatically lowers its resolution to keep editing smooth.
 
 ## Keyboard shortcuts
@@ -173,8 +184,10 @@ js/color.js             sRGB / linear / OKLab / OKLCH math, gradient baking, har
 js/curves.js            Monotone cubic curves and curve presets
 js/presets.js           Canvas sizes, scene presets and their Customize controls
 js/palettes.js          Cinematic palettes and lightness-preserving recoloring
-js/keyframes.js         Keyframe and wave tracks: easing, OKLab color and curve-shape interpolation
+js/keyframes.js         Keyframe, wave and music tracks: easing, OKLab color and curve-shape interpolation
 js/frame.js             One frame: applies keyframes and pacing, re-bakes lookup tables, renders
+js/layers.js            Image and text layers: picture storage (IndexedDB), fonts, text drawing, clock
+js/audio.js             Microphone / music-file analyser: bass, mids, highs and volume levels
 js/random.js            Palette and scene randomizers
 js/export.js            Image, wallpaper pack, video (WebCodecs), GIF and live-wallpaper export
 js/gif.js               Animated GIF encoder (median-cut palette, ordered dither, LZW)
@@ -184,8 +197,8 @@ vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
 ```
 
 Each frame first applies the keyframe tracks to the document (only the branches they touch are copied), and re-bakes the gradient and curve lookup tables if an animated color, stop or curve changed them. Rendering then happens in two passes:
-1. **Scene pass.** Applies the distortions (pixelate → glass refraction → lens objects → mirror → kaleidoscope → swirl → waves → ripple → warp), evaluates the shape field, looks up the baked gradient, then draws the objects (suns, black holes, bubbles, light lines and lens shading). It writes to a half-float texture, storing the field value in alpha so contour lines can follow it.
-2. **Post pass.** Samples that texture's mipmaps for blur, glow and soft focus, then applies glass and lens dispersion, chromatic aberration, color grading and split toning, pattern layers, dots, vignette, glitter, grain and dithering.
+1. **Scene pass.** Applies the distortions (pixelate → glass refraction → lens objects → mirror → kaleidoscope → swirl → waves → ripple → warp), evaluates the shape field, looks up the baked gradient, then places the picture and text that sit behind the glass and draws the objects (suns, black holes, bubbles, halos, light lines, particles, light beams, chrome blobs and lens shading). It writes to a half-float texture, storing the field value in alpha so contour lines can follow it.
+2. **Post pass.** Samples that texture's mipmaps for blur, glow and soft focus, then applies glass and lens dispersion, chromatic aberration, color grading and split toning, pattern layers, dots, vignette, glitter, the picture and text placed on top, grain and dithering.
 
 ## Credits
 

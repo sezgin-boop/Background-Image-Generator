@@ -18,7 +18,8 @@ export class Renderer {
   };
   static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
-  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6 };
+  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9 };
+  static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3 };
   static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2 };
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
   static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
@@ -62,6 +63,64 @@ vec2 hash22(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+vec3 linToSrgb(vec3 c) {
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+
+vec3 blendMode(vec3 b, vec3 s, int m) {
+  if (m == 0) return s;
+  if (m == 1) return b * s;
+  if (m == 2) return 1.0 - (1.0 - b) * (1.0 - s);
+  if (m == 3) return mix(2.0 * b * s, 1.0 - 2.0 * (1.0 - b) * (1.0 - s), step(0.5, b));
+  if (m == 4) return min(b, s);
+  if (m == 5) return max(b, s);
+  if (m == 6) return min(b / max(1.0 - s, 1e-4), 1.0);
+  if (m == 7) return 1.0 - min((1.0 - b) / max(s, 1e-4), 1.0);
+  if (m == 8) return mix(2.0 * b * s, 1.0 - 2.0 * (1.0 - b) * (1.0 - s), step(0.5, s));
+  if (m == 9) {
+    vec3 dd = mix(sqrt(b), ((16.0 * b - 12.0) * b + 4.0) * b, step(b, vec3(0.25)));
+    return mix(b - (1.0 - 2.0 * s) * b * (1.0 - b), b + (2.0 * s - 1.0) * (dd - b), step(0.5, s));
+  }
+  if (m == 10) return abs(b - s);
+  if (m == 11) return b + s - 2.0 * b * s;
+  return min(b + s, 1.0);
+}
+
+vec3 srgbToLin(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+// ---- Image and text layers (sprites). Scene units, y down.
+uniform sampler2D u_spr0;
+uniform sampler2D u_spr1;
+uniform vec4 u_sprA[2];     // center x, center y, half width, half height
+uniform vec4 u_sprB[2];     // cos(angle), sin(angle), opacity, placement (0 off, 1 behind the glass, 2 on top)
+uniform vec4 u_sprC[2];     // blend mode, follow distortion, colorize, _
+uniform vec3 u_sprTint[2];
+
+vec4 spriteSample(int i, vec2 p) {
+  vec4 A = u_sprA[i];
+  vec4 B = u_sprB[i];
+  vec2 d = p - A.xy;
+  vec2 q = vec2(B.x * d.x + B.y * d.y, -B.y * d.x + B.x * d.y);
+  vec2 uv = q / max(2.0 * A.zw, vec2(1e-5)) + 0.5;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
+  return i == 0 ? texture(u_spr0, uv) : texture(u_spr1, uv);
+}
+
+/** Composite sprite i over an sRGB color. */
+vec3 spriteOver(int i, vec3 g, vec4 c) {
+  float a = c.a * u_sprB[i].z;
+  if (a <= 0.0) return g;
+  vec3 s = c.rgb;
+  if (u_sprC[i].w > 0.5) s = u_sprTint[i];
+  else if (u_sprC[i].z > 0.0) {
+    float l = dot(s, vec3(0.2126, 0.7152, 0.0722));
+    s = mix(s, clamp(u_sprTint[i] * (0.12 + 1.15 * l), 0.0, 1.0), u_sprC[i].z);
+  }
+  return mix(g, blendMode(g, s, int(u_sprC[i].x + 0.5)), a);
 }
 
 // ---- Glass (shared by both passes so the post pass can add dispersion)
@@ -657,6 +716,165 @@ vec3 haloEl(vec3 col, vec2 p, float coreW, vec4 A, vec4 B, vec4 C, vec4 D, vec3 
   return col + light * fade * A.w;
 }
 
+// Particles: glowing dots scattered over polar cells, denser where the layout wants them (a ring, a
+// disc, spiral arms or rays). M.z seed, M.w twinkle depth. B: layout, cell size, spread, dot size.
+// C: rotation, twinkle phase, arms, twist. D: brightness, haze, squash, tilt. Colors: inner, outer, accent.
+float partDensity(int arr, float r, float th, vec4 B, vec4 C) {
+  float spread = max(B.z, 0.02);
+  if (arr == 0) return exp(-pow((r - 1.0) / spread, 2.0));
+  if (arr == 1) return 1.0 - smoothstep(1.0 - spread, 1.0 + spread * 0.5, r);
+  float sharp = mix(10.0, 1.2, sat(spread));
+  if (arr == 2) {
+    float arm = 0.5 + 0.5 * cos(max(C.z, 1.0) * (th + C.w * r * PI));
+    float body = pow(arm, sharp) * (1.0 - smoothstep(0.55, 1.15, r)) * smoothstep(0.0, 0.2, r);
+    return sat(body + exp(-r * r * 40.0));
+  }
+  float ray = pow(0.5 + 0.5 * cos(max(C.z, 1.0) * th), sharp);
+  return ray * smoothstep(0.03, 0.2, r) * (1.0 - smoothstep(0.8, 1.5, r));
+}
+
+vec3 particlesEl(vec3 col, vec2 p, float seed, float flicker, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, vec3 c3) {
+  float R = max(A.z, 0.003);
+  float squash = max(D.z, 0.2);
+  vec2 v = p - A.xy;
+  vec2 q = rot(-D.w) * v;
+  q.y /= squash;
+  q /= R;
+  float r = length(q);
+  if (r > 1.9) return col;
+  int arr = int(B.x + 0.5);
+  float cw = max(B.y, 0.008);
+  float th = atan(q.y, q.x) - C.x;
+  float dotR = min(max(B.w, 0.05) * cw * R, cw * R * min(1.0, squash) * 0.45);
+  float minR = 0.75 / u_res.y;
+  vec3 em = vec3(0.0);
+  float k0 = floor(r / cw);
+  for (int dk = -1; dk <= 1; dk++) {
+    float k = k0 + float(dk);
+    if (k < 0.0) continue;
+    float N = max(1.0, floor(TAU * (k + 0.5)));
+    float j0 = floor(fract(th / TAU) * N);
+    for (int dj = -1; dj <= 1; dj++) {
+      float j = mod(j0 + float(dj), N);
+      vec2 cell = vec2(k, j) + seed * 17.0;
+      vec2 h1 = hash22(cell);
+      vec2 h2 = hash22(cell + 31.7);
+      float rp = (k + h1.x) * cw;
+      float tp = (j + h1.y) / N * TAU;
+      if (h2.x > partDensity(arr, rp, tp, B, C)) continue;
+      vec2 qp = rp * vec2(cos(tp + C.x), sin(tp + C.x));
+      vec2 sp = rot(D.w) * vec2(qp.x, qp.y * squash) * R;
+      float d = length(v - sp);
+      float s = max(dotR * (0.35 + 0.65 * h2.y), minR);
+      float I = exp(-(d * d) / (s * s)) + 0.22 * exp(-pow(d / (s * 1.8), 2.0));
+      float tw = 1.0 - flicker * (0.5 + 0.5 * sin(C.y * (1.0 + floor(h2.y * 3.0)) + h1.x * TAU * 5.0));
+      vec3 pc = fract(h1.y * 7.31 + h2.x * 3.7) > 0.8 ? c3 : mix(c1, c2, sat(rp / 1.2));
+      em += pc * I * tw;
+    }
+  }
+  if (D.y > 0.0) em += mix(c1, c2, sat(r / 1.2)) * D.y * 0.18 * partDensity(arr, r, th, B, C);
+  return col + em * D.x * A.w;
+}
+
+// Light beams: shafts of light fanning out from a source, broken up by drifting fog.
+// M.z seed. A: x, y, reach, opacity. B: direction, half angle, shaft count, sharpness.
+// C: fog, fog scale, motion phase, source glow. D: brightness, falloff, dust. Colors: light, fog, source.
+vec3 beamsEl(vec3 col, vec2 p, float seed, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, vec3 c3) {
+  vec2 d = p - A.xy;
+  float dist = length(d);
+  float reach = max(A.z, 0.01);
+  float a = mod(atan(d.y, d.x) - B.x + PI, TAU) - PI;
+  float u = a / max(B.y, 0.01);
+  float cone = exp(-pow(abs(u), 6.0));
+  vec2 g;
+  float n = 0.7 * psrd(vec2(u * B.z, seed * 5.3), C.z, g) + 0.3 * psrd(vec2(u * B.z * 2.3, seed * 5.3 + 7.1), C.z * 2.0, g);
+  float shafts = pow(sat(0.5 + 0.8 * n), 1.0 + B.w * 5.0);
+  float along = dist / reach;
+  float fall = exp(-pow(along, max(D.y, 0.3))) * smoothstep(0.0, 0.06, along);
+  float fog = 1.0;
+  if (C.x > 0.0) {
+    float f = fbm(p * max(C.y, 0.2) + vec2(seed * 3.1, 1.7), C.z, 3, 0.4);
+    fog = mix(1.0, sat(0.5 + f * 1.3), C.x);
+  }
+  float lit = cone * fall * fog;
+  vec3 em = (c1 * shafts + c2 * C.x * 0.35) * lit * D.x;
+  em += c3 * C.w * exp(-dist / (reach * 0.06));
+  if (D.z > 0.0) {
+    float cs = 0.016;
+    vec2 gp = p / cs + seed * 13.0;
+    vec2 id = floor(gp);
+    vec2 h = hash22(id);
+    if (h.x < 0.35) {
+      vec2 at = 0.3 + 0.4 * hash22(id + 4.1) + 0.18 * vec2(cos(C.z + h.y * TAU), sin(C.z + h.x * TAU));
+      float md = length(gp - id - at) * cs;
+      float ms = max(0.0012, 0.9 / u_res.y);
+      float tw = 0.5 + 0.5 * sin(C.z * 2.0 + h.y * TAU * 3.0);
+      em += c1 * D.z * 2.5 * exp(-(md * md) / (ms * ms)) * tw * (0.3 + shafts) * lit;
+    }
+  }
+  return col + em * A.w;
+}
+
+// Chrome blob: merged, orbiting spheres of liquid metal that mirror a studio sky (or the design's own
+// gradient). M.z seed, M.w rotation. B: spheres, gooeyness, wobble, orbit. C: reflect gradient, bands,
+// horizon, motion phase. D: highlight, rim, shadow, depth. Colors: sky, ground, rim.
+float blobSdf(vec2 q, vec4 B, float ph, float seed) {
+  float n = clamp(floor(B.x + 0.5), 1.0, 5.0);
+  float k = max(B.y, 0.02);
+  float d = length(q) - 0.72;
+  for (int i = 1; i < 5; i++) {
+    float fi = float(i);
+    if (fi >= n) break;
+    vec2 c = B.w * vec2(cos(ph * (i == 2 ? -1.0 : 1.0) + fi * 2.4 + seed), sin(ph * (i >= 3 ? 2.0 : 1.0) + fi * 1.7 + seed * 1.3));
+    float rr = 0.36 + 0.2 * fract(sin(fi * 12.9898 + seed * 7.1) * 43758.5453);
+    float di = length(q - c) - rr;
+    float h = sat(0.5 + 0.5 * (d - di) / k);
+    d = mix(d, di, h) - k * h * (1.0 - h);
+  }
+  if (B.z > 0.0) {
+    float th = atan(q.y, q.x);
+    vec2 g;
+    d += B.z * 0.14 * psrd(vec2(cos(th), sin(th)) * 1.4 + seed, ph, g) * smoothstep(0.1, 0.6, length(q));
+  }
+  return d;
+}
+
+vec3 blobEl(vec3 col, vec2 p, float seed, float ang, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, vec3 c3) {
+  float R = max(A.z, 0.003);
+  vec2 q = rot(-ang) * (p - A.xy) / R;
+  if (length(q) > 1.2 + B.w + B.z * 0.2 + 0.4) return col;
+  float d = blobSdf(q, B, C.w, seed);
+  float shade = 1.0;
+  if (D.z > 0.0) {
+    float ds = blobSdf(q - rot(-ang) * vec2(0.0, 0.14), B, C.w, seed);
+    shade = 1.0 - D.z * 0.7 * (1.0 - smoothstep(-0.1, 0.4, ds)) * A.w;
+  }
+  float px = 1.0 / (u_res.y * R);
+  float cov = 1.0 - smoothstep(-px, px, d);
+  vec3 bg = col * shade;
+  if (cov <= 0.0) return bg;
+  float e = max(px, 0.002);
+  vec2 gq = vec2(blobSdf(q + vec2(e, 0.0), B, C.w, seed) - d, blobSdf(q + vec2(0.0, e), B, C.w, seed) - d) / e;
+  // Where drops merge the distance gradient fades to zero; let the surface flatten there instead of flipping.
+  vec2 gn = rot(ang) * (gq / max(length(gq), 1.0));
+  // Rounded near the edge, flatter inside; a slight dome keeps the middle from going perfectly flat.
+  float s = max(1.0 - sat(-d / max(D.w, 0.05)), 0.3 * length(q));
+  vec3 N = normalize(vec3(gn * s, sqrt(max(1.0 - s * s, 0.0)) + 1e-3));
+  vec3 Rv = vec3(2.0 * N.z * N.xy, 2.0 * N.z * N.z - 1.0);
+  float y = Rv.y + C.z;
+  float b = max(C.y, 1.0);
+  float hz = smoothstep(-0.03, 0.03, sin(y * PI * 0.5 * b));
+  // Studio sky: brightest just above the horizon, deeper toward the top; ground dark at the horizon.
+  vec3 sky = mix(mix(c1, vec3(1.0), 0.5), c1 * 0.4, pow(sat(abs(y)), 0.7));
+  vec3 ground = mix(c2 * 0.15, mix(c2, c1, 0.18), pow(sat(abs(y)), 0.8));
+  vec3 env = mix(sky, ground, hz);
+  env = mix(env, gradAt(sat(0.5 + 0.45 * Rv.y + 0.2 * Rv.x)), C.x);
+  vec3 c = env + c3 * D.y * pow(1.0 - N.z, 5.0);
+  vec3 L = normalize(vec3(-0.45, -0.75, 0.5));
+  c += D.x * 1.6 * pow(max(dot(Rv, L), 0.0), 90.0);
+  return mix(bg, c, cov * A.w);
+}
+
 vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
   for (int i = 0; i < 6; i++) {
     if (i >= u_elCount) break;
@@ -667,6 +885,9 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
     else if (t == 4) col = bubbleEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 5) col = lineEl(col, pe, int(u_elM[i].y + 0.5), u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 6) col = haloEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    else if (t == 7) col = particlesEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    else if (t == 8) col = beamsEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    else if (t == 9) col = blobEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
   }
   return col;
 }
@@ -694,6 +915,7 @@ void main() {
   // Lens objects sit in front of the scene; everything behind them is refracted.
   vec2 lp = p;
   if (u_elCount > 0) p += lensField(lp, false);
+  vec2 po = p;
   if (u_mirror.x > 0.5) p = mirrorP(p);
 
   if (u_kaleido.x >= 2.0) {
@@ -817,6 +1039,14 @@ void main() {
     col = gradAt(s);
   }
 
+  // Layers placed behind the glass: refracted by glass and lenses, optionally warped too.
+  for (int i = 0; i < 2; i++) {
+    if (abs(u_sprB[i].w - 1.0) > 0.5) continue;
+    vec4 sc = spriteSample(i, u_sprC[i].y > 0.5 ? p : po);
+    if (sc.a * u_sprB[i].z <= 0.0) continue;
+    col = srgbToLin(spriteOver(i, linToSrgb(clamp(col, 0.0, 1.0)), sc));
+  }
+
   if (u_elCount > 0) col = drawElements(col, pe, lp);
 
   if (u_glassStyle > 0 && u_glassStyle != 10 && G.inside > 0.0) {
@@ -895,29 +1125,6 @@ vec4 hash4(ivec2 c, uint seed) {
   uint d = pcg(b);
   uint e = pcg(d);
   return vec4(uvec4(a, b, d, e)) / 4294967295.0;
-}
-
-vec3 linToSrgb(vec3 c) {
-  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
-}
-
-vec3 blendMode(vec3 b, vec3 s, int m) {
-  if (m == 0) return s;
-  if (m == 1) return b * s;
-  if (m == 2) return 1.0 - (1.0 - b) * (1.0 - s);
-  if (m == 3) return mix(2.0 * b * s, 1.0 - 2.0 * (1.0 - b) * (1.0 - s), step(0.5, b));
-  if (m == 4) return min(b, s);
-  if (m == 5) return max(b, s);
-  if (m == 6) return min(b / max(1.0 - s, 1e-4), 1.0);
-  if (m == 7) return 1.0 - min((1.0 - b) / max(s, 1e-4), 1.0);
-  if (m == 8) return mix(2.0 * b * s, 1.0 - 2.0 * (1.0 - b) * (1.0 - s), step(0.5, s));
-  if (m == 9) {
-    vec3 dd = mix(sqrt(b), ((16.0 * b - 12.0) * b + 4.0) * b, step(b, vec3(0.25)));
-    return mix(b - (1.0 - 2.0 * s) * b * (1.0 - b), b + (2.0 * s - 1.0) * (dd - b), step(0.5, s));
-  }
-  if (m == 10) return abs(b - s);
-  if (m == 11) return b + s - 2.0 * b * s;
-  return min(b + s, 1.0);
 }
 
 vec3 blurAt(vec2 uv, float lod) {
@@ -1318,6 +1525,12 @@ void main() {
     g = 1.0 - (1.0 - g) * (1.0 - clamp(acc * u_glitter2.z * tint, 0.0, 1.0));
   }
 
+  // Layers placed on top of everything (before grain, so they sit in the same film).
+  for (int i = 0; i < 2; i++) {
+    if (abs(u_sprB[i].w - 2.0) > 0.5) continue;
+    g = spriteOver(i, g, spriteSample(i, sp0));
+  }
+
   if (u_grain.x > 0.0) {
     float cell = max(1.0, u_grain.y * u_unit);
     vec4 h = hash4(ivec2(floor(gl_FragCoord.xy / cell)), uint(u_frame) * 7919u + 17u);
@@ -1379,6 +1592,19 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 64, 2, 0, gl.RG, gl.FLOAT, null);
+    // Image and text layers: textures on units 3 and 4 in both passes.
+    this.sprTex = [0, 1].map(() => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      return t;
+    });
+    this.sprInfo = [null, null];
+    this.spr = { A: new Float32Array(8), B: new Float32Array(8), C: new Float32Array(8), tint: new Float32Array(6) };
     this.pat = {
       type: new Int32Array(4),
       blend: new Int32Array(4),
@@ -1388,6 +1614,83 @@ void main() {
       D: new Float32Array(16),
       color: new Float32Array(12),
     };
+  }
+
+  /**
+   * Set the picture of layer i (0 image, 1 text) from an image, bitmap or canvas; null clears it.
+   * `info` can carry extra sizing data (fontPx for text).
+   */
+  setSprite(i, source, info = {}) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE3 + i);
+    gl.bindTexture(gl.TEXTURE_2D, this.sprTex[i]);
+    if (!source) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      this.sprInfo[i] = null;
+    } else {
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      const w = source.naturalWidth || source.width;
+      const h = source.naturalHeight || source.height;
+      this.sprInfo[i] = { w, h, ...info };
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  /** Placement, size and look of the image and text layers for this frame. */
+  _packSprites(state, aspect) {
+    const R = Renderer;
+    const S = this.spr;
+    S.B.fill(0);
+    const place = (v) => (v === 'over' ? 2 : 1);
+    const im = state.image;
+    const ii = this.sprInfo[0];
+    if (im && im.on && ii) {
+      const ia = ii.w / ii.h;
+      const cover = im.fit !== 'contain';
+      let w;
+      let hh;
+      if ((ia > aspect) === cover) {
+        hh = 1;
+        w = ia;
+      } else {
+        w = aspect;
+        hh = aspect / ia;
+      }
+      const k = Math.max(0.01, im.scale ?? 1);
+      const a = ((im.rotation || 0) * Math.PI) / 180;
+      S.A.set([((im.x ?? 0.5) - 0.5) * aspect, (im.y ?? 0.5) - 0.5, (w * k) / 2, (hh * k) / 2], 0);
+      S.B.set([Math.cos(a), Math.sin(a), im.opacity ?? 1, place(im.place)], 0);
+      S.C.set([R.BLENDS[im.blend] ?? 0, im.distort ? 1 : 0, im.colorize || 0, im.fill ? 1 : 0], 0);
+      S.tint.set(R.hex(im.tint || '#ffffff'), 0);
+    }
+    const tx = state.text;
+    const ti = this.sprInfo[1];
+    if (tx && tx.on && ti && ti.fontPx) {
+      const unit = Math.max(0.005, tx.size || 0.1) / ti.fontPx;
+      const a = ((tx.rotation || 0) * Math.PI) / 180;
+      S.A.set([((tx.x ?? 0.5) - 0.5) * aspect, (tx.y ?? 0.5) - 0.5, (ti.w * unit) / 2, (ti.h * unit) / 2], 4);
+      S.B.set([Math.cos(a), Math.sin(a), tx.opacity ?? 1, place(tx.place)], 4);
+      S.C.set([R.BLENDS[tx.blend] ?? 0, tx.distort ? 1 : 0, 0, 0], 4);
+    }
+  }
+
+  _setSprites(p) {
+    const gl = this.gl;
+    const S = this.spr;
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.sprTex[0]);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, this.sprTex[1]);
+    gl.activeTexture(gl.TEXTURE0);
+    this._int(p, 'u_spr0', 3);
+    this._int(p, 'u_spr1', 4);
+    this._arr(p, 'u_sprA', S.A, 4);
+    this._arr(p, 'u_sprB', S.B, 4);
+    this._arr(p, 'u_sprC', S.C, 4);
+    this._arr(p, 'u_sprTint', S.tint, 3);
   }
 
   static hex(h) {
@@ -1686,6 +1989,33 @@ void main() {
           col(E.c2, el.glowColor);
           col(E.c3, el.tailColor);
           break;
+        case 'particles':
+          v4(E.M, 7, 0, el.seed || 0, el.flicker || 0);
+          v4(E.B, R.PARTICLE_LAYOUTS[el.layout] ?? 0, 1 / Math.max(4, el.density || 40), el.spread, el.dotSize);
+          v4(E.C, pose.spin, ph * Math.round(el.twinkle || 0), Math.max(1, Math.round(el.arms || 1)), el.twist);
+          v4(E.D, el.brightness, el.haze, el.squash, (el.tilt || 0) * rad);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
+        case 'beams':
+          v4(E.M, 8, 0, el.seed || 0, 0);
+          v4(E.B, el.angle * rad, Math.min(120, Math.max(1, el.spread)) * rad, el.count, el.sharpness);
+          v4(E.C, el.fog, el.fogScale, ph * Math.round(el.speed || 0), el.glow);
+          v4(E.D, el.brightness, el.falloff, el.dust, 0);
+          col(E.c1, el.color);
+          col(E.c2, el.hazeColor);
+          col(E.c3, el.glowColor);
+          break;
+        case 'blob':
+          v4(E.M, 9, 0, el.seed || 0, (el.angle || 0) * rad + pose.spin);
+          v4(E.B, el.blobs, el.gooey, el.wobble, el.orbit);
+          v4(E.C, el.reflect, el.bands, el.horizon, ph * Math.round(el.morph || 0));
+          v4(E.D, el.highlight, el.rim, el.shadow, el.depth);
+          col(E.c1, el.color);
+          col(E.c2, el.shadowColor);
+          col(E.c3, el.rimColor);
+          break;
         case 'line': {
           const pts = R.splinePolyline(R.linePoints(el, loopT), aspect);
           pts.forEach(([x, y], k) => E.pts.set([x, y], (lines * 64 + k) * 2));
@@ -1827,6 +2157,8 @@ void main() {
     this._packElements(state, loopT, aspect);
     this._setElements(sp, true);
     this._setGlass(sp, state, loopT, center, aspect, height);
+    this._packSprites(state, aspect);
+    this._setSprites(sp);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.activeTexture(gl.TEXTURE0);
@@ -1856,6 +2188,7 @@ void main() {
     this._set(pp, 'u_grain', e.grain, e.grainSize, e.grainMono ? 1 : 0, 0);
     this._int(pp, 'u_grainBlend', R.BLENDS[e.grainBlend] ?? 3);
     this._setGlass(pp, state, loopT, center, aspect, height);
+    this._setSprites(pp);
     this._setElements(pp, false);
     this._set(pp, 'u_elDisp', this.el.disp);
     this._set(pp, 'u_blur', (d.blur || 0) * 0.1 * height, d.blurFocus || 0);

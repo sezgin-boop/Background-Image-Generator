@@ -87,6 +87,8 @@ export const PRESET_CATEGORIES = [
   { id: 'moodboard', label: 'Moodboard' },
   { id: 'aura', label: 'Aura' },
   { id: 'space', label: 'Sun & space' },
+  { id: 'light', label: 'Light & chrome' },
+  { id: 'type', label: 'Type' },
   { id: 'bubbles', label: 'Bubbles' },
   { id: 'thermal', label: 'Thermal & warp' },
   { id: 'gradient', label: 'Gradients' },
@@ -1641,5 +1643,184 @@ export const SCENE_PRESETS = [
       anim: { cycle: 1, evolve: 1 },
     },
     controls: [C.stop(0, 'Pink'), C.stop(2, 'Mint'), C.stop(4, 'Peach'), C.num('shape.repeat', 'Bands', 0.5, 8), C.num('effects.chroma', 'Color fringe', 0, 1, 0.005), C.num('glitter.amount', 'Glitter', 0, 1, 0.005), ctl.warp],
+  },
+
+  // ---- Particles, light beams and chrome
+  {
+    id: 'stardust-ring',
+    name: 'Stardust Ring',
+    tags: ['space', 'light'],
+    state: {
+      gradient: { stops: stops([[0, '#020308'], [0.6, '#0a0f24'], [1, '#1b1542']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.55, zoom: 1.7 },
+      distort: { warp: 0.12, warpScale: 1.1, warpDetail: 3, liquid: 0 },
+      elements: [
+        {
+          type: 'particles', x: 0.5, y: 0.52, size: 0.38, layout: 'ring', density: 72, spread: 0.1, dotSize: 0.26, squash: 0.34, tilt: -14,
+          brightness: 1.8, haze: 0.9, twinkle: 3, flicker: 0.6, spin: 1, seed: 4, color: '#ffffff', glowColor: '#7fa8ff', accent: '#ffb86b',
+        },
+        { type: 'sun', style: 'sun', x: 0.5, y: 0.52, size: 0.03, glow: 1.1, glowSize: 0.45, softness: 0.01, rim: 0, color: '#fff6e8', glowColor: '#5f7fff', rimColor: '#ffffff' },
+      ],
+      effects: { glow: 0.45, glowThreshold: 0.6, grain: 0.05, vignette: 0.35 },
+      anim: { evolve: 1, drift: 0.15 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Specks'), C.elColor(0, 'glowColor', 'Outer specks'), C.elColor(0, 'accent', 'Accent'), C.elColor(1, 'glowColor', 'Star glow'),
+      C.el(0, 'size', 'Ring size', 0.05, 1, 0.001), C.el(0, 'squash', 'Tip back', 0.2, 1, 0.005), C.el(0, 'tilt', 'Tilt', -180, 180, 0.5, { unit: '°' }),
+      C.el(0, 'density', 'Density', 6, 120, 1, { integer: true }), C.el(0, 'spread', 'Ring width', 0.02, 1, 0.005), C.el(0, 'haze', 'Haze', 0, 3),
+      C.int('elements.0.spin', 'Spin', -6, 6, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'galaxy',
+    name: 'Galaxy',
+    tags: ['space', 'light'],
+    state: {
+      gradient: { stops: stops([[0, '#010105'], [0.55, '#0b0820'], [1, '#221036']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.5 },
+      elements: [{
+        type: 'particles', x: 0.5, y: 0.5, size: 0.46, layout: 'spiral', density: 96, spread: 0.42, dotSize: 0.24, arms: 2, twist: 1.6,
+        squash: 0.55, tilt: 22, brightness: 1.5, haze: 1.4, twinkle: 2, flicker: 0.4, spin: 1, seed: 11, color: '#fff1d6', glowColor: '#6f9dff', accent: '#ff8fc0',
+      }],
+      glitter: { amount: 0.05, shape: 'star', size: 1.2, brightness: 1.5, twinkle: 2, flicker: 0.6, spacing: 60 },
+      effects: { glow: 0.55, glowThreshold: 0.55, grain: 0.05, vignette: 0.3 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Core'), C.elColor(0, 'glowColor', 'Arms'), C.elColor(0, 'accent', 'Accent'),
+      C.el(0, 'arms', 'Arms', 1, 12, 1, { integer: true }), C.el(0, 'twist', 'Twist', -4, 4), C.el(0, 'spread', 'Arm width', 0.02, 1, 0.005),
+      C.el(0, 'size', 'Size', 0.05, 1.2, 0.001), C.el(0, 'squash', 'Tip back', 0.2, 1, 0.005), C.el(0, 'haze', 'Haze', 0, 3),
+      C.int('elements.0.spin', 'Spin', -6, 6, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'god-rays',
+    name: 'God Rays',
+    tags: ['light'],
+    state: {
+      gradient: { stops: stops([[0, '#02080b'], [0.5, '#0b2530'], [1, '#1f4c52']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0.25, warpScale: 1.4, warpDetail: 4, liquid: 0.1 },
+      elements: [{
+        type: 'beams', x: 0.22, y: -0.12, size: 1.5, angle: 68, spread: 26, count: 8, sharpness: 0.75, fog: 0.75, fogScale: 2.4,
+        brightness: 1.1, falloff: 1.1, dust: 0.7, glow: 0.5, speed: 1, seed: 3, color: '#fff0c8', hazeColor: '#6fb6c8', glowColor: '#fff6dd',
+      }],
+      effects: { glow: 0.3, glowThreshold: 0.6, grain: 0.07, grainBlend: 'softLight', vignette: 0.3 },
+      anim: { evolve: 1, drift: 0.2 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'hazeColor', 'Fog'), C.stop(0, 'Shadows'), C.stop(2, 'Background'),
+      C.el(0, 'x', 'Source X', -0.5, 1.5, 0.001), C.el(0, 'angle', 'Direction', -180, 180, 0.5, { unit: '°' }), C.el(0, 'spread', 'Spread', 2, 120, 0.5, { unit: '°' }),
+      C.el(0, 'count', 'Shafts', 1, 30, 0.1), C.el(0, 'fog', 'Fog', 0, 1), C.el(0, 'dust', 'Dust', 0, 2), C.el(0, 'brightness', 'Brightness', 0, 4),
+    ],
+  },
+  {
+    id: 'stage-lights',
+    name: 'Stage Lights',
+    tags: ['light'],
+    state: {
+      gradient: { stops: stops([[0, '#050208'], [0.6, '#12061f'], [1, '#2a0b35']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0.2, warpScale: 1.2 },
+      elements: [
+        {
+          type: 'beams', x: 0.08, y: -0.06, size: 1.3, angle: 58, spread: 9, count: 4, sharpness: 0.3, fog: 0.8, fogScale: 3,
+          brightness: 1.4, falloff: 1.4, dust: 0.5, glow: 0.8, speed: 1, seed: 5, color: '#ff4fd8', hazeColor: '#7a2cff', glowColor: '#ffd0f4',
+        },
+        {
+          type: 'beams', x: 0.92, y: -0.06, size: 1.3, angle: 122, spread: 9, count: 4, sharpness: 0.3, fog: 0.8, fogScale: 3,
+          brightness: 1.4, falloff: 1.4, dust: 0.5, glow: 0.8, speed: 1, seed: 8, color: '#39d5ff', hazeColor: '#2c5bff', glowColor: '#d0f4ff',
+        },
+      ],
+      effects: { glow: 0.5, glowThreshold: 0.5, grain: 0.06, vignette: 0.35 },
+      anim: { evolve: 1, drift: 0.2 },
+      tracks: [
+        wave('elements.0.angle', 48, 70, { label: 'Direction', min: -180, max: 180 }),
+        wave('elements.1.angle', 132, 110, { label: 'Direction', min: -180, max: 180 }),
+      ],
+    },
+    controls: [
+      C.elColor(0, 'color', 'Left light'), C.elColor(1, 'color', 'Right light'), C.elColor(0, 'hazeColor', 'Left fog'), C.elColor(1, 'hazeColor', 'Right fog'),
+      C.el(0, 'spread', 'Beam width', 2, 60, 0.5, { unit: '°' }), C.el(1, 'spread', 'Right beam width', 2, 60, 0.5, { unit: '°' }), C.num('effects.glow', 'Glow', 0, 2),
+    ],
+  },
+  {
+    id: 'chrome-drop',
+    name: 'Chrome Drop',
+    tags: ['light', 'aura'],
+    state: {
+      gradient: { space: 'oklch', stops: stops([[0, '#2a1450', 0.15, 0.15], [0.35, '#ff6fb1', 0.8, 0.25], [0.7, '#ffb08a', 0.25, 0.8], [1, '#b9a6ff', 0.85, 0.85]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.1 },
+      distort: { warp: 0.2, warpScale: 0.8, warpDetail: 3 },
+      elements: [{
+        type: 'blob', x: 0.5, y: 0.5, size: 0.26, blobs: 3, gooey: 0.4, wobble: 0.35, orbit: 0.6, reflect: 0.7, bands: 1.4, horizon: 0.05,
+        highlight: 1.2, rim: 0.8, shadow: 0.35, depth: 0.7, morph: 1, seed: 2, color: '#fff2fb', shadowColor: '#3a1f5c', rimColor: '#ffd2ec',
+      }],
+      effects: { grain: 0.06, grainBlend: 'softLight', vignette: 0.15 },
+      anim: { meshMotion: 0.35, evolve: 1, drift: 0.1 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Sky'), C.elColor(0, 'shadowColor', 'Ground'), C.elColor(0, 'rimColor', 'Rim'), C.stop(1, 'Pink'), C.stop(2, 'Peach'), C.stop(3, 'Lilac'),
+      C.el(0, 'size', 'Size', 0.02, 0.8, 0.001), C.el(0, 'reflect', 'Reflect gradient', 0, 1), C.el(0, 'blobs', 'Drops', 1, 5, 1, { integer: true }),
+      C.el(0, 'wobble', 'Wobble', 0, 1.5), C.int('elements.0.morph', 'Morph', 0, 6, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'liquid-metal',
+    name: 'Liquid Metal',
+    tags: ['light'],
+    state: {
+      gradient: { stops: stops([[0, '#08080a'], [0.6, '#17171b'], [1, '#2c2c33']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, zoom: 1.4 },
+      elements: [{
+        type: 'blob', x: 0.5, y: 0.5, size: 0.25, blobs: 4, gooey: 0.5, wobble: 0.2, orbit: 0.65, reflect: 0, bands: 1.6, horizon: -0.1,
+        highlight: 1.6, rim: 0.7, shadow: 0.5, depth: 0.85, morph: 1, seed: 6, color: '#f4f6fa', shadowColor: '#15171c', rimColor: '#c9d6ff',
+      }],
+      effects: { grain: 0.05, vignette: 0.3 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Sky'), C.elColor(0, 'shadowColor', 'Ground'), C.elColor(0, 'rimColor', 'Rim'), C.stop(2, 'Background'),
+      C.el(0, 'size', 'Size', 0.02, 0.8, 0.001), C.el(0, 'blobs', 'Drops', 1, 5, 1, { integer: true }), C.el(0, 'orbit', 'Spread', 0, 1.2),
+      C.el(0, 'bands', 'Reflections', 1, 8, 0.1), C.el(0, 'gooey', 'Gooeyness', 0.02, 1), C.int('elements.0.morph', 'Morph', 0, 6, { when: onMotion }),
+    ],
+  },
+
+  // ---- Type
+  {
+    id: 'frosted-title',
+    name: 'Frosted Title',
+    tags: ['type', 'glass'],
+    state: {
+      gradient: { stops: stops([[0, '#12072e', 0.08, 0.1], [0.25, '#ff4f8b', 0.3, 0.3], [0.45, '#6a3df0', 0.78, 0.22], [0.65, '#ffb35c', 0.68, 0.8], [0.85, '#23c8d8', 0.2, 0.82], [1, '#12072e', 0.93, 0.95]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.7 },
+      distort: { warp: 0.15, warpScale: 0.9, warpDetail: 2, liquid: 0.05, seed: 3 },
+      glass: { style: 'clear', maskShape: 'card', maskX: 0.5, maskY: 0.5, maskW: 0.95, maskH: 0.56, maskRadius: 0.06, maskBlur: 0.45, maskTint: 0.1, maskRim: 0.9, maskShadow: 0.35, maskRefract: 0.35, maskBevel: 0.035, dispersion: 0.25 },
+      text: { on: true, content: 'BACKDROP', font: 'sans', weight: 900, size: 0.28, spacing: 0.02, color: '#ffffff', x: 0.5, y: 0.5, place: 'behind' },
+      effects: { grain: 0.06, grainBlend: 'softLight', vignette: 0.1 },
+      anim: { meshMotion: 0.4, evolve: 1, drift: 0.1 },
+    },
+    controls: [
+      C.color('text.color', 'Text'), C.num('text.size', 'Text size', 0.02, 0.6, 0.001), C.num('text.spacing', 'Letter spacing', -0.1, 1, 0.005),
+      C.num('glass.maskW', 'Card width', 0.05, 3, 0.005), C.num('glass.maskH', 'Card height', 0.05, 2, 0.005), C.num('glass.maskBlur', 'Frost', 0, 1, 0.005),
+      C.stop(1, 'Pink'), C.stop(2, 'Violet'), C.stop(3, 'Amber'), C.stop(4, 'Cyan'),
+    ],
+  },
+  {
+    id: 'lock-screen',
+    name: 'Lock Screen',
+    tags: ['type', 'aura'],
+    state: {
+      gradient: { space: 'oklch', stops: stops([[0, '#1a0b3d', 0.2, 0.12], [0.4, '#6d4bff', 0.85, 0.3], [0.7, '#ff7eb3', 0.2, 0.75], [1, '#ffd2a1', 0.8, 0.9]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.3 },
+      distort: { warp: 0.3, warpScale: 0.7, warpDetail: 3, liquid: 0.15, blur: 0.2 },
+      text: { on: true, content: '{time}', font: 'sans', weight: 200, size: 0.3, spacing: -0.02, color: '#ffffff', glow: 0.25, glowColor: '#ffffff', x: 0.5, y: 0.34, opacity: 0.92, place: 'over' },
+      effects: { grain: 0.07, grainBlend: 'softLight', vignette: 0.12 },
+      anim: { meshMotion: 0.4, evolve: 1, drift: 0.15 },
+    },
+    controls: [
+      C.color('text.color', 'Clock'), C.num('text.size', 'Clock size', 0.02, 0.6, 0.001), C.num('text.y', 'Clock height', 0, 1, 0.001), C.num('text.weight', 'Weight', 100, 900, 100, { integer: true }),
+      C.stop(0, 'Night'), C.stop(1, 'Violet'), C.stop(2, 'Pink'), C.stop(3, 'Peach'),
+    ],
   },
 ];

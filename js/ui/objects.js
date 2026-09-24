@@ -1,5 +1,5 @@
-// Objects panel: free-standing scene objects (lens orbs, suns, black holes, bubbles, light lines),
-// each with its own position, size, look and motion.
+// Objects panel: free-standing scene objects (lens orbs, suns, black holes, bubbles, light lines,
+// halos, particles, light beams and chrome blobs), each with its own position, size, look and motion.
 
 import { h, icon } from './dom.js';
 import { slider, segmented, toggle, color, subhead, note, custom, keyButton } from './controls.js';
@@ -13,6 +13,9 @@ export const OBJECT_TYPES = [
   { value: 'bubble', label: 'Bubble', char: '◍', title: 'Apple-style bowl, glossy sphere or soap bubble' },
   { value: 'line', label: 'Light line', char: '∿', title: 'A curve of light with a colored rim and haze. Drag its points on the canvas' },
   { value: 'halo', label: 'Halo', char: '◯', title: 'A ring of light: sharp at its head, spreading into a soft trail' },
+  { value: 'particles', label: 'Particles', char: '⁘', title: 'Glowing specks in a ring, a disc, spiral arms or rays' },
+  { value: 'beams', label: 'Light beams', char: '⟋', title: 'Shafts of light through drifting fog (god rays)' },
+  { value: 'blob', label: 'Chrome blob', char: '◕', title: 'A liquid-metal blob that mirrors a studio sky or your gradient' },
 ];
 export const TYPE_LABEL = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.label]));
 export const TYPE_CHAR = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.char]));
@@ -49,7 +52,8 @@ export function objectControls(store, ui) {
       // Stagger new objects so they don't stack exactly on top of each other.
       const n = s.elements.length;
       el.x = 0.5 + (n % 3 === 1 ? 0.18 : n % 3 === 2 ? -0.18 : 0);
-      el.y = 0.5;
+      // Light beams keep their source above the canvas.
+      if (type !== 'beams') el.y = 0.5;
     }
     store.update((st) => st.elements.push(el), { path: 'elements' });
     ui.element = store.state.elements.length - 1;
@@ -159,11 +163,11 @@ export function objectControls(store, ui) {
     custom(addGrid),
     subhead('Selected object', { when: has }),
     toggle(store, { path: P('on'), label: 'Visible', when: has }),
-    R('x', { label: 'Position X', min: -0.5, max: 1.5, step: 0.001, when: (s) => has(s) && !is('line')(s) }),
+    R('x', { label: 'Position X', min: -0.5, max: 1.5, step: 0.001, when: (s) => has(s) && !is('line')(s), hint: 'For light beams: where the light comes from' }),
     R('y', { label: 'Position Y', min: -0.5, max: 1.5, step: 0.001, when: (s) => has(s) && !is('line')(s) }),
     R('x', { label: 'Move X', min: -1, max: 1, step: 0.001, when: is('line') }),
     R('y', { label: 'Move Y', min: -1, max: 1, step: 0.001, when: is('line') }),
-    R('size', { label: 'Size', min: 0.01, max: 1.2, step: 0.001, when: (s) => has(s) && !is('line')(s), hint: 'Radius, relative to the canvas height' }),
+    R('size', { label: 'Size', min: 0.01, max: 1.2, step: 0.001, when: (s) => has(s) && !is('line', 'beams')(s), hint: 'Radius, relative to the canvas height' }),
     R('opacity', { label: 'Opacity', min: 0, max: 1, step: 0.01, when: has }),
 
     // ---- Lens orb
@@ -256,6 +260,59 @@ export function objectControls(store, ui) {
     R('tailLevel', { label: 'Trail brightness', min: 0, max: 1.5, step: 0.01, when: is('halo') }),
     R('drift', { label: 'Trail drift', min: -0.4, max: 0.6, step: 0.005, when: is('halo'), hint: 'The trail spirals outward (or inward) as it goes' }),
 
+    // ---- Particles
+    segmented(store, { path: P('layout'), label: 'Layout', when: is('particles'), options: [
+      { value: 'ring', label: 'Ring' }, { value: 'disc', label: 'Disc' }, { value: 'spiral', label: 'Spiral' }, { value: 'rays', label: 'Rays' },
+    ] }),
+    C('color', 'Inner color', is('particles')),
+    C('glowColor', 'Outer color', is('particles')),
+    C('accent', 'Accent color', is('particles')),
+    R('brightness', { label: 'Brightness', min: 0, max: 5, step: 0.01, when: is('particles') }),
+    R('density', { label: 'Density', min: 6, max: 120, step: 1, integer: true, when: is('particles'), hint: 'How many specks fit across the object' }),
+    R('dotSize', { label: 'Speck size', min: 0.05, max: 1, step: 0.01, when: is('particles') }),
+    R('spread', { label: 'Spread', min: 0.02, max: 1, step: 0.005, when: is('particles'), hint: 'Ring width, disc edge, or how wide the arms and rays are' }),
+    R('arms', { label: 'Arms', min: 1, max: 12, step: 1, integer: true, when: (s) => is('particles')(s) && ['spiral', 'rays'].includes(cur(s).layout) }),
+    R('twist', { label: 'Twist', min: -4, max: 4, step: 0.01, when: (s) => is('particles')(s) && cur(s).layout === 'spiral' }),
+    R('haze', { label: 'Haze', min: 0, max: 3, step: 0.01, when: is('particles'), hint: 'A soft glow following the shape' }),
+    R('squash', { label: 'Squash', min: 0.2, max: 1, step: 0.005, when: is('particles'), hint: 'Below 1 tips the shape back, like a ring seen at an angle' }),
+    R('tilt', { label: 'Tilt', min: -180, max: 180, step: 0.5, unit: '°', when: is('particles') }),
+    R('seed', { label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: is('particles') }),
+
+    // ---- Light beams
+    C('color', 'Light color', is('beams')),
+    C('hazeColor', 'Fog color', is('beams')),
+    C('glowColor', 'Source color', is('beams')),
+    R('brightness', { label: 'Brightness', min: 0, max: 4, step: 0.01, when: is('beams') }),
+    R('angle', { label: 'Direction', min: -180, max: 180, step: 0.5, unit: '°', when: is('beams'), hint: '90° shines straight down' }),
+    R('spread', { label: 'Spread', min: 2, max: 120, step: 0.5, unit: '°', when: is('beams'), hint: 'Half the width of the fan of light' }),
+    R('size', { label: 'Reach', min: 0.05, max: 3, step: 0.005, when: is('beams'), hint: 'How far the light travels' }),
+    R('falloff', { label: 'Falloff', min: 0.3, max: 4, step: 0.01, when: is('beams'), hint: 'Low: light stays strong, then stops. High: fades early' }),
+    R('count', { label: 'Shafts', min: 1, max: 30, step: 0.1, when: is('beams') }),
+    R('sharpness', { label: 'Sharpness', min: 0, max: 1.5, step: 0.01, when: is('beams'), hint: 'Crisp, separate shafts versus a soft cone' }),
+    R('fog', { label: 'Fog', min: 0, max: 1, step: 0.01, when: is('beams') }),
+    R('fogScale', { label: 'Fog scale', min: 0.2, max: 12, step: 0.05, when: (s) => is('beams')(s) && cur(s).fog > 0 }),
+    R('dust', { label: 'Dust', min: 0, max: 2, step: 0.01, when: is('beams'), hint: 'Specks of dust glinting in the light' }),
+    R('glow', { label: 'Source glow', min: 0, max: 3, step: 0.01, when: is('beams') }),
+    R('seed', { label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: is('beams') }),
+
+    // ---- Chrome blob
+    C('color', 'Sky color', is('blob')),
+    C('shadowColor', 'Ground color', is('blob')),
+    C('rimColor', 'Rim color', is('blob')),
+    R('reflect', { label: 'Reflect gradient', min: 0, max: 1, step: 0.01, when: is('blob'), hint: 'Mirrors your gradient instead of the studio sky and ground' }),
+    R('blobs', { label: 'Drops', min: 1, max: 5, step: 1, integer: true, when: is('blob'), hint: 'How many drops merge into the blob' }),
+    R('orbit', { label: 'Spread', min: 0, max: 1.2, step: 0.01, when: (s) => is('blob')(s) && cur(s).blobs > 1 }),
+    R('gooey', { label: 'Gooeyness', min: 0.02, max: 1, step: 0.01, when: (s) => is('blob')(s) && cur(s).blobs > 1, hint: 'How smoothly the drops melt together' }),
+    R('wobble', { label: 'Wobble', min: 0, max: 1.5, step: 0.01, when: is('blob') }),
+    R('depth', { label: 'Roundness', min: 0.05, max: 1.5, step: 0.01, when: is('blob'), hint: 'Low: a flat puddle with a rounded edge. High: a full sphere' }),
+    R('bands', { label: 'Reflections', min: 1, max: 8, step: 0.1, when: is('blob'), hint: 'More horizon lines in the metal' }),
+    R('horizon', { label: 'Horizon', min: -0.8, max: 0.8, step: 0.005, when: is('blob') }),
+    R('highlight', { label: 'Highlight', min: 0, max: 3, step: 0.01, when: is('blob') }),
+    R('rim', { label: 'Rim light', min: 0, max: 3, step: 0.01, when: is('blob') }),
+    R('shadow', { label: 'Shadow', min: 0, max: 1, step: 0.01, when: is('blob') }),
+    R('angle', { label: 'Rotation', min: -180, max: 180, step: 0.5, unit: '°', when: is('blob') }),
+    R('seed', { label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: is('blob') }),
+
     // ---- Light line
     note('Drag the orange points on the canvas to shape the line. The ◆ below keyframes the whole shape, so the line can morph over the loop.', { when: is('line') }),
     pointTools,
@@ -284,7 +341,11 @@ export function objectControls(store, ui) {
     R('floatSpeed', { label: 'Float cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => has(s) && motion(s) && (cur(s).floatX > 0 || cur(s).floatY > 0) }),
     R('pulse', { label: 'Pulse', min: 0, max: 1, step: 0.01, when: (s) => has(s) && motion(s), hint: 'Size (or brightness for lines) breathes' }),
     R('pulseSpeed', { label: 'Pulse cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => has(s) && motion(s) && cur(s).pulse > 0 }),
-    R('spin', { label: 'Spin', min: -6, max: 6, step: 1, integer: true, unit: 'turns', when: (s) => is('sun', 'blackhole', 'bubble', 'halo')(s) && motion(s), hint: 'Rotates rays, flare, disk streaks or light (a halo’s head circles the ring)' }),
+    R('spin', { label: 'Spin', min: -6, max: 6, step: 1, integer: true, unit: 'turns', when: (s) => is('sun', 'blackhole', 'bubble', 'halo', 'particles', 'blob')(s) && motion(s), hint: 'Rotates rays, flare, disk streaks, specks or light (a halo’s head circles the ring)' }),
+    R('twinkle', { label: 'Twinkle', min: 0, max: 8, step: 1, integer: true, when: (s) => is('particles')(s) && motion(s), format: (v) => (v > 0 ? String(v) : 'Off') }),
+    R('flicker', { label: 'Twinkle depth', min: 0, max: 1, step: 0.01, when: (s) => is('particles')(s) && motion(s) && cur(s).twinkle > 0 }),
+    R('speed', { label: 'Shimmer', min: 0, max: 6, step: 1, integer: true, when: (s) => is('beams')(s) && motion(s), hint: 'How many times the shafts and fog shift per loop', format: (v) => (v > 0 ? String(v) : 'Still') }),
+    R('morph', { label: 'Morph', min: 0, max: 6, step: 1, integer: true, when: (s) => is('blob')(s) && motion(s), hint: 'How many times the drops circle and the surface wobbles per loop', format: (v) => (v > 0 ? String(v) : 'Still') }),
     R('sway', { label: 'Sway', min: 0, max: 0.2, step: 0.001, when: (s) => is('line')(s) && motion(s), hint: 'Points wander gently' }),
     R('peakSwing', { label: 'Light travel', min: 0, max: 0.6, step: 0.005, when: (s) => is('line')(s) && motion(s), hint: 'The bright point slides along the line' }),
     R('swaySpeed', { label: 'Sway cycles', min: 1, max: 6, step: 1, integer: true, when: (s) => is('line')(s) && motion(s) && (cur(s).sway > 0 || cur(s).peakSwing > 0) }),

@@ -53,6 +53,9 @@ const ICON_PATHS = {
   key: '<path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/>',
   keys: '<path d="M7 7.5 11.5 12 7 16.5 2.5 12Z"/><path d="M17 7.5 21.5 12 17 16.5 12.5 12Z"/>',
   wave: '<path d="M2 12c2.5-6 5.5-6 8 0s5.5 6 8 0 2-4 4-4"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
   prev: '<path d="m14 6-6 6 6 6"/>',
   next: '<path d="m10 6 6 6-6 6"/>',
 };

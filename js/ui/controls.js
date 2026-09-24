@@ -14,6 +14,7 @@ const KEY_TITLES = {
   track: 'Animated. Click to add a keyframe here (right-click for options)',
   key: 'Keyframe at this time. Click to remove it (right-click for options)',
   wave: 'Animated by a wave. Click to edit it',
+  audio: 'Follows the music. Click to edit it',
   off: 'Animation muted. Right-click for options',
 };
 
