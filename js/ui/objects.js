@@ -12,6 +12,7 @@ export const OBJECT_TYPES = [
   { value: 'blackhole', label: 'Black hole', char: '◐', title: 'Black hole with a glowing accretion disk' },
   { value: 'bubble', label: 'Bubble', char: '◍', title: 'Apple-style bowl, glossy sphere or soap bubble' },
   { value: 'line', label: 'Light line', char: '∿', title: 'A curve of light with a colored rim and haze. Drag its points on the canvas' },
+  { value: 'halo', label: 'Halo', char: '◯', title: 'A ring of light: sharp at its head, spreading into a soft trail' },
 ];
 export const TYPE_LABEL = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.label]));
 export const TYPE_CHAR = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.char]));
@@ -237,6 +238,24 @@ export function objectControls(store, ui) {
     R('rimLight', { label: 'Rim light', min: 0, max: 2, step: 0.01, when: style('bubble', 'sphere') }),
     R('rimLight', { label: 'Iridescence', min: 0, max: 2, step: 0.01, when: style('bubble', 'soap') }),
 
+    // ---- Halo
+    C('color', 'Core color', is('halo')),
+    C('glowColor', 'Glow color', is('halo')),
+    C('tailColor', 'Tail color', is('halo')),
+    R('brightness', { label: 'Core brightness', min: 0, max: 5, step: 0.01, when: is('halo') }),
+    R('glow', { label: 'Glow', min: 0, max: 3, step: 0.01, when: is('halo') }),
+    R('squash', { label: 'Squash', min: 0.1, max: 1.5, step: 0.005, when: is('halo'), hint: 'Below 1 flattens the ring into an ellipse' }),
+    R('tilt', { label: 'Tilt', min: -180, max: 180, step: 0.5, unit: '°', when: is('halo') }),
+    R('head', { label: 'Light angle', min: -180, max: 180, step: 0.5, unit: '°', when: is('halo'), hint: 'Where the sharp, bright head of the light sits on the ring' }),
+    segmented(store, { path: P('direction'), label: 'Trail runs', when: is('halo'), options: [{ value: 1, label: 'Clockwise' }, { value: -1, label: 'Counter-clockwise' }] }),
+    R('trail', { label: 'Trail length', min: 0.05, max: 1, step: 0.005, when: is('halo'), hint: 'How far around the ring the light reaches (1 = all the way)' }),
+    R('lead', { label: 'Head fade', min: 0.005, max: 0.5, step: 0.005, when: is('halo'), hint: 'How quickly the light fades in front of the head' }),
+    R('width', { label: 'Core width', min: 0.0005, max: 0.04, step: 0.0005, when: is('halo') }),
+    R('spread', { label: 'Trail spread', min: 0, max: 1.5, step: 0.005, when: is('halo'), hint: 'How wide and soft the light becomes along the trail' }),
+    R('outward', { label: 'Spread outward', min: 0, max: 1.5, step: 0.01, when: is('halo'), hint: 'The trail spreads more outside the ring than inside' }),
+    R('tailLevel', { label: 'Trail brightness', min: 0, max: 1.5, step: 0.01, when: is('halo') }),
+    R('drift', { label: 'Trail drift', min: -0.4, max: 0.6, step: 0.005, when: is('halo'), hint: 'The trail spirals outward (or inward) as it goes' }),
+
     // ---- Light line
     note('Drag the orange points on the canvas to shape the line. The ◆ below keyframes the whole shape, so the line can morph over the loop.', { when: is('line') }),
     pointTools,
@@ -265,7 +284,7 @@ export function objectControls(store, ui) {
     R('floatSpeed', { label: 'Float cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => has(s) && motion(s) && (cur(s).floatX > 0 || cur(s).floatY > 0) }),
     R('pulse', { label: 'Pulse', min: 0, max: 1, step: 0.01, when: (s) => has(s) && motion(s), hint: 'Size (or brightness for lines) breathes' }),
     R('pulseSpeed', { label: 'Pulse cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => has(s) && motion(s) && cur(s).pulse > 0 }),
-    R('spin', { label: 'Spin', min: -6, max: 6, step: 1, integer: true, unit: 'turns', when: (s) => is('sun', 'blackhole', 'bubble')(s) && motion(s), hint: 'Rotates rays, flare, disk streaks or light' }),
+    R('spin', { label: 'Spin', min: -6, max: 6, step: 1, integer: true, unit: 'turns', when: (s) => is('sun', 'blackhole', 'bubble', 'halo')(s) && motion(s), hint: 'Rotates rays, flare, disk streaks or light (a halo’s head circles the ring)' }),
     R('sway', { label: 'Sway', min: 0, max: 0.2, step: 0.001, when: (s) => is('line')(s) && motion(s), hint: 'Points wander gently' }),
     R('peakSwing', { label: 'Light travel', min: 0, max: 0.6, step: 0.005, when: (s) => is('line')(s) && motion(s), hint: 'The bright point slides along the line' }),
     R('swaySpeed', { label: 'Sway cycles', min: 1, max: 6, step: 1, integer: true, when: (s) => is('line')(s) && motion(s) && (cur(s).sway > 0 || cur(s).peakSwing > 0) }),

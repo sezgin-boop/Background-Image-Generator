@@ -35,7 +35,8 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     s.patterns.some((l) => l.on && l.type === 'rings') ||
     (s.dots.on && (s.dots.layout === 'radial' || s.dots.wave > 0)) ||
     (s.glass.style === 'rings' && s.glass.strength > 0) ||
-    (s.distort.blur > 0 && s.distort.blurFocus > 0);
+    (s.distort.blur > 0 && s.distort.blurFocus > 0) ||
+    s.distort.mirror === 'twin';
 
   function dragHandle(el, onMove, onStart) {
     el.addEventListener('pointerdown', (e) => {
@@ -71,6 +72,42 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
   dragHandle(centerHandle, (x, y) => {
     store.setMany({ 'shape.cx': x, 'shape.cy': y }, { commit: false, path: 'shape.cx' });
   });
+
+  // ---- Glass mask: move handle at its center, resize handle at a corner (or the band edge).
+  const maskHandle = h('div', { class: 'handle mask-handle', title: 'Glass mask — drag to move', hidden: true });
+  const maskSize = h('div', { class: 'handle mask-size-handle', title: 'Drag to resize the glass', hidden: true });
+  overlay.append(maskHandle, maskSize);
+  dragHandle(maskHandle, (x, y) => {
+    store.setMany({ 'glass.maskX': x, 'glass.maskY': y }, { commit: false, path: 'glass' });
+  });
+  dragHandle(maskSize, (x, y) => {
+    const G = store.view().glass;
+    const a = aspectOf();
+    const dx = (x - G.maskX) * a;
+    const dy = y - G.maskY;
+    const ang = ((G.maskAngle || 0) * Math.PI) / 180;
+    const lx = Math.cos(ang) * dx + Math.sin(ang) * dy;
+    const ly = -Math.sin(ang) * dx + Math.cos(ang) * dy;
+    const r3v = (v) => Math.round(Math.max(0.02, v) * 1000) / 1000;
+    if (G.maskShape === 'band') store.set('glass.maskH', r3v(Math.abs(ly) * 2), { commit: false });
+    else store.setMany({ 'glass.maskW': r3v(Math.abs(lx) * 2), 'glass.maskH': r3v(Math.abs(ly) * 2) }, { commit: false, path: 'glass' });
+  });
+
+  function updateMaskHandles(state, show) {
+    const G = state.glass;
+    const on = show && G.style !== 'none' && G.maskShape && G.maskShape !== 'none';
+    maskHandle.hidden = !on;
+    maskSize.hidden = !on || G.maskShape === 'split';
+    if (!on) return;
+    const a = state.canvas.width / state.canvas.height;
+    maskHandle.style.transform = `translate(${G.maskX * fit.w}px, ${G.maskY * fit.h}px)`;
+    const ang = ((G.maskAngle || 0) * Math.PI) / 180;
+    const hw = G.maskShape === 'band' ? 0 : G.maskW / 2;
+    const hh = G.maskH / 2;
+    const cx = G.maskX + (Math.cos(ang) * hw - Math.sin(ang) * hh) / a;
+    const cy = G.maskY + (Math.sin(ang) * hw + Math.cos(ang) * hh);
+    maskSize.style.transform = `translate(${cx * fit.w}px, ${cy * fit.h}px)`;
+  }
 
   function ensureMeshHandles(n) {
     if (meshHandles.length === n) return;
@@ -262,6 +299,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     centerHandle.hidden = !show || !needsCenter(state);
     centerHandle.style.transform = `translate(${state.shape.cx * fit.w}px, ${state.shape.cy * fit.h}px)`;
     updateElementHandles(state, loopT, show);
+    updateMaskHandles(state, show);
   }
 
   return {

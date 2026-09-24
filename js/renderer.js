@@ -16,11 +16,12 @@ export class Renderer {
     halftone: 8, scanlines: 9, contours: 10, rings: 11, perspective: 12, crosshatch: 13,
     zigzag: 14, triangles: 15, diamonds: 16,
   };
-  static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9 };
-  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5 };
+  static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10 };
+  static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
+  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6 };
   static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2 };
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
-  static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4 };
+  static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
   static MAX_EL = 6;
   static LINE_SEGS = 48;
   static DOT_LAYOUTS = { grid: 0, hex: 1, scatter: 2, radial: 3 };
@@ -69,8 +70,62 @@ uniform vec4 u_glassA;      // strength, count, angle, curve
 uniform vec4 u_glassB;      // light, shadow, frost, irregular
 uniform vec4 u_glassC;      // wave, drift (cells), dispersion, shimmer phase
 uniform vec2 u_glassCenter;
+// Glass mask: limits the glass to a shape. Scene units, y down.
+uniform vec4 u_maskA;       // shape (0 none, 1 card, 2 circle, 3 band, 4 split), feather, invert, corner radius
+uniform vec4 u_maskB;       // center x, center y, half width, half height
+uniform vec4 u_maskC;       // cos(angle), sin(angle), edge width, edge refraction
+uniform vec4 u_maskD;       // frost blur (px), tint, rim light, shadow
+uniform vec3 u_maskTint;
+uniform vec3 u_maskRim;
 
 struct Glass { vec2 disp; vec2 local; float edge; float inside; };
+
+/** Signed distance to the mask shape (negative inside). */
+float maskSd(vec2 p) {
+  int shp = int(u_maskA.x + 0.5);
+  vec2 d0 = p - u_maskB.xy;
+  vec2 q = vec2(u_maskC.x * d0.x + u_maskC.y * d0.y, -u_maskC.y * d0.x + u_maskC.x * d0.y);
+  vec2 b = max(u_maskB.zw, vec2(1e-4));
+  if (shp == 1) {
+    float r = min(u_maskA.w, min(b.x, b.y));
+    vec2 dq = abs(q) - b + r;
+    return length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0) - r;
+  }
+  if (shp == 2) {
+    float k0 = length(q / b);
+    float k1 = length(q / (b * b));
+    return k0 * (k0 - 1.0) / max(k1, 1e-5);
+  }
+  if (shp == 3) return abs(q.y) - b.y;
+  return q.y;
+}
+
+/** x: how much glass covers this point (0..1). y: signed distance into the glass region (negative inside). */
+vec2 glassMask(vec2 p) {
+  if (u_maskA.x < 0.5) return vec2(1.0, -1.0);
+  float d = maskSd(p);
+  if (u_maskA.z > 0.5) d = -d;
+  float f = max(u_maskA.y, 1e-4);
+  return vec2(1.0 - smoothstep(-f * 0.5, f * 0.5, d), d);
+}
+
+/** Outward normal of the glass region. */
+vec2 maskNormal(vec2 p) {
+  vec2 e = vec2(0.0015, 0.0);
+  vec2 g = vec2(maskSd(p + e.xy) - maskSd(p - e.xy), maskSd(p + e.yx) - maskSd(p - e.yx));
+  if (u_maskA.z > 0.5) g = -g;
+  return g / max(length(g), 1e-6);
+}
+
+/** Refraction along the inside of the mask edge, like the bevel of a thick glass pane. */
+vec2 maskBevel(vec2 p, float d) {
+  if (u_maskC.w <= 0.0 || u_maskA.x < 0.5) return vec2(0.0);
+  float w = max(u_maskC.z, 1e-4);
+  float depth = -d;
+  if (depth < 0.0 || depth > w) return vec2(0.0);
+  float t = 1.0 - depth / w;
+  return maskNormal(p) * u_maskC.w * w * t * t;
+}
 
 float lens1(float f, float k, float curve) { return f * (1.0 - k) + k * curve * 0.22 * sin(f * TAU); }
 vec2 lens2(vec2 f, float k, float curve) { return f * (1.0 - k) + k * curve * 0.22 * sin(f * TAU); }
@@ -247,6 +302,7 @@ uniform vec4 u_curveFx2;  // y repeat, y shift, wave amount, wave frequency
 uniform vec3 u_curveFx3;  // wrap x, wrap y, wave phase
 uniform vec4 u_curveBend; // X bend, Y bend (outside Curves mode), X curve mean, Y curve mean
 uniform vec3 u_mirror;    // mode, line position, stretch
+uniform float u_mirrorAngle;
 uniform vec3 u_elC1[6];
 uniform vec3 u_elC2[6];
 uniform vec3 u_elC3[6];
@@ -329,13 +385,24 @@ float curveIn(float v, float rep, float sh, float wrap) {
 
 vec2 mirrorP(vec2 p) {
   int m = int(u_mirror.x + 0.5);
-  float L = u_mirror.y;
   float k = u_mirror.z;
-  if (m == 1 && p.y > L) p.y = L - (p.y - L) * k;
-  else if (m == 2 && p.y < L) p.y = L + (L - p.y) * k;
-  else if (m == 3 && p.x > L) p.x = L - (p.x - L) * k;
-  else if (m == 4 && p.x < L) p.x = L + (L - p.x) * k;
-  return p;
+  if (m == 5) {
+    // Twin: the half facing the focus point is reflected onto the other half, so whatever sits at
+    // the focus reappears at the opposite side of the canvas (for any canvas shape).
+    vec2 n = u_center / max(length(u_center), 1e-4);
+    n = rot(u_mirrorAngle) * n;
+    float side = dot(p, n) - u_mirror.y;
+    if (side < 0.0) p -= n * side * (1.0 + k);
+    return p;
+  }
+  // Work in the frame of the (possibly tilted) mirror line.
+  vec2 o = m <= 2 ? vec2(0.0, u_mirror.y) : vec2(u_mirror.y, 0.0);
+  vec2 q = rot(-u_mirrorAngle) * (p - o);
+  if (m == 1 && q.y > 0.0) q.y = -q.y * k;
+  else if (m == 2 && q.y < 0.0) q.y = -q.y * k;
+  else if (m == 3 && q.x > 0.0) q.x = -q.x * k;
+  else if (m == 4 && q.x < 0.0) q.x = -q.x * k;
+  return o + rot(u_mirrorAngle) * q;
 }
 
 // ---- Object renderers. col is linear light; each returns the composited color.
@@ -557,6 +624,39 @@ vec3 orbEl(vec3 col, vec2 p, vec4 A, vec4 B, vec4 C, vec3 c1, vec3 c2) {
   return mix(col, c, inside * A.w);
 }
 
+// Halo: an elliptical ring of light, sharp at its head and spreading into a soft trail.
+// M.z core width. B: squash, tilt, trail length, lead. C: head angle, spread, glow, brightness.
+// D: tail brightness, drift, direction, outward spread. Colors: core, glow, tail.
+vec3 haloEl(vec3 col, vec2 p, float coreW, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, vec3 c3) {
+  float R = max(A.z, 0.002);
+  vec2 q = rot(-B.y) * (p - A.xy);
+  q.y /= max(B.x, 0.05);
+  float r = length(q) / R;
+  float th = atan(q.y, q.x);
+  float phi = mod((D.z >= 0.0 ? 1.0 : -1.0) * (th - C.x), TAU);
+  float trailLen = max(B.z, 0.02) * TAU;
+  float s = phi / trailLen;
+  float fade = 1.0;
+  if (s > 1.0) {
+    float ahead = (TAU - phi) / max(B.w * TAU, 1e-3);
+    fade = exp(-ahead * ahead * 2.0);
+    s = 0.0;
+  }
+  float level = mix(1.0, D.x, smoothstep(0.0, 0.8, s)) * (1.0 - smoothstep(0.72, 1.0, s));
+  float cw = max(coreW, 0.0003) / R;
+  float w = cw * 2.0 + C.y * pow(s, 1.25);
+  float dr = r - (1.0 + D.y * s);
+  float wo = w * (1.0 + D.w);
+  float wi = w * max(1.0 - D.w * 0.6, 0.15);
+  float prof = exp(-pow(dr / (dr > 0.0 ? wo : wi), 2.0));
+  // The sharp core thickens a little after the head, then melts into the trail.
+  float cws = cw * (1.0 + 1.4 * smoothstep(0.0, 0.4, s));
+  float core = exp(-pow(dr / cws, 2.0)) * (1.0 - smoothstep(0.24, 0.56, s));
+  vec3 glowC = mix(c2, c3, smoothstep(0.0, 1.0, s));
+  vec3 light = glowC * prof * level * C.z * mix(1.0, 0.6, s) + c1 * core * C.w;
+  return col + light * fade * A.w;
+}
+
 vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
   for (int i = 0; i < 6; i++) {
     if (i >= u_elCount) break;
@@ -566,6 +666,7 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
     else if (t == 3) col = holeEl(col, pe, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 4) col = bubbleEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 5) col = lineEl(col, pe, int(u_elM[i].y + 0.5), u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    else if (t == 6) col = haloEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
   }
   return col;
 }
@@ -582,8 +683,12 @@ void main() {
   G.edge = 0.0;
   G.local = vec2(0.0);
   if (u_glassStyle > 0) {
+    vec2 gm = glassMask(p);
     G = glassAt(p);
-    p += G.disp;
+    G.disp *= gm.x;
+    G.inside *= gm.x;
+    vec2 bevel = maskBevel(p, gm.y);
+    p += G.disp + bevel;
   }
 
   // Lens objects sit in front of the scene; everything behind them is refracted.
@@ -714,16 +819,17 @@ void main() {
 
   if (u_elCount > 0) col = drawElements(col, pe, lp);
 
-  if (u_glassStyle > 0 && G.inside > 0.0) {
+  if (u_glassStyle > 0 && u_glassStyle != 10 && G.inside > 0.0) {
     bool oneD = u_glassStyle <= 3;
     float directional = oneD ? G.local.x * 0.9 : dot(G.local, vec2(-0.75, -0.75));
     float hl = pow(clamp(G.edge, 0.0, 1.0), 10.0) * 0.8;
-    col *= 1.0 + u_glassB.x * (directional + hl - 0.1);
-    col *= 1.0 - u_glassB.y * smoothstep(0.55, 1.0, G.edge) * 0.8;
+    vec3 gc = col * (1.0 + u_glassB.x * (directional + hl - 0.1));
+    gc *= 1.0 - u_glassB.y * smoothstep(0.55, 1.0, G.edge) * 0.8;
     if (u_glassStyle == 7) {
       vec2 sp = G.local * 2.0 - vec2(-0.38, -0.42);
-      col += max(u_glassB.x, 0.0) * 0.9 * exp(-dot(sp, sp) * 26.0);
+      gc += max(u_glassB.x, 0.0) * 0.9 * exp(-dot(sp, sp) * 26.0);
     }
+    col = mix(col, gc, clamp(G.inside, 0.0, 1.0));
   }
 
   outColor = vec4(max(col, 0.0), tv);
@@ -1028,9 +1134,14 @@ void main() {
   vec2 split = vec2(0.0);
   if (u_chroma > 0.0) split += (tuv - 0.5) * u_chroma;
   vec2 sp0 = (uv - 0.5) * vec2(u_aspect, 1.0);
-  if (u_glassStyle > 0 && u_glassC.z > 0.0) {
-    Glass G = glassAt(sp0);
-    split += vec2(G.disp.x / u_aspect, -G.disp.y) * u_glassC.z * 1.6;
+  vec2 gmask = vec2(0.0, 1.0);
+  if (u_glassStyle > 0) {
+    gmask = glassMask(sp0);
+    if (u_glassC.z > 0.0) {
+      Glass G = glassAt(sp0);
+      vec2 dd = G.disp * gmask.x + maskBevel(sp0, gmask.y);
+      split += vec2(dd.x / u_aspect, -dd.y) * u_glassC.z * 1.6;
+    }
   }
   if (u_elDisp > 0.0) {
     vec2 ld = lensField(sp0, true);
@@ -1039,6 +1150,28 @@ void main() {
   if (split != vec2(0.0)) {
     col.r = blurred ? blurHQ(tuv + split, brad).r : textureLod(u_scene, tuv + split, 0.0).r;
     col.b = blurred ? blurHQ(tuv - split, brad).b : textureLod(u_scene, tuv - split, 0.0).b;
+  }
+
+  // Glass pane: frosted blur and tint inside the mask, a lit rim along its edge, a soft shadow below.
+  if (u_glassStyle > 0) {
+    float m = gmask.x;
+    if (u_maskD.x > 0.5 && m > 0.001) col = mix(col, blurHQ(tuv, max(u_maskD.x, brad)), m);
+    if (u_maskD.y > 0.0) col = mix(col, u_maskTint, u_maskD.y * m);
+    if (u_maskA.x > 0.5) {
+      float d = gmask.y;
+      if (u_maskD.z > 0.0) {
+        vec2 n = maskNormal(sp0);
+        float lit = 0.35 + 0.65 * max(dot(n, vec2(-0.55, -0.835)), 0.0) + 0.3 * max(dot(n, vec2(0.55, 0.835)), 0.0);
+        float px = 1.0 / u_res.y;
+        float rim = exp(-abs(d) / (1.3 * px)) + 0.3 * exp(-abs(d) / (6.0 * px + 0.004)) * step(d, 0.0);
+        col += u_maskRim * rim * u_maskD.z * lit;
+      }
+      if (u_maskD.w > 0.0 && u_maskA.z < 0.5) {
+        float ds = maskSd(sp0 - vec2(0.0, 0.028));
+        float sh = 1.0 - smoothstep(-0.03, 0.11, ds);
+        col *= 1.0 - u_maskD.w * sh * (1.0 - m) * 0.85;
+      }
+    }
   }
 
   if (u_soft > 0.0) {
@@ -1469,15 +1602,23 @@ void main() {
     });
   }
 
-  _setGlass(p, state, loopT, center) {
+  _setGlass(p, state, loopT, center, aspect, height) {
+    const R = Renderer;
     const G = state.glass;
-    const style = Renderer.GLASS[G.style] ?? 0;
+    const style = R.GLASS[G.style] ?? 0;
     const phase = loopT * Math.PI * 2;
-    this._int(p, 'u_glassStyle', G.strength > 0 || G.style === 'frosted' ? style : 0);
+    this._int(p, 'u_glassStyle', G.strength > 0 || G.style === 'frosted' || G.style === 'clear' ? style : 0);
     this._set(p, 'u_glassA', G.strength, Math.max(1, G.count), (G.angle * Math.PI) / 180, G.curve);
     this._set(p, 'u_glassB', G.light, G.shadow, G.frost, G.irregular);
     this._set(p, 'u_glassC', G.wave, (G.drift || 0) * loopT, G.dispersion, (G.drift || 0) * phase);
     this._set(p, 'u_glassCenter', center[0], center[1]);
+    const ma = ((G.maskAngle || 0) * Math.PI) / 180;
+    this._set(p, 'u_maskA', R.MASKS[G.maskShape] ?? 0, Math.max(G.maskFeather || 0, 1.5 / height), G.maskInvert ? 1 : 0, G.maskRadius || 0);
+    this._set(p, 'u_maskB', ((G.maskX ?? 0.5) - 0.5) * aspect, (G.maskY ?? 0.5) - 0.5, (G.maskW ?? 1) / 2, (G.maskH ?? 0.6) / 2);
+    this._set(p, 'u_maskC', Math.cos(ma), Math.sin(ma), G.maskBevel ?? 0.04, G.maskRefract || 0);
+    this._set(p, 'u_maskD', (G.maskBlur || 0) * 0.06 * height, G.maskTint || 0, G.maskRim || 0, G.maskShadow || 0);
+    this._set(p, 'u_maskTint', ...R.lin(G.maskTintColor || '#ffffff'));
+    this._set(p, 'u_maskRim', ...R.lin(G.maskRimColor || '#ffffff'));
   }
 
   /** Pack the scene objects into uniform arrays (done once per frame, shared by both passes). */
@@ -1499,7 +1640,7 @@ void main() {
       const Y = pose.y - 0.5;
       const v4 = (arr, a, b, c, d) => arr.set([a, b, c, d], i * 4);
       const col = (arr, hex) => arr.set(R.lin(hex), i * 3);
-      const mz = el.type === 'sun' ? el.rimWidth ?? 0.01 : el.type === 'bubble' ? el.surround ?? 0.55 : 0;
+      const mz = el.type === 'sun' ? el.rimWidth ?? 0.01 : el.type === 'bubble' ? el.surround ?? 0.55 : el.type === 'halo' ? el.width ?? 0.004 : 0;
       v4(E.M, R.ELEMENTS[el.type], el.type === 'line' ? lines : 0, mz, 0);
       v4(E.A, X, Y, Math.max(0.0005, pose.size), el.opacity);
       switch (el.type) {
@@ -1535,6 +1676,15 @@ void main() {
           col(E.c1, el.color);
           col(E.c2, el.shadowColor);
           col(E.c3, el.accent);
+          break;
+        case 'halo':
+          v4(E.B, el.squash, el.tilt * rad, el.trail, el.lead);
+          // The head leads and the trail follows, so spinning moves the head away from its trail.
+          v4(E.C, el.head * rad - pose.spin * (el.direction >= 0 ? 1 : -1), el.spread, el.glow, el.brightness);
+          v4(E.D, el.tailLevel, el.drift, el.direction >= 0 ? 1 : -1, el.outward);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.tailColor);
           break;
         case 'line': {
           const pts = R.splinePolyline(R.linePoints(el, loopT), aspect);
@@ -1670,12 +1820,13 @@ void main() {
     const bendOn = s.mode !== 'curves';
     this._set(sp, 'u_curveBend', bendOn ? Math.max(0, s.bendX || 0) : 0, bendOn ? Math.max(0, s.bendY || 0) : 0, cm[0], cm[1]);
     const mode = R.MIRRORS[d.mirror] ?? 0;
-    const mline = mode >= 3 ? (d.mirrorPos - 0.5) * aspect : d.mirrorPos - 0.5;
+    const mline = mode >= 3 && mode <= 4 ? (d.mirrorPos - 0.5) * aspect : d.mirrorPos - 0.5;
     this._set(sp, 'u_mirror', mode, mline, d.mirrorStretch || 1);
+    this._set(sp, 'u_mirrorAngle', ((d.mirrorAngle || 0) * Math.PI) / 180);
 
     this._packElements(state, loopT, aspect);
     this._setElements(sp, true);
-    this._setGlass(sp, state, loopT, center);
+    this._setGlass(sp, state, loopT, center, aspect, height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.activeTexture(gl.TEXTURE0);
@@ -1704,7 +1855,7 @@ void main() {
     this._set(pp, 'u_adj2', adj.hue * rad + (a.hueCycle || 0) * phase, adj.temperature);
     this._set(pp, 'u_grain', e.grain, e.grainSize, e.grainMono ? 1 : 0, 0);
     this._int(pp, 'u_grainBlend', R.BLENDS[e.grainBlend] ?? 3);
-    this._setGlass(pp, state, loopT, center);
+    this._setGlass(pp, state, loopT, center, aspect, height);
     this._setElements(pp, false);
     this._set(pp, 'u_elDisp', this.el.disp);
     this._set(pp, 'u_blur', (d.blur || 0) * 0.1 * height, d.blurFocus || 0);

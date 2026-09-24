@@ -297,6 +297,49 @@ export const SCENE_PRESETS = [
   },
 
 
+  // Two more Pinterest references: grainy ember lobes, and a ring of light with a smoky trail.
+  {
+    id: 'ember-mirror',
+    name: 'Ember Mirror',
+    tags: ['moodboard', 'gradient'],
+    state: {
+      gradient: { easing: 'smooth', stops: stops([[0, '#e8ad6e'], [0.12, '#f2923f'], [0.26, '#ee5f25'], [0.36, '#dc3419'], [0.45, '#7a140c'], [0.52, '#260808'], [0.62, '#170405'], [0.65, '#8a2012'], [0.672, '#ee7a44'], [0.69, '#f5b070'], [0.72, '#5e7468'], [0.75, '#285558'], [0.82, '#163a40'], [0.92, '#0e262c'], [1, '#0b1d22']]) },
+      shape: { mode: 'radial', cx: -0.106, cy: 0.034, zoom: 1.22, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0, mirror: 'twin', blur: 0.08 },
+      effects: { grain: 0.48, grainSize: 1.3, grainBlend: 'overlay', grainMono: true, glow: 0, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+      tracks: [wave('shape.zoom', 1.17, 1.27, { label: 'Lobe size', min: 0.1, max: 4 })],
+    },
+    controls: [
+      C.stop(0, 'Outer glow'), C.stop(2, 'Ember'), C.stop(3, 'Red'), C.stops([5, 6], 'Shadow'), C.stop(9, 'Rim glow'), C.stops([11, 12], 'Band'),
+      C.num('shape.zoom', 'Lobe size', 0.3, 3), ctl.cx, ctl.cy, C.num('distort.mirrorAngle', 'Mirror angle', -90, 90, 0.5, { unit: '°' }), ctl.grain, ctl.blur,
+    ],
+  },
+  {
+    id: 'silver-halo',
+    name: 'Silver Halo',
+    tags: ['moodboard', 'space'],
+    state: {
+      gradient: { stops: stops([[0, '#000000'], [1, '#030303']]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'halo', x: 0.52, y: 0.55, size: 0.205, squash: 0.66, tilt: 18, head: -30, direction: 1, trail: 0.86, lead: 0.07,
+        width: 0.006, spread: 0.3, outward: 0.9, glow: 0.9, brightness: 2.4, tailLevel: 0.5, drift: 0.1,
+        color: '#ffffff', glowColor: '#dfe3ea', tailColor: '#9aa1ad',
+      }],
+      effects: { grain: 0.04, glow: 0.15, glowThreshold: 0.7, vignette: 0.2 },
+      anim: { evolve: 0, drift: 0 },
+      tracks: [wave('elements.0.head', -44, -16, { label: 'Light angle', min: -180, max: 180 })],
+    },
+    controls: [
+      C.elColor(0, 'color', 'Core'), C.elColor(0, 'glowColor', 'Glow'), C.elColor(0, 'tailColor', 'Tail'),
+      C.el(0, 'size', 'Size', 0.02, 1, 0.001), C.el(0, 'squash', 'Squash', 0.1, 1.5, 0.005), C.el(0, 'tilt', 'Tilt', -180, 180, 0.5, { unit: '°' }),
+      C.el(0, 'head', 'Light angle', -180, 180, 0.5, { unit: '°' }), C.el(0, 'trail', 'Trail length', 0.05, 1, 0.005), C.el(0, 'spread', 'Trail spread', 0, 1.5, 0.005),
+      C.el(0, 'brightness', 'Core brightness', 0, 5), C.int('elements.0.spin', 'Spin', -6, 6, { when: onMotion }),
+    ],
+  },
+
   // ---- Sun & space
   {
     id: 'comet-light',
@@ -1280,6 +1323,103 @@ export const SCENE_PRESETS = [
       anim: { evolve: 1 },
     },
     controls: [C.stop(0, 'Center'), C.stop(1, 'Glow'), C.stop(3, 'Outside'), C.int('glass.count', 'Rings', 2, 120), ctl.glassStrength, ctl.cx, ctl.cy],
+  },
+
+  // Glass with a mask: the pane covers only a card, circle, band or one side of the canvas.
+  {
+    id: 'glass-card',
+    name: 'Glass Card',
+    tags: ['glass'],
+    state: {
+      gradient: { stops: stops([[0, '#12072e', 0.08, 0.1], [0.25, '#ff4f8b', 0.3, 0.3], [0.45, '#6a3df0', 0.78, 0.22], [0.65, '#ffb35c', 0.68, 0.8], [0.85, '#23c8d8', 0.2, 0.82], [1, '#12072e', 0.93, 0.95]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.7 },
+      distort: { warp: 0.15, warpScale: 0.9, warpDetail: 2, liquid: 0.05, seed: 3 },
+      glass: { style: 'clear', maskShape: 'card', maskX: 0.5, maskY: 0.5, maskW: 1.05, maskH: 0.62, maskRadius: 0.06, maskBlur: 0.45, maskTint: 0.1, maskRim: 0.9, maskShadow: 0.4, maskRefract: 0.35, maskBevel: 0.035, dispersion: 0.25 },
+      effects: { grain: 0.06, grainBlend: 'softLight', glow: 0, vignette: 0.1 },
+      anim: { meshMotion: 0.4, evolve: 1, drift: 0.1 },
+    },
+    controls: [
+      C.num('glass.maskW', 'Card width', 0.05, 3, 0.005), C.num('glass.maskH', 'Card height', 0.05, 2, 0.005), C.num('glass.maskRadius', 'Corners', 0, 0.5, 0.002),
+      C.num('glass.maskBlur', 'Frost', 0, 1, 0.005), C.num('glass.maskTint', 'Tint', 0, 1, 0.005), C.num('glass.maskRim', 'Rim light', 0, 3), C.num('glass.maskShadow', 'Shadow', 0, 1),
+      C.stop(1, 'Pink'), C.stop(2, 'Violet'), C.stop(3, 'Amber'), C.stop(4, 'Cyan'),
+    ],
+  },
+  {
+    id: 'liquid-glass',
+    name: 'Liquid Glass',
+    tags: ['glass'],
+    state: {
+      gradient: { space: 'oklch', stops: stops([[0, '#ff3d77'], [0.25, '#ffb300'], [0.5, '#2ee6a6'], [0.75, '#3d7dff'], [1, '#ff3d77']]) },
+      shape: { mode: 'linear', angle: 60, zoom: 1, wrap: 'repeat', repeat: 2.2 },
+      distort: { warp: 0.08, warpScale: 0.6, warpDetail: 2, liquid: 0, seed: 9 },
+      glass: { style: 'clear', maskShape: 'card', maskX: 0.5, maskY: 0.5, maskW: 1.2, maskH: 0.42, maskRadius: 0.21, maskBlur: 0.05, maskTint: 0.05, maskRim: 1.3, maskShadow: 0.25, maskRefract: 1.1, maskBevel: 0.09, dispersion: 0.6 },
+      effects: { grain: 0.05, glow: 0.1, glowThreshold: 0.8, vignette: 0.1 },
+      anim: { cycle: 1, evolve: 1, drift: 0.1 },
+      tracks: [wave('glass.maskY', 0.44, 0.56, { label: 'Glass height', min: -0.25, max: 1.25 })],
+    },
+    controls: [
+      C.num('glass.maskRefract', 'Edge refraction', 0, 1.5), C.num('glass.maskBevel', 'Edge width', 0.005, 0.3, 0.001), C.num('glass.dispersion', 'Rainbow edge', 0, 1),
+      C.num('glass.maskW', 'Width', 0.05, 3, 0.005), C.num('glass.maskH', 'Height', 0.05, 2, 0.005), C.num('glass.maskRadius', 'Corners', 0, 0.5, 0.002),
+      C.num('glass.maskRim', 'Rim light', 0, 3), C.stop(0, 'Pink'), C.stop(1, 'Amber'), C.stop(2, 'Mint'), C.stop(3, 'Blue'),
+    ],
+  },
+  {
+    id: 'fluted-panel',
+    name: 'Fluted Panel',
+    tags: ['glass'],
+    state: {
+      gradient: { stops: stops([[0, '#fff0d6'], [0.2, '#ffc36e'], [0.45, '#ff6b3d'], [0.7, '#8a1d4f'], [1, '#1b0b2e']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.78, zoom: 1.35, wrap: 'clamp' },
+      distort: { warp: 0.12, warpScale: 0.9, warpDetail: 2, liquid: 0, seed: 21 },
+      glass: { style: 'ribs', strength: 0.9, count: 36, angle: 0, curve: 0.8, light: 0.25, shadow: 0.3, irregular: 0.1, dispersion: 0.3, maskShape: 'card', maskX: 0.5, maskY: 0.5, maskW: 0.72, maskH: 0.84, maskRadius: 0.025, maskRim: 0.8, maskShadow: 0.5 },
+      effects: { grain: 0.08, glow: 0.25, glowThreshold: 0.6, vignette: 0.2 },
+      anim: { evolve: 1, drift: 0.12 },
+    },
+    controls: [C.stop(1, 'Glow'), C.stop(2, 'Orange'), C.stop(3, 'Plum'), ctl.glassCount, ctl.glassStrength, C.num('glass.maskW', 'Panel width', 0.05, 3, 0.005), C.num('glass.maskH', 'Panel height', 0.05, 2, 0.005), C.num('glass.maskShadow', 'Shadow', 0, 1)],
+  },
+  {
+    id: 'porthole',
+    name: 'Porthole',
+    tags: ['glass'],
+    state: {
+      gradient: { stops: stops([[0, '#0c1a3a'], [0.35, '#2b5fa8'], [0.6, '#f07a5a'], [0.8, '#ffc27a'], [1, '#fff1d8']]) },
+      shape: { mode: 'linear', angle: 90, cx: 0.5, cy: 0.5, zoom: 1.1, wrap: 'clamp' },
+      distort: { warp: 0.2, warpScale: 0.8, warpDetail: 2, liquid: 0.05, seed: 34 },
+      glass: { style: 'rings', strength: 0.8, count: 18, curve: 0.7, light: 0.3, shadow: 0.25, dispersion: 0.35, maskShape: 'circle', maskX: 0.5, maskY: 0.5, maskW: 0.62, maskH: 0.62, maskRim: 1.1, maskShadow: 0.45, maskRefract: 0.5, maskBevel: 0.05 },
+      effects: { grain: 0.07, glow: 0.2, glowThreshold: 0.6, vignette: 0.25 },
+      anim: { evolve: 1, drift: 0.15 },
+    },
+    controls: [C.stop(1, 'Sea'), C.stop(2, 'Sunset'), C.stop(3, 'Glow'), C.num('glass.maskW', 'Window size', 0.05, 2, 0.005), C.int('glass.count', 'Rings', 2, 80), ctl.glassStrength, C.num('glass.maskRim', 'Rim light', 0, 3)],
+  },
+  {
+    id: 'frosted-window',
+    name: 'Frosted Window',
+    tags: ['glass'],
+    state: {
+      gradient: { stops: stops([[0, '#0a1024', 0.1, 0.12], [0.3, '#1fa2ff', 0.75, 0.25], [0.55, '#12d8a8', 0.3, 0.55], [0.8, '#ffd166', 0.8, 0.8], [1, '#ef476f', 0.2, 0.9]]) },
+      shape: { mode: 'mesh', meshSoftness: 2 },
+      distort: { warp: 0.3, warpScale: 1.1, warpDetail: 3, liquid: 0.15, seed: 55 },
+      glass: { style: 'frosted', strength: 0.6, frost: 0.55, maskShape: 'split', maskX: 0.5, maskY: 0.5, maskAngle: 35, maskFeather: 0.35, maskBlur: 0.65, maskTint: 0.12, maskTintColor: '#eef6ff' },
+      effects: { grain: 0.08, glow: 0, vignette: 0.15 },
+      anim: { meshMotion: 0.45, evolve: 1, drift: 0.2 },
+      tracks: [wave('glass.maskAngle', 25, 45, { label: 'Frost edge', min: -180, max: 180 })],
+    },
+    controls: [C.num('glass.maskAngle', 'Frost edge angle', -180, 180, 0.5, { unit: '°' }), C.num('glass.maskFeather', 'Fade', 0, 1, 0.002), C.num('glass.maskBlur', 'Frost', 0, 1, 0.005), C.num('glass.maskTint', 'Mist', 0, 1, 0.005), C.stop(1, 'Blue'), C.stop(2, 'Mint'), C.stop(3, 'Gold'), C.stop(4, 'Rose')],
+  },
+  {
+    id: 'glass-band',
+    name: 'Glass Band',
+    tags: ['glass'],
+    state: {
+      gradient: { easing: 'smooth', stops: stops([[0, '#c6dcef'], [0.32, '#eef0ee'], [0.5, '#f6e3c8'], [0.7, '#f5a24a'], [0.86, '#ef6a8e'], [1, '#e942f7']]) },
+      shape: { mode: 'linear', angle: 90, zoom: 1.05, wrap: 'clamp' },
+      distort: { warp: 0.05, warpScale: 0.5, warpDetail: 2, liquid: 0, blur: 0.2, seed: 5 },
+      glass: { style: 'ribs', strength: 0.9, count: 46, angle: 90, curve: 0.8, light: 0.2, shadow: 0.25, dispersion: 0.4, maskShape: 'band', maskX: 0.5, maskY: 0.5, maskAngle: 90, maskH: 0.34, maskRim: 0.7, maskShadow: 0.25 },
+      effects: { grain: 0.08, grainBlend: 'softLight', glow: 0, vignette: 0 },
+      anim: { evolve: 1, drift: 0.1 },
+      tracks: [wave('glass.maskX', 0.38, 0.62, { label: 'Band position', min: -0.25, max: 1.25 })],
+    },
+    controls: [C.num('glass.maskX', 'Band position', -0.25, 1.25, 0.001), C.num('glass.maskH', 'Band width', 0.01, 2, 0.005), C.num('glass.maskAngle', 'Band angle', -180, 180, 0.5, { unit: '°' }), ctl.glassCount, ctl.glassStrength, C.stop(0, 'Sky'), C.stop(3, 'Glow'), C.stop(5, 'Edge')],
   },
 
   // ---- Grids & lines

@@ -260,9 +260,12 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
           { value: 'up', label: 'Bottom onto top' },
           { value: 'right', label: 'Left onto right' },
           { value: 'left', label: 'Right onto left' },
+          { value: 'twin', label: 'Twin (opposite the focus)' },
         ],
       }),
       slider(store, { path: 'distort.mirrorPos', label: 'Mirror line', min: 0, max: 1, step: 0.001, when: (s) => s.distort.mirror !== 'off' }),
+      slider(store, { path: 'distort.mirrorAngle', label: 'Mirror angle', min: -90, max: 90, step: 0.5, unit: '°', when: (s) => s.distort.mirror !== 'off', hint: 'Tilts the mirror line' }),
+      note('Twin reflects the half that faces the focus point, so whatever sits at the focus reappears on the opposite side. Drag the focus point to move both.', { when: (s) => s.distort.mirror === 'twin' }),
       slider(store, { path: 'distort.mirrorStretch', label: 'Reflection scale', min: 0.3, max: 3, step: 0.01, when: (s) => s.distort.mirror !== 'off', hint: 'Above 1 compresses the reflection, below 1 stretches it' }),
       subhead('Swirl'),
       slider(store, { path: 'distort.swirl', label: 'Swirl', min: -1, max: 1, step: 0.005 }),
@@ -286,28 +289,58 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   // ---- Glass
   const glassOn = (s) => s.glass.style !== 'none';
   const glassIs = (...st) => (s) => st.includes(s.glass.style);
+  const masked = (s) => glassOn(s) && s.glass.maskShape !== 'none';
+  const maskIs = (...shapes) => (s) => glassOn(s) && shapes.includes(s.glass.maskShape);
   addR(section({
-    id: 'glass', title: 'Glass', badge: (s) => (glassOn(s) ? GLASS_STYLES.find((g) => g.value === s.glass.style)?.label : 'Off'), items: [
+    id: 'glass', title: 'Glass', badge: (s) => (glassOn(s) ? `${GLASS_STYLES.find((g) => g.value === s.glass.style)?.label}${masked(s) ? ` · ${MASK_SHAPES.find((m) => m.value === s.glass.maskShape)?.label}` : ''}` : 'Off'), items: [
       choices(store, {
-        path: 'glass.style', columns: 5, options: GLASS_STYLES,
+        path: 'glass.style', columns: 4, options: GLASS_STYLES,
         onPick: (v) => store.update((s) => {
           s.glass.style = v;
-          if (v !== 'none' && s.glass.strength <= 0) s.glass.strength = 0.6;
+          if (v !== 'none' && v !== 'clear' && s.glass.strength <= 0) s.glass.strength = 0.6;
+          // A clear pane only shows through its mask: start it as a frosted card.
+          if (v === 'clear' && s.glass.maskShape === 'none') {
+            Object.assign(s.glass, { maskShape: 'card', maskBlur: Math.max(s.glass.maskBlur, 0.35), maskTint: Math.max(s.glass.maskTint, 0.08), maskRim: Math.max(s.glass.maskRim, 0.6), maskShadow: Math.max(s.glass.maskShadow, 0.3) });
+          }
         }, { path: 'glass' }),
       }),
-      note('Pick a glass style to place a textured glass pane over your background.', { when: (s) => !glassOn(s) }),
-      slider(store, { path: 'glass.strength', label: 'Refraction', min: 0, max: 2, step: 0.01, when: glassOn, hint: 'How strongly the glass bends the image behind it' }),
-      slider(store, { path: 'glass.count', label: 'Density', min: 1, max: 160, step: 1, integer: true, when: glassOn, hint: 'Ribs, rings or cells per canvas height' }),
-      slider(store, { path: 'glass.angle', label: 'Angle', min: 0, max: 180, step: 1, unit: '°', when: (s) => glassOn(s) && !glassIs('rings', 'frosted')(s) }),
-      slider(store, { path: 'glass.curve', label: 'Lens curve', min: 0, max: 1.5, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted')(s), hint: 'Shape of each lens: flat to strongly curved (bubble size for Bubbles)' }),
+      note('Pick a glass style to place a glass pane over your background. Clear is a flat pane: combine it with a mask for a frosted glass card.', { when: (s) => !glassOn(s) }),
+
+      subhead('Mask', { when: glassOn, hint: 'Limit the glass to a shape: a card, a circle, a band or one side of a line' }),
+      segmented(store, { path: 'glass.maskShape', options: MASK_SHAPES, when: glassOn }),
+      slider(store, { path: 'glass.maskX', label: 'Position X', min: -0.25, max: 1.25, step: 0.001, when: masked }),
+      slider(store, { path: 'glass.maskY', label: 'Position Y', min: -0.25, max: 1.25, step: 0.001, when: masked }),
+      slider(store, { path: 'glass.maskW', label: 'Width', min: 0.02, max: 4, step: 0.005, when: maskIs('card', 'circle'), hint: 'Relative to the canvas height' }),
+      slider(store, { path: 'glass.maskH', label: 'Height', min: 0.02, max: 3, step: 0.005, when: maskIs('card', 'circle') }),
+      slider(store, { path: 'glass.maskH', label: 'Band width', min: 0.01, max: 2, step: 0.005, when: maskIs('band') }),
+      slider(store, { path: 'glass.maskRadius', label: 'Corner radius', min: 0, max: 1, step: 0.002, when: maskIs('card') }),
+      slider(store, { path: 'glass.maskAngle', label: 'Rotation', min: -180, max: 180, step: 0.5, unit: '°', when: masked }),
+      slider(store, { path: 'glass.maskFeather', label: 'Feather', min: 0, max: 1, step: 0.002, when: masked, hint: 'Soft edge. Large values on Split make a gradual fade into glass' }),
+      toggle(store, { path: 'glass.maskInvert', label: 'Invert (glass outside the shape)', when: masked }),
+      subhead('Pane', { when: glassOn, hint: 'The surface of the glass: blur, tint, lit edge and shadow' }),
+      slider(store, { path: 'glass.maskBlur', label: 'Frosted blur', min: 0, max: 1, step: 0.005, when: glassOn, hint: 'Blurs the background behind the glass, like frosted glass' }),
+      slider(store, { path: 'glass.maskTint', label: 'Tint', min: 0, max: 1, step: 0.005, when: glassOn }),
+      color(store, { path: 'glass.maskTintColor', label: 'Tint color', when: (s) => glassOn(s) && s.glass.maskTint > 0 }),
+      slider(store, { path: 'glass.maskRim', label: 'Rim light', min: 0, max: 3, step: 0.01, when: masked, hint: 'A thin lit edge, brighter where it faces the light (top left)' }),
+      color(store, { path: 'glass.maskRimColor', label: 'Rim color', when: (s) => masked(s) && s.glass.maskRim > 0 }),
+      slider(store, { path: 'glass.maskRefract', label: 'Edge refraction', min: 0, max: 1.5, step: 0.01, when: masked, hint: 'Bends the background along the inside of the edge, like thick liquid glass' }),
+      slider(store, { path: 'glass.maskBevel', label: 'Edge width', min: 0.005, max: 0.3, step: 0.001, when: (s) => masked(s) && s.glass.maskRefract > 0 }),
+      slider(store, { path: 'glass.maskShadow', label: 'Shadow', min: 0, max: 1, step: 0.01, when: (s) => masked(s) && !s.glass.maskInvert, hint: 'A soft shadow under the pane' }),
+      note('Drag the square handle on the canvas to move the glass, and the round corner handle to resize it.', { when: masked }),
+
+      subhead('Texture', { when: (s) => glassOn(s) && !glassIs('clear')(s) }),
+      slider(store, { path: 'glass.strength', label: 'Refraction', min: 0, max: 2, step: 0.01, when: (s) => glassOn(s) && !glassIs('clear')(s), hint: 'How strongly the glass bends the image behind it' }),
+      slider(store, { path: 'glass.count', label: 'Density', min: 1, max: 160, step: 1, integer: true, when: (s) => glassOn(s) && !glassIs('clear')(s), hint: 'Ribs, rings or cells per canvas height' }),
+      slider(store, { path: 'glass.angle', label: 'Angle', min: 0, max: 180, step: 1, unit: '°', when: (s) => glassOn(s) && !glassIs('rings', 'frosted', 'clear')(s) }),
+      slider(store, { path: 'glass.curve', label: 'Lens curve', min: 0, max: 1.5, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s), hint: 'Shape of each lens: flat to strongly curved (bubble size for Bubbles)' }),
       slider(store, { path: 'glass.wave', label: 'Wave', min: 0, max: 1.5, step: 0.01, when: glassIs('waves') }),
       slider(store, { path: 'glass.irregular', label: 'Irregular', min: 0, max: 1, step: 0.01, when: glassIs('ribs', 'waves', 'rings', 'tiles', 'diamonds'), hint: 'Uneven, hand-made widths' }),
-      subhead('Light', { when: glassOn }),
-      slider(store, { path: 'glass.light', label: 'Highlight', min: -1, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted')(s) }),
-      slider(store, { path: 'glass.shadow', label: 'Edge shadow', min: 0, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted')(s) }),
+      subhead('Light', { when: (s) => glassOn(s) && !glassIs('clear')(s) }),
+      slider(store, { path: 'glass.light', label: 'Highlight', min: -1, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s) }),
+      slider(store, { path: 'glass.shadow', label: 'Edge shadow', min: 0, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s) }),
       slider(store, { path: 'glass.frost', label: 'Frost', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Frosted, sandblasted scatter' }),
       slider(store, { path: 'glass.dispersion', label: 'Dispersion', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Rainbow color fringes at the glass edges' }),
-      slider(store, { path: 'glass.drift', label: 'Drift', min: -6, max: 6, step: 1, integer: true, unit: '/loop', when: (s) => glassOn(s) && !glassIs('frosted')(s), hint: 'Glass slides (or shards shimmer) a whole number of times per loop' }),
+      slider(store, { path: 'glass.drift', label: 'Drift', min: -6, max: 6, step: 1, integer: true, unit: '/loop', when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s), hint: 'Glass slides (or shards shimmer) a whole number of times per loop' }),
       note('Looking for a single glass ball? Add a Lens orb in Objects: it has its own position and motion.', { when: glassOn }),
     ],
   }), { label: 'Glass', active: glassOn });
@@ -549,6 +582,15 @@ const GLASS_STYLES = [
   { value: 'bubbles', label: 'Bubble', glyph: 'g-bubbles' },
   { value: 'shards', label: 'Shards', glyph: 'g-shards' },
   { value: 'frosted', label: 'Frost', glyph: 'g-frosted' },
+  { value: 'clear', label: 'Clear', glyph: 'g-clear' },
+];
+
+const MASK_SHAPES = [
+  { value: 'none', label: 'Full', title: 'Glass over the whole canvas' },
+  { value: 'card', label: 'Card', title: 'A rectangle with rounded corners' },
+  { value: 'circle', label: 'Circle', title: 'A circle or ellipse' },
+  { value: 'band', label: 'Band', title: 'A strip across the canvas' },
+  { value: 'split', label: 'Split', title: 'One side of a line (feather it for a fade)' },
 ];
 
 const DOT_LAYOUTS = [

@@ -93,7 +93,7 @@ function toHex([L, a, b]) {
 }
 
 /** Every color in an object's color fields (element colors live under these keys). */
-const ELEMENT_COLOR_KEYS = ['color', 'glowColor', 'rimColor', 'midColor', 'coolColor', 'shadowColor', 'accent', 'hazeColor'];
+const ELEMENT_COLOR_KEYS = ['color', 'glowColor', 'rimColor', 'midColor', 'coolColor', 'shadowColor', 'accent', 'hazeColor', 'tailColor'];
 
 /**
  * Recolor a state with a palette (mutates). Gradient stops and object colors are mapped by their

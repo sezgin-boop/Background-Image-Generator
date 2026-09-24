@@ -6,7 +6,7 @@ export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
 export const MAX_LINES = 2;
-export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line'];
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo'];
 
 export function defaultPatternLayer(type = 'grid') {
   return {
@@ -69,6 +69,12 @@ export function defaultElement(type = 'orb') {
         ...common, style: 'sphere', size: 0.2, squash: 1, lightAngle: -120, softness: 0.1,
         ball: 0.74, ballY: 0.52, ballShadow: 0.8, highlight: 0.6, wing: 0.8, wingWidth: 0.4, rimLight: 0.7, shade: 0.7, surround: 0.5,
         color: '#f3f5f7', shadowColor: '#4a5058', accent: '#9fd8ff',
+      };
+    case 'halo':
+      return {
+        ...common, size: 0.28, squash: 0.62, tilt: -18, head: 10, direction: 1, trail: 0.72, lead: 0.06,
+        width: 0.004, spread: 0.35, glow: 1, brightness: 1.6, tailLevel: 0.5, drift: 0.06, outward: 0.6,
+        color: '#ffffff', glowColor: '#dfe3ea', tailColor: '#9aa1ad',
       };
     case 'line':
       return {
@@ -154,6 +160,7 @@ export function defaultState() {
       mirror: 'off',
       mirrorPos: 0.5,
       mirrorStretch: 1,
+      mirrorAngle: 0,
       blur: 0,
       blurFocus: 0,
       seed: 7,
@@ -172,6 +179,23 @@ export function defaultState() {
       wave: 0.4,
       drift: 0,
       size: 0.25,
+      maskShape: 'none',
+      maskX: 0.5,
+      maskY: 0.5,
+      maskW: 1,
+      maskH: 0.62,
+      maskRadius: 0.06,
+      maskAngle: 0,
+      maskFeather: 0,
+      maskInvert: false,
+      maskBlur: 0,
+      maskTint: 0,
+      maskTintColor: '#ffffff',
+      maskRim: 0,
+      maskRimColor: '#ffffff',
+      maskShadow: 0,
+      maskBevel: 0.04,
+      maskRefract: 0,
     },
     effects: {
       grain: 0.14,

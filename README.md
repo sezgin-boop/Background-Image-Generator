@@ -22,16 +22,22 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
 ### Distortion
 - **Warp and Liquid.** Two passes of domain-warped fractal "flow noise", with controls for scale, detail, flow and seed.
 - **Blur.** A smooth lens blur over the warped result (objects included), with an optional sharp area around the focus point. Patterns, dots and grain stay crisp.
-- **Mirror.** Reflect one half of the image onto the other (top, bottom, left or right) with an adjustable mirror line and reflection scale.
+- **Mirror.** Reflect one half of the image onto the other (top, bottom, left or right) with an adjustable mirror line, a tilt angle and a reflection scale. **Twin** reflects the half that faces the focus point, so whatever sits at the focus reappears on the opposite side, on any canvas shape.
 - **Swirl**, **Waves**, **Ripple**, **Kaleidoscope** and **Pixelate**.
 
 ### Glass
-A textured glass pane in front of the background, in 9 styles: **ribs** (fluted/reeded), **waves**, **rings**, **tiles** (glass blocks), **hex**, **prism**, **bubbles**, **shards** (crystal) and **frosted**. A single glass ball is now a **Lens orb** object (below). Each style has controls for:
+A glass pane in front of the background, in 10 styles: **ribs** (fluted/reeded), **waves**, **rings**, **tiles** (glass blocks), **hex**, **prism**, **bubbles**, **shards** (crystal), **frosted**, and **clear** (a flat pane). A single glass ball is now a **Lens orb** object (below). Each textured style has controls for:
 - refraction, density, angle and lens curve
 - wave amount and irregular (hand-made) widths
 - highlight and edge shadow
 - frost and rainbow dispersion
 - drift animation
+
+**Mask.** The glass can cover just part of the canvas:
+- **Shapes:** a **card** (rounded rectangle), a **circle** or ellipse, a **band** across the canvas, or one side of a line (**split**).
+- **Controls:** position, width and height, corner radius, rotation, feather and invert (glass outside the shape). Large feathers on a split make a gradual fade into glass.
+- **Pane look:** frosted blur, tint, a thin lit rim, a soft shadow underneath, and edge refraction that bends the background along the inside of the edge, like thick liquid glass.
+- Drag the square handle on the canvas to move the mask and the corner handle to resize it. Every mask setting can be keyframed.
 
 ### Objects
 Up to 6 objects on top of any background. Each has its own position, size, opacity and motion (float path, pulse, spin), independent of the background. Drag them on the canvas and resize with the ring handle.
@@ -39,6 +45,7 @@ Up to 6 objects on top of any background. Each has its own position, size, opaci
 - **Sun.** Three styles: sun, eclipse and glowing ring. Controls include disc, glow and rim colors, glow size, glow that follows the bright arc, rim width, arc length and angle, a diamond-ring flare, and rays.
 - **Black hole.** A lensed accretion disk with an arch above and a ring below the shadow. It has hot, mid and cool colors, brightness, heat, disk tilt and length, ring size, streaks, Doppler brightening, a photon ring, angle and background lensing.
 - **Bubble.** Three styles: an Apple-style **bowl** (a dish with a ball, a lip that sweeps into wings, surround and side shadow), a glossy **sphere** and an iridescent **soap** bubble.
+- **Halo.** An elliptical ring of light that is sharp and bright at its head and spreads into a soft, smoky trail. You can set squash, tilt and light angle, trail direction and length, core width, trail spread (with an outward bias), trail brightness and drift, and core, glow and tail colors. Spin sends the head around the ring.
 - **Light line.** A curve of light through up to 8 points you drag on the canvas. It has core, rim and haze colors, and controls for where the light peaks and how it fades in either direction, rim width, haze spread, falloff and side, and glow reach. Its motion is sway and a traveling bright point.
 
 ### Pattern layers
@@ -105,9 +112,10 @@ Any setting can be animated, not just the built-in motion:
 - **Project.** Share links that contain the whole design, save and open `.json` files, and autosave in the browser.
 
 ### Workflow
-- 91 curated presets in categories (Signature, Moodboard, Aura, Sun & space, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes.
+- 99 curated presets in categories (Signature, Moodboard, Aura, Sun & space, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes.
   - **Signature** (Friday, Lau, Promin, Vertex, Giger) recreates Colir's templates of the same names in Backdrop's engine, matched side by side against screenshots of the originals. Giger uses Colir's own curves and soft-light blend.
-  - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs and LED screens. In Teal Eclipse and Red Lens the ball and the beam move independently.
+  - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves, Ember Mirror, Silver Halo) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs, LED screens, grainy ember lobes and a ring of light with a smoky trail. In Teal Eclipse and Red Lens the ball and the beam move independently.
+  - **Glass** includes masked panes: Glass Card (frosted glassmorphism), Liquid Glass (edge refraction), Fluted Panel, Porthole, Frosted Window and Glass Band.
   - **Sun & space**: Comet Light, Eclipse, Black Hole, Red Giant, Ring of Fire and Sunset Mirror.
   - **Bubbles**: Apple Silver, Apple White, Bubble Magnifier (a lens gliding between the bowls), Glossy Bubbles and Soap Bubbles.
   - **Thermal & warp**: Thermal, Heat Map, Infrared, Warp Haze, Liquid Focus and Ember Warp.
