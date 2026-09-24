@@ -2,7 +2,7 @@
 
 Backdrop is a browser app for designing detailed gradient backgrounds and exporting them as high-resolution images, seamlessly looping videos or live wallpapers. The idea comes from [Colir](https://colir.space/), a curve-driven gradient editor. Backdrop covers the same ground and adds animation, video export and many more effects.
 
-Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES modules. There is no build step and no server code, and nothing is uploaded anywhere.
+Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES modules. There is no build step. The only server code is a small license check for Pro, and your designs are never uploaded.
 
 ## Features
 
@@ -138,6 +138,19 @@ Any setting can be animated, not just the built-in motion:
 - A fullscreen preview, a timeline scrubber above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size, light-line points, the glass mask, the picture and the text.
 - The preview automatically lowers its resolution to keep editing smooth.
 
+### Backdrop Pro
+Backdrop is free to use, with a paid **Pro** plan: **$5 a month** or **$29 once** (lifetime).
+
+| Free | Pro |
+|---|---|
+| Every editing tool, object and effect | Everything in Free |
+| Images up to 1920 px on the longest side | Images at full size, up to 8K, and the wallpaper pack |
+| Video up to 1080p, and GIFs, with a small "Made with Backdrop" mark | Video up to 4K and GIFs with no mark |
+| Most presets (Pro presets can be opened and edited) | Every preset (Moodboard, Light & chrome, Type) |
+| Image and text layers in the editor (images exported with them carry the mark) | Music mode, and live wallpapers |
+
+Buyers get a license key by email and paste it into **Go Pro → Already bought Pro?**. The app remembers it in that browser and re-checks it about once a day (and keeps working offline for up to 14 days). A link to the site with `?upgrade` opens the Pro screen directly.
+
 ## Keyboard shortcuts
 
 | Key | Action |
@@ -169,8 +182,24 @@ Then open the printed URL. You need Chrome, Edge, Firefox or Safari 15 or later,
 
 ## Deploy
 
-The site is fully static, so it runs on any static host: GitHub Pages, Netlify, Vercel or Cloudflare Pages.
-This repo includes `.github/workflows/pages.yml`, which publishes the site to GitHub Pages on every push to `main`. To turn it on, go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
+The app itself is static. The only server code is the license check in `functions/api/license.js`, a [Cloudflare Pages Function](https://developers.cloudflare.com/pages/functions/), so **Cloudflare Pages** is the recommended host: it runs both from one repo, allows commercial use, and deploys from private repositories.
+
+This repo also includes `.github/workflows/pages.yml`, which publishes the static app to GitHub Pages on every push to `main`. GitHub Pages can't run the license check, and GitHub doesn't allow Pages to be used for a paid service, so turn it off (**Settings → Pages → Unpublish site**, and delete the workflow) once the site runs on Cloudflare.
+
+## Selling Pro: setup checklist
+
+1. **Lemon Squeezy store.** Sign up at [lemonsqueezy.com](https://www.lemonsqueezy.com/), create a store and complete identity and payout verification.
+2. **Product.** Create a product called *Backdrop Pro* with two variants:
+   - *Monthly*: subscription, $5 every month.
+   - *Lifetime*: single payment, $29.
+
+   For both, turn on **Generate license keys** and set an activation limit (for example 3 browsers). Lemon Squeezy emails the key after purchase and shows it on the receipt.
+3. **Checkout links.** For each variant, copy its checkout URL (**Share → Checkout URL**) into `js/config.js` (`checkoutMonthly`, `checkoutLifetime`).
+4. **Cloudflare Pages.** In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo, branch `main`, no build command, build output directory `/`. Under **Settings → Variables**, add `LS_STORE_ID` (your store's number, from Lemon Squeezy **Settings → Stores**) and `LS_PRODUCT_ID` (the Backdrop Pro product's number). Neither is a secret: Lemon Squeezy's license API needs no API key.
+5. **Domain.** Optionally add your own domain in Cloudflare Pages (**Custom domains**), and set the store's website to it in Lemon Squeezy.
+6. **Legal pages.** Fill in the `[BRACKETED]` parts of `terms.html` and `privacy.html` (your name or business, email, country, refund policy) and have them checked for your country. Lemon Squeezy asks for them before the store goes live.
+7. **Private repo.** Make the GitHub repository private (**Settings → General → Danger Zone → Change visibility**), so the paid app can't simply be copied.
+8. **Test.** Turn on Lemon Squeezy's test mode, buy both plans with a test card, activate the keys in the app, and cancel the test subscription to check it expires.
 
 ## Project structure
 
@@ -185,6 +214,8 @@ js/curves.js            Monotone cubic curves and curve presets
 js/presets.js           Canvas sizes, scene presets and their Customize controls
 js/palettes.js          Cinematic palettes and lightness-preserving recoloring
 js/keyframes.js         Keyframe, wave and music tracks: easing, OKLab color and curve-shape interpolation
+js/config.js            Pro checkout links and prices
+js/pro.js               Pro license (activation, daily re-check), what needs Pro
 js/frame.js             One frame: applies keyframes and pacing, re-bakes lookup tables, renders
 js/layers.js            Image and text layers: picture storage (IndexedDB), fonts, text drawing, clock
 js/audio.js             Microphone / music-file analyser: bass, mids, highs and volume levels
@@ -194,6 +225,8 @@ js/gif.js               Animated GIF encoder (median-cut palette, ordered dither
 js/zip.js               Minimal ZIP writer for the wallpaper pack
 js/ui/*.js              Controls, panels, gradient editor, curve editor, stage, keyframe editor, export dialog
 vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
+functions/api/license.js  Cloudflare Pages Function: checks Pro license keys with Lemon Squeezy
+terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
 ```
 
 Each frame first applies the keyframe tracks to the document (only the branches they touch are copied), and re-bakes the gradient and curve lookup tables if an animated color, stop or curve changed them. Rendering then happens in two passes:

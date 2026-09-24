@@ -24,8 +24,16 @@ export function musicControls(store, ui) {
     const msg = e?.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it in the browser’s address bar and try again.' : e?.message || 'That didn’t work.';
     toast(msg, { error: true, ms: 4200 });
   };
-  micBtn.addEventListener('click', () => audio.useMic().then(() => toast('Listening to the microphone')).catch(fail));
-  fileBtn.addEventListener('click', () => input.click());
+  // Music mode is part of Pro.
+  const gate = (fn) => () => {
+    if (ui.pro && !ui.pro.isPro()) {
+      ui.pro.upgrade('Music mode is part of Pro: make your design react to the microphone or your songs.');
+      return;
+    }
+    fn();
+  };
+  micBtn.addEventListener('click', gate(() => audio.useMic().then(() => toast('Listening to the microphone')).catch(fail)));
+  fileBtn.addEventListener('click', gate(() => input.click()));
   input.addEventListener('change', () => {
     const f = input.files?.[0];
     input.value = '';
@@ -37,7 +45,7 @@ export function musicControls(store, ui) {
   // One click to get something moving: brighten on the beat, and pulse the first object.
   const quickBtn = h('button', {
     type: 'button', class: 'btn small wide-btn', title: 'Link a few settings to the music (you can change or remove them in the keyframe editor)',
-    onclick: () => {
+    onclick: gate(() => {
       const k = store.keys;
       if (!k) return;
       const s = store.state;
@@ -57,7 +65,7 @@ export function musicControls(store, ui) {
       k.changed();
       ui.openKeyEditor?.();
       ui.onAudioTrack?.();
-    },
+    }),
   }, icon('sparkles', 14), 'Pulse to the beat');
 
   const el = h('div', { class: 'ctl music' }, h('div', { class: 'palette-tools' }, micBtn, fileBtn, input), status, meter);

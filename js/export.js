@@ -60,6 +60,49 @@ export function sizeForShortSide(state, short, { even = true, max = 4096 } = {})
   return { width: ow, height: oh };
 }
 
+// ---- Watermark for free exports: "Made with Backdrop" in the bottom-right corner.
+
+function drawWatermark(ctx, w, h) {
+  const px = Math.max(11, Math.round(Math.min(w, h) * 0.024));
+  const pad = Math.round(px * 1.1);
+  ctx.save();
+  ctx.font = `600 ${px}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  const text = 'Made with Backdrop';
+  const tw = ctx.measureText(text).width;
+  const r = px * 0.42;
+  const cx = w - pad - tw - r - px * 0.45;
+  const cy = h - pad - px * 0.34;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = px * 0.5;
+  const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  g.addColorStop(0, '#7c5cff');
+  g.addColorStop(0.5, '#c55cf0');
+  g.addColorStop(1, '#ff5e8a');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.fillText(text, w - pad, h - pad);
+  ctx.restore();
+}
+
+/** The finished frame: the renderer's canvas, or a copy with the watermark on it. */
+function finished(r, watermark) {
+  if (!watermark) return r.canvas;
+  const c = finished.c || (finished.c = document.createElement('canvas'));
+  const { width: w, height: hh } = r.canvas;
+  if (c.width !== w) c.width = w;
+  if (c.height !== hh) c.height = hh;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, w, hh);
+  ctx.drawImage(r.canvas, 0, 0);
+  drawWatermark(ctx, w, hh);
+  return c;
+}
+
 /** Small preview image for preset cards. */
 export function renderThumbnail(state, width, height, loopT = 0.12) {
   const r = prepare(state);
@@ -69,12 +112,13 @@ export function renderThumbnail(state, width, height, loopT = 0.12) {
 
 const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
 
-export async function exportImage(state, loopT, { format = 'png', scale = 1, quality = 0.92 } = {}) {
+export async function exportImage(state, loopT, { format = 'png', scale = 1, quality = 0.92, maxSide, watermark = false } = {}) {
   const r = prepare(state);
-  const size = outputSize(state, scale);
+  const size = outputSize(state, scale, { max: maxSide });
   renderFrame(r, state, loopT, size);
+  const out = finished(r, watermark);
   const blob = await new Promise((resolve, reject) =>
-    r.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this image.'))), MIME[format], quality));
+    out.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this image.'))), MIME[format], quality));
   const ext = blob.type === 'image/jpeg' ? 'jpg' : blob.type.split('/')[1] || 'png';
   return { blob, ext, ...size };
 }
@@ -115,7 +159,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  * Render the loop frame by frame and encode it. Always frame-exact and seamless.
  * Returns { blob, ext, width, height, codec, frames }.
  */
-export async function exportVideo(state, { container = 'mp4', short = 1080, fps = 30, loops = 1, quality = 'high', onProgress, signal } = {}) {
+export async function exportVideo(state, { container = 'mp4', short = 1080, fps = 30, loops = 1, quality = 'high', watermark = false, onProgress, signal } = {}) {
   const size = sizeForShortSide(state, short);
   const bitrate = Math.min(150e6, Math.round(size.width * size.height * fps * (QUALITY_BPP[quality] || 0.12)));
   const duration = state.anim.duration;
@@ -124,7 +168,7 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
 
   if (!support.webcodecs) {
     if (!support.recorder) throw new Error('Video export needs a browser with WebCodecs or MediaRecorder (Chrome, Edge, Firefox or Safari 17+).');
-    return recordRealtime(state, size, { fps, total, bitrate, onProgress, signal });
+    return recordRealtime(state, size, { fps, total, bitrate, watermark, onProgress, signal });
   }
 
   const picked = await pickEncoderConfig(container, size.width, size.height, fps, bitrate);
@@ -160,7 +204,7 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
       if (encodeError) throw encodeError;
       const loopT = ((i / fps) / duration) % 1;
       renderFrame(r, state, loopT, size);
-      const frame = new VideoFrame(r.canvas, { timestamp: Math.round(i * frameDur), duration: Math.round(frameDur) });
+      const frame = new VideoFrame(finished(r, watermark), { timestamp: Math.round(i * frameDur), duration: Math.round(frameDur) });
       encoder.encode(frame, { keyFrame: i % keyEvery === 0 });
       frame.close();
       while (encoder.encodeQueueSize > 4) await wait(2);
@@ -185,10 +229,10 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
   };
 }
 
-async function recordRealtime(state, size, { fps, total, bitrate, onProgress, signal }) {
+async function recordRealtime(state, size, { fps, total, bitrate, watermark, onProgress, signal }) {
   const r = prepare(state);
   renderFrame(r, state, 0, size);
-  const stream = r.canvas.captureStream(0);
+  const stream = finished(r, watermark).captureStream(0);
   const track = stream.getVideoTracks()[0];
   const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4;codecs=avc1', 'video/mp4'];
   const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t));
@@ -204,6 +248,7 @@ async function recordRealtime(state, size, { fps, total, bitrate, onProgress, si
     for (let i = 0; i < total; i++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
       renderFrame(r, state, ((i / fps) / duration) % 1, size);
+      finished(r, watermark);
       track.requestFrame?.();
       onProgress?.((i + 1) / total);
       await wait(Math.max(0, start + ((i + 1) * 1000) / fps - performance.now()));
@@ -229,7 +274,7 @@ function readPixels(canvas, w, h) {
 }
 
 /** Animated GIF of the loop. `width` is the output width; height follows the canvas aspect. */
-export async function exportGif(state, { width = 640, fps = 20, loops = 1, onProgress, signal } = {}) {
+export async function exportGif(state, { width = 640, fps = 20, loops = 1, watermark = false, onProgress, signal } = {}) {
   const w = Math.max(16, Math.round(width));
   const h = Math.max(16, Math.round((w * state.canvas.height) / state.canvas.width));
   const size = { width: w, height: h };
@@ -242,13 +287,13 @@ export async function exportGif(state, { width = 640, fps = 20, loops = 1, onPro
   const samples = [];
   for (let i = 0; i < 8; i++) {
     renderFrame(r, state, i / 8, size);
-    samples.push(readPixels(r.canvas, w, h).slice());
+    samples.push(readPixels(finished(r, watermark), w, h).slice());
   }
   const writer = new GifWriter(w, h, buildPalette(samples), { delayCs });
   for (let i = 0; i < total; i++) {
     if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
     renderFrame(r, state, ((i / fps) / duration) % 1, size);
-    writer.addFrame(readPixels(r.canvas, w, h));
+    writer.addFrame(readPixels(finished(r, watermark), w, h));
     onProgress?.((i + 1) / total);
     await wait(0);
   }
