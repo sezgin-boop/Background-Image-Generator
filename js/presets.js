@@ -99,10 +99,10 @@ export const PRESET_CATEGORIES = [
 ];
 
 export const SCENE_PRESETS = [
-  // ---- Signature set (recreations of Colir's templates of the same names)
+  // ---- Signature set: curve-driven designs that show off the X/Y curve engine
   {
     id: 'friday',
-    name: 'Friday',
+    name: 'Horizon Burn',
     tags: ['signature', 'gradient'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#1a7fd9'], [0.3, '#2196f0'], [0.43, '#43aef4'], [0.485, '#f4d593'], [0.53, '#ff4a1a'], [0.6, '#e5330d'], [0.7, '#bd2809'], [0.82, '#962005'], [1, '#6e1a00']]) },
@@ -115,7 +115,7 @@ export const SCENE_PRESETS = [
   },
   {
     id: 'lau',
-    name: 'Lau',
+    name: 'Sage Mist',
     tags: ['signature', 'gradient'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#0f1a15'], [0.55, '#111e19'], [0.65, '#2a3b36'], [0.8, '#6f8781'], [0.92, '#93aaa4'], [1, '#a9beb8']]) },
@@ -128,7 +128,7 @@ export const SCENE_PRESETS = [
   },
   {
     id: 'promin',
-    name: 'Promin',
+    name: 'Amber Pillar',
     tags: ['signature', 'gradient'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#1b1a1a'], [0.15, '#221c1a'], [0.35, '#4a2512'], [0.55, '#a8401a'], [0.62, '#c7361c'], [0.72, '#dd6a1d'], [0.85, '#eea040'], [1, '#f5d375']]) },
@@ -141,7 +141,7 @@ export const SCENE_PRESETS = [
   },
   {
     id: 'vertex',
-    name: 'Vertex',
+    name: 'Violet Seam',
     tags: ['signature', 'gradient'],
     state: {
       gradient: { space: 'oklab', easing: 'smooth', stops: stops([[0, '#07052a'], [0.2, '#140f5a'], [0.35, '#2a1a9a'], [0.5, '#5a2be0'], [0.65, '#a040e0'], [0.8, '#f05ab0'], [1, '#ff86b8']]) },
@@ -154,7 +154,7 @@ export const SCENE_PRESETS = [
   },
   {
     id: 'giger',
-    name: 'Giger',
+    name: 'Chrome Swirl',
     tags: ['signature', 'gradient'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#0a0b0c'], [0.125, '#1b1f1f'], [0.25, '#262c28'], [0.375, '#2c322f'], [0.5, '#383e3b'], [0.625, '#474d49'], [0.75, '#515a52'], [0.875, '#6e7572'], [1, '#d8dcd9']]) },
