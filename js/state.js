@@ -98,6 +98,7 @@ export function defaultState() {
       irregular: 0,
       wave: 0.4,
       drift: 0,
+      size: 0.25,
     },
     effects: {
       grain: 0.14,

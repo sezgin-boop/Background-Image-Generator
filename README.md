@@ -11,7 +11,7 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
 - **Blend space.** Choose OKLab (smooth), OKLCH (vivid hues), linear RGB or sRGB, with linear or smooth easing between stops.
 - **Palette generator.** 13 color harmonies: analogous, complementary, triadic, pastel, neon and more.
 - **8 shape modes:**
-  - **Curves** (Colir-style): X and Y curves sculpt how color flows. They can be combined with mix, multiply, screen, max, difference or add.
+  - **Curves** (Colir-style): X and Y curves sculpt how color flows. They're combined with one of 11 modes: mix, multiply, screen, overlay, hard light, soft light, lighten, darken, difference, exclusion or add.
   - **Mesh**: color points you drag directly on the canvas.
   - **Linear**, **Radial**, **Conic**, **Diamond** and **Spiral**.
   - **Fluid**: an organic noise field.
@@ -22,7 +22,7 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
 - **Swirl**, **Waves**, **Ripple**, **Kaleidoscope** and **Pixelate**.
 
 ### Glass
-A textured glass pane in front of the background, in 9 styles: **ribs** (fluted/reeded), **waves**, **rings**, **tiles** (glass blocks), **hex**, **prism**, **bubbles**, **shards** (crystal) and **frosted**. Each style has controls for:
+A textured glass pane in front of the background, in 10 styles: **ribs** (fluted/reeded), **waves**, **rings**, **tiles** (glass blocks), **hex**, **prism**, **bubbles**, **shards** (crystal), **frosted**, and a single glass **orb** that you place with the focus point. Each style has controls for:
 - refraction, density, angle and lens curve
 - wave amount and irregular (hand-made) widths
 - highlight and edge shadow
@@ -81,7 +81,9 @@ Every animated value is a whole number of cycles per loop, so every animation lo
 - **Project.** Share links that contain the whole design, save and open `.json` files, and autosave in the browser.
 
 ### Workflow
-- 38 curated presets in categories (Signature, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes and **R** for random palettes. The Signature set (Friday, Lau, Promin, Vertex, Giger) takes its names from Colir's templates, but the designs are original.
+- 47 curated presets in categories (Signature, Moodboard, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes and **R** for random palettes.
+  - **Signature** (Friday, Lau, Promin, Vertex, Giger) recreates Colir's templates of the same names in Backdrop's engine, matched side by side against screenshots of the originals.
+  - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs and LED screens.
 - Chips at the top of the effects panel jump to any section, and they light up when that effect is on.
 - Undo and redo, double-click a slider label to reset it, and arrow keys to nudge values.
 - Canvas presets for desktop (up to 5K, ultrawide, MacBook and iMac), work (Zoom/Teams/Meet, slides, LinkedIn, X), and mobile or social sizes.

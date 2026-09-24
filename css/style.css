@@ -764,6 +764,7 @@ kbd {
 .g-diamonds { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.45) 0 1px, transparent 1px 5px), repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.45) 0 1px, transparent 1px 5px), linear-gradient(135deg, #5b3cc4, #ff5e8a); }
 .g-bubbles { background: radial-gradient(circle at 40% 40%, rgba(255, 255, 255, 0.9) 0 0.8px, rgba(255, 255, 255, 0.25) 1.5px 3px, transparent 3.4px) 0 0 / 8px 8px, linear-gradient(135deg, #5b3cc4, #ff5e8a); }
 .g-shards { background: conic-gradient(from 15deg at 38% 58%, rgba(255, 255, 255, 0.35) 0 60deg, rgba(0, 0, 0, 0.2) 60deg 150deg, rgba(255, 255, 255, 0.12) 150deg 230deg, rgba(0, 0, 0, 0.3) 230deg 290deg, transparent 290deg), linear-gradient(135deg, #5b3cc4, #ff5e8a); }
+.g-orb { background: radial-gradient(circle at 42% 40%, rgba(255, 255, 255, 0.95) 0 1px, rgba(255, 255, 255, 0.35) 2px, rgba(255, 255, 255, 0.08) 5.5px, rgba(0, 0, 0, 0.35) 6.5px, transparent 7.2px), linear-gradient(135deg, #5b3cc4, #ff5e8a); }
 .g-frosted { background: radial-gradient(rgba(255, 255, 255, 0.4) 0.6px, transparent 1px) 0 0 / 3px 3px, radial-gradient(rgba(255, 255, 255, 0.25) 0.6px, transparent 1px) 1.5px 1.5px / 3px 3px, linear-gradient(135deg, #7c6ad6, #ff9ab5); }
 
 /* Pattern layer tabs */

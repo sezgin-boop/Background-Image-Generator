@@ -6,7 +6,7 @@ export class Renderer {
 
   static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
-  static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6 };
+  static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
   static BLENDS = {
     normal: 0, multiply: 1, screen: 2, overlay: 3, darken: 4, lighten: 5, colorDodge: 6,
     colorBurn: 7, hardLight: 8, softLight: 9, difference: 10, exclusion: 11, add: 12,
@@ -16,7 +16,7 @@ export class Renderer {
     halftone: 8, scanlines: 9, contours: 10, rings: 11, perspective: 12, crosshatch: 13,
     zigzag: 14, triangles: 15, diamonds: 16,
   };
-  static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9 };
+  static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, orb: 10 };
   static DOT_LAYOUTS = { grid: 0, hex: 1, scatter: 2, radial: 3 };
   static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5 };
   static GLITTER_SHAPES = { star: 0, star6: 1, cross: 2, dot: 3, diamond: 4, bokeh: 5 };
@@ -62,6 +62,7 @@ uniform int u_glassStyle;
 uniform vec4 u_glassA;      // strength, count, angle, curve
 uniform vec4 u_glassB;      // light, shadow, frost, irregular
 uniform vec4 u_glassC;      // wave, drift (cells), dispersion, shimmer phase
+uniform vec4 u_glassD;      // orb radius, _, _, _
 uniform vec2 u_glassCenter;
 
 struct Glass { vec2 disp; vec2 local; float edge; float inside; };
@@ -158,6 +159,19 @@ Glass glassAt(vec2 p) {
     g.disp = rot(ang) * ((tilt * 0.6 + c1 * 0.5 * curve) * k / cs);
     g.local = tilt * 1.4;
     g.edge = 1.0 - smoothstep(0.0, 0.14, e);
+  } else if (st == 10) {
+    vec2 d = p - u_glassCenter;
+    float R = max(u_glassD.x, 0.01);
+    float r = length(d);
+    if (r < R) {
+      float x = r / R;
+      float z = sqrt(max(1.0 - x * x, 0.0));
+      g.disp = -d * k * (1.0 + curve) * z;
+      g.local = d / R * 0.5;
+      g.edge = x;
+    } else {
+      g.inside = 0.0;
+    }
   } else if (st == 9) {
     vec2 cellp = floor(p * n * 22.0);
     g.disp = (hash22(cellp) - 0.5) * k * 0.05;
@@ -374,7 +388,11 @@ void main() {
       else if (u_combine == 3) t = max(cx, cy);
       else if (u_combine == 4) t = min(cx, cy);
       else if (u_combine == 5) t = abs(cx - cy);
-      else t = cx + cy;
+      else if (u_combine == 6) t = cx + cy;
+      else if (u_combine == 7) t = cx < 0.5 ? 2.0 * cx * cy : 1.0 - 2.0 * (1.0 - cx) * (1.0 - cy);
+      else if (u_combine == 8) t = cy < 0.5 ? 2.0 * cx * cy : 1.0 - 2.0 * (1.0 - cx) * (1.0 - cy);
+      else if (u_combine == 9) t = cy < 0.5 ? cx - (1.0 - 2.0 * cy) * cx * (1.0 - cx) : cx + (2.0 * cy - 1.0) * (sqrt(max(cx, 0.0)) - cx);
+      else t = cx + cy - 2.0 * cx * cy;
     } else {
       t = 0.5 + 0.9 * fbm(d / u_zoom * u_noiseScale + u_seed + vec2(3.1, 7.7), u_evolve, u_noiseDetail, u_flow);
     }
@@ -390,6 +408,10 @@ void main() {
     float hl = pow(clamp(G.edge, 0.0, 1.0), 10.0) * 0.8;
     col *= 1.0 + u_glassB.x * (directional + hl - 0.1);
     col *= 1.0 - u_glassB.y * smoothstep(0.55, 1.0, G.edge) * 0.8;
+    if (u_glassStyle == 7 || u_glassStyle == 10) {
+      vec2 sp = G.local * 2.0 - vec2(-0.38, -0.42);
+      col += max(u_glassB.x, 0.0) * 0.9 * exp(-dot(sp, sp) * 26.0);
+    }
   }
 
   outColor = vec4(max(col, 0.0), tv);
@@ -1006,6 +1028,7 @@ void main() {
     this._set(p, 'u_glassB', G.light, G.shadow, G.frost, G.irregular);
     this._set(p, 'u_glassC', G.wave, (G.drift || 0) * loopT, G.dispersion, (G.drift || 0) * phase);
     this._set(p, 'u_glassCenter', center[0], center[1]);
+    this._set(p, 'u_glassD', G.size ?? 0.25, 0, 0, 0);
   }
 
   /**

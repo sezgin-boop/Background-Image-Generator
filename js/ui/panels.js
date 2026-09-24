@@ -145,13 +145,18 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'shape.angle', label: 'Angle', min: 0, max: 360, step: 1, unit: '°', when: not('radial', 'mesh', 'noise') }),
       slider(store, { path: 'shape.zoom', label: 'Scale', min: 0.1, max: 4, step: 0.01, when: not('mesh') }),
       slider(store, { path: 'shape.twist', label: 'Twist', min: -8, max: 8, step: 0.05, when: is('spiral') }),
-      segmented(store, {
-        path: 'shape.combine', label: 'Combine X/Y', when: is('curves'), options: [
+      select(store, {
+        path: 'shape.combine', label: 'Combine X/Y', when: is('curves'), hint: 'How the X and Y curves blend into one gradient position', options: [
           { value: 'average', label: 'Mix' },
-          { value: 'multiply', label: 'Mult' },
+          { value: 'multiply', label: 'Multiply' },
           { value: 'screen', label: 'Screen' },
-          { value: 'max', label: 'Max' },
-          { value: 'difference', label: 'Diff' },
+          { value: 'overlay', label: 'Overlay' },
+          { value: 'hardLight', label: 'Hard light' },
+          { value: 'softLight', label: 'Soft light' },
+          { value: 'max', label: 'Lighten (max)' },
+          { value: 'min', label: 'Darken (min)' },
+          { value: 'difference', label: 'Difference' },
+          { value: 'exclusion', label: 'Exclusion' },
           { value: 'add', label: 'Add' },
         ],
       }),
@@ -237,8 +242,9 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       }),
       note('Pick a glass style to place a textured glass pane over your background.', { when: (s) => !glassOn(s) }),
       slider(store, { path: 'glass.strength', label: 'Refraction', min: 0, max: 2, step: 0.01, when: glassOn, hint: 'How strongly the glass bends the image behind it' }),
-      slider(store, { path: 'glass.count', label: 'Density', min: 1, max: 160, step: 1, integer: true, when: glassOn, hint: 'Ribs, rings or cells per canvas height' }),
-      slider(store, { path: 'glass.angle', label: 'Angle', min: 0, max: 180, step: 1, unit: '°', when: (s) => glassOn(s) && !glassIs('rings', 'frosted')(s) }),
+      slider(store, { path: 'glass.count', label: 'Density', min: 1, max: 160, step: 1, integer: true, when: (s) => glassOn(s) && !glassIs('orb')(s), hint: 'Ribs, rings or cells per canvas height' }),
+      slider(store, { path: 'glass.size', label: 'Orb size', min: 0.03, max: 1, step: 0.005, when: glassIs('orb'), hint: 'Radius of the glass sphere. Drag the focus point to move it' }),
+      slider(store, { path: 'glass.angle', label: 'Angle', min: 0, max: 180, step: 1, unit: '°', when: (s) => glassOn(s) && !glassIs('rings', 'frosted', 'orb')(s) }),
       slider(store, { path: 'glass.curve', label: 'Lens curve', min: 0, max: 1.5, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted')(s), hint: 'Shape of each lens: flat to strongly curved (bubble size for Bubbles)' }),
       slider(store, { path: 'glass.wave', label: 'Wave', min: 0, max: 1.5, step: 0.01, when: glassIs('waves') }),
       slider(store, { path: 'glass.irregular', label: 'Irregular', min: 0, max: 1, step: 0.01, when: glassIs('ribs', 'waves', 'rings', 'tiles', 'diamonds'), hint: 'Uneven, hand-made widths' }),
@@ -247,7 +253,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'glass.shadow', label: 'Edge shadow', min: 0, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted')(s) }),
       slider(store, { path: 'glass.frost', label: 'Frost', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Frosted, sandblasted scatter' }),
       slider(store, { path: 'glass.dispersion', label: 'Dispersion', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Rainbow color fringes at the glass edges' }),
-      slider(store, { path: 'glass.drift', label: 'Drift', min: -6, max: 6, step: 1, integer: true, unit: '/loop', when: (s) => glassOn(s) && !glassIs('frosted')(s), hint: 'Glass slides (or shards shimmer) a whole number of times per loop' }),
+      slider(store, { path: 'glass.drift', label: 'Drift', min: -6, max: 6, step: 1, integer: true, unit: '/loop', when: (s) => glassOn(s) && !glassIs('frosted', 'orb')(s), hint: 'Glass slides (or shards shimmer) a whole number of times per loop' }),
     ],
   }), { label: 'Glass', active: glassOn });
 
@@ -451,6 +457,7 @@ const GLASS_STYLES = [
   { value: 'bubbles', label: 'Bubble', glyph: 'g-bubbles' },
   { value: 'shards', label: 'Shards', glyph: 'g-shards' },
   { value: 'frosted', label: 'Frost', glyph: 'g-frosted' },
+  { value: 'orb', label: 'Orb', glyph: 'g-orb' },
 ];
 
 const DOT_LAYOUTS = [
