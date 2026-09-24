@@ -122,7 +122,7 @@ Any setting can be animated, not just the built-in motion:
 
 ### Workflow
 - 107 curated presets in categories (Signature, Moodboard, Aura, Sun & space, Light & chrome, Type, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes. Your picture and text stay when you switch to a preset that has none of its own.
-  - **Signature** (Friday, Lau, Promin, Vertex, Giger) recreates Colir's templates of the same names in Hueloop's engine, matched side by side against screenshots of the originals. Giger uses Colir's own curves and soft-light blend.
+  - **Signature** (Horizon Burn, Sage Mist, Amber Pillar, Violet Seam, Chrome Swirl): curve-driven designs that show off the X/Y curve engine.
   - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves, Ember Mirror, Silver Halo) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs, LED screens, grainy ember lobes and a ring of light with a smoky trail. In Teal Eclipse and Red Lens the ball and the beam move independently.
   - **Glass** includes masked panes: Glass Card (frosted glassmorphism), Liquid Glass (edge refraction), Fluted Panel, Porthole, Frosted Window and Glass Band.
   - **Sun & space**: Comet Light, Eclipse, Black Hole, Red Giant, Ring of Fire, Sunset Mirror, Stardust Ring and Galaxy.
