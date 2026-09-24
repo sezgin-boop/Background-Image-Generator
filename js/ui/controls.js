@@ -47,7 +47,7 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
     }
   });
   lab.addEventListener('dblclick', () => {
-    const def = defValue !== undefined ? defValue : getPath(DEFAULTS, path());
+    const def = typeof defValue === 'function' ? defValue() : defValue !== undefined ? defValue : getPath(DEFAULTS, path());
     if (def !== undefined) store.set(path(), def);
   });
 

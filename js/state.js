@@ -1,7 +1,10 @@
 // Document state: defaults, merging, a small store with undo/redo, and share-link encoding.
 
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
+export const MAX_ELEMENTS = 6;
+export const MAX_LINES = 2;
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line'];
 
 export function defaultPatternLayer(type = 'grid') {
   return {
@@ -30,10 +33,64 @@ export function defaultPatternLayer(type = 'grid') {
   };
 }
 
+/** Scene objects: each has its own position, size and motion, independent of the background. */
+export function defaultElement(type = 'orb') {
+  const common = {
+    type,
+    on: true,
+    x: 0.5,
+    y: 0.5,
+    size: 0.2,
+    opacity: 1,
+    floatX: 0,
+    floatY: 0,
+    floatSpeed: 1,
+    pulse: 0,
+    pulseSpeed: 1,
+    spin: 0,
+  };
+  switch (type) {
+    case 'sun':
+      return {
+        ...common, style: 'sun', size: 0.16, glowSize: 0.35, glow: 0.8, softness: 0.01,
+        rim: 0.6, rimWidth: 0.01, arc: 1, rimAngle: -90, flare: 0, rays: 0, raysAmount: 0, focus: 0,
+        color: '#fff3d6', glowColor: '#ff7a2e', rimColor: '#ffd9a8',
+      };
+    case 'blackhole':
+      return {
+        ...common, size: 0.12, lens: 0.25, tilt: 0.05, extent: 5, ring: 1.9, brightness: 1.2,
+        streaks: 9, doppler: 0.3, angle: 0, photon: 0.8, heat: 1,
+        color: '#ffe0a0', midColor: '#ff5a10', coolColor: '#5a0800',
+      };
+    case 'bubble':
+      return {
+        ...common, style: 'sphere', size: 0.2, squash: 1, lightAngle: -120, softness: 0.1,
+        ball: 0.74, ballY: 0.52, ballShadow: 0.8, highlight: 0.6, wing: 0.8, wingWidth: 0.4, rimLight: 0.7, shade: 0.7, surround: 0.5,
+        color: '#f3f5f7', shadowColor: '#4a5058', accent: '#9fd8ff',
+      };
+    case 'line':
+      return {
+        ...common, x: 0, y: 0, size: 0.004, core: 1,
+        points: [[-0.05, 0.14], [0.3, 0.42], [0.16, 0.57], [0.6, 0.67], [1.05, 0.82]],
+        glow: 0.02, rimWidth: 0.012, haze: 0.22, hazeSide: 1, hazeFalloff: 1, reach: 0.5,
+        peak: 0.45, fadeIn: 0.35, fadeOut: 1, intensity: 1.2, rimAmount: 0.8, hazeAmount: 0.5,
+        sway: 0, swaySpeed: 1, peakSwing: 0,
+        color: '#fff8f0', rimColor: '#ff7a3a', hazeColor: '#6aa8e8',
+      };
+    default:
+      return {
+        ...common, type: 'orb', size: 0.16, strength: 1.2, curve: 0.8, squash: 1, dispersion: 0,
+        light: 0.35, shadow: 0.4, rim: 0.2, tint: 0, color: '#ffffff', rimColor: '#ffffff',
+      };
+  }
+}
+
 export function defaultState() {
   return {
     version: STATE_VERSION,
     name: 'Untitled',
+    preset: '',
+    palette: '',
     output: 'motion',
     canvas: { preset: 'fhd', width: 1920, height: 1080 },
     gradient: {
@@ -58,6 +115,13 @@ export function defaultState() {
       curveX: [[0, 0], [0.55, 0.75], [1, 1]],
       curveY: [[0, 0.1], [0.45, 0.9], [1, 0.35]],
       tone: [[0, 0], [1, 1]],
+      curveSmooth: true,
+      xAmount: 1,
+      xRepeat: 1,
+      xShift: 0,
+      yAmount: 1,
+      yRepeat: 1,
+      yShift: 0,
       wrap: 'mirror',
       repeat: 1,
       offset: 0,
@@ -83,6 +147,11 @@ export function defaultState() {
       kaleido: 0,
       kaleidoAngle: 0,
       pixelate: 0,
+      mirror: 'off',
+      mirrorPos: 0.5,
+      mirrorStretch: 1,
+      blur: 0,
+      blurFocus: 0,
       seed: 7,
     },
     glass: {
@@ -131,6 +200,7 @@ export function defaultState() {
       flicker: 1,
     },
     patterns: [],
+    elements: [],
     dots: {
       on: false,
       layout: 'grid',
@@ -168,6 +238,10 @@ export function defaultState() {
       saturation: 1,
       hue: 0,
       temperature: 0,
+      split: 0,
+      splitBalance: 0,
+      shadowTint: '#1d6b8a',
+      highlightTint: '#ffb070',
     },
     anim: {
       duration: 12,
@@ -179,6 +253,13 @@ export function defaultState() {
       wavesSpeed: 1,
       rippleSpeed: 1,
       hueCycle: 0,
+      sway: 0,
+      swaySpeed: 1,
+      curveScrollX: 0,
+      curveScrollY: 0,
+      curveWave: 0,
+      curveWaveFreq: 2,
+      curveWaveSpeed: 1,
     },
   };
 }
@@ -233,6 +314,26 @@ function migrate(partial) {
       ...(isObj(p.glitter) ? p.glitter : {}),
     };
   }
+  // v3: the orb glass style became a free-standing lens object with its own position.
+  if (isObj(p.glass) && p.glass.style === 'orb') {
+    const g = p.glass;
+    const sh = p.shape || {};
+    p.elements = [
+      {
+        type: 'orb',
+        x: sh.cx ?? 0.5,
+        y: sh.cy ?? 0.5,
+        size: g.size ?? 0.25,
+        strength: g.strength ?? 0.6,
+        curve: g.curve ?? 0.5,
+        light: g.light ?? 0.3,
+        shadow: g.shadow ?? 0.15,
+        dispersion: g.dispersion ?? 0,
+      },
+      ...(Array.isArray(p.elements) ? p.elements : []),
+    ];
+    p.glass = { ...g, style: 'none' };
+  }
   for (const obj of [p.glass, p.glitter]) {
     if (!isObj(obj)) continue;
     for (const k of Object.keys(obj)) if (obj[k] === undefined) delete obj[k];
@@ -255,6 +356,19 @@ export function hydrate(partial) {
     .filter(isObj)
     .slice(0, MAX_PATTERN_LAYERS)
     .map((l) => mergeInto(defaultPatternLayer(l.type || 'grid'), l));
+  let lines = 0;
+  s.elements = (Array.isArray(s.elements) ? s.elements : [])
+    .filter((el) => isObj(el) && ELEMENT_TYPES.includes(el.type))
+    .filter((el) => el.type !== 'line' || ++lines <= MAX_LINES)
+    .slice(0, MAX_ELEMENTS)
+    .map((el) => {
+      const e = mergeInto(defaultElement(el.type), el);
+      if (e.type === 'line') {
+        const pts = (Array.isArray(e.points) ? e.points : []).filter((pt) => Array.isArray(pt) && pt.length >= 2 && pt.every(Number.isFinite)).slice(0, 8);
+        e.points = pts.length >= 2 ? pts.map(([x, y]) => [x, y]) : defaultElement('line').points;
+      }
+      return e;
+    });
   if (s.output !== 'still') s.output = 'motion';
   s.canvas.width = Math.max(16, Math.min(8192, Math.round(s.canvas.width)));
   s.canvas.height = Math.max(16, Math.min(8192, Math.round(s.canvas.height)));

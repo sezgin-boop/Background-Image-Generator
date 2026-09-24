@@ -21,7 +21,7 @@
         <button id="undo" class="icon-btn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
         <button id="redo" class="icon-btn" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"></button>
         <span class="sep"></span>
-        <button id="shuffle" class="btn" type="button" title="Random palette (R)"><span class="label">Colors</span></button>
+        <button id="shuffle" class="btn" type="button" title="Apply the next cinematic palette (R)"><span class="label">Cinematic</span></button>
         <button id="surprise" class="btn" type="button" title="Random scene (Shift+R)"><span class="label">Surprise</span></button>
         <span class="sep"></span>
         <button id="help" class="icon-btn" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"></button>
@@ -33,20 +33,21 @@
     <aside class="panel panel-left" id="panel-left" aria-label="Design controls"></aside>
 
     <main class="stage" id="stage">
-      <div class="stage-inner" id="stage-inner">
-        <div class="frame" id="frame">
-          <canvas id="view"></canvas>
-          <div class="overlay" id="overlay"></div>
-        </div>
-      </div>
       <div class="timeline">
         <div id="output" class="segmented output-toggle" role="group" aria-label="Output"></div>
         <button id="play" class="icon-btn play" type="button"></button>
         <input id="scrub" class="scrub" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Timeline">
         <span id="time" class="time">0.0 / 12.0 s</span>
         <span id="quality" class="quality"></span>
+        <button id="curves-toggle" class="btn small curves-toggle" type="button" title="Edit the X/Y curves directly on the canvas (C)"><span class="label">Curves</span></button>
         <button id="handles" class="icon-btn" type="button" title="Show handles (H)" aria-label="Toggle handles"></button>
         <button id="fullscreen" class="icon-btn" type="button" title="Fullscreen preview (F)" aria-label="Fullscreen preview"></button>
+      </div>
+      <div class="stage-inner" id="stage-inner">
+        <div class="frame" id="frame">
+          <canvas id="view"></canvas>
+          <div class="overlay" id="overlay"></div>
+        </div>
       </div>
     </main>
 
@@ -62,11 +63,12 @@
       <dl class="shortcuts">
         <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
         <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Step one frame (Shift: one second)</dd>
-        <dt><kbd>R</kbd></dt><dd>Random palette</dd>
         <dt><kbd>Shift</kbd> <kbd>R</kbd></dt><dd>Random scene</dd>
         <dt><kbd>E</kbd></dt><dd>Export</dd>
         <dt><kbd>F</kbd></dt><dd>Fullscreen preview</dd>
         <dt><kbd>H</kbd></dt><dd>Show / hide handles</dd>
+        <dt><kbd>C</kbd></dt><dd>Edit curves on the canvas</dd>
+        <dt><kbd>R</kbd></dt><dd>Next cinematic palette</dd>
         <dt><kbd>Del</kbd></dt><dd>Remove selected color stop</dd>
         <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo (add Shift to redo)</dd>
         <dt>Double-click a label</dt><dd>Reset that slider</dd>

@@ -13,9 +13,10 @@ const TABS = [
 export function curveEditor(store, getLut) {
   let active = 'curveX';
   let hover = -1;
+  let sel = 1;
   const canvas = h('canvas', { class: 'curve-canvas', 'aria-label': 'Curve editor' });
   const tabBtns = TABS.map((t) =>
-    h('button', { type: 'button', class: 'seg-btn', title: t.hint, onclick: () => { active = t.id; draw(); syncTabs(); } }, t.label));
+    h('button', { type: 'button', class: 'seg-btn', title: t.hint, onclick: () => { active = t.id; sel = 1; draw(); syncTabs(); } }, t.label));
   const presetSel = h('select', { 'aria-label': 'Curve preset' },
     h('option', { value: '' }, 'Preset…'),
     CURVE_PRESETS.map((p) => h('option', { value: p.id }, p.label)));
@@ -32,13 +33,60 @@ export function curveEditor(store, getLut) {
     type: 'button', class: 'icon-btn', title: 'Flip curve vertically',
     onclick: () => store.set(`shape.${active}`, store.state.shape[active].map(([x, y]) => [x, 1 - y])),
   }, icon('swap', 15));
+  const mirrorBtn = h('button', {
+    type: 'button', class: 'icon-btn', title: 'Mirror curve left ↔ right',
+    onclick: () => store.set(`shape.${active}`, store.state.shape[active].map(([x, y]) => [1 - x, y]).sort((a, b) => a[0] - b[0])),
+  }, icon('reverse', 15));
+  const randomBtn = h('button', {
+    type: 'button', class: 'icon-btn', title: 'Random curve',
+    onclick: () => {
+      const n = 3 + Math.floor(Math.random() * 4);
+      const pts = Array.from({ length: n }, (_, i) => [
+        i === 0 ? 0 : i === n - 1 ? 1 : Math.round(((i + (Math.random() - 0.5) * 0.6) / (n - 1)) * 1000) / 1000,
+        Math.round(Math.random() * 1000) / 1000,
+      ]).sort((a, b) => a[0] - b[0]);
+      store.set(`shape.${active}`, pts);
+    },
+  }, icon('dice', 15));
+
+  // Numeric editing of the selected point.
+  const px = h('input', { type: 'text', class: 'ctl-num', inputmode: 'decimal', 'aria-label': 'Point position' });
+  const py = h('input', { type: 'text', class: 'ctl-num', inputmode: 'decimal', 'aria-label': 'Point value' });
+  const setPoint = () => {
+    const pts = store.state.shape[active].map((p) => [...p]);
+    if (!pts[sel]) return;
+    const last = pts.length - 1;
+    let x = parseFloat(px.value);
+    const y = parseFloat(py.value);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return syncPoint();
+    if (sel === 0) x = 0;
+    else if (sel === last) x = 1;
+    else x = Math.min(pts[sel + 1][0] - 0.01, Math.max(pts[sel - 1][0] + 0.01, x));
+    pts[sel] = [Math.round(x * 1000) / 1000, Math.round(Math.min(1, Math.max(0, y)) * 1000) / 1000];
+    store.set(`shape.${active}`, pts);
+  };
+  [px, py].forEach((i) => {
+    i.addEventListener('change', setPoint);
+    i.addEventListener('keydown', (e) => e.key === 'Enter' && i.blur());
+  });
+  const pointRow = h('div', { class: 'point-edit' }, 'Point', h('span', null, 'pos'), px, h('span', null, 'value'), py);
+  function syncPoint() {
+    const pts = store.state.shape[active];
+    if (sel >= pts.length) sel = pts.length - 1;
+    const pt = pts[sel];
+    if (!pt) return;
+    if (document.activeElement !== px) px.value = pt[0].toFixed(3);
+    if (document.activeElement !== py) py.value = pt[1].toFixed(3);
+    px.disabled = sel === 0 || sel === pts.length - 1;
+  }
 
   const root = h('div', { class: 'ctl ctl-curves' },
     h('div', { class: 'curve-toolbar' },
       h('div', { class: 'segmented compact' }, tabBtns),
       h('div', { class: 'select-wrap grow' }, presetSel, icon('chevron', 14)),
-      invertBtn, resetBtn),
+      randomBtn, mirrorBtn, invertBtn, resetBtn),
     canvas,
+    pointRow,
     h('p', { class: 'note' }, 'Drag points · click to add · double-click to remove'));
 
   function syncTabs() {
@@ -71,7 +119,7 @@ export function curveEditor(store, getLut) {
     ctx.clearRect(0, 0, g.w, g.h);
     const lut = getLut();
     const pts = store.state.shape[active];
-    const f = curveFn(pts);
+    const f = curveFn(pts, active === 'tone' || store.state.shape.curveSmooth !== false);
     const tone = active === 'tone' ? null : curveFn(store.state.shape.tone);
 
     // Output strip (left): gradient colors from bottom to top.
@@ -134,9 +182,10 @@ export function curveEditor(store, getLut) {
       ctx.fillStyle = '#0d0d12';
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = i === dragIdx ? '#f472b6' : '#ffffff';
+      ctx.strokeStyle = i === dragIdx ? '#f472b6' : i === sel ? '#a78bfa' : '#ffffff';
       ctx.stroke();
     });
+    syncPoint();
   }
 
   let dragIdx = -1;
@@ -173,6 +222,7 @@ export function curveEditor(store, getLut) {
       store.set(`shape.${active}`, pts, { commit: false });
     }
     dragIdx = i;
+    sel = i;
     canvas.setPointerCapture(e.pointerId);
     draw();
   });
@@ -220,6 +270,7 @@ export function curveEditor(store, getLut) {
     el: root,
     sync: () => draw(),
     setActive(id) {
+      if (active !== id) sel = 1;
       active = id;
       syncTabs();
       draw();

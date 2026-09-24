@@ -6,6 +6,9 @@ import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
 import { gradientEditor } from './gradient-editor.js';
 import { curveEditor } from './curve-editor.js';
 import { SIZE_PRESETS, ALL_SIZES } from '../presets.js';
+import { objectControls } from './objects.js';
+import { customizeControls } from './customize.js';
+import { palettePicker } from './palette-picker.js';
 
 export const BLEND_OPTIONS = [
   { value: 'normal', label: 'Normal' },
@@ -114,6 +117,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   const presets = custom(presetsEl);
   add(left, section({ id: 'presets', title: 'Presets', items: [presets] }));
 
+
   add(left, section({ id: 'canvas', title: 'Canvas', items: [canvasSize(store)] }));
 
   const ge = gradientEditor(store, ui, getLut);
@@ -136,6 +140,8 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
           { value: 'ease', label: 'Ease out' },
         ],
       }),
+      subhead('Cinematic palettes', { hint: 'Film-style color looks mapped onto your design by lightness' }),
+      palettePicker(store),
     ],
   }));
 
@@ -182,9 +188,25 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
     ],
   }));
 
-  const ce = curveEditor(store, getLut);
+  const ce = curveEditor(store, getLut, ui);
   ui.curveEditor = ce;
-  add(left, section({ id: 'curves', title: 'Curves', items: [custom(ce.el, { sync: ce.sync })] }));
+  const cv = is('curves');
+  add(left, section({
+    id: 'curves', title: 'Curves', items: [
+      custom(ce.el, { sync: ce.sync }),
+      toggle(store, { path: 'shape.curveSmooth', label: 'Smooth curves', hint: 'Off: straight lines between points for sharper, graphic shapes' }),
+      note('Press C (or Curves above the canvas) to drag the X and Y curves directly on the image.', { when: cv }),
+      subhead('X curve', { when: cv }),
+      slider(store, { path: 'shape.xAmount', label: 'Strength', min: 0, max: 2.5, step: 0.01, when: cv, hint: 'Flattens (below 1) or exaggerates (above 1) the curve' }),
+      slider(store, { path: 'shape.xRepeat', label: 'Repeat', min: 0.25, max: 8, step: 0.01, unit: '×', when: cv, hint: 'Tiles the curve across the canvas (mirrored)' }),
+      slider(store, { path: 'shape.xShift', label: 'Shift', min: -1, max: 1, step: 0.001, when: cv }),
+      subhead('Y curve', { when: cv }),
+      slider(store, { path: 'shape.yAmount', label: 'Strength', min: 0, max: 2.5, step: 0.01, when: cv }),
+      slider(store, { path: 'shape.yRepeat', label: 'Repeat', min: 0.25, max: 8, step: 0.01, unit: '×', when: cv }),
+      slider(store, { path: 'shape.yShift', label: 'Shift', min: -1, max: 1, step: 0.001, when: cv }),
+      note('The X and Y curves shape the image in Curves mode. The Tone curve works in every mode.', { when: (s) => s.shape.mode !== 'curves' }),
+    ],
+  }));
 
   // ---------------------------------------------------------------- right
   const rightSecs = [];
@@ -195,6 +217,17 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   };
 
   addR(section({
+    id: 'customize', title: 'Customize', hint: 'The most important controls for the current preset',
+    badge: (s) => (s.preset ? 'Preset' : ''), items: customizeControls(store),
+  }), { label: 'Customize', active: (s) => !!s.preset });
+
+  addR(section({
+    id: 'objects', title: 'Objects',
+    badge: (s) => (s.elements.length ? `${s.elements.length}` : 'None'),
+    items: objectControls(store, ui),
+  }), { label: 'Objects', active: (s) => s.elements.some((e) => e.on) });
+
+  addR(section({
     id: 'warp', title: 'Warp', badge: (s) => (s.distort.warp > 0 || s.distort.liquid > 0 ? 'On' : 'Off'), items: [
       slider(store, { path: 'distort.warp', label: 'Warp', min: 0, max: 1.5, step: 0.01, hint: 'Domain-warped fractal noise' }),
       slider(store, { path: 'distort.liquid', label: 'Liquid', min: 0, max: 1.5, step: 0.01, hint: 'Second warp pass for marbled, fluid folds' }),
@@ -202,13 +235,28 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'distort.warpDetail', label: 'Detail', min: 1, max: 8, step: 1, integer: true, hint: 'Noise octaves' }),
       slider(store, { path: 'distort.flow', label: 'Flow', min: 0, max: 1.5, step: 0.01, hint: 'Advects fine detail along the larger currents' }),
       slider(store, { path: 'distort.seed', label: 'Seed', min: 0, max: 999, step: 1, integer: true }),
+      subhead('Blur'),
+      slider(store, { path: 'distort.blur', label: 'Blur', min: 0, max: 1, step: 0.005, hint: 'Smooth, lens-like blur of the whole background (objects too). Patterns, dots and grain stay sharp' }),
+      slider(store, { path: 'distort.blurFocus', label: 'Keep focus sharp', min: 0, max: 1, step: 0.01, when: (s) => s.distort.blur > 0, hint: 'Keeps the area around the focus point sharp, like a shallow depth of field' }),
     ],
-  }), { label: 'Warp', active: (s) => s.distort.warp > 0 || s.distort.liquid > 0 });
+  }), { label: 'Warp', active: (s) => s.distort.warp > 0 || s.distort.liquid > 0 || s.distort.blur > 0 });
 
   addR(section({
     id: 'distort', title: 'Distort', open: false,
-    badge: (s) => { const d = s.distort; const n = [d.swirl !== 0, d.waves > 0, d.ripple > 0, d.kaleido >= 2, d.pixelate > 0].filter(Boolean).length; return n ? `${n} on` : 'Off'; },
+    badge: (s) => { const d = s.distort; const n = [d.swirl !== 0, d.waves > 0, d.ripple > 0, d.kaleido >= 2, d.pixelate > 0, d.mirror !== 'off'].filter(Boolean).length; return n ? `${n} on` : 'Off'; },
     items: [
+      subhead('Mirror'),
+      select(store, {
+        path: 'distort.mirror', label: 'Mirror', hint: 'Reflect one half of the image onto the other', options: [
+          { value: 'off', label: 'Off' },
+          { value: 'down', label: 'Top onto bottom' },
+          { value: 'up', label: 'Bottom onto top' },
+          { value: 'right', label: 'Left onto right' },
+          { value: 'left', label: 'Right onto left' },
+        ],
+      }),
+      slider(store, { path: 'distort.mirrorPos', label: 'Mirror line', min: 0, max: 1, step: 0.001, when: (s) => s.distort.mirror !== 'off' }),
+      slider(store, { path: 'distort.mirrorStretch', label: 'Reflection scale', min: 0.3, max: 3, step: 0.01, when: (s) => s.distort.mirror !== 'off', hint: 'Above 1 compresses the reflection, below 1 stretches it' }),
       subhead('Swirl'),
       slider(store, { path: 'distort.swirl', label: 'Swirl', min: -1, max: 1, step: 0.005 }),
       slider(store, { path: 'distort.swirlRadius', label: 'Radius', min: 0.05, max: 1.5, step: 0.01, when: (s) => s.distort.swirl !== 0 }),
@@ -226,7 +274,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'distort.pixelate', label: 'Cell size', min: 0, max: 120, step: 1, unit: 'px', format: (v) => (v > 0 ? String(v) : 'Off') }),
       note('Swirl, ripple and kaleidoscope use the focus point. Drag it on the canvas.'),
     ],
-  }), { label: 'Distort', active: (s) => { const d = s.distort; return d.swirl !== 0 || d.waves > 0 || d.ripple > 0 || d.kaleido >= 2 || d.pixelate > 0; } });
+  }), { label: 'Distort', active: (s) => { const d = s.distort; return d.swirl !== 0 || d.waves > 0 || d.ripple > 0 || d.kaleido >= 2 || d.pixelate > 0 || d.mirror !== 'off'; } });
 
   // ---- Glass
   const glassOn = (s) => s.glass.style !== 'none';
@@ -242,9 +290,8 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       }),
       note('Pick a glass style to place a textured glass pane over your background.', { when: (s) => !glassOn(s) }),
       slider(store, { path: 'glass.strength', label: 'Refraction', min: 0, max: 2, step: 0.01, when: glassOn, hint: 'How strongly the glass bends the image behind it' }),
-      slider(store, { path: 'glass.count', label: 'Density', min: 1, max: 160, step: 1, integer: true, when: (s) => glassOn(s) && !glassIs('orb')(s), hint: 'Ribs, rings or cells per canvas height' }),
-      slider(store, { path: 'glass.size', label: 'Orb size', min: 0.03, max: 1, step: 0.005, when: glassIs('orb'), hint: 'Radius of the glass sphere. Drag the focus point to move it' }),
-      slider(store, { path: 'glass.angle', label: 'Angle', min: 0, max: 180, step: 1, unit: '°', when: (s) => glassOn(s) && !glassIs('rings', 'frosted', 'orb')(s) }),
+      slider(store, { path: 'glass.count', label: 'Density', min: 1, max: 160, step: 1, integer: true, when: glassOn, hint: 'Ribs, rings or cells per canvas height' }),
+      slider(store, { path: 'glass.angle', label: 'Angle', min: 0, max: 180, step: 1, unit: '°', when: (s) => glassOn(s) && !glassIs('rings', 'frosted')(s) }),
       slider(store, { path: 'glass.curve', label: 'Lens curve', min: 0, max: 1.5, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted')(s), hint: 'Shape of each lens: flat to strongly curved (bubble size for Bubbles)' }),
       slider(store, { path: 'glass.wave', label: 'Wave', min: 0, max: 1.5, step: 0.01, when: glassIs('waves') }),
       slider(store, { path: 'glass.irregular', label: 'Irregular', min: 0, max: 1, step: 0.01, when: glassIs('ribs', 'waves', 'rings', 'tiles', 'diamonds'), hint: 'Uneven, hand-made widths' }),
@@ -253,7 +300,8 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'glass.shadow', label: 'Edge shadow', min: 0, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted')(s) }),
       slider(store, { path: 'glass.frost', label: 'Frost', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Frosted, sandblasted scatter' }),
       slider(store, { path: 'glass.dispersion', label: 'Dispersion', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Rainbow color fringes at the glass edges' }),
-      slider(store, { path: 'glass.drift', label: 'Drift', min: -6, max: 6, step: 1, integer: true, unit: '/loop', when: (s) => glassOn(s) && !glassIs('frosted', 'orb')(s), hint: 'Glass slides (or shards shimmer) a whole number of times per loop' }),
+      slider(store, { path: 'glass.drift', label: 'Drift', min: -6, max: 6, step: 1, integer: true, unit: '/loop', when: (s) => glassOn(s) && !glassIs('frosted')(s), hint: 'Glass slides (or shards shimmer) a whole number of times per loop' }),
+      note('Looking for a single glass ball? Add a Lens orb in Objects: it has its own position and motion.', { when: glassOn }),
     ],
   }), { label: 'Glass', active: glassOn });
 
@@ -394,8 +442,13 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'adjust.saturation', label: 'Saturation', min: 0, max: 2.5, step: 0.01 }),
       slider(store, { path: 'adjust.hue', label: 'Hue shift', min: -180, max: 180, step: 1, unit: '°' }),
       slider(store, { path: 'adjust.temperature', label: 'Temperature', min: -1, max: 1, step: 0.01 }),
+      subhead('Split toning', { hint: 'Tint the shadows and highlights separately, like a film grade' }),
+      slider(store, { path: 'adjust.split', label: 'Amount', min: 0, max: 1.5, step: 0.01 }),
+      color(store, { path: 'adjust.shadowTint', label: 'Shadows', when: (s) => s.adjust.split > 0 }),
+      color(store, { path: 'adjust.highlightTint', label: 'Highlights', when: (s) => s.adjust.split > 0 }),
+      slider(store, { path: 'adjust.splitBalance', label: 'Balance', min: -1, max: 1, step: 0.01, when: (s) => s.adjust.split > 0 }),
     ],
-  }), { label: 'Color', active: (s) => { const a = s.adjust; return a.exposure !== 0 || a.contrast !== 1 || a.brightness !== 0 || a.saturation !== 1 || a.hue !== 0 || a.temperature !== 0; } });
+  }), { label: 'Color', active: (s) => { const a = s.adjust; return a.exposure !== 0 || a.contrast !== 1 || a.brightness !== 0 || a.saturation !== 1 || a.hue !== 0 || a.temperature !== 0 || a.split > 0; } });
 
   const motionSec = addR(section({
     id: 'motion', title: 'Motion', items: [
@@ -405,11 +458,19 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'anim.drift', label: 'Drift', min: 0, max: 1.5, step: 0.01, hint: 'Circular drift of the warp field' }),
       slider(store, { path: 'anim.cycle', label: 'Color flow', min: -6, max: 6, step: 1, integer: true, hint: 'How many times colors travel through the gradient per loop' }),
       slider(store, { path: 'anim.rotate', label: 'Rotation', min: -4, max: 4, step: 1, integer: true, unit: 'turns' }),
+      slider(store, { path: 'anim.sway', label: 'Sway', min: 0, max: 45, step: 0.5, unit: '°', hint: 'Rocks the gradient angle back and forth (objects keep their own motion)' }),
+      slider(store, { path: 'anim.swaySpeed', label: 'Sway cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => s.anim.sway > 0 }),
+      subhead('Curves', { when: is('curves') }),
+      slider(store, { path: 'anim.curveScrollX', label: 'Scroll X curve', min: -6, max: 6, step: 1, integer: true, when: is('curves'), hint: 'The X curve slides across the canvas' }),
+      slider(store, { path: 'anim.curveScrollY', label: 'Scroll Y curve', min: -6, max: 6, step: 1, integer: true, when: is('curves') }),
+      slider(store, { path: 'anim.curveWave', label: 'Curve wave', min: 0, max: 1, step: 0.01, when: is('curves'), hint: 'A travelling wave that bends both curves' }),
+      slider(store, { path: 'anim.curveWaveFreq', label: 'Wave count', min: 0.5, max: 8, step: 0.1, when: (s) => is('curves')(s) && s.anim.curveWave > 0 }),
+      slider(store, { path: 'anim.curveWaveSpeed', label: 'Wave cycles', min: -6, max: 6, step: 1, integer: true, when: (s) => is('curves')(s) && s.anim.curveWave > 0 }),
       slider(store, { path: 'anim.meshMotion', label: 'Mesh orbit', min: 0, max: 1, step: 0.01, when: is('mesh') }),
       slider(store, { path: 'anim.wavesSpeed', label: 'Wave travel', min: -6, max: 6, step: 1, integer: true, when: (s) => s.distort.waves > 0 }),
       slider(store, { path: 'anim.rippleSpeed', label: 'Ripple travel', min: -8, max: 8, step: 1, integer: true, when: (s) => s.distort.ripple > 0 }),
       slider(store, { path: 'anim.hueCycle', label: 'Hue cycle', min: -3, max: 3, step: 1, integer: true, unit: 'turns' }),
-      note('Pattern, dots, glass and glitter each have their own animation controls in their sections.'),
+      note('Objects, pattern, dots, glass and glitter each have their own animation controls in their sections.'),
     ],
   }), { label: 'Motion', active: motion });
 
@@ -457,7 +518,6 @@ const GLASS_STYLES = [
   { value: 'bubbles', label: 'Bubble', glyph: 'g-bubbles' },
   { value: 'shards', label: 'Shards', glyph: 'g-shards' },
   { value: 'frosted', label: 'Frost', glyph: 'g-frosted' },
-  { value: 'orb', label: 'Orb', glyph: 'g-orb' },
 ];
 
 const DOT_LAYOUTS = [

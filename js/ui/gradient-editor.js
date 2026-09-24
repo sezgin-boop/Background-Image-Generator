@@ -49,7 +49,7 @@ export function gradientEditor(store, ui, getLut) {
         }, { path: 'gradient.stops' });
       },
     }, 'Apply'),
-    h('button', { type: 'button', class: 'icon-btn', title: 'Random palette (R)', onclick: () => store.update((s) => randomizeColors(s, harmonySel.value), { path: 'gradient.stops' }) }, icon('dice', 15)),
+    h('button', { type: 'button', class: 'icon-btn', title: 'Random palette from this harmony', onclick: () => store.update((s) => randomizeColors(s, harmonySel.value), { path: 'gradient.stops' }) }, icon('dice', 15)),
     h('button', { type: 'button', class: 'icon-btn', title: 'Reverse gradient', onclick: () => store.update((s) => s.gradient.stops.forEach((st) => (st.pos = 1 - st.pos)), { path: 'gradient.stops' }) }, icon('reverse', 15)),
     h('button', {
       type: 'button', class: 'icon-btn', title: 'Distribute stops evenly',

@@ -12,13 +12,23 @@ export function normalizeCurve(points) {
   return pts;
 }
 
-/** Returns f(x) for the given control points (sorted by x). */
-export function curveFn(points) {
+/** Returns f(x) for the given control points (sorted by x). `smooth` false = straight segments. */
+export function curveFn(points, smooth = true) {
   const pts = normalizeCurve(points);
   const n = pts.length;
   if (n === 1) return () => pts[0][1];
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
+  if (!smooth) {
+    return (x) => {
+      if (x <= xs[0]) return ys[0];
+      if (x >= xs[n - 1]) return ys[n - 1];
+      let i = 0;
+      while (i < n - 2 && x > xs[i + 1]) i++;
+      const span = xs[i + 1] - xs[i];
+      return span <= 1e-9 ? ys[i + 1] : ys[i] + ((ys[i + 1] - ys[i]) * (x - xs[i])) / span;
+    };
+  }
   const d = [];
   const m = new Array(n);
   for (let i = 0; i < n - 1; i++) {
@@ -65,10 +75,10 @@ export function curveFn(points) {
 }
 
 /** Bake several curves into one Float32Array (one row of LUT_SIZE per curve). */
-export function bakeCurves(curves, size = LUT_SIZE) {
+export function bakeCurves(curves, size = LUT_SIZE, smooth = true) {
   const out = new Float32Array(size * curves.length);
   curves.forEach((points, row) => {
-    const f = curveFn(points);
+    const f = curveFn(points, row === 2 || smooth);
     for (let i = 0; i < size; i++) out[row * size + i] = f(i / (size - 1));
   });
   return out;

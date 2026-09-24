@@ -4,12 +4,14 @@ import { Store, hydrate, clone, decodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES } from './presets.js';
-import { randomizeColors, randomScene } from './random.js';
+import { randomScene } from './random.js';
+import { CYCLE, PALETTES, applyPalette } from './palettes.js';
 import { renderThumbnail } from './export.js';
 import { h, icon, toast } from './ui/dom.js';
 import { buildPanels } from './ui/panels.js';
 import { createStage } from './ui/stage.js';
 import { createExportDialog } from './ui/export-dialog.js';
+import { createCurveOverlay } from './ui/curve-overlay.js';
 
 const AUTOSAVE_KEY = 'backdrop:autosave:v1';
 const $ = (id) => document.getElementById(id);
@@ -17,6 +19,7 @@ const $ = (id) => document.getElementById(id);
 function presetState(p, keepCanvas) {
   const s = hydrate(clone(p.state));
   s.name = p.name;
+  s.preset = p.id;
   if (keepCanvas) s.canvas = clone(keepCanvas);
   return s;
 }
@@ -64,6 +67,7 @@ async function main() {
   const ui = {
     selectedStop: 0,
     patternLayer: 0,
+    element: 0,
     loopT: 0,
     fullscreen: false,
     on(evt, fn) {
@@ -143,6 +147,7 @@ async function main() {
     store.replace(next);
     ui.selectedStop = 0;
     ui.patternLayer = 0;
+    ui.element = 0;
     time = output === 'still' ? time : 0;
     toast(`Preset · ${p.name}`);
   }
@@ -171,7 +176,11 @@ async function main() {
 
   // ---- Stage
   const stage = createStage({ store, ui, frame: $('frame'), overlay: $('overlay'), host: $('stage-inner') });
-  ui.on('layout', () => requestRender());
+  const curveOverlay = createCurveOverlay({ store, ui, frame: $('frame'), beforeEl: $('overlay') });
+  ui.on('layout', () => {
+    curveOverlay.draw();
+    requestRender();
+  });
 
   // ---- Export dialog
   let exporting = false;
@@ -257,8 +266,30 @@ async function main() {
   redoBtn.append(icon('redo', 16));
   undoBtn.addEventListener('click', () => store.undo());
   redoBtn.addEventListener('click', () => store.redo());
-  $('shuffle').prepend(icon('palette', 16));
-  $('shuffle').addEventListener('click', () => store.update((s) => randomizeColors(s), { path: 'gradient.stops' }));
+  $('shuffle').prepend(icon('film', 16));
+  let cycleAt = -1;
+  const nextPalette = () => {
+    const cur = CYCLE.findIndex((p) => p.id === store.state.palette);
+    if (cur >= 0) cycleAt = cur;
+    let i;
+    do {
+      i = Math.floor(Math.random() * CYCLE.length);
+    } while (CYCLE.length > 1 && i === cycleAt);
+    cycleAt = i;
+    const p = CYCLE[i];
+    store.update((s) => applyPalette(s, p), { path: 'gradient.stops' });
+    toast(`Palette · ${p.name}`);
+  };
+  $('shuffle').addEventListener('click', nextPalette);
+
+  const curvesBtn = $('curves-toggle');
+  curvesBtn.prepend(icon('curve', 14));
+  const setCurvesOnCanvas = (v) => {
+    curveOverlay.active = v;
+    curvesBtn.classList.toggle('active', curveOverlay.active);
+    curvesBtn.setAttribute('aria-pressed', String(curveOverlay.active));
+  };
+  curvesBtn.addEventListener('click', () => setCurvesOnCanvas(!curveOverlay.active));
   $('surprise').prepend(icon('sparkles', 16));
   $('surprise').addEventListener('click', surprise);
   $('share').prepend(icon('share', 16));
@@ -287,7 +318,7 @@ async function main() {
   store.subscribe((s, info) => {
     const p = info.path;
     if (p === '*' || p.startsWith('gradient') || p.startsWith('shape.curve') || p.startsWith('shape.tone')) {
-      const key = JSON.stringify([s.gradient, s.shape.curveX, s.shape.curveY, s.shape.tone]);
+      const key = JSON.stringify([s.gradient, s.shape.curveX, s.shape.curveY, s.shape.tone, s.shape.curveSmooth]);
       if (key !== lastBakeKey) {
         lastBakeKey = key;
         luts = bakeLuts(s);
@@ -299,6 +330,8 @@ async function main() {
     if (time > s.anim.duration) time %= s.anim.duration;
     panels.sync(s);
     syncOutput(s);
+    curvesBtn.hidden = s.shape.mode !== 'curves';
+    curveOverlay.draw();
     undoBtn.disabled = !store.canUndo;
     redoBtn.disabled = !store.canRedo;
     if (document.activeElement !== nameEl) nameEl.value = s.name;
@@ -312,7 +345,7 @@ async function main() {
       }
     }, 600);
   });
-  lastBakeKey = JSON.stringify([store.state.gradient, store.state.shape.curveX, store.state.shape.curveY, store.state.shape.tone]);
+  lastBakeKey = JSON.stringify([store.state.gradient, store.state.shape.curveX, store.state.shape.curveY, store.state.shape.tone, store.state.shape.curveSmooth]);
 
   // ---- Keyboard
   document.addEventListener('keydown', (e) => {
@@ -341,7 +374,11 @@ async function main() {
         else setPlaying(!playing);
         break;
       case 'r':
-        store.update((s) => randomizeColors(s), { path: 'gradient.stops' });
+        nextPalette();
+        break;
+      case 'c':
+      case 'C':
+        if (store.state.shape.mode === 'curves') setCurvesOnCanvas(!curveOverlay.active);
         break;
       case 'R':
         surprise();
@@ -430,6 +467,7 @@ async function main() {
     }
     renderer.render(s, ui.loopT, { width: Math.max(2, Math.round(w)), height: Math.max(2, Math.round(hgt)) });
     stage.updateHandles(s, ui.loopT);
+    if (curveOverlay.active) curveOverlay.draw();
 
     if (document.activeElement !== scrub) scrub.value = ui.loopT.toFixed(4);
     scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
@@ -440,6 +478,7 @@ async function main() {
   // ---- Go
   panels.sync(store.state);
   syncOutput(store.state);
+  curvesBtn.hidden = store.state.shape.mode !== 'curves';
   stage.layout();
   nameEl.value = store.state.name;
   undoBtn.disabled = true;
@@ -450,7 +489,7 @@ async function main() {
   else if (from === 'autosave') toast('Restored your last session');
 
   // Expose for debugging and automated checks.
-  window.backdrop = { store, renderer, ui, defaultState, setPlaying, seek: (t) => { time = t; requestRender(); } };
+  window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, seek: (t) => { time = t; requestRender(); } };
 }
 
 main();

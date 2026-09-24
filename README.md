@@ -9,9 +9,10 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
 ### Color and shape
 - **Gradient bar.** Up to 16 color stops. Click the bar to add a stop, drag a stop to move it, drag it off the bar to delete it. The bar also has reverse and distribute buttons.
 - **Blend space.** Choose OKLab (smooth), OKLCH (vivid hues), linear RGB or sRGB, with linear or smooth easing between stops.
+- **Cinematic palettes.** 37 film-style looks in five groups: film looks (Teal & Orange, Neon Noir, Desert Epic, Tungsten 800, Bleach Bypass…), neon & night, light & nature, mono, and thermal (Ironbow, Rainbow Heat, White Hot…). A palette is mapped onto your design by gradient order and lightness, so the image keeps its structure and only the colors change. Objects are recolored too, and film looks add a matching split-tone grade. The **Cinematic** button (or **R**) steps through them.
 - **Palette generator.** 13 color harmonies: analogous, complementary, triadic, pastel, neon and more.
 - **8 shape modes:**
-  - **Curves** (Colir-style): X and Y curves sculpt how color flows. They're combined with one of 11 modes: mix, multiply, screen, overlay, hard light, soft light, lighten, darken, difference, exclusion or add.
+  - **Curves** (Colir-style): X and Y curves sculpt how color flows. They're combined with one of 11 modes: mix, multiply, screen, overlay, hard light, soft light, lighten, darken, difference, exclusion or add. Press **C** to edit both curves directly on the canvas, like Colir: the X curve runs across the image, the Y curve (dashed) runs down it. Each curve also has strength, repeat and shift controls, smooth or straight segments, numeric point editing, mirror and random buttons, and can scroll or wave over time.
   - **Mesh**: color points you drag directly on the canvas.
   - **Linear**, **Radial**, **Conic**, **Diamond** and **Spiral**.
   - **Fluid**: an organic noise field.
@@ -19,15 +20,25 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
 
 ### Distortion
 - **Warp and Liquid.** Two passes of domain-warped fractal "flow noise", with controls for scale, detail, flow and seed.
+- **Blur.** A smooth lens blur over the warped result (objects included), with an optional sharp area around the focus point. Patterns, dots and grain stay crisp.
+- **Mirror.** Reflect one half of the image onto the other (top, bottom, left or right) with an adjustable mirror line and reflection scale.
 - **Swirl**, **Waves**, **Ripple**, **Kaleidoscope** and **Pixelate**.
 
 ### Glass
-A textured glass pane in front of the background, in 10 styles: **ribs** (fluted/reeded), **waves**, **rings**, **tiles** (glass blocks), **hex**, **prism**, **bubbles**, **shards** (crystal), **frosted**, and a single glass **orb** that you place with the focus point. Each style has controls for:
+A textured glass pane in front of the background, in 9 styles: **ribs** (fluted/reeded), **waves**, **rings**, **tiles** (glass blocks), **hex**, **prism**, **bubbles**, **shards** (crystal) and **frosted**. A single glass ball is now a **Lens orb** object (below). Each style has controls for:
 - refraction, density, angle and lens curve
 - wave amount and irregular (hand-made) widths
 - highlight and edge shadow
 - frost and rainbow dispersion
 - drift animation
+
+### Objects
+Up to 6 objects on top of any background. Each has its own position, size, opacity and motion (float path, pulse, spin), independent of the background. Drag them on the canvas and resize with the ring handle.
+- **Lens orb.** A glass ball that refracts whatever is behind it: magnify (0–1), flip like a crystal ball (above 1) or shrink (below 0). It has lens curve, squash, dispersion, highlight, edge shadow, rim light and tint.
+- **Sun.** Three styles: sun, eclipse and glowing ring. Controls include disc, glow and rim colors, glow size, glow that follows the bright arc, rim width, arc length and angle, a diamond-ring flare, and rays.
+- **Black hole.** A lensed accretion disk with an arch above and a ring below the shadow. It has hot, mid and cool colors, brightness, heat, disk tilt and length, ring size, streaks, Doppler brightening, a photon ring, angle and background lensing.
+- **Bubble.** Three styles: an Apple-style **bowl** (a dish with a ball, a lip that sweeps into wings, surround and side shadow), a glossy **sphere** and an iridescent **soap** bubble.
+- **Light line.** A curve of light through up to 8 points you drag on the canvas. It has core, rim and haze colors, and controls for where the light peaks and how it fades in either direction, rim width, haze spread, falloff and side, and glow reach. Its motion is sway and a traveling bright point.
 
 ### Pattern layers
 Stack up to 4 pattern layers on any design. There are 16 types:
@@ -49,14 +60,16 @@ A dedicated dots layer with:
 - **Grain.** Film grain that is animated or static, mono or color, with 13 blend modes.
 - **Glitter.** 6 sparkle shapes (4-ray star, 6-ray star, cross, dot, gem, bokeh) with color, background tint, spacing, size, size variation, ray length and angle, brightness, twinkle speed and depth.
 - **Light and lens.** Glow (bloom), soft focus, chromatic aberration, vignette, and retro ordered dithering.
-- **Color grading.** Exposure, contrast, brightness, saturation, hue shift (in OKLab) and temperature.
+- **Color grading.** Exposure, contrast, brightness, saturation, hue shift (in OKLab), temperature and split toning (separate shadow and highlight tints).
 
 ### Still or Motion
-A **Still / Motion** switch under the preview picks what you're making. Still turns animation off, lets you scrub to the exact moment you want, and exports images. Motion plays the loop and unlocks video, GIF and live-wallpaper export.
+A **Still / Motion** switch above the preview picks what you're making. Still turns animation off, lets you scrub to the exact moment you want, and exports images. Motion plays the loop and unlocks video, GIF and live-wallpaper export.
 
 Every animated value is a whole number of cycles per loop, so every animation loops seamlessly. The animated values are:
 - noise evolution
 - warp drift
+- gradient sway, curve scroll and curve waves
+- object float, pulse, spin, line sway and light travel
 - color flow through the gradient
 - rotation
 - mesh orbit
@@ -81,13 +94,17 @@ Every animated value is a whole number of cycles per loop, so every animation lo
 - **Project.** Share links that contain the whole design, save and open `.json` files, and autosave in the browser.
 
 ### Workflow
-- 47 curated presets in categories (Signature, Moodboard, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes and **R** for random palettes.
-  - **Signature** (Friday, Lau, Promin, Vertex, Giger) recreates Colir's templates of the same names in Backdrop's engine, matched side by side against screenshots of the originals.
-  - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs and LED screens.
+- 64 curated presets in categories (Signature, Moodboard, Sun & space, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes.
+  - **Signature** (Friday, Lau, Promin, Vertex, Giger) recreates Colir's templates of the same names in Backdrop's engine, matched side by side against screenshots of the originals. Giger uses Colir's own curves and soft-light blend.
+  - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs and LED screens. In Teal Eclipse and Red Lens the ball and the beam move independently.
+  - **Sun & space**: Comet Light, Eclipse, Black Hole, Red Giant, Ring of Fire and Sunset Mirror.
+  - **Bubbles**: Apple Silver, Apple White, Bubble Magnifier (a lens gliding between the bowls), Glossy Bubbles and Soap Bubbles.
+  - **Thermal & warp**: Thermal, Heat Map, Infrared, Warp Haze, Liquid Focus and Ember Warp.
+- **Customize.** Every preset comes with its own short set of key controls (colors, shapes, object sizes and positions, motion) at the top of the effects panel.
 - Chips at the top of the effects panel jump to any section, and they light up when that effect is on.
 - Undo and redo, double-click a slider label to reset it, and arrow keys to nudge values.
 - Canvas presets for desktop (up to 5K, ultrawide, MacBook and iMac), work (Zoom/Teams/Meet, slides, LinkedIn, X), and mobile or social sizes.
-- A fullscreen preview, a timeline scrubber, and on-canvas handles for mesh points and the focus point.
+- A fullscreen preview, a timeline scrubber above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size and light-line points.
 - The preview automatically lowers its resolution to keep editing smooth.
 
 ## Keyboard shortcuts
@@ -96,7 +113,8 @@ Every animated value is a whole number of cycles per loop, so every animation lo
 | --- | --- |
 | `Space` | Play / pause |
 | `←` `→` | Step one frame (hold Shift to step one second) |
-| `R` / `Shift+R` | Random palette / random scene |
+| `R` / `Shift+R` | Next cinematic palette / random scene |
+| `C` | Edit the curves on the canvas (Curves mode) |
 | `E` | Export |
 | `F` | Fullscreen preview |
 | `H` | Show / hide handles |
@@ -131,7 +149,8 @@ js/renderer.js          WebGL2 renderer (scene pass + post pass), self-contained
 js/state.js             Default document, store with undo/redo, share-link encoding
 js/color.js             sRGB / linear / OKLab / OKLCH math, gradient baking, harmonies
 js/curves.js            Monotone cubic curves and curve presets
-js/presets.js           Canvas sizes and scene presets
+js/presets.js           Canvas sizes, scene presets and their Customize controls
+js/palettes.js          Cinematic palettes and lightness-preserving recoloring
 js/random.js            Palette and scene randomizers
 js/export.js            Image, wallpaper pack, video (WebCodecs), GIF and live-wallpaper export
 js/gif.js               Animated GIF encoder (median-cut palette, ordered dither, LZW)
@@ -141,8 +160,8 @@ vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
 ```
 
 Rendering happens in two passes:
-1. **Scene pass.** Applies the distortions (pixelate → glass refraction → kaleidoscope → swirl → waves → ripple → warp), evaluates the shape field, and looks up the baked gradient. It writes to a half-float texture, storing the field value in alpha so contour lines can follow it.
-2. **Post pass.** Samples that texture's mipmaps for glow and soft focus, then applies glass dispersion, chromatic aberration, color grading, pattern layers, dots, vignette, glitter, grain and dithering.
+1. **Scene pass.** Applies the distortions (pixelate → glass refraction → lens objects → mirror → kaleidoscope → swirl → waves → ripple → warp), evaluates the shape field, looks up the baked gradient, then draws the objects (suns, black holes, bubbles, light lines and lens shading). It writes to a half-float texture, storing the field value in alpha so contour lines can follow it.
+2. **Post pass.** Samples that texture's mipmaps for blur, glow and soft focus, then applies glass and lens dispersion, chromatic aberration, color grading and split toning, pattern layers, dots, vignette, glitter, grain and dithering.
 
 ## Credits
 

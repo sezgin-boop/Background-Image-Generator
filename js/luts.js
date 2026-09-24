@@ -5,6 +5,6 @@ import { bakeCurves } from './curves.js';
 export function bakeLuts(state) {
   return {
     grad: bakeGradient(state.gradient.stops, state.gradient),
-    curves: bakeCurves([state.shape.curveX, state.shape.curveY, state.shape.tone]),
+    curves: bakeCurves([state.shape.curveX, state.shape.curveY, state.shape.tone], undefined, state.shape.curveSmooth !== false),
   };
 }

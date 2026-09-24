@@ -129,5 +129,8 @@ export function randomScene(state) {
   a.evolve = chance(0.85) ? 1 : 2;
   a.drift = round(range(0.05, 0.35));
   a.meshMotion = round(range(0.1, 0.4));
+  s.elements = [];
+  s.preset = '';
+  s.palette = '';
   s.name = 'Random';
 }
