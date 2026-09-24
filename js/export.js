@@ -4,6 +4,7 @@
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
 import { renderFrame } from './frame.js';
+import { usedAssets, assetUrls, fontStylesheet } from './layers.js';
 import { GifWriter, buildPalette } from './gif.js';
 import { zipStore } from './zip.js';
 
@@ -295,7 +296,7 @@ function f32ToBase64(f32) {
 
 // Keyframes and pacing need the same frame code as the app. The modules are inlined as plain
 // scripts (each in its own scope) so the file keeps working offline.
-const FRAME_MODULES = ['color', 'curves', 'keyframes', 'luts', 'frame'];
+const FRAME_MODULES = ['color', 'curves', 'keyframes', 'luts', 'layers', 'frame'];
 let bundlePromise = null;
 
 function inlineModule(name, src) {
@@ -320,7 +321,7 @@ function frameBundle() {
   return bundlePromise;
 }
 
-const needsFrameCode = (state) => (state.tracks?.length || 0) > 0 || (state.anim?.pace || 0) > 0;
+const needsFrameCode = (state) => (state.tracks?.length || 0) > 0 || (state.anim?.pace || 0) > 0 || !!state.image?.on || !!state.text?.on;
 
 /** A single self-contained HTML file that plays the animated background full screen. */
 export async function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0 } = {}) {
@@ -328,6 +329,8 @@ export async function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0 } 
   const bundle = animated ? await frameBundle() : '';
   const { grad, curves } = animated ? { grad: new Float32Array(4), curves: new Float32Array(4) } : bakeLuts(state);
   const json = JSON.stringify(state).replace(/</g, '\\u003c');
+  const assetsJson = JSON.stringify(assetUrls(usedAssets(state))).replace(/</g, '\\u003c');
+  const fontCss = fontStylesheet(state);
   const title = String(state.name || 'Backdrop').replace(/[<>&"]/g, '');
   const html = `<!doctype html>
 <html lang="en">
@@ -335,7 +338,7 @@ export async function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0 } 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · Backdrop live wallpaper</title>
-<style>
+${fontCss ? `<link rel="stylesheet" href="${fontCss}">\n` : ''}<style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; display: block; }
   .err { color: #ccc; font: 14px system-ui, sans-serif; padding: 24px; }
@@ -349,9 +352,10 @@ export async function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0 } 
 const Renderer = ${Renderer.toString()};
 ${bundle}
 const STATE = ${json};
+const ASSETS = ${assetsJson};
 const GRAD = "${f32ToBase64(grad)}";
 const CURVES = "${f32ToBase64(curves)}";
-(function () {
+(async function () {
   const dec = (b) => { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Float32Array(u.buffer); };
   const q = new URLSearchParams(location.search);
   const FPS = Math.max(1, +(q.get('fps') || ${fps}));
@@ -361,7 +365,7 @@ const CURVES = "${f32ToBase64(curves)}";
   let r;
   try { r = new Renderer(canvas); } catch (e) { document.body.innerHTML = '<p class="err">' + e.message + '</p>'; return; }
   const draw = ${animated
-    ? '(t) => { const f = M_frame.prepareFrame(r, STATE, t); r.render(f.state, f.t, size); }'
+    ? '(t) => { const f = M_frame.prepareFrame(r, STATE, t, size.height); r.render(f.state, f.t, size); }'
     : '(t) => r.render(STATE, t, size)'};
   ${animated ? '' : 'r.setGradient(dec(GRAD));\n  r.setCurves(dec(CURVES));'}
   const aspect = STATE.canvas.width / STATE.canvas.height;
@@ -373,8 +377,12 @@ const CURVES = "${f32ToBase64(curves)}";
     return { width: Math.max(2, Math.round(w * k)), height: Math.max(2, Math.round(h * k)) };
   };
   let size = measure();
+  ${animated ? `for (const id in ASSETS) M_layers.addAsset(ASSETS[id], id);
+  M_layers.onLayersChange(() => paused && draw(${loopT}));
+  await M_layers.whenAssetsReady(Object.keys(ASSETS));
+  if (document.fonts) await document.fonts.ready;` : ''}
   addEventListener('resize', () => { size = measure(); if (paused) draw(${loopT}); });
-  if (paused) { draw(${loopT}); return; }
+  if (paused) { draw(${loopT});${animated ? ` if (M_layers.hasClock(STATE)) setInterval(() => draw(${loopT}), 1000);` : ''} return; }
   const t0 = performance.now();
   let last = -1e9;
   const tick = (now) => {

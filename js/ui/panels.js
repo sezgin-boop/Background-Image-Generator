@@ -9,7 +9,9 @@ import { curveEditor } from './curve-editor.js';
 import { SIZE_PRESETS, ALL_SIZES } from '../presets.js';
 import { objectControls } from './objects.js';
 import { customizeControls } from './customize.js';
-import { palettePicker } from './palette-picker.js';
+import { palettePicker, picturePalettes } from './palette-picker.js';
+import { imageLayerControls, textLayerControls } from './layers-panel.js';
+import { musicControls } from './music-panel.js';
 
 export const BLEND_OPTIONS = [
   { value: 'normal', label: 'Normal' },
@@ -143,6 +145,8 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       }),
       subhead('Cinematic palettes', { hint: 'Film-style color looks mapped onto your design by lightness' }),
       palettePicker(store),
+      subhead('Colors from a picture', { hint: 'Take a palette from a photo, a screenshot or the image layer' }),
+      picturePalettes(store),
     ],
   }));
 
@@ -233,6 +237,18 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
     badge: (s) => (s.elements.length ? `${s.elements.length}` : 'None'),
     items: objectControls(store, ui),
   }), { label: 'Objects', active: (s) => s.elements.some((e) => e.on) });
+
+  addR(section({
+    id: 'image', title: 'Image',
+    badge: (s) => (s.image.asset && s.image.on ? (s.image.place === 'over' ? 'On top' : 'Behind glass') : 'Off'),
+    items: imageLayerControls(store),
+  }), { label: 'Image', active: (s) => !!s.image.asset && s.image.on });
+
+  addR(section({
+    id: 'text', title: 'Text',
+    badge: (s) => (s.text.on ? (s.text.place === 'over' ? 'On top' : 'Behind glass') : 'Off'),
+    items: textLayerControls(store),
+  }), { label: 'Text', active: (s) => s.text.on });
 
   addR(section({
     id: 'warp', title: 'Warp', badge: (s) => (s.distort.warp > 0 || s.distort.liquid > 0 ? 'On' : 'Off'), items: [
@@ -515,6 +531,8 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'anim.paceCycles', label: 'Surges per loop', min: 1, max: 8, step: 1, integer: true, when: (s) => s.anim.pace > 0 }),
       subhead('Keyframes'),
       keyframeSummary(store, ui),
+      subhead('Music', { hint: 'Make settings react to the microphone or a music file' }),
+      ...musicControls(store, ui),
       note('Objects, pattern, dots, glass and glitter each have their own animation controls in their sections.'),
     ],
   }), { label: 'Motion', active: motion });
@@ -562,9 +580,10 @@ function keyframeSummary(store, ui) {
     sync(state) {
       const n = state.tracks.length;
       const waves = state.tracks.filter((t) => t.mode === 'wave').length;
-      const keysN = state.tracks.reduce((a, t) => a + (t.mode === 'wave' ? 0 : t.keys.length), 0);
+      const music = state.tracks.filter((t) => t.mode === 'audio').length;
+      const keysN = state.tracks.reduce((a, t) => a + (t.mode === 'keys' ? t.keys.length : 0), 0);
       text.textContent = n
-        ? `${n} animated setting${n === 1 ? '' : 's'}: ${keysN} keyframe${keysN === 1 ? '' : 's'}${waves ? `, ${waves} wave${waves === 1 ? '' : 's'}` : ''}.`
+        ? `${n} animated setting${n === 1 ? '' : 's'}: ${keysN} keyframe${keysN === 1 ? '' : 's'}${waves ? `, ${waves} wave${waves === 1 ? '' : 's'}` : ''}${music ? `, ${music} following the music` : ''}.`
         : 'Animate any setting: click the ◆ next to it to add a keyframe at the playhead, move the playhead, then change the value. Right-click a ◆ for a looping wave. Colors, curves, object positions and line shapes can be keyframed too.';
       clearBtn.disabled = !n;
     },

@@ -160,3 +160,96 @@ export function paletteCss(p) {
 
 /** Palettes the top-bar button cycles through (thermal and mono are opt-in from the panel). */
 export const CYCLE = PALETTES.filter((p) => ['film', 'neon', 'nature', 'aura'].includes(p.group));
+
+// ---------------------------------------------------------------- palettes from pictures
+
+/**
+ * The main colors of a picture: k-means in OKLab over a small copy of it, weighted by how much of
+ * the picture each color covers. Returns palettes (dark to light) ready for applyPalette.
+ */
+export function palettesFromImage(img, name = 'Picture') {
+  const S = 72;
+  const c = document.createElement('canvas');
+  const k = S / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height);
+  c.width = Math.max(1, Math.round((img.naturalWidth || img.width) * k));
+  c.height = Math.max(1, Math.round((img.naturalHeight || img.height) * k));
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  const data = ctx.getImageData(0, 0, c.width, c.height).data;
+  const pts = [];
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    pts.push(linearToOklab(srgbToLinearRgb([data[i] / 255, data[i + 1] / 255, data[i + 2] / 255])));
+  }
+  if (pts.length < 8) return [];
+  const K = 7;
+  // k-means++ start: spread the first centers apart (deterministic pseudo-random picks).
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const centers = [pts[Math.floor(rnd() * pts.length)]];
+  while (centers.length < K) {
+    const w = pts.map((p) => Math.min(...centers.map((cc) => d2(p, cc))));
+    const sum = w.reduce((a, b) => a + b, 0) || 1;
+    let r = rnd() * sum;
+    let idx = 0;
+    while (idx < w.length - 1 && (r -= w[idx]) > 0) idx++;
+    centers.push(pts[idx]);
+  }
+  let counts = new Array(K).fill(0);
+  for (let iter = 0; iter < 12; iter++) {
+    const acc = centers.map(() => [0, 0, 0]);
+    counts = new Array(K).fill(0);
+    for (const p of pts) {
+      let best = 0;
+      let bd = Infinity;
+      centers.forEach((cc, j) => {
+        const d = d2(p, cc);
+        if (d < bd) {
+          bd = d;
+          best = j;
+        }
+      });
+      acc[best][0] += p[0];
+      acc[best][1] += p[1];
+      acc[best][2] += p[2];
+      counts[best]++;
+    }
+    centers.forEach((cc, j) => {
+      if (counts[j]) centers[j] = acc[j].map((v) => v / counts[j]);
+    });
+  }
+  // Keep the 5 biggest clusters that differ enough, then order them dark to light.
+  const order = centers.map((cc, j) => ({ lab: cc, n: counts[j] })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+  const picked = [];
+  for (const x of order) {
+    if (picked.every((p) => d2(p.lab, x.lab) > 0.0025)) picked.push(x);
+    if (picked.length === 5) break;
+  }
+  while (picked.length < 3 && order[picked.length]) picked.push(order[picked.length]);
+  picked.sort((a, b) => a.lab[0] - b.lab[0]);
+  const natural = picked.map((x) => toHex(x.lab));
+  const vivid = picked.map((x) => {
+    const [L, a, b] = x.lab;
+    const chroma = Math.hypot(a, b);
+    const boost = chroma > 1e-4 ? Math.min(0.2, chroma * 1.6) / chroma : 1;
+    return toHex([Math.min(0.97, Math.max(0.04, 0.5 + (L - 0.5) * 1.15)), a * boost, b * boost]);
+  });
+  const deep = picked.map((x, i) => toHex([Math.max(0.03, x.lab[0] * (0.55 + 0.1 * i)), x.lab[1] * 1.2, x.lab[2] * 1.2]));
+  return [
+    { id: 'picture-natural', name: `${name} · natural`, group: 'picture', colors: natural, keep: 0.35 },
+    { id: 'picture-vivid', name: `${name} · vivid`, group: 'picture', colors: vivid, keep: 0.35 },
+    { id: 'picture-deep', name: `${name} · night`, group: 'picture', colors: deep, keep: 0.3 },
+  ];
+}
+
+/** Replace the gradient with a palette's colors (dark to light), keeping the stop positions. */
+export function useAsGradient(state, palette) {
+  const stops = [...state.gradient.stops].sort((a, b) => a.pos - b.pos);
+  const labs = palette.colors.map(lab);
+  stops.forEach((st, i) => {
+    const t = stops.length === 1 ? 0 : i / (stops.length - 1);
+    st.color = toHex(ramp(labs, t));
+  });
+  state.palette = palette.id;
+}

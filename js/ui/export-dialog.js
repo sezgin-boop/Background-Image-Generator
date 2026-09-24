@@ -1,6 +1,7 @@
 // Export dialog: image (+ wallpaper pack), video (MP4 / WebM / GIF), live wallpaper and project tabs.
 
 import { h, icon, toast, downloadBlob, slug } from './dom.js';
+import { addAsset, persistAsset, assetUrls, usedAssets } from '../layers.js';
 import {
   exportImage, exportVideo, exportGif, exportPack, exportHTML, outputSize, sizeForShortSide, videoSupport, PACK_SIZES,
 } from '../export.js';
@@ -167,6 +168,14 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
     if (!f) return;
     try {
       const data = JSON.parse(await f.text());
+      if (data && typeof data.assets === 'object') {
+        for (const [id, url] of Object.entries(data.assets)) {
+          if (/^img-[a-z0-9-]{1,40}$/.test(id) && typeof url === 'string' && url.startsWith('data:image/')) {
+            addAsset(url, id);
+            persistAsset(id);
+          }
+        }
+      }
       store.replace(hydrate(data));
       toast(`Imported “${store.state.name}”`);
       close();
@@ -181,7 +190,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
       h('button', { type: 'button', class: 'btn wide', onclick: copyLink }, icon('share', 16), 'Copy share link'),
       h('button', {
         type: 'button', class: 'btn wide', onclick: () => {
-          const blob = new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' });
+          // Pictures used by the image layer travel inside the project file.
+          const blob = new Blob([JSON.stringify({ ...store.state, assets: assetUrls(usedAssets(store.state)) }, null, 2)], { type: 'application/json' });
           downloadBlob(blob, `${slug(store.state.name)}.backdrop.json`).then((ok) => ok && toast('Project saved'));
         },
       }, icon('download', 16), 'Save .json')),
@@ -354,7 +364,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
     const url = `${location.origin}${location.pathname}#${await encodeShare(store.state)}`;
     try {
       await navigator.clipboard.writeText(url);
-      toast('Share link copied');
+      toast(store.state.image.on && store.state.image.asset
+        ? 'Share link copied. Your picture isn’t included; save a .json project to keep it.'
+        : 'Share link copied', { ms: 4000 });
     } catch {
       window.prompt('Copy this link:', url);
     }

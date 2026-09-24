@@ -15,7 +15,10 @@ import { createCurveOverlay } from './ui/curve-overlay.js';
 import { createKeys } from './ui/keys.js';
 import { createKeyEditor } from './ui/keyframe-editor.js';
 import { prepareFrame } from './frame.js';
-import { keyTimes } from './keyframes.js';
+import { keyTimes, setAudioLevels } from './keyframes.js';
+import { createAudio } from './audio.js';
+import { restoreAssets, usedAssets, onLayersChange, hasClock } from './layers.js';
+import { addImageFile } from './ui/layers-panel.js';
 
 const AUTOSAVE_KEY = 'backdrop:autosave:v1';
 const $ = (id) => document.getElementById(id);
@@ -61,10 +64,13 @@ function showFatal(message) {
 async function main() {
   const { state, from } = await initialState();
   const store = new Store(state);
+  // Pictures used by the image layer live in IndexedDB; bring them back for this document.
+  restoreAssets(usedAssets(state));
   let dirty = true;
   const requestRender = () => {
     dirty = true;
   };
+  onLayersChange(requestRender);
 
   // ---- UI state shared between components
   const listeners = new Map();
@@ -148,6 +154,9 @@ async function main() {
     const output = store.state.output;
     const next = presetState(p, store.state.canvas);
     next.output = output;
+    // Your picture and text stay when the preset has none of its own.
+    if (!p.state.image) next.image = clone(store.state.image);
+    if (!p.state.text) next.text = clone(store.state.text);
     store.replace(next);
     ui.selectedStop = 0;
     ui.patternLayer = 0;
@@ -174,6 +183,20 @@ async function main() {
   };
   setTimeout(renderNextThumb, 250);
 
+  // ---- Music input (the Motion panel's Music controls drive it)
+  const audio = createAudio({
+    onChange: () => {
+      if (!audio.active) setAudioLevels(null);
+      panels?.sync(store.view());
+      requestRender();
+    },
+  });
+  ui.audio = audio;
+  ui.audioActive = () => audio.active;
+  ui.onAudioTrack = () => {
+    if (!audio.active) toast('Linked to the music. Now start the microphone or a music file in Motion → Music.', { ms: 4200 });
+  };
+
   // ---- Keyframes (before the panels, so every control can register itself)
   const keys = createKeys({ store, ui });
 
@@ -188,6 +211,26 @@ async function main() {
     curveOverlay.draw();
     requestRender();
   });
+
+  // Drop a picture on the canvas to use it as the image layer.
+  const stageEl = $('stage');
+  stageEl.addEventListener('dragover', (e) => {
+    if (![...(e.dataTransfer?.items || [])].some((it) => it.kind === 'file')) return;
+    e.preventDefault();
+    stageEl.classList.add('drop-target');
+  });
+  stageEl.addEventListener('dragleave', (e) => {
+    if (!stageEl.contains(e.relatedTarget)) stageEl.classList.remove('drop-target');
+  });
+  stageEl.addEventListener('drop', async (e) => {
+    stageEl.classList.remove('drop-target');
+    const f = [...(e.dataTransfer?.files || [])].find((x) => /^image\//.test(x.type));
+    if (!f) return;
+    e.preventDefault();
+    if (await addImageFile(store, f)) toast(`Picture added · ${f.name}`);
+  });
+  // A clock in the text layer: redraw when the minute changes.
+  setInterval(() => hasClock(store.state) && requestRender(), 1000);
 
   // ---- Keyframe editor (opens under the timeline)
   const keysBtn = $('keys-toggle');
@@ -207,6 +250,8 @@ async function main() {
     onSwitchToMotion: () => setOutput('motion'),
     setBusy: (on) => {
       exporting = on;
+      // Exports show every music-driven setting at its quiet value.
+      if (on) setAudioLevels(null);
     },
   });
 
@@ -491,6 +536,12 @@ async function main() {
         frames = 0;
       }
     }
+    if (audio.active && !exporting) {
+      const lv = audio.update(s.anim.audioGain, s.anim.audioSmooth);
+      setAudioLevels(lv);
+      ui.audioMeter?.(lv);
+      if (s.tracks.some((tr) => tr.mode === 'audio' && tr.on !== false)) dirty = true;
+    }
     if (!dirty || document.hidden) return;
     dirty = false;
     const prevT = ui.loopT;
@@ -512,12 +563,13 @@ async function main() {
       w /= over;
       hgt /= over;
     }
-    const f = prepareFrame(renderer, s, ui.loopT);
+    const size = { width: Math.max(2, Math.round(w)), height: Math.max(2, Math.round(hgt)) };
+    const f = prepareFrame(renderer, s, ui.loopT, size.height);
     ui.motionT = f.t;
-    renderer.render(f.state, f.t, { width: Math.max(2, Math.round(w)), height: Math.max(2, Math.round(hgt)) });
+    renderer.render(f.state, f.t, size);
     stage.updateHandles(f.state, f.t);
     if (curveOverlay.active) curveOverlay.draw();
-    keyEditor.tick(ui.loopT);
+    keyEditor.tick(ui.loopT, audio.active ? audio.levels : null);
     // Animated settings: keep the panels showing the values of this moment.
     if (s.tracks.length && prevT !== ui.loopT && (!playing || now - lastPanelSync > 120)) {
       lastPanelSync = now;
@@ -545,7 +597,7 @@ async function main() {
   else if (from === 'autosave') toast('Restored your last session');
 
   // Expose for debugging and automated checks.
-  window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, keys, keyEditor, seek: (t) => { time = t; requestRender(); } };
+  window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, keys, keyEditor, audio, seek: (t) => { time = t; requestRender(); } };
 }
 
 main();
