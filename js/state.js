@@ -1,0 +1,569 @@
+// Document state: defaults, merging, a small store with undo/redo, and share-link encoding.
+
+import { normalizeTracks } from './keyframes.js';
+
+export const STATE_VERSION = 3;
+export const MAX_PATTERN_LAYERS = 4;
+export const MAX_ELEMENTS = 6;
+export const MAX_LINES = 2;
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo'];
+
+export function defaultPatternLayer(type = 'grid') {
+  return {
+    type,
+    on: true,
+    color: '#ffffff',
+    blend: 'overlay',
+    opacity: 0.3,
+    scale: 32,
+    aspect: 1,
+    weight: 0.15,
+    rotation: 0,
+    offsetX: 0,
+    offsetY: 0,
+    subdiv: 0,
+    minor: 0.35,
+    dash: 0,
+    glow: 0,
+    fade: 0,
+    horizon: 0.55,
+    scrollX: 0,
+    scrollY: 0,
+    spin: 0,
+    pulse: 0,
+    pulseSpeed: 1,
+  };
+}
+
+/** Scene objects: each has its own position, size and motion, independent of the background. */
+export function defaultElement(type = 'orb') {
+  const common = {
+    type,
+    on: true,
+    x: 0.5,
+    y: 0.5,
+    size: 0.2,
+    opacity: 1,
+    floatX: 0,
+    floatY: 0,
+    floatSpeed: 1,
+    pulse: 0,
+    pulseSpeed: 1,
+    spin: 0,
+  };
+  switch (type) {
+    case 'sun':
+      return {
+        ...common, style: 'sun', size: 0.16, glowSize: 0.35, glow: 0.8, softness: 0.01,
+        rim: 0.6, rimWidth: 0.01, arc: 1, rimAngle: -90, flare: 0, rays: 0, raysAmount: 0, focus: 0,
+        color: '#fff3d6', glowColor: '#ff7a2e', rimColor: '#ffd9a8',
+      };
+    case 'blackhole':
+      return {
+        ...common, size: 0.12, lens: 0.25, tilt: 0.05, extent: 5, ring: 1.9, brightness: 1.2,
+        streaks: 9, doppler: 0.3, angle: 0, photon: 0.8, heat: 1,
+        color: '#ffe0a0', midColor: '#ff5a10', coolColor: '#5a0800',
+      };
+    case 'bubble':
+      return {
+        ...common, style: 'sphere', size: 0.2, squash: 1, lightAngle: -120, softness: 0.1,
+        ball: 0.74, ballY: 0.52, ballShadow: 0.8, highlight: 0.6, wing: 0.8, wingWidth: 0.4, rimLight: 0.7, shade: 0.7, surround: 0.5,
+        color: '#f3f5f7', shadowColor: '#4a5058', accent: '#9fd8ff',
+      };
+    case 'halo':
+      return {
+        ...common, size: 0.28, squash: 0.62, tilt: -18, head: 10, direction: 1, trail: 0.72, lead: 0.06,
+        width: 0.004, spread: 0.35, glow: 1, brightness: 1.6, tailLevel: 0.5, drift: 0.06, outward: 0.6,
+        color: '#ffffff', glowColor: '#dfe3ea', tailColor: '#9aa1ad',
+      };
+    case 'line':
+      return {
+        ...common, x: 0, y: 0, size: 0.004, core: 1,
+        points: [[-0.05, 0.14], [0.3, 0.42], [0.16, 0.57], [0.6, 0.67], [1.05, 0.82]],
+        glow: 0.02, rimWidth: 0.012, haze: 0.22, hazeSide: 1, hazeFalloff: 1, reach: 0.5,
+        peak: 0.45, fadeIn: 0.35, fadeOut: 1, intensity: 1.2, rimAmount: 0.8, hazeAmount: 0.5,
+        sway: 0, swaySpeed: 1, peakSwing: 0,
+        color: '#fff8f0', rimColor: '#ff7a3a', hazeColor: '#6aa8e8',
+      };
+    default:
+      return {
+        ...common, type: 'orb', size: 0.16, strength: 1.2, curve: 0.8, squash: 1, dispersion: 0,
+        light: 0.35, shadow: 0.4, rim: 0.2, tint: 0, color: '#ffffff', rimColor: '#ffffff',
+      };
+  }
+}
+
+export function defaultState() {
+  return {
+    version: STATE_VERSION,
+    name: 'Untitled',
+    preset: '',
+    palette: '',
+    output: 'motion',
+    canvas: { preset: 'fhd', width: 1920, height: 1080 },
+    gradient: {
+      space: 'oklab',
+      easing: 'linear',
+      stops: [
+        { pos: 0, color: '#0b0620', x: 0.12, y: 0.18 },
+        { pos: 0.34, color: '#3a1c8c', x: 0.82, y: 0.2 },
+        { pos: 0.66, color: '#ff5e8a', x: 0.28, y: 0.82 },
+        { pos: 1, color: '#ffd7a8', x: 0.86, y: 0.84 },
+      ],
+    },
+    shape: {
+      mode: 'curves',
+      angle: 0,
+      cx: 0.5,
+      cy: 0.5,
+      zoom: 1,
+      twist: 1.5,
+      combine: 'average',
+      balance: 0.5,
+      curveX: [[0, 0], [0.55, 0.75], [1, 1]],
+      curveY: [[0, 0.1], [0.45, 0.9], [1, 0.35]],
+      tone: [[0, 0], [1, 1]],
+      curveSmooth: true,
+      bendX: 0,
+      bendY: 0,
+      xAmount: 1,
+      xRepeat: 1,
+      xShift: 0,
+      yAmount: 1,
+      yRepeat: 1,
+      yShift: 0,
+      wrap: 'mirror',
+      repeat: 1,
+      offset: 0,
+      bands: 0,
+      feather: 0.35,
+      meshSoftness: 1.6,
+      noiseScale: 1.6,
+      noiseDetail: 4,
+    },
+    distort: {
+      warp: 0.32,
+      warpScale: 1.2,
+      warpDetail: 3,
+      liquid: 0.12,
+      flow: 0.35,
+      swirl: 0,
+      swirlRadius: 0.45,
+      waves: 0,
+      wavesFreq: 3,
+      wavesAngle: 0,
+      ripple: 0,
+      rippleFreq: 6,
+      kaleido: 0,
+      kaleidoAngle: 0,
+      pixelate: 0,
+      mirror: 'off',
+      mirrorPos: 0.5,
+      mirrorStretch: 1,
+      mirrorAngle: 0,
+      blur: 0,
+      blurFocus: 0,
+      seed: 7,
+    },
+    glass: {
+      style: 'none',
+      strength: 0.6,
+      count: 24,
+      angle: 0,
+      curve: 0.5,
+      light: 0.3,
+      shadow: 0.15,
+      frost: 0,
+      dispersion: 0,
+      irregular: 0,
+      wave: 0.4,
+      drift: 0,
+      size: 0.25,
+      maskShape: 'none',
+      maskX: 0.5,
+      maskY: 0.5,
+      maskW: 1,
+      maskH: 0.62,
+      maskRadius: 0.06,
+      maskAngle: 0,
+      maskFeather: 0,
+      maskInvert: false,
+      maskBlur: 0,
+      maskTint: 0,
+      maskTintColor: '#ffffff',
+      maskRim: 0,
+      maskRimColor: '#ffffff',
+      maskShadow: 0,
+      maskBevel: 0.04,
+      maskRefract: 0,
+    },
+    effects: {
+      grain: 0.14,
+      grainSize: 1,
+      grainMono: true,
+      grainBlend: 'overlay',
+      grainAnimated: true,
+      soft: 0,
+      glow: 0.15,
+      glowThreshold: 0.55,
+      glowRadius: 0.5,
+      chroma: 0,
+      vignette: 0.2,
+      vignetteSoft: 0.6,
+      dither: 0,
+      ditherScale: 2,
+    },
+    glitter: {
+      amount: 0,
+      shape: 'star',
+      color: '#ffffff',
+      tint: 0.35,
+      spacing: 36,
+      size: 1.4,
+      variation: 0.6,
+      rays: 0.6,
+      angle: 0,
+      brightness: 1,
+      twinkle: 2,
+      flicker: 1,
+    },
+    patterns: [],
+    elements: [],
+    tracks: [],
+    dots: {
+      on: false,
+      layout: 'grid',
+      shape: 'circle',
+      colorMode: 'solid',
+      color: '#ffffff',
+      blend: 'screen',
+      opacity: 0.8,
+      spacing: 26,
+      aspect: 1,
+      size: 0.32,
+      sizeVar: 0,
+      jitter: 0,
+      density: 1,
+      rotation: 0,
+      offsetX: 0,
+      offsetY: 0,
+      softness: 0.1,
+      halftone: 0,
+      invert: false,
+      matte: 0,
+      fade: 0,
+      flicker: 0,
+      flickerSpeed: 2,
+      wave: 0,
+      waveFreq: 3,
+      waveSpeed: 1,
+      scrollX: 0,
+      scrollY: 0,
+    },
+    adjust: {
+      exposure: 0,
+      contrast: 1,
+      brightness: 0,
+      saturation: 1,
+      hue: 0,
+      temperature: 0,
+      split: 0,
+      splitBalance: 0,
+      shadowTint: '#1d6b8a',
+      highlightTint: '#ffb070',
+    },
+    anim: {
+      duration: 12,
+      cycle: 0,
+      rotate: 0,
+      evolve: 1,
+      drift: 0.25,
+      meshMotion: 0.2,
+      wavesSpeed: 1,
+      rippleSpeed: 1,
+      hueCycle: 0,
+      sway: 0,
+      swaySpeed: 1,
+      curveScrollX: 0,
+      curveScrollY: 0,
+      curveWave: 0,
+      curveWaveFreq: 2,
+      curveWaveSpeed: 1,
+      pace: 0,
+      paceCycles: 1,
+    },
+  };
+}
+
+export const clone = (v) => (typeof structuredClone === 'function' ? structuredClone(v) : JSON.parse(JSON.stringify(v)));
+
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+
+/** Deep-merge `patch` onto `base` (arrays replace). Unknown keys are dropped. */
+export function mergeInto(base, patch) {
+  if (!isObj(patch)) return base;
+  for (const key of Object.keys(base)) {
+    if (!(key in patch)) continue;
+    const pv = patch[key];
+    if (isObj(base[key]) && isObj(pv)) mergeInto(base[key], pv);
+    else if (Array.isArray(base[key]) && Array.isArray(pv)) base[key] = clone(pv);
+    else if (typeof pv === typeof base[key]) base[key] = pv;
+  }
+  return base;
+}
+
+/** Move version-1 fields (single pattern, glass/glitter inside distort/effects) to their v2 homes. */
+function migrate(partial) {
+  const p = clone(partial || {});
+  if (isObj(p.pattern) && !Array.isArray(p.patterns)) {
+    const old = p.pattern;
+    p.patterns = old.type && old.type !== 'none'
+      ? [{ type: old.type, color: old.color, blend: old.blend, opacity: old.opacity, scale: old.scale, weight: old.width, rotation: old.rotation }]
+      : [];
+  }
+  const d = p.distort || {};
+  if ('glass' in d && typeof d.glass === 'number') {
+    p.glass = {
+      style: d.glass > 0 ? 'ribs' : 'none',
+      strength: d.glass > 0 ? d.glass : 0.6,
+      count: d.glassCount,
+      angle: d.glassAngle,
+      light: d.glassLight,
+      ...(isObj(p.glass) ? p.glass : {}),
+    };
+  }
+  const e = p.effects || {};
+  if ('glitter' in e && typeof e.glitter === 'number') {
+    p.glitter = {
+      amount: e.glitter,
+      spacing: e.glitterScale,
+      size: e.glitterSize,
+      rays: e.glitterRays,
+      tint: e.glitterTint,
+      brightness: e.glitterBrightness,
+      twinkle: p.anim?.twinkle,
+      ...(isObj(p.glitter) ? p.glitter : {}),
+    };
+  }
+  // v3: the orb glass style became a free-standing lens object with its own position.
+  if (isObj(p.glass) && p.glass.style === 'orb') {
+    const g = p.glass;
+    const sh = p.shape || {};
+    p.elements = [
+      {
+        type: 'orb',
+        x: sh.cx ?? 0.5,
+        y: sh.cy ?? 0.5,
+        size: g.size ?? 0.25,
+        strength: g.strength ?? 0.6,
+        curve: g.curve ?? 0.5,
+        light: g.light ?? 0.3,
+        shadow: g.shadow ?? 0.15,
+        dispersion: g.dispersion ?? 0,
+      },
+      ...(Array.isArray(p.elements) ? p.elements : []),
+    ];
+    p.glass = { ...g, style: 'none' };
+  }
+  for (const obj of [p.glass, p.glitter]) {
+    if (!isObj(obj)) continue;
+    for (const k of Object.keys(obj)) if (obj[k] === undefined) delete obj[k];
+  }
+  return p;
+}
+
+/** Build a complete, valid state from any partial object (presets, imports, share links). */
+export function hydrate(partial) {
+  const src = migrate(partial);
+  const s = mergeInto(defaultState(), src);
+  const stops = (s.gradient.stops || []).filter((st) => st && typeof st.color === 'string').slice(0, 16);
+  s.gradient.stops = stops.length >= 2 ? stops : defaultState().gradient.stops;
+  s.gradient.stops.forEach((st, i, arr) => {
+    st.pos = Number.isFinite(st.pos) ? Math.min(1, Math.max(0, st.pos)) : i / (arr.length - 1);
+    st.x = Number.isFinite(st.x) ? st.x : 0.2 + 0.6 * ((i * 0.618) % 1);
+    st.y = Number.isFinite(st.y) ? st.y : 0.2 + 0.6 * ((i * 0.382 + 0.3) % 1);
+  });
+  s.patterns = (Array.isArray(s.patterns) ? s.patterns : [])
+    .filter(isObj)
+    .slice(0, MAX_PATTERN_LAYERS)
+    .map((l) => mergeInto(defaultPatternLayer(l.type || 'grid'), l));
+  let lines = 0;
+  s.elements = (Array.isArray(s.elements) ? s.elements : [])
+    .filter((el) => isObj(el) && ELEMENT_TYPES.includes(el.type))
+    .filter((el) => el.type !== 'line' || ++lines <= MAX_LINES)
+    .slice(0, MAX_ELEMENTS)
+    .map((el) => {
+      const e = mergeInto(defaultElement(el.type), el);
+      if (e.type === 'line') {
+        const pts = (Array.isArray(e.points) ? e.points : []).filter((pt) => Array.isArray(pt) && pt.length >= 2 && pt.every(Number.isFinite)).slice(0, 8);
+        e.points = pts.length >= 2 ? pts.map(([x, y]) => [x, y]) : defaultElement('line').points;
+      }
+      return e;
+    });
+  s.tracks = normalizeTracks(s.tracks);
+  if (s.output !== 'still') s.output = 'motion';
+  s.canvas.width = Math.max(16, Math.min(8192, Math.round(s.canvas.width)));
+  s.canvas.height = Math.max(16, Math.min(8192, Math.round(s.canvas.height)));
+  s.version = STATE_VERSION;
+  return s;
+}
+
+export function getPath(obj, path) {
+  return path.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
+}
+
+export function setPath(obj, path, value) {
+  const keys = path.split('.');
+  const last = keys.pop();
+  const target = keys.reduce((o, k) => o[k], obj);
+  target[last] = value;
+}
+
+/**
+ * Store: holds the current state, notifies listeners and keeps an undo history.
+ * `set` mutates live (for smooth dragging); `commit` snapshots into history.
+ */
+export class Store {
+  constructor(initial) {
+    this.state = hydrate(initial);
+    this.listeners = new Set();
+    this.past = [];
+    this.future = [];
+    this.lastSnapshot = JSON.stringify(this.state);
+    this.commitTimer = null;
+  }
+
+  /** The document as it looks at the current time (keyframes applied). */
+  view() {
+    return this.keys ? this.keys.display() : this.state;
+  }
+
+  subscribe(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  emit(info) {
+    this.rev = (this.rev || 0) + 1;
+    for (const fn of this.listeners) fn(this.state, info);
+  }
+
+  /**
+   * Update one path. `commit` = true stores an undo step (debounced). When the path is animated,
+   * `keyHook` (set by the keyframe controller) writes a key at the current time instead.
+   */
+  set(path, value, { commit = true } = {}) {
+    if (this.keyHook?.(path, value)) {
+      this.emit({ path: 'tracks' });
+    } else {
+      setPath(this.state, path, value);
+      this.emit({ path });
+    }
+    if (commit) this.scheduleCommit();
+  }
+
+  /** Update several paths at once (e.g. x and y of a dragged object) with one notification. */
+  setMany(entries, { commit = true, path = '*' } = {}) {
+    for (const [p, v] of Object.entries(entries)) if (!this.keyHook?.(p, v)) setPath(this.state, p, v);
+    this.emit({ path });
+    if (commit) this.scheduleCommit();
+  }
+
+  /** Apply a mutation function to the state. */
+  update(fn, { commit = true, path = '*' } = {}) {
+    fn(this.state);
+    this.emit({ path });
+    if (commit) this.scheduleCommit();
+  }
+
+  /** Replace the whole document (preset, import, undo). */
+  replace(next, { commit = true } = {}) {
+    this.state = hydrate(next);
+    this.emit({ path: '*' });
+    if (commit) this.commit();
+  }
+
+  scheduleCommit() {
+    clearTimeout(this.commitTimer);
+    this.commitTimer = setTimeout(() => this.commit(), 350);
+  }
+
+  commit() {
+    clearTimeout(this.commitTimer);
+    const snap = JSON.stringify(this.state);
+    if (snap === this.lastSnapshot) return;
+    this.past.push(this.lastSnapshot);
+    if (this.past.length > 120) this.past.shift();
+    this.future = [];
+    this.lastSnapshot = snap;
+    this.emit({ path: '#history' });
+  }
+
+  undo() {
+    this.commit();
+    if (!this.past.length) return;
+    this.future.push(this.lastSnapshot);
+    this.lastSnapshot = this.past.pop();
+    this.state = hydrate(JSON.parse(this.lastSnapshot));
+    this.emit({ path: '*' });
+  }
+
+  redo() {
+    if (!this.future.length) return;
+    this.past.push(this.lastSnapshot);
+    this.lastSnapshot = this.future.pop();
+    this.state = hydrate(JSON.parse(this.lastSnapshot));
+    this.emit({ path: '*' });
+  }
+
+  get canUndo() {
+    return this.past.length > 0 || JSON.stringify(this.state) !== this.lastSnapshot;
+  }
+
+  get canRedo() {
+    return this.future.length > 0;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Share links: #s=<base64url(deflate(json))>, with an uncompressed fallback (#j=).
+
+const b64url = (bytes) => {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+const fromB64url = (str) => {
+  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+};
+
+async function pipe(bytes, stream) {
+  const res = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+export async function encodeShare(state) {
+  const json = new TextEncoder().encode(JSON.stringify(state));
+  if (typeof CompressionStream === 'function') {
+    try {
+      return 's=' + b64url(await pipe(json, new CompressionStream('deflate-raw')));
+    } catch {
+      /* fall through */
+    }
+  }
+  return 'j=' + b64url(json);
+}
+
+export async function decodeShare(hash) {
+  const h = hash.replace(/^#/, '');
+  if (h.startsWith('s=') && typeof DecompressionStream === 'function') {
+    const bytes = await pipe(fromB64url(h.slice(2)), new DecompressionStream('deflate-raw'));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  if (h.startsWith('j=')) return JSON.parse(new TextDecoder().decode(fromB64url(h.slice(2))));
+  return null;
+}

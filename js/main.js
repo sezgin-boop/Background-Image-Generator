@@ -1,0 +1,551 @@
+// App bootstrap: store, preview renderer, panels, stage, timeline, shortcuts and autosave.
+
+import { Store, hydrate, clone, decodeShare, defaultState } from './state.js';
+import { Renderer } from './renderer.js';
+import { bakeLuts } from './luts.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES } from './presets.js';
+import { randomScene } from './random.js';
+import { CYCLE, PALETTES, applyPalette } from './palettes.js';
+import { renderThumbnail } from './export.js';
+import { h, icon, toast } from './ui/dom.js';
+import { buildPanels } from './ui/panels.js';
+import { createStage } from './ui/stage.js';
+import { createExportDialog } from './ui/export-dialog.js';
+import { createCurveOverlay } from './ui/curve-overlay.js';
+import { createKeys } from './ui/keys.js';
+import { createKeyEditor } from './ui/keyframe-editor.js';
+import { prepareFrame } from './frame.js';
+import { keyTimes } from './keyframes.js';
+
+const AUTOSAVE_KEY = 'backdrop:autosave:v1';
+const $ = (id) => document.getElementById(id);
+
+function presetState(p, keepCanvas) {
+  const s = hydrate(clone(p.state));
+  s.name = p.name;
+  s.preset = p.id;
+  if (keepCanvas) s.canvas = clone(keepCanvas);
+  return s;
+}
+
+async function initialState() {
+  if (location.hash.length > 3) {
+    try {
+      const shared = await decodeShare(location.hash);
+      if (shared) {
+        history.replaceState(null, '', location.pathname + location.search);
+        return { state: hydrate(shared), from: 'link' };
+      }
+    } catch (e) {
+      console.warn('Could not read share link', e);
+    }
+  }
+  try {
+    const saved = localStorage.getItem(AUTOSAVE_KEY);
+    if (saved) return { state: hydrate(JSON.parse(saved)), from: 'autosave' };
+  } catch {
+    /* storage unavailable */
+  }
+  return { state: presetState(SCENE_PRESETS[0]), from: 'default' };
+}
+
+function showFatal(message) {
+  const stage = $('stage');
+  stage.innerHTML = '';
+  stage.append(h('div', { class: 'fatal' },
+    h('h2', null, 'Your browser can’t run the renderer'),
+    h('p', null, message),
+    h('p', null, 'Backdrop needs WebGL 2 — any recent Chrome, Edge, Firefox or Safari (15+) works. Check that hardware acceleration is turned on.')));
+}
+
+async function main() {
+  const { state, from } = await initialState();
+  const store = new Store(state);
+  let dirty = true;
+  const requestRender = () => {
+    dirty = true;
+  };
+
+  // ---- UI state shared between components
+  const listeners = new Map();
+  const ui = {
+    selectedStop: 0,
+    patternLayer: 0,
+    element: 0,
+    loopT: 0,
+    motionT: 0,
+    fullscreen: false,
+    on(evt, fn) {
+      if (!listeners.has(evt)) listeners.set(evt, new Set());
+      listeners.get(evt).add(fn);
+    },
+    emit(evt, data) {
+      listeners.get(evt)?.forEach((fn) => fn(data));
+    },
+    select(i) {
+      ui.selectedStop = i;
+      panels?.sync(store.state);
+      requestRender();
+    },
+  };
+
+  // ---- Renderer
+  const view = $('view');
+  let renderer;
+  try {
+    renderer = new Renderer(view);
+  } catch (e) {
+    console.error(e);
+    showFatal(e.message);
+    return;
+  }
+  // Lookup tables for the UI (gradient bar, curve editor); the renderer bakes its own per frame.
+  let luts = bakeLuts(store.state);
+  const getLut = () => luts.grad;
+
+  view.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    toast('Graphics context lost — reload the page if the preview stays blank.', { error: true, ms: 6000 });
+  });
+
+  // ---- Presets grid (thumbnails rendered lazily)
+  const presetsGrid = h('div', { class: 'preset-grid' });
+  const cards = SCENE_PRESETS.map((p) => {
+    const img = h('img', { alt: '', width: 96, height: 60, decoding: 'async' });
+    const card = h('button', { type: 'button', class: 'preset-card', title: p.name, onclick: () => applyPreset(p) },
+      h('span', { class: 'preset-thumb' }, img), h('span', { class: 'preset-name' }, p.name));
+    card.dataset.id = p.id;
+    return { p, img, card };
+  });
+  presetsGrid.append(...cards.map((c) => c.card));
+  const surpriseCard = h('button', { type: 'button', class: 'preset-card surprise', title: 'Random scene (Shift+R)', onclick: surprise },
+    h('span', { class: 'preset-thumb' }, icon('dice', 22)), h('span', { class: 'preset-name' }, 'Surprise me'));
+  presetsGrid.append(surpriseCard);
+
+  // Category filter chips above the preset grid.
+  let presetFilter = 'all';
+  try {
+    presetFilter = localStorage.getItem('backdrop:presetFilter') || 'all';
+  } catch {
+    /* storage unavailable */
+  }
+  const filterBtns = PRESET_CATEGORIES.map((cat) =>
+    h('button', { type: 'button', class: 'filter-chip', 'data-cat': cat.id, onclick: () => setPresetFilter(cat.id) }, cat.label));
+  function setPresetFilter(id) {
+    presetFilter = PRESET_CATEGORIES.some((c) => c.id === id) ? id : 'all';
+    filterBtns.forEach((b) => b.classList.toggle('active', b.dataset.cat === presetFilter));
+    cards.forEach((c) => (c.card.hidden = presetFilter !== 'all' && !(c.p.tags || []).includes(presetFilter)));
+    try {
+      localStorage.setItem('backdrop:presetFilter', presetFilter);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  const presetsEl = h('div', { class: 'presets' }, h('div', { class: 'preset-filters' }, filterBtns), presetsGrid);
+  setPresetFilter(presetFilter);
+
+  function applyPreset(p) {
+    const output = store.state.output;
+    const next = presetState(p, store.state.canvas);
+    next.output = output;
+    store.replace(next);
+    ui.selectedStop = 0;
+    ui.patternLayer = 0;
+    ui.element = 0;
+    time = output === 'still' ? time : 0;
+    toast(`Preset · ${p.name}`);
+  }
+
+  function surprise() {
+    store.update((s) => randomScene(s), { path: '*' });
+    store.commit();
+  }
+
+  const thumbQueue = [...cards];
+  const renderNextThumb = () => {
+    const c = thumbQueue.shift();
+    if (!c) return;
+    try {
+      c.img.src = renderThumbnail(presetState(c.p), 192, 120);
+    } catch (e) {
+      console.warn('Thumbnail failed', e);
+    }
+    (window.requestIdleCallback || ((fn) => setTimeout(fn, 16)))(renderNextThumb);
+  };
+  setTimeout(renderNextThumb, 250);
+
+  // ---- Keyframes (before the panels, so every control can register itself)
+  const keys = createKeys({ store, ui });
+
+  // ---- Panels
+  let panels = null;
+  panels = buildPanels({ store, ui, getLut, presetsEl, left: $('panel-left'), right: $('panel-right') });
+
+  // ---- Stage
+  const stage = createStage({ store, ui, frame: $('frame'), overlay: $('overlay'), host: $('stage-inner') });
+  const curveOverlay = createCurveOverlay({ store, ui, frame: $('frame'), beforeEl: $('overlay') });
+  ui.on('layout', () => {
+    curveOverlay.draw();
+    requestRender();
+  });
+
+  // ---- Keyframe editor (opens under the timeline)
+  const keysBtn = $('keys-toggle');
+  keysBtn.prepend(icon('keys', 14));
+  const keyEditor = createKeyEditor({ store, ui, keys, host: $('stage'), before: $('stage-inner'), toggleBtn: keysBtn });
+  keysBtn.addEventListener('click', () => keyEditor.toggle());
+  const scrubKeys = $('scrub-keys');
+  const renderScrubKeys = (s) => {
+    scrubKeys.replaceChildren(...keyTimes(s).map((t) => h('span', { style: { left: `${t * 100}%` } })));
+  };
+
+  // ---- Export dialog
+  let exporting = false;
+  const exportDialog = createExportDialog({
+    store,
+    getLoopT: () => ui.loopT,
+    onSwitchToMotion: () => setOutput('motion'),
+    setBusy: (on) => {
+      exporting = on;
+    },
+  });
+
+  // ---- Timeline
+  let playing = true;
+  let time = 0;
+  const playBtn = $('play');
+  const scrub = $('scrub');
+  const timeLabel = $('time');
+  const setPlaying = (v) => {
+    playing = v;
+    playBtn.innerHTML = '';
+    playBtn.append(icon(playing ? 'pause' : 'play', 16));
+    playBtn.title = playing ? 'Pause (Space)' : 'Play (Space)';
+    playBtn.setAttribute('aria-label', playBtn.title);
+    requestRender();
+  };
+  setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  playBtn.addEventListener('click', () => setPlaying(!playing));
+
+  // Still / Motion output switch.
+  const outputBtns = [
+    { value: 'still', label: 'Still', icon: 'still', title: 'Still image: animation off, export pictures' },
+    { value: 'motion', label: 'Motion', icon: 'motion', title: 'Motion: animated, export video, GIF or live wallpaper' },
+  ].map((o) => {
+    const b = h('button', { type: 'button', class: 'seg-btn', title: o.title, 'data-v': o.value, onclick: () => setOutput(o.value) }, icon(o.icon, 14), h('span', { class: 'label' }, o.label));
+    return b;
+  });
+  $('output').append(...outputBtns);
+  function setOutput(v) {
+    if (store.state.output === v) return;
+    store.set('output', v);
+    setPlaying(v === 'motion');
+  }
+  function syncOutput(s) {
+    keysBtn.hidden = s.output === 'still' && !s.tracks.length;
+    outputBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === s.output));
+    document.body.dataset.output = s.output;
+    scrub.title = s.output === 'still' ? 'Choose the moment of the still image' : 'Timeline';
+    if (s.output === 'still' && playing) setPlaying(false);
+  }
+  scrub.addEventListener('input', () => {
+    time = parseFloat(scrub.value) * store.state.anim.duration;
+    requestRender();
+  });
+  scrub.addEventListener('pointerdown', () => setPlaying(false));
+  ui.seek = (loopT) => {
+    setPlaying(false);
+    time = Math.min(0.99999, Math.max(0, loopT)) * store.state.anim.duration;
+    // Update right away so an edit straight after seeking keys the new time.
+    ui.loopT = time / store.state.anim.duration;
+    panels.sync(store.view());
+    keyEditor.sync();
+    requestRender();
+  };
+
+  const handlesBtn = $('handles');
+  handlesBtn.append(icon('target', 16));
+  const syncHandlesBtn = () => handlesBtn.classList.toggle('active', stage.handlesVisible);
+  handlesBtn.addEventListener('click', () => {
+    stage.handlesVisible = !stage.handlesVisible;
+    syncHandlesBtn();
+    requestRender();
+  });
+  syncHandlesBtn();
+
+  const fsBtn = $('fullscreen');
+  fsBtn.append(icon('expand', 16));
+  const toggleFullscreen = () => {
+    const el = $('frame');
+    if (document.fullscreenElement) document.exitFullscreen();
+    else el.requestFullscreen?.().catch(() => toast('Fullscreen is not available here'));
+  };
+  fsBtn.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    ui.fullscreen = !!document.fullscreenElement;
+    requestRender();
+  });
+
+  // ---- Top bar
+  const undoBtn = $('undo');
+  const redoBtn = $('redo');
+  undoBtn.append(icon('undo', 16));
+  redoBtn.append(icon('redo', 16));
+  undoBtn.addEventListener('click', () => store.undo());
+  redoBtn.addEventListener('click', () => store.redo());
+  $('shuffle').prepend(icon('film', 16));
+  let cycleAt = -1;
+  const nextPalette = () => {
+    const cur = CYCLE.findIndex((p) => p.id === store.state.palette);
+    if (cur >= 0) cycleAt = cur;
+    let i;
+    do {
+      i = Math.floor(Math.random() * CYCLE.length);
+    } while (CYCLE.length > 1 && i === cycleAt);
+    cycleAt = i;
+    const p = CYCLE[i];
+    store.update((s) => applyPalette(s, p), { path: 'gradient.stops' });
+    toast(`Palette · ${p.name}`);
+  };
+  $('shuffle').addEventListener('click', nextPalette);
+
+  const curvesBtn = $('curves-toggle');
+  curvesBtn.prepend(icon('curve', 14));
+  const setCurvesOnCanvas = (v) => {
+    curveOverlay.active = v;
+    curvesBtn.classList.toggle('active', curveOverlay.active);
+    curvesBtn.setAttribute('aria-pressed', String(curveOverlay.active));
+  };
+  curvesBtn.addEventListener('click', () => setCurvesOnCanvas(!curveOverlay.active));
+  $('surprise').prepend(icon('sparkles', 16));
+  $('surprise').addEventListener('click', surprise);
+  $('share').prepend(icon('share', 16));
+  $('share').addEventListener('click', () => exportDialog.copyLink());
+  $('export').prepend(icon('download', 16));
+  $('export').addEventListener('click', () => exportDialog.open(store.state.output === 'still' ? 'image' : null));
+  $('help').append(icon('keyboard', 16));
+  $('help').addEventListener('click', () => toggleHelp());
+
+  const nameEl = $('doc-name');
+  nameEl.addEventListener('change', () => store.set('name', nameEl.value.trim() || 'Untitled'));
+  nameEl.addEventListener('keydown', (e) => e.key === 'Enter' && nameEl.blur());
+
+  // ---- Help / shortcuts
+  const helpEl = $('help-modal');
+  const toggleHelp = (force) => {
+    const show = force ?? helpEl.hidden;
+    helpEl.hidden = !show;
+  };
+  helpEl.addEventListener('pointerdown', (e) => e.target === helpEl && toggleHelp(false));
+  helpEl.querySelector('.icon-btn')?.addEventListener('click', () => toggleHelp(false));
+
+  // ---- State changes
+  let lastBakeKey = '';
+  let saveTimer = null;
+  store.subscribe((s, info) => {
+    const p = info.path;
+    // Outside Curves mode a curve only acts through its Bend: switch it on at the first edit.
+    if ((p === 'shape.curveX' || p === 'shape.curveY') && s.shape.mode !== 'curves') {
+      const k = p === 'shape.curveX' ? 'bendX' : 'bendY';
+      if (!(s.shape[k] > 0)) {
+        s.shape[k] = 0.5;
+        toast(`The ${k === 'bendX' ? 'X' : 'Y'} curve now bends this design. Adjust its “Bend” in Curves.`, { ms: 3800 });
+      }
+    }
+    if (p === '*' || p === 'tracks' || p.startsWith('gradient') || p.startsWith('shape.curve') || p.startsWith('shape.tone')) {
+      const v = store.view();
+      const key = JSON.stringify([v.gradient, v.shape.curveX, v.shape.curveY, v.shape.tone, v.shape.curveSmooth]);
+      if (key !== lastBakeKey) {
+        lastBakeKey = key;
+        luts = bakeLuts(v);
+      }
+    }
+    if (p === '*' || p.startsWith('canvas')) stage.layout();
+    if (time > s.anim.duration) time %= s.anim.duration;
+    panels.sync(store.view());
+    keyEditor.sync();
+    renderScrubKeys(s);
+    syncOutput(s);
+    curveOverlay.draw();
+    undoBtn.disabled = !store.canUndo;
+    redoBtn.disabled = !store.canRedo;
+    if (document.activeElement !== nameEl) nameEl.value = s.name;
+    requestRender();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(store.state));
+      } catch {
+        /* storage full or unavailable */
+      }
+    }, 600);
+  });
+  lastBakeKey = JSON.stringify([store.view().gradient, store.view().shape.curveX, store.view().shape.curveY, store.view().shape.tone, store.view().shape.curveSmooth]);
+
+  // ---- Keyboard
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    const typing = t instanceof HTMLInputElement && !['range', 'checkbox', 'button', 'color'].includes(t.type) || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === 'z') {
+      if (typing) return;
+      e.preventDefault();
+      if (e.shiftKey) store.redo();
+      else store.undo();
+      return;
+    }
+    if (mod && e.key.toLowerCase() === 'y') {
+      if (typing) return;
+      e.preventDefault();
+      store.redo();
+      return;
+    }
+    if (typing || mod || e.altKey || exportDialog.isOpen) return;
+    switch (e.key) {
+      case ' ':
+        if (t instanceof HTMLButtonElement) return;
+        e.preventDefault();
+        if (store.state.output === 'still') setOutput('motion');
+        else setPlaying(!playing);
+        break;
+      case 'r':
+        nextPalette();
+        break;
+      case 'c':
+      case 'C':
+        setCurvesOnCanvas(!curveOverlay.active);
+        break;
+      case 'R':
+        surprise();
+        break;
+      case 'e':
+      case 'E':
+        exportDialog.open(store.state.output === 'still' ? 'image' : null);
+        break;
+      case 'f':
+      case 'F':
+        toggleFullscreen();
+        break;
+      case 'h':
+      case 'H':
+        handlesBtn.click();
+        break;
+      case 'k':
+      case 'K':
+        keyEditor.toggle();
+        break;
+      case '[':
+        keys.jump(-1);
+        break;
+      case ']':
+        keys.jump(1);
+        break;
+      case 'Delete':
+      case 'Backspace':
+        ui.removeSelectedStop?.();
+        break;
+      case '?':
+        toggleHelp();
+        break;
+      case 'Escape':
+        toggleHelp(false);
+        break;
+      case 'ArrowRight':
+      case 'ArrowLeft': {
+        if (t instanceof HTMLInputElement) return;
+        setPlaying(false);
+        const step = (e.shiftKey ? 1 : 1 / 30) * (e.key === 'ArrowRight' ? 1 : -1);
+        const d = store.state.anim.duration;
+        time = (((time + step) % d) + d) % d;
+        requestRender();
+        break;
+      }
+      default:
+    }
+  });
+
+  // ---- Render loop with adaptive preview resolution
+  let quality = 1;
+  let lastPanelSync = 0;
+  let last = performance.now();
+  let acc = 0;
+  let frames = 0;
+  const qualityEl = $('quality');
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    const s = store.state;
+    const duration = s.anim.duration;
+    if (playing && !exporting && s.output === 'motion') {
+      time = (time + dt) % duration;
+      dirty = true;
+      acc += dt;
+      frames++;
+      if (frames >= 30) {
+        const avg = acc / frames;
+        if (avg > 0.028 && quality > 0.4) quality = Math.max(0.4, quality * 0.85);
+        else if (avg < 0.019 && quality < 1) quality = Math.min(1, quality * 1.08);
+        acc = 0;
+        frames = 0;
+      }
+    }
+    if (!dirty || document.hidden) return;
+    dirty = false;
+    const prevT = ui.loopT;
+    ui.loopT = time / duration;
+
+    const fit = stage.fit;
+    const fsScale = ui.fullscreen ? Math.max(window.screen.width / fit.w, window.screen.height / fit.h) : 1;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let w = fit.w * fsScale * dpr * quality;
+    let hgt = fit.h * fsScale * dpr * quality;
+    const cap = Math.min(2560, renderer.maxSize) / Math.max(w, hgt);
+    if (cap < 1) {
+      w *= cap;
+      hgt *= cap;
+    }
+    // Never render the preview larger than the real canvas.
+    const over = Math.max(w / s.canvas.width, hgt / s.canvas.height);
+    if (over > 1) {
+      w /= over;
+      hgt /= over;
+    }
+    const f = prepareFrame(renderer, s, ui.loopT);
+    ui.motionT = f.t;
+    renderer.render(f.state, f.t, { width: Math.max(2, Math.round(w)), height: Math.max(2, Math.round(hgt)) });
+    stage.updateHandles(f.state, f.t);
+    if (curveOverlay.active) curveOverlay.draw();
+    keyEditor.tick(ui.loopT);
+    // Animated settings: keep the panels showing the values of this moment.
+    if (s.tracks.length && prevT !== ui.loopT && (!playing || now - lastPanelSync > 120)) {
+      lastPanelSync = now;
+      panels.sync(store.view());
+    }
+
+    if (document.activeElement !== scrub) scrub.value = ui.loopT.toFixed(4);
+    scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
+    timeLabel.textContent = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} / ${duration.toFixed(1)} s`;
+    qualityEl.textContent = `${s.canvas.width} × ${s.canvas.height}${quality < 0.99 ? ` · preview ${Math.round(quality * 100)}%` : ''}`;
+  }
+
+  // ---- Go
+  panels.sync(store.view());
+  keyEditor.sync();
+  renderScrubKeys(store.state);
+  syncOutput(store.state);
+  stage.layout();
+  nameEl.value = store.state.name;
+  undoBtn.disabled = true;
+  redoBtn.disabled = true;
+  requestAnimationFrame(frame);
+  document.body.classList.add('ready');
+  if (from === 'link') toast('Loaded shared design');
+  else if (from === 'autosave') toast('Restored your last session');
+
+  // Expose for debugging and automated checks.
+  window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, keys, keyEditor, seek: (t) => { time = t; requestRender(); } };
+}
+
+main();

@@ -1,0 +1,292 @@
+// Objects panel: free-standing scene objects (lens orbs, suns, black holes, bubbles, light lines),
+// each with its own position, size, look and motion.
+
+import { h, icon } from './dom.js';
+import { slider, segmented, toggle, color, subhead, note, custom, keyButton } from './controls.js';
+import { defaultElement, MAX_ELEMENTS, MAX_LINES } from '../state.js';
+import { remapTracks, copyTracks } from '../keyframes.js';
+
+export const OBJECT_TYPES = [
+  { value: 'orb', label: 'Lens orb', char: '◉', title: 'A glass sphere that refracts and magnifies what is behind it' },
+  { value: 'sun', label: 'Sun', char: '☀', title: 'Sun, eclipse or glowing ring' },
+  { value: 'blackhole', label: 'Black hole', char: '◐', title: 'Black hole with a glowing accretion disk' },
+  { value: 'bubble', label: 'Bubble', char: '◍', title: 'Apple-style bowl, glossy sphere or soap bubble' },
+  { value: 'line', label: 'Light line', char: '∿', title: 'A curve of light with a colored rim and haze. Drag its points on the canvas' },
+  { value: 'halo', label: 'Halo', char: '◯', title: 'A ring of light: sharp at its head, spreading into a soft trail' },
+];
+export const TYPE_LABEL = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.label]));
+export const TYPE_CHAR = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.char]));
+
+/** Build the Objects section items. ui.element is the selected object index. */
+export function objectControls(store, ui) {
+  const P = (k) => () => `elements.${ui.element}.${k}`;
+  const cur = (s) => s.elements[ui.element];
+  const has = (s) => !!cur(s);
+  const is = (...types) => (s) => has(s) && types.includes(cur(s).type);
+  const style = (type, ...styles) => (s) => is(type)(s) && styles.includes(cur(s).style);
+  const motion = (s) => s.output === 'motion';
+  const def = (k) => {
+    const e = cur(store.state);
+    return e ? defaultElement(e.type)[k] : undefined;
+  };
+  const R = (k, o) => slider(store, { path: P(k), def: () => def(k), ...o });
+  const C = (k, label, when) => color(store, { path: P(k), label, when });
+
+  const tabs = h('div', { class: 'layer-tabs', role: 'tablist' });
+  const addBtns = OBJECT_TYPES.map((t) =>
+    h('button', {
+      type: 'button', class: 'choice-btn', title: t.title,
+      onclick: () => addObject(t.value),
+    }, h('span', { class: 'choice-glyph' }, t.char), h('span', { class: 'choice-label' }, t.label)));
+  const addGrid = h('div', { class: 'add-grid' }, addBtns);
+
+  function addObject(type) {
+    const s = store.state;
+    if (s.elements.length >= MAX_ELEMENTS) return;
+    if (type === 'line' && s.elements.filter((e) => e.type === 'line').length >= MAX_LINES) return;
+    const el = defaultElement(type);
+    if (type !== 'line') {
+      // Stagger new objects so they don't stack exactly on top of each other.
+      const n = s.elements.length;
+      el.x = 0.5 + (n % 3 === 1 ? 0.18 : n % 3 === 2 ? -0.18 : 0);
+      el.y = 0.5;
+    }
+    store.update((st) => st.elements.push(el), { path: 'elements' });
+    ui.element = store.state.elements.length - 1;
+    store.emit({ path: 'elements' });
+  }
+
+  const act = (fn) => () => {
+    if (store.state.elements[ui.element]) fn(ui.element);
+  };
+  const dupBtn = h('button', {
+    type: 'button', class: 'icon-btn', title: 'Duplicate object',
+    onclick: act((i) => {
+      const s = store.state;
+      const src = s.elements[i];
+      if (s.elements.length >= MAX_ELEMENTS) return;
+      if (src.type === 'line' && s.elements.filter((e) => e.type === 'line').length >= MAX_LINES) return;
+      store.update((st) => {
+        const copy = JSON.parse(JSON.stringify(st.elements[i]));
+        if (copy.type === 'line') copy.y += 0.08;
+        else copy.x = Math.min(1, copy.x + 0.12);
+        st.elements.splice(i + 1, 0, copy);
+        remapTracks(st, 'elements', (j) => (j > i ? j + 1 : j));
+        copyTracks(st, 'elements', i, i + 1);
+      }, { path: 'elements' });
+      ui.element = i + 1;
+      store.emit({ path: 'elements' });
+    }),
+  }, icon('copy', 15));
+  const upBtn = h('button', {
+    type: 'button', class: 'icon-btn', title: 'Bring forward (drawn later)',
+    onclick: act((i) => {
+      if (i >= store.state.elements.length - 1) return;
+      store.update((st) => {
+        st.elements.splice(i, 2, st.elements[i + 1], st.elements[i]);
+        remapTracks(st, 'elements', (j) => (j === i ? i + 1 : j === i + 1 ? i : j));
+      }, { path: 'elements' });
+      ui.element = i + 1;
+      store.emit({ path: 'elements' });
+    }),
+  }, icon('arrowUp', 15));
+  const delBtn = h('button', {
+    type: 'button', class: 'icon-btn', title: 'Delete object',
+    onclick: act((i) => {
+      store.update((st) => {
+        st.elements.splice(i, 1);
+        remapTracks(st, 'elements', (j) => (j === i ? -1 : j > i ? j - 1 : j));
+      }, { path: 'elements' });
+      ui.element = Math.max(0, Math.min(i, store.state.elements.length - 1));
+      store.emit({ path: 'elements' });
+    }),
+  }, icon('trash', 15));
+  const tools = h('div', { class: 'layer-tools' }, dupBtn, upBtn, delBtn);
+  const header = custom(h('div', { class: 'ctl ctl-layers' }, h('div', { class: 'layer-row' }, tabs), tools), {
+    sync(state) {
+      const n = state.elements.length;
+      if (ui.element >= n) ui.element = Math.max(0, n - 1);
+      tabs.innerHTML = '';
+      state.elements.forEach((el, i) => {
+        tabs.append(h('button', {
+          type: 'button', role: 'tab', class: `layer-tab${i === ui.element ? ' active' : ''}${el.on ? '' : ' muted'}`,
+          onclick: () => {
+            ui.element = i;
+            store.emit({ path: 'elements' });
+          },
+        }, h('span', { class: 'layer-num' }, TYPE_CHAR[el.type] || '•'), TYPE_LABEL[el.type] || el.type));
+      });
+      tools.hidden = n === 0;
+      dupBtn.disabled = n >= MAX_ELEMENTS;
+      upBtn.disabled = ui.element >= n - 1;
+      const lines = state.elements.filter((e) => e.type === 'line').length;
+      addBtns.forEach((b, i) => {
+        b.disabled = n >= MAX_ELEMENTS || (OBJECT_TYPES[i].value === 'line' && lines >= MAX_LINES);
+      });
+    },
+  });
+
+  // Keyframe the whole line shape (drag points at another time to morph it).
+  const keyShape = keyButton(store, P('points'), () => ({ label: 'Line shape' }));
+  keyShape.el.classList.add('key-btn-lg');
+  const pointTools = custom(h('div', { class: 'ctl palette-tools' },
+    h('button', {
+      type: 'button', class: 'btn small grow', title: 'Add a point after the middle of the line',
+      onclick: () => {
+        const el = store.view().elements[ui.element];
+        if (!el || el.points.length >= 8) return;
+        const pts = el.points.map((p) => [...p]);
+        const k = Math.floor((pts.length - 1) / 2);
+        const [a, b] = [pts[k], pts[k + 1]];
+        pts.splice(k + 1, 0, [(a[0] + b[0]) / 2 + 0.03, (a[1] + b[1]) / 2 - 0.03]);
+        store.set(`elements.${ui.element}.points`, pts);
+      },
+    }, icon('plus', 14), 'Add point'),
+    h('button', {
+      type: 'button', class: 'btn small grow', title: 'Remove the middle point',
+      onclick: () => {
+        const el = store.view().elements[ui.element];
+        if (!el || el.points.length <= 2) return;
+        store.set(`elements.${ui.element}.points`, el.points.filter((_, j) => j !== Math.floor(el.points.length / 2)));
+      },
+    }, 'Remove point'),
+    keyShape.el,
+  ), { when: is('line'), sync: () => keyShape.sync() });
+
+  return [
+    header,
+    note('Add objects that sit on top of any background. Each one has its own position, size and motion. Drag them on the canvas.', { when: (s) => !s.elements.length }),
+    custom(addGrid),
+    subhead('Selected object', { when: has }),
+    toggle(store, { path: P('on'), label: 'Visible', when: has }),
+    R('x', { label: 'Position X', min: -0.5, max: 1.5, step: 0.001, when: (s) => has(s) && !is('line')(s) }),
+    R('y', { label: 'Position Y', min: -0.5, max: 1.5, step: 0.001, when: (s) => has(s) && !is('line')(s) }),
+    R('x', { label: 'Move X', min: -1, max: 1, step: 0.001, when: is('line') }),
+    R('y', { label: 'Move Y', min: -1, max: 1, step: 0.001, when: is('line') }),
+    R('size', { label: 'Size', min: 0.01, max: 1.2, step: 0.001, when: (s) => has(s) && !is('line')(s), hint: 'Radius, relative to the canvas height' }),
+    R('opacity', { label: 'Opacity', min: 0, max: 1, step: 0.01, when: has }),
+
+    // ---- Lens orb
+    subhead('Lens', { when: is('orb') }),
+    R('strength', { label: 'Refraction', min: -1, max: 3, step: 0.01, when: is('orb'), hint: '0–1 magnifies, above 1 flips the image like a crystal ball, below 0 shrinks it' }),
+    R('curve', { label: 'Lens curve', min: 0, max: 1.5, step: 0.01, when: is('orb') }),
+    R('squash', { label: 'Squash', min: 0.2, max: 2, step: 0.01, when: is('orb'), hint: 'Stretch into an ellipse' }),
+    R('dispersion', { label: 'Dispersion', min: 0, max: 1, step: 0.01, when: is('orb'), hint: 'Rainbow fringes along the refraction' }),
+    R('light', { label: 'Highlight', min: -1, max: 1.5, step: 0.01, when: is('orb') }),
+    R('shadow', { label: 'Edge shadow', min: 0, max: 1, step: 0.01, when: is('orb') }),
+    R('rim', { label: 'Rim light', min: 0, max: 2, step: 0.01, when: is('orb') }),
+    C('rimColor', 'Rim color', is('orb')),
+    R('tint', { label: 'Tint', min: 0, max: 1, step: 0.01, when: is('orb') }),
+    C('color', 'Tint color', (s) => is('orb')(s) && cur(s).tint > 0),
+
+    // ---- Sun / eclipse / ring
+    segmented(store, { path: P('style'), label: 'Style', when: is('sun'), options: [
+      { value: 'sun', label: 'Sun' }, { value: 'eclipse', label: 'Eclipse' }, { value: 'ring', label: 'Ring' },
+    ] }),
+    C('color', 'Disc color', (s) => is('sun')(s) && cur(s).style !== 'ring'),
+    C('glowColor', 'Glow color', is('sun')),
+    C('rimColor', 'Rim color', is('sun')),
+    R('glow', { label: 'Glow', min: 0, max: 3, step: 0.01, when: is('sun') }),
+    R('glowSize', { label: 'Glow size', min: 0.02, max: 2, step: 0.01, when: is('sun') }),
+    R('focus', { label: 'Glow follows arc', min: 0, max: 1, step: 0.01, when: is('sun'), hint: 'Concentrates the glow around the bright arc' }),
+    R('softness', { label: 'Edge softness', min: 0, max: 0.5, step: 0.001, when: is('sun') }),
+    subhead('Rim & flare', { when: is('sun') }),
+    R('rim', { label: 'Rim', min: 0, max: 3, step: 0.01, when: is('sun') }),
+    R('rimWidth', { label: 'Rim width', min: 0.002, max: 0.2, step: 0.001, when: is('sun') }),
+    R('arc', { label: 'Bright arc', min: 0.02, max: 1, step: 0.01, when: is('sun'), hint: 'How much of the rim is lit (1 = all around)' }),
+    R('rimAngle', { label: 'Arc angle', min: -180, max: 180, step: 1, unit: '°', when: is('sun') }),
+    R('flare', { label: 'Flare', min: 0, max: 3, step: 0.01, when: is('sun'), hint: 'Diamond-ring sparkle on the bright arc' }),
+    R('rays', { label: 'Ray count', min: 0, max: 48, step: 1, integer: true, when: is('sun') }),
+    R('raysAmount', { label: 'Rays', min: 0, max: 2, step: 0.01, when: (s) => is('sun')(s) && cur(s).rays > 0 }),
+
+    // ---- Black hole
+    C('color', 'Hot color', is('blackhole')),
+    C('midColor', 'Mid color', is('blackhole')),
+    C('coolColor', 'Cool color', is('blackhole')),
+    R('brightness', { label: 'Brightness', min: 0, max: 4, step: 0.01, when: is('blackhole') }),
+    R('heat', { label: 'Heat', min: 0.2, max: 2, step: 0.01, when: is('blackhole'), hint: 'Pushes the disk toward the hot color' }),
+    R('tilt', { label: 'Disk tilt', min: 0.005, max: 0.4, step: 0.001, when: is('blackhole') }),
+    R('extent', { label: 'Disk length', min: 1.8, max: 12, step: 0.01, when: is('blackhole') }),
+    R('ring', { label: 'Ring size', min: 1.3, max: 4, step: 0.01, when: is('blackhole') }),
+    R('streaks', { label: 'Streaks', min: 0, max: 30, step: 0.1, when: is('blackhole') }),
+    R('doppler', { label: 'Doppler', min: -1, max: 1, step: 0.01, when: is('blackhole'), hint: 'One side of the disk brighter than the other' }),
+    R('photon', { label: 'Photon ring', min: 0, max: 2, step: 0.01, when: is('blackhole') }),
+    R('angle', { label: 'Angle', min: -180, max: 180, step: 0.5, unit: '°', when: is('blackhole') }),
+    R('lens', { label: 'Lensing', min: 0, max: 1, step: 0.01, when: is('blackhole'), hint: 'Bends the background around the hole' }),
+
+    // ---- Bubble
+    segmented(store, { path: P('style'), label: 'Style', when: is('bubble'), options: [
+      { value: 'bowl', label: 'Bowl' }, { value: 'sphere', label: 'Sphere' }, { value: 'soap', label: 'Soap' },
+    ] }),
+    C('color', 'Light color', (s) => is('bubble')(s) && cur(s).style !== 'soap'),
+    C('shadowColor', 'Shadow color', (s) => is('bubble')(s) && cur(s).style !== 'soap'),
+    C('accent', 'Accent color', (s) => is('bubble')(s) && cur(s).style !== 'bowl'),
+    R('squash', { label: 'Squash', min: 0.3, max: 2, step: 0.01, when: is('bubble') }),
+    R('lightAngle', { label: 'Light angle', min: -180, max: 180, step: 1, unit: '°', when: is('bubble') }),
+    R('softness', { label: 'Softness', min: 0, max: 1, step: 0.01, when: is('bubble') }),
+    R('ball', { label: 'Ball size', min: 0.05, max: 1.2, step: 0.01, when: style('bubble', 'bowl') }),
+    R('ballY', { label: 'Ball height', min: -1, max: 1.2, step: 0.01, when: style('bubble', 'bowl') }),
+    R('ballShadow', { label: 'Ball shadow', min: 0, max: 1, step: 0.01, when: style('bubble', 'bowl') }),
+    R('highlight', { label: 'Crescent light', min: 0, max: 2, step: 0.01, when: style('bubble', 'bowl') }),
+    R('surround', { label: 'Surround', min: 0, max: 1, step: 0.01, when: style('bubble', 'bowl'), hint: 'Brightness of the surface around the bowl' }),
+    R('wing', { label: 'Side shadow', min: 0, max: 1, step: 0.01, when: style('bubble', 'bowl') }),
+    R('wingWidth', { label: 'Lip width', min: 0, max: 2, step: 0.01, when: style('bubble', 'bowl'), hint: 'How far the rim sweeps out to the sides' }),
+    R('rimLight', { label: 'Lip light', min: -1, max: 1, step: 0.01, when: style('bubble', 'bowl'), hint: 'Positive = bright lip, negative = dark crease' }),
+    R('shade', { label: 'Contrast', min: 0, max: 1.5, step: 0.01, when: style('bubble', 'bowl') }),
+    R('shade', { label: 'Shading', min: 0, max: 1, step: 0.01, when: style('bubble', 'sphere') }),
+    R('highlight', { label: 'Highlight', min: 0, max: 2, step: 0.01, when: style('bubble', 'sphere', 'soap') }),
+    R('rimLight', { label: 'Rim light', min: 0, max: 2, step: 0.01, when: style('bubble', 'sphere') }),
+    R('rimLight', { label: 'Iridescence', min: 0, max: 2, step: 0.01, when: style('bubble', 'soap') }),
+
+    // ---- Halo
+    C('color', 'Core color', is('halo')),
+    C('glowColor', 'Glow color', is('halo')),
+    C('tailColor', 'Tail color', is('halo')),
+    R('brightness', { label: 'Core brightness', min: 0, max: 5, step: 0.01, when: is('halo') }),
+    R('glow', { label: 'Glow', min: 0, max: 3, step: 0.01, when: is('halo') }),
+    R('squash', { label: 'Squash', min: 0.1, max: 1.5, step: 0.005, when: is('halo'), hint: 'Below 1 flattens the ring into an ellipse' }),
+    R('tilt', { label: 'Tilt', min: -180, max: 180, step: 0.5, unit: '°', when: is('halo') }),
+    R('head', { label: 'Light angle', min: -180, max: 180, step: 0.5, unit: '°', when: is('halo'), hint: 'Where the sharp, bright head of the light sits on the ring' }),
+    segmented(store, { path: P('direction'), label: 'Trail runs', when: is('halo'), options: [{ value: 1, label: 'Clockwise' }, { value: -1, label: 'Counter-clockwise' }] }),
+    R('trail', { label: 'Trail length', min: 0.05, max: 1, step: 0.005, when: is('halo'), hint: 'How far around the ring the light reaches (1 = all the way)' }),
+    R('lead', { label: 'Head fade', min: 0.005, max: 0.5, step: 0.005, when: is('halo'), hint: 'How quickly the light fades in front of the head' }),
+    R('width', { label: 'Core width', min: 0.0005, max: 0.04, step: 0.0005, when: is('halo') }),
+    R('spread', { label: 'Trail spread', min: 0, max: 1.5, step: 0.005, when: is('halo'), hint: 'How wide and soft the light becomes along the trail' }),
+    R('outward', { label: 'Spread outward', min: 0, max: 1.5, step: 0.01, when: is('halo'), hint: 'The trail spreads more outside the ring than inside' }),
+    R('tailLevel', { label: 'Trail brightness', min: 0, max: 1.5, step: 0.01, when: is('halo') }),
+    R('drift', { label: 'Trail drift', min: -0.4, max: 0.6, step: 0.005, when: is('halo'), hint: 'The trail spirals outward (or inward) as it goes' }),
+
+    // ---- Light line
+    note('Drag the orange points on the canvas to shape the line. The ◆ below keyframes the whole shape, so the line can morph over the loop.', { when: is('line') }),
+    pointTools,
+    C('color', 'Core color', is('line')),
+    C('rimColor', 'Rim color', is('line')),
+    C('hazeColor', 'Haze color', is('line')),
+    R('intensity', { label: 'Intensity', min: 0, max: 4, step: 0.01, when: is('line') }),
+    R('core', { label: 'Core', min: 0, max: 3, step: 0.01, when: is('line') }),
+    R('size', { label: 'Core width', min: 0.0005, max: 0.05, step: 0.0005, when: is('line') }),
+    R('glow', { label: 'Core glow', min: 0.001, max: 0.2, step: 0.001, when: is('line') }),
+    R('peak', { label: 'Brightest point', min: -0.2, max: 1.2, step: 0.005, when: is('line'), hint: 'Where along the line the light peaks' }),
+    R('fadeIn', { label: 'Fade before', min: 0.01, max: 2, step: 0.01, when: is('line') }),
+    R('fadeOut', { label: 'Fade after', min: 0.01, max: 2, step: 0.01, when: is('line') }),
+    R('reach', { label: 'Glow reach', min: 0, max: 1, step: 0.01, when: is('line'), hint: 'How far the rim and haze follow the line past its bright part' }),
+    R('rimAmount', { label: 'Rim', min: 0, max: 3, step: 0.01, when: is('line') }),
+    R('rimWidth', { label: 'Rim width', min: 0.001, max: 0.2, step: 0.001, when: is('line') }),
+    R('hazeAmount', { label: 'Haze', min: 0, max: 3, step: 0.01, when: is('line') }),
+    R('haze', { label: 'Haze spread', min: 0.01, max: 1, step: 0.005, when: is('line') }),
+    R('hazeFalloff', { label: 'Haze falloff', min: 0.3, max: 3, step: 0.01, when: is('line') }),
+    segmented(store, { path: P('hazeSide'), label: 'Haze side', when: is('line'), options: [{ value: 1, label: 'Side A' }, { value: -1, label: 'Side B' }] }),
+
+    // ---- Motion (all types)
+    subhead('Motion', { when: (s) => has(s) && motion(s) }),
+    R('floatX', { label: 'Float X', min: 0, max: 0.5, step: 0.001, when: (s) => has(s) && motion(s), hint: 'Drifts on its own path, independent of the background' }),
+    R('floatY', { label: 'Float Y', min: 0, max: 0.5, step: 0.001, when: (s) => has(s) && motion(s) }),
+    R('floatSpeed', { label: 'Float cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => has(s) && motion(s) && (cur(s).floatX > 0 || cur(s).floatY > 0) }),
+    R('pulse', { label: 'Pulse', min: 0, max: 1, step: 0.01, when: (s) => has(s) && motion(s), hint: 'Size (or brightness for lines) breathes' }),
+    R('pulseSpeed', { label: 'Pulse cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => has(s) && motion(s) && cur(s).pulse > 0 }),
+    R('spin', { label: 'Spin', min: -6, max: 6, step: 1, integer: true, unit: 'turns', when: (s) => is('sun', 'blackhole', 'bubble', 'halo')(s) && motion(s), hint: 'Rotates rays, flare, disk streaks or light (a halo’s head circles the ring)' }),
+    R('sway', { label: 'Sway', min: 0, max: 0.2, step: 0.001, when: (s) => is('line')(s) && motion(s), hint: 'Points wander gently' }),
+    R('peakSwing', { label: 'Light travel', min: 0, max: 0.6, step: 0.005, when: (s) => is('line')(s) && motion(s), hint: 'The bright point slides along the line' }),
+    R('swaySpeed', { label: 'Sway cycles', min: 1, max: 6, step: 1, integer: true, when: (s) => is('line')(s) && motion(s) && (cur(s).sway > 0 || cur(s).peakSwing > 0) }),
+  ];
+}

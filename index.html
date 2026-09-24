@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Backdrop — Animated Background Studio</title>
+  <meta name="description" content="Design detailed gradient backgrounds with curves, mesh points, fluid warps, glass, grain and glitter — then export 8K images, seamless looping video or live wallpapers.">
+  <meta name="theme-color" content="#0a0a0d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c5cff'/%3E%3Cstop offset='.55' stop-color='%23ff5e8a'/%3E%3Cstop offset='1' stop-color='%23ffc07a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <span class="brand-name">Backdrop</span>
+        <input id="doc-name" class="doc-name" type="text" maxlength="60" spellcheck="false" aria-label="Design name">
+      </div>
+      <div class="top-actions">
+        <button id="undo" class="icon-btn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
+        <button id="redo" class="icon-btn" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"></button>
+        <span class="sep"></span>
+        <button id="shuffle" class="btn" type="button" title="Apply the next cinematic palette (R)"><span class="label">Cinematic</span></button>
+        <button id="surprise" class="btn" type="button" title="Random scene (Shift+R)"><span class="label">Surprise</span></button>
+        <span class="sep"></span>
+        <button id="help" class="icon-btn" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"></button>
+        <button id="share" class="btn" type="button" title="Copy a link to this design"><span class="label">Share</span></button>
+        <button id="export" class="btn primary" type="button" title="Export (E)"><span class="label">Export</span></button>
+      </div>
+    </header>
+
+    <aside class="panel panel-left" id="panel-left" aria-label="Design controls"></aside>
+
+    <main class="stage" id="stage">
+      <div class="timeline">
+        <div id="output" class="segmented output-toggle" role="group" aria-label="Output"></div>
+        <button id="play" class="icon-btn play" type="button"></button>
+        <div class="scrub-wrap">
+          <input id="scrub" class="scrub" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Timeline">
+          <div id="scrub-keys" class="scrub-keys" aria-hidden="true"></div>
+        </div>
+        <span id="time" class="time">0.0 / 12.0 s</span>
+        <span id="quality" class="quality"></span>
+        <button id="keys-toggle" class="btn small keys-toggle" type="button" title="Keyframe editor (K)"><span class="label">Keys</span></button>
+        <button id="curves-toggle" class="btn small curves-toggle" type="button" title="Edit the X/Y curves directly on the canvas (C)"><span class="label">Curves</span></button>
+        <button id="handles" class="icon-btn" type="button" title="Show handles (H)" aria-label="Toggle handles"></button>
+        <button id="fullscreen" class="icon-btn" type="button" title="Fullscreen preview (F)" aria-label="Fullscreen preview"></button>
+      </div>
+      <div class="stage-inner" id="stage-inner">
+        <div class="frame" id="frame">
+          <canvas id="view"></canvas>
+          <div class="overlay" id="overlay"></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="panel panel-right" id="panel-right" aria-label="Effects and motion"></aside>
+  </div>
+
+  <div class="modal-backdrop show" id="help-modal" hidden>
+    <div class="modal small" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <header class="modal-head">
+        <h2 id="help-title">Keyboard shortcuts</h2>
+        <button class="icon-btn" type="button" aria-label="Close">✕</button>
+      </header>
+      <dl class="shortcuts">
+        <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Step one frame (Shift: one second)</dd>
+        <dt><kbd>Shift</kbd> <kbd>R</kbd></dt><dd>Random scene</dd>
+        <dt><kbd>E</kbd></dt><dd>Export</dd>
+        <dt><kbd>F</kbd></dt><dd>Fullscreen preview</dd>
+        <dt><kbd>H</kbd></dt><dd>Show / hide handles</dd>
+        <dt><kbd>C</kbd></dt><dd>Edit curves on the canvas</dd>
+        <dt><kbd>K</kbd></dt><dd>Keyframe editor</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next keyframe</dd>
+        <dt><kbd>R</kbd></dt><dd>Next cinematic palette</dd>
+        <dt><kbd>Del</kbd></dt><dd>Remove selected color stop</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo (add Shift to redo)</dd>
+        <dt>Double-click a label</dt><dd>Reset that slider</dd>
+        <dt><kbd>↑</kbd> <kbd>↓</kbd> in a value</dt><dd>Nudge (Shift: ×10)</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <noscript><p class="fatal">Backdrop needs JavaScript and WebGL 2.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

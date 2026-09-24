@@ -1,0 +1,386 @@
+// Export dialog: image (+ wallpaper pack), video (MP4 / WebM / GIF), live wallpaper and project tabs.
+
+import { h, icon, toast, downloadBlob, slug } from './dom.js';
+import {
+  exportImage, exportVideo, exportGif, exportPack, exportHTML, outputSize, sizeForShortSide, videoSupport, PACK_SIZES,
+} from '../export.js';
+import { encodeShare, hydrate } from '../state.js';
+
+const PREFS_KEY = 'backdrop:export';
+
+function loadPrefs() {
+  const base = {
+    tab: 'image', format: 'png', scale: 1, quality: 0.92,
+    vformat: 'mp4', vshort: 1080, fps: 30, loops: 1, vquality: 'high', gifWidth: 640, gifFps: 20,
+    wmax: 2560, wfps: 60, pack: ['desktop4k', 'laptop', 'phone', 'tablet'],
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+    return { ...base, ...saved, pack: Array.isArray(saved.pack) ? saved.pack : base.pack };
+  } catch {
+    return base;
+  }
+}
+
+function seg(options, get, set) {
+  const btns = options.map((o) => h('button', { type: 'button', class: 'seg-btn', title: o.title || '', onclick: () => { set(o.value); refresh(); } }, o.label));
+  const refresh = () => btns.forEach((b, i) => b.classList.toggle('active', options[i].value === get()));
+  refresh();
+  return { el: h('div', { class: 'segmented wrap' }, btns), refresh };
+}
+
+const field = (label, control, hint) =>
+  h('div', { class: 'field' }, h('div', { class: 'field-label' }, label, hint ? h('span', { class: 'field-hint' }, hint) : null), control);
+
+function progressUI() {
+  const bar = h('div', { class: 'progress-bar' });
+  const text = h('span', { class: 'progress-text' }, '0%');
+  const el = h('div', { class: 'progress', hidden: true }, h('div', { class: 'progress-track' }, bar), text);
+  let t0 = 0;
+  return {
+    el,
+    start() {
+      t0 = performance.now();
+      el.hidden = false;
+      this.set(0);
+    },
+    set(p) {
+      bar.style.width = `${(p * 100).toFixed(1)}%`;
+      const secs = (performance.now() - t0) / 1000;
+      const eta = p > 0.02 ? Math.max(0, secs / p - secs) : null;
+      text.textContent = `${Math.round(p * 100)}%${eta != null ? ` · ${Math.ceil(eta)} s left` : ''}`;
+    },
+    stop() {
+      el.hidden = true;
+    },
+  };
+}
+
+export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion }) {
+  const prefs = loadPrefs();
+  const save = () => {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      /* ignore */
+    }
+  };
+  const set = (k) => (v) => {
+    prefs[k] = v;
+    save();
+    update();
+  };
+  const get = (k) => () => prefs[k];
+  let busy = false;
+  let abort = null;
+
+  // ---- Image tab
+  const imgFormat = seg([{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }, { value: 'webp', label: 'WebP' }], get('format'), set('format'));
+  const imgScale = seg([1, 2, 3, 4].map((v) => ({ value: v, label: `${v}×` })), get('scale'), set('scale'));
+  const qRange = h('input', { type: 'range', min: 0.5, max: 1, step: 0.01, 'aria-label': 'Quality' });
+  qRange.value = prefs.quality;
+  qRange.addEventListener('input', () => set('quality')(parseFloat(qRange.value)));
+  const qField = field('Quality', qRange);
+  const imgSize = h('div', { class: 'out-size' });
+  const frameNote = h('p', { class: 'note' });
+  const imgBtn = h('button', { type: 'button', class: 'btn primary wide', onclick: doImage }, icon('download', 16), 'Download image');
+
+  const packChips = PACK_SIZES.map((p) => {
+    const b = h('button', {
+      type: 'button', class: 'pack-chip', title: `${p.w} × ${p.h}`,
+      onclick: () => {
+        const on = prefs.pack.includes(p.id);
+        set('pack')(on ? prefs.pack.filter((x) => x !== p.id) : [...prefs.pack, p.id]);
+      },
+    }, h('span', { class: 'pack-name' }, p.label), h('span', { class: 'pack-size' }, `${p.w}×${p.h}`));
+    return { b, p };
+  });
+  const packProgress = progressUI();
+  const packBtn = h('button', { type: 'button', class: 'btn wide', onclick: doPack }, icon('download', 16), 'Download pack (.zip)');
+  const imageTab = h('div', { class: 'tab-pane' },
+    field('Format', imgFormat.el),
+    field('Resolution', imgScale.el),
+    qField,
+    imgSize,
+    frameNote,
+    imgBtn,
+    h('div', { class: 'pane-divider' }),
+    h('div', { class: 'field' },
+      h('div', { class: 'field-label' }, 'Wallpaper pack', h('span', { class: 'field-hint' }, 'same design, sized for each screen')),
+      h('div', { class: 'pack-grid' }, packChips.map((c) => c.b))),
+    packProgress.el,
+    packBtn);
+
+  // ---- Video tab
+  const vFormat = seg([
+    { value: 'mp4', label: 'MP4', title: 'H.264 — plays everywhere' },
+    { value: 'webm', label: 'WebM', title: 'VP9 — great for the web' },
+    { value: 'gif', label: 'GIF', title: 'Animated GIF — for slides, email and chat' },
+  ], get('vformat'), set('vformat'));
+  const vShort = seg([720, 1080, 1440, 2160].map((v) => ({ value: v, label: v === 2160 ? '4K' : `${v}p` })), get('vshort'), set('vshort'));
+  const vFps = seg([24, 25, 30, 50, 60].map((v) => ({ value: v, label: `${v}` })), get('fps'), set('fps'));
+  const gifWidth = seg([480, 640, 800, 1080].map((v) => ({ value: v, label: `${v}px` })), get('gifWidth'), set('gifWidth'));
+  const gifFps = seg([12, 15, 20, 25].map((v) => ({ value: v, label: `${v}` })), get('gifFps'), set('gifFps'));
+  const vLoops = seg([1, 2, 3, 5].map((v) => ({ value: v, label: `${v}×` })), get('loops'), set('loops'));
+  const vQuality = seg([{ value: 'standard', label: 'Standard' }, { value: 'high', label: 'High' }, { value: 'ultra', label: 'Ultra' }], get('vquality'), set('vquality'));
+  const fShort = field('Resolution', vShort.el, 'shorter side');
+  const fFps = field('Frame rate', vFps.el, 'fps');
+  const fGifW = field('Width', gifWidth.el);
+  const fGifFps = field('Frame rate', gifFps.el, 'fps');
+  const fQuality = field('Quality', vQuality.el);
+  const vInfo = h('div', { class: 'out-size' });
+  const vProgress = progressUI();
+  const vBtn = h('button', { type: 'button', class: 'btn primary wide', onclick: doVideo }, icon('film', 16), 'Render video');
+  const cancelBtn = h('button', { type: 'button', class: 'btn wide', hidden: true, onclick: () => abort?.abort() }, 'Cancel');
+  const support = videoSupport();
+  const vNote = h('p', { class: 'note' });
+  const stillNotice = h('div', { class: 'still-notice' },
+    h('p', { class: 'lead' }, 'This design is set to Still, so it has no animation to record.'),
+    h('button', { type: 'button', class: 'btn primary wide', onclick: () => { onSwitchToMotion?.(); update(); } }, icon('motion', 16), 'Switch to Motion'));
+  const videoControls = h('div', { class: 'tab-stack' },
+    field('Format', vFormat.el), fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
+    vInfo, vNote, vProgress.el, vBtn, cancelBtn);
+  const videoTab = h('div', { class: 'tab-pane' }, stillNotice, videoControls);
+
+  // ---- Live wallpaper tab
+  const wMax = seg([{ value: 1920, label: '1080p' }, { value: 2560, label: '1440p' }, { value: 3840, label: '4K' }], get('wmax'), set('wmax'));
+  const wFps = seg([{ value: 30, label: '30 fps' }, { value: 60, label: '60 fps' }], get('wfps'), set('wfps'));
+  const wallTab = h('div', { class: 'tab-pane' },
+    h('p', { class: 'lead' }, 'A single, self-contained HTML file that renders your background live on the GPU — infinitely, at any screen size, in a few hundred KB.'),
+    field('Max resolution', wMax.el),
+    field('Frame-rate cap', wFps.el),
+    h('ul', { class: 'uses' },
+      h('li', null, h('b', null, 'Windows'), ' — Lively Wallpaper or Wallpaper Engine (web wallpaper)'),
+      h('li', null, h('b', null, 'macOS'), ' — Plash, or any “web page as wallpaper” app'),
+      h('li', null, h('b', null, 'Streaming & signage'), ' — OBS browser source, lobby screens, kiosks'),
+      h('li', null, h('b', null, 'Websites'), ' — host it and embed with an <iframe> as a hero background')),
+    h('div', { class: 'btn-row' },
+      h('button', { type: 'button', class: 'btn wide', onclick: () => doHTML(true) }, icon('eye', 16), 'Preview'),
+      h('button', { type: 'button', class: 'btn primary wide', onclick: () => doHTML(false) }, icon('code', 16), 'Download .html')));
+
+  // ---- Project tab
+  const nameInput = h('input', { type: 'text', class: 'text-input', maxlength: 60, 'aria-label': 'Project name' });
+  nameInput.addEventListener('change', () => store.set('name', nameInput.value.trim() || 'Untitled'));
+  const fileInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files?.[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      store.replace(hydrate(data));
+      toast(`Imported “${store.state.name}”`);
+      close();
+    } catch {
+      toast('That file is not a valid Backdrop project.', { error: true });
+    }
+    fileInput.value = '';
+  });
+  const projectTab = h('div', { class: 'tab-pane' },
+    field('Name', nameInput),
+    h('div', { class: 'btn-row' },
+      h('button', { type: 'button', class: 'btn wide', onclick: copyLink }, icon('share', 16), 'Copy share link'),
+      h('button', {
+        type: 'button', class: 'btn wide', onclick: () => {
+          const blob = new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' });
+          downloadBlob(blob, `${slug(store.state.name)}.backdrop.json`).then((ok) => ok && toast('Project saved'));
+        },
+      }, icon('download', 16), 'Save .json')),
+    h('button', { type: 'button', class: 'btn wide', onclick: () => fileInput.click() }, icon('upload', 16), 'Open project (.json)'),
+    fileInput,
+    h('p', { class: 'note' }, 'Share links contain the whole design — anyone who opens one gets an editable copy. Your latest work is also autosaved in this browser.'));
+
+  const tabs = [
+    { id: 'image', label: 'Image', icon: 'image', el: imageTab },
+    { id: 'video', label: 'Video & GIF', icon: 'film', el: videoTab },
+    { id: 'wallpaper', label: 'Live wallpaper', icon: 'code', el: wallTab },
+    { id: 'project', label: 'Project', icon: 'file', el: projectTab },
+  ];
+  const tabBtns = tabs.map((t) => h('button', { type: 'button', class: 'tab', role: 'tab', onclick: () => set('tab')(t.id) }, icon(t.icon, 15), t.label));
+  const body = h('div', { class: 'tab-body' }, tabs.map((t) => t.el));
+  const closeBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Close (Esc)', onclick: () => close() }, icon('close', 16));
+  const dialog = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'export-title' },
+    h('header', { class: 'modal-head' }, h('h2', { id: 'export-title' }, 'Export'), closeBtn),
+    h('nav', { class: 'tabs', role: 'tablist' }, tabBtns),
+    body);
+  const backdrop = h('div', { class: 'modal-backdrop', hidden: true }, dialog);
+  backdrop.addEventListener('pointerdown', (e) => {
+    if (e.target === backdrop && !busy) close();
+  });
+  document.body.append(backdrop);
+
+  function update() {
+    tabBtns.forEach((b, i) => b.classList.toggle('active', tabs[i].id === prefs.tab));
+    tabs.forEach((t) => (t.el.hidden = t.id !== prefs.tab));
+    [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps].forEach((x) => x.refresh());
+    const s = store.state;
+    qField.hidden = prefs.format === 'png';
+    const is = outputSize(s, prefs.scale);
+    imgSize.textContent = `${is.width} × ${is.height} px${is.clamped ? ' (limited by your GPU)' : ''}`;
+    frameNote.textContent = s.output === 'still'
+      ? 'Exports the still frame shown in the preview, with every effect, at full resolution.'
+      : `Exports the frame at ${(getLoopT() * s.anim.duration).toFixed(1)} s, with every effect, at full resolution. Pause and scrub the timeline to pick another moment.`;
+    packChips.forEach(({ b, p }) => b.classList.toggle('active', prefs.pack.includes(p.id)));
+    packBtn.disabled = busy || prefs.pack.length === 0;
+
+    const isGif = prefs.vformat === 'gif';
+    stillNotice.hidden = s.output !== 'still';
+    videoControls.hidden = s.output === 'still';
+    fShort.hidden = isGif;
+    fFps.hidden = isGif;
+    fQuality.hidden = isGif;
+    fGifW.hidden = !isGif;
+    fGifFps.hidden = !isGif;
+    const secs = s.anim.duration * prefs.loops;
+    if (isGif) {
+      const gh = Math.round((prefs.gifWidth * s.canvas.height) / s.canvas.width);
+      vInfo.textContent = `${prefs.gifWidth} × ${gh} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.gifFps)} frames · loops forever`;
+      vNote.textContent = 'GIFs are limited to 256 colors. Backdrop builds one palette for the whole loop and uses ordered dithering, so gradients stay smooth and don’t shimmer. Keep GIFs short and small; use MP4 for anything large.';
+    } else {
+      const vs = sizeForShortSide(s, prefs.vshort);
+      vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.fps)} frames · seamless loop`;
+      vNote.textContent = support.webcodecs
+        ? 'Rendered frame by frame (not screen-recorded), so motion is perfectly smooth and the end joins the start seamlessly — ideal for looping video backgrounds.'
+        : 'This browser lacks WebCodecs, so the video is recorded in real time as WebM. For MP4 use Chrome, Edge or Safari 17+.';
+    }
+    vBtn.lastChild.textContent = isGif ? 'Render GIF' : 'Render video';
+    if (document.activeElement !== nameInput) nameInput.value = s.name;
+  }
+
+  function setWorking(on) {
+    busy = on;
+    setBusy?.(on);
+    [imgBtn, vBtn, packBtn].forEach((b) => (b.disabled = on));
+    closeBtn.disabled = on;
+  }
+
+  async function doImage() {
+    setWorking(true);
+    try {
+      const res = await exportImage(store.state, getLoopT(), { format: prefs.format, scale: prefs.scale, quality: prefs.quality });
+      if (await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}.${res.ext}`)) {
+        toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
+      }
+    } catch (e) {
+      console.error(e);
+      toast(e.message || 'Image export failed', { error: true });
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function doPack() {
+    setWorking(true);
+    packProgress.start();
+    try {
+      const res = await exportPack(store.state, getLoopT(), { ids: prefs.pack, format: prefs.format, quality: prefs.quality, onProgress: (p) => packProgress.set(p) });
+      if (await downloadBlob(res.blob, `${slug(store.state.name)}-wallpapers.zip`)) {
+        toast(`Saved ${res.count} wallpapers · ${(res.blob.size / 1048576).toFixed(1)} MB`);
+      }
+    } catch (e) {
+      console.error(e);
+      toast(e.message || 'Pack export failed', { error: true });
+    } finally {
+      packProgress.stop();
+      setWorking(false);
+      update();
+    }
+  }
+
+  async function doVideo() {
+    setWorking(true);
+    abort = new AbortController();
+    vProgress.start();
+    cancelBtn.hidden = false;
+    vBtn.hidden = true;
+    const isGif = prefs.vformat === 'gif';
+    try {
+      const opts = { loops: prefs.loops, onProgress: (p) => vProgress.set(p), signal: abort.signal };
+      const res = isGif
+        ? await exportGif(store.state, { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
+        : await exportVideo(store.state, { ...opts, container: prefs.vformat, short: prefs.vshort, fps: prefs.fps, quality: prefs.vquality });
+      const fps = isGif ? prefs.gifFps : prefs.fps;
+      const saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
+      const mb = (res.blob.size / 1048576).toFixed(1);
+      if (!saved) {
+        // The save was declined or failed; downloadBlob already said why.
+      } else if (res.ext === 'mp4' && !String(res.codec).startsWith('avc1')) {
+        toast(`Saved MP4 (${mb} MB) using VP9 — this browser can’t encode H.264, so some players (e.g. QuickTime) may not open it.`, { ms: 7000 });
+      } else if (res.realtime) {
+        toast(`Saved ${res.ext.toUpperCase()} (${mb} MB, recorded in real time)`);
+      } else {
+        toast(`Saved ${res.ext.toUpperCase()} · ${res.width}×${res.height} · ${mb} MB`);
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') toast('Export cancelled');
+      else {
+        console.error(e);
+        toast(e.message || 'Video export failed', { error: true, ms: 5000 });
+      }
+    } finally {
+      vProgress.stop();
+      cancelBtn.hidden = true;
+      vBtn.hidden = false;
+      abort = null;
+      setWorking(false);
+    }
+  }
+
+  async function doHTML(preview) {
+    // Open the preview tab right away: pop-up blockers only allow it during the click.
+    const win = preview ? window.open('about:blank', '_blank') : null;
+    let blob;
+    try {
+      blob = await exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps, loopT: getLoopT() });
+    } catch (e) {
+      win?.close();
+      toast(e.message || 'Could not build the live wallpaper', { error: true, ms: 5000 });
+      return;
+    }
+    if (preview) {
+      const url = URL.createObjectURL(blob);
+      if (win) {
+        win.opener = null;
+        win.location.href = url;
+      } else window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } else {
+      if (await downloadBlob(blob, `${slug(store.state.name)}-live.html`)) {
+        toast(`Saved live wallpaper · ${(blob.size / 1024).toFixed(0)} KB`);
+      }
+    }
+  }
+
+  async function copyLink() {
+    const url = `${location.origin}${location.pathname}#${await encodeShare(store.state)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Share link copied');
+    } catch {
+      window.prompt('Copy this link:', url);
+    }
+  }
+
+  let lastFocus = null;
+  function open(tab) {
+    if (tab) prefs.tab = tab;
+    lastFocus = document.activeElement;
+    backdrop.hidden = false;
+    update();
+    requestAnimationFrame(() => backdrop.classList.add('show'));
+    tabBtns.find((_, i) => tabs[i].id === prefs.tab)?.focus();
+  }
+  function close() {
+    if (busy) return;
+    backdrop.classList.remove('show');
+    backdrop.hidden = true;
+    lastFocus?.focus?.();
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !backdrop.hidden) close();
+  });
+  store.subscribe(() => {
+    if (!backdrop.hidden) update();
+  });
+
+  return { open, close, copyLink, get isOpen() { return !backdrop.hidden; } };
+}
