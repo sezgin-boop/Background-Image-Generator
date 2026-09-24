@@ -1,0 +1,404 @@
+// App bootstrap: store, preview renderer, panels, stage, timeline, shortcuts and autosave.
+
+import { Store, hydrate, clone, decodeShare, defaultState } from './state.js';
+import { Renderer } from './renderer.js';
+import { bakeLuts } from './luts.js';
+import { SCENE_PRESETS } from './presets.js';
+import { randomizeColors, randomScene } from './random.js';
+import { renderThumbnail } from './export.js';
+import { h, icon, toast } from './ui/dom.js';
+import { buildPanels } from './ui/panels.js';
+import { createStage } from './ui/stage.js';
+import { createExportDialog } from './ui/export-dialog.js';
+
+const AUTOSAVE_KEY = 'backdrop:autosave:v1';
+const $ = (id) => document.getElementById(id);
+
+function presetState(p, keepCanvas) {
+  const s = hydrate(clone(p.state));
+  s.name = p.name;
+  if (keepCanvas) s.canvas = clone(keepCanvas);
+  return s;
+}
+
+async function initialState() {
+  if (location.hash.length > 3) {
+    try {
+      const shared = await decodeShare(location.hash);
+      if (shared) {
+        history.replaceState(null, '', location.pathname + location.search);
+        return { state: hydrate(shared), from: 'link' };
+      }
+    } catch (e) {
+      console.warn('Could not read share link', e);
+    }
+  }
+  try {
+    const saved = localStorage.getItem(AUTOSAVE_KEY);
+    if (saved) return { state: hydrate(JSON.parse(saved)), from: 'autosave' };
+  } catch {
+    /* storage unavailable */
+  }
+  return { state: presetState(SCENE_PRESETS[0]), from: 'default' };
+}
+
+function showFatal(message) {
+  const stage = $('stage');
+  stage.innerHTML = '';
+  stage.append(h('div', { class: 'fatal' },
+    h('h2', null, 'Your browser can’t run the renderer'),
+    h('p', null, message),
+    h('p', null, 'Backdrop needs WebGL 2 — any recent Chrome, Edge, Firefox or Safari (15+) works. Check that hardware acceleration is turned on.')));
+}
+
+async function main() {
+  const { state, from } = await initialState();
+  const store = new Store(state);
+  let dirty = true;
+  const requestRender = () => {
+    dirty = true;
+  };
+
+  // ---- UI state shared between components
+  const listeners = new Map();
+  const ui = {
+    selectedStop: 0,
+    loopT: 0,
+    fullscreen: false,
+    on(evt, fn) {
+      if (!listeners.has(evt)) listeners.set(evt, new Set());
+      listeners.get(evt).add(fn);
+    },
+    emit(evt, data) {
+      listeners.get(evt)?.forEach((fn) => fn(data));
+    },
+    select(i) {
+      ui.selectedStop = i;
+      panels?.sync(store.state);
+      requestRender();
+    },
+  };
+
+  // ---- Renderer
+  const view = $('view');
+  let renderer;
+  try {
+    renderer = new Renderer(view);
+  } catch (e) {
+    console.error(e);
+    showFatal(e.message);
+    return;
+  }
+  let luts = bakeLuts(store.state);
+  renderer.setGradient(luts.grad);
+  renderer.setCurves(luts.curves);
+  const getLut = () => luts.grad;
+
+  view.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    toast('Graphics context lost — reload the page if the preview stays blank.', { error: true, ms: 6000 });
+  });
+
+  // ---- Presets grid (thumbnails rendered lazily)
+  const presetsGrid = h('div', { class: 'preset-grid' });
+  const cards = SCENE_PRESETS.map((p) => {
+    const img = h('img', { alt: '', width: 96, height: 60, decoding: 'async' });
+    const card = h('button', { type: 'button', class: 'preset-card', title: p.name, onclick: () => applyPreset(p) },
+      h('span', { class: 'preset-thumb' }, img), h('span', { class: 'preset-name' }, p.name));
+    card.dataset.id = p.id;
+    return { p, img, card };
+  });
+  presetsGrid.append(...cards.map((c) => c.card));
+  const surpriseCard = h('button', { type: 'button', class: 'preset-card surprise', title: 'Random scene (Shift+R)', onclick: surprise },
+    h('span', { class: 'preset-thumb' }, icon('dice', 22)), h('span', { class: 'preset-name' }, 'Surprise me'));
+  presetsGrid.append(surpriseCard);
+
+  function applyPreset(p) {
+    store.replace(presetState(p, store.state.canvas));
+    ui.selectedStop = 0;
+    time = 0;
+    toast(`Preset · ${p.name}`);
+  }
+
+  function surprise() {
+    store.update((s) => randomScene(s), { path: '*' });
+    store.commit();
+  }
+
+  const thumbQueue = [...cards];
+  const renderNextThumb = () => {
+    const c = thumbQueue.shift();
+    if (!c) return;
+    try {
+      c.img.src = renderThumbnail(presetState(c.p), 192, 120);
+    } catch (e) {
+      console.warn('Thumbnail failed', e);
+    }
+    (window.requestIdleCallback || ((fn) => setTimeout(fn, 16)))(renderNextThumb);
+  };
+  setTimeout(renderNextThumb, 250);
+
+  // ---- Panels
+  let panels = null;
+  panels = buildPanels({ store, ui, getLut, presetsEl: presetsGrid, left: $('panel-left'), right: $('panel-right') });
+
+  // ---- Stage
+  const stage = createStage({ store, ui, frame: $('frame'), overlay: $('overlay'), host: $('stage-inner') });
+  ui.on('layout', () => requestRender());
+
+  // ---- Export dialog
+  let exporting = false;
+  const exportDialog = createExportDialog({
+    store,
+    getLoopT: () => ui.loopT,
+    setBusy: (on) => {
+      exporting = on;
+    },
+  });
+
+  // ---- Timeline
+  let playing = true;
+  let time = 0;
+  const playBtn = $('play');
+  const scrub = $('scrub');
+  const timeLabel = $('time');
+  const setPlaying = (v) => {
+    playing = v;
+    playBtn.innerHTML = '';
+    playBtn.append(icon(playing ? 'pause' : 'play', 16));
+    playBtn.title = playing ? 'Pause (Space)' : 'Play (Space)';
+    playBtn.setAttribute('aria-label', playBtn.title);
+    requestRender();
+  };
+  setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  playBtn.addEventListener('click', () => setPlaying(!playing));
+  scrub.addEventListener('input', () => {
+    time = parseFloat(scrub.value) * store.state.anim.duration;
+    requestRender();
+  });
+  scrub.addEventListener('pointerdown', () => setPlaying(false));
+
+  const handlesBtn = $('handles');
+  handlesBtn.append(icon('target', 16));
+  const syncHandlesBtn = () => handlesBtn.classList.toggle('active', stage.handlesVisible);
+  handlesBtn.addEventListener('click', () => {
+    stage.handlesVisible = !stage.handlesVisible;
+    syncHandlesBtn();
+    requestRender();
+  });
+  syncHandlesBtn();
+
+  const fsBtn = $('fullscreen');
+  fsBtn.append(icon('expand', 16));
+  const toggleFullscreen = () => {
+    const el = $('frame');
+    if (document.fullscreenElement) document.exitFullscreen();
+    else el.requestFullscreen?.().catch(() => toast('Fullscreen is not available here'));
+  };
+  fsBtn.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    ui.fullscreen = !!document.fullscreenElement;
+    requestRender();
+  });
+
+  // ---- Top bar
+  const undoBtn = $('undo');
+  const redoBtn = $('redo');
+  undoBtn.append(icon('undo', 16));
+  redoBtn.append(icon('redo', 16));
+  undoBtn.addEventListener('click', () => store.undo());
+  redoBtn.addEventListener('click', () => store.redo());
+  $('shuffle').prepend(icon('palette', 16));
+  $('shuffle').addEventListener('click', () => store.update((s) => randomizeColors(s), { path: 'gradient.stops' }));
+  $('surprise').prepend(icon('sparkles', 16));
+  $('surprise').addEventListener('click', surprise);
+  $('share').prepend(icon('share', 16));
+  $('share').addEventListener('click', () => exportDialog.copyLink());
+  $('export').prepend(icon('download', 16));
+  $('export').addEventListener('click', () => exportDialog.open());
+  $('help').append(icon('keyboard', 16));
+  $('help').addEventListener('click', () => toggleHelp());
+
+  const nameEl = $('doc-name');
+  nameEl.addEventListener('change', () => store.set('name', nameEl.value.trim() || 'Untitled'));
+  nameEl.addEventListener('keydown', (e) => e.key === 'Enter' && nameEl.blur());
+
+  // ---- Help / shortcuts
+  const helpEl = $('help-modal');
+  const toggleHelp = (force) => {
+    const show = force ?? helpEl.hidden;
+    helpEl.hidden = !show;
+  };
+  helpEl.addEventListener('pointerdown', (e) => e.target === helpEl && toggleHelp(false));
+  helpEl.querySelector('.icon-btn')?.addEventListener('click', () => toggleHelp(false));
+
+  // ---- State changes
+  let lastBakeKey = '';
+  let saveTimer = null;
+  store.subscribe((s, info) => {
+    const p = info.path;
+    if (p === '*' || p.startsWith('gradient') || p.startsWith('shape.curve') || p.startsWith('shape.tone')) {
+      const key = JSON.stringify([s.gradient, s.shape.curveX, s.shape.curveY, s.shape.tone]);
+      if (key !== lastBakeKey) {
+        lastBakeKey = key;
+        luts = bakeLuts(s);
+        renderer.setGradient(luts.grad);
+        renderer.setCurves(luts.curves);
+      }
+    }
+    if (p === '*' || p.startsWith('canvas')) stage.layout();
+    if (time > s.anim.duration) time %= s.anim.duration;
+    panels.sync(s);
+    undoBtn.disabled = !store.canUndo;
+    redoBtn.disabled = !store.canRedo;
+    if (document.activeElement !== nameEl) nameEl.value = s.name;
+    requestRender();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(store.state));
+      } catch {
+        /* storage full or unavailable */
+      }
+    }, 600);
+  });
+  lastBakeKey = JSON.stringify([store.state.gradient, store.state.shape.curveX, store.state.shape.curveY, store.state.shape.tone]);
+
+  // ---- Keyboard
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    const typing = t instanceof HTMLInputElement && !['range', 'checkbox', 'button', 'color'].includes(t.type) || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === 'z') {
+      if (typing) return;
+      e.preventDefault();
+      if (e.shiftKey) store.redo();
+      else store.undo();
+      return;
+    }
+    if (mod && e.key.toLowerCase() === 'y') {
+      if (typing) return;
+      e.preventDefault();
+      store.redo();
+      return;
+    }
+    if (typing || mod || e.altKey || exportDialog.isOpen) return;
+    switch (e.key) {
+      case ' ':
+        if (t instanceof HTMLButtonElement) return;
+        e.preventDefault();
+        setPlaying(!playing);
+        break;
+      case 'r':
+        store.update((s) => randomizeColors(s), { path: 'gradient.stops' });
+        break;
+      case 'R':
+        surprise();
+        break;
+      case 'e':
+      case 'E':
+        exportDialog.open();
+        break;
+      case 'f':
+      case 'F':
+        toggleFullscreen();
+        break;
+      case 'h':
+      case 'H':
+        handlesBtn.click();
+        break;
+      case 'Delete':
+      case 'Backspace':
+        ui.removeSelectedStop?.();
+        break;
+      case '?':
+        toggleHelp();
+        break;
+      case 'Escape':
+        toggleHelp(false);
+        break;
+      case 'ArrowRight':
+      case 'ArrowLeft': {
+        if (t instanceof HTMLInputElement) return;
+        setPlaying(false);
+        const step = (e.shiftKey ? 1 : 1 / 30) * (e.key === 'ArrowRight' ? 1 : -1);
+        const d = store.state.anim.duration;
+        time = (((time + step) % d) + d) % d;
+        requestRender();
+        break;
+      }
+      default:
+    }
+  });
+
+  // ---- Render loop with adaptive preview resolution
+  let quality = 1;
+  let last = performance.now();
+  let acc = 0;
+  let frames = 0;
+  const qualityEl = $('quality');
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    const s = store.state;
+    const duration = s.anim.duration;
+    if (playing && !exporting) {
+      time = (time + dt) % duration;
+      dirty = true;
+      acc += dt;
+      frames++;
+      if (frames >= 30) {
+        const avg = acc / frames;
+        if (avg > 0.028 && quality > 0.4) quality = Math.max(0.4, quality * 0.85);
+        else if (avg < 0.019 && quality < 1) quality = Math.min(1, quality * 1.08);
+        acc = 0;
+        frames = 0;
+      }
+    }
+    if (!dirty || document.hidden) return;
+    dirty = false;
+    ui.loopT = time / duration;
+
+    const fit = stage.fit;
+    const fsScale = ui.fullscreen ? Math.max(window.screen.width / fit.w, window.screen.height / fit.h) : 1;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let w = fit.w * fsScale * dpr * quality;
+    let hgt = fit.h * fsScale * dpr * quality;
+    const cap = Math.min(2560, renderer.maxSize) / Math.max(w, hgt);
+    if (cap < 1) {
+      w *= cap;
+      hgt *= cap;
+    }
+    // Never render the preview larger than the real canvas.
+    const over = Math.max(w / s.canvas.width, hgt / s.canvas.height);
+    if (over > 1) {
+      w /= over;
+      hgt /= over;
+    }
+    renderer.render(s, ui.loopT, { width: Math.max(2, Math.round(w)), height: Math.max(2, Math.round(hgt)) });
+    stage.updateHandles(s, ui.loopT);
+
+    if (document.activeElement !== scrub) scrub.value = ui.loopT.toFixed(4);
+    scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
+    timeLabel.textContent = `${time.toFixed(1)} / ${duration.toFixed(1)} s`;
+    qualityEl.textContent = `${s.canvas.width} × ${s.canvas.height}${quality < 0.99 ? ` · preview ${Math.round(quality * 100)}%` : ''}`;
+  }
+
+  // ---- Go
+  panels.sync(store.state);
+  stage.layout();
+  nameEl.value = store.state.name;
+  undoBtn.disabled = true;
+  redoBtn.disabled = true;
+  requestAnimationFrame(frame);
+  document.body.classList.add('ready');
+  if (from === 'link') toast('Loaded shared design');
+  else if (from === 'autosave') toast('Restored your last session');
+
+  // Expose for debugging and automated checks.
+  window.backdrop = { store, renderer, ui, defaultState, setPlaying, seek: (t) => { time = t; requestRender(); } };
+}
+
+main();
