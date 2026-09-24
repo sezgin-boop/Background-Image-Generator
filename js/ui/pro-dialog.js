@@ -30,7 +30,7 @@ export function createProDialog({ pro }) {
   const buyView = h('div', { class: 'pro-buy' },
     reasonEl,
     h('div', { class: 'pro-plans' },
-      plan('Monthly', PRO.priceMonthly, '/ month', 'Everything in Pro. Cancel anytime.', PRO.checkoutMonthly, false),
+      plan('Monthly', PRO.priceMonthly, '/ month', 'Everything in Pro, billed monthly.', PRO.checkoutMonthly, false),
       plan('Lifetime', PRO.priceLifetime, 'once', 'Pay once, keep Pro and every future update.', PRO.checkoutLifetime, true)),
     h('ul', { class: 'pro-features' }, FEATURES.map(([ic, text]) => h('li', null, icon(ic, 15), text))),
     h('div', { class: 'pro-key' },
@@ -53,7 +53,7 @@ export function createProDialog({ pro }) {
           toast('Pro removed from this browser');
         },
       }, 'Remove from this device')),
-    h('p', { class: 'note' }, 'Monthly plans renew each month and can be cancelled anytime from “Manage plan”. A license key works in a few browsers at once; remove it from one to use it on another.'));
+    h('p', { class: 'note' }, 'Your plan, invoices and payment details are under “Manage plan”. A license key works in a few browsers at once; remove it from one to use it on another.'));
 
   const closeBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => close() }, icon('close', 16));
   const dialog = h('div', { class: 'modal pro-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pro-title' },
