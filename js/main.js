@@ -11,6 +11,8 @@ import { h, icon, toast } from './ui/dom.js';
 import { buildPanels } from './ui/panels.js';
 import { createStage } from './ui/stage.js';
 import { createExportDialog } from './ui/export-dialog.js';
+import { createPro, PRO_PRESETS } from './pro.js';
+import { createProDialog } from './ui/pro-dialog.js';
 import { createCurveOverlay } from './ui/curve-overlay.js';
 import { createKeys } from './ui/keys.js';
 import { createKeyEditor } from './ui/keyframe-editor.js';
@@ -58,7 +60,7 @@ function showFatal(message) {
   stage.append(h('div', { class: 'fatal' },
     h('h2', null, 'Your browser can’t run the renderer'),
     h('p', null, message),
-    h('p', null, 'Backdrop needs WebGL 2 — any recent Chrome, Edge, Firefox or Safari (15+) works. Check that hardware acceleration is turned on.')));
+    h('p', null, 'Hueloop needs WebGL 2 — any recent Chrome, Edge, Firefox or Safari (15+) works. Check that hardware acceleration is turned on.')));
 }
 
 async function main() {
@@ -71,6 +73,11 @@ async function main() {
     dirty = true;
   };
   onLayersChange(requestRender);
+
+  // ---- Hueloop Pro (license in this browser, upgrade dialog)
+  const pro = createPro();
+  createProDialog({ pro });
+  pro.refresh().catch(() => {});
 
   // ---- UI state shared between components
   const listeners = new Map();
@@ -118,8 +125,9 @@ async function main() {
   const presetsGrid = h('div', { class: 'preset-grid' });
   const cards = SCENE_PRESETS.map((p) => {
     const img = h('img', { alt: '', width: 96, height: 60, decoding: 'async' });
-    const card = h('button', { type: 'button', class: 'preset-card', title: p.name, onclick: () => applyPreset(p) },
-      h('span', { class: 'preset-thumb' }, img), h('span', { class: 'preset-name' }, p.name));
+    const isProPreset = PRO_PRESETS.has(p.id);
+    const card = h('button', { type: 'button', class: 'preset-card', title: isProPreset ? `${p.name} · Pro preset (try it free; free exports carry a watermark)` : p.name, onclick: () => applyPreset(p) },
+      h('span', { class: 'preset-thumb' }, img, isProPreset ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null), h('span', { class: 'preset-name' }, p.name));
     card.dataset.id = p.id;
     return { p, img, card };
   });
@@ -192,6 +200,7 @@ async function main() {
     },
   });
   ui.audio = audio;
+  ui.pro = pro;
   ui.audioActive = () => audio.active;
   ui.onAudioTrack = () => {
     if (!audio.active) toast('Linked to the music. Now start the microphone or a music file in Motion → Music.', { ms: 4200 });
@@ -246,6 +255,7 @@ async function main() {
   let exporting = false;
   const exportDialog = createExportDialog({
     store,
+    pro,
     getLoopT: () => ui.loopT,
     onSwitchToMotion: () => setOutput('motion'),
     setBusy: (on) => {
@@ -366,6 +376,21 @@ async function main() {
   $('surprise').addEventListener('click', surprise);
   $('share').prepend(icon('share', 16));
   $('share').addEventListener('click', () => exportDialog.copyLink());
+  // Top-bar Pro button: "Go Pro" for free users, a Pro badge once a license is active.
+  const proBtn = $('pro');
+  proBtn.prepend(icon('sparkles', 16));
+  proBtn.addEventListener('click', () => pro.upgrade());
+  const syncPro = () => {
+    const on = pro.isPro();
+    proBtn.classList.toggle('active', on);
+    proBtn.querySelector('.label').textContent = on ? 'Pro' : 'Go Pro';
+    proBtn.title = on ? 'Hueloop Pro is active' : 'Upgrade to Hueloop Pro';
+    document.body.classList.toggle('is-pro', on);
+  };
+  pro.onChange(syncPro);
+  syncPro();
+  // Links like ?upgrade open the Pro dialog (for pricing links in posts and emails).
+  if (new URLSearchParams(location.search).has('upgrade')) setTimeout(() => pro.upgrade(), 400);
   $('export').prepend(icon('download', 16));
   $('export').addEventListener('click', () => exportDialog.open(store.state.output === 'still' ? 'image' : null));
   $('help').append(icon('keyboard', 16));

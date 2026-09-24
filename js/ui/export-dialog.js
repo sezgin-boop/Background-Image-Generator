@@ -6,6 +6,7 @@ import {
   exportImage, exportVideo, exportGif, exportPack, exportHTML, outputSize, sizeForShortSide, videoSupport, PACK_SIZES,
 } from '../export.js';
 import { encodeShare, hydrate } from '../state.js';
+import { proContent, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT } from '../pro.js';
 
 const PREFS_KEY = 'backdrop:export';
 
@@ -27,7 +28,19 @@ function seg(options, get, set) {
   const btns = options.map((o) => h('button', { type: 'button', class: 'seg-btn', title: o.title || '', onclick: () => { set(o.value); refresh(); } }, o.label));
   const refresh = () => btns.forEach((b, i) => b.classList.toggle('active', options[i].value === get()));
   refresh();
-  return { el: h('div', { class: 'segmented wrap' }, btns), refresh };
+  return { el: h('div', { class: 'segmented wrap' }, btns), refresh, btns, options };
+}
+
+/** Mark the options of a segmented control that need Pro. Returns a function that shows/hides the marks. */
+function proMarks(segObj, locked) {
+  const marks = [];
+  segObj.options.forEach((o, i) => {
+    if (!locked(o.value)) return;
+    const m = h('span', { class: 'pro-chip' }, 'PRO');
+    segObj.btns[i].append(m);
+    marks.push(m);
+  });
+  return (isPro) => marks.forEach((m) => (m.hidden = isPro));
 }
 
 const field = (label, control, hint) =>
@@ -57,8 +70,26 @@ function progressUI() {
   };
 }
 
-export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion }) {
+export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion, pro }) {
   const prefs = loadPrefs();
+  const isPro = () => (pro ? pro.isPro() : true);
+  // Free users keep the settings they chose, but exports use the largest free option.
+  const effScale = () => (isPro() ? prefs.scale : 1);
+  const effShort = () => (isPro() || FREE_VIDEO_SHORT.includes(prefs.vshort) ? prefs.vshort : 1080);
+  const guard = (setter, freeOk, reason) => (v) => {
+    if (!isPro() && !freeOk(v)) {
+      pro?.upgrade(reason);
+      return;
+    }
+    setter(v);
+  };
+  const needPro = (reason, fn) => (...args) => {
+    if (!isPro()) {
+      pro?.upgrade(reason);
+      return;
+    }
+    fn(...args);
+  };
   const save = () => {
     try {
       localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
@@ -77,13 +108,16 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
 
   // ---- Image tab
   const imgFormat = seg([{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }, { value: 'webp', label: 'WebP' }], get('format'), set('format'));
-  const imgScale = seg([1, 2, 3, 4].map((v) => ({ value: v, label: `${v}×` })), get('scale'), set('scale'));
+  const imgScale = seg([1, 2, 3, 4].map((v) => ({ value: v, label: `${v}×` })), effScale,
+    guard(set('scale'), (v) => v === 1, 'Full-size and larger images (up to 8K) are part of Pro.'));
+  const scaleMarks = proMarks(imgScale, (v) => v > 1);
   const qRange = h('input', { type: 'range', min: 0.5, max: 1, step: 0.01, 'aria-label': 'Quality' });
   qRange.value = prefs.quality;
   qRange.addEventListener('input', () => set('quality')(parseFloat(qRange.value)));
   const qField = field('Quality', qRange);
   const imgSize = h('div', { class: 'out-size' });
   const frameNote = h('p', { class: 'note' });
+  const imgPro = h('p', { class: 'note pro-note', hidden: true });
   const imgBtn = h('button', { type: 'button', class: 'btn primary wide', onclick: doImage }, icon('download', 16), 'Download image');
 
   const packChips = PACK_SIZES.map((p) => {
@@ -97,13 +131,15 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
     return { b, p };
   });
   const packProgress = progressUI();
-  const packBtn = h('button', { type: 'button', class: 'btn wide', onclick: doPack }, icon('download', 16), 'Download pack (.zip)');
+  const packLock = h('span', { class: 'pro-chip' }, 'PRO');
+  const packBtn = h('button', { type: 'button', class: 'btn wide', onclick: needPro('The wallpaper pack is part of Pro.', doPack) }, icon('download', 16), 'Download pack (.zip)', packLock);
   const imageTab = h('div', { class: 'tab-pane' },
     field('Format', imgFormat.el),
     field('Resolution', imgScale.el),
     qField,
     imgSize,
     frameNote,
+    imgPro,
     imgBtn,
     h('div', { class: 'pane-divider' }),
     h('div', { class: 'field' },
@@ -118,7 +154,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
     { value: 'webm', label: 'WebM', title: 'VP9 — great for the web' },
     { value: 'gif', label: 'GIF', title: 'Animated GIF — for slides, email and chat' },
   ], get('vformat'), set('vformat'));
-  const vShort = seg([720, 1080, 1440, 2160].map((v) => ({ value: v, label: v === 2160 ? '4K' : `${v}p` })), get('vshort'), set('vshort'));
+  const vShort = seg([720, 1080, 1440, 2160].map((v) => ({ value: v, label: v === 2160 ? '4K' : `${v}p` })), effShort,
+    guard(set('vshort'), (v) => FREE_VIDEO_SHORT.includes(v), 'Videos in 1440p and 4K are part of Pro.'));
+  const shortMarks = proMarks(vShort, (v) => !FREE_VIDEO_SHORT.includes(v));
   const vFps = seg([24, 25, 30, 50, 60].map((v) => ({ value: v, label: `${v}` })), get('fps'), set('fps'));
   const gifWidth = seg([480, 640, 800, 1080].map((v) => ({ value: v, label: `${v}px` })), get('gifWidth'), set('gifWidth'));
   const gifFps = seg([12, 15, 20, 25].map((v) => ({ value: v, label: `${v}` })), get('gifFps'), set('gifFps'));
@@ -135,17 +173,22 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
   const cancelBtn = h('button', { type: 'button', class: 'btn wide', hidden: true, onclick: () => abort?.abort() }, 'Cancel');
   const support = videoSupport();
   const vNote = h('p', { class: 'note' });
+  const vPro = h('p', { class: 'note pro-note', hidden: true },
+    'Free videos and GIFs carry a small “Made with Hueloop” mark. ',
+    h('button', { type: 'button', class: 'link-btn', onclick: () => pro?.upgrade('Pro removes the watermark from videos and GIFs.') }, 'Remove it with Pro'));
   const stillNotice = h('div', { class: 'still-notice' },
     h('p', { class: 'lead' }, 'This design is set to Still, so it has no animation to record.'),
     h('button', { type: 'button', class: 'btn primary wide', onclick: () => { onSwitchToMotion?.(); update(); } }, icon('motion', 16), 'Switch to Motion'));
   const videoControls = h('div', { class: 'tab-stack' },
     field('Format', vFormat.el), fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
-    vInfo, vNote, vProgress.el, vBtn, cancelBtn);
+    vInfo, vNote, vPro, vProgress.el, vBtn, cancelBtn);
   const videoTab = h('div', { class: 'tab-pane' }, stillNotice, videoControls);
 
   // ---- Live wallpaper tab
   const wMax = seg([{ value: 1920, label: '1080p' }, { value: 2560, label: '1440p' }, { value: 3840, label: '4K' }], get('wmax'), set('wmax'));
   const wFps = seg([{ value: 30, label: '30 fps' }, { value: 60, label: '60 fps' }], get('wfps'), set('wfps'));
+  const wallReason = 'Live wallpapers are part of Pro.';
+  const wallLock = h('span', { class: 'pro-chip' }, 'PRO');
   const wallTab = h('div', { class: 'tab-pane' },
     h('p', { class: 'lead' }, 'A single, self-contained HTML file that renders your background live on the GPU — infinitely, at any screen size, in a few hundred KB.'),
     field('Max resolution', wMax.el),
@@ -156,8 +199,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
       h('li', null, h('b', null, 'Streaming & signage'), ' — OBS browser source, lobby screens, kiosks'),
       h('li', null, h('b', null, 'Websites'), ' — host it and embed with an <iframe> as a hero background')),
     h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn wide', onclick: () => doHTML(true) }, icon('eye', 16), 'Preview'),
-      h('button', { type: 'button', class: 'btn primary wide', onclick: () => doHTML(false) }, icon('code', 16), 'Download .html')));
+      h('button', { type: 'button', class: 'btn wide', onclick: needPro(wallReason, () => doHTML(true)) }, icon('eye', 16), 'Preview'),
+      h('button', { type: 'button', class: 'btn primary wide', onclick: needPro(wallReason, () => doHTML(false)) }, icon('code', 16), 'Download .html', wallLock)));
 
   // ---- Project tab
   const nameInput = h('input', { type: 'text', class: 'text-input', maxlength: 60, 'aria-label': 'Project name' });
@@ -180,7 +223,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
       toast(`Imported “${store.state.name}”`);
       close();
     } catch {
-      toast('That file is not a valid Backdrop project.', { error: true });
+      toast('That file is not a valid Hueloop project.', { error: true });
     }
     fileInput.value = '';
   });
@@ -192,7 +235,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
         type: 'button', class: 'btn wide', onclick: () => {
           // Pictures used by the image layer travel inside the project file.
           const blob = new Blob([JSON.stringify({ ...store.state, assets: assetUrls(usedAssets(store.state)) }, null, 2)], { type: 'application/json' });
-          downloadBlob(blob, `${slug(store.state.name)}.backdrop.json`).then((ok) => ok && toast('Project saved'));
+          downloadBlob(blob, `${slug(store.state.name)}.hueloop.json`).then((ok) => ok && toast('Project saved'));
         },
       }, icon('download', 16), 'Save .json')),
     h('button', { type: 'button', class: 'btn wide', onclick: () => fileInput.click() }, icon('upload', 16), 'Open project (.json)'),
@@ -224,8 +267,17 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
     [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps].forEach((x) => x.refresh());
     const s = store.state;
     qField.hidden = prefs.format === 'png';
-    const is = outputSize(s, prefs.scale);
-    imgSize.textContent = `${is.width} × ${is.height} px${is.clamped ? ' (limited by your GPU)' : ''}`;
+    const pro_ = isPro();
+    [scaleMarks, shortMarks].forEach((f) => f(pro_));
+    packLock.hidden = pro_;
+    wallLock.hidden = pro_;
+    const is = outputSize(s, effScale(), { max: pro_ ? undefined : FREE_IMAGE_SIDE });
+    const full = outputSize(s, 1);
+    imgSize.textContent = `${is.width} × ${is.height} px${is.clamped && pro_ ? ' (limited by your GPU)' : ''}${!pro_ && full.width > is.width ? ` · ${full.width} × ${full.height} with Pro` : ''}`;
+    const uses = proContent(s);
+    imgPro.hidden = pro_ || !uses.length;
+    imgPro.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free images carry a small watermark.` : '';
+    vPro.hidden = pro_;
     frameNote.textContent = s.output === 'still'
       ? 'Exports the still frame shown in the preview, with every effect, at full resolution.'
       : `Exports the frame at ${(getLoopT() * s.anim.duration).toFixed(1)} s, with every effect, at full resolution. Pause and scrub the timeline to pick another moment.`;
@@ -244,9 +296,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
     if (isGif) {
       const gh = Math.round((prefs.gifWidth * s.canvas.height) / s.canvas.width);
       vInfo.textContent = `${prefs.gifWidth} × ${gh} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.gifFps)} frames · loops forever`;
-      vNote.textContent = 'GIFs are limited to 256 colors. Backdrop builds one palette for the whole loop and uses ordered dithering, so gradients stay smooth and don’t shimmer. Keep GIFs short and small; use MP4 for anything large.';
+      vNote.textContent = 'GIFs are limited to 256 colors. Hueloop builds one palette for the whole loop and uses ordered dithering, so gradients stay smooth and don’t shimmer. Keep GIFs short and small; use MP4 for anything large.';
     } else {
-      const vs = sizeForShortSide(s, prefs.vshort);
+      const vs = sizeForShortSide(s, effShort());
       vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.fps)} frames · seamless loop`;
       vNote.textContent = support.webcodecs
         ? 'Rendered frame by frame (not screen-recorded), so motion is perfectly smooth and the end joins the start seamlessly — ideal for looping video backgrounds.'
@@ -266,7 +318,11 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
   async function doImage() {
     setWorking(true);
     try {
-      const res = await exportImage(store.state, getLoopT(), { format: prefs.format, scale: prefs.scale, quality: prefs.quality });
+      const free = !isPro();
+      const res = await exportImage(store.state, getLoopT(), {
+        format: prefs.format, scale: effScale(), quality: prefs.quality,
+        maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0,
+      });
       if (await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}.${res.ext}`)) {
         toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
       }
@@ -304,10 +360,10 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
     vBtn.hidden = true;
     const isGif = prefs.vformat === 'gif';
     try {
-      const opts = { loops: prefs.loops, onProgress: (p) => vProgress.set(p), signal: abort.signal };
+      const opts = { loops: prefs.loops, watermark: !isPro(), onProgress: (p) => vProgress.set(p), signal: abort.signal };
       const res = isGif
         ? await exportGif(store.state, { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
-        : await exportVideo(store.state, { ...opts, container: prefs.vformat, short: prefs.vshort, fps: prefs.fps, quality: prefs.vquality });
+        : await exportVideo(store.state, { ...opts, container: prefs.vformat, short: effShort(), fps: prefs.fps, quality: prefs.vquality });
       const fps = isGif ? prefs.gifFps : prefs.fps;
       const saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
       const mb = (res.blob.size / 1048576).toFixed(1);
@@ -391,6 +447,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
     if (e.key === 'Escape' && !backdrop.hidden) close();
   });
   store.subscribe(() => {
+    if (!backdrop.hidden) update();
+  });
+  pro?.onChange(() => {
     if (!backdrop.hidden) update();
   });
 
