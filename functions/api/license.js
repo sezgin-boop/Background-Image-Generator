@@ -2,7 +2,8 @@
 //
 // Settings (Cloudflare → your Pages project → Settings → Variables):
 //   LS_STORE_ID    your Lemon Squeezy store id (a number; Settings → Stores)
-//   LS_PRODUCT_ID  the Hueloop Pro product id (a number; several can be comma-separated)
+//   LS_PRODUCT_ID  the Hueloop Pro product id (a number; several can be comma-separated, e.g. one
+//                  product for Monthly and one for Lifetime)
 //
 // Lemon Squeezy's license API needs no secret key; this function makes sure a key belongs to your
 // store and product before the app unlocks Pro, and keeps the app on its own origin.
@@ -55,7 +56,8 @@ export async function onRequestPost({ request, env }) {
   return json({
     valid,
     status,
-    plan: meta.variant_name || '',
+    // Separate products per plan have a single "Default" variant: show the product name then.
+    plan: meta.variant_name && meta.variant_name !== 'Default' ? meta.variant_name : meta.product_name || '',
     email: meta.customer_email || '',
     instanceId: data?.instance?.id || instanceId,
     error: valid ? '' : friendly(data?.error, status),
