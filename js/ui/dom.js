@@ -90,8 +90,8 @@ export async function downloadBlob(blob, filename) {
 }
 
 export function slug(str) {
-  return String(str || 'backdrop')
+  return String(str || 'hueloop')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'backdrop';
+    .replace(/^-|-$/g, '') || 'hueloop';
 }

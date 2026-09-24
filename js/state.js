@@ -267,7 +267,7 @@ export function defaultState() {
     },
     text: {
       on: false,
-      content: 'Backdrop',
+      content: 'Hueloop',
       font: 'sans',
       weight: 700,
       italic: false,

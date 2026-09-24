@@ -1,4 +1,4 @@
-// Backdrop Pro: the license a buyer activated in this browser, and which features need it.
+// Hueloop Pro: the license a buyer activated in this browser, and which features need it.
 // Everything renders on the user's device, so these checks keep honest people honest; they are
 // not meant to stop someone who edits the page's code.
 
@@ -99,7 +99,7 @@ export function createPro() {
   async function activate(rawKey) {
     const key = String(rawKey || '').trim();
     if (!/^[A-Za-z0-9-]{8,80}$/.test(key)) throw new Error('That doesn’t look like a license key. Copy it from your receipt email.');
-    const data = await call('activate', { key, name: `Backdrop on ${navigator.platform || 'web'}`.slice(0, 60) });
+    const data = await call('activate', { key, name: `Hueloop on ${navigator.platform || 'web'}`.slice(0, 60) });
     if (!data.valid) throw new Error(data.error || 'This license key isn’t active.');
     accept(key, data);
     return data.plan;

@@ -60,7 +60,7 @@ function showFatal(message) {
   stage.append(h('div', { class: 'fatal' },
     h('h2', null, 'Your browser can’t run the renderer'),
     h('p', null, message),
-    h('p', null, 'Backdrop needs WebGL 2 — any recent Chrome, Edge, Firefox or Safari (15+) works. Check that hardware acceleration is turned on.')));
+    h('p', null, 'Hueloop needs WebGL 2 — any recent Chrome, Edge, Firefox or Safari (15+) works. Check that hardware acceleration is turned on.')));
 }
 
 async function main() {
@@ -74,7 +74,7 @@ async function main() {
   };
   onLayersChange(requestRender);
 
-  // ---- Backdrop Pro (license in this browser, upgrade dialog)
+  // ---- Hueloop Pro (license in this browser, upgrade dialog)
   const pro = createPro();
   createProDialog({ pro });
   pro.refresh().catch(() => {});
@@ -384,7 +384,7 @@ async function main() {
     const on = pro.isPro();
     proBtn.classList.toggle('active', on);
     proBtn.querySelector('.label').textContent = on ? 'Pro' : 'Go Pro';
-    proBtn.title = on ? 'Backdrop Pro is active' : 'Upgrade to Backdrop Pro';
+    proBtn.title = on ? 'Hueloop Pro is active' : 'Upgrade to Hueloop Pro';
     document.body.classList.toggle('is-pro', on);
   };
   pro.onChange(syncPro);

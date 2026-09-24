@@ -1,4 +1,4 @@
-// "Backdrop Pro" dialog: the two plans, license-key activation, and the license on this device.
+// "Hueloop Pro" dialog: the two plans, license-key activation, and the license on this device.
 
 import { h, icon, toast } from './dom.js';
 import { PRO } from '../config.js';
@@ -42,7 +42,7 @@ export function createProDialog({ pro }) {
   const keyEl = h('code');
   const emailEl = h('span');
   const ownView = h('div', { class: 'pro-own' },
-    h('div', { class: 'pro-own-head' }, icon('sparkles', 18), h('span', null, 'Backdrop Pro is active'), planEl),
+    h('div', { class: 'pro-own-head' }, icon('sparkles', 18), h('span', null, 'Hueloop Pro is active'), planEl),
     h('dl', { class: 'pro-own-list' }, h('dt', null, 'License'), h('dd', null, keyEl), h('dt', null, 'Email'), h('dd', null, emailEl)),
     h('div', { class: 'btn-row' },
       h('a', { class: 'btn wide', href: PRO.manageUrl, target: '_blank', rel: 'noopener' }, 'Manage plan'),
@@ -57,7 +57,7 @@ export function createProDialog({ pro }) {
 
   const closeBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => close() }, icon('close', 16));
   const dialog = h('div', { class: 'modal pro-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pro-title' },
-    h('header', { class: 'modal-head' }, h('h2', { id: 'pro-title' }, h('span', { class: 'pro-mark' }, 'PRO'), 'Backdrop Pro'), closeBtn),
+    h('header', { class: 'modal-head' }, h('h2', { id: 'pro-title' }, h('span', { class: 'pro-mark' }, 'PRO'), 'Hueloop Pro'), closeBtn),
     h('div', { class: 'pro-body' }, buyView, ownView),
     h('footer', { class: 'pro-foot' },
       h('a', { href: 'terms.html', target: '_blank' }, 'Terms & refunds'),
@@ -74,7 +74,7 @@ export function createProDialog({ pro }) {
     try {
       const planName = await pro.activate(keyInput.value);
       keyInput.value = '';
-      toast(`Welcome to Backdrop Pro${planName ? ` (${planName})` : ''}!`, { ms: 4000 });
+      toast(`Welcome to Hueloop Pro${planName ? ` (${planName})` : ''}!`, { ms: 4000 });
     } catch (e) {
       keyError.textContent = e.message;
       keyError.hidden = false;

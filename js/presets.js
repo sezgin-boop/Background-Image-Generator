@@ -1796,7 +1796,7 @@ export const SCENE_PRESETS = [
       shape: { mode: 'mesh', meshSoftness: 1.7 },
       distort: { warp: 0.15, warpScale: 0.9, warpDetail: 2, liquid: 0.05, seed: 3 },
       glass: { style: 'clear', maskShape: 'card', maskX: 0.5, maskY: 0.5, maskW: 0.95, maskH: 0.56, maskRadius: 0.06, maskBlur: 0.45, maskTint: 0.1, maskRim: 0.9, maskShadow: 0.35, maskRefract: 0.35, maskBevel: 0.035, dispersion: 0.25 },
-      text: { on: true, content: 'BACKDROP', font: 'sans', weight: 900, size: 0.28, spacing: 0.02, color: '#ffffff', x: 0.5, y: 0.5, place: 'behind' },
+      text: { on: true, content: 'HUELOOP', font: 'sans', weight: 900, size: 0.28, spacing: 0.02, color: '#ffffff', x: 0.5, y: 0.5, place: 'behind' },
       effects: { grain: 0.06, grainBlend: 'softLight', vignette: 0.1 },
       anim: { meshMotion: 0.4, evolve: 1, drift: 0.1 },
     },

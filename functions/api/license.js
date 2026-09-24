@@ -1,8 +1,8 @@
-// Cloudflare Pages Function at /api/license: checks Backdrop Pro license keys with Lemon Squeezy.
+// Cloudflare Pages Function at /api/license: checks Hueloop Pro license keys with Lemon Squeezy.
 //
 // Settings (Cloudflare → your Pages project → Settings → Variables):
 //   LS_STORE_ID    your Lemon Squeezy store id (a number; Settings → Stores)
-//   LS_PRODUCT_ID  the Backdrop Pro product id (a number; several can be comma-separated)
+//   LS_PRODUCT_ID  the Hueloop Pro product id (a number; several can be comma-separated)
 //
 // Lemon Squeezy's license API needs no secret key; this function makes sure a key belongs to your
 // store and product before the app unlocks Pro, and keeps the app on its own origin.
@@ -27,7 +27,7 @@ export async function onRequestPost({ request, env }) {
   if (!env.LS_STORE_ID) return json({ valid: false, error: 'The store isn’t set up yet.' }, 503);
 
   const form = new URLSearchParams({ license_key: key });
-  if (action === 'activate') form.set('instance_name', String(body.name || 'Backdrop').slice(0, 60));
+  if (action === 'activate') form.set('instance_name', String(body.name || 'Hueloop').slice(0, 60));
   else if (instanceId) form.set('instance_id', instanceId);
 
   let res;

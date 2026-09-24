@@ -174,7 +174,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const support = videoSupport();
   const vNote = h('p', { class: 'note' });
   const vPro = h('p', { class: 'note pro-note', hidden: true },
-    'Free videos and GIFs carry a small “Made with Backdrop” mark. ',
+    'Free videos and GIFs carry a small “Made with Hueloop” mark. ',
     h('button', { type: 'button', class: 'link-btn', onclick: () => pro?.upgrade('Pro removes the watermark from videos and GIFs.') }, 'Remove it with Pro'));
   const stillNotice = h('div', { class: 'still-notice' },
     h('p', { class: 'lead' }, 'This design is set to Still, so it has no animation to record.'),
@@ -223,7 +223,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       toast(`Imported “${store.state.name}”`);
       close();
     } catch {
-      toast('That file is not a valid Backdrop project.', { error: true });
+      toast('That file is not a valid Hueloop project.', { error: true });
     }
     fileInput.value = '';
   });
@@ -235,7 +235,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
         type: 'button', class: 'btn wide', onclick: () => {
           // Pictures used by the image layer travel inside the project file.
           const blob = new Blob([JSON.stringify({ ...store.state, assets: assetUrls(usedAssets(store.state)) }, null, 2)], { type: 'application/json' });
-          downloadBlob(blob, `${slug(store.state.name)}.backdrop.json`).then((ok) => ok && toast('Project saved'));
+          downloadBlob(blob, `${slug(store.state.name)}.hueloop.json`).then((ok) => ok && toast('Project saved'));
         },
       }, icon('download', 16), 'Save .json')),
     h('button', { type: 'button', class: 'btn wide', onclick: () => fileInput.click() }, icon('upload', 16), 'Open project (.json)'),
@@ -296,7 +296,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     if (isGif) {
       const gh = Math.round((prefs.gifWidth * s.canvas.height) / s.canvas.width);
       vInfo.textContent = `${prefs.gifWidth} × ${gh} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.gifFps)} frames · loops forever`;
-      vNote.textContent = 'GIFs are limited to 256 colors. Backdrop builds one palette for the whole loop and uses ordered dithering, so gradients stay smooth and don’t shimmer. Keep GIFs short and small; use MP4 for anything large.';
+      vNote.textContent = 'GIFs are limited to 256 colors. Hueloop builds one palette for the whole loop and uses ordered dithering, so gradients stay smooth and don’t shimmer. Keep GIFs short and small; use MP4 for anything large.';
     } else {
       const vs = sizeForShortSide(s, effShort());
       vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.fps)} frames · seamless loop`;

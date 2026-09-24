@@ -1232,7 +1232,7 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 .keys-lane .audio-tag svg { position: static; width: 11px; height: 11px; }
 .keys-lane .audio-tag .icon { display: inline-flex; }
 
-/* Backdrop Pro */
+/* Hueloop Pro */
 .pro-chip {
   display: inline-flex;
   align-items: center;

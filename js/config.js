@@ -1,5 +1,5 @@
-// Store settings for Backdrop Pro. Fill in the two checkout links from your Lemon Squeezy
-// dashboard (Products → Backdrop Pro → each variant → Share → Checkout URL).
+// Store settings for Hueloop Pro. Fill in the two checkout links from your Lemon Squeezy
+// dashboard (Products → Hueloop Pro → each variant → Share → Checkout URL).
 
 export const PRO = {
   // Where buyers pay. Leave empty until the store is set up: the upgrade screen then says
