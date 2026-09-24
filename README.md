@@ -16,6 +16,7 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
   - **Mesh**: color points you drag directly on the canvas.
   - **Linear**, **Radial**, **Conic**, **Diamond** and **Spiral**.
   - **Fluid**: an organic noise field.
+- **Curve bend (every other mode).** Outside Curves mode, the X and Y curves bend the design instead: raise a point of the X curve to lift that part of the image, move a Y curve point to shift it sideways. Each curve has its own **Bend** amount (at 1 the image follows the curve exactly), and editing a curve switches its bend on. Press **C** to drag them on the canvas in any mode; curve scroll and wave animate the bend too.
 - **Mapping.** Edge handling (clamp, repeat or mirror), repeat count, offset, a tone curve, and posterized bands with adjustable feather.
 
 ### Distortion
@@ -125,7 +126,7 @@ Any setting can be animated, not just the built-in motion:
 | `Space` | Play / pause |
 | `←` `→` | Step one frame (hold Shift to step one second) |
 | `R` / `Shift+R` | Next cinematic palette / random scene |
-| `C` | Edit the curves on the canvas (Curves mode) |
+| `C` | Edit the X/Y curves on the canvas |
 | `E` | Export |
 | `F` | Fullscreen preview |
 | `H` | Show / hide handles |

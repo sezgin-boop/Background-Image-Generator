@@ -245,6 +245,7 @@ uniform float u_pixelate;
 uniform vec4 u_curveFx;   // x amount, x repeat, x shift, y amount
 uniform vec4 u_curveFx2;  // y repeat, y shift, wave amount, wave frequency
 uniform vec3 u_curveFx3;  // wrap x, wrap y, wave phase
+uniform vec4 u_curveBend; // X bend, Y bend (outside Curves mode), X curve mean, Y curve mean
 uniform vec3 u_mirror;    // mode, line position, stretch
 uniform vec3 u_elC1[6];
 uniform vec3 u_elC2[6];
@@ -599,6 +600,21 @@ void main() {
     p = u_center + r * vec2(cos(a), sin(a));
   }
   vec2 pe = p;
+
+  // Outside Curves mode the X and Y curves bend the design: raising a point of the X curve lifts
+  // that column, moving a Y curve point right shifts that row.
+  if (u_curveBend.x > 0.0 || u_curveBend.y > 0.0) {
+    vec2 cu = vec2(p.x / u_aspect, p.y) + 0.5;
+    float bx = curveAt(curveIn(cu.x, u_curveFx.y, u_curveFx.z, u_curveFx3.x), 0.0);
+    float by = curveAt(curveIn(cu.y, u_curveFx2.x, u_curveFx2.y, u_curveFx3.y), 1.0);
+    if (u_curveFx2.z != 0.0) {
+      bx += u_curveFx2.z * 0.2 * sin(TAU * u_curveFx2.w * cu.x - u_curveFx3.z);
+      by += u_curveFx2.z * 0.2 * sin(TAU * u_curveFx2.w * cu.y - u_curveFx3.z + 1.7);
+    }
+    bx = (bx - u_curveBend.z) * u_curveFx.x * u_curveBend.x;
+    by = (by - u_curveBend.w) * u_curveFx.w * u_curveBend.y;
+    p += vec2(-by * u_aspect, bx);
+  }
 
   if (u_swirl.x != 0.0) {
     vec2 d = p - u_center;
@@ -1404,6 +1420,14 @@ void main() {
 
   setCurves(data) {
     const gl = this.gl;
+    // Mean of the X and Y curves: bending is relative to it, so the design doesn't drift away.
+    const n = Renderer.LUT;
+    const mean = (row) => {
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += data[row * n + i];
+      return sum / n;
+    };
+    this.curveMean = [mean(0), mean(1)];
     gl.bindTexture(gl.TEXTURE_2D, this.curveTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, Renderer.LUT, 3, 0, gl.RED, gl.FLOAT, data);
   }
@@ -1642,6 +1666,9 @@ void main() {
     this._set(sp, 'u_curveFx', s.xAmount ?? 1, s.xRepeat ?? 1, (s.xShift || 0) * 2 + scrollX, s.yAmount ?? 1);
     this._set(sp, 'u_curveFx2', s.yRepeat ?? 1, (s.yShift || 0) * 2 + scrollY, a.curveWave || 0, a.curveWaveFreq || 2);
     this._set(sp, 'u_curveFx3', wrapX ? 1 : 0, wrapY ? 1 : 0, Math.round(a.curveWaveSpeed || 0) * phase);
+    const cm = this.curveMean || [0.5, 0.5];
+    const bendOn = s.mode !== 'curves';
+    this._set(sp, 'u_curveBend', bendOn ? Math.max(0, s.bendX || 0) : 0, bendOn ? Math.max(0, s.bendY || 0) : 0, cm[0], cm[1]);
     const mode = R.MIRRORS[d.mirror] ?? 0;
     const mline = mode >= 3 ? (d.mirrorPos - 0.5) * aspect : d.mirrorPos - 0.5;
     this._set(sp, 'u_mirror', mode, mline, d.mirrorStretch || 1);

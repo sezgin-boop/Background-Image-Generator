@@ -344,6 +344,14 @@ async function main() {
   let saveTimer = null;
   store.subscribe((s, info) => {
     const p = info.path;
+    // Outside Curves mode a curve only acts through its Bend: switch it on at the first edit.
+    if ((p === 'shape.curveX' || p === 'shape.curveY') && s.shape.mode !== 'curves') {
+      const k = p === 'shape.curveX' ? 'bendX' : 'bendY';
+      if (!(s.shape[k] > 0)) {
+        s.shape[k] = 0.5;
+        toast(`The ${k === 'bendX' ? 'X' : 'Y'} curve now bends this design. Adjust its “Bend” in Curves.`, { ms: 3800 });
+      }
+    }
     if (p === '*' || p === 'tracks' || p.startsWith('gradient') || p.startsWith('shape.curve') || p.startsWith('shape.tone')) {
       const v = store.view();
       const key = JSON.stringify([v.gradient, v.shape.curveX, v.shape.curveY, v.shape.tone, v.shape.curveSmooth]);
@@ -358,7 +366,6 @@ async function main() {
     keyEditor.sync();
     renderScrubKeys(s);
     syncOutput(s);
-    curvesBtn.hidden = s.shape.mode !== 'curves';
     curveOverlay.draw();
     undoBtn.disabled = !store.canUndo;
     redoBtn.disabled = !store.canRedo;
@@ -406,7 +413,7 @@ async function main() {
         break;
       case 'c':
       case 'C':
-        if (store.state.shape.mode === 'curves') setCurvesOnCanvas(!curveOverlay.active);
+        setCurvesOnCanvas(!curveOverlay.active);
         break;
       case 'R':
         surprise();
@@ -528,7 +535,6 @@ async function main() {
   keyEditor.sync();
   renderScrubKeys(store.state);
   syncOutput(store.state);
-  curvesBtn.hidden = store.state.shape.mode !== 'curves';
   stage.layout();
   nameEl.value = store.state.name;
   undoBtn.disabled = true;

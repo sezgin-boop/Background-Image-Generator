@@ -118,6 +118,8 @@ export function defaultState() {
       curveY: [[0, 0.1], [0.45, 0.9], [1, 0.35]],
       tone: [[0, 0], [1, 1]],
       curveSmooth: true,
+      bendX: 0,
+      bendY: 0,
       xAmount: 1,
       xRepeat: 1,
       xShift: 0,

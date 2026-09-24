@@ -30,6 +30,12 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
     const s = state.shape;
     const a = state.anim;
     const aspect = state.canvas.width / state.canvas.height;
+    if (s.mode !== 'curves') {
+      return {
+        toUv: (u, v) => [u, v],
+        fromUv: (x, y) => [x, y],
+      };
+    }
     const phase = (ui.motionT ?? ui.loopT ?? 0) * Math.PI * 2;
     const rad = Math.PI / 180;
     const ang = s.angle * rad + (a.rotate || 0) * phase + (a.sway || 0) * rad * Math.sin(phase * Math.round(a.swaySpeed || 1));
@@ -65,7 +71,7 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
 
   function draw() {
     const state = store.view();
-    const show = active && state.shape.mode === 'curves' && !ui.fullscreen;
+    const show = active && !ui.fullscreen;
     cvs.classList.toggle('active', show);
     legend.hidden = !show;
     const r = rect();

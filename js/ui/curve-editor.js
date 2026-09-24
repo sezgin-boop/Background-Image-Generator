@@ -87,8 +87,9 @@ export function curveEditor(store, getLut) {
   keyCurve.el.classList.add('key-btn-lg');
   const root = h('div', { class: 'ctl ctl-curves' },
     h('div', { class: 'curve-toolbar' },
-      keyCurve.el,
-      h('div', { class: 'segmented compact' }, tabBtns),
+      h('div', { class: 'segmented compact grow' }, tabBtns),
+      keyCurve.el),
+    h('div', { class: 'curve-toolbar' },
       h('div', { class: 'select-wrap grow' }, presetSel, icon('chevron', 14)),
       randomBtn, mirrorBtn, invertBtn, resetBtn),
     canvas,

@@ -543,6 +543,9 @@ select option, select optgroup { background: #1a1a22; color: var(--text); }
 /* curves */
 .ctl-curves { display: flex; flex-direction: column; gap: 8px; }
 .curve-toolbar { display: flex; align-items: center; gap: 4px; }
+.curve-toolbar .segmented.compact.grow { flex: 1; }
+.curve-toolbar .segmented.compact.grow .seg-btn { flex: 1; }
+.curve-toolbar .select-wrap.grow { min-width: 0; }
 .curve-canvas {
   width: 100%;
   height: 176px;

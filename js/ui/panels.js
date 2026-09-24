@@ -191,21 +191,27 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
 
   const ce = curveEditor(store, getLut, ui);
   ui.curveEditor = ce;
-  const cv = is('curves');
+  // X/Y curves shape Curves mode; in every other mode they bend the design by "Bend".
+  const bends = (s) => s.shape.bendX > 0 || s.shape.bendY > 0;
+  const cv = (s) => s.shape.mode === 'curves' || bends(s);
+  const cvX = (s) => s.shape.mode === 'curves' || s.shape.bendX > 0;
+  const cvY = (s) => s.shape.mode === 'curves' || s.shape.bendY > 0;
   add(left, section({
     id: 'curves', title: 'Curves', items: [
       custom(ce.el, { sync: ce.sync }),
       toggle(store, { path: 'shape.curveSmooth', label: 'Smooth curves', hint: 'Off: straight lines between points for sharper, graphic shapes' }),
+      note('In this mode the X and Y curves bend the design: edit a curve (or raise its Bend) and the image follows it. The Tone curve recolors in every mode.', { when: (s) => s.shape.mode !== 'curves' && !bends(s) }),
       note('Press C (or Curves above the canvas) to drag the X and Y curves directly on the image.', { when: cv }),
-      subhead('X curve', { when: cv }),
-      slider(store, { path: 'shape.xAmount', label: 'Strength', min: 0, max: 2.5, step: 0.01, when: cv, hint: 'Flattens (below 1) or exaggerates (above 1) the curve' }),
-      slider(store, { path: 'shape.xRepeat', label: 'Repeat', min: 0.25, max: 8, step: 0.01, unit: '×', when: cv, hint: 'Tiles the curve across the canvas (mirrored)' }),
-      slider(store, { path: 'shape.xShift', label: 'Shift', min: -1, max: 1, step: 0.001, when: cv }),
-      subhead('Y curve', { when: cv }),
-      slider(store, { path: 'shape.yAmount', label: 'Strength', min: 0, max: 2.5, step: 0.01, when: cv }),
-      slider(store, { path: 'shape.yRepeat', label: 'Repeat', min: 0.25, max: 8, step: 0.01, unit: '×', when: cv }),
-      slider(store, { path: 'shape.yShift', label: 'Shift', min: -1, max: 1, step: 0.001, when: cv }),
-      note('The X and Y curves shape the image in Curves mode. The Tone curve works in every mode.', { when: (s) => s.shape.mode !== 'curves' }),
+      subhead('X curve'),
+      slider(store, { path: 'shape.bendX', label: 'Bend', min: 0, max: 1, step: 0.005, when: not('curves'), hint: 'How strongly the X curve bends this design up and down. At 1 the image follows the curve exactly' }),
+      slider(store, { path: 'shape.xAmount', label: 'Strength', min: 0, max: 2.5, step: 0.01, when: cvX, hint: 'Flattens (below 1) or exaggerates (above 1) the curve' }),
+      slider(store, { path: 'shape.xRepeat', label: 'Repeat', min: 0.25, max: 8, step: 0.01, unit: '×', when: cvX, hint: 'Tiles the curve across the canvas (mirrored)' }),
+      slider(store, { path: 'shape.xShift', label: 'Shift', min: -1, max: 1, step: 0.001, when: cvX }),
+      subhead('Y curve'),
+      slider(store, { path: 'shape.bendY', label: 'Bend', min: 0, max: 1, step: 0.005, when: not('curves'), hint: 'How strongly the Y curve bends this design sideways. At 1 the image follows the curve exactly' }),
+      slider(store, { path: 'shape.yAmount', label: 'Strength', min: 0, max: 2.5, step: 0.01, when: cvY }),
+      slider(store, { path: 'shape.yRepeat', label: 'Repeat', min: 0.25, max: 8, step: 0.01, unit: '×', when: cvY }),
+      slider(store, { path: 'shape.yShift', label: 'Shift', min: -1, max: 1, step: 0.001, when: cvY }),
     ],
   }));
 
@@ -461,12 +467,12 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'anim.rotate', label: 'Rotation', min: -4, max: 4, step: 1, integer: true, unit: 'turns' }),
       slider(store, { path: 'anim.sway', label: 'Sway', min: 0, max: 45, step: 0.5, unit: '°', hint: 'Rocks the gradient angle back and forth (objects keep their own motion)' }),
       slider(store, { path: 'anim.swaySpeed', label: 'Sway cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => s.anim.sway > 0 }),
-      subhead('Curves', { when: is('curves') }),
-      slider(store, { path: 'anim.curveScrollX', label: 'Scroll X curve', min: -6, max: 6, step: 1, integer: true, when: is('curves'), hint: 'The X curve slides across the canvas' }),
-      slider(store, { path: 'anim.curveScrollY', label: 'Scroll Y curve', min: -6, max: 6, step: 1, integer: true, when: is('curves') }),
-      slider(store, { path: 'anim.curveWave', label: 'Curve wave', min: 0, max: 1, step: 0.01, when: is('curves'), hint: 'A travelling wave that bends both curves' }),
-      slider(store, { path: 'anim.curveWaveFreq', label: 'Wave count', min: 0.5, max: 8, step: 0.1, when: (s) => is('curves')(s) && s.anim.curveWave > 0 }),
-      slider(store, { path: 'anim.curveWaveSpeed', label: 'Wave cycles', min: -6, max: 6, step: 1, integer: true, when: (s) => is('curves')(s) && s.anim.curveWave > 0 }),
+      subhead('Curves', { when: cv }),
+      slider(store, { path: 'anim.curveScrollX', label: 'Scroll X curve', min: -6, max: 6, step: 1, integer: true, when: cv, hint: 'The X curve slides across the canvas' }),
+      slider(store, { path: 'anim.curveScrollY', label: 'Scroll Y curve', min: -6, max: 6, step: 1, integer: true, when: cv }),
+      slider(store, { path: 'anim.curveWave', label: 'Curve wave', min: 0, max: 1, step: 0.01, when: cv, hint: 'A travelling wave that bends both curves' }),
+      slider(store, { path: 'anim.curveWaveFreq', label: 'Wave count', min: 0.5, max: 8, step: 0.1, when: (s) => cv(s) && s.anim.curveWave > 0 }),
+      slider(store, { path: 'anim.curveWaveSpeed', label: 'Wave cycles', min: -6, max: 6, step: 1, integer: true, when: (s) => cv(s) && s.anim.curveWave > 0 }),
       slider(store, { path: 'anim.meshMotion', label: 'Mesh orbit', min: 0, max: 1, step: 0.01, when: is('mesh') }),
       slider(store, { path: 'anim.wavesSpeed', label: 'Wave travel', min: -6, max: 6, step: 1, integer: true, when: (s) => s.distort.waves > 0 }),
       slider(store, { path: 'anim.rippleSpeed', label: 'Ripple travel', min: -8, max: 8, step: 1, integer: true, when: (s) => s.distort.ripple > 0 }),
