@@ -139,7 +139,7 @@ Any setting can be animated, not just the built-in motion:
 - The preview automatically lowers its resolution to keep editing smooth.
 
 ### Hueloop Pro
-Hueloop is free to use, with a paid **Pro** plan: **$5 a month** or **$29 once** (lifetime).
+Hueloop is free to use, with a paid **Pro** plan: **$4.99 a month** or **$29.99 once** (lifetime).
 
 | Free | Pro |
 |---|---|
@@ -190,8 +190,8 @@ This repo also includes `.github/workflows/pages.yml`, which publishes the stati
 
 1. **Lemon Squeezy store.** Sign up at [lemonsqueezy.com](https://www.lemonsqueezy.com/), create a store and complete identity and payout verification.
 2. **Product.** Create a product called *Hueloop Pro* with two variants:
-   - *Monthly*: subscription, $5 every month.
-   - *Lifetime*: single payment, $29.
+   - *Monthly*: subscription, $4.99 every month.
+   - *Lifetime*: single payment, $29.99.
 
    For both, turn on **Generate license keys** and set an activation limit (for example 3 browsers). Lemon Squeezy emails the key after purchase and shows it on the receipt.
 3. **Checkout links.** For each variant, copy its checkout URL (**Share → Checkout URL**) into `js/config.js` (`checkoutMonthly`, `checkoutLifetime`).

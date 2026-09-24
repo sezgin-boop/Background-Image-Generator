@@ -66,18 +66,28 @@ body.ready .app { opacity: 1; }
   z-index: 20;
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.logo {
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
+/* Hueloop wordmark: the second "o" is a color wheel with a sparkle in its middle. */
+.wordmark {
+  display: inline-block;
   flex: none;
-  background:
-    radial-gradient(circle at 28% 30%, #ffc07a 0 18%, transparent 46%),
-    radial-gradient(circle at 75% 70%, #ff5e8a 0 20%, transparent 55%),
-    linear-gradient(135deg, #3b1ea8, #7c5cff);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  font-family: Outfit, var(--font);
+  font-weight: 900;
+  font-size: 23px;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--text);
 }
-.brand-name { font-weight: 650; letter-spacing: -0.01em; font-size: 14px; }
+.wm-o {
+  position: relative;
+  display: inline-block;
+  padding-right: 0.04em;
+  margin-right: -0.04em;
+  background: conic-gradient(from 200deg at 49.2% 62%, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.wm-o svg { position: absolute; left: 49.2%; top: 62%; width: 0.17em; height: 0.17em; transform: translate(-50%, -50%); fill: var(--text); }
 .doc-name {
   background: transparent;
   border: 1px solid transparent;

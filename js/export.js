@@ -71,19 +71,37 @@ function drawWatermark(ctx, w, h) {
   ctx.textBaseline = 'alphabetic';
   const text = 'Made with Hueloop';
   const tw = ctx.measureText(text).width;
-  const r = px * 0.42;
+  const r = px * 0.55;
   const cx = w - pad - tw - r - px * 0.45;
   const cy = h - pad - px * 0.34;
   ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
   ctx.shadowBlur = px * 0.5;
-  const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-  g.addColorStop(0, '#7c5cff');
-  g.addColorStop(0.5, '#c55cf0');
-  g.addColorStop(1, '#ff5e8a');
+  const cols = ['#ff3d77', '#ffb300', '#2ee6a6', '#3d7dff', '#a45cff', '#ff3d77'];
+  let g;
+  if (ctx.createConicGradient) {
+    g = ctx.createConicGradient((200 - 90) * Math.PI / 180, cx, cy);
+    cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c));
+  } else {
+    g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c));
+  }
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2, true);
   ctx.fill();
+  // The sparkle in the middle of the ring.
+  const sr = r * 0.34;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - sr);
+  ctx.quadraticCurveTo(cx + sr * 0.12, cy - sr * 0.12, cx + sr, cy);
+  ctx.quadraticCurveTo(cx + sr * 0.12, cy + sr * 0.12, cx, cy + sr);
+  ctx.quadraticCurveTo(cx - sr * 0.12, cy + sr * 0.12, cx - sr, cy);
+  ctx.quadraticCurveTo(cx - sr * 0.12, cy - sr * 0.12, cx, cy - sr);
+  ctx.fill();
+  ctx.shadowBlur = px * 0.5;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
   ctx.fillText(text, w - pad, h - pad);
   ctx.restore();
