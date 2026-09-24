@@ -60,7 +60,7 @@ export function createProDialog({ pro }) {
     h('header', { class: 'modal-head' }, h('h2', { id: 'pro-title' }, h('span', { class: 'pro-mark' }, 'PRO'), 'Hueloop Pro'), closeBtn),
     h('div', { class: 'pro-body' }, buyView, ownView),
     h('footer', { class: 'pro-foot' },
-      h('a', { href: 'terms.html', target: '_blank' }, 'Terms & refunds'),
+      h('a', { href: 'terms.html', target: '_blank' }, 'Terms'),
       h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy'),
       h('span', null, 'Payments are handled by Lemon Squeezy, which also takes care of sales tax.')));
   const backdrop = h('div', { class: 'modal-backdrop', hidden: true }, dialog);
