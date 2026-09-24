@@ -326,10 +326,22 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion 
   }
 
   async function doHTML(preview) {
-    const blob = exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps, loopT: getLoopT() });
+    // Open the preview tab right away: pop-up blockers only allow it during the click.
+    const win = preview ? window.open('about:blank', '_blank') : null;
+    let blob;
+    try {
+      blob = await exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps, loopT: getLoopT() });
+    } catch (e) {
+      win?.close();
+      toast(e.message || 'Could not build the live wallpaper', { error: true, ms: 5000 });
+      return;
+    }
     if (preview) {
       const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener');
+      if (win) {
+        win.opener = null;
+        win.location.href = url;
+      } else window.open(url, '_blank', 'noopener');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } else {
       if (await downloadBlob(blob, `${slug(store.state.name)}-live.html`)) {

@@ -7,6 +7,7 @@ export const PALETTE_GROUPS = [
   { id: 'film', label: 'Film looks' },
   { id: 'neon', label: 'Neon & night' },
   { id: 'nature', label: 'Light & nature' },
+  { id: 'aura', label: 'Aura' },
   { id: 'mono', label: 'Mono' },
   { id: 'thermal', label: 'Thermal' },
 ];
@@ -44,6 +45,24 @@ export const PALETTES = [
   { id: 'rose-gold', name: 'Rose Gold', group: 'nature', colors: ['#1f1114', '#5c2f35', '#b56f6c', '#e9b8a2', '#fff0e6'] },
   { id: 'sahara-dusk', name: 'Sahara Dusk', group: 'nature', colors: ['#1a0f14', '#56243a', '#b8543e', '#eca25c', '#ffe7bf'] },
 
+  // Aura: ambient palettes inspired by the Aura Gradients catalog (MIT).
+  { id: 'aura-sunrise', name: 'Sunrise Drift', group: 'aura', colors: ['#5a1466', '#e942f7', '#f5a24a', '#c6dcef', '#fbf8f2'] },
+  { id: 'aura-amber', name: 'Amber Melt', group: 'aura', colors: ['#4a1c00', '#b3420a', '#f36b1e', '#ffb46a', '#fff7ea'] },
+  { id: 'aura-sapphire', name: 'Midnight Sapphire', group: 'aura', colors: ['#0b0e24', '#14193c', '#2d3787', '#8d95dc', '#eceefa'] },
+  { id: 'aura-nova', name: 'Aurora Nova', group: 'aura', colors: ['#00064a', '#0a2ff0', '#e942f7', '#f7a442', '#fff4e8'], grade: ['#0a1a8a', '#ffb070'] },
+  { id: 'aura-skyline', name: 'Neon Skyline', group: 'aura', colors: ['#0a0418', '#6d28d9', '#e879f9', '#22d3ee', '#eafcff'] },
+  { id: 'aura-phantom', name: 'Phantom Arc', group: 'aura', colors: ['#000000', '#02041c', '#0c18d2', '#6f8bff', '#e4d2cf'], grade: ['#050a3a', '#a8b8ff'] },
+  { id: 'aura-borealis', name: 'Aurora Borealis', group: 'aura', colors: ['#01050d', '#0f4c41', '#10b981', '#67e8f9', '#e0fff6'] },
+  { id: 'aura-cotton', name: 'Cotton Candy', group: 'aura', colors: ['#5b2a86', '#c084fc', '#f472b6', '#fdba74', '#fff7ed'] },
+  { id: 'aura-tokyo', name: 'Neon Tokyo', group: 'aura', colors: ['#0a0014', '#b0105e', '#ff00ff', '#00e5ff', '#ffff9e'] },
+  { id: 'aura-cosmic', name: 'Cosmic Dust', group: 'aura', colors: ['#05030f', '#4c2e94', '#8b5cf6', '#0b8a96', '#e0f7ff'] },
+  { id: 'aura-blood', name: 'Blood Aurora', group: 'aura', colors: ['#0a0000', '#9e140a', '#ff2800', '#ff8a3a', '#ffd9b0'], grade: ['#3a0505', '#ffb070'] },
+  { id: 'aura-terracotta', name: 'Terracotta', group: 'aura', colors: ['#3a1206', '#b8390c', '#f26b10', '#fdc58a', '#ffedd5'] },
+  { id: 'aura-jade', name: 'Frosted Jade', group: 'aura', colors: ['#063b33', '#10b981', '#06b6d4', '#6ee7b7', '#ecfdf5'] },
+  { id: 'aura-rose', name: 'Rose Quartz', group: 'aura', colors: ['#6b1d3a', '#e11d48', '#fb7185', '#fda4af', '#ffe4e6'] },
+  { id: 'aura-silver', name: 'Silver Mist', group: 'aura', colors: ['#2a2638', '#8278a0', '#a0a0b4', '#c8c8d2', '#f7f7fa'], keep: 0.7 },
+  { id: 'aura-indigo', name: 'Midnight Film', group: 'aura', colors: ['#0b0a1f', '#231f6b', '#4338ca', '#6366f1', '#c7d2fe'] },
+
   { id: 'silver', name: 'Silver', group: 'mono', colors: ['#0b0b0c', '#2e3033', '#6d7176', '#b5b9bd', '#f2f3f5'], keep: 0.8 },
   { id: 'ink', name: 'Blue Ink', group: 'mono', colors: ['#050608', '#1a1d24', '#3c4250', '#8a90a0', '#e8eaf0'], keep: 0.8 },
   { id: 'warm-grey', name: 'Warm Grey', group: 'mono', colors: ['#100e0c', '#34302b', '#6f675d', '#b4ab9f', '#f3eee6'], keep: 0.8 },
@@ -56,7 +75,7 @@ export const PALETTES = [
   { id: 'arctic-heat', name: 'Cold to Hot', group: 'thermal', colors: ['#00001a', '#00307a', '#00a8c8', '#e8f4ff', '#ffc83a', '#ff4a00'], keep: 0 },
 ];
 
-const DEFAULT_KEEP = { film: 0.6, neon: 0.5, nature: 0.55, mono: 0.8, thermal: 0 };
+const DEFAULT_KEEP = { film: 0.6, neon: 0.5, nature: 0.55, aura: 0.5, mono: 0.8, thermal: 0 };
 
 const lab = (hex) => linearToOklab(srgbToLinearRgb(hexToRgb(hex)));
 
@@ -108,6 +127,19 @@ export function applyPalette(state, palette, { grade = true } = {}) {
   for (const el of state.elements || []) {
     for (const k of ELEMENT_COLOR_KEYS) if (typeof el[k] === 'string') el[k] = map(el[k]);
   }
+  // Animated colors: recolor every key and wave color the same way.
+  for (const tr of state.tracks || []) {
+    const m = tr.path.match(/^gradient\.stops\.(\d+)\.color$/);
+    const isEl = /^elements\.\d+\.(\w+)$/.test(tr.path) && ELEMENT_COLOR_KEYS.includes(tr.path.split('.')[2]);
+    if (!m && !isEl) continue;
+    const pos = m ? state.gradient.stops[+m[1]]?.pos : undefined;
+    const recolor = (v) => (typeof v === 'string' && v.startsWith('#') ? map(v, pos) : v);
+    tr.keys.forEach((k) => (k.v = recolor(k.v)));
+    if (tr.wave) {
+      tr.wave.from = recolor(tr.wave.from);
+      tr.wave.to = recolor(tr.wave.to);
+    }
+  }
   if (grade) {
     const adj = state.adjust;
     if (palette.grade) {
@@ -127,4 +159,4 @@ export function paletteCss(p) {
 }
 
 /** Palettes the top-bar button cycles through (thermal and mono are opt-in from the panel). */
-export const CYCLE = PALETTES.filter((p) => ['film', 'neon', 'nature'].includes(p.group));
+export const CYCLE = PALETTES.filter((p) => ['film', 'neon', 'nature', 'aura'].includes(p.group));

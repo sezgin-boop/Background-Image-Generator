@@ -1,5 +1,7 @@
 // Document state: defaults, merging, a small store with undo/redo, and share-link encoding.
 
+import { normalizeTracks } from './keyframes.js';
+
 export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
@@ -201,6 +203,7 @@ export function defaultState() {
     },
     patterns: [],
     elements: [],
+    tracks: [],
     dots: {
       on: false,
       layout: 'grid',
@@ -260,6 +263,8 @@ export function defaultState() {
       curveWave: 0,
       curveWaveFreq: 2,
       curveWaveSpeed: 1,
+      pace: 0,
+      paceCycles: 1,
     },
   };
 }
@@ -369,6 +374,7 @@ export function hydrate(partial) {
       }
       return e;
     });
+  s.tracks = normalizeTracks(s.tracks);
   if (s.output !== 'still') s.output = 'motion';
   s.canvas.width = Math.max(16, Math.min(8192, Math.round(s.canvas.width)));
   s.canvas.height = Math.max(16, Math.min(8192, Math.round(s.canvas.height)));
@@ -401,18 +407,38 @@ export class Store {
     this.commitTimer = null;
   }
 
+  /** The document as it looks at the current time (keyframes applied). */
+  view() {
+    return this.keys ? this.keys.display() : this.state;
+  }
+
   subscribe(fn) {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
 
   emit(info) {
+    this.rev = (this.rev || 0) + 1;
     for (const fn of this.listeners) fn(this.state, info);
   }
 
-  /** Update one path. `commit` = true stores an undo step (debounced). */
+  /**
+   * Update one path. `commit` = true stores an undo step (debounced). When the path is animated,
+   * `keyHook` (set by the keyframe controller) writes a key at the current time instead.
+   */
   set(path, value, { commit = true } = {}) {
-    setPath(this.state, path, value);
+    if (this.keyHook?.(path, value)) {
+      this.emit({ path: 'tracks' });
+    } else {
+      setPath(this.state, path, value);
+      this.emit({ path });
+    }
+    if (commit) this.scheduleCommit();
+  }
+
+  /** Update several paths at once (e.g. x and y of a dragged object) with one notification. */
+  setMany(entries, { commit = true, path = '*' } = {}) {
+    for (const [p, v] of Object.entries(entries)) if (!this.keyHook?.(p, v)) setPath(this.state, p, v);
     this.emit({ path });
     if (commit) this.scheduleCommit();
   }

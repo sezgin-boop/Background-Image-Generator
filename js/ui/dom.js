@@ -50,6 +50,11 @@ const ICON_PATHS = {
   still: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/>',
   motion: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5Z" fill="currentColor"/>',
   curve: '<path d="M3 19c4 0 5-14 9-14s5 14 9 14"/><circle cx="12" cy="5" r="1.6" fill="currentColor"/>',
+  key: '<path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/>',
+  keys: '<path d="M7 7.5 11.5 12 7 16.5 2.5 12Z"/><path d="M17 7.5 21.5 12 17 16.5 12.5 12Z"/>',
+  wave: '<path d="M2 12c2.5-6 5.5-6 8 0s5.5 6 8 0 2-4 4-4"/>',
+  prev: '<path d="m14 6-6 6 6 6"/>',
+  next: '<path d="m10 6 6 6-6 6"/>',
 };
 
 export function icon(name, size = 16) {

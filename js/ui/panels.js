@@ -3,6 +3,7 @@
 import { h, icon } from './dom.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices } from './controls.js';
 import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
+import { remapTracks, copyTracks } from '../keyframes.js';
 import { gradientEditor } from './gradient-editor.js';
 import { curveEditor } from './curve-editor.js';
 import { SIZE_PRESETS, ALL_SIZES } from '../presets.js';
@@ -470,6 +471,11 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'anim.wavesSpeed', label: 'Wave travel', min: -6, max: 6, step: 1, integer: true, when: (s) => s.distort.waves > 0 }),
       slider(store, { path: 'anim.rippleSpeed', label: 'Ripple travel', min: -8, max: 8, step: 1, integer: true, when: (s) => s.distort.ripple > 0 }),
       slider(store, { path: 'anim.hueCycle', label: 'Hue cycle', min: -3, max: 3, step: 1, integer: true, unit: 'turns' }),
+      subhead('Pace', { hint: 'Speeds the built-in motion up and slows it down during the loop' }),
+      slider(store, { path: 'anim.pace', label: 'Ebb & flow', min: 0, max: 1, step: 0.01, hint: '0 = steady speed. Higher values make the motion surge, then almost pause, like breathing' }),
+      slider(store, { path: 'anim.paceCycles', label: 'Surges per loop', min: 1, max: 8, step: 1, integer: true, when: (s) => s.anim.pace > 0 }),
+      subhead('Keyframes'),
+      keyframeSummary(store, ui),
       note('Objects, pattern, dots, glass and glitter each have their own animation controls in their sections.'),
     ],
   }), { label: 'Motion', active: motion });
@@ -506,6 +512,25 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
 }
 
 // ---------------------------------------------------------------- data & helpers
+
+/** Motion panel: what is animated, with shortcuts into the keyframe editor. */
+function keyframeSummary(store, ui) {
+  const text = h('p', { class: 'note' });
+  const openBtn = h('button', { type: 'button', class: 'btn small grow', onclick: () => ui.openKeyEditor?.() }, icon('keys', 14), 'Open keyframe editor');
+  const clearBtn = h('button', { type: 'button', class: 'btn small', title: 'Remove every animation (settings keep their current values)', onclick: () => store.keys?.clearAll() }, 'Clear');
+  const el = h('div', { class: 'ctl' }, text, h('div', { class: 'palette-tools' }, openBtn, clearBtn));
+  return custom(el, {
+    sync(state) {
+      const n = state.tracks.length;
+      const waves = state.tracks.filter((t) => t.mode === 'wave').length;
+      const keysN = state.tracks.reduce((a, t) => a + (t.mode === 'wave' ? 0 : t.keys.length), 0);
+      text.textContent = n
+        ? `${n} animated setting${n === 1 ? '' : 's'}: ${keysN} keyframe${keysN === 1 ? '' : 's'}${waves ? `, ${waves} wave${waves === 1 ? '' : 's'}` : ''}.`
+        : 'Animate any setting: click the ◆ next to it to add a keyframe at the playhead, move the playhead, then change the value. Right-click a ◆ for a looping wave. Colors, curves, object positions and line shapes can be keyframed too.';
+      clearBtn.disabled = !n;
+    },
+  });
+}
 
 const GLASS_STYLES = [
   { value: 'none', label: 'Off', glyph: 'g-off' },
@@ -587,7 +612,11 @@ function patternLayers(store, ui) {
     onclick: act(() => {
       if (store.state.patterns.length >= MAX_PATTERN_LAYERS) return;
       const i = ui.patternLayer;
-      store.update((s) => s.patterns.splice(i + 1, 0, JSON.parse(JSON.stringify(s.patterns[i]))), { path: 'patterns' });
+      store.update((s) => {
+        s.patterns.splice(i + 1, 0, JSON.parse(JSON.stringify(s.patterns[i])));
+        remapTracks(s, 'patterns', (j) => (j > i ? j + 1 : j));
+        copyTracks(s, 'patterns', i, i + 1);
+      }, { path: 'patterns' });
       ui.patternLayer = i + 1;
       store.emit({ path: 'patterns' });
     }),
@@ -597,7 +626,10 @@ function patternLayers(store, ui) {
     onclick: act(() => {
       const i = ui.patternLayer;
       if (i >= store.state.patterns.length - 1) return;
-      store.update((s) => s.patterns.splice(i, 2, s.patterns[i + 1], s.patterns[i]), { path: 'patterns' });
+      store.update((s) => {
+        s.patterns.splice(i, 2, s.patterns[i + 1], s.patterns[i]);
+        remapTracks(s, 'patterns', (j) => (j === i ? i + 1 : j === i + 1 ? i : j));
+      }, { path: 'patterns' });
       ui.patternLayer = i + 1;
       store.emit({ path: 'patterns' });
     }),
@@ -606,7 +638,10 @@ function patternLayers(store, ui) {
     type: 'button', class: 'icon-btn', title: 'Delete layer',
     onclick: act(() => {
       const i = ui.patternLayer;
-      store.update((s) => s.patterns.splice(i, 1), { path: 'patterns' });
+      store.update((s) => {
+        s.patterns.splice(i, 1);
+        remapTracks(s, 'patterns', (j) => (j === i ? -1 : j > i ? j - 1 : j));
+      }, { path: 'patterns' });
       ui.patternLayer = Math.max(0, Math.min(i, store.state.patterns.length - 1));
       store.emit({ path: 'patterns' });
     }),

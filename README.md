@@ -9,7 +9,7 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
 ### Color and shape
 - **Gradient bar.** Up to 16 color stops. Click the bar to add a stop, drag a stop to move it, drag it off the bar to delete it. The bar also has reverse and distribute buttons.
 - **Blend space.** Choose OKLab (smooth), OKLCH (vivid hues), linear RGB or sRGB, with linear or smooth easing between stops.
-- **Cinematic palettes.** 37 film-style looks in five groups: film looks (Teal & Orange, Neon Noir, Desert Epic, Tungsten 800, Bleach Bypass…), neon & night, light & nature, mono, and thermal (Ironbow, Rainbow Heat, White Hot…). A palette is mapped onto your design by gradient order and lightness, so the image keeps its structure and only the colors change. Objects are recolored too, and film looks add a matching split-tone grade. The **Cinematic** button (or **R**) steps through them.
+- **Cinematic palettes.** 53 palettes in six groups: film looks (Teal & Orange, Neon Noir, Desert Epic, Tungsten 800, Bleach Bypass…), neon & night, light & nature, Aura (Sunrise Drift, Aurora Nova, Phantom Arc, Cosmic Dust…), mono, and thermal (Ironbow, Rainbow Heat, White Hot…). A palette is mapped onto your design by gradient order and lightness, so the image keeps its structure and only the colors change. Objects are recolored too, and film looks add a matching split-tone grade. The **Cinematic** button (or **R**) steps through them.
 - **Palette generator.** 13 color harmonies: analogous, complementary, triadic, pastel, neon and more.
 - **8 shape modes:**
   - **Curves** (Colir-style): X and Y curves sculpt how color flows. They're combined with one of 11 modes: mix, multiply, screen, overlay, hard light, soft light, lighten, darken, difference, exclusion or add. Press **C** to edit both curves directly on the canvas, like Colir: the X curve runs across the image, the Y curve (dashed) runs down it. Each curve also has strength, repeat and shift controls, smooth or straight segments, numeric point editing, mirror and random buttons, and can scroll or wave over time.
@@ -81,12 +81,22 @@ Every animated value is a whole number of cycles per loop, so every animation lo
 - glass drift and shard shimmer
 - glitter twinkle
 
+**Pace.** "Ebb & flow" speeds the built-in motion up and slows it down during the loop, 1 to 8 times per loop, like breathing. The loop stays seamless.
+
+### Keyframes
+Any setting can be animated, not just the built-in motion:
+- **Keyframe any setting.** Every slider and color has a ◆ button. Click it to add a keyframe at the playhead, move the playhead, then change the value: the setting animates between the keys. Once a setting is animated, every change you make (slider, color picker, or dragging on the canvas) sets a key at the current time.
+- **What can be animated.** Numbers, colors (blended in OKLab), gradient stop colors and positions, the X, Y and tone curves (they morph from one shape to the next, even with different point counts), object positions (the motion path is drawn on the canvas), sizes and colors, and light-line shapes.
+- **Waves.** Right-click a ◆ (or long-press it on touch) to make a setting swing between two values instead: sine, triangle, ramp up or down, square, pulse, bounce or smooth random, 1 to 16 cycles per loop, with an offset.
+- **Keyframe editor.** **Keys** in the timeline (or `K`) opens a dope sheet under the timeline. It has one row per animated setting: drag keys to retime them, double-click a lane to add a key, double-click a key to delete it, and click a row to edit it. The inspector sets each key's time, value and easing (smooth, linear, ease in, ease out, strong, overshoot, elastic, bounce or hold) and whether the animation loops back to the first key. Rows can be muted, switched between keys and wave, or removed. An "Animate a setting" menu adds new ones.
+- Key times are stored as fractions of the loop, so changing the loop length keeps the timing. Keyframes play in the preview, every export and the live wallpaper, and they are saved in projects and share links.
+
 ### Export
 - **Image.** PNG, JPG or WebP at 1×, 2×, 3× or 4× the canvas size, up to your GPU's limit (usually 8K or more).
 - **Wallpaper pack.** The same design rendered for several screens at once (desktop 4K, Full HD, ultrawide, MacBook, phone, tablet, square, video call) and downloaded as one `.zip`.
 - **Video.** MP4 (H.264) or WebM (VP9) at 720p, 1080p, 1440p or 4K, and 24, 25, 30, 50 or 60 fps, with 1 to 5 loops per file. Each frame is rendered and encoded individually with WebCodecs (not screen-recorded), so the loop is frame-exact. If WebCodecs is missing, the app falls back to real-time recording.
 - **GIF.** An animated GIF (480 to 1080 px wide, 12 to 25 fps) that loops forever. It uses one palette for the whole loop plus ordered dithering, so gradients don't shimmer.
-- **Live wallpaper.** A single self-contained `.html` file (about 70 KB) that renders the animation live at any screen size. You can use it with:
+- **Live wallpaper.** A single self-contained `.html` file (about 100 KB) that renders the animation live at any screen size. You can use it with:
   - Lively Wallpaper or Wallpaper Engine on Windows
   - Plash on macOS
   - an OBS browser source or signage screen
@@ -94,12 +104,13 @@ Every animated value is a whole number of cycles per loop, so every animation lo
 - **Project.** Share links that contain the whole design, save and open `.json` files, and autosave in the browser.
 
 ### Workflow
-- 64 curated presets in categories (Signature, Moodboard, Sun & space, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes.
+- 91 curated presets in categories (Signature, Moodboard, Aura, Sun & space, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes.
   - **Signature** (Friday, Lau, Promin, Vertex, Giger) recreates Colir's templates of the same names in Backdrop's engine, matched side by side against screenshots of the originals. Giger uses Colir's own curves and soft-light blend.
   - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs and LED screens. In Teal Eclipse and Red Lens the ball and the beam move independently.
   - **Sun & space**: Comet Light, Eclipse, Black Hole, Red Giant, Ring of Fire and Sunset Mirror.
   - **Bubbles**: Apple Silver, Apple White, Bubble Magnifier (a lens gliding between the bowls), Glossy Bubbles and Soap Bubbles.
   - **Thermal & warp**: Thermal, Heat Map, Infrared, Warp Haze, Liquid Focus and Ember Warp.
+  - **Aura** (27 presets) brings soft, ambient layered-light gradients inspired by the [Aura Gradients](https://auragradients.vercel.app/) catalog, compared side by side with it: horizon glows (Sunrise Drift, Golden Hour, Midnight Sapphire, Aurora Nova, Neon Skyline…), glowing arcs (Phantom Arc, Silver Edge, Eclipse Bloom), mesh blobs, nebulae with floating orbs and stars, prisms (Rainbow Flare, Iris Halo, Splitlight), grain, glass, flux and lattice styles. Many use keyframes and waves for their motion.
 - **Customize.** Every preset comes with its own short set of key controls (colors, shapes, object sizes and positions, motion) at the top of the effects panel.
 - Chips at the top of the effects panel jump to any section, and they light up when that effect is on.
 - Undo and redo, double-click a slider label to reset it, and arrow keys to nudge values.
@@ -118,6 +129,8 @@ Every animated value is a whole number of cycles per loop, so every animation lo
 | `E` | Export |
 | `F` | Fullscreen preview |
 | `H` | Show / hide handles |
+| `K` | Keyframe editor |
+| `[` `]` | Previous / next keyframe |
 | `Del` | Remove the selected color stop |
 | `Ctrl/⌘+Z`, `Ctrl/⌘+Shift+Z` | Undo / redo |
 | `?` | Show all shortcuts |
@@ -151,15 +164,17 @@ js/color.js             sRGB / linear / OKLab / OKLCH math, gradient baking, har
 js/curves.js            Monotone cubic curves and curve presets
 js/presets.js           Canvas sizes, scene presets and their Customize controls
 js/palettes.js          Cinematic palettes and lightness-preserving recoloring
+js/keyframes.js         Keyframe and wave tracks: easing, OKLab color and curve-shape interpolation
+js/frame.js             One frame: applies keyframes and pacing, re-bakes lookup tables, renders
 js/random.js            Palette and scene randomizers
 js/export.js            Image, wallpaper pack, video (WebCodecs), GIF and live-wallpaper export
 js/gif.js               Animated GIF encoder (median-cut palette, ordered dither, LZW)
 js/zip.js               Minimal ZIP writer for the wallpaper pack
-js/ui/*.js              Controls, panels, gradient editor, curve editor, stage, export dialog
+js/ui/*.js              Controls, panels, gradient editor, curve editor, stage, keyframe editor, export dialog
 vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
 ```
 
-Rendering happens in two passes:
+Each frame first applies the keyframe tracks to the document (only the branches they touch are copied), and re-bakes the gradient and curve lookup tables if an animated color, stop or curve changed them. Rendering then happens in two passes:
 1. **Scene pass.** Applies the distortions (pixelate → glass refraction → lens objects → mirror → kaleidoscope → swirl → waves → ripple → warp), evaluates the shape field, looks up the baked gradient, then draws the objects (suns, black holes, bubbles, light lines and lens shading). It writes to a half-float texture, storing the field value in alpha so contour lines can follow it.
 2. **Post pass.** Samples that texture's mipmaps for blur, glow and soft focus, then applies glass and lens dispersion, chromatic aberration, color grading and split toning, pattern layers, dots, vignette, glitter, grain and dithering.
 
@@ -168,3 +183,4 @@ Rendering happens in two passes:
 - 2D flow noise is based on psrdnoise by Stefan Gustavson and Ian McEwan (MIT).
 - Video containers are written with [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) and [webm-muxer](https://github.com/Vanilagy/webm-muxer) by Vanilagy (MIT).
 - Inspired by [Colir](https://colir.space/).
+- The Aura presets and palettes are inspired by [Aura Gradients](https://auragradients.vercel.app/) by Cristian Olivera (MIT).

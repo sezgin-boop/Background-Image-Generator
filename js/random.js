@@ -130,6 +130,7 @@ export function randomScene(state) {
   a.drift = round(range(0.05, 0.35));
   a.meshMotion = round(range(0.1, 0.4));
   s.elements = [];
+  s.tracks = [];
   s.preset = '';
   s.palette = '';
   s.name = 'Random';

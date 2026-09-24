@@ -1,6 +1,7 @@
 // Interactive curve editor for the X, Y and tone curves.
 
 import { h, icon } from './dom.js';
+import { keyButton } from './controls.js';
 import { curveFn, CURVE_PRESETS } from '../curves.js';
 import { sampleLut } from '../color.js';
 
@@ -31,11 +32,11 @@ export function curveEditor(store, getLut) {
   }, icon('reset', 15));
   const invertBtn = h('button', {
     type: 'button', class: 'icon-btn', title: 'Flip curve vertically',
-    onclick: () => store.set(`shape.${active}`, store.state.shape[active].map(([x, y]) => [x, 1 - y])),
+    onclick: () => store.set(`shape.${active}`, store.view().shape[active].map(([x, y]) => [x, 1 - y])),
   }, icon('swap', 15));
   const mirrorBtn = h('button', {
     type: 'button', class: 'icon-btn', title: 'Mirror curve left ↔ right',
-    onclick: () => store.set(`shape.${active}`, store.state.shape[active].map(([x, y]) => [1 - x, y]).sort((a, b) => a[0] - b[0])),
+    onclick: () => store.set(`shape.${active}`, store.view().shape[active].map(([x, y]) => [1 - x, y]).sort((a, b) => a[0] - b[0])),
   }, icon('reverse', 15));
   const randomBtn = h('button', {
     type: 'button', class: 'icon-btn', title: 'Random curve',
@@ -53,7 +54,7 @@ export function curveEditor(store, getLut) {
   const px = h('input', { type: 'text', class: 'ctl-num', inputmode: 'decimal', 'aria-label': 'Point position' });
   const py = h('input', { type: 'text', class: 'ctl-num', inputmode: 'decimal', 'aria-label': 'Point value' });
   const setPoint = () => {
-    const pts = store.state.shape[active].map((p) => [...p]);
+    const pts = store.view().shape[active].map((p) => [...p]);
     if (!pts[sel]) return;
     const last = pts.length - 1;
     let x = parseFloat(px.value);
@@ -71,7 +72,7 @@ export function curveEditor(store, getLut) {
   });
   const pointRow = h('div', { class: 'point-edit' }, 'Point', h('span', null, 'pos'), px, h('span', null, 'value'), py);
   function syncPoint() {
-    const pts = store.state.shape[active];
+    const pts = store.view().shape[active];
     if (sel >= pts.length) sel = pts.length - 1;
     const pt = pts[sel];
     if (!pt) return;
@@ -80,8 +81,13 @@ export function curveEditor(store, getLut) {
     px.disabled = sel === 0 || sel === pts.length - 1;
   }
 
+  // Keyframe the active curve: edit it at another time and the curve morphs between the shapes.
+  const CURVE_NAMES = { curveX: 'X curve', curveY: 'Y curve', tone: 'Tone curve' };
+  const keyCurve = keyButton(store, () => `shape.${active}`, () => ({ label: CURVE_NAMES[active] }));
+  keyCurve.el.classList.add('key-btn-lg');
   const root = h('div', { class: 'ctl ctl-curves' },
     h('div', { class: 'curve-toolbar' },
+      keyCurve.el,
       h('div', { class: 'segmented compact' }, tabBtns),
       h('div', { class: 'select-wrap grow' }, presetSel, icon('chevron', 14)),
       randomBtn, mirrorBtn, invertBtn, resetBtn),
@@ -91,6 +97,7 @@ export function curveEditor(store, getLut) {
 
   function syncTabs() {
     tabBtns.forEach((b, i) => b.classList.toggle('active', TABS[i].id === active));
+    keyCurve.sync();
   }
   syncTabs();
 
@@ -118,9 +125,9 @@ export function curveEditor(store, getLut) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, g.w, g.h);
     const lut = getLut();
-    const pts = store.state.shape[active];
-    const f = curveFn(pts, active === 'tone' || store.state.shape.curveSmooth !== false);
-    const tone = active === 'tone' ? null : curveFn(store.state.shape.tone);
+    const pts = store.view().shape[active];
+    const f = curveFn(pts, active === 'tone' || store.view().shape.curveSmooth !== false);
+    const tone = active === 'tone' ? null : curveFn(store.view().shape.tone);
 
     // Output strip (left): gradient colors from bottom to top.
     for (let i = 0; i < 48; i++) {
@@ -190,7 +197,7 @@ export function curveEditor(store, getLut) {
 
   let dragIdx = -1;
   const hit = (g, mx, my) => {
-    const pts = store.state.shape[active];
+    const pts = store.view().shape[active];
     let best = -1;
     let bd = 12;
     pts.forEach((pt, i) => {
@@ -214,7 +221,7 @@ export function curveEditor(store, getLut) {
     let i = hit(g, mx, my);
     if (i < 0) {
       const [x, y] = fromPx(g, mx, my);
-      const pts = store.state.shape[active].map((p) => [...p]);
+      const pts = store.view().shape[active].map((p) => [...p]);
       if (pts.length >= 12) return;
       pts.push([x, y]);
       pts.sort((a, b) => a[0] - b[0]);
@@ -238,7 +245,7 @@ export function curveEditor(store, getLut) {
       }
       return;
     }
-    const pts = store.state.shape[active].map((p) => [...p]);
+    const pts = store.view().shape[active].map((p) => [...p]);
     let [x, y] = fromPx(g, mx, my);
     const last = pts.length - 1;
     if (dragIdx === 0) x = 0;
@@ -260,7 +267,7 @@ export function curveEditor(store, getLut) {
     const g = geom();
     const [mx, my] = local(e);
     const i = hit(g, mx, my);
-    const pts = store.state.shape[active];
+    const pts = store.view().shape[active];
     if (i > 0 && i < pts.length - 1) store.set(`shape.${active}`, pts.filter((_, j) => j !== i));
   });
 
@@ -268,7 +275,10 @@ export function curveEditor(store, getLut) {
 
   return {
     el: root,
-    sync: () => draw(),
+    sync: () => {
+      keyCurve.sync();
+      draw();
+    },
     setActive(id) {
       if (active !== id) sel = 1;
       active = id;

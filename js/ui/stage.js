@@ -4,6 +4,7 @@
 import { h } from './dom.js';
 import { Renderer } from '../renderer.js';
 import { TYPE_CHAR, TYPE_LABEL } from './objects.js';
+import { animate } from '../keyframes.js';
 
 const CENTER_MODES = new Set(['radial', 'conic', 'diamond', 'spiral']);
 
@@ -63,11 +64,12 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     });
   }
 
+  // Drags read what is on screen (keyframes and motion applied) and write through store.set, so
+  // animated settings get a key at the current time.
+  const T = () => ui.motionT ?? ui.loopT;
+
   dragHandle(centerHandle, (x, y) => {
-    store.update((s) => {
-      s.shape.cx = x;
-      s.shape.cy = y;
-    }, { commit: false, path: 'shape.cx' });
+    store.setMany({ 'shape.cx': x, 'shape.cy': y }, { commit: false, path: 'shape.cx' });
   });
 
   function ensureMeshHandles(n) {
@@ -78,13 +80,14 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
       el.addEventListener('pointerdown', () => ui.select(i));
       dragHandle(el, (x, y) => {
         // Handles show animated positions; store the base position under the pointer.
-        const pt = Renderer.meshPoints(store.state, ui.loopT)[i];
-        const st = store.state.gradient.stops[i];
+        const view = store.view();
+        const pt = Renderer.meshPoints(view, T())[i];
+        const st = view.gradient.stops[i];
         const bx = x - (pt.x - st.x);
         const by = y - (pt.y - st.y);
-        store.update((s) => {
-          s.gradient.stops[i].x = Math.round(bx * 1000) / 1000;
-          s.gradient.stops[i].y = Math.round(by * 1000) / 1000;
+        store.setMany({
+          [`gradient.stops.${i}.x`]: Math.round(bx * 1000) / 1000,
+          [`gradient.stops.${i}.y`]: Math.round(by * 1000) / 1000,
         }, { commit: false, path: 'gradient.stops' });
       });
       overlay.append(el);
@@ -95,6 +98,32 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
   // ---- Scene objects: a move handle per object, plus size ring / line points for the selected one.
   let elHandles = [];
   let ptHandles = [];
+  // Motion path of the selected object when its position is keyframed.
+  const pathSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  pathSvg.setAttribute('class', 'motion-path');
+  const pathLine = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  pathSvg.append(pathLine);
+  overlay.append(pathSvg);
+  let pathKey = '';
+  function updateMotionPath(show) {
+    const s = store.state;
+    const i = ui.element;
+    const keyed = show && s.elements[i] && s.tracks.some((t) => t.on !== false && (t.path === `elements.${i}.x` || t.path === `elements.${i}.y`));
+    pathSvg.style.display = keyed ? '' : 'none';
+    if (!keyed) return;
+    const key = `${store.rev}|${i}|${fit.w}x${fit.h}`;
+    if (key === pathKey) return;
+    pathKey = key;
+    const pts = [];
+    for (let k = 0; k <= 96; k++) {
+      const e = animate(s, k / 96).elements[i];
+      if (e) pts.push(`${(e.x * fit.w).toFixed(1)},${(e.y * fit.h).toFixed(1)}`);
+    }
+    pathSvg.setAttribute('width', fit.w);
+    pathSvg.setAttribute('height', fit.h);
+    pathLine.setAttribute('points', pts.join(' '));
+  }
+
   const sizeRing = h('div', { class: 'size-ring', hidden: true });
   const sizeHandle = h('div', { class: 'handle size-handle', title: 'Drag to resize', hidden: true });
   overlay.append(sizeRing, sizeHandle);
@@ -114,23 +143,17 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
       });
       let start = null;
       dragHandle(el, (x, y) => {
-        const e = store.state.elements[i];
+        const e = store.view().elements[i];
         if (!e) return;
         if (e.type === 'line') {
           if (!start) return;
-          store.update((s) => {
-            s.elements[i].x = r3(start.ox + x - start.px);
-            s.elements[i].y = r3(start.oy + y - start.py);
-          }, { commit: false, path: 'elements' });
+          store.setMany({ [`elements.${i}.x`]: r3(start.ox + x - start.px), [`elements.${i}.y`]: r3(start.oy + y - start.py) }, { commit: false, path: 'elements' });
         } else {
-          const pose = Renderer.elementPose(e, i, ui.loopT);
-          store.update((s) => {
-            s.elements[i].x = r3(x - (pose.x - e.x));
-            s.elements[i].y = r3(y - (pose.y - e.y));
-          }, { commit: false, path: 'elements' });
+          const pose = Renderer.elementPose(e, i, T());
+          store.setMany({ [`elements.${i}.x`]: r3(x - (pose.x - e.x)), [`elements.${i}.y`]: r3(y - (pose.y - e.y)) }, { commit: false, path: 'elements' });
         }
       }, (px, py) => {
-        const e = store.state.elements[i];
+        const e = store.view().elements[i];
         start = e ? { ox: e.x, oy: e.y, px, py } : null;
       });
       overlay.append(el);
@@ -140,13 +163,13 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
 
   dragHandle(sizeHandle, (x, y) => {
     const i = ui.element;
-    const e = store.state.elements[i];
+    const e = store.view().elements[i];
     if (!e || e.type === 'line') return;
-    const pose = Renderer.elementPose(e, i, ui.loopT);
+    const pose = Renderer.elementPose(e, i, T());
     const a = aspectOf();
     const r = Math.hypot((x - pose.x) * a, y - pose.y);
     const k = pose.size / (e.size || 1);
-    store.update((s) => (s.elements[i].size = Math.max(0.01, r3(r / (k || 1)))), { commit: false, path: 'elements' });
+    store.set(`elements.${i}.size`, Math.max(0.01, r3(r / (k || 1))), { commit: false });
   });
 
   function ensurePtHandles(n) {
@@ -156,19 +179,21 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
       const el = h('div', { class: 'handle pt-handle', title: 'Drag to shape the line · double-click to remove' });
       dragHandle(el, (x, y) => {
         const i = ui.element;
-        const e = store.state.elements[i];
+        const e = store.view().elements[i];
         if (!e || e.type !== 'line' || !e.points[k]) return;
-        const anim = Renderer.linePoints(e, ui.loopT)[k];
+        const anim = Renderer.linePoints(e, T())[k];
         const dx = anim[0] - e.points[k][0];
         const dy = anim[1] - e.points[k][1];
-        store.update((s) => (s.elements[i].points[k] = [r3(x - dx), r3(y - dy)]), { commit: false, path: 'elements' });
+        const pts = e.points.map((p) => [...p]);
+        pts[k] = [r3(x - dx), r3(y - dy)];
+        store.set(`elements.${i}.points`, pts, { commit: false });
       });
       el.addEventListener('dblclick', (ev) => {
         ev.stopPropagation();
         const i = ui.element;
-        const e = store.state.elements[i];
+        const e = store.view().elements[i];
         if (!e || e.type !== 'line' || e.points.length <= 2) return;
-        store.update((s) => s.elements[i].points.splice(k, 1), { path: 'elements' });
+        store.set(`elements.${i}.points`, e.points.filter((_, j) => j !== k));
       });
       overlay.append(el);
       return el;
@@ -206,6 +231,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
       hEl.classList.toggle('active', i === ui.element);
       hEl.hidden = !show || !e.on;
     });
+    updateMotionPath(show);
     const sel = els[ui.element];
     const circleSel = show && sel && sel.on && sel.type !== 'line';
     sizeRing.hidden = !circleSel;

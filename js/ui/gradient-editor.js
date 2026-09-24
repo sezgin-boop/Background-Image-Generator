@@ -1,7 +1,8 @@
 // Gradient bar with draggable color stops, stop inspector and palette tools.
 
 import { h, icon } from './dom.js';
-import { colorInput } from './controls.js';
+import { colorInput, keyButton } from './controls.js';
+import { remapTracks } from '../keyframes.js';
 import { lutToCss, sampleLut, HARMONIES, harmonyPalette, hexToOklch } from '../color.js';
 import { randomizeColors } from '../random.js';
 
@@ -17,7 +18,7 @@ export function gradientEditor(store, ui, getLut) {
     label: 'Stop color',
     onInput: (v) => {
       const st = store.state.gradient.stops[ui.selectedStop];
-      if (st) store.update((s) => (s.gradient.stops[ui.selectedStop].color = v), { commit: false, path: 'gradient.stops' });
+      if (st) store.set(`gradient.stops.${ui.selectedStop}.color`, v, { commit: false });
     },
     onChange: () => store.commit(),
   });
@@ -25,12 +26,17 @@ export function gradientEditor(store, ui, getLut) {
   posInput.addEventListener('change', () => {
     const v = parseFloat(posInput.value);
     if (Number.isFinite(v)) {
-      store.update((s) => (s.gradient.stops[ui.selectedStop].pos = Math.min(1, Math.max(0, v / 100))), { path: 'gradient.stops' });
+      store.set(`gradient.stops.${ui.selectedStop}.pos`, Math.min(1, Math.max(0, v / 100)));
     }
   });
   const delBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Delete stop (Del)', onclick: () => removeStop(ui.selectedStop) }, icon('trash', 15));
+  // Keyframe buttons for the selected stop's color and position.
+  const keyColor = keyButton(store, () => `gradient.stops.${ui.selectedStop}.color`, () => ({ label: 'Color' }));
+  const keyPos = keyButton(store, () => `gradient.stops.${ui.selectedStop}.pos`, () => ({ label: 'Position', min: 0, max: 1, step: 0.001 }));
   const inspector = h('div', { class: 'stop-inspector' },
+    keyColor.el,
     ci.el,
+    keyPos.el,
     h('span', { class: 'pos-wrap' }, posInput, h('span', { class: 'ctl-unit' }, '%')),
     delBtn);
 
@@ -73,7 +79,10 @@ export function gradientEditor(store, ui, getLut) {
 
   function removeStop(i) {
     if (store.state.gradient.stops.length <= 2) return;
-    store.update((s) => s.gradient.stops.splice(i, 1), { path: 'gradient.stops' });
+    store.update((s) => {
+      s.gradient.stops.splice(i, 1);
+      remapTracks(s, 'gradient.stops', (j) => (j === i ? -1 : j > i ? j - 1 : j));
+    }, { path: 'gradient.stops' });
     ui.select(Math.max(0, Math.min(i, store.state.gradient.stops.length - 1)));
   }
   ui.removeSelectedStop = () => removeStop(ui.selectedStop);
@@ -116,7 +125,7 @@ export function gradientEditor(store, ui, getLut) {
       const pos = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
       removing = store.state.gradient.stops.length > 2 && Math.abs(ev.clientY - (r.top + r.height / 2)) > 42;
       el.classList.toggle('removing', removing);
-      store.update((s) => (s.gradient.stops[i].pos = Math.round(pos * 1000) / 1000), { commit: false, path: 'gradient.stops' });
+      store.set(`gradient.stops.${i}.pos`, Math.round(pos * 1000) / 1000, { commit: false });
     };
     const up = () => {
       el.removeEventListener('pointermove', move);
@@ -136,6 +145,8 @@ export function gradientEditor(store, ui, getLut) {
     bar.style.background = lutToCss(getLut(), 32);
     buildHandles(state);
     const st = state.gradient.stops[ui.selectedStop];
+    keyColor.sync();
+    keyPos.sync();
     if (st) {
       ci.set(st.color);
       if (document.activeElement !== posInput) posInput.value = (st.pos * 100).toFixed(1);

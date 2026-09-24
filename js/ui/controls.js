@@ -9,6 +9,55 @@ const DEFAULTS = defaultState();
 /** Paths may be strings or functions (for controls bound to the selected layer). */
 const resolve = (path) => (typeof path === 'function' ? path() : path);
 
+const KEY_TITLES = {
+  none: 'Animate: add a keyframe at the current time (right-click for a wave)',
+  track: 'Animated. Click to add a keyframe here (right-click for options)',
+  key: 'Keyframe at this time. Click to remove it (right-click for options)',
+  wave: 'Animated by a wave. Click to edit it',
+  off: 'Animation muted. Right-click for options',
+};
+
+/** Keyframe diamond for a control. Click: add/remove a key here; right-click or long-press: menu. */
+export function keyButton(store, path, meta) {
+  const b = h('button', { type: 'button', class: 'key-btn', 'data-state': 'none', 'aria-label': 'Keyframe' }, icon('key', 11));
+  const openMenu = () => store.keys?.menu(b, path(), meta());
+  let pressTimer = null;
+  let longPressed = false;
+  b.addEventListener('pointerdown', (e) => {
+    longPressed = false;
+    if (e.pointerType !== 'mouse') {
+      pressTimer = setTimeout(() => {
+        longPressed = true;
+        openMenu();
+      }, 500);
+    }
+  });
+  const cancel = () => clearTimeout(pressTimer);
+  b.addEventListener('pointerup', cancel);
+  b.addEventListener('pointerleave', cancel);
+  b.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (longPressed) return;
+    if (e.altKey || e.shiftKey) openMenu();
+    else store.keys?.toggle(path(), meta());
+  });
+  b.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    openMenu();
+  });
+  return {
+    el: b,
+    sync() {
+      const st = store.keys?.status(path()) || 'none';
+      if (b.dataset.state !== st) {
+        b.dataset.state = st;
+        b.title = KEY_TITLES[st];
+      }
+      return st;
+    },
+  };
+}
+
 function decimals(step) {
   const s = String(step);
   return s.includes('.') ? s.split('.')[1].length : 0;
@@ -21,8 +70,11 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
   const range = h('input', { type: 'range', min, max, step, 'aria-label': label });
   const num = h('input', { type: 'text', class: 'ctl-num', inputmode: 'decimal', spellcheck: 'false', 'aria-label': `${label} value` });
   const lab = h('label', { class: 'ctl-label', title: hint ? `${hint}\nDouble-click to reset` : 'Double-click to reset' }, label);
+  const keyMeta = () => ({ label, min, max, step, unit });
+  const kb = keyButton(store, path, keyMeta);
+  if (typeof rawPath === 'string') store.keys?.register(rawPath, keyMeta());
   const row = h('div', { class: 'ctl ctl-slider' },
-    h('div', { class: 'ctl-head' }, lab, h('span', { class: 'ctl-value' }, num, unit ? h('span', { class: 'ctl-unit' }, unit) : null)),
+    h('div', { class: 'ctl-head' }, lab, kb.el, h('span', { class: 'ctl-value' }, num, unit ? h('span', { class: 'ctl-unit' }, unit) : null)),
     range);
 
   const clampV = (v) => {
@@ -41,7 +93,7 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
     if (e.key === 'Enter') { applyNum(); num.blur(); }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const cur = getPath(store.state, path());
+      const cur = getPath(store.view(), path());
       const mult = e.shiftKey ? 10 : 1;
       store.set(path(), clampV(cur + (e.key === 'ArrowUp' ? 1 : -1) * step * mult));
     }
@@ -54,6 +106,8 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
   function sync(state) {
     const v = getPath(state, path());
     if (v === undefined) return;
+    if (typeof rawPath === 'function') store.keys?.register(path(), keyMeta());
+    row.classList.toggle('animated', kb.sync() !== 'none');
     if (document.activeElement !== range) range.value = v;
     if (document.activeElement !== num) num.value = fmt(v);
     const pct = ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100;
@@ -166,12 +220,16 @@ export function color(store, { path: rawPath, label, when }) {
     onInput: (v) => store.set(path(), v, { commit: false }),
     onChange: () => store.commit(),
   });
-  const row = h('div', { class: 'ctl ctl-inline' }, h('label', { class: 'ctl-label' }, label), ci.el);
+  const kb = keyButton(store, path, () => ({ label }));
+  if (typeof rawPath === 'string') store.keys?.register(rawPath, { label });
+  const row = h('div', { class: 'ctl ctl-inline ctl-color' }, h('label', { class: 'ctl-label' }, label), kb.el, ci.el);
   return {
     el: row,
     when,
     sync: (state) => {
       const v = getPath(state, path());
+      if (typeof rawPath === 'function') store.keys?.register(path(), { label });
+      row.classList.toggle('animated', kb.sync() !== 'none');
       if (v) ci.set(v);
     },
   };

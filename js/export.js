@@ -3,6 +3,7 @@
 
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
+import { renderFrame } from './frame.js';
 import { GifWriter, buildPalette } from './gif.js';
 import { zipStore } from './zip.js';
 
@@ -13,12 +14,9 @@ function exportRenderer() {
   return shared;
 }
 
-function prepare(state) {
-  const r = exportRenderer();
-  const { grad, curves } = bakeLuts(state);
-  r.setGradient(grad);
-  r.setCurves(curves);
-  return r;
+/** The export renderer. Lookup tables are baked per frame by renderFrame (keyframes may change them). */
+function prepare() {
+  return exportRenderer();
 }
 
 export function maxOutputSide() {
@@ -64,7 +62,7 @@ export function sizeForShortSide(state, short, { even = true, max = 4096 } = {})
 /** Small preview image for preset cards. */
 export function renderThumbnail(state, width, height, loopT = 0.12) {
   const r = prepare(state);
-  r.render(state, loopT, { width, height });
+  renderFrame(r, state, loopT, { width, height });
   return r.canvas.toDataURL('image/jpeg', 0.86);
 }
 
@@ -73,7 +71,7 @@ const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
 export async function exportImage(state, loopT, { format = 'png', scale = 1, quality = 0.92 } = {}) {
   const r = prepare(state);
   const size = outputSize(state, scale);
-  r.render(state, loopT, size);
+  renderFrame(r, state, loopT, size);
   const blob = await new Promise((resolve, reject) =>
     r.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this image.'))), MIME[format], quality));
   const ext = blob.type === 'image/jpeg' ? 'jpg' : blob.type.split('/')[1] || 'png';
@@ -160,7 +158,7 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
       if (encodeError) throw encodeError;
       const loopT = ((i / fps) / duration) % 1;
-      r.render(state, loopT, size);
+      renderFrame(r, state, loopT, size);
       const frame = new VideoFrame(r.canvas, { timestamp: Math.round(i * frameDur), duration: Math.round(frameDur) });
       encoder.encode(frame, { keyFrame: i % keyEvery === 0 });
       frame.close();
@@ -188,7 +186,7 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
 
 async function recordRealtime(state, size, { fps, total, bitrate, onProgress, signal }) {
   const r = prepare(state);
-  r.render(state, 0, size);
+  renderFrame(r, state, 0, size);
   const stream = r.canvas.captureStream(0);
   const track = stream.getVideoTracks()[0];
   const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4;codecs=avc1', 'video/mp4'];
@@ -204,7 +202,7 @@ async function recordRealtime(state, size, { fps, total, bitrate, onProgress, si
   try {
     for (let i = 0; i < total; i++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
-      r.render(state, ((i / fps) / duration) % 1, size);
+      renderFrame(r, state, ((i / fps) / duration) % 1, size);
       track.requestFrame?.();
       onProgress?.((i + 1) / total);
       await wait(Math.max(0, start + ((i + 1) * 1000) / fps - performance.now()));
@@ -242,13 +240,13 @@ export async function exportGif(state, { width = 640, fps = 20, loops = 1, onPro
   // Palette from a handful of frames spread over the loop.
   const samples = [];
   for (let i = 0; i < 8; i++) {
-    r.render(state, i / 8, size);
+    renderFrame(r, state, i / 8, size);
     samples.push(readPixels(r.canvas, w, h).slice());
   }
   const writer = new GifWriter(w, h, buildPalette(samples), { delayCs });
   for (let i = 0; i < total; i++) {
     if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
-    r.render(state, ((i / fps) / duration) % 1, size);
+    renderFrame(r, state, ((i / fps) / duration) % 1, size);
     writer.addFrame(readPixels(r.canvas, w, h));
     onProgress?.((i + 1) / total);
     await wait(0);
@@ -295,9 +293,40 @@ function f32ToBase64(f32) {
   return btoa(bin);
 }
 
+// Keyframes and pacing need the same frame code as the app. The modules are inlined as plain
+// scripts (each in its own scope) so the file keeps working offline.
+const FRAME_MODULES = ['color', 'curves', 'keyframes', 'luts', 'frame'];
+let bundlePromise = null;
+
+function inlineModule(name, src) {
+  const exported = [...src.matchAll(/^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+  const body = src
+    .replace(/^import\s*\{([^}]*)\}\s*from\s*'\.\/([\w-]+)\.js';?\s*$/gm, (_, names, mod) => `const { ${names.replace(/\s+as\s+/g, ': ').trim()} } = M_${mod.replace(/-/g, '_')};`)
+    .replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|class)\b)/gm, '');
+  return `const M_${name} = (() => {\n${body}\nreturn { ${exported.join(', ')} };\n})();`;
+}
+
+function frameBundle() {
+  if (!bundlePromise) {
+    bundlePromise = Promise.all(FRAME_MODULES.map(async (name) => {
+      const res = await fetch(new URL(`./${name}.js`, import.meta.url));
+      if (!res.ok) throw new Error(`Could not load ${name}.js for the live wallpaper`);
+      return inlineModule(name, await res.text());
+    })).then((parts) => parts.join('\n')).catch((e) => {
+      bundlePromise = null;
+      throw e;
+    });
+  }
+  return bundlePromise;
+}
+
+const needsFrameCode = (state) => (state.tracks?.length || 0) > 0 || (state.anim?.pace || 0) > 0;
+
 /** A single self-contained HTML file that plays the animated background full screen. */
-export function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0 } = {}) {
-  const { grad, curves } = bakeLuts(state);
+export async function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0 } = {}) {
+  const animated = needsFrameCode(state);
+  const bundle = animated ? await frameBundle() : '';
+  const { grad, curves } = animated ? { grad: new Float32Array(4), curves: new Float32Array(4) } : bakeLuts(state);
   const json = JSON.stringify(state).replace(/</g, '\\u003c');
   const title = String(state.name || 'Backdrop').replace(/[<>&"]/g, '');
   const html = `<!doctype html>
@@ -318,6 +347,7 @@ export function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0 } = {}) 
 "use strict";
 // Generated by Backdrop. Options via URL: ?fps=30&max=1920&paused
 const Renderer = ${Renderer.toString()};
+${bundle}
 const STATE = ${json};
 const GRAD = "${f32ToBase64(grad)}";
 const CURVES = "${f32ToBase64(curves)}";
@@ -330,8 +360,10 @@ const CURVES = "${f32ToBase64(curves)}";
   const canvas = document.getElementById('c');
   let r;
   try { r = new Renderer(canvas); } catch (e) { document.body.innerHTML = '<p class="err">' + e.message + '</p>'; return; }
-  r.setGradient(dec(GRAD));
-  r.setCurves(dec(CURVES));
+  const draw = ${animated
+    ? '(t) => { const f = M_frame.prepareFrame(r, STATE, t); r.render(f.state, f.t, size); }'
+    : '(t) => r.render(STATE, t, size)'};
+  ${animated ? '' : 'r.setGradient(dec(GRAD));\n  r.setCurves(dec(CURVES));'}
   const aspect = STATE.canvas.width / STATE.canvas.height;
   const measure = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -341,15 +373,15 @@ const CURVES = "${f32ToBase64(curves)}";
     return { width: Math.max(2, Math.round(w * k)), height: Math.max(2, Math.round(h * k)) };
   };
   let size = measure();
-  addEventListener('resize', () => { size = measure(); if (paused) r.render(STATE, ${loopT}, size); });
-  if (paused) { r.render(STATE, ${loopT}, size); return; }
+  addEventListener('resize', () => { size = measure(); if (paused) draw(${loopT}); });
+  if (paused) { draw(${loopT}); return; }
   const t0 = performance.now();
   let last = -1e9;
   const tick = (now) => {
     requestAnimationFrame(tick);
     if (document.hidden || now - last < 1000 / FPS - 1.5) return;
     last = now;
-    r.render(STATE, (((now - t0) / 1000) / STATE.anim.duration) % 1, size);
+    draw((((now - t0) / 1000) / STATE.anim.duration) % 1);
   };
   requestAnimationFrame(tick);
 })();

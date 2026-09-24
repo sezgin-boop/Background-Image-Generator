@@ -2,8 +2,9 @@
 // each with its own position, size, look and motion.
 
 import { h, icon } from './dom.js';
-import { slider, segmented, toggle, color, subhead, note, custom } from './controls.js';
+import { slider, segmented, toggle, color, subhead, note, custom, keyButton } from './controls.js';
 import { defaultElement, MAX_ELEMENTS, MAX_LINES } from '../state.js';
+import { remapTracks, copyTracks } from '../keyframes.js';
 
 export const OBJECT_TYPES = [
   { value: 'orb', label: 'Lens orb', char: '◉', title: 'A glass sphere that refracts and magnifies what is behind it' },
@@ -69,6 +70,8 @@ export function objectControls(store, ui) {
         if (copy.type === 'line') copy.y += 0.08;
         else copy.x = Math.min(1, copy.x + 0.12);
         st.elements.splice(i + 1, 0, copy);
+        remapTracks(st, 'elements', (j) => (j > i ? j + 1 : j));
+        copyTracks(st, 'elements', i, i + 1);
       }, { path: 'elements' });
       ui.element = i + 1;
       store.emit({ path: 'elements' });
@@ -78,7 +81,10 @@ export function objectControls(store, ui) {
     type: 'button', class: 'icon-btn', title: 'Bring forward (drawn later)',
     onclick: act((i) => {
       if (i >= store.state.elements.length - 1) return;
-      store.update((st) => st.elements.splice(i, 2, st.elements[i + 1], st.elements[i]), { path: 'elements' });
+      store.update((st) => {
+        st.elements.splice(i, 2, st.elements[i + 1], st.elements[i]);
+        remapTracks(st, 'elements', (j) => (j === i ? i + 1 : j === i + 1 ? i : j));
+      }, { path: 'elements' });
       ui.element = i + 1;
       store.emit({ path: 'elements' });
     }),
@@ -86,7 +92,10 @@ export function objectControls(store, ui) {
   const delBtn = h('button', {
     type: 'button', class: 'icon-btn', title: 'Delete object',
     onclick: act((i) => {
-      store.update((st) => st.elements.splice(i, 1), { path: 'elements' });
+      store.update((st) => {
+        st.elements.splice(i, 1);
+        remapTracks(st, 'elements', (j) => (j === i ? -1 : j > i ? j - 1 : j));
+      }, { path: 'elements' });
       ui.element = Math.max(0, Math.min(i, store.state.elements.length - 1));
       store.emit({ path: 'elements' });
     }),
@@ -116,26 +125,32 @@ export function objectControls(store, ui) {
     },
   });
 
+  // Keyframe the whole line shape (drag points at another time to morph it).
+  const keyShape = keyButton(store, P('points'), () => ({ label: 'Line shape' }));
+  keyShape.el.classList.add('key-btn-lg');
   const pointTools = custom(h('div', { class: 'ctl palette-tools' },
     h('button', {
       type: 'button', class: 'btn small grow', title: 'Add a point after the middle of the line',
-      onclick: () => store.update((s) => {
-        const el = s.elements[ui.element];
+      onclick: () => {
+        const el = store.view().elements[ui.element];
         if (!el || el.points.length >= 8) return;
-        const k = Math.floor((el.points.length - 1) / 2);
-        const [a, b] = [el.points[k], el.points[k + 1]];
-        el.points.splice(k + 1, 0, [(a[0] + b[0]) / 2 + 0.03, (a[1] + b[1]) / 2 - 0.03]);
-      }, { path: 'elements' }),
+        const pts = el.points.map((p) => [...p]);
+        const k = Math.floor((pts.length - 1) / 2);
+        const [a, b] = [pts[k], pts[k + 1]];
+        pts.splice(k + 1, 0, [(a[0] + b[0]) / 2 + 0.03, (a[1] + b[1]) / 2 - 0.03]);
+        store.set(`elements.${ui.element}.points`, pts);
+      },
     }, icon('plus', 14), 'Add point'),
     h('button', {
       type: 'button', class: 'btn small grow', title: 'Remove the middle point',
-      onclick: () => store.update((s) => {
-        const el = s.elements[ui.element];
+      onclick: () => {
+        const el = store.view().elements[ui.element];
         if (!el || el.points.length <= 2) return;
-        el.points.splice(Math.floor(el.points.length / 2), 1);
-      }, { path: 'elements' }),
+        store.set(`elements.${ui.element}.points`, el.points.filter((_, j) => j !== Math.floor(el.points.length / 2)));
+      },
     }, 'Remove point'),
-  ), { when: is('line') });
+    keyShape.el,
+  ), { when: is('line'), sync: () => keyShape.sync() });
 
   return [
     header,
@@ -223,7 +238,7 @@ export function objectControls(store, ui) {
     R('rimLight', { label: 'Iridescence', min: 0, max: 2, step: 0.01, when: style('bubble', 'soap') }),
 
     // ---- Light line
-    note('Drag the orange points on the canvas to shape the line.', { when: is('line') }),
+    note('Drag the orange points on the canvas to shape the line. The ◆ below keyframes the whole shape, so the line can morph over the loop.', { when: is('line') }),
     pointTools,
     C('color', 'Core color', is('line')),
     C('rimColor', 'Rim color', is('line')),

@@ -30,7 +30,7 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
     const s = state.shape;
     const a = state.anim;
     const aspect = state.canvas.width / state.canvas.height;
-    const phase = (ui.loopT || 0) * Math.PI * 2;
+    const phase = (ui.motionT ?? ui.loopT ?? 0) * Math.PI * 2;
     const rad = Math.PI / 180;
     const ang = s.angle * rad + (a.rotate || 0) * phase + (a.sway || 0) * rad * Math.sin(phase * Math.round(a.swaySpeed || 1));
     const c = Math.cos(ang);
@@ -64,7 +64,7 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
   }
 
   function draw() {
-    const state = store.state;
+    const state = store.view();
     const show = active && state.shape.mode === 'curves' && !ui.fullscreen;
     cvs.classList.toggle('active', show);
     legend.hidden = !show;
@@ -116,7 +116,7 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
   }
 
   function hitPoint(mx, my) {
-    const state = store.state;
+    const state = store.view();
     let best = null;
     let bd = HIT;
     for (const id of ['curveX', 'curveY']) {
@@ -134,7 +134,7 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
   }
 
   function hitCurve(mx, my) {
-    const state = store.state;
+    const state = store.view();
     const smooth = state.shape.curveSmooth !== false;
     for (const id of ['curveX', 'curveY']) {
       if (!vis[id]) continue;
@@ -150,7 +150,7 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
 
   function pointerToCurve(id, e) {
     const r = rect();
-    const m = mapping(store.state);
+    const m = mapping(store.view());
     const [u, v] = m.fromUv((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
     const [x, val] = fromSpace(id, [u, v]);
     return [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, val))];
@@ -164,7 +164,7 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
     if (!hit) {
       const id = hitCurve(mx, my);
       if (!id) return;
-      const pts = store.state.shape[id].map((p) => [...p]);
+      const pts = store.view().shape[id].map((p) => [...p]);
       if (pts.length >= 12) return;
       const [x, val] = pointerToCurve(id, e);
       const np = [Math.round(x * 1000) / 1000, Math.round(val * 1000) / 1000];
@@ -191,7 +191,7 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
       return;
     }
     const { id, i } = drag;
-    const pts = store.state.shape[id].map((p) => [...p]);
+    const pts = store.view().shape[id].map((p) => [...p]);
     let [x, val] = pointerToCurve(id, e);
     const last = pts.length - 1;
     if (i === 0) x = 0;
@@ -212,7 +212,7 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
     const r = rect();
     const hit = hitPoint(e.clientX - r.left, e.clientY - r.top);
     if (!hit) return;
-    const pts = store.state.shape[hit.id];
+    const pts = store.view().shape[hit.id];
     if (hit.i > 0 && hit.i < pts.length - 1) store.set(`shape.${hit.id}`, pts.filter((_, j) => j !== hit.i));
   });
 

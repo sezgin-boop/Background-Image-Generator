@@ -12,6 +12,10 @@ import { buildPanels } from './ui/panels.js';
 import { createStage } from './ui/stage.js';
 import { createExportDialog } from './ui/export-dialog.js';
 import { createCurveOverlay } from './ui/curve-overlay.js';
+import { createKeys } from './ui/keys.js';
+import { createKeyEditor } from './ui/keyframe-editor.js';
+import { prepareFrame } from './frame.js';
+import { keyTimes } from './keyframes.js';
 
 const AUTOSAVE_KEY = 'backdrop:autosave:v1';
 const $ = (id) => document.getElementById(id);
@@ -69,6 +73,7 @@ async function main() {
     patternLayer: 0,
     element: 0,
     loopT: 0,
+    motionT: 0,
     fullscreen: false,
     on(evt, fn) {
       if (!listeners.has(evt)) listeners.set(evt, new Set());
@@ -94,9 +99,8 @@ async function main() {
     showFatal(e.message);
     return;
   }
+  // Lookup tables for the UI (gradient bar, curve editor); the renderer bakes its own per frame.
   let luts = bakeLuts(store.state);
-  renderer.setGradient(luts.grad);
-  renderer.setCurves(luts.curves);
   const getLut = () => luts.grad;
 
   view.addEventListener('webglcontextlost', (e) => {
@@ -170,6 +174,9 @@ async function main() {
   };
   setTimeout(renderNextThumb, 250);
 
+  // ---- Keyframes (before the panels, so every control can register itself)
+  const keys = createKeys({ store, ui });
+
   // ---- Panels
   let panels = null;
   panels = buildPanels({ store, ui, getLut, presetsEl, left: $('panel-left'), right: $('panel-right') });
@@ -181,6 +188,16 @@ async function main() {
     curveOverlay.draw();
     requestRender();
   });
+
+  // ---- Keyframe editor (opens under the timeline)
+  const keysBtn = $('keys-toggle');
+  keysBtn.prepend(icon('keys', 14));
+  const keyEditor = createKeyEditor({ store, ui, keys, host: $('stage'), before: $('stage-inner'), toggleBtn: keysBtn });
+  keysBtn.addEventListener('click', () => keyEditor.toggle());
+  const scrubKeys = $('scrub-keys');
+  const renderScrubKeys = (s) => {
+    scrubKeys.replaceChildren(...keyTimes(s).map((t) => h('span', { style: { left: `${t * 100}%` } })));
+  };
 
   // ---- Export dialog
   let exporting = false;
@@ -225,6 +242,7 @@ async function main() {
     setPlaying(v === 'motion');
   }
   function syncOutput(s) {
+    keysBtn.hidden = s.output === 'still' && !s.tracks.length;
     outputBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === s.output));
     document.body.dataset.output = s.output;
     scrub.title = s.output === 'still' ? 'Choose the moment of the still image' : 'Timeline';
@@ -235,6 +253,15 @@ async function main() {
     requestRender();
   });
   scrub.addEventListener('pointerdown', () => setPlaying(false));
+  ui.seek = (loopT) => {
+    setPlaying(false);
+    time = Math.min(0.99999, Math.max(0, loopT)) * store.state.anim.duration;
+    // Update right away so an edit straight after seeking keys the new time.
+    ui.loopT = time / store.state.anim.duration;
+    panels.sync(store.view());
+    keyEditor.sync();
+    requestRender();
+  };
 
   const handlesBtn = $('handles');
   handlesBtn.append(icon('target', 16));
@@ -317,18 +344,19 @@ async function main() {
   let saveTimer = null;
   store.subscribe((s, info) => {
     const p = info.path;
-    if (p === '*' || p.startsWith('gradient') || p.startsWith('shape.curve') || p.startsWith('shape.tone')) {
-      const key = JSON.stringify([s.gradient, s.shape.curveX, s.shape.curveY, s.shape.tone, s.shape.curveSmooth]);
+    if (p === '*' || p === 'tracks' || p.startsWith('gradient') || p.startsWith('shape.curve') || p.startsWith('shape.tone')) {
+      const v = store.view();
+      const key = JSON.stringify([v.gradient, v.shape.curveX, v.shape.curveY, v.shape.tone, v.shape.curveSmooth]);
       if (key !== lastBakeKey) {
         lastBakeKey = key;
-        luts = bakeLuts(s);
-        renderer.setGradient(luts.grad);
-        renderer.setCurves(luts.curves);
+        luts = bakeLuts(v);
       }
     }
     if (p === '*' || p.startsWith('canvas')) stage.layout();
     if (time > s.anim.duration) time %= s.anim.duration;
-    panels.sync(s);
+    panels.sync(store.view());
+    keyEditor.sync();
+    renderScrubKeys(s);
     syncOutput(s);
     curvesBtn.hidden = s.shape.mode !== 'curves';
     curveOverlay.draw();
@@ -345,7 +373,7 @@ async function main() {
       }
     }, 600);
   });
-  lastBakeKey = JSON.stringify([store.state.gradient, store.state.shape.curveX, store.state.shape.curveY, store.state.shape.tone, store.state.shape.curveSmooth]);
+  lastBakeKey = JSON.stringify([store.view().gradient, store.view().shape.curveX, store.view().shape.curveY, store.view().shape.tone, store.view().shape.curveSmooth]);
 
   // ---- Keyboard
   document.addEventListener('keydown', (e) => {
@@ -395,6 +423,16 @@ async function main() {
       case 'H':
         handlesBtn.click();
         break;
+      case 'k':
+      case 'K':
+        keyEditor.toggle();
+        break;
+      case '[':
+        keys.jump(-1);
+        break;
+      case ']':
+        keys.jump(1);
+        break;
       case 'Delete':
       case 'Backspace':
         ui.removeSelectedStop?.();
@@ -421,6 +459,7 @@ async function main() {
 
   // ---- Render loop with adaptive preview resolution
   let quality = 1;
+  let lastPanelSync = 0;
   let last = performance.now();
   let acc = 0;
   let frames = 0;
@@ -447,6 +486,7 @@ async function main() {
     }
     if (!dirty || document.hidden) return;
     dirty = false;
+    const prevT = ui.loopT;
     ui.loopT = time / duration;
 
     const fit = stage.fit;
@@ -465,9 +505,17 @@ async function main() {
       w /= over;
       hgt /= over;
     }
-    renderer.render(s, ui.loopT, { width: Math.max(2, Math.round(w)), height: Math.max(2, Math.round(hgt)) });
-    stage.updateHandles(s, ui.loopT);
+    const f = prepareFrame(renderer, s, ui.loopT);
+    ui.motionT = f.t;
+    renderer.render(f.state, f.t, { width: Math.max(2, Math.round(w)), height: Math.max(2, Math.round(hgt)) });
+    stage.updateHandles(f.state, f.t);
     if (curveOverlay.active) curveOverlay.draw();
+    keyEditor.tick(ui.loopT);
+    // Animated settings: keep the panels showing the values of this moment.
+    if (s.tracks.length && prevT !== ui.loopT && (!playing || now - lastPanelSync > 120)) {
+      lastPanelSync = now;
+      panels.sync(store.view());
+    }
 
     if (document.activeElement !== scrub) scrub.value = ui.loopT.toFixed(4);
     scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
@@ -476,7 +524,9 @@ async function main() {
   }
 
   // ---- Go
-  panels.sync(store.state);
+  panels.sync(store.view());
+  keyEditor.sync();
+  renderScrubKeys(store.state);
   syncOutput(store.state);
   curvesBtn.hidden = store.state.shape.mode !== 'curves';
   stage.layout();
@@ -489,7 +539,7 @@ async function main() {
   else if (from === 'autosave') toast('Restored your last session');
 
   // Expose for debugging and automated checks.
-  window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, seek: (t) => { time = t; requestRender(); } };
+  window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, keys, keyEditor, seek: (t) => { time = t; requestRender(); } };
 }
 
 main();

@@ -36,9 +36,13 @@
       <div class="timeline">
         <div id="output" class="segmented output-toggle" role="group" aria-label="Output"></div>
         <button id="play" class="icon-btn play" type="button"></button>
-        <input id="scrub" class="scrub" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Timeline">
+        <div class="scrub-wrap">
+          <input id="scrub" class="scrub" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Timeline">
+          <div id="scrub-keys" class="scrub-keys" aria-hidden="true"></div>
+        </div>
         <span id="time" class="time">0.0 / 12.0 s</span>
         <span id="quality" class="quality"></span>
+        <button id="keys-toggle" class="btn small keys-toggle" type="button" title="Keyframe editor (K)"><span class="label">Keys</span></button>
         <button id="curves-toggle" class="btn small curves-toggle" type="button" title="Edit the X/Y curves directly on the canvas (C)"><span class="label">Curves</span></button>
         <button id="handles" class="icon-btn" type="button" title="Show handles (H)" aria-label="Toggle handles"></button>
         <button id="fullscreen" class="icon-btn" type="button" title="Fullscreen preview (F)" aria-label="Fullscreen preview"></button>
@@ -68,6 +72,8 @@
         <dt><kbd>F</kbd></dt><dd>Fullscreen preview</dd>
         <dt><kbd>H</kbd></dt><dd>Show / hide handles</dd>
         <dt><kbd>C</kbd></dt><dd>Edit curves on the canvas</dd>
+        <dt><kbd>K</kbd></dt><dd>Keyframe editor</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next keyframe</dd>
         <dt><kbd>R</kbd></dt><dd>Next cinematic palette</dd>
         <dt><kbd>Del</kbd></dt><dd>Remove selected color stop</dd>
         <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo (add Shift to redo)</dd>
