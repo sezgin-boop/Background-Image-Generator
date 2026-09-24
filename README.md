@@ -184,7 +184,7 @@ Then open the printed URL. You need Chrome, Edge, Firefox or Safari 15 or later,
 
 The app itself is static. The only server code is the license check in `functions/api/license.js`, a [Cloudflare Pages Function](https://developers.cloudflare.com/pages/functions/), so **Cloudflare Pages** is the recommended host: it runs both from one repo, allows commercial use, and deploys from private repositories.
 
-This repo also includes `.github/workflows/pages.yml`, which publishes the static app to GitHub Pages on every push to `main`. GitHub Pages can't run the license check, and GitHub doesn't allow Pages to be used for a paid service, so turn it off (**Settings → Pages → Unpublish site**, and delete the workflow) once the site runs on Cloudflare.
+The site is live at **https://hueloop.app** on Cloudflare Pages, which redeploys on every push to `main`.
 
 ## Selling Pro: setup checklist
 
@@ -197,7 +197,7 @@ This repo also includes `.github/workflows/pages.yml`, which publishes the stati
 3. **Checkout links.** For each variant, copy its checkout URL (**Share → Checkout URL**) into `js/config.js` (`checkoutMonthly`, `checkoutLifetime`).
 4. **Cloudflare Pages.** In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo, branch `main`, no build command, build output directory `/`. Under **Settings → Variables**, add `LS_STORE_ID` (your store's number, from Lemon Squeezy **Settings → Stores**) and `LS_PRODUCT_ID` (the Hueloop Pro product's number). Neither is a secret: Lemon Squeezy's license API needs no API key.
 5. **Domain.** Register **hueloop.app** with Cloudflare Registrar (**Domain Registration → Register Domains**), then add it to the Pages project (**Custom domains**) and set it as the store's website in Lemon Squeezy. `.app` domains only work over HTTPS, which Cloudflare provides automatically.
-6. **Legal pages.** Fill in the `[BRACKETED]` parts of `terms.html` and `privacy.html` (your name or business, email, country, refund policy) and have them checked for your country. Lemon Squeezy asks for them before the store goes live.
+6. **Legal pages.** `terms.html` and `privacy.html` are filled in (seller: Sezgin Kyazim, Bulgaria; support: sezginkyazim@gmail.com). Have them checked for your country; Lemon Squeezy asks for them before the store goes live.
 7. **Private repo.** Make the GitHub repository private (**Settings → General → Danger Zone → Change visibility**), so the paid app can't simply be copied.
 8. **Test.** Turn on Lemon Squeezy's test mode, buy both plans with a test card, activate the keys in the app, and cancel the test subscription to check it expires.
 
