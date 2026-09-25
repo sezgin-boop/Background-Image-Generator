@@ -129,6 +129,17 @@ export function createAccount({ pro, favorites }) {
     return {};
   }
 
+  /** Right after a checkout: ask the server to look for the purchase now. Resolves true once Pro is on. */
+  async function checkPurchase() {
+    if (!me.signedIn) return pro.isPro();
+    try {
+      apply(await call('me?check=1'));
+    } catch {
+      /* offline: try again later */
+    }
+    return pro.isPro();
+  }
+
   /** Email a sign-in code. Resolves with the server's answer ({ ok, error, dev }). */
   async function start(email) {
     const data = await call('start', { method: 'POST', body: { email } });
@@ -221,6 +232,7 @@ export function createAccount({ pro, favorites }) {
   const api = {
     init,
     refresh,
+    checkPurchase,
     start,
     verify,
     signOut,

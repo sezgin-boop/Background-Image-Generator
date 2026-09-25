@@ -343,7 +343,9 @@ export async function onRequest({ request, env, params }) {
   }
   if (route === 'me' && method === 'GET') {
     if (!user) return json({ signedIn: false, accounts: true });
-    return json(await publicAccount(env, db, await refreshPro(env, db, user)));
+    // ?check=1 right after a checkout: look for the new purchase now (at most every 15 seconds).
+    const check = new URL(request.url).searchParams.get('check') === '1' && !(user.license_key && user.license_valid) && now() - (user.license_checked || 0) > 15e3;
+    return json(await publicAccount(env, db, await refreshPro(env, db, user, { force: check })));
   }
   if (!user) return json({ ok: false, error: 'Please sign in first.', signedIn: false }, 401);
   if (route === 'favorites' && method === 'PUT') {
