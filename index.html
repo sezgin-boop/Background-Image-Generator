@@ -178,8 +178,8 @@
             <!-- 4: export anywhere -->
             <div class="scene scene-export" data-scene="3">
               <div class="devices" aria-hidden="true">
-                <div class="laptop"><div class="laptop-screen"><canvas width="720" height="450"></canvas></div><div class="laptop-base"></div></div>
-                <div class="phone"><canvas width="270" height="585"></canvas><span class="phone-notch"></span></div>
+                <div class="laptop"><div class="laptop-screen"><span class="laptop-cam"></span><canvas width="720" height="450"></canvas></div><div class="laptop-base"></div></div>
+                <div class="phone"><div class="phone-frame"><canvas width="270" height="585"></canvas><span class="phone-island"></span></div></div>
               </div>
               <ul class="export-list" id="export-list" aria-hidden="true">
                 <li><span class="fmt">MP4</span><span class="ex-meta"><b>Video loop</b><small>3840 × 2160 · 60 fps</small></span><span class="ex-bar"><i></i></span></li>
@@ -339,6 +339,30 @@
         <p class="section-lede reveal">Hueloop gets better every month. Here's what's done and what we're working on now.</p>
       </header>
       <div class="road">
+        <!-- The next big thing: drawn onto the page like a frame in a design tool, then animated in -->
+        <article class="road-card mograph" id="mograph">
+          <canvas class="mg-bg" aria-hidden="true"></canvas>
+          <div class="mg-shade" aria-hidden="true"></div>
+          <div class="mg-marquee" aria-hidden="true"><span class="mg-size"></span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <svg class="cursor mg-cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l15 10.5-6.6 1.2 4 7.3-2.7 1.4-4-7.3L4 20z"/></svg>
+          <div class="mg-content">
+            <span class="badge badge-soon"><i></i>Coming soon</span>
+            <h3 class="mg-title">Motion graphics</h3>
+            <p>Animated titles, lower thirds, shapes and logo reveals on top of your backgrounds. Every element fully customizable, exported together as one video.</p>
+            <div class="mg-chips"><span>Kinetic text</span><span>Lower thirds</span><span>Shapes</span><span>Logo reveals</span><span>Keyframes</span><span>One-click export</span></div>
+          </div>
+          <div class="mg-comp" aria-hidden="true">
+            <svg class="mg-shapes" viewBox="0 0 400 300">
+              <defs><linearGradient id="mg-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#ff5e8a"/></linearGradient></defs>
+              <circle class="mg-ring" cx="290" cy="92" r="56"/>
+              <circle class="mg-ring2" cx="290" cy="92" r="74"/>
+              <rect class="mg-square" x="96" y="46" width="44" height="44" rx="9"/>
+              <path class="mg-squiggle" d="M30 150c24-34 48 34 72 0s48 34 72 0 48 34 72 0"/>
+              <circle class="mg-dot" cx="196" cy="60" r="7"/><circle class="mg-dot" cx="220" cy="60" r="7"/><circle class="mg-dot" cx="244" cy="60" r="7"/>
+            </svg>
+            <div class="lt"><i class="lt-accent"></i><div class="lt-lines"><div class="lt-main"><span>Your title here</span></div><div class="lt-sub"><span>Lower third · Hueloop</span></div></div></div>
+          </div>
+        </article>
         <article class="road-card next reveal">
           <span class="badge badge-next">In the works</span>
           <h3>AI from a sentence</h3>
