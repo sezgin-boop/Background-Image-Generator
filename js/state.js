@@ -378,8 +378,6 @@ export function defaultState() {
       curveWaveSpeed: 1,
       pace: 0,
       paceCycles: 1,
-      audioGain: 1,
-      audioSmooth: 0.5,
     },
   };
 }

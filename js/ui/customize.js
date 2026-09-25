@@ -2,7 +2,7 @@
 // defined per preset in presets.js (falls back to general controls for custom designs).
 
 import { h } from './dom.js';
-import { slider, segmented, toggle, color, colorInput, subhead, note, custom } from './controls.js';
+import { slider, segmented, toggle, color, colorInput, subhead, note, custom, speedSlider } from './controls.js';
 import { getPath, setPath } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
 
@@ -61,7 +61,8 @@ export function customizeControls(store) {
     title.textContent = preset
       ? `The key settings of ${preset.name}. Everything else is in the sections below.`
       : 'Quick controls for your design. Pick a preset to get controls made for it.';
-    children = build(store, spec, () => store.state);
+    // Every animated design gets a Speed control at the end.
+    children = [...build(store, spec, () => store.state), speedSlider(store, { when: (s) => s.output === 'motion' })];
     body.replaceChildren(...children.map((c) => c.el));
     builtFor = state.preset || '';
   }

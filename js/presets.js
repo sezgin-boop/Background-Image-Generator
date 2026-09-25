@@ -689,7 +689,7 @@ export const SCENE_PRESETS = [
       shape: { mode: 'noise', zoom: 1, noiseScale: 0.5, noiseDetail: 2, wrap: 'clamp' },
       distort: { warp: 0.45, warpScale: 0.5, warpDetail: 2, liquid: 0.5, flow: 0.3, blur: 0.12, seed: 33 },
       effects: { grain: 0, glow: 0.8, glowThreshold: 0.45, glowRadius: 0.7, stipple: 1, stippleSize: 1, stippleContrast: 0.3, vignette: 0.15 },
-      anim: { evolve: 1, drift: 0.1 },
+      anim: { evolve: 1, drift: 0.1, duration: 24 },
     },
     controls: [
       C.stop(4, 'Smoke'), C.stops([0, 1, 7], 'Background'), C.num('effects.stipple', 'Stipple', 0, 1), C.num('effects.stippleSize', 'Speck size', 0.5, 6, 0.1),

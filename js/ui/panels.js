@@ -1,7 +1,7 @@
 // Declarative sidebar layout: every section and control, bound to store paths.
 
 import { h, icon } from './dom.js';
-import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices } from './controls.js';
+import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices, speedSlider } from './controls.js';
 import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
 import { remapTracks, copyTracks, trackJumps } from '../keyframes.js';
 import { gradientEditor } from './gradient-editor.js';
@@ -11,7 +11,6 @@ import { objectControls } from './objects.js';
 import { customizeControls } from './customize.js';
 import { palettePicker, picturePalettes } from './palette-picker.js';
 import { imageLayerControls, textLayerControls } from './layers-panel.js';
-import { musicControls } from './music-panel.js';
 
 export const BLEND_OPTIONS = [
   { value: 'normal', label: 'Normal' },
@@ -532,7 +531,8 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   const motionSec = addR(section({
     id: 'motion', title: 'Motion', items: [
       note('Every motion is a whole number of cycles, so the animation loops seamlessly.'),
-      slider(store, { path: 'anim.duration', label: 'Loop length', min: 2, max: 60, step: 0.5, unit: 's' }),
+      speedSlider(store),
+      slider(store, { path: 'anim.duration', label: 'Loop length', min: 2, max: 60, step: 0.5, unit: 's', hint: 'The same as Speed, in seconds' }),
       toggle(store, { path: 'anim.keyBounce', label: 'Keyframes go back and forth', when: (s) => s.tracks.some((tr) => tr.on !== false && trackJumps(tr)), hint: 'Your keyframes end on a different look than they start. On: every other loop plays them in reverse, so videos with several loops and live wallpapers never jump. Off: each loop starts over.' }),
       slider(store, { path: 'anim.evolve', label: 'Evolve', min: 0, max: 6, step: 1, integer: true, hint: 'Noise flow cycles per loop' }),
       slider(store, { path: 'anim.drift', label: 'Drift', min: 0, max: 1.5, step: 0.01, hint: 'Circular drift of the warp field' }),
@@ -555,8 +555,6 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'anim.paceCycles', label: 'Surges per loop', min: 1, max: 8, step: 1, integer: true, when: (s) => s.anim.pace > 0 }),
       subhead('Keyframes'),
       keyframeSummary(store, ui),
-      subhead('Music', { hint: 'Make settings react to the microphone or a music file' }),
-      ...musicControls(store, ui),
       note('Objects, pattern, dots, glass and glitter each have their own animation controls in their sections.'),
     ],
   }), { label: 'Motion', active: motion });
@@ -604,10 +602,9 @@ function keyframeSummary(store, ui) {
     sync(state) {
       const n = state.tracks.length;
       const waves = state.tracks.filter((t) => t.mode === 'wave').length;
-      const music = state.tracks.filter((t) => t.mode === 'audio').length;
       const keysN = state.tracks.reduce((a, t) => a + (t.mode === 'keys' ? t.keys.length : 0), 0);
       text.textContent = n
-        ? `${n} animated setting${n === 1 ? '' : 's'}: ${keysN} keyframe${keysN === 1 ? '' : 's'}${waves ? `, ${waves} wave${waves === 1 ? '' : 's'}` : ''}${music ? `, ${music} following the music` : ''}.`
+        ? `${n} animated setting${n === 1 ? '' : 's'}: ${keysN} keyframe${keysN === 1 ? '' : 's'}${waves ? `, ${waves} wave${waves === 1 ? '' : 's'}` : ''}.`
         : 'Animate any setting: click the ◆ next to it to add a keyframe at the playhead, move the playhead, then change the value. Right-click a ◆ for a looping wave. Colors, curves, object positions and line shapes can be keyframed too.';
       clearBtn.disabled = !n;
     },

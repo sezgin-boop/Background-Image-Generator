@@ -4,6 +4,9 @@ import { Store, hydrate, clone, decodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES } from './presets.js';
+import { createFavorites } from './favorites.js';
+import { createAccount } from './account.js';
+import { createAccountDialog } from './ui/account-dialog.js';
 import { randomScene } from './random.js';
 import { CYCLE, PALETTES, applyPalette } from './palettes.js';
 import { renderThumbnail } from './export.js';
@@ -17,8 +20,7 @@ import { createCurveOverlay } from './ui/curve-overlay.js';
 import { createKeys } from './ui/keys.js';
 import { createKeyEditor } from './ui/keyframe-editor.js';
 import { prepareFrame } from './frame.js';
-import { keyTimes, setAudioLevels } from './keyframes.js';
-import { createAudio } from './audio.js';
+import { keyTimes } from './keyframes.js';
 import { restoreAssets, usedAssets, onLayersChange, hasClock } from './layers.js';
 import { addImageFile } from './ui/layers-panel.js';
 import { createDevicePreview } from './ui/device-preview.js';
@@ -122,7 +124,26 @@ async function main() {
     toast('Graphics context lost — reload the page if the preview stays blank.', { error: true, ms: 6000 });
   });
 
-  // ---- Presets grid (thumbnails rendered lazily)
+  // ---- Presets grid (thumbnails rendered lazily). Favorites come first, with a filled heart.
+  const favorites = createFavorites();
+  ui.favorites = favorites;
+
+  // ---- Account: email sign-in keeps favorites, free export counts and Pro on every device.
+  const account = createAccount({ pro, favorites });
+  ui.account = account;
+  createAccountDialog({ account, pro, button: $('account') });
+  account.onChange(() => {
+    // While signed in, a pasted key is kept with the account (so every device gets Pro).
+    pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
+    pro.unlinkFromAccount = account.signedIn ? () => account.unlinkLicense() : null;
+    pro.signInHint = account.enabled && !account.signedIn
+      ? () => account.requestSignIn('Sign in with the email you used to buy Pro, and Pro turns on by itself.')
+      : null;
+  });
+  account.init().then(({ signedInByLink, linkError }) => {
+    if (signedInByLink) toast(`Signed in as ${account.email}${pro.isPro() ? ' · Pro' : ''}`);
+    if (linkError) toast(linkError, { error: true, ms: 5000 });
+  });
   const presetsGrid = h('div', { class: 'preset-grid' });
   const cards = SCENE_PRESETS.map((p) => {
     const img = h('img', { alt: '', width: 96, height: 60, decoding: 'async' });
@@ -130,12 +151,15 @@ async function main() {
     const card = h('button', { type: 'button', class: 'preset-card', title: isProPreset ? `${p.name} · Pro preset (try it free; free exports carry a watermark)` : p.name, onclick: () => applyPreset(p) },
       h('span', { class: 'preset-thumb' }, img, isProPreset ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null), h('span', { class: 'preset-name' }, p.name));
     card.dataset.id = p.id;
-    return { p, img, card };
+    const fav = h('button', {
+      type: 'button', class: 'fav-btn', 'aria-label': `Favorite ${p.name}`, 'aria-pressed': 'false',
+      onclick: () => toast(favorites.toggle(p.id) ? `${p.name} added to your favorites` : `${p.name} removed from your favorites`),
+    }, icon('heart', 13));
+    const item = h('div', { class: 'preset-item' }, card, fav);
+    return { p, img, card, fav, item };
   });
-  presetsGrid.append(...cards.map((c) => c.card));
   const surpriseCard = h('button', { type: 'button', class: 'preset-card surprise', title: 'Random scene (Shift+R)', onclick: surprise },
     h('span', { class: 'preset-thumb' }, icon('dice', 22)), h('span', { class: 'preset-name' }, 'Surprise me'));
-  presetsGrid.append(surpriseCard);
 
   // Category filter chips above the preset grid.
   let presetFilter = 'all';
@@ -144,12 +168,16 @@ async function main() {
   } catch {
     /* storage unavailable */
   }
-  const filterBtns = PRESET_CATEGORIES.map((cat) =>
-    h('button', { type: 'button', class: 'filter-chip', 'data-cat': cat.id, onclick: () => setPresetFilter(cat.id) }, cat.label));
+  const CATS = [PRESET_CATEGORIES[0], { id: 'favorites', label: 'Favorites' }, ...PRESET_CATEGORIES.slice(1)];
+  const filterBtns = CATS.map((cat) =>
+    h('button', { type: 'button', class: `filter-chip${cat.id === 'favorites' ? ' fav-chip' : ''}`, 'data-cat': cat.id, onclick: () => setPresetFilter(cat.id) },
+      cat.id === 'favorites' ? icon('heart', 11) : null, cat.label));
+  const favChip = filterBtns[1];
   function setPresetFilter(id) {
-    presetFilter = PRESET_CATEGORIES.some((c) => c.id === id) ? id : 'all';
+    presetFilter = CATS.some((c) => c.id === id) ? id : 'all';
+    if (presetFilter === 'favorites' && !favorites.list.length) presetFilter = 'all';
     filterBtns.forEach((b) => b.classList.toggle('active', b.dataset.cat === presetFilter));
-    cards.forEach((c) => (c.card.hidden = presetFilter !== 'all' && !(c.p.tags || []).includes(presetFilter)));
+    cards.forEach((c) => (c.item.hidden = presetFilter === 'favorites' ? !favorites.has(c.p.id) : presetFilter !== 'all' && !(c.p.tags || []).includes(presetFilter)));
     try {
       localStorage.setItem('backdrop:presetFilter', presetFilter);
     } catch {
@@ -157,7 +185,24 @@ async function main() {
     }
   }
   const presetsEl = h('div', { class: 'presets' }, h('div', { class: 'preset-filters' }, filterBtns), presetsGrid);
-  setPresetFilter(presetFilter);
+  /** Favorites first (newest first), then every other preset in its usual order. */
+  function arrangePresets() {
+    const favs = favorites.list;
+    const byId = new Map(cards.map((c) => [c.p.id, c]));
+    const first = favs.map((id) => byId.get(id)).filter(Boolean);
+    const rest = cards.filter((c) => !favorites.has(c.p.id));
+    presetsGrid.replaceChildren(...first.map((c) => c.item), ...rest.map((c) => c.item), surpriseCard);
+    for (const c of cards) {
+      const on = favorites.has(c.p.id);
+      c.item.classList.toggle('is-fav', on);
+      c.fav.setAttribute('aria-pressed', String(on));
+      c.fav.title = on ? 'Remove from favorites' : 'Add to favorites (shown first)';
+    }
+    favChip.hidden = !first.length;
+    setPresetFilter(presetFilter);
+  }
+  favorites.onChange(arrangePresets);
+  arrangePresets();
 
   function applyPreset(p) {
     const output = store.state.output;
@@ -182,7 +227,8 @@ async function main() {
     store.commit();
   }
 
-  const thumbQueue = [...cards];
+  // Favorites are shown first, so their thumbnails are drawn first.
+  const thumbQueue = [...cards.filter((c) => favorites.has(c.p.id)), ...cards.filter((c) => !favorites.has(c.p.id))];
   const renderNextThumb = () => {
     const c = thumbQueue.shift();
     if (!c) return;
@@ -195,20 +241,7 @@ async function main() {
   };
   setTimeout(renderNextThumb, 250);
 
-  // ---- Music input (the Motion panel's Music controls drive it)
-  const audio = createAudio({
-    onChange: () => {
-      if (!audio.active) setAudioLevels(null);
-      panels?.sync(store.view());
-      requestRender();
-    },
-  });
-  ui.audio = audio;
   ui.pro = pro;
-  ui.audioActive = () => audio.active;
-  ui.onAudioTrack = () => {
-    if (!audio.active) toast('Linked to the music. Now start the microphone or a music file in Motion → Music.', { ms: 4200 });
-  };
 
   // ---- Keyframes (before the panels, so every control can register itself)
   const keys = createKeys({ store, ui });
@@ -285,12 +318,11 @@ async function main() {
   const exportDialog = createExportDialog({
     store,
     pro,
+    account,
     getLoopT: () => ui.loopT,
     onSwitchToMotion: () => setOutput('motion'),
     setBusy: (on) => {
       exporting = on;
-      // Exports show every music-driven setting at its quiet value.
-      if (on) setAudioLevels(null);
     },
   });
 
@@ -608,12 +640,6 @@ async function main() {
         frames = 0;
       }
     }
-    if (audio.active && !exporting) {
-      const lv = audio.update(s.anim.audioGain, s.anim.audioSmooth);
-      setAudioLevels(lv);
-      ui.audioMeter?.(lv);
-      if (s.tracks.some((tr) => tr.mode === 'audio' && tr.on !== false)) dirty = true;
-    }
     if (!dirty || document.hidden) return;
     dirty = false;
     const prevT = ui.loopT;
@@ -641,7 +667,7 @@ async function main() {
     renderer.render(f.state, f.t, size);
     stage.updateHandles(f.state, f.t);
     if (curveOverlay.active) curveOverlay.draw();
-    keyEditor.tick(ui.loopT, audio.active ? audio.levels : null);
+    keyEditor.tick(ui.loopT);
     // Animated settings: keep the panels showing the values of this moment.
     if (s.tracks.length && prevT !== ui.loopT && (!playing || now - lastPanelSync > 120)) {
       lastPanelSync = now;
@@ -669,7 +695,7 @@ async function main() {
   else if (from === 'autosave') toast('Restored your last session');
 
   // Expose for debugging and automated checks, on a local copy only (not on the live site).
-  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, keys, keyEditor, audio, seek: (t) => { time = t; requestRender(); } };
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, keys, keyEditor, seek: (t) => { time = t; requestRender(); } };
 }
 
 main();

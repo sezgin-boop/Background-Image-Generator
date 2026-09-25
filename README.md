@@ -101,6 +101,8 @@ Every animated value is a whole number of cycles per loop, so every animation lo
 - glass drift and shard shimmer
 - glitter twinkle
 
+**Speed.** Every animated preset has a **Speed** control in Customize (and in Motion), from 0.2× to 3×. Slower motion stretches the loop (1× is a 12-second loop), so it stays seamless and videos get longer. Stipple Smoke starts at half speed.
+
 **Pace.** "Ebb & flow" speeds the built-in motion up and slows it down during the loop, 1 to 8 times per loop, like breathing. The loop stays seamless.
 
 ### Keyframes
@@ -108,8 +110,7 @@ Any setting can be animated, not just the built-in motion:
 - **Keyframe any setting.** Every slider and color has a ◆ button. Click it to add a keyframe at the playhead, move the playhead, then change the value: the setting animates between the keys. Once a setting is animated, every change you make (slider, color picker, or dragging on the canvas) sets a key at the current time.
 - **What can be animated.** Numbers, colors (blended in OKLab), gradient stop colors and positions, the X, Y and tone curves (they morph from one shape to the next, even with different point counts), object positions (the motion path is drawn on the canvas), sizes and colors, and light-line shapes.
 - **Waves.** Right-click a ◆ (or long-press it on touch) to make a setting swing between two values instead: sine, triangle, ramp up or down, square, pulse, bounce or smooth random, 1 to 16 cycles per loop, with an offset.
-- **Music.** Right-click a ◆ and choose **React to music** to make a setting follow the bass, mids, highs or overall volume: it moves between a quiet value and a loud value. In **Motion → Music**, listen through the **microphone** or play a **music file**, watch the four levels, and set the sensitivity and smoothing. Each level adjusts to the song by itself, so quiet and loud music both move the design. **Pulse to the beat** links a few settings in one click. Exports and live wallpapers show the quiet value.
-- **Keyframe editor.** **Keys** in the timeline (or `K`) opens a dope sheet under the timeline. It has one row per animated setting: drag keys to retime them, double-click a lane to add a key, double-click a key to delete it, and click a row to edit it. The inspector sets each key's time, value and easing (smooth, linear, ease in, ease out, strong, overshoot, elastic, bounce or hold) and whether the animation loops back to the first key. When keyframes end on a different look than they start, every other loop plays them backward (**Keyframes go back and forth** in Motion), so previews, videos with several loops and live wallpapers never jump; choose an even number of loops for a video that repeats seamlessly. Rows can be muted, switched between keys, wave and music, or removed. An "Animate a setting" menu adds new ones.
+- **Keyframe editor.** **Keys** in the timeline (or `K`) opens a dope sheet under the timeline. It has one row per animated setting: drag keys to retime them, double-click a lane to add a key, double-click a key to delete it, and click a row to edit it. The inspector sets each key's time, value and easing (smooth, linear, ease in, ease out, strong, overshoot, elastic, bounce or hold) and whether the animation loops back to the first key. When keyframes end on a different look than they start, every other loop plays them backward (**Keyframes go back and forth** in Motion), so previews, videos with several loops and live wallpapers never jump; choose an even number of loops for a video that repeats seamlessly. Rows can be muted, switched between keys and wave, or removed. An "Animate a setting" menu adds new ones.
 - Key times are stored as fractions of the loop, so changing the loop length keeps the timing. Keyframes play in the preview, every export and the live wallpaper, and they are saved in projects and share links.
 
 ### Export
@@ -159,15 +160,25 @@ Any setting can be animated, not just the built-in motion:
 ### Hueloop Pro
 Hueloop is free to use, with a paid **Pro** plan: **$4.99 a month** or **$29.99 once** (lifetime).
 
-| Free | Pro |
+| Free (with a free account) | Pro |
 |---|---|
 | Every editing tool, object and effect | Everything in Free |
-| Images up to 1920 px on the longest side | Images at full size, up to 8K, and the wallpaper pack |
-| Video up to 1080p, and GIFs, with a small "Made with Hueloop" mark | Video up to 4K and GIFs with no mark |
+| 5 exports a day and 20 a month | Unlimited exports |
+| Images at 1× and 2× (up to 4K), in any standard shape | Images at 3× and 4× (up to 8K), custom sizes and the wallpaper pack |
+| Video up to 1440p at 30 fps, one loop, Standard or High quality, and GIFs, with a small "Made with Hueloop" mark | Video up to 4K, 50 and 60 fps, several loops and Best quality, with no mark |
+| A preview of the code export | Code and AI prompt export: copy and download |
 | Most presets (Pro presets can be opened and edited) | Every preset (Moodboard, Chromatic, Light & chrome, Type) |
-| Image and text layers in the editor (images exported with them carry the mark) | Music mode, and live wallpapers |
+| Image and text layers in the editor (images exported with them carry the mark) | Live wallpapers |
 
-Buyers get a license key by email and paste it into **Go Pro → Already bought Pro?**. The app remembers it in that browser and re-checks it about once a day. A link to the site with `?upgrade` opens the Pro screen directly.
+Buyers get a license key by email and paste it into **Go Pro → Already bought Pro?**. When they're signed in, the key is kept with their account, so every device they sign in on has Pro; buyers who sign in with the email they bought with get Pro by themselves (with `LS_API_KEY` set). Without an account the key stays in that browser. The app re-checks it about once a day. A link to the site with `?upgrade` opens the Pro screen directly.
+
+### Accounts
+People sign in with their email: Hueloop emails a 6-digit code and a one-click link (no password). You can design without signing in; free exports need an account, so the daily and monthly limits apply to each person. The account keeps:
+- **Favorites.** A heart on every preset card; favorites are shown first, and the ♥ Favorites chip shows only them. They are kept in the browser too, and merged into the account when you sign in.
+- **Free exports.** 5 a day and 20 a month, counted on the server. A cancelled or failed export doesn't count.
+- **Pro.** The linked license, on every device.
+
+The account button in the top bar shows your plan and the free exports left today, and signs you out. If accounts aren't set up on the server, the app still works, and counts free exports in the browser.
 
 **How Pro is protected.** Pro turns on only after the license server confirms the key, or when the browser holds a license token signed by the server (valid for 10 days, so Pro keeps working offline). The app checks the signature with the public key in `js/config.js`, so a license can't be faked by editing the browser's storage, and a token only works with its own key. The license server only answers requests from Hueloop's own pages. Right-click saving of the preview is off for free users, and the debugging handle (`window.backdrop`) only exists on a local copy. Everything still renders in the user's browser, so these checks stop casual tampering, not someone who rewrites the app's code; `terms.html` forbids that, and copying the app, its presets or its code.
 
@@ -218,10 +229,14 @@ The site is live at **https://hueloop.app** on Cloudflare Pages, which redeploys
    For both, turn on **Generate license keys** and set an activation limit (for example 3 browsers). Lemon Squeezy emails the key after purchase and shows it on the receipt.
 3. **Checkout links.** For each variant, copy its checkout URL (**Share → Checkout URL**) into `js/config.js` (`checkoutMonthly`, `checkoutLifetime`).
 4. **Cloudflare Pages.** In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo, branch `main`, no build command, build output directory `/`. Under **Settings → Variables**, add `LS_STORE_ID` (your store's number, from Lemon Squeezy **Settings → Stores**) and `LS_PRODUCT_ID` (the Hueloop Pro product's number). Neither is a secret: Lemon Squeezy's license API needs no API key. Then add `LICENSE_SIGNING_KEY` as an **encrypted secret**: the private key that signs license tokens, a one-line JSON object whose public half is `publicKey` in `js/config.js`. Keep it out of the repository. Without it, Pro still works but needs a connection each time the app opens.
-5. **Domain.** Register **hueloop.app** with Cloudflare Registrar (**Domain Registration → Register Domains**), then add it to the Pages project (**Custom domains**) and set it as the store's website in Lemon Squeezy. `.app` domains only work over HTTPS, which Cloudflare provides automatically.
-6. **Legal pages.** `terms.html` and `privacy.html` are filled in (seller: Sezgin Kyazim, Bulgaria; support: sezginkyazim@gmail.com). Have them checked for your country; Lemon Squeezy asks for them before the store goes live.
-7. **Private repo.** Make the GitHub repository private (**Settings → General → Danger Zone → Change visibility**), so the paid app can't simply be copied.
-8. **Test.** Turn on Lemon Squeezy's test mode, buy both plans with a test card, activate the keys in the app, and cancel the test subscription to check it expires.
+5. **Accounts.** Three things in the Cloudflare dashboard, then redeploy:
+   - **Database.** **Workers & Pages → D1 SQL database → Create** (name it `hueloop`), then in the Pages project **Settings → Bindings → Add → D1 database**, variable name `DB`, pick `hueloop`. The tables are created automatically.
+   - **Sign-in emails.** Create a free account at [resend.com](https://resend.com), add the domain `hueloop.app` (Resend can add the DNS records to Cloudflare for you), create an API key and add it to the Pages project as the secret `RESEND_API_KEY`. Optionally set `EMAIL_FROM` (default `Hueloop <login@hueloop.app>`).
+   - **Automatic Pro for buyers (optional).** In Lemon Squeezy **Settings → API**, create an API key and add it as the secret `LS_API_KEY`. Then buyers who sign in with the email they bought with get Pro without pasting their key.
+6. **Domain.** Register **hueloop.app** with Cloudflare Registrar (**Domain Registration → Register Domains**), then add it to the Pages project (**Custom domains**) and set it as the store's website in Lemon Squeezy. `.app` domains only work over HTTPS, which Cloudflare provides automatically.
+7. **Legal pages.** `terms.html` and `privacy.html` are filled in (seller: Sezgin Kyazim, Bulgaria; support: sezginkyazim@gmail.com). Have them checked for your country; Lemon Squeezy asks for them before the store goes live.
+8. **Private repo.** Make the GitHub repository private (**Settings → General → Danger Zone → Change visibility**), so the paid app can't simply be copied.
+9. **Test.** Turn on Lemon Squeezy's test mode, buy both plans with a test card, activate the keys in the app, and cancel the test subscription to check it expires.
 
 ## Project structure
 
@@ -235,12 +250,13 @@ js/color.js             sRGB / linear / OKLab / OKLCH math, gradient baking, har
 js/curves.js            Monotone cubic curves and curve presets
 js/presets.js           Canvas sizes, scene presets and their Customize controls
 js/palettes.js          Cinematic palettes and lightness-preserving recoloring
-js/keyframes.js         Keyframe, wave and music tracks: easing, OKLab color and curve-shape interpolation
+js/keyframes.js         Keyframe and wave tracks: easing, OKLab color and curve-shape interpolation
 js/config.js            Pro checkout links, prices and the license token public key
 js/pro.js               Pro license (activation, signed tokens, daily re-check), what needs Pro
 js/frame.js             One frame: applies keyframes and pacing, re-bakes lookup tables, renders
 js/layers.js            Image and text layers: picture storage (IndexedDB), fonts, text drawing, clock
-js/audio.js             Microphone / music-file analyser: bass, mids, highs and volume levels
+js/account.js           Email sign-in, favorites sync, free export counts and account-linked Pro
+js/favorites.js         Favorite presets (shown first)
 js/random.js            Palette and scene randomizers
 js/export.js            Image, wallpaper pack, video (WebCodecs), GIF and live-wallpaper export
 js/yuv.js               Dithered RGB to BT.709 video-color conversion for video export
@@ -250,6 +266,7 @@ js/zip.js               Minimal ZIP writer for the wallpaper pack
 js/ui/*.js              Controls, panels, gradient editor, curve editor, stage, keyframe editor, export dialog
 vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
 functions/api/license.js  Cloudflare Pages Function: checks Pro license keys with Lemon Squeezy and signs license tokens
+functions/api/account/  Cloudflare Pages Function: accounts (sign-in codes, sessions, favorites, export limits) on D1
 robots.txt, _headers    Crawler rules (AI crawlers blocked) and security and caching headers
 terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
 ```
