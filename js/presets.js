@@ -342,6 +342,194 @@ export const SCENE_PRESETS = [
     ],
   },
 
+  // ---- Moodboard, set 3: the user's latest references (silk, arcs, ember edge, stipple smoke and more)
+  {
+    id: 'crimson-wave',
+    name: 'Crimson Wave',
+    tags: ['moodboard', 'gradient'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [0.26, '#000000'], [0.38, '#2a0006'], [0.5, '#9c0014'], [0.64, '#cc001a'], [1, '#d8041e']]) },
+      shape: {
+        mode: 'curves', combine: 'exclusion', wrap: 'clamp', angle: -14,
+        curveX: [[0, 0], [0.3, 0.06], [0.48, 0.4], [0.62, 0.85], [1, 1]],
+        curveY: [[0, 0.22], [0.2, 0.02], [0.42, 0.1], [0.55, 0.55], [0.67, 0.96], [0.86, 0.94], [1, 0.6]],
+      },
+      distort: { warp: 0.1, warpScale: 0.5, warpDetail: 2, liquid: 0.05, warpStretch: 1, warpStretchAngle: 20, waves: 0.5, wavesFreq: 0.45, wavesAngle: 90, seed: 4 },
+      elements: [{
+        type: 'line', points: [[-0.05, 0.64], [0.2, 0.6], [0.45, 0.53], [0.7, 0.49], [1.05, 0.47]],
+        size: 0.02, core: 0.5, glow: 0.05, rimWidth: 0.04, haze: 0.12, hazeSide: 1, hazeFalloff: 1.2, reach: 0.8,
+        peak: 0.3, fadeIn: 1.2, fadeOut: 0.9, intensity: 1, rimAmount: 0.6, hazeAmount: 0.8,
+        color: '#ff2236', rimColor: '#e0001c', hazeColor: '#b00016', sway: 0.02, swaySpeed: 1,
+      }],
+      effects: { grain: 0.06, glow: 0.2, glowThreshold: 0.6, soft: 0.7, vignette: 0 },
+      anim: { evolve: 1, drift: 0.1 },
+    },
+    controls: [
+      C.stops([4, 5], 'Silk'), C.elColor(0, 'color', 'Fold light'), C.stops([0, 1], 'Shadow'),
+      C.el(0, 'intensity', 'Fold brightness', 0, 3), C.num('effects.soft', 'Softness', 0, 1), C.num('distort.warpStretch', 'Silk stretch', 0, 1.5),
+      C.num('distort.warp', 'Warp', 0, 1.5), ctl.grain,
+    ],
+  },
+  {
+    id: 'neon-arcs',
+    name: 'Neon Arcs',
+    tags: ['moodboard', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#180904'], [0.6, '#241008'], [1, '#2d150b']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.6 },
+      distort: { warp: 0, liquid: 0 },
+      patterns: [
+        layer('rings', { color: '#ff5a48', blend: 'screen', opacity: 1, scale: 24, weight: 0.22, glow: 1.3, offsetX: -792, offsetY: -432, subdiv: 13, horizon: 20, minor: 0.75, scrollY: 1 }),
+        layer('rings', { color: '#ff5a48', blend: 'screen', opacity: 1, scale: 24, weight: 0.22, glow: 1.3, offsetX: 792, offsetY: 432, subdiv: 12, horizon: 20, minor: 0.75, scrollY: 1 }),
+      ],
+      effects: { grain: 0.08, glow: 0.5, glowThreshold: 0.35, glowRadius: 0.4, vignette: 0.35 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.color('patterns.0.color', 'Top arcs'), C.color('patterns.1.color', 'Bottom arcs'), C.stop(1, 'Background'),
+      C.num('patterns.0.glow', 'Top glow', 0, 1.5), C.num('patterns.1.glow', 'Bottom glow', 0, 1.5),
+      C.int('patterns.0.subdiv', 'Top arc count', 1, 60), C.int('patterns.1.subdiv', 'Bottom arc count', 1, 60),
+      C.num('patterns.0.scale', 'Arc spacing', 4, 120, 0.5, { unit: 'px' }), C.int('patterns.0.scrollY', 'Top flow', -8, 8, { when: onMotion }), C.int('patterns.1.scrollY', 'Bottom flow', -8, 8, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'ember-edge',
+    name: 'Ember Edge',
+    tags: ['moodboard', 'type'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#24220f'], [0.3, '#1a160a'], [0.55, '#170b06'], [1, '#120705']]) },
+      shape: { mode: 'linear', angle: 0, cx: 0.5, cy: 0.5, zoom: 1 },
+      distort: { warp: 0.05, liquid: 0 },
+      elements: [{
+        type: 'line', points: [[0.2, -0.05], [0.24, 0.22], [0.3, 0.45], [0.48, 0.65], [0.56, 0.75], [0.6, 0.86], [0.8, 1.05]],
+        size: 0.012, core: 0.35, glow: 0.02, rimWidth: 0.04, haze: 0.13, hazeSide: 1, hazeFalloff: 1.8, reach: 0.9,
+        peak: 0.75, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.8, hazeAmount: 1.25,
+        color: '#ff8a2a', rimColor: '#9c9a52', hazeColor: '#ff4a0a', sway: 0.01, swaySpeed: 1,
+      }],
+      text: { on: true, content: 'go for the life\nyou want to live.', font: 'playfair', weight: 700, size: 0.024, spacing: 0, lineHeight: 1.25, align: 'left', color: '#e8743f', x: 0.76, y: 0.5, place: 'over' },
+      effects: { grain: 0.12, glow: 0.4, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.2 },
+      anim: { evolve: 1, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'hazeColor', 'Ember'), C.elColor(0, 'rimColor', 'Olive light'), C.elColor(0, 'color', 'Edge'), C.color('text.color', 'Text'),
+      C.el(0, 'haze', 'Ember spread', 0, 0.6, 0.005), C.el(0, 'hazeAmount', 'Ember brightness', 0, 3), C.el(0, 'rimWidth', 'Olive spread', 0, 0.2, 0.001),
+      C.num('text.size', 'Text size', 0.01, 0.2, 0.001), C.num('text.x', 'Text X', 0, 1, 0.001), C.num('text.y', 'Text Y', 0, 1, 0.001), ctl.grain,
+    ],
+  },
+  {
+    id: 'stipple-smoke',
+    name: 'Stipple Smoke',
+    tags: ['moodboard', 'thermal'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#060606'], [0.3, '#080808'], [0.42, '#262626'], [0.49, '#d0d0d0'], [0.5, '#ffffff'], [0.56, '#626262'], [0.72, '#161616'], [1, '#060606']]) },
+      shape: { mode: 'noise', zoom: 1, noiseScale: 0.5, noiseDetail: 2, wrap: 'clamp' },
+      distort: { warp: 0.45, warpScale: 0.5, warpDetail: 2, liquid: 0.5, flow: 0.3, blur: 0.12, seed: 33 },
+      effects: { grain: 0, glow: 0.8, glowThreshold: 0.45, glowRadius: 0.7, stipple: 1, stippleSize: 1, stippleContrast: 0.3, vignette: 0.15 },
+      anim: { evolve: 1, drift: 0.1 },
+    },
+    controls: [
+      C.stop(4, 'Smoke'), C.stops([0, 1, 7], 'Background'), C.num('effects.stipple', 'Stipple', 0, 1), C.num('effects.stippleSize', 'Speck size', 0.5, 6, 0.1),
+      C.num('effects.stippleContrast', 'Contrast', 0, 1), C.num('effects.glow', 'Haze', 0, 2), ctl.warp, ctl.liquid, C.int('distort.seed', 'Seed', 0, 999),
+    ],
+  },
+  {
+    id: 'molten-silk',
+    name: 'Molten Silk',
+    tags: ['moodboard', 'thermal'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#030000'], [0.3, '#140100'], [0.4, '#7a1000'], [0.46, '#dc3a08'], [0.5, '#ffb050'], [0.54, '#ff7418'], [0.6, '#a81c00'], [0.7, '#250300'], [1, '#030000']]) },
+      shape: { mode: 'linear', angle: 0, cx: 0.5, cy: 0.5, zoom: 1.3, wrap: 'clamp' },
+      distort: { warp: 0.3, warpScale: 0.9, warpDetail: 3, liquid: 0.3, flow: 0.3, warpStretch: 1.3, warpStretchAngle: 90, seed: 14 },
+      effects: { grain: 0.06, glow: 0.45, glowThreshold: 0.5, soft: 0.15, vignette: 0.25 },
+      anim: { evolve: 1, drift: 0.2 },
+    },
+    controls: [
+      C.stop(4, 'Hot core'), C.stops([3, 5], 'Flame'), C.stops([2, 6], 'Embers'), C.num('distort.warpStretch', 'Stretch', 0, 1.5),
+      C.num('distort.warpStretchAngle', 'Direction', 0, 180, 1, { unit: '°' }), ctl.warp, ctl.liquid, C.num('shape.zoom', 'Width', 0.2, 4), ctl.glow,
+    ],
+  },
+  {
+    id: 'particle-sphere',
+    name: 'Particle Sphere',
+    tags: ['moodboard', 'space'],
+    state: {
+      gradient: { stops: stops([[0, '#000000'], [1, '#07070a']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.5 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'particles', x: 0.5, y: 0.5, size: 0.3, layout: 'sphere', density: 80, spread: 0.02, dotSize: 0.26, squash: 1, tilt: 0,
+        brightness: 1.6, haze: 0.25, twinkle: 2, flicker: 0.35, spin: 1, seed: 3, color: '#ffffff', glowColor: '#e6ecff', accent: '#ffffff',
+      }],
+      effects: { glow: 0.35, glowThreshold: 0.55, grain: 0.04, vignette: 0.2 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Specks'), C.elColor(0, 'glowColor', 'Rim specks'), C.stop(1, 'Background'),
+      C.el(0, 'size', 'Size', 0.05, 1, 0.001), C.el(0, 'density', 'Density', 6, 120, 1, { integer: true }), C.el(0, 'spread', 'Fill', 0.02, 1, 0.005),
+      C.el(0, 'dotSize', 'Speck size', 0.05, 1), C.el(0, 'haze', 'Haze', 0, 3), C.int('elements.0.spin', 'Spin', -6, 6, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'deep-spotlight',
+    name: 'Deep Spotlight',
+    tags: ['moodboard', 'light'],
+    state: {
+      gradient: { stops: stops([[0, '#0b2a8a'], [0.35, '#061a5a'], [0.7, '#030d33'], [1, '#02081f']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: -0.05, zoom: 2.2 },
+      distort: { warp: 0.08, warpScale: 1, liquid: 0 },
+      elements: [{
+        type: 'beams', x: 0.5, y: -0.06, size: 1.2, angle: 90, spread: 17, count: 1, sharpness: 0, fog: 0.7, fogScale: 1.6,
+        brightness: 1.1, falloff: 1.2, dust: 0.15, glow: 1.4, speed: 1, seed: 2, color: '#9cc8ff', hazeColor: '#2a5bff', glowColor: '#e6f1ff',
+      }],
+      effects: { glow: 0.5, glowThreshold: 0.45, grain: 0.07, vignette: 0.4 },
+      anim: { evolve: 1, drift: 0.1 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'hazeColor', 'Fog'), C.stops([0, 1], 'Glow'), C.stops([2, 3], 'Background'),
+      C.el(0, 'spread', 'Beam width', 2, 60, 0.5, { unit: '°' }), C.el(0, 'x', 'Source X', 0, 1, 0.001), C.el(0, 'brightness', 'Brightness', 0, 4),
+      C.el(0, 'fog', 'Fog', 0, 1), C.el(0, 'dust', 'Dust', 0, 2),
+    ],
+  },
+  {
+    id: 'ink-bloom',
+    name: 'Ink Bloom',
+    tags: ['moodboard', 'gradient'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#050505'], [0.3, '#0b0b0b'], [0.42, '#2e2e2e'], [0.5, '#a8a8a8'], [0.58, '#cfcfcf'], [1, '#dadada']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 0.62, wrap: 'clamp' },
+      distort: { warp: 0.05, warpScale: 1.5, liquid: 0, burst: 0.55, burstSpikes: 30, burstSharp: 0.45, seed: 5 },
+      effects: { grain: 0.1, grainBlend: 'overlay', soft: 0.45, glow: 0, vignette: 0.12 },
+      anim: { evolve: 1, drift: 0 },
+    },
+    controls: [
+      C.stops([0, 1], 'Ink'), C.stops([4, 5], 'Paper'), C.num('distort.burst', 'Splash', 0, 2), C.int('distort.burstSpikes', 'Spikes', 2, 60),
+      C.num('distort.burstSharp', 'Spike sharpness', 0, 1), C.num('shape.zoom', 'Size', 0.1, 4), ctl.cx, ctl.cy, ctl.soft, ctl.grain,
+    ],
+  },
+  {
+    id: 'light-prism',
+    name: 'Light Prism',
+    tags: ['moodboard', 'light'],
+    state: {
+      gradient: { stops: stops([[0, '#07080c'], [0.6, '#040508'], [1, '#020203']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.35, zoom: 1.6 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'line', points: [[0.12, 0.34], [0.88, 0.34]], size: 0.002, core: 1, glow: 0.02, rimWidth: 0.008, haze: 0.12, hazeSide: 1, hazeFalloff: 1.4, reach: 0.5, peak: 0.5, fadeIn: 0.4, fadeOut: 0.4, intensity: 1.3, rimAmount: 0, hazeAmount: 0, pulse: 0.25, pulseSpeed: 1, color: '#ffffff', rimColor: '#9fc2ff', hazeColor: '#3a5fb8' },
+        { type: 'line', points: [[0.2, 0.68], [0.8, 0.68]], size: 0.0015, core: 1, glow: 0.01, rimWidth: 0.004, haze: 0.08, hazeSide: 1, hazeFalloff: 1, reach: 0.3, peak: 0.5, fadeIn: 0.4, fadeOut: 0.4, intensity: 0.6, rimAmount: 0, hazeAmount: 0, color: '#dfe8ff', rimColor: '#7f9ccf', hazeColor: '#26324f' },
+        { type: 'line', points: [[0.12, 0.34], [0.5, 0.68]], size: 0.001, core: 1, glow: 0.003, rimWidth: 0.003, haze: 0.05, hazeSide: 1, hazeFalloff: 1, reach: 0.3, peak: 0.1, fadeIn: 0.2, fadeOut: 0.6, intensity: 0.35, rimAmount: 0, hazeAmount: 0, color: '#cfdcff', rimColor: '#6f86b8', hazeColor: '#1c2640' },
+        { type: 'line', points: [[0.88, 0.34], [0.5, 0.68]], size: 0.001, core: 1, glow: 0.003, rimWidth: 0.003, haze: 0.05, hazeSide: -1, hazeFalloff: 1, reach: 0.3, peak: 0.1, fadeIn: 0.2, fadeOut: 0.6, intensity: 0.35, rimAmount: 0, hazeAmount: 0, color: '#cfdcff', rimColor: '#6f86b8', hazeColor: '#1c2640' },
+      ],
+      effects: { glow: 0.35, glowThreshold: 0.5, glowRadius: 0.5, grain: 0.05, vignette: 0.3 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Top line'), C.elColor(1, 'color', 'Bottom line'), C.elColor(2, 'color', 'Left edge'), C.elColor(3, 'color', 'Right edge'),
+      C.el(0, 'intensity', 'Top brightness', 0, 3), C.el(0, 'glow', 'Top glow', 0, 0.1, 0.001), C.el(1, 'intensity', 'Bottom brightness', 0, 3),
+      C.el(2, 'intensity', 'Edge brightness', 0, 3), C.num('effects.glow', 'Glow', 0, 2),
+    ],
+  },
+
   // ---- Sun & space
   {
     id: 'comet-light',

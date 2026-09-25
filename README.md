@@ -21,10 +21,10 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
 - **Mapping.** Edge handling (clamp, repeat or mirror), repeat count, offset, a tone curve, and posterized bands with adjustable feather.
 
 ### Distortion
-- **Warp and Liquid.** Two passes of domain-warped fractal "flow noise", with controls for scale, detail, flow and seed.
+- **Warp and Liquid.** Two passes of domain-warped fractal "flow noise", with controls for scale, detail, flow and seed. **Stretch** pulls the folds into long strands in one direction, for silk, flames or smoke.
 - **Blur.** A smooth lens blur over the warped result (objects included), with an optional sharp area around the focus point. Patterns, dots and grain stay crisp.
 - **Mirror.** Reflect one half of the image onto the other (top, bottom, left or right) with an adjustable mirror line, a tilt angle and a reflection scale. **Twin** reflects the half that faces the focus point, so whatever sits at the focus reappears on the opposite side, on any canvas shape.
-- **Swirl**, **Waves**, **Ripple**, **Kaleidoscope** and **Pixelate**.
+- **Swirl**, **Waves**, **Ripple**, **Burst** (an ink splash of sharp spikes around the focus point, with spike count and sharpness), **Kaleidoscope** and **Pixelate**.
 
 ### Glass
 A glass pane in front of the background, in 10 styles: **ribs** (fluted/reeded), **waves**, **rings**, **tiles** (glass blocks), **hex**, **prism**, **bubbles**, **shards** (crystal), **frosted**, and **clear** (a flat pane). A single glass ball is now a **Lens orb** object (below). Each textured style has controls for:
@@ -47,8 +47,8 @@ Up to 6 objects on top of any background, of nine kinds. Each has its own positi
 - **Black hole.** A lensed accretion disk with an arch above and a ring below the shadow. It has hot, mid and cool colors, brightness, heat, disk tilt and length, ring size, streaks, Doppler brightening, a photon ring, angle and background lensing.
 - **Bubble.** Three styles: an Apple-style **bowl** (a dish with a ball, a lip that sweeps into wings, surround and side shadow), a glossy **sphere** and an iridescent **soap** bubble.
 - **Halo.** An elliptical ring of light that is sharp and bright at its head and spreads into a soft, smoky trail. You can set squash, tilt and light angle, trail direction and length, core width, trail spread (with an outward bias), trail brightness and drift, and core, glow and tail colors. Spin sends the head around the ring.
-- **Light line.** A curve of light through up to 8 points you drag on the canvas. It has core, rim and haze colors, and controls for where the light peaks and how it fades in either direction, rim width, haze spread, falloff and side, and glow reach. Its motion is sway and a traveling bright point.
-- **Particles.** Glowing specks arranged as a **ring**, a **disc**, **spiral** arms or **rays**. You can set density, speck size, spread, arm count and twist, a soft haze that follows the shape, and squash and tilt (a ring seen at an angle). They have inner, outer and accent colors, and they spin and twinkle.
+- **Light line.** Up to 4 per design. A curve of light through up to 8 points you drag on the canvas. It has core, rim and haze colors, and controls for where the light peaks and how it fades in either direction, rim width, haze spread, falloff and side, and glow reach. Its motion is sway and a traveling bright point.
+- **Particles.** Glowing specks arranged as a **ring**, a **disc**, **spiral** arms, **rays** or a **sphere** (a shell of specks, dense at the rim). You can set density, speck size, spread, arm count and twist, a soft haze that follows the shape, and squash and tilt (a ring seen at an angle). They have inner, outer and accent colors, and they spin and twinkle.
 - **Light beams.** Shafts of light (god rays) fanning out from a source, broken up by drifting fog. You can set direction, spread, reach and falloff, number and sharpness of the shafts, fog amount and scale, glinting dust and a glow at the source. The shafts and fog shimmer a whole number of times per loop.
 - **Chrome blob.** A liquid-metal shape made of up to 5 drops that melt together and circle each other. It mirrors a studio sky and ground (or your own gradient) with a sharp horizon. You can set gooeyness, wobble, roundness, extra reflections, horizon, highlight, rim light and a soft shadow.
 
@@ -58,7 +58,7 @@ Stack up to 4 pattern layers on any design. There are 16 types:
 - dots, halftone, checker, diamonds, hexagons, triangles and plus signs
 - scanlines, rings, and contour lines that follow the gradient like a topographic map
 
-Every layer has its own color, blend mode (13 modes), opacity, cell size, cell ratio, line width, rotation, X/Y position and edge fade. Line patterns add subdivisions (minor lines), dashes and a neon glow; the perspective grid adds a horizon. Layers animate with scroll X/Y, spin and pulse.
+Every layer has its own color, blend mode (13 modes), opacity, cell size, cell ratio, line width, rotation, X/Y position and edge fade. Line patterns add subdivisions (minor lines), dashes and a neon glow; the perspective grid adds a horizon. Rings can sit anywhere (even off the canvas) and can be limited to a band of arcs that fades outward. **Warp** bends any layer into smooth, flowing waves, with a size and a looping motion. Layers animate with scroll X/Y, spin, pulse and warp.
 
 ### Dots
 A dedicated dots layer with:
@@ -66,6 +66,7 @@ A dedicated dots layer with:
 - **Shapes:** circle, square, diamond, ring, sparkle and plus
 - **Size & position:** spacing, row spacing, dot size, size variation, position jitter, density, rotation and X/Y position
 - **Look:** solid color or colors picked up from the background, halftone (size follows brightness), background dim for an LED-screen look, softness and edge fade
+- **Warp:** bends the rows of dots into flowing waves, with a size and a looping motion
 - **Animation:** flicker, a wave of growing and shrinking dots from the focus point, and scrolling or orbiting
 
 ### Image and text
@@ -74,6 +75,7 @@ A dedicated dots layer with:
 
 ### Texture and lighting
 - **Grain.** Film grain that is animated or static, mono or color, with 13 blend modes.
+- **Stipple.** Redraws the picture as fine random specks, dense in the light and sparse in the dark, like sand or smoke photographed on film. It has speck size and contrast, and the specks boil when film grain is animated.
 - **Glitter.** 6 sparkle shapes (4-ray star, 6-ray star, cross, dot, gem, bokeh) with color, background tint, spacing, size, size variation, ray length and angle, brightness, twinkle speed and depth.
 - **Light and lens.** Glow (bloom), soft focus, chromatic aberration, vignette, and retro ordered dithering.
 - **Color grading.** Exposure, contrast, brightness, saturation, hue shift (in OKLab), temperature and split toning (separate shadow and highlight tints).
@@ -92,8 +94,8 @@ Every animated value is a whole number of cycles per loop, so every animation lo
 - wave and ripple travel
 - hue cycling
 - film grain
-- pattern scroll, spin and pulse
-- dot flicker, waves and drift
+- pattern scroll, spin, pulse and warp
+- dot flicker, waves, drift and warp
 - glass drift and shard shimmer
 - glitter twinkle
 
@@ -121,9 +123,9 @@ Any setting can be animated, not just the built-in motion:
 - **Project.** Share links that contain the whole design, save and open `.json` files (which include your picture), and autosave in the browser.
 
 ### Workflow
-- 107 curated presets in categories (Signature, Moodboard, Aura, Sun & space, Light & chrome, Type, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes. Your picture and text stay when you switch to a preset that has none of its own.
+- 116 curated presets in categories (Signature, Moodboard, Aura, Sun & space, Light & chrome, Type, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes. Your picture and text stay when you switch to a preset that has none of its own (a preset's own text, like a tagline, goes away with it).
   - **Signature** (Horizon Burn, Sage Mist, Amber Pillar, Violet Seam, Chrome Swirl): curve-driven designs that show off the X/Y curve engine.
-  - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves, Ember Mirror, Silver Halo) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs, LED screens, grainy ember lobes and a ring of light with a smoky trail. In Teal Eclipse and Red Lens the ball and the beam move independently.
+  - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves, Ember Mirror, Silver Halo) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs, LED screens, grainy ember lobes and a ring of light with a smoky trail. In Teal Eclipse and Red Lens the ball and the beam move independently. A third set adds Crimson Wave (a red silk fold), Neon Arcs (glowing arcs from two corners), Ember Edge (a glowing edge with a tagline), Stipple Smoke (smoke drawn in film specks), Molten Silk (vertical flame silk), Particle Sphere, Deep Spotlight, Ink Bloom (an ink splash on paper) and Light Prism (a minimal prism of thin light lines).
   - **Glass** includes masked panes: Glass Card (frosted glassmorphism), Liquid Glass (edge refraction), Fluted Panel, Porthole, Frosted Window and Glass Band.
   - **Sun & space**: Comet Light, Eclipse, Black Hole, Red Giant, Ring of Fire, Sunset Mirror, Stardust Ring and Galaxy.
   - **Light & chrome**: God Rays, Stage Lights, Chrome Drop and Liquid Metal.
@@ -137,6 +139,7 @@ Any setting can be animated, not just the built-in motion:
 - Canvas presets for desktop (up to 5K, ultrawide, MacBook and iMac), work (Zoom/Teams/Meet, slides, LinkedIn, X), and mobile or social sizes.
 - A fullscreen preview, a timeline scrubber above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size, light-line points, the glass mask, the picture and the text.
 - The preview automatically lowers its resolution to keep editing smooth.
+- **On phones** the top bar and the live preview stay pinned at the top while you scroll the controls, so every change shows in real time. Tabs switch between Presets, Design and Effects, and the preview grows when the keyframe editor is open.
 
 ### Hueloop Pro
 Hueloop is free to use, with a paid **Pro** plan: **$4.99 a month** or **$29.99 once** (lifetime).
