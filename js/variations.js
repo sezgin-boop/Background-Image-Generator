@@ -99,6 +99,14 @@ function recolor(state, base, fn) {
 }
 
 /**
+ * Turn all of a design's hues by any angle (for smooth color sweeps, e.g. on the home page). `hue`
+ * is the design's main hue; apply(state, delta) recolors a state from `base` in place.
+ */
+export function hueShifter(base) {
+  return { hue: profile(base).hue, apply: (state, delta) => recolor(state, base, rotate(delta)) };
+}
+
+/**
  * The color variations of a preset, from its own (unedited) state: "Original" plus up to six color
  * families (skipping the one it already has) and, for colorful designs, a near-monochrome one.
  * Each has { id, name, apply(state) }; apply recolors a state in place.

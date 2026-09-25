@@ -1,0 +1,834 @@
+// Hueloop home page: real presets running live in the hero and inside the sections, the scroll
+// animations, the preset gallery, and pricing from the store settings. Without WebGL the page
+// keeps its static colors and everything else still works.
+
+import { Renderer } from './renderer.js';
+import { renderFrame } from './frame.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES } from './presets.js';
+import { hydrate, clone } from './state.js';
+import { hueShifter } from './variations.js';
+import { PRO } from './config.js';
+import { PRO_PRESETS } from './pro.js';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canHover = matchMedia('(hover: hover)').matches;
+const byId = new Map(SCENE_PRESETS.map((p) => [p.id, p]));
+const studioLink = (id) => `/studio?preset=${encodeURIComponent(id)}&motion`;
+
+function presetState(id) {
+  const s = hydrate(clone(byId.get(id).state));
+  s.preset = id;
+  return s;
+}
+
+/** Calls fn(true/false) as the element comes into and goes out of view. */
+function watch(el, fn, rootMargin = '0px') {
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => fn(e.isIntersecting)), { rootMargin });
+  io.observe(el);
+}
+
+/** A sleep that a newer run can cancel: resolves false once `run.gen` has moved on. */
+const pause = (run, gen, ms) => new Promise((resolve) => setTimeout(() => resolve(run.gen === gen), ms));
+
+// ---- Rendering: one shared renderer draws every box on the page (always at the same size, so it
+// never has to reallocate), and each box copies the frames it needs onto its own canvas.
+
+const TILE = { width: 720, height: 450 };
+
+// Quality steps down on devices that can't keep up: 2 full, 1 lighter, 0 lightest (the hero then
+// holds still). Measured from the time between frames while something is animating.
+const LEVELS = [
+  { tile: [400, 250], tileMs: 120, heroScale: 0.4, heroMs: Infinity },
+  { tile: [480, 300], tileMs: 50, heroScale: 0.6, heroMs: 33 },
+  { tile: [720, 450], tileMs: 32, heroScale: 1, heroMs: 0 },
+];
+const perf = { level: 2, ema: 16, n: 0, last: 0 };
+function measure(now) {
+  if (perf.last) {
+    perf.ema = perf.ema * 0.8 + Math.min(now - perf.last, 1000) * 0.2;
+    perf.n++;
+  }
+  perf.last = now;
+  if (perf.n >= 6 && perf.ema > 45 && perf.level > 0) {
+    perf.level--;
+    perf.n = 0;
+    perf.ema = 20;
+    [TILE.width, TILE.height] = LEVELS[perf.level].tile;
+  }
+}
+const quality = () => LEVELS[perf.level];
+let shared;
+function tileRenderer() {
+  if (shared === undefined) {
+    try {
+      shared = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+    } catch {
+      shared = null;
+      document.documentElement.classList.add('no-gl');
+    }
+  }
+  return shared;
+}
+
+const loopTime = (state, now, offset = 0) => ((now / 1000 / (state.anim.duration || 12)) + offset) % 1;
+
+/** Render a state at loop time t with the shared renderer; returns its canvas (or null). */
+function drawTile(state, t) {
+  const r = tileRenderer();
+  if (!r) return null;
+  state.canvas.width = TILE.width;
+  state.canvas.height = TILE.height;
+  try {
+    renderFrame(r, state, t, TILE);
+  } catch (e) {
+    console.warn('Render failed', e);
+    return null;
+  }
+  return r.canvas;
+}
+
+const cover = (canvas) => {
+  const ctx = canvas.getContext('2d');
+  return (src) => ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+};
+
+// Still frames for thumbnails, drawn a few at a time when the browser is idle.
+const thumbs = new Map();
+const thumbQueue = [];
+const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 30));
+function thumb(id) {
+  if (!thumbs.has(id)) {
+    const src = drawTile(presetState(id), 0.15);
+    if (!src) return null;
+    const c = document.createElement('canvas');
+    c.width = 480;
+    c.height = 300;
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    thumbs.set(id, c);
+  }
+  return thumbs.get(id);
+}
+function whenThumb(id, fn) {
+  if (thumbs.has(id)) return fn(thumbs.get(id));
+  thumbQueue.push([id, fn]);
+  if (thumbQueue.length === 1) idle(nextThumb);
+}
+function nextThumb() {
+  const job = thumbQueue.shift();
+  if (!job) return;
+  const c = thumb(job[0]);
+  if (c) job[1](c);
+  if (thumbQueue.length) idle(nextThumb);
+}
+
+/** Paint a thumbnail (or, without WebGL, the preset's colors) onto a canvas. */
+function paintThumb(canvas, id) {
+  if (!tileRenderer()) {
+    const stops = byId.get(id).state.gradient?.stops || [];
+    canvas.style.background = `linear-gradient(135deg, ${stops.map((s) => s.color).join(', ') || '#222, #111'})`;
+    return;
+  }
+  whenThumb(id, (c) => canvas.getContext('2d').drawImage(c, 0, 0, canvas.width, canvas.height));
+}
+
+// Boxes that play a preset while they're on screen (about 30 frames a second each).
+const lives = new Set();
+function live(el, id, { paint, update, offset = 0, active = true } = {}) {
+  const t = { id, state: presetState(id), paint, update, offset, active, visible: false, last: 0, drawn: false };
+  t.setPreset = (next) => {
+    t.id = next;
+    t.state = presetState(next);
+    t.drawn = false;
+  };
+  watch(el, (v) => {
+    t.visible = v;
+    wake();
+  }, '120px');
+  lives.add(t);
+  return t;
+}
+
+function renderLive(t, now) {
+  t.update?.(t.state, now);
+  const lt = loopTime(t.state, now, t.offset);
+  const src = drawTile(t.state, lt);
+  if (src) t.paint(src, lt);
+  t.drawn = true;
+  t.last = now;
+}
+
+// ---- Hero: a few showpiece presets, one after another
+
+const HERO = ['aura-phantom-arc', 'aurora-night', 'molten-silk', 'aura-galactic-bloom', 'sparko'];
+const SLIDE_MS = 9000;
+const heroEl = $('.hero');
+const heroBg = $('#hero-bg');
+const heroCanvas = $('#hero-canvas');
+const hero = { r: null, i: 0, state: null, start: 0, last: 0, drawn: false, covered: false, switching: false, dots: [] };
+
+function setupHero() {
+  try {
+    hero.r = new Renderer(heroCanvas);
+  } catch {
+    document.documentElement.classList.add('no-gl');
+    return;
+  }
+  const dots = $('#hero-dots');
+  hero.dots = HERO.map((id, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-label', byId.get(id).name);
+    b.addEventListener('click', () => showHero(i));
+    dots.append(b);
+    return b;
+  });
+  $('#hero-now').hidden = false;
+  showHero(0, true);
+}
+
+function showHero(i, first = false) {
+  hero.i = (i + HERO.length) % HERO.length;
+  const set = () => {
+    hero.switching = false;
+    const id = HERO[hero.i];
+    hero.state = presetState(id);
+    hero.start = performance.now();
+    hero.drawn = false;
+    $('#hero-name').textContent = byId.get(id).name;
+    $('#hero-open').href = studioLink(id);
+    hero.dots.forEach((d, j) => {
+      d.setAttribute('aria-selected', String(j === hero.i));
+      d.style.setProperty('--fill', j < hero.i ? 1 : 0);
+    });
+    heroBg.classList.remove('swap');
+    wake();
+  };
+  if (first) {
+    set();
+    return;
+  }
+  hero.switching = true;
+  heroBg.classList.add('swap');
+  setTimeout(set, 450);
+}
+
+function drawHero(now) {
+  if (!hero.r || !hero.state || hero.covered) return;
+  const q = quality();
+  if (hero.drawn && now - hero.last < q.heroMs) return advanceHero(now);
+  const w = heroCanvas.clientWidth;
+  const h = heroCanvas.clientHeight;
+  if (w < 2 || h < 2) return;
+  let k = Math.min(1.5, window.devicePixelRatio || 1) * q.heroScale;
+  k = Math.min(k, Math.sqrt(2.4e6 / (w * h)));
+  const size = { width: Math.round(w * k), height: Math.round(h * k) };
+  hero.state.canvas.width = size.width;
+  hero.state.canvas.height = size.height;
+  try {
+    renderFrame(hero.r, hero.state, loopTime(hero.state, now, 0.1), size);
+  } catch (e) {
+    console.warn('Hero render failed', e);
+    hero.r = null;
+    return;
+  }
+  heroBg.classList.add('live');
+  hero.drawn = true;
+  hero.last = now;
+  advanceHero(now);
+}
+
+function advanceHero(now) {
+  const fill = (now - hero.start) / SLIDE_MS;
+  hero.dots[hero.i]?.style.setProperty('--fill', Math.min(1, fill));
+  if (fill >= 1 && !reduced && !hero.switching) showHero(hero.i + 1);
+}
+
+// ---- The animation loop (idle while nothing is on screen)
+
+let raf = 0;
+let wasBusy = false;
+function wake() {
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+function tick(now) {
+  raf = 0;
+  if (!wasBusy) perf.last = 0; // the first frame after a pause isn't a slow frame
+  let busy = false;
+  if (hero.r && hero.state && !hero.covered) {
+    drawHero(now);
+    busy = !reduced;
+  }
+  for (const t of lives) {
+    if (!t.visible || !t.active || !tileRenderer()) continue;
+    if (reduced) {
+      if (!t.drawn) renderLive(t, 4000);
+      continue;
+    }
+    busy = true;
+    if (now - t.last >= quality().tileMs) renderLive(t, now);
+  }
+  if (busy) measure(now);
+  wasBusy = busy;
+  if (busy) wake();
+}
+
+// ---- Scroll: the hero sinks back as the page slides over it; nav and "How it works" follow
+
+const nav = $('#nav');
+const howTrack = $('.how-track');
+const pinned = matchMedia('(min-width: 1000px) and (min-height: 620px)');
+let scrollQueued = false;
+function onScroll() {
+  scrollQueued = false;
+  const hp = clamp(scrollY / innerHeight, 0, 1);
+  if (!reduced) heroEl.style.setProperty('--hp', hp.toFixed(3));
+  nav.classList.toggle('scrolled', scrollY > 24);
+  const covered = hp >= 0.995;
+  if (covered !== hero.covered) {
+    hero.covered = covered;
+    wake();
+  }
+  howScroll();
+}
+addEventListener('scroll', () => {
+  if (!scrollQueued) {
+    scrollQueued = true;
+    requestAnimationFrame(onScroll);
+  }
+}, { passive: true });
+addEventListener('resize', onScroll);
+
+// Mobile menu
+$('#nav-menu').addEventListener('click', () => {
+  const open = nav.classList.toggle('open');
+  $('#nav-menu').setAttribute('aria-expanded', String(open));
+});
+$$('#nav-links a').forEach((a) => a.addEventListener('click', () => {
+  nav.classList.remove('open');
+  $('#nav-menu').setAttribute('aria-expanded', 'false');
+}));
+
+// ---- Reveal on scroll, with a small stagger inside each group
+
+function setupReveal() {
+  for (const group of ['.stats', '.bento', '.personas', '.road', '.plans', '.faq-list', '.hero-inner']) {
+    $$(`${group} > .reveal`).forEach((el, i) => el.style.setProperty('--d', `${Math.min(i, 8) * 0.07}s`));
+  }
+  if (reduced) {
+    $$('.reveal').forEach((el) => el.classList.add('in'));
+    return;
+  }
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add('in');
+      io.unobserve(e.target);
+      $$('[data-count]', e.target).concat(e.target.matches('[data-count]') ? [e.target] : []).forEach(countUp);
+    }
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+  $$('.reveal').forEach((el) => io.observe(el));
+}
+
+function countUp(el) {
+  const to = Number(el.dataset.count);
+  if (!to || reduced) return;
+  const t0 = performance.now();
+  const step = (now) => {
+    const p = clamp((now - t0) / 1300, 0, 1);
+    el.textContent = String(Math.round(to * (1 - (1 - p) ** 3)));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// ---- How it works: four steps. On large screens the section is pinned and scrolling moves
+// through the steps; on small screens each step has its own box.
+
+const steps = $$('.step');
+const scenes = $$('.scene');
+const how = { active: -1, stageVisible: false, sceneVisible: scenes.map(() => false), controllers: [] };
+
+function howScroll() {
+  if (!pinned.matches) return;
+  const r = howTrack.getBoundingClientRect();
+  const total = Math.max(1, r.height - innerHeight);
+  const p = clamp(-r.top / total, 0, 0.9999);
+  const i = Math.floor(p * steps.length);
+  const sp = p * steps.length - i;
+  steps.forEach((s, j) => s.style.setProperty('--sp', j < i ? 1 : j === i ? sp.toFixed(3) : 0));
+  setStep(i);
+}
+
+function setStep(i) {
+  if (i === how.active) return;
+  how.active = i;
+  steps.forEach((s, j) => s.classList.toggle('on', j === i));
+  scenes.forEach((s, j) => s.classList.toggle('on', j === i));
+  syncScenes();
+}
+
+function syncScenes() {
+  how.controllers.forEach((c, j) => {
+    const on = pinned.matches ? how.stageVisible && how.active === j : how.sceneVisible[j];
+    if (on !== c.on) {
+      c.on = on;
+      if (on) c.start();
+      else c.stop();
+    }
+  });
+}
+
+function setupHow() {
+  steps.forEach((s, i) => $('.step-btn', s).addEventListener('click', () => {
+    if (!pinned.matches) return;
+    const top = howTrack.getBoundingClientRect().top + scrollY;
+    const total = howTrack.offsetHeight - innerHeight;
+    scrollTo({ top: top + total * ((i + 0.35) / steps.length), behavior: reduced ? 'auto' : 'smooth' });
+  }));
+  watch($('#how-stage'), (v) => {
+    how.stageVisible = v;
+    syncScenes();
+  });
+  scenes.forEach((s, i) => watch(s, (v) => {
+    how.sceneVisible[i] = v;
+    syncScenes();
+  }));
+  how.controllers = [pickScene(), tuneScene(), playScene(), exportScene()];
+  const onLayout = () => {
+    if (pinned.matches) howScroll();
+    else {
+      how.active = -1;
+      steps.forEach((s) => s.classList.add('on'));
+      scenes.forEach((s) => s.classList.add('on'));
+    }
+    syncScenes();
+  };
+  pinned.addEventListener('change', onLayout);
+  onLayout();
+}
+
+// Scene 1: a cursor picks presets from a grid; each one grows to fill the preview.
+function pickScene() {
+  const PICKS = ['aura-rainbow-flare', 'kaleido-bloom', 'aurora-night', 'liquid-chrome', 'ring-of-fire', 'candy-swirl'];
+  const scene = $('.scene-pick');
+  const grid = $('#pick-grid');
+  const liveEl = $('#pick-live');
+  const liveCanvas = $('canvas', liveEl);
+  const nameEl = $('.pick-name', liveEl);
+  const cursor = $('#pick-cursor');
+  nameEl.className = 'pick-name pill';
+  const cells = PICKS.map((id) => {
+    const cell = document.createElement('div');
+    cell.className = 'pick-thumb';
+    const c = document.createElement('canvas');
+    c.width = 240;
+    c.height = 150;
+    const name = document.createElement('span');
+    name.textContent = byId.get(id).name;
+    cell.append(c, name);
+    grid.append(cell);
+    return { id, cell, canvas: c };
+  });
+  const tile = live(liveEl, PICKS[0], { paint: cover(liveCanvas), active: false });
+  const run = { gen: 0, on: false };
+  let painted = false;
+  if (reduced) cursor.style.display = 'none';
+
+  const rectIn = (el) => {
+    const a = el.getBoundingClientRect();
+    const b = scene.getBoundingClientRect();
+    return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height, W: b.width, H: b.height };
+  };
+  const moveCursor = (x, y) => (cursor.style.transform = `translate(${x}px, ${y}px)`);
+  const flipTo = (r) => (liveEl.style.transform = `translate(${r.x}px, ${r.y}px) scale(${r.w / r.W}, ${r.h / r.H})`);
+
+  async function play(gen) {
+    for (let k = 0; ; k++) {
+      const { id, cell } = cells[k % cells.length];
+      const r = rectIn(cell);
+      moveCursor(r.x + r.w * 0.55, r.y + r.h * 0.5);
+      if (!(await pause(run, gen, 950))) return;
+      cell.classList.add('hot');
+      cursor.classList.remove('tap');
+      void cursor.offsetWidth;
+      cursor.classList.add('tap');
+      if (!(await pause(run, gen, 320))) return;
+      tile.setPreset(id);
+      nameEl.textContent = byId.get(id).name;
+      liveEl.classList.remove('grow', 'back');
+      flipTo(rectIn(cell));
+      liveEl.classList.add('show');
+      tile.active = true;
+      wake();
+      void liveEl.offsetWidth;
+      liveEl.classList.add('grow');
+      liveEl.style.transform = 'none';
+      moveCursor(r.W * 0.9, r.H * 0.86);
+      if (!(await pause(run, gen, 3000))) return;
+      liveEl.classList.remove('grow');
+      liveEl.classList.add('back');
+      flipTo(rectIn(cell));
+      if (!(await pause(run, gen, 650))) return;
+      liveEl.classList.remove('show', 'back');
+      tile.active = false;
+      cell.classList.remove('hot');
+    }
+  }
+  return {
+    on: false,
+    start() {
+      if (!painted) {
+        cells.forEach((c) => paintThumb(c.canvas, c.id));
+        painted = true;
+      }
+      if (!tileRenderer() || reduced) return;
+      const r = rectIn(grid);
+      moveCursor(r.x + r.w * 0.5, r.y + r.h * 0.5);
+      run.gen++;
+      play(run.gen);
+    },
+    stop() {
+      run.gen++;
+      tile.active = false;
+      liveEl.classList.remove('show', 'grow', 'back');
+      cells.forEach((c) => c.cell.classList.remove('hot'));
+    },
+  };
+}
+
+// Scene 2: the colors sweep through the moods while warp and grain move.
+function tuneScene() {
+  const ID = 'aurora';
+  const scene = $('.scene-tune');
+  const base = presetState(ID);
+  const shift = hueShifter(base);
+  const MOODS = [38, 85, 148, 195, 252, 298, 350];
+  const sw = $('#tune-swatches');
+  const dots = MOODS.map((h) => {
+    const i = document.createElement('i');
+    i.style.background = `oklch(0.72 0.16 ${h})`;
+    sw.append(i);
+    return i;
+  });
+  const warpEl = $('#tune-warp');
+  const grainEl = $('#tune-grain');
+  let lit = -1;
+  const tile = live(scene, ID, {
+    paint: cover($('.scene-canvas', scene)),
+    active: false,
+    update(state, now) {
+      const t = now / 1000;
+      const delta = (t * 24) % 360;
+      shift.apply(state, delta);
+      const wv = 0.5 + 0.5 * Math.sin(t * 0.9);
+      const gv = 0.5 + 0.5 * Math.sin(t * 0.63 + 1.3);
+      state.distort.warp = base.distort.warp * (0.45 + 1.1 * wv);
+      state.effects.grain = 0.03 + 0.32 * gv;
+      warpEl.style.setProperty('--v', wv.toFixed(3));
+      grainEl.style.setProperty('--v', gv.toFixed(3));
+      const hue = (shift.hue + delta) % 360;
+      let best = 0;
+      MOODS.forEach((h, i) => {
+        if (Math.abs(((h - hue + 540) % 360) - 180) < Math.abs(((MOODS[best] - hue + 540) % 360) - 180)) best = i;
+      });
+      if (best !== lit) {
+        dots[lit]?.classList.remove('on');
+        dots[best].classList.add('on');
+        lit = best;
+      }
+    },
+  });
+  return { on: false, start: () => { tile.active = true; wake(); }, stop: () => { tile.active = false; } };
+}
+
+// Scene 3: an animated preset on a timeline with keyframes.
+function playScene() {
+  const scene = $('.scene-play');
+  const paint = cover($('.scene-canvas', scene));
+  const head = $('#tl-head');
+  const time = $('#tl-time');
+  const keys = $$('.kf', scene).map((k) => [k, parseFloat(k.style.left) / 100]);
+  const tile = live(scene, 'sparko', {
+    active: false,
+    paint(src, t) {
+      paint(src);
+      head.style.left = `${(t * 100).toFixed(2)}%`;
+      time.textContent = `${(t * tile.state.anim.duration).toFixed(1).padStart(4, '0')} s`;
+      keys.forEach(([k, at]) => k.classList.toggle('lit', t >= at && t - at < 0.05));
+    },
+  });
+  $$('.tl-time.muted', scene).forEach((el) => (el.textContent = `${tile.state.anim.duration.toFixed(1)} s`));
+  return { on: false, start: () => { tile.active = true; wake(); }, stop: () => { tile.active = false; } };
+}
+
+// Scene 4: the design on a laptop and a phone while the exports finish one by one.
+function exportScene() {
+  const scene = $('.scene-export');
+  const laptop = cover($('.laptop canvas', scene));
+  const phoneCanvas = $('.phone canvas', scene);
+  const phone = phoneCanvas.getContext('2d');
+  const rows = $$('#export-list li');
+  const tile = live(scene, 'aura-iris-halo', {
+    active: false,
+    paint(src) {
+      laptop(src);
+      // The phone shows the middle of the frame.
+      const sw = (src.height * phoneCanvas.width) / phoneCanvas.height;
+      phone.drawImage(src, (src.width - sw) / 2, 0, sw, src.height, 0, 0, phoneCanvas.width, phoneCanvas.height);
+    },
+  });
+  const run = { gen: 0 };
+  const reset = () => rows.forEach((r) => {
+    r.classList.remove('on', 'done');
+    const bar = $('.ex-bar i', r);
+    bar.style.transition = 'none';
+    r.style.setProperty('--p', 0);
+  });
+  async function play(gen) {
+    for (;;) {
+      reset();
+      if (!(await pause(run, gen, 500))) return;
+      for (const r of rows) {
+        r.classList.add('on');
+        $('.ex-bar i', r).style.transition = 'width 1.2s cubic-bezier(0.4, 0, 0.2, 1)';
+        r.style.setProperty('--p', 1);
+        if (!(await pause(run, gen, 1250))) return;
+        r.classList.remove('on');
+        r.classList.add('done');
+      }
+      if (!(await pause(run, gen, 2200))) return;
+    }
+  }
+  return {
+    on: false,
+    start() {
+      tile.active = true;
+      wake();
+      run.gen++;
+      if (reduced) rows.forEach((r) => r.classList.add('done'));
+      else play(run.gen);
+    },
+    stop() {
+      tile.active = false;
+      run.gen++;
+    },
+  };
+}
+
+// ---- Features: a live tile, and code that types itself
+
+function setupFeatures() {
+  live($('#feature-canvas'), 'liquid-prism', { paint: cover($('#feature-canvas')) });
+
+  const SNIPPETS = [
+    ['CSS', '.hero {\n  background:\n    radial-gradient(at 22% 30%, #7c5cff 0, transparent 55%),\n    radial-gradient(at 80% 70%, #ff5e8a 0, transparent 50%),\n    #0b0b12;\n}'],
+    ['Tailwind', '<div class="min-h-screen bg-[#0b0b12]\n  bg-[radial-gradient(at_22%_30%,#7c5cff,transparent_55%),\n      radial-gradient(at_80%_70%,#ff5e8a,transparent_50%)]">\n</div>'],
+    ['React', 'export function Backdrop() {\n  return <HueloopBackground preset="aurora" loop />;\n}'],
+    ['SwiftUI', 'MeshGradient(width: 2, height: 2, points: points,\n  colors: [.indigo, .purple, .pink, .black])\n  .ignoresSafeArea()'],
+    ['Flutter', 'DecoratedBox(\n  decoration: BoxDecoration(\n    gradient: RadialGradient(\n      colors: [Color(0xFF7C5CFF), Color(0xFF0B0B12)]),\n  ),\n)'],
+    ['SVG', '<svg viewBox="0 0 1920 1080">\n  <radialGradient id="a" cx=".22" cy=".3">\n    <stop stop-color="#7c5cff"/>\n  </radialGradient>\n</svg>'],
+    ['AI prompt', 'Abstract background, violet and rose light blooming\non deep black, soft film grain, 16:9, ultra detailed'],
+  ];
+  const pre = $('#code-typing');
+  const tabs = $$('.code-tabs span');
+  const run = { gen: 0 };
+  async function type(gen) {
+    for (let k = 0; ; k = (k + 1) % SNIPPETS.length) {
+      const [label, text] = SNIPPETS[k];
+      tabs.forEach((t) => t.classList.toggle('on', t.textContent === label));
+      for (let n = 0; n <= text.length; n += 2) {
+        pre.textContent = text.slice(0, n);
+        if (!(await pause(run, gen, 22))) return;
+      }
+      if (!(await pause(run, gen, 2400))) return;
+    }
+  }
+  if (!reduced) watch(pre, (v) => {
+    run.gen++;
+    if (v) type(run.gen);
+  });
+
+  // Roadmap: a prompt that types itself.
+  const PROMPTS = ['calm blue aurora with rising sparkles', 'warm sunset glass with soft grain', 'neon city rain in purple and teal', 'black chrome ribbons in slow motion'];
+  const out = $('#prompt-typing');
+  const run2 = { gen: 0 };
+  async function prompt(gen) {
+    for (let k = 0; ; k = (k + 1) % PROMPTS.length) {
+      const text = PROMPTS[k];
+      for (let n = 0; n <= text.length; n++) {
+        out.textContent = text.slice(0, n);
+        if (!(await pause(run2, gen, 45))) return;
+      }
+      if (!(await pause(run2, gen, 1800))) return;
+      for (let n = text.length; n >= 0; n -= 2) {
+        out.textContent = text.slice(0, n);
+        if (!(await pause(run2, gen, 18))) return;
+      }
+    }
+  }
+  if (!reduced) watch(out, (v) => {
+    run2.gen++;
+    if (v) prompt(run2.gen);
+  });
+}
+
+// ---- Templates gallery
+
+const FEATURED = [
+  'aura-phantom-arc', 'kaleido-bloom', 'black-hole', 'liquid-chrome', 'aurora-night', 'candy-swirl',
+  'ring-of-fire', 'teal-eclipse', 'lava', 'aura-iris-halo', 'sparko', 'blue-satin', 'prism-leak',
+  'rainbow-flame', 'molten-silk', 'particle-sphere', 'liquid-prism', 'chromatic-eclipse',
+  'aura-galactic-bloom', 'aura-sakura', 'aura-rainbow-flare', 'aurora', 'aura-neon-rain', 'apple-magnify',
+];
+function setupGallery() {
+  const order = [...FEATURED.filter((id) => byId.has(id)), ...SCENE_PRESETS.map((p) => p.id).filter((id) => !FEATURED.includes(id))];
+  const gallery = $('#gallery');
+  const more = $('#gallery-more');
+  const filters = $('#filters');
+  const PAGE = matchMedia('(max-width: 640px)').matches ? 8 : 12;
+  let filter = 'all';
+  let shown = PAGE;
+  const cards = new Map();
+  const hoverCanvas = { el: null };
+  const hover = live(gallery, order[0], { active: false, paint: (src) => hoverCanvas.el && cover(hoverCanvas.el)(src) });
+
+  const SHOWN_CATEGORIES = ['all', 'everyday', 'aura', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
+  const cats = PRESET_CATEGORIES.filter((c) => SHOWN_CATEGORIES.includes(c.id) && (c.id === 'all' || SCENE_PRESETS.some((p) => p.tags?.includes(c.id))));
+  cats.forEach((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'filter';
+    b.textContent = c.label;
+    b.setAttribute('aria-pressed', String(c.id === filter));
+    b.addEventListener('click', () => {
+      filter = c.id;
+      shown = PAGE;
+      $$('.filter', filters).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      render({ all: true });
+    });
+    filters.append(b);
+  });
+
+  function card(id) {
+    if (cards.has(id)) return cards.get(id);
+    const p = byId.get(id);
+    const a = document.createElement('a');
+    a.className = 'card';
+    a.href = studioLink(id);
+    a.setAttribute('aria-label', `${p.name}: open in the studio`);
+    const c = document.createElement('canvas');
+    c.width = 480;
+    c.height = 300;
+    const name = document.createElement('span');
+    name.className = 'card-name';
+    name.textContent = p.name;
+    const open = document.createElement('span');
+    open.className = 'card-open';
+    open.textContent = 'Open in studio →';
+    a.append(c, name, open);
+    if (PRO_PRESETS.has(id)) {
+      const pro = document.createElement('span');
+      pro.className = 'card-pro';
+      pro.textContent = 'PRO';
+      a.append(pro);
+    }
+    let painted = false;
+    watch(a, (v) => {
+      if (v && !painted) {
+        painted = true;
+        paintThumb(c, id);
+      }
+    }, '300px');
+    if (canHover && !reduced) {
+      a.addEventListener('pointerenter', () => {
+        if (!tileRenderer()) return;
+        hover.setPreset(id);
+        hoverCanvas.el = c;
+        hover.active = true;
+        wake();
+      });
+      a.addEventListener('pointerleave', () => {
+        if (hoverCanvas.el !== c) return;
+        hover.active = false;
+        hoverCanvas.el = null;
+        const t = thumbs.get(id);
+        if (t) c.getContext('2d').drawImage(t, 0, 0, c.width, c.height);
+      });
+    }
+    cards.set(id, a);
+    return a;
+  }
+
+  function render(animate) {
+    const list = order.filter((id) => filter === 'all' || byId.get(id).tags?.includes(filter));
+    const visible = list.slice(0, shown);
+    const before = new Set(gallery.children);
+    gallery.replaceChildren(...visible.map(card));
+    if (animate && !reduced) {
+      let n = 0;
+      for (const el of gallery.children) {
+        if (before.has(el) && !animate.all) continue;
+        el.classList.remove('enter');
+        void el.offsetWidth;
+        el.style.setProperty('--d', `${Math.min(n++, 11) * 0.05}s`);
+        el.classList.add('enter');
+      }
+    }
+    more.hidden = visible.length >= list.length;
+  }
+  more.addEventListener('click', () => {
+    shown += PAGE;
+    render({ all: false });
+  });
+  render(false);
+  // The first cards come in with a stagger when the gallery scrolls into view.
+  let entered = false;
+  watch(gallery, (v) => {
+    if (v && !entered) {
+      entered = true;
+      render({ all: true });
+    }
+  });
+}
+
+// ---- Pricing, from the store settings in js/config.js
+
+function setupPricing() {
+  $$('[data-price="monthly"]').forEach((el) => (el.textContent = PRO.priceMonthly));
+  $$('[data-price="lifetime"]').forEach((el) => (el.textContent = PRO.priceLifetime));
+  $$('[data-checkout]').forEach((a) => {
+    const url = a.dataset.checkout === 'monthly' ? PRO.checkoutMonthly : PRO.checkoutLifetime;
+    a.href = url || '/studio?upgrade';
+  });
+  const num = (s) => parseFloat(String(s).replace(/[^0-9.,]/g, '').replace(',', '.'));
+  const months = Math.round(num(PRO.priceLifetime) / num(PRO.priceMonthly));
+  if (months > 1) $('#life-payback').textContent = `Pays for itself in about ${months} months.`;
+}
+
+// ---- Start
+
+function start() {
+  const count = String(SCENE_PRESETS.length);
+  $$('[data-count-presets]').forEach((el) => {
+    el.textContent = count;
+    if (el.hasAttribute('data-count')) el.dataset.count = count;
+  });
+  $('#year').textContent = String(new Date().getFullYear());
+  $$('.marquee-row').forEach((row) => row.append(...[...row.children].map((c) => c.cloneNode(true))));
+  setupReveal();
+  setupPricing();
+  tileRenderer(); // set up now, so the first animated frame isn't a slow one
+  setupHero();
+  setupHow();
+  setupFeatures();
+  setupGallery();
+  live($('#final-canvas'), 'ring-of-fire', { paint: cover($('#final-canvas')) });
+  onScroll();
+  wake();
+}
+
+start();

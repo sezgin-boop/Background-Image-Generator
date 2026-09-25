@@ -68,6 +68,7 @@ body.ready .app { opacity: 1; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 /* Hueloop wordmark: the second "o" is a color wheel with a sparkle in its middle. */
 .wordmark {
+  text-decoration: none;
   display: inline-block;
   flex: none;
   font-family: Outfit, var(--font);
