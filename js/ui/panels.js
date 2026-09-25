@@ -490,6 +490,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       select(store, { path: 'effects.grainBlend', label: 'Blend', options: BLEND_OPTIONS, when: (s) => s.effects.grain > 0 }),
       toggle(store, { path: 'effects.grainMono', label: 'Monochrome', when: (s) => s.effects.grain > 0 }),
       toggle(store, { path: 'effects.grainAnimated', label: 'Film grain (animated)', when: (s) => (s.effects.grain > 0 || s.effects.stipple > 0) && motion(s) }),
+      slider(store, { path: 'effects.grainFps', label: 'Flicker speed', min: 1, max: 30, step: 1, integer: true, unit: 'fps', when: (s) => (s.effects.grain > 0 || s.effects.stipple > 0) && motion(s) && s.effects.grainAnimated, hint: 'How many times a second the grain and stipple specks change. Lower is calmer' }),
       subhead('Stipple'),
       slider(store, { path: 'effects.stipple', label: 'Stipple', min: 0, max: 1, step: 0.01, hint: 'Redraws the picture as fine random specks, like sand or smoke photographed on film' }),
       slider(store, { path: 'effects.stippleSize', label: 'Speck size', min: 0.5, max: 6, step: 0.1, when: (s) => s.effects.stipple > 0 }),

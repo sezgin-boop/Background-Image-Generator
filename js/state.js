@@ -244,6 +244,7 @@ export function defaultState() {
       grainMono: true,
       grainBlend: 'overlay',
       grainAnimated: true,
+      grainFps: 24,
       soft: 0,
       glow: 0.15,
       glowThreshold: 0.55,
