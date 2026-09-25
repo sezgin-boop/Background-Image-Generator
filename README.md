@@ -171,7 +171,7 @@ Hueloop is free to use, with a paid **Pro** plan: **€4.99 a month** or **€29
 | Most presets (Pro presets can be opened and edited) | Every preset (Moodboard, Chromatic, Light & chrome, Type) |
 | Image and text layers in the editor (images exported with them carry the mark) | Live wallpapers |
 
-Buyers get a license key by email and paste it into **Go Pro → Already bought Pro?**. When they're signed in, the key is kept with their account, so every device they sign in on has Pro; buyers who sign in with the email they bought with get Pro by themselves (with `LS_API_KEY` set). Without an account the key stays in that browser. The app re-checks it about once a day. A link to the site with `?upgrade` opens the Pro screen directly.
+Buyers get a license key by email and paste it into **Go Pro → Already bought Pro?**. When they're signed in, the key is kept with their account, so every device they sign in on has Pro; buyers who sign in with the email they bought with get Pro by themselves (with `LS_API_KEY` set). Without an account the key stays in that browser. The app re-checks it about once a day. Links into the studio can open things directly: `/studio?upgrade` opens the Pro screen, `/studio?login` the sign-in window, and `/studio?preset=<id>&motion` opens a preset and plays it (Undo brings back what was open before). Old links to the home page with a shared design, a sign-in token or `?upgrade` are forwarded to the studio.
 
 ### Accounts
 People sign in with their email: Hueloop emails a 6-digit code and a one-click link (no password). You can design without signing in; free exports need an account, so the daily and monthly limits apply to each person. The account keeps:
@@ -204,7 +204,7 @@ The account button in the top bar shows your plan and the free exports left toda
 
 ## Run locally
 
-ES modules have to be served over HTTP. Opening `index.html` directly from disk won't work. Any static server is fine:
+ES modules have to be served over HTTP. Opening the pages directly from disk won't work. The home page is `index.html` and the studio is `studio.html` (served at `/studio` on Cloudflare Pages). Any static server is fine:
 
 ```bash
 npx serve .
@@ -243,9 +243,13 @@ The site is live at **https://hueloop.app** on Cloudflare Pages, which redeploys
 ## Project structure
 
 ```
-index.html              App shell
-css/style.css           UI styles (dark, responsive)
-js/main.js              Bootstrap: store, preview loop, timeline, shortcuts, autosave
+index.html              Home page (hueloop.app): live hero, how it works, features, templates, pricing, FAQ
+css/home.css            Home page styles
+js/home.js              Home page: presets rendered live in the hero and boxes, scroll animations, gallery
+og.jpg                  Link preview image for social media and chats
+studio.html             The studio (hueloop.app/studio)
+css/style.css           Studio styles (dark, responsive)
+js/main.js              Studio bootstrap: store, preview loop, timeline, shortcuts, autosave
 js/renderer.js          WebGL2 renderer (scene pass + post pass), self-contained
 js/state.js             Default document, store with undo/redo, share-link encoding
 js/color.js             sRGB / linear / OKLab / OKLCH math, gradient baking, harmonies

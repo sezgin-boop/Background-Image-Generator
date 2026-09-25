@@ -143,7 +143,7 @@ async function main() {
       ? () => account.requestSignIn('Sign in with the email you used to buy Pro, and Pro turns on by itself.')
       : null;
   });
-  account.init().then(({ signedInByLink, linkError }) => {
+  account.ready = account.init().then(({ signedInByLink, linkError }) => {
     if (signedInByLink) toast(`Signed in as ${account.email}${pro.isPro() ? ' · Pro' : ''}`);
     if (linkError) toast(linkError, { error: true, ms: 5000 });
   });
@@ -468,8 +468,22 @@ async function main() {
   };
   pro.onChange(syncPro);
   syncPro();
-  // Links like ?upgrade open the Pro dialog (for pricing links in posts and emails).
-  if (new URLSearchParams(location.search).has('upgrade')) setTimeout(() => pro.upgrade(), 400);
+  // Links from the home page, posts and emails: ?preset=<id> opens a preset (Undo brings your own
+  // design back) and ?motion plays it, ?upgrade opens the Pro dialog, ?login the sign-in window.
+  const params = new URLSearchParams(location.search);
+  const linked = SCENE_PRESETS.find((p) => p.id === params.get('preset'));
+  if (linked) {
+    applyPreset(linked);
+    if (params.has('motion')) setOutput('motion');
+  }
+  if (params.has('upgrade')) setTimeout(() => pro.upgrade(), 400);
+  if (params.has('login')) {
+    account.ready.then(() => account.enabled && !account.signedIn && account.requestSignIn());
+  }
+  if (['preset', 'motion', 'login'].some((k) => params.has(k))) {
+    ['preset', 'motion', 'login'].forEach((k) => params.delete(k));
+    history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}${location.hash}`);
+  }
   $('export').prepend(icon('download', 16));
   $('export').addEventListener('click', () => exportDialog.open(store.state.output === 'still' ? 'image' : null));
   $('help').append(icon('keyboard', 16));

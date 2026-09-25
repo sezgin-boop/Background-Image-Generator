@@ -210,7 +210,7 @@ async function start(env, db, request, body) {
   const dev = devMode(env, request);
   const code = randomCode();
   const token = randomToken();
-  const link = `${new URL(request.url).origin}/?signin=${token}`;
+  const link = `${new URL(request.url).origin}/studio?signin=${token}`;
   await db.prepare(`INSERT OR REPLACE INTO login_codes (email, code_hash, link_hash, expires, attempts, sent, sends, window)
     VALUES (?, ?, ?, ?, 0, ?, ?, ?)`).bind(email, await sha256Hex(`${email}:${code}`), await sha256Hex(token), t + CODE_TTL, t, inWindow ? prev.sends + 1 : 1, inWindow ? prev.window : t).run();
   if (dev) return json({ ok: true, dev: { code, token } });
