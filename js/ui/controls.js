@@ -14,7 +14,6 @@ const KEY_TITLES = {
   track: 'Animated. Click to add a keyframe here (right-click for options)',
   key: 'Keyframe at this time. Click to remove it (right-click for options)',
   wave: 'Animated by a wave. Click to edit it',
-  audio: 'Follows the music. Click to edit it',
   off: 'Animation muted. Right-click for options',
 };
 
@@ -113,6 +112,41 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
     if (document.activeElement !== num) num.value = fmt(v);
     const pct = ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100;
     range.style.setProperty('--p', `${pct}%`);
+  }
+  return { el: row, sync, when };
+}
+
+/**
+ * Motion speed. Every motion is a whole number of cycles per loop, so speed is the loop length
+ * turned around: slower stretches the loop (and videos get longer), which keeps it seamless.
+ * 1× is a 12-second loop.
+ */
+export function speedSlider(store, { when } = {}) {
+  const BASE = 12;
+  const min = 0.2;
+  const max = 3;
+  const hint = 'Slower makes the loop (and your videos) longer, so it stays seamless';
+  const range = h('input', { type: 'range', min, max, step: 0.05, 'aria-label': 'Speed' });
+  const num = h('input', { type: 'text', class: 'ctl-num', inputmode: 'decimal', spellcheck: 'false', 'aria-label': 'Speed value' });
+  const lab = h('label', { class: 'ctl-label', title: `${hint}\nDouble-click to reset` }, 'Speed');
+  const row = h('div', { class: 'ctl ctl-slider' },
+    h('div', { class: 'ctl-head' }, lab, h('span', { class: 'ctl-value' }, num, h('span', { class: 'ctl-unit' }, '×'))),
+    range);
+  const toDuration = (v) => Math.round(Math.min(60, Math.max(2, BASE / Math.min(max, Math.max(min, v)))) * 10) / 10;
+  range.addEventListener('input', () => store.set('anim.duration', toDuration(parseFloat(range.value)), { commit: false }));
+  range.addEventListener('change', () => store.commit());
+  num.addEventListener('change', () => {
+    const v = parseFloat(num.value);
+    if (Number.isFinite(v) && v > 0) store.set('anim.duration', toDuration(v));
+    else sync(store.state);
+  });
+  num.addEventListener('keydown', (e) => e.key === 'Enter' && num.blur());
+  lab.addEventListener('dblclick', () => store.set('anim.duration', BASE));
+  function sync(state) {
+    const v = BASE / (state.anim.duration || BASE);
+    if (document.activeElement !== range) range.value = v;
+    if (document.activeElement !== num) num.value = v.toFixed(2);
+    range.style.setProperty('--p', `${((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100}%`);
   }
   return { el: row, sync, when };
 }

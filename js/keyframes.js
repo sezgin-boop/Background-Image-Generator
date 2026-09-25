@@ -1,5 +1,5 @@
-// Keyframes, waves and music: any number, color, curve or line shape in the document can change
-// over the loop (or with the music). Tracks live in state.tracks; `animate` returns the state as it
+// Keyframes and waves: any number, color, curve or line shape in the document can change
+// over the loop. Tracks live in state.tracks; `animate` returns the state as it
 // looks at loop time t. Key times are fractions of the loop (0..1), so changing the loop length keeps
 // the timing.
 
@@ -30,21 +30,6 @@ export const WAVES = [
   { id: 'bounce', label: 'Bounce', title: 'Hops like a ball' },
   { id: 'noise', label: 'Random', title: 'Smooth random wandering' },
 ];
-
-export const AUDIO_BANDS = [
-  { id: 'bass', label: 'Bass', title: 'Kick drums and low notes' },
-  { id: 'mid', label: 'Mids', title: 'Voices and most instruments' },
-  { id: 'high', label: 'Highs', title: 'Hi-hats, cymbals and other bright sounds' },
-  { id: 'level', label: 'Volume', title: 'Overall loudness' },
-];
-
-// Current loudness per band (0..1), fed by the audio input. Silent (0) when nothing is listening,
-// so music tracks rest at their "quiet" value in exports and live wallpapers.
-const audioLevels = { bass: 0, mid: 0, high: 0, level: 0 };
-
-export function setAudioLevels(levels) {
-  for (const k in audioLevels) audioLevels[k] = Number.isFinite(levels?.[k]) ? Math.min(1, Math.max(0, levels[k])) : 0;
-}
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -197,10 +182,6 @@ export function mix(a, b, f) {
 
 /** Value of a track at loop time t (0..1), or undefined for an empty track. */
 export function trackValue(tr, t) {
-  if (tr.mode === 'audio') {
-    const a = tr.audio;
-    return a ? mix(a.from, a.to, audioLevels[a.band] || 0) : undefined;
-  }
   if (tr.mode === 'wave') {
     const w = tr.wave;
     if (!w) return undefined;
@@ -264,7 +245,7 @@ function near(a, b) {
 
 /** Whether a keyframe track ends somewhere else than it starts, so repeating it would jump. */
 export function trackJumps(tr) {
-  if (tr.mode === 'audio' || tr.mode === 'wave' || !tr.keys || tr.keys.length < 2) return false;
+  if (tr.mode === 'wave' || !tr.keys || tr.keys.length < 2) return false;
   return !near(trackValue(tr, 0), trackValue(tr, 1 - 1e-6));
 }
 
@@ -333,7 +314,7 @@ export function normalizeTrack(tr) {
   if (!tr || typeof tr !== 'object' || !keyablePath(tr.path)) return null;
   const out = {
     path: tr.path,
-    mode: tr.mode === 'wave' || tr.mode === 'audio' ? tr.mode : 'keys',
+    mode: tr.mode === 'wave' ? 'wave' : 'keys',
     on: tr.on !== false,
     loop: tr.loop !== false,
     label: typeof tr.label === 'string' ? tr.label.slice(0, 60) : '',
@@ -365,17 +346,17 @@ export function normalizeTrack(tr) {
       };
     }
   }
-  if (tr.audio && typeof tr.audio === 'object') {
-    const a = tr.audio;
-    const from = cleanValue(a.from);
-    const to = cleanValue(a.to);
+  // Music mode is gone: a setting that followed the music now breathes between its quiet and loud values.
+  if (tr.mode === 'audio' && !out.wave && tr.audio && typeof tr.audio === 'object') {
+    const from = cleanValue(tr.audio.from);
+    const to = cleanValue(tr.audio.to);
     if (from !== undefined && to !== undefined && kindOf(from) === kindOf(to) && ['num', 'color'].includes(kindOf(from))) {
-      out.audio = { band: AUDIO_BANDS.some((b) => b.id === a.band) ? a.band : 'bass', from, to };
+      out.wave = { shape: 'sine', from, to, cycles: 1, phase: 0 };
+      out.mode = 'wave';
     }
   }
   if (out.mode === 'wave' && !out.wave) out.mode = 'keys';
-  if (out.mode === 'audio' && !out.audio) out.mode = 'keys';
-  if (out.mode === 'keys' && !out.keys.length && !out.wave && !out.audio) return null;
+  if (out.mode === 'keys' && !out.keys.length && !out.wave) return null;
   return out;
 }
 

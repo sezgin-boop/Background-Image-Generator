@@ -8,7 +8,7 @@ import {
 } from '../export.js';
 import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS } from '../codegen.js';
 import { encodeShare, hydrate } from '../state.js';
-import { proContent, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT } from '../pro.js';
+import { proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT, FREE_MAX_FPS, FREE_VIDEO_QUALITY, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
 
 const PREFS_KEY = 'backdrop:export';
@@ -94,12 +94,16 @@ function progressUI() {
   };
 }
 
-export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion, pro }) {
+export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion, pro, account }) {
   const prefs = loadPrefs();
   const isPro = () => (pro ? pro.isPro() : true);
   // Free users keep the settings they chose, but exports use the largest free option.
-  const effScale = () => (isPro() ? prefs.scale : 1);
-  const effShort = () => (isPro() || FREE_VIDEO_SHORT.includes(prefs.vshort) ? prefs.vshort : 1080);
+  const effScale = () => (isPro() ? prefs.scale : Math.min(prefs.scale, FREE_IMAGE_SCALE));
+  const effShort = () => (isPro() || FREE_VIDEO_SHORT.includes(prefs.vshort) ? prefs.vshort : 1440);
+  const effFps = () => (isPro() ? prefs.fps : Math.min(prefs.fps, FREE_MAX_FPS));
+  const effLoops = () => (isPro() ? prefs.loops : 1);
+  const effQuality = () => (isPro() || FREE_VIDEO_QUALITY.includes(prefs.vquality) ? prefs.vquality : 'high');
+  const effShape = () => (isPro() || prefs.shape !== 'custom' ? prefs.shape : 'canvas');
   const guard = (setter, freeOk, reason) => (v) => {
     if (!isPro() && !freeOk(v)) {
       pro?.upgrade(reason);
@@ -130,9 +134,53 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   let busy = false;
   let abort = null;
 
+  // ---- Free exports: 5 a day and 20 a month, counted with the account (Pro is unlimited).
+  const quotaNotes = [];
+  function quotaNote() {
+    const el = h('p', { class: 'note quota-note', hidden: true });
+    quotaNotes.push(el);
+    return el;
+  }
+  function syncQuota() {
+    const free = !isPro() && account;
+    let text = '';
+    if (free && account.enabled && !account.signedIn) text = `Sign in to export. Free accounts get ${FREE_EXPORTS_DAY} exports a day and ${FREE_EXPORTS_MONTH} a month.`;
+    else if (free) {
+      const left = account.remaining();
+      if (left) text = `${left.day} of ${FREE_EXPORTS_DAY} free exports left today (${left.month} of ${FREE_EXPORTS_MONTH} this month). Pro exports are unlimited.`;
+    }
+    for (const el of quotaNotes) {
+      el.textContent = text;
+      el.hidden = !text;
+    }
+  }
+  /** Count a free export before it starts. Resolves with a ticket, or null when it can't go ahead. */
+  async function beginExport(kind) {
+    if (!account || isPro()) return { ok: true, pro: true };
+    let r;
+    try {
+      r = await account.reserveExport(kind);
+      if (r.reason === 'signin') {
+        const ok = await account.requestSignIn(`Sign in to export. It’s free: ${FREE_EXPORTS_DAY} exports a day, ${FREE_EXPORTS_MONTH} a month.`);
+        if (!ok) return null;
+        if (isPro()) return { ok: true, pro: true };
+        r = await account.reserveExport(kind);
+      }
+    } catch (e) {
+      toast(e.message || 'Couldn’t start the export', { error: true });
+      return null;
+    }
+    syncQuota();
+    if (r.ok) return r;
+    pro?.upgrade(r.reason === 'month'
+      ? `You’ve used this month’s ${FREE_EXPORTS_MONTH} free exports. Pro exports are unlimited.`
+      : `You’ve used today’s ${FREE_EXPORTS_DAY} free exports. Pro exports are unlimited.`);
+    return null;
+  }
+
   /** The design at the export shape: the canvas, a standard ratio at the same longer side, or a custom size. */
   function shaped(s) {
-    const f = SHAPES.find((x) => x.value === prefs.shape);
+    const f = SHAPES.find((x) => x.value === effShape());
     if (!f || f.value === 'canvas') return s;
     let w;
     let hh;
@@ -150,9 +198,12 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
 
   // The Shape field appears on the Image and Video tabs; both copies share one setting and preview.
   const shapeViews = [];
+  const shapeMarks = [];
   function shapeField() {
-    const sg = seg(SHAPES.map((o) => ({ value: o.value, title: o.title, label: [o.ratio ? shapeGlyph(o.ratio) : null, o.label] })), get('shape'), set('shape'));
+    const sg = seg(SHAPES.map((o) => ({ value: o.value, title: o.title, label: [o.ratio ? shapeGlyph(o.ratio) : null, o.label] })), effShape,
+      guard(set('shape'), (v) => v !== 'custom', 'Custom export sizes are part of Pro.'));
     sg.el.classList.add('shape-seg');
+    shapeMarks.push(proMarks(sg, (v) => v === 'custom'));
     const num = (k, label) => {
       const el = h('input', { type: 'number', class: 'text-input num', min: SHAPE_MIN, max: SHAPE_MAX, step: 1, inputmode: 'numeric', 'aria-label': label });
       el.addEventListener('change', () => set(k)(clampPx(el.value, prefs[k])));
@@ -185,7 +236,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const th = Math.max(8, Math.round(ch * k));
     for (const v of shapeViews) {
       v.sg.refresh();
-      v.custom.hidden = prefs.shape !== 'custom';
+      v.custom.hidden = effShape() !== 'custom';
       if (document.activeElement !== v.wIn) v.wIn.value = prefs.shapeW;
       if (document.activeElement !== v.hIn) v.hIn.value = prefs.shapeH;
       if (visibleOnly && !v.box.offsetParent) continue;
@@ -205,8 +256,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   // ---- Image tab
   const imgFormat = seg([{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }, { value: 'webp', label: 'WebP' }], get('format'), set('format'));
   const imgScale = seg([1, 2, 3, 4].map((v) => ({ value: v, label: `${v}×` })), effScale,
-    guard(set('scale'), (v) => v === 1, 'Full-size and larger images (up to 8K) are part of Pro.'));
-  const scaleMarks = proMarks(imgScale, (v) => v > 1);
+    guard(set('scale'), (v) => v <= FREE_IMAGE_SCALE, 'Images at 3× and 4× (up to 8K) are part of Pro.'));
+  const scaleMarks = proMarks(imgScale, (v) => v > FREE_IMAGE_SCALE);
   const qRange = h('input', { type: 'range', min: 0.5, max: 1, step: 0.01, 'aria-label': 'Quality' });
   qRange.value = prefs.quality;
   qRange.addEventListener('input', () => set('quality')(parseFloat(qRange.value)));
@@ -237,6 +288,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     imgSize,
     frameNote,
     imgPro,
+    quotaNote(),
     imgBtn,
     h('div', { class: 'pane-divider' }),
     h('div', { class: 'field' },
@@ -252,17 +304,22 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     { value: 'gif', label: 'GIF', title: 'Animated GIF — for slides, email and chat' },
   ], get('vformat'), set('vformat'));
   const vShort = seg([720, 1080, 1440, 2160].map((v) => ({ value: v, label: v === 2160 ? '4K' : `${v}p` })), effShort,
-    guard(set('vshort'), (v) => FREE_VIDEO_SHORT.includes(v), 'Videos in 1440p and 4K are part of Pro.'));
+    guard(set('vshort'), (v) => FREE_VIDEO_SHORT.includes(v), '4K videos are part of Pro.'));
   const shortMarks = proMarks(vShort, (v) => !FREE_VIDEO_SHORT.includes(v));
-  const vFps = seg([24, 25, 30, 50, 60].map((v) => ({ value: v, label: `${v}` })), get('fps'), set('fps'));
+  const vFps = seg([24, 25, 30, 50, 60].map((v) => ({ value: v, label: `${v}` })), effFps,
+    guard(set('fps'), (v) => v <= FREE_MAX_FPS, 'Videos at 50 and 60 fps are part of Pro.'));
+  const fpsMarks = proMarks(vFps, (v) => v > FREE_MAX_FPS);
   const gifWidth = seg([480, 640, 800, 1080].map((v) => ({ value: v, label: `${v}px` })), get('gifWidth'), set('gifWidth'));
   const gifFps = seg([12, 15, 20, 25].map((v) => ({ value: v, label: `${v}` })), get('gifFps'), set('gifFps'));
-  const vLoops = seg([1, 2, 3, 4, 5].map((v) => ({ value: v, label: `${v}×` })), get('loops'), set('loops'));
+  const vLoops = seg([1, 2, 3, 4, 5].map((v) => ({ value: v, label: `${v}×` })), effLoops,
+    guard(set('loops'), (v) => v === 1, 'Several loops in one video are part of Pro.'));
+  const loopMarks = proMarks(vLoops, (v) => v > 1);
   const vQuality = seg([
     { value: 'standard', label: 'Standard', title: 'Smaller files; fine grain may soften' },
     { value: 'high', label: 'High', title: 'Keeps grain and soft gradients crisp' },
     { value: 'ultra', label: 'Best', title: 'The most detail, for editing and big screens (large files)' },
-  ], get('vquality'), set('vquality'));
+  ], effQuality, guard(set('vquality'), (v) => FREE_VIDEO_QUALITY.includes(v), 'Best quality video is part of Pro.'));
+  const qualityMarks = proMarks(vQuality, (v) => !FREE_VIDEO_QUALITY.includes(v));
   const fShort = field('Resolution', vShort.el, 'shorter side');
   const fFps = field('Frame rate', vFps.el, 'fps');
   const fGifW = field('Width', gifWidth.el);
@@ -282,7 +339,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     h('button', { type: 'button', class: 'btn primary wide', onclick: () => { onSwitchToMotion?.(); update(); } }, icon('motion', 16), 'Switch to Motion'));
   const videoControls = h('div', { class: 'tab-stack' },
     field('Format', vFormat.el), shapeField(), fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
-    vInfo, vNote, vPro, vProgress.el, vBtn, cancelBtn);
+    vInfo, vNote, vPro, quotaNote(), vProgress.el, vBtn, cancelBtn);
   const videoTab = h('div', { class: 'tab-pane' }, stillNotice, videoControls);
 
   // ---- Live wallpaper tab
@@ -316,6 +373,22 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const fAnim = field('Motion', codeAnim.el, 'CSS animation');
   const codeEl = h('code');
   const codeBox = h('pre', { class: 'code-box', tabindex: '0', 'aria-label': 'Generated code' }, codeEl);
+  // Free users see the start of the code; copying and downloading it is part of Pro.
+  const codeReason = 'Copying code and AI prompts is part of Pro.';
+  const codeLock = h('div', { class: 'code-lock', hidden: true },
+    h('p', null, 'Copy and download the full code and AI prompts with Pro.'),
+    h('button', { type: 'button', class: 'btn primary', onclick: () => pro?.upgrade(codeReason) }, icon('sparkles', 15), 'Unlock with Pro'));
+  const codeWrap = h('div', { class: 'code-wrap' }, codeBox, codeLock);
+  const copyLock = h('span', { class: 'pro-chip' }, 'PRO');
+  const dlLock = h('span', { class: 'pro-chip' }, 'PRO');
+  const codeMarks = (on) => {
+    copyLock.hidden = on;
+    dlLock.hidden = on;
+  };
+  const codePreview = (text) => {
+    const lines = text.split('\n').slice(0, 9).join('\n');
+    return lines.length < text.length ? `${lines.slice(0, 420)}\n…` : text;
+  };
   const codeNote = h('p', { class: 'note' });
   const CODE_NOTES = {
     css: 'Paste it into your stylesheet and add class="hueloop-bg" to any element. The colors are sampled from your design, so the gradient matches the preview.',
@@ -368,10 +441,10 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   }
   const codeTab = h('div', { class: 'tab-pane' },
     h('p', { class: 'lead' }, 'Use your design in code: websites, apps, design tools and AI image or video generators.'),
-    field('Format', codeFmt.el), fAi, fAnim, codeBox,
+    field('Format', codeFmt.el), fAi, fAnim, codeWrap,
     h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn primary wide', onclick: copyCode }, icon('copy', 16), 'Copy'),
-      h('button', { type: 'button', class: 'btn wide', onclick: downloadCode }, icon('download', 16), 'Download')),
+      h('button', { type: 'button', class: 'btn primary wide', onclick: needPro(codeReason, copyCode) }, icon('copy', 16), 'Copy', copyLock),
+      h('button', { type: 'button', class: 'btn wide', onclick: needPro(codeReason, downloadCode) }, icon('download', 16), 'Download', dlLock)),
     codeNote);
 
   // ---- Project tab
@@ -442,13 +515,15 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       fAi.hidden = prefs.codeFmt !== 'ai';
       fAnim.hidden = !['css', 'react'].includes(prefs.codeFmt) || store.state.output !== 'motion';
       codeBox.classList.toggle('wrap', prefs.codeFmt === 'ai');
-      codeEl.textContent = codeText();
+      codeEl.textContent = isPro() ? codeText() : codePreview(codeText());
+      codeLock.hidden = isPro();
+      codeWrap.classList.toggle('locked', !isPro());
       codeNote.textContent = CODE_NOTES[prefs.codeFmt] || '';
     }
     const s = store.state;
     qField.hidden = prefs.format === 'png';
     const pro_ = isPro();
-    [scaleMarks, shortMarks].forEach((f) => f(pro_));
+    [scaleMarks, shortMarks, fpsMarks, loopMarks, qualityMarks, ...shapeMarks, codeMarks].forEach((f) => f(pro_));
     packLock.hidden = pro_;
     wallLock.hidden = pro_;
     const ss = shaped(s);
@@ -473,11 +548,11 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     fQuality.hidden = isGif;
     fGifW.hidden = !isGif;
     fGifFps.hidden = !isGif;
-    const secs = s.anim.duration * prefs.loops;
+    const secs = s.anim.duration * effLoops();
     // Keyframes that end on a different look play backward every other loop, so an odd number of
     // loops ends away from the start: say so, and suggest an even count for a seamless repeat.
     const bounces = s.anim.keyBounce !== false && s.tracks.some((tr) => tr.on !== false && trackJumps(tr));
-    const oddBounce = bounces && prefs.loops % 2 === 1;
+    const oddBounce = bounces && effLoops() % 2 === 1;
     const bounceTip = bounces
       ? (oddBounce
         ? 'Your keyframes play forward, then backward on the next loop. Choose 2× or 4× so the video repeats without a jump. '
@@ -489,13 +564,14 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       vNote.textContent = bounceTip + 'GIFs are limited to 256 colors. Hueloop builds one palette for the whole loop and uses ordered dithering, so gradients stay smooth and don’t shimmer. Keep GIFs short and small; use MP4 for anything large.';
     } else {
       const vs = sizeForShortSide(ss, effShort());
-      const mb = (videoBitrate(vs.width, vs.height, prefs.fps, prefs.vquality) * secs) / 8 / 1048576;
-      vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.fps)} frames · up to ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB · ${oddBounce ? 'ends on the last keyframe' : 'seamless loop'}`;
+      const mb = (videoBitrate(vs.width, vs.height, effFps(), effQuality()) * secs) / 8 / 1048576;
+      vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * effFps())} frames · up to ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB · ${oddBounce ? 'ends on the last keyframe' : 'seamless loop'}`;
       vNote.textContent = bounceTip + (support.webcodecs
         ? 'Rendered frame by frame (not screen-recorded), so motion is perfectly smooth and the end joins the start seamlessly — ideal for looping video backgrounds.'
         : 'This browser lacks WebCodecs, so the video is recorded in real time as WebM. For MP4 use Chrome, Edge or Safari 17+.');
     }
     vBtn.lastChild.textContent = isGif ? 'Render GIF' : 'Render video';
+    syncQuota();
     refreshShapes(true);
     if (document.activeElement !== nameInput) nameInput.value = s.name;
   }
@@ -508,6 +584,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   }
 
   async function doImage() {
+    const ticket = await beginExport('image');
+    if (!ticket) return;
+    let saved = false;
     setWorking(true);
     try {
       const free = !isPro();
@@ -515,14 +594,16 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
         format: prefs.format, scale: effScale(), quality: prefs.quality,
         maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0,
       });
-      if (await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}.${res.ext}`)) {
-        toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
-      }
+      saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}.${res.ext}`);
+      if (saved) toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
     } catch (e) {
       console.error(e);
       toast(e.message || 'Image export failed', { error: true });
     } finally {
       setWorking(false);
+      // Nothing was saved: the free export counts again.
+      if (!saved) await account?.releaseExport(ticket);
+      syncQuota();
     }
   }
 
@@ -545,6 +626,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   }
 
   async function doVideo() {
+    const ticket = await beginExport(prefs.vformat === 'gif' ? 'gif' : 'video');
+    if (!ticket) return;
+    let saved = false;
     setWorking(true);
     abort = new AbortController();
     vProgress.start();
@@ -552,12 +636,12 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     vBtn.hidden = true;
     const isGif = prefs.vformat === 'gif';
     try {
-      const opts = { loops: prefs.loops, watermark: !isPro(), onProgress: (p) => vProgress.set(p), signal: abort.signal };
+      const opts = { loops: effLoops(), watermark: !isPro(), onProgress: (p) => vProgress.set(p), signal: abort.signal };
       const res = isGif
         ? await exportGif(shaped(store.state), { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
-        : await exportVideo(shaped(store.state), { ...opts, container: prefs.vformat, short: effShort(), fps: prefs.fps, quality: prefs.vquality });
-      const fps = isGif ? prefs.gifFps : prefs.fps;
-      const saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
+        : await exportVideo(shaped(store.state), { ...opts, container: prefs.vformat, short: effShort(), fps: effFps(), quality: effQuality() });
+      const fps = isGif ? prefs.gifFps : effFps();
+      saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
       const mb = (res.blob.size / 1048576).toFixed(1);
       if (!saved) {
         // The save was declined or failed; downloadBlob already said why.
@@ -580,6 +664,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       vBtn.hidden = false;
       abort = null;
       setWorking(false);
+      if (!saved) await account?.releaseExport(ticket);
+      syncQuota();
     }
   }
 
@@ -642,6 +728,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     if (!backdrop.hidden) update();
   });
   pro?.onChange(() => {
+    if (!backdrop.hidden) update();
+  });
+  account?.onChange(() => {
     if (!backdrop.hidden) update();
   });
 

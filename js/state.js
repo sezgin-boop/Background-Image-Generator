@@ -244,6 +244,7 @@ export function defaultState() {
       grainMono: true,
       grainBlend: 'overlay',
       grainAnimated: true,
+      grainFps: 24,
       soft: 0,
       glow: 0.15,
       glowThreshold: 0.55,
@@ -378,8 +379,6 @@ export function defaultState() {
       curveWaveSpeed: 1,
       pace: 0,
       paceCycles: 1,
-      audioGain: 1,
-      audioSmooth: 0.5,
     },
   };
 }

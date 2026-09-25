@@ -9,11 +9,12 @@ import { SCENE_PRESETS } from '../presets.js';
 import { hydrate, clone } from '../state.js';
 
 const FEATURES = [
-  ['image', 'Full-size images up to 8K, and the wallpaper pack for every screen'],
-  ['film', 'Videos up to 4K and GIFs, with no watermark'],
-  ['code', 'Live wallpapers for Windows, macOS, OBS and websites'],
+  ['download', 'Unlimited exports (free accounts get 5 a day and 20 a month)'],
+  ['film', 'Videos in 4K, at 60 fps, in Best quality and with several loops, with no watermark'],
+  ['image', 'Images at 3× and 4× (up to 8K), custom sizes and the wallpaper pack'],
+  ['code', 'Code and AI prompts: CSS, Tailwind, SVG, React, SwiftUI, Flutter, Midjourney and more'],
+  ['monitor', 'Live wallpapers for Windows, macOS, OBS and websites'],
   ['sparkles', 'Every preset, including Moodboard, Chromatic, Light & chrome and Type'],
-  ['music', 'Music mode: designs that react to your microphone or songs'],
   ['file', 'Image and text layers in your exports without a watermark'],
 ];
 
@@ -62,12 +63,17 @@ export function createProDialog({ pro }) {
     plan('Lifetime', PRO.priceLifetime, 'once', 'Pay once, keep Pro and every future update.', PRO.checkoutLifetime, true));
   const features = h('ul', { class: 'pro-features' },
     FEATURES.map(([ic, text]) => anim(h('li', null, h('span', { class: 'pro-feat-icon' }, icon(ic, 15)), h('span', null, text)))));
+  const signinRow = h('p', { class: 'pro-signin', hidden: true }, 'Or ',
+    h('button', { type: 'button', class: 'link-btn', onclick: () => pro.signInHint?.() }, 'sign in with the email you bought with'),
+    ' and Pro turns on by itself on every device.');
   const keyBox = anim(h('div', { class: 'pro-key' },
     h('div', { class: 'field-label' }, 'Already bought Pro?', h('span', { class: 'field-hint' }, 'the key is in your receipt email')),
     h('div', { class: 'pro-key-row' }, keyInput, activateBtn),
-    keyError));
+    keyError,
+    signinRow));
   const buyView = h('div', { class: 'pro-buy' }, reasonEl, plans, features, keyBox);
 
+  let removeBtn = null;
   const planEl = h('b');
   const keyEl = h('code');
   const emailEl = h('span');
@@ -76,11 +82,12 @@ export function createProDialog({ pro }) {
     h('dl', { class: 'pro-own-list' }, h('dt', null, 'License'), h('dd', null, keyEl), h('dt', null, 'Email'), h('dd', null, emailEl)),
     h('div', { class: 'btn-row' },
       h('a', { class: 'btn wide', href: PRO.manageUrl, target: '_blank', rel: 'noopener' }, 'Manage plan'),
-      h('button', {
+      removeBtn = h('button', {
         type: 'button', class: 'btn wide', title: 'Frees this activation so you can use the key on another device',
         onclick: async () => {
+          const fromAccount = pro.license?.source === 'account';
           await pro.deactivate();
-          toast('Pro removed from this browser');
+          toast(fromAccount ? 'Pro removed from your account' : 'Pro removed from this browser');
         },
       }, 'Remove from this device')),
     h('p', { class: 'note' }, 'Your plan, invoices and payment details are under “Manage plan”. A license key works in a few browsers at once; remove it from one to use it on another.'));
@@ -176,6 +183,12 @@ export function createProDialog({ pro }) {
     ownView.hidden = !own;
     tagline.textContent = own ? 'Thanks for supporting Hueloop.' : 'Unlock everything in Hueloop.';
     const lic = pro.license;
+    signinRow.hidden = own || !pro.signInHint;
+    if (removeBtn) {
+      const acct = lic?.source === 'account';
+      removeBtn.textContent = acct ? 'Remove from your account' : 'Remove from this device';
+      removeBtn.title = acct ? 'Unlinks the key from your account (it stays linked if it was found by your purchase email)' : 'Frees this activation so you can use the key on another device';
+    }
     if (own && lic) {
       planEl.textContent = lic.plan || '';
       keyEl.textContent = `${lic.key.slice(0, 8)}…${lic.key.slice(-4)}`;
@@ -217,7 +230,7 @@ export function createProDialog({ pro }) {
   }
   // Escape closes only this dialog, not the export dialog that may be open underneath.
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !backdrop.hidden) {
+    if (e.key === 'Escape' && !backdrop.hidden && !dialog.classList.contains('leaving')) {
       e.stopPropagation();
       close();
     }

@@ -99,16 +99,6 @@ export function createKeys({ store, ui }) {
     if (!tr || tr.on === false) return false;
     if (kindOf(value) !== kindOf(getPath(store.state, path))) return false;
     const t = now();
-    if (tr.mode === 'audio') {
-      // Editing a music-driven setting moves its resting (quiet) value; the loud value follows.
-      const a = tr.audio;
-      if (kindOf(value) === 'num') {
-        const d = value - a.from;
-        a.from = value;
-        a.to += d;
-      } else a.from = value;
-      return true;
-    }
     if (tr.mode === 'wave') {
       const w = tr.wave;
       if (kindOf(value) === 'num') {
@@ -137,7 +127,6 @@ export function createKeys({ store, ui }) {
     if (!tr) return 'none';
     if (tr.on === false) return 'off';
     if (tr.mode === 'wave') return 'wave';
-    if (tr.mode === 'audio') return 'audio';
     return keyAt(tr, now()) >= 0 ? 'key' : 'track';
   }
 
@@ -155,7 +144,7 @@ export function createKeys({ store, ui }) {
       toast('Keyframe added. Move the playhead, then change the value to animate it.', { ms: 3600 });
       return;
     }
-    if (tr.mode === 'wave' || tr.mode === 'audio') {
+    if (tr.mode === 'wave') {
       ui.openKeyEditor?.(path);
       return;
     }
@@ -186,40 +175,6 @@ export function createKeys({ store, ui }) {
     ui.openKeyEditor?.(path);
   }
 
-  /** Make a setting follow the music: quiet = its current value, loud = a stronger one. */
-  function addAudio(path, m) {
-    if (!keyablePath(path)) return;
-    const value = getPath(display(), path);
-    const kind = kindOf(value);
-    if (kind !== 'num' && kind !== 'color') {
-      toast('Music can drive numbers and colors.');
-      return;
-    }
-    let tr = find(path);
-    if (!tr) tr = newTrack(path, m);
-    if (!tr) return;
-    Object.assign(tr, describe(path, m));
-    tr.mode = 'audio';
-    tr.audio = tr.audio || audioAround(value, tr);
-    changed();
-    ui.openKeyEditor?.(path);
-    ui.onAudioTrack?.();
-  }
-
-  function audioAround(value, tr) {
-    if (kindOf(value) === 'color') {
-      const [L, C, hue] = hexToOklch(value);
-      return { band: 'bass', from: value, to: oklchToHex(Math.min(0.97, L + 0.25), Math.min(0.37, C * 1.3 + 0.03), hue) };
-    }
-    const lo = Number.isFinite(tr.min) ? tr.min : -Infinity;
-    const hi = Number.isFinite(tr.max) ? tr.max : Infinity;
-    const span = Number.isFinite(lo) && Number.isFinite(hi) ? hi - lo : Math.max(1, Math.abs(value));
-    const r = (v) => Math.round(v * 1e4) / 1e4;
-    let to = value + span * 0.3;
-    if (to > hi) to = Math.max(lo, value - span * 0.3);
-    return { band: 'bass', from: r(value), to: r(to) };
-  }
-
   function waveAround(value, tr) {
     if (kindOf(value) === 'color') {
       const [L, C, hue] = hexToOklch(value);
@@ -240,24 +195,6 @@ export function createKeys({ store, ui }) {
   function setMode(path, mode) {
     const tr = find(path);
     if (!tr || tr.mode === mode) return;
-    if (mode === 'audio') {
-      const v = getPath(display(), path);
-      const kind = kindOf(v);
-      if (kind !== 'num' && kind !== 'color') {
-        toast('Music can drive numbers and colors.');
-        return;
-      }
-      if (!tr.audio) {
-        const vals = tr.keys.map((k) => k.v).filter((x) => kindOf(x) === kind);
-        if (tr.wave) tr.audio = { band: 'bass', from: tr.wave.from, to: tr.wave.to };
-        else if (vals.length >= 2) tr.audio = { band: 'bass', from: kind === 'num' ? Math.min(...vals) : vals[0], to: kind === 'num' ? Math.max(...vals) : vals[vals.length - 1] };
-        else tr.audio = audioAround(v, tr);
-      }
-      tr.mode = 'audio';
-      changed();
-      ui.onAudioTrack?.();
-      return;
-    }
     if (mode === 'wave') {
       const v = getPath(display(), path);
       const kind = kindOf(v);
@@ -265,7 +202,6 @@ export function createKeys({ store, ui }) {
         toast('Waves work on numbers and colors.');
         return;
       }
-      if (!tr.wave && tr.audio) tr.wave = { shape: 'sine', from: tr.audio.from, to: tr.audio.to, cycles: 1, phase: 0 };
       if (!tr.wave) {
         const vals = tr.keys.map((k) => k.v).filter((x) => kindOf(x) === kind);
         if (kind === 'num' && vals.length >= 2) tr.wave = { shape: 'sine', from: Math.min(...vals), to: Math.max(...vals), cycles: 1, phase: 0 };
@@ -274,7 +210,7 @@ export function createKeys({ store, ui }) {
       }
       tr.mode = 'wave';
     } else {
-      const range = tr.mode === 'audio' ? tr.audio : tr.wave;
+      const range = tr.wave;
       if (!tr.keys.length && range) {
         tr.keys = [
           { t: 0, v: range.from, ease: 'smooth' },
@@ -352,9 +288,8 @@ export function createKeys({ store, ui }) {
     }, icon(iconName, 14), label);
     const st = status(path);
     menuEl = h('div', { class: 'key-menu', role: 'menu' },
-      item(st === 'key' ? 'Remove keyframe here' : 'Add keyframe here', 'key', () => toggle(path, m), st === 'wave' || st === 'audio'),
+      item(st === 'key' ? 'Remove keyframe here' : 'Add keyframe here', 'key', () => toggle(path, m), st === 'wave'),
       item(tr?.mode === 'wave' ? 'Edit wave' : 'Wave (loops back and forth)', 'wave', () => (tr?.mode === 'wave' ? ui.openKeyEditor?.(path) : addWave(path, m)), kind !== 'num' && kind !== 'color'),
-      item(tr?.mode === 'audio' ? 'Edit music reaction' : 'React to music', 'music', () => (tr?.mode === 'audio' ? ui.openKeyEditor?.(path) : addAudio(path, m)), kind !== 'num' && kind !== 'color'),
       tr ? item('Previous keyframe', 'prev', () => jump(-1, path), tr.mode !== 'keys') : null,
       tr ? item('Next keyframe', 'next', () => jump(1, path), tr.mode !== 'keys') : null,
       tr ? item('Show in keyframe editor', 'keys', () => ui.openKeyEditor?.(path)) : null,
@@ -373,7 +308,6 @@ export function createKeys({ store, ui }) {
     status,
     toggle,
     addWave,
-    addAudio,
     setMode,
     removeTrack,
     clearAll,

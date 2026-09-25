@@ -13,10 +13,17 @@ const RECHECK_MS = 24 * 3600 * 1000; // ask the license server again after a day
 /** Presets that are part of Pro (free users can open and edit them; exports carry a watermark). */
 export const PRO_PRESETS = new Set(SCENE_PRESETS.filter((p) => (p.tags || []).some((t) => ['moodboard', 'chromatic', 'light', 'type'].includes(t))).map((p) => p.id));
 
-/** Largest side of an image exported without Pro. */
-export const FREE_IMAGE_SIDE = 1920;
-/** Video resolutions (shorter side) available without Pro. */
-export const FREE_VIDEO_SHORT = [720, 1080];
+/** Free images: up to 2× the canvas size, and no side longer than 4K. */
+export const FREE_IMAGE_SCALE = 2;
+export const FREE_IMAGE_SIDE = 3840;
+/** Video resolutions (shorter side) available without Pro: everything up to 1440p. */
+export const FREE_VIDEO_SHORT = [720, 1080, 1440];
+/** Free videos: up to 30 fps, one loop per file, Standard or High quality. */
+export const FREE_MAX_FPS = 30;
+export const FREE_VIDEO_QUALITY = ['standard', 'high'];
+/** Free exports (images, videos and GIFs) allowed per day and per month. */
+export const FREE_EXPORTS_DAY = 5;
+export const FREE_EXPORTS_MONTH = 20;
 
 /** The Pro content a design uses, as short labels (empty for a free design). */
 export function proContent(state) {
@@ -110,7 +117,7 @@ export function createPro() {
     return !!(lic && lic.active && trusted);
   }
 
-  function accept(key, data) {
+  function accept(key, data, source = 'device') {
     lic = {
       key,
       instanceId: data.instanceId || lic?.instanceId || '',
@@ -119,6 +126,7 @@ export function createPro() {
       plan: data.plan || '',
       email: data.email || '',
       token: data.valid ? data.token || '' : '',
+      source,
       checkedAt: Date.now(),
     };
     trusted = !!data.valid;
@@ -126,10 +134,11 @@ export function createPro() {
     changed();
   }
 
-  /** Activate a license key in this browser. Resolves with the plan name, or throws. */
+  /** Activate a license key (with the account when signed in, else in this browser). Resolves with the plan name, or throws. */
   async function activate(rawKey) {
     const key = String(rawKey || '').trim();
     if (!/^[A-Za-z0-9-]{8,80}$/.test(key)) throw new Error('That doesn’t look like a license key. Copy it from your receipt email.');
+    if (api.linkToAccount) return api.linkToAccount(key);
     const data = await call('activate', { key, name: `Hueloop on ${navigator.platform || 'web'}`.slice(0, 60) });
     if (!data.valid) throw new Error(data.error || 'This license key isn’t active.');
     accept(key, data);
@@ -146,6 +155,8 @@ export function createPro() {
       trusted = true;
       changed();
     }
+    // A license that came with the account is renewed when the account is loaded.
+    if (lic.source === 'account') return;
     if (!force && trusted && Date.now() - (lic.checkedAt || 0) < RECHECK_MS) return;
     try {
       const data = await call('validate', { key: lic.key, instanceId: lic.instanceId });
@@ -156,8 +167,28 @@ export function createPro() {
     }
   }
 
+  /** Use the license kept with the signed-in account (the server has just confirmed it). */
+  function adopt(l) {
+    if (!l?.key) return;
+    accept(l.key, { valid: true, instanceId: l.instanceId, plan: l.plan, token: l.token, status: 'active' }, 'account');
+  }
+
+  /** Forget a license that came with an account (on sign-out, or when it was removed). */
+  function dropAccountLicense() {
+    if (lic?.source !== 'account') return;
+    lic = null;
+    trusted = false;
+    store(null);
+    changed();
+  }
+
   /** Remove the license from this browser (frees the activation for another device). */
   async function deactivate() {
+    if (lic?.source === 'account') {
+      await api.unlinkFromAccount?.();
+      dropAccountLicense();
+      return;
+    }
     const old = lic;
     lic = null;
     trusted = false;
@@ -171,6 +202,11 @@ export function createPro() {
     activate,
     refresh,
     deactivate,
+    adopt,
+    dropAccountLicense,
+    /** Set by the account module while signed in: keys are linked to the account instead. */
+    linkToAccount: null,
+    unlinkFromAccount: null,
     get license() {
       return lic ? { ...lic } : null;
     },

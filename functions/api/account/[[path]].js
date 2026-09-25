@@ -1,0 +1,359 @@
+// Cloudflare Pages Function at /api/account/*: Hueloop accounts. People sign in with their email
+// (a 6-digit code or a one-click link, no password), and their account keeps their favorite presets,
+// their free export count (5 a day, 20 a month) and their Pro license, on every device.
+//
+// Settings (Cloudflare → your Pages project → Settings):
+//   DB              a D1 database binding (Bindings → D1 database, variable name DB). The tables are
+//                   created on first use.
+//   RESEND_API_KEY  (secret) an API key from resend.com, which sends the sign-in emails.
+//   EMAIL_FROM      optional sender, e.g. "Hueloop <login@hueloop.app>" (the domain must be verified in Resend).
+//   LS_API_KEY      optional (secret) a Lemon Squeezy API key: buyers who sign in with the email they
+//                   bought with get Pro automatically, without pasting their key.
+// Plus the license settings described in functions/api/license.js. Accounts switch on once DB and
+// RESEND_API_KEY are both set; until then the app runs without accounts.
+//
+// Endpoints (JSON): GET me · POST start {email} · POST verify {email, code} or {token} · POST logout
+// · PUT favorites {ids} · POST export {kind} · POST export-release · POST license {key} · DELETE license
+
+import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense } from '../license.js';
+
+const FREE_DAY = 5;
+const FREE_MONTH = 20;
+const CODE_TTL = 15 * 60 * 1000;
+const SESSION_TTL = 60 * 24 * 3600 * 1000;
+const LICENSE_RECHECK = 24 * 3600 * 1000;
+const COOKIE = 'hl_session';
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, created INTEGER NOT NULL,
+    favorites TEXT NOT NULL DEFAULT '[]',
+    license_key TEXT, license_instance TEXT, license_plan TEXT, license_valid INTEGER NOT NULL DEFAULT 0,
+    license_checked INTEGER NOT NULL DEFAULT 0, license_source TEXT, reserved_at INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS login_codes (
+    email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, link_hash TEXT NOT NULL, expires INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL, sends INTEGER NOT NULL DEFAULT 1, window INTEGER NOT NULL)`,
+  'CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
+  'CREATE TABLE IF NOT EXISTS throttle (k TEXT PRIMARY KEY, count INTEGER NOT NULL, reset INTEGER NOT NULL)',
+];
+let schemaReady = null;
+function ready(db) {
+  schemaReady ||= db.batch(SCHEMA.map((q) => db.prepare(q))).catch((e) => {
+    schemaReady = null;
+    throw e;
+  });
+  return schemaReady;
+}
+
+// ---------------------------------------------------------------- helpers
+
+const now = () => Date.now();
+const today = () => new Date().toISOString().slice(0, 10);
+const cleanEmail = (e) => (typeof e === 'string' ? e.trim().toLowerCase() : '');
+const validEmail = (e) => e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+
+function randomToken(bytes = 32) {
+  const a = crypto.getRandomValues(new Uint8Array(bytes));
+  return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function randomCode() {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
+  return String(n).padStart(6, '0');
+}
+
+function cookieValue(request, name) {
+  const m = (request.headers.get('Cookie') || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  return m ? m[1] : '';
+}
+function sessionCookie(value, maxAgeMs) {
+  return `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.max(0, Math.floor(maxAgeMs / 1000))}`;
+}
+
+/** Count an action for a key (an IP or an email) and say whether it is over `limit` per `windowMs`. */
+async function throttled(db, k, limit, windowMs) {
+  const t = now();
+  const row = await db.prepare('SELECT count, reset FROM throttle WHERE k = ?').bind(k).first();
+  if (!row || row.reset < t) {
+    await db.prepare('INSERT OR REPLACE INTO throttle (k, count, reset) VALUES (?, 1, ?)').bind(k, t + windowMs).run();
+    return false;
+  }
+  if (row.count >= limit) return true;
+  await db.prepare('UPDATE throttle SET count = count + 1 WHERE k = ?').bind(k).run();
+  return false;
+}
+
+async function currentUser(db, request) {
+  const sid = cookieValue(request, COOKIE);
+  if (!sid || sid.length > 100) return null;
+  const s = await db.prepare('SELECT user_id, expires FROM sessions WHERE id_hash = ?').bind(await sha256Hex(sid)).first();
+  if (!s || s.expires < now()) return null;
+  return db.prepare('SELECT * FROM users WHERE id = ?').bind(s.user_id).first();
+}
+
+async function usageOf(db, user) {
+  const d = today();
+  const day = await db.prepare('SELECT count FROM usage WHERE user_id = ? AND day = ?').bind(user.id, d).first();
+  const month = await db.prepare('SELECT COALESCE(SUM(count), 0) AS n FROM usage WHERE user_id = ? AND day LIKE ?').bind(user.id, `${d.slice(0, 7)}-%`).first();
+  return { day: day?.count || 0, month: month?.n || 0, dayLimit: FREE_DAY, monthLimit: FREE_MONTH };
+}
+
+/** Find a Pro license bought with this email (needs LS_API_KEY). Returns the key or ''. */
+async function licenseForEmail(env, email) {
+  if (!env.LS_API_KEY || !env.LS_STORE_ID) return '';
+  const api = (path) => fetch(`https://api.lemonsqueezy.com/v1/${path}`, {
+    headers: { Accept: 'application/vnd.api+json', Authorization: `Bearer ${env.LS_API_KEY}` },
+  }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const orders = await api(`orders?filter[store_id]=${encodeURIComponent(env.LS_STORE_ID)}&filter[user_email]=${encodeURIComponent(email)}`);
+  const products = String(env.LS_PRODUCT_ID || '').split(',').map((s) => s.trim()).filter(Boolean);
+  for (const o of orders?.data || []) {
+    if (o.attributes?.status !== 'paid') continue;
+    const keys = await api(`license-keys?filter[order_id]=${encodeURIComponent(o.id)}`);
+    for (const k of keys?.data || []) {
+      const a = k.attributes || {};
+      if ((a.status === 'active' || a.status === 'inactive') && (!products.length || products.includes(String(a.product_id))) && isKey(a.key)) return a.key;
+    }
+  }
+  return '';
+}
+
+/**
+ * The account's Pro status, re-checked with Lemon Squeezy once a day. Keys found by the purchase
+ * email are validated without using an activation; keys pasted in were activated once for the account.
+ */
+async function refreshPro(env, db, user, { force = false } = {}) {
+  let u = user;
+  if (!u.license_key) {
+    // A buyer who signs in with their purchase email gets Pro without pasting the key (checked daily).
+    if (!force && now() - (u.license_checked || 0) < LICENSE_RECHECK) return u;
+    const key = await licenseForEmail(env, u.email);
+    await db.prepare('UPDATE users SET license_checked = ? WHERE id = ?').bind(now(), u.id).run();
+    if (!key) return { ...u, license_checked: now() };
+    await db.prepare("UPDATE users SET license_key = ?, license_source = 'email', license_checked = 0 WHERE id = ?").bind(key, u.id).run();
+    u = { ...u, license_key: key, license_source: 'email', license_checked: 0 };
+  }
+  if (!force && now() - (u.license_checked || 0) < LICENSE_RECHECK) return u;
+  try {
+    const r = await checkLicense(env, 'validate', u.license_key, { instanceId: u.license_instance || '' });
+    const valid = r.valid ? 1 : 0;
+    await db.prepare('UPDATE users SET license_valid = ?, license_plan = ?, license_checked = ? WHERE id = ?').bind(valid, r.plan || u.license_plan || '', now(), u.id).run();
+    return { ...u, license_valid: valid, license_plan: r.plan || u.license_plan, license_checked: now() };
+  } catch {
+    return u; // Lemon Squeezy unreachable: keep what we knew
+  }
+}
+
+async function publicAccount(env, db, user) {
+  const pro = !!(user.license_key && user.license_valid);
+  const instance = user.license_instance || 'account';
+  return {
+    signedIn: true,
+    accounts: true,
+    email: user.email,
+    pro,
+    license: pro ? { key: user.license_key, plan: user.license_plan || '', instanceId: instance, token: await signToken(env, user.license_key, instance, user.license_plan || '') } : null,
+    favorites: safeList(user.favorites),
+    usage: await usageOf(db, user),
+  };
+}
+
+function safeList(text) {
+  try {
+    const v = JSON.parse(text || '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^[a-z0-9-]{1,40}$/.test(x)).slice(0, 200) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function sendEmail(env, request, to, code, link) {
+  const from = env.EMAIL_FROM || 'Hueloop <login@hueloop.app>';
+  const text = `Your Hueloop sign-in code is ${code}\n\nOr sign in with this link:\n${link}\n\nThe code and link work for 15 minutes. If you didn't ask to sign in, you can ignore this email.`;
+  const html = `<!doctype html><html><body style="margin:0;background:#0b0b10;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#e6e6ee">
+<div style="max-width:440px;margin:0 auto;padding:36px 24px;text-align:center">
+<div style="font-size:26px;font-weight:900;letter-spacing:-0.02em;color:#fff">hueloop</div>
+<p style="margin:26px 0 8px;color:#b9b9c6;font-size:15px">Your sign-in code</p>
+<div style="font-size:38px;font-weight:700;letter-spacing:0.18em;color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace">${code}</div>
+<p style="margin:26px 0"><a href="${link}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:linear-gradient(90deg,#8b5cf6,#f43f8e);color:#fff;text-decoration:none;font-weight:600">Sign in to Hueloop</a></p>
+<p style="color:#8a8a99;font-size:12.5px;line-height:1.6">The code and link work for 15 minutes.<br>If you didn't ask to sign in, you can ignore this email.</p>
+</div></body></html>`;
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: [to], subject: `Your Hueloop sign-in code: ${code}`, text, html }),
+  });
+  if (!res.ok) throw new Error(`email ${res.status}`);
+}
+
+/** Local testing only: the code comes back in the response instead of an email. */
+const devMode = (env, request) => env.DEV_SHOW_LOGIN_CODE === '1' && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(new URL(request.url).host);
+
+// ---------------------------------------------------------------- endpoints
+
+async function start(env, db, request, body) {
+  const email = cleanEmail(body.email);
+  if (!validEmail(email)) return json({ ok: false, error: 'Please enter a valid email address.' }, 400);
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  if (await throttled(db, `start:${ip}`, 20, 3600e3)) return json({ ok: false, error: 'Too many sign-in emails. Please try again in an hour.' }, 429);
+  const t = now();
+  // Now and then, clear out expired limits and codes nobody used.
+  if (Math.random() < 0.05) {
+    await db.batch([
+      db.prepare('DELETE FROM throttle WHERE reset < ?').bind(t),
+      db.prepare('DELETE FROM login_codes WHERE expires < ?').bind(t - 3600e3),
+    ]);
+  }
+  const prev = await db.prepare('SELECT sent, sends, window FROM login_codes WHERE email = ?').bind(email).first();
+  if (prev && t - prev.sent < 30e3) return json({ ok: false, error: 'We just sent you a code. Wait a few seconds before asking for another.' }, 429);
+  const inWindow = prev && t - prev.window < 3600e3;
+  if (inWindow && prev.sends >= 6) return json({ ok: false, error: 'Too many codes for this email. Please try again in an hour.' }, 429);
+
+  const dev = devMode(env, request);
+  const code = randomCode();
+  const token = randomToken();
+  const link = `${new URL(request.url).origin}/?signin=${token}`;
+  await db.prepare(`INSERT OR REPLACE INTO login_codes (email, code_hash, link_hash, expires, attempts, sent, sends, window)
+    VALUES (?, ?, ?, ?, 0, ?, ?, ?)`).bind(email, await sha256Hex(`${email}:${code}`), await sha256Hex(token), t + CODE_TTL, t, inWindow ? prev.sends + 1 : 1, inWindow ? prev.window : t).run();
+  if (dev) return json({ ok: true, dev: { code, token } });
+  try {
+    await sendEmail(env, request, email, code, link);
+  } catch {
+    return json({ ok: false, error: 'We couldn’t send the email. Please try again.' }, 502);
+  }
+  return json({ ok: true });
+}
+
+async function verify(env, db, request, body) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  if (await throttled(db, `verify:${ip}`, 60, 3600e3)) return json({ ok: false, error: 'Too many attempts. Please try again in an hour.' }, 429);
+  let row;
+  let email;
+  if (typeof body.token === 'string' && body.token.length >= 20 && body.token.length <= 100) {
+    row = await db.prepare('SELECT * FROM login_codes WHERE link_hash = ?').bind(await sha256Hex(body.token)).first();
+    email = row?.email;
+  } else {
+    email = cleanEmail(body.email);
+    const code = String(body.code || '').replace(/\D/g, '');
+    row = email ? await db.prepare('SELECT * FROM login_codes WHERE email = ?').bind(email).first() : null;
+    if (row && row.expires > now() && row.attempts < 5 && row.code_hash !== await sha256Hex(`${email}:${code}`)) {
+      await db.prepare('UPDATE login_codes SET attempts = attempts + 1 WHERE email = ?').bind(email).run();
+      return json({ ok: false, error: row.attempts >= 4 ? 'That code is wrong, and it no longer works. Ask for a new one.' : 'That code is wrong. Check the email and try again.' }, 400);
+    }
+  }
+  if (!row || row.expires < now() || row.attempts >= 5) return json({ ok: false, error: 'This code or link has expired. Ask for a new one.' }, 400);
+  await db.prepare('DELETE FROM login_codes WHERE email = ?').bind(email).run();
+
+  let user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+  if (!user) {
+    const id = crypto.randomUUID();
+    await db.prepare('INSERT INTO users (id, email, created) VALUES (?, ?, ?)').bind(id, email, now()).run();
+    user = await db.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
+  }
+  const sid = randomToken();
+  await db.prepare('INSERT INTO sessions (id_hash, user_id, expires) VALUES (?, ?, ?)').bind(await sha256Hex(sid), user.id, now() + SESSION_TTL).run();
+  await db.prepare('DELETE FROM sessions WHERE expires < ?').bind(now()).run();
+  user = await refreshPro(env, db, user, { force: true });
+  return json(await publicAccount(env, db, user), 200, { 'Set-Cookie': sessionCookie(sid, SESSION_TTL) });
+}
+
+async function reserveExport(env, db, user) {
+  const u = await refreshPro(env, db, user);
+  if (u.license_key && u.license_valid) return json({ ok: true, pro: true });
+  const usage = await usageOf(db, u);
+  if (usage.day >= FREE_DAY) return json({ ok: false, reason: 'day', usage });
+  if (usage.month >= FREE_MONTH) return json({ ok: false, reason: 'month', usage });
+  await db.batch([
+    db.prepare('INSERT INTO usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1').bind(u.id, today()),
+    db.prepare('UPDATE users SET reserved_at = ? WHERE id = ?').bind(now(), u.id),
+  ]);
+  return json({ ok: true, usage: { ...usage, day: usage.day + 1, month: usage.month + 1 } });
+}
+
+/** A cancelled or failed export gives its count back (once, within 30 minutes). */
+async function releaseExport(db, user) {
+  if (!user.reserved_at || now() - user.reserved_at > 30 * 60e3) return json({ ok: false });
+  await db.batch([
+    db.prepare('UPDATE usage SET count = MAX(0, count - 1) WHERE user_id = ? AND day = ?').bind(user.id, today()),
+    db.prepare('UPDATE users SET reserved_at = 0 WHERE id = ?').bind(user.id),
+  ]);
+  return json({ ok: true, usage: await usageOf(db, user) });
+}
+
+/** Keep a Pro key with the account, so every device you sign in on has Pro. Uses one activation. */
+async function linkLicense(env, db, user, body) {
+  const key = typeof body.key === 'string' ? body.key.trim() : '';
+  if (!isKey(key)) return json({ ok: false, error: 'That doesn’t look like a license key.' }, 400);
+  if (user.license_key === key && user.license_valid) return json({ ok: true, account: await publicAccount(env, db, user) });
+  let r;
+  try {
+    r = await checkLicense(env, 'activate', key, { name: `Hueloop account ${user.email}` });
+  } catch (e) {
+    return json({ ok: false, error: e.message }, e.status || 502);
+  }
+  if (!r.valid) return json({ ok: false, error: r.error });
+  await db.prepare("UPDATE users SET license_key = ?, license_instance = ?, license_plan = ?, license_valid = 1, license_checked = ?, license_source = 'key' WHERE id = ?")
+    .bind(key, r.instanceId, r.plan, now(), user.id).run();
+  const u = await db.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first();
+  return json({ ok: true, account: await publicAccount(env, db, u) });
+}
+
+async function unlinkLicense(env, db, user) {
+  if (user.license_key && user.license_instance && user.license_source === 'key') {
+    await checkLicense(env, 'deactivate', user.license_key, { instanceId: user.license_instance }).catch(() => {});
+  }
+  // A key found by the purchase email would come straight back, so it stays: only pasted keys go.
+  if (user.license_source !== 'email') {
+    await db.prepare('UPDATE users SET license_key = NULL, license_instance = NULL, license_plan = NULL, license_valid = 0, license_checked = 0, license_source = NULL WHERE id = ?').bind(user.id).run();
+  }
+  const u = await db.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first();
+  return json({ ok: true, account: await publicAccount(env, db, u) });
+}
+
+export async function onRequest({ request, env, params }) {
+  if (!fromOwnSite(request)) return json({ ok: false, error: 'Not allowed.' }, 403);
+  const route = (Array.isArray(params.path) ? params.path : [params.path]).filter(Boolean).join('/');
+  const method = request.method;
+  const db = env.DB;
+  // Accounts switch on once both the database and the sign-in emails are set up; until then the
+  // app works without them (and counts free exports in the browser).
+  if (!db || !(env.RESEND_API_KEY || devMode(env, request))) {
+    return json({ ok: false, accounts: false, signedIn: false, error: 'Accounts aren’t set up yet.' }, route === 'me' ? 200 : 503);
+  }
+  await ready(db);
+
+  let body = {};
+  if (method !== 'GET' && method !== 'HEAD') {
+    // JSON only: a plain form on another site can't send it.
+    if (!(request.headers.get('Content-Type') || '').includes('application/json')) return json({ ok: false, error: 'Bad request.' }, 415);
+    try {
+      body = (await request.json()) || {};
+    } catch {
+      return json({ ok: false, error: 'Bad request.' }, 400);
+    }
+  }
+
+  if (route === 'start' && method === 'POST') return start(env, db, request, body);
+  if (route === 'verify' && method === 'POST') return verify(env, db, request, body);
+
+  const user = await currentUser(db, request);
+  if (route === 'logout' && method === 'POST') {
+    const sid = cookieValue(request, COOKIE);
+    if (sid) await db.prepare('DELETE FROM sessions WHERE id_hash = ?').bind(await sha256Hex(sid)).run();
+    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+  }
+  if (route === 'me' && method === 'GET') {
+    if (!user) return json({ signedIn: false, accounts: true });
+    return json(await publicAccount(env, db, await refreshPro(env, db, user)));
+  }
+  if (!user) return json({ ok: false, error: 'Please sign in first.', signedIn: false }, 401);
+  if (route === 'favorites' && method === 'PUT') {
+    const ids = safeList(JSON.stringify(body.ids));
+    await db.prepare('UPDATE users SET favorites = ? WHERE id = ?').bind(JSON.stringify(ids), user.id).run();
+    return json({ ok: true, favorites: ids });
+  }
+  if (route === 'export' && method === 'POST') return reserveExport(env, db, user);
+  if (route === 'export-release' && method === 'POST') return releaseExport(db, user);
+  if (route === 'license' && method === 'POST') return linkLicense(env, db, user, body);
+  if (route === 'license' && method === 'DELETE') return unlinkLicense(env, db, user);
+  return json({ ok: false, error: 'Not found.' }, 404);
+}

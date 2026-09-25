@@ -2459,7 +2459,9 @@ void main() {
     this._set(pp, 'u_aspect', aspect);
     this._set(pp, 'u_unit', unit);
     this._set(pp, 'u_phase', phase);
-    this._set(pp, 'u_frame', e.grainAnimated ? Math.floor(loopT * (a.duration || 10) * 24) : 0);
+    // Grain and stipple specks are scattered anew grainFps times a second (0 keeps them still).
+    const grainFps = e.grainFps ?? 24;
+    this._set(pp, 'u_frame', e.grainAnimated && grainFps > 0 ? Math.floor(loopT * (a.duration || 10) * grainFps) : 0);
     this._set(pp, 'u_lodMax', this.target.levels - 1);
     this._set(pp, 'u_centerUv', s.cx, s.cy);
     this._set(pp, 'u_chroma', e.chroma * 0.02);
