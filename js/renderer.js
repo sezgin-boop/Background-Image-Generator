@@ -18,7 +18,8 @@ export class Renderer {
   };
   static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
-  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9 };
+  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10 };
+  static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3 };
   static MAX_LINES = 4;
   static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4 };
   static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2 };
@@ -347,6 +348,7 @@ uniform vec4 u_elA[6];   // x, y, size, opacity
 uniform vec4 u_elB[6];
 uniform vec4 u_elC[6];
 uniform vec4 u_elD[6];
+uniform vec4 u_elE[6];   // extra settings: sun (streak, streak length), planet (slice position, dot size)
 
 // Refraction by lens orbs and light bending around black holes. With forDispersion, orbs are
 // weighted by their dispersion so the post pass can split colors along the same field.
@@ -381,6 +383,7 @@ uniform sampler2D u_grad;
 uniform sampler2D u_curves;
 uniform int u_mode;
 uniform vec2 u_center;
+uniform vec2 u_focal;     // radial focal point (fraction of the radius)
 uniform float u_angle;
 uniform float u_zoom;
 uniform float u_twist;
@@ -471,7 +474,7 @@ vec2 mirrorP(vec2 p) {
 
 // Sun, eclipse or ring. B: style, glow size, glow, softness. C: rim, arc, rim angle, flare.
 // D: ray count, rays, ray phase, glow focus. Colors: disc, glow, rim.
-vec3 sunEl(vec3 col, vec2 p, float rimW, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, vec3 c3) {
+vec3 sunEl(vec3 col, vec2 p, float rimW, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
   vec2 d = p - A.xy;
   float R = max(A.z, 0.002);
   float r = length(d) / R;
@@ -512,6 +515,13 @@ vec3 sunEl(vec3 col, vec2 p, float rimW, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1
     float f = exp(-dot(fd, fd) * 900.0) * 2.5 + exp(-length(fd) * 14.0) * 0.7
       + 0.5 * (exp(-abs(fd.x) * 18.0) * exp(-fd.y * fd.y * 6000.0) + exp(-abs(fd.y) * 18.0) * exp(-fd.x * fd.x * 6000.0));
     res += mix(c3, vec3(1.0), 0.65) * f * C.w;
+  }
+  // Lens streak: a thin horizontal line of light through the flare point, like an anamorphic lens.
+  if (E.x > 0.0) {
+    vec2 fp = d - vec2(cos(C.z), sin(C.z)) * R;
+    float len = max(E.y, 0.02);
+    float sk = exp(-abs(fp.x) / len) * exp(-fp.y * fp.y / 1.6e-5) + 0.3 * exp(-abs(fp.x) / (len * 0.6)) * exp(-fp.y * fp.y / 6e-4);
+    res += mix(c2, vec3(1.0), 0.35) * sk * E.x;
   }
   return mix(col, res, A.w);
 }
@@ -626,7 +636,13 @@ vec3 bubbleEl(vec3 col, vec2 p, float surround, vec4 A, vec4 B, vec4 C, vec4 D, 
   return mix(col, res, A.w);
 }
 
-// Light line along a spline (polyline rows in u_lineTex). A: core amount, _, core width, opacity.
+// A smooth rainbow, red (0) to violet (1), for prism light.
+vec3 spectrum(float x) {
+  vec3 c = 0.5 + 0.5 * cos(TAU * (clamp(x, 0.0, 1.0) * 0.8 + vec3(0.0, 0.67, 0.33)));
+  return c * c;
+}
+
+// Light line along a spline (polyline rows in u_lineTex). A: core amount, rainbow, core width, opacity.
 // B: glow, rim width, haze spread, haze side. C: peak, fade in, fade out, haze falloff.
 // D: intensity, rim, haze, glow reach. Colors: core, rim, haze.
 vec3 lineEl(vec3 col, vec2 p, int slot, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, vec3 c3) {
@@ -663,6 +679,11 @@ vec3 lineEl(vec3 col, vec2 p, int slot, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1,
   float sd = best * (odd ? 1.0 : -1.0) * B.w;
   float inner = smoothstep(-w * 1.5, w * 1.5, sd);
   vec3 hazeCol = mix(c1, c3, smoothstep(0.0, max(B.z, 0.005) * 0.3, best));
+  // Rainbow: the haze splits into a spectrum across its width, like light through a prism.
+  if (A.y > 0.0) {
+    float sx = best / max(B.z * 0.5, 0.002);
+    hazeCol = mix(hazeCol, spectrum(sx) * 1.6 * (1.0 - smoothstep(0.85, 1.3, sx)), A.y);
+  }
   vec3 em = A.x * core * mix(c2, c1, smoothstep(0.0, 0.6, coreI)) + D.y * rimA * c2 * (1.0 - inner * 0.85) + D.z * hazeA * hazeCol * inner;
   return col + em * D.x * A.w;
 }
@@ -880,12 +901,92 @@ vec3 blobEl(vec3 col, vec2 p, float seed, float ang, vec4 A, vec4 B, vec4 C, vec
   return mix(bg, c, cov * A.w);
 }
 
+// Noise that repeats every 'period' along x, so a spinning surface has no seam.
+float loopNoise(vec2 uv, float period, float alpha) {
+  vec2 g;
+  float t = fract(uv.x / period);
+  float x = t * period;
+  return mix(psrd(vec2(x, uv.y), alpha, g), psrd(vec2(x - period, uv.y), alpha, g), t);
+}
+
+// Planet: a lit 3D sphere with a flowing surface. M: type, flow phase, seed, spin.
+// B: style (swirl, dots, plain, chrome), pattern scale, swirl, wobble. C: light angle, light side, rim, atmosphere.
+// D: tilt, gap, gloss, use the gradient. E: gap position, dot size. Colors: light, dark, rim.
+vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
+  float R = max(A.z, 0.003);
+  vec2 q = rot(-D.x) * (p - A.xy) / R;
+  float rq = length(q);
+  if (rq > 3.0) return col;
+  int st = int(B.x + 0.5);
+  vec2 g;
+  float wob = 1.0;
+  if (B.w > 0.0) wob = 1.0 + B.w * 0.1 * psrd(q / max(rq, 1e-4) * 1.7 + M.z * 3.1, M.y, g);
+  float r = rq / wob;
+  float px = 1.5 / (u_res.y * R);
+  vec3 outc = col;
+  if (C.w > 0.0) outc += c3 * C.w * 0.7 * exp(-max(r - 1.0, 0.0) * 9.0) * smoothstep(0.55, 1.0, r) * A.w;
+  float cov = 1.0 - smoothstep(1.0 - px, 1.0 + px, r);
+  if (D.y > 0.0) cov *= smoothstep(D.y * 0.5 - px, D.y * 0.5 + px, abs(q.y / wob - E.x));
+  if (cov <= 0.0) return outc;
+  vec2 s2 = q / wob;
+  vec3 N = vec3(s2, sqrt(max(1.0 - dot(s2, s2), 0.0)));
+  // Surface coordinates: longitude turns with the spin, latitude runs pole to pole.
+  float lon = atan(N.x, N.z) + M.w;
+  float lat = asin(clamp(N.y, -1.0, 1.0));
+  float sc = max(B.y, 0.1);
+  float P = TAU * sc;
+  vec2 uv = vec2(lon, lat) * sc + M.z * 1.7;
+  float v;
+  if (st == 1) {
+    // Dotted mesh: dots on latitude rings, spaced evenly around each ring.
+    float rows = floor(6.0 + sc * 10.0);
+    float fy = lat / PI * rows;
+    float ry = floor(fy) + 0.5;
+    float ringR = cos((ry / rows) * PI);
+    float per = max(1.0, floor(rows * 2.0 * ringR + 0.5));
+    float fx = fract((lon / TAU) + 0.5) * per;
+    vec2 cell = vec2(fract(fx) - 0.5, fract(fy) - 0.5) * vec2(ringR * TAU / per * rows / PI, 1.0);
+    float dr = length(cell);
+    float w = fwidth(dr) + 1e-4;
+    float dotR = 0.05 + 0.4 * sat(E.y);
+    v = 1.0 - smoothstep(dotR - w, dotR + w, dr);
+  } else if (st == 2) {
+    v = 0.5 + 0.25 * loopNoise(uv * 1.5, P * 1.5, M.y);
+  } else {
+    // Bands around the planet, pushed into swirls by looping noise.
+    vec2 wv = vec2(loopNoise(uv + vec2(0.0, 3.3), P, M.y), loopNoise(uv + vec2(0.0, 8.1), P, M.y));
+    vec2 u2 = uv + B.z * 0.9 * wv;
+    float n = loopNoise(u2 * 1.3 + vec2(0.0, 1.9), P * 1.3, M.y * 2.0);
+    v = 0.5 + 0.5 * sin((lat + M.z * 0.37) * (2.0 + 3.0 * sc) + B.z * 2.4 * n);
+  }
+  vec3 base = mix(c2, c1, v);
+  if (st == 3) {
+    // Chrome: mirrors the design's gradient, bent by the surface flow.
+    vec3 Rv = vec3(2.0 * N.z * N.xy, 2.0 * N.z * N.z - 1.0);
+    float e = 0.5 + 0.45 * Rv.y + 0.2 * Rv.x + B.z * 0.15 * (v - 0.5);
+    base = mix(mix(c2, c1, sat(fract(e * sc) * 1.2)), gradAt(sat(e)), D.w);
+  } else {
+    base = mix(base, gradAt(v), D.w);
+  }
+  // Light: straight on at 0, from the side at 1, from behind (a crescent) above 1.
+  float side = min(C.y, 1.0);
+  float back = max(C.y - 1.0, 0.0);
+  vec3 L = normalize(vec3(vec2(cos(C.x), sin(C.x)) * side, 1.0 - side - back));
+  L.xy = rot(-D.x) * L.xy;
+  float diff = sat((dot(N, L) + 0.12) / 1.12);
+  vec3 c = base * (0.03 + 0.97 * diff);
+  c += c3 * C.z * (pow(1.0 - N.z, 4.0) * (0.35 + 0.65 * sat(dot(N.xy, L.xy) + 0.5)) + 0.5 * smoothstep(1.0 - 6.0 * px, 1.0, r));
+  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  c += D.z * pow(max(dot(N, H), 0.0), 70.0);
+  return mix(outc, c, cov * A.w);
+}
+
 vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
   for (int i = 0; i < 6; i++) {
     if (i >= u_elCount) break;
     int t = int(u_elM[i].x + 0.5);
     if (t == 1) col = orbEl(col, lp, u_elA[i], u_elB[i], u_elC[i], u_elC1[i], u_elC2[i]);
-    else if (t == 2) col = sunEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    else if (t == 2) col = sunEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 3) col = holeEl(col, pe, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 4) col = bubbleEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 5) col = lineEl(col, pe, int(u_elM[i].y + 0.5), u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
@@ -893,6 +994,7 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
     else if (t == 7) col = particlesEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 8) col = beamsEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 9) col = blobEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    else if (t == 10) col = planetEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
   }
   return col;
 }
@@ -1023,6 +1125,14 @@ void main() {
       t = 0.5 + dr.x / (e * u_zoom);
     } else if (u_mode == 1) {
       t = length(d) / (u_zoom * 0.5 * length(vec2(u_aspect, 1.0)));
+      // Focal point: the inner colors shift toward one side, like light falling on a ball.
+      if (u_focal.x != 0.0 || u_focal.y != 0.0) {
+        vec2 f = u_focal;
+        vec2 q = d / (u_zoom * 0.5 * length(vec2(u_aspect, 1.0))) - f;
+        float a = 1.0 - dot(f, f);
+        float qf = dot(q, f);
+        t = (qf + sqrt(max(qf * qf + a * dot(q, q), 0.0))) / a;
+      }
     } else if (u_mode == 2) {
       float a = atan(dr.y, dr.x);
       t = u_wrap == 2 ? abs(a) / PI : a / TAU + 0.5;
@@ -1637,7 +1747,7 @@ void main() {
     const M = Renderer.MAX_EL;
     this.el = {
       M: new Float32Array(M * 4), A: new Float32Array(M * 4), B: new Float32Array(M * 4),
-      C: new Float32Array(M * 4), D: new Float32Array(M * 4),
+      C: new Float32Array(M * 4), D: new Float32Array(M * 4), E: new Float32Array(M * 4),
       c1: new Float32Array(M * 3), c2: new Float32Array(M * 3), c3: new Float32Array(M * 3),
       pts: new Float32Array(64 * Renderer.MAX_LINES * 2), count: 0, disp: 0,
     };
@@ -2001,6 +2111,7 @@ void main() {
       const mz = el.type === 'sun' ? el.rimWidth ?? 0.01 : el.type === 'bubble' ? el.surround ?? 0.55 : el.type === 'halo' ? el.width ?? 0.004 : 0;
       v4(E.M, R.ELEMENTS[el.type], el.type === 'line' ? lines : 0, mz, 0);
       v4(E.A, X, Y, Math.max(0.0005, pose.size), el.opacity);
+      v4(E.E, 0, 0, 0, 0);
       switch (el.type) {
         case 'orb':
           v4(E.B, el.strength, el.curve, el.squash, el.dispersion);
@@ -2015,6 +2126,7 @@ void main() {
           v4(E.B, R.SUN_STYLES[el.style] ?? 0, el.glowSize, el.glow, el.softness);
           v4(E.C, el.rim, el.arc, el.rimAngle * rad + pose.spin, el.flare);
           v4(E.D, Math.round(el.rays), el.raysAmount, pose.spin, el.focus);
+          v4(E.E, el.streak || 0, el.streakLength ?? 0.35, 0, 0);
           col(E.c1, el.color);
           col(E.c2, el.glowColor);
           col(E.c3, el.rimColor);
@@ -2071,12 +2183,22 @@ void main() {
           col(E.c2, el.shadowColor);
           col(E.c3, el.rimColor);
           break;
+        case 'planet':
+          v4(E.M, 10, ph * Math.round(el.flow || 0), el.seed || 0, pose.spin);
+          v4(E.B, R.PLANET_STYLES[el.style] ?? 0, el.scale, el.swirl, el.wobble);
+          v4(E.C, (el.lightAngle || 0) * rad, el.lightSide, el.rim, el.atmosphere);
+          v4(E.D, (el.tilt || 0) * rad, el.gap, el.gloss, el.reflect);
+          v4(E.E, el.gapPos || 0, el.dotSize ?? 0.4, 0, 0);
+          col(E.c1, el.color);
+          col(E.c2, el.shadowColor);
+          col(E.c3, el.rimColor);
+          break;
         case 'line': {
           const pts = R.splinePolyline(R.linePoints(el, loopT), aspect);
           pts.forEach(([x, y], k) => E.pts.set([x, y], (lines * 64 + k) * 2));
           lines++;
           const swing = (el.peakSwing || 0) * Math.sin(ph * Math.round(el.swaySpeed || 1));
-          v4(E.A, el.core ?? 1, 0, Math.max(0.0005, el.size), el.opacity);
+          v4(E.A, el.core ?? 1, el.rainbow || 0, Math.max(0.0005, el.size), el.opacity);
           v4(E.B, el.glow, el.rimWidth, el.haze, el.hazeSide >= 0 ? 1 : -1);
           v4(E.C, el.peak + swing, el.fadeIn, el.fadeOut, el.hazeFalloff);
           v4(E.D, el.intensity * (1 + (el.pulse || 0) * 0.5 * Math.sin(ph * Math.round(el.pulseSpeed || 1))), el.rimAmount, el.hazeAmount, el.reach);
@@ -2101,6 +2223,7 @@ void main() {
     if (!full) return;
     this._arr(p, 'u_elC', E.C, 4);
     this._arr(p, 'u_elD', E.D, 4);
+    this._arr(p, 'u_elE', E.E, 4);
     this._arr(p, 'u_elC1', E.c1, 3);
     this._arr(p, 'u_elC2', E.c2, 3);
     this._arr(p, 'u_elC3', E.c3, 3);
@@ -2155,6 +2278,13 @@ void main() {
     this._set(sp, 'u_aspect', aspect);
     this._int(sp, 'u_mode', R.MODES[s.mode] ?? 0);
     this._set(sp, 'u_center', center[0], center[1]);
+    {
+      let fx = s.mode === 'radial' ? s.focalX || 0 : 0;
+      let fy = s.mode === 'radial' ? s.focalY || 0 : 0;
+      const fl = Math.hypot(fx, fy);
+      if (fl > 0.95) { fx *= 0.95 / fl; fy *= 0.95 / fl; }
+      this._set(sp, 'u_focal', fx, fy);
+    }
     this._set(sp, 'u_angle', s.angle * rad + (a.rotate || 0) * phase + (a.sway || 0) * rad * Math.sin(phase * Math.round(a.swaySpeed || 1)));
     this._set(sp, 'u_zoom', Math.max(0.02, s.zoom));
     this._set(sp, 'u_twist', s.twist);

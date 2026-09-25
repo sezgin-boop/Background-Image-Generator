@@ -1,5 +1,5 @@
 // Objects panel: free-standing scene objects (lens orbs, suns, black holes, bubbles, light lines,
-// halos, particles, light beams and chrome blobs), each with its own position, size, look and motion.
+// halos, particles, light beams, chrome blobs and planets), each with its own position, size, look and motion.
 
 import { h, icon } from './dom.js';
 import { slider, segmented, toggle, color, subhead, note, custom, keyButton } from './controls.js';
@@ -16,6 +16,7 @@ export const OBJECT_TYPES = [
   { value: 'particles', label: 'Particles', char: '⁘', title: 'Glowing specks in a ring, a disc, spiral arms or rays' },
   { value: 'beams', label: 'Light beams', char: '⟋', title: 'Shafts of light through drifting fog (god rays)' },
   { value: 'blob', label: 'Chrome blob', char: '◕', title: 'A liquid-metal blob that mirrors a studio sky or your gradient' },
+  { value: 'planet', label: 'Planet', char: '◒', title: 'A lit 3D sphere with a flowing marble, dotted, plain or chrome surface' },
 ];
 export const TYPE_LABEL = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.label]));
 export const TYPE_CHAR = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.char]));
@@ -200,6 +201,8 @@ export function objectControls(store, ui) {
     R('arc', { label: 'Bright arc', min: 0.02, max: 1, step: 0.01, when: is('sun'), hint: 'How much of the rim is lit (1 = all around)' }),
     R('rimAngle', { label: 'Arc angle', min: -180, max: 180, step: 1, unit: '°', when: is('sun') }),
     R('flare', { label: 'Flare', min: 0, max: 3, step: 0.01, when: is('sun'), hint: 'Diamond-ring sparkle on the bright arc' }),
+    R('streak', { label: 'Lens streak', min: 0, max: 3, step: 0.01, when: is('sun'), hint: 'A thin horizontal line of light through the bright point, like a cinema lens' }),
+    R('streakLength', { label: 'Streak length', min: 0.02, max: 1.5, step: 0.005, when: (s) => is('sun')(s) && cur(s).streak > 0 }),
     R('rays', { label: 'Ray count', min: 0, max: 48, step: 1, integer: true, when: is('sun') }),
     R('raysAmount', { label: 'Rays', min: 0, max: 2, step: 0.01, when: (s) => is('sun')(s) && cur(s).rays > 0 }),
 
@@ -313,6 +316,28 @@ export function objectControls(store, ui) {
     R('angle', { label: 'Rotation', min: -180, max: 180, step: 0.5, unit: '°', when: is('blob') }),
     R('seed', { label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: is('blob') }),
 
+    // ---- Planet
+    segmented(store, { path: P('style'), label: 'Surface', when: is('planet'), options: [
+      { value: 'swirl', label: 'Marble' }, { value: 'dots', label: 'Dots' }, { value: 'plain', label: 'Plain' }, { value: 'chrome', label: 'Chrome' },
+    ] }),
+    C('color', 'Light color', is('planet')),
+    C('shadowColor', 'Dark color', is('planet')),
+    C('rimColor', 'Rim color', is('planet')),
+    R('reflect', { label: 'Use gradient', min: 0, max: 1, step: 0.01, when: is('planet'), hint: 'Colors the surface with your gradient instead of the light and dark colors' }),
+    R('scale', { label: 'Pattern size', min: 0.2, max: 4, step: 0.01, when: is('planet'), hint: 'How many swirls, bands or dots wrap around the planet' }),
+    R('swirl', { label: 'Swirl', min: 0, max: 3, step: 0.01, when: (s) => is('planet')(s) && cur(s).style !== 'dots', hint: 'Low: calm bands. High: marbled storms' }),
+    R('dotSize', { label: 'Dot size', min: 0, max: 1, step: 0.01, when: (s) => is('planet')(s) && cur(s).style === 'dots' }),
+    R('wobble', { label: 'Wobble', min: 0, max: 2, step: 0.01, when: is('planet'), hint: 'Bends the round outline into a soft, uneven shape' }),
+    R('lightAngle', { label: 'Light direction', min: -180, max: 180, step: 1, unit: '°', when: is('planet') }),
+    R('lightSide', { label: 'Light from the side', min: 0, max: 1.6, step: 0.01, when: is('planet'), hint: '0: lit from the front. 1: half lit. Above 1: lit from behind, a thin crescent' }),
+    R('rim', { label: 'Rim light', min: 0, max: 3, step: 0.01, when: is('planet') }),
+    R('atmosphere', { label: 'Atmosphere', min: 0, max: 3, step: 0.01, when: is('planet'), hint: 'A soft glow around the edge' }),
+    R('gloss', { label: 'Gloss', min: 0, max: 2, step: 0.01, when: is('planet') }),
+    R('gap', { label: 'Slice', min: 0, max: 0.5, step: 0.005, when: is('planet'), hint: 'A thin gap across the sphere, like a sliced planet', format: (v) => (v > 0 ? v.toFixed(3) : 'Off') }),
+    R('gapPos', { label: 'Slice position', min: -0.95, max: 0.95, step: 0.005, when: (s) => is('planet')(s) && cur(s).gap > 0 }),
+    R('tilt', { label: 'Tilt', min: -180, max: 180, step: 0.5, unit: '°', when: is('planet') }),
+    R('seed', { label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: is('planet') }),
+
     // ---- Light line
     note('Drag the orange points on the canvas to shape the line. The ◆ below keyframes the whole shape, so the line can morph over the loop.', { when: is('line') }),
     pointTools,
@@ -333,6 +358,7 @@ export function objectControls(store, ui) {
     R('haze', { label: 'Haze spread', min: 0.01, max: 1, step: 0.005, when: is('line') }),
     R('hazeFalloff', { label: 'Haze falloff', min: 0.3, max: 3, step: 0.01, when: is('line') }),
     segmented(store, { path: P('hazeSide'), label: 'Haze side', when: is('line'), options: [{ value: 1, label: 'Side A' }, { value: -1, label: 'Side B' }] }),
+    R('rainbow', { label: 'Rainbow', min: 0, max: 1, step: 0.01, when: is('line'), hint: 'Splits the haze into a spectrum, like light through a prism' }),
 
     // ---- Motion (all types)
     subhead('Motion', { when: (s) => has(s) && motion(s) }),
@@ -341,10 +367,11 @@ export function objectControls(store, ui) {
     R('floatSpeed', { label: 'Float cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => has(s) && motion(s) && (cur(s).floatX > 0 || cur(s).floatY > 0) }),
     R('pulse', { label: 'Pulse', min: 0, max: 1, step: 0.01, when: (s) => has(s) && motion(s), hint: 'Size (or brightness for lines) breathes' }),
     R('pulseSpeed', { label: 'Pulse cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => has(s) && motion(s) && cur(s).pulse > 0 }),
-    R('spin', { label: 'Spin', min: -6, max: 6, step: 1, integer: true, unit: 'turns', when: (s) => is('sun', 'blackhole', 'bubble', 'halo', 'particles', 'blob')(s) && motion(s), hint: 'Rotates rays, flare, disk streaks, specks or light (a halo’s head circles the ring)' }),
+    R('spin', { label: 'Spin', min: -6, max: 6, step: 1, integer: true, unit: 'turns', when: (s) => is('sun', 'blackhole', 'bubble', 'halo', 'particles', 'blob', 'planet')(s) && motion(s), hint: 'Rotates rays, flare, disk streaks, specks, light or a planet’s surface (a halo’s head circles the ring)' }),
     R('twinkle', { label: 'Twinkle', min: 0, max: 8, step: 1, integer: true, when: (s) => is('particles')(s) && motion(s), format: (v) => (v > 0 ? String(v) : 'Off') }),
     R('flicker', { label: 'Twinkle depth', min: 0, max: 1, step: 0.01, when: (s) => is('particles')(s) && motion(s) && cur(s).twinkle > 0 }),
     R('speed', { label: 'Shimmer', min: 0, max: 6, step: 1, integer: true, when: (s) => is('beams')(s) && motion(s), hint: 'How many times the shafts and fog shift per loop', format: (v) => (v > 0 ? String(v) : 'Still') }),
+    R('flow', { label: 'Flow', min: 0, max: 6, step: 1, integer: true, when: (s) => is('planet')(s) && motion(s), hint: 'How many times the surface swirls and the outline wobbles per loop', format: (v) => (v > 0 ? String(v) : 'Still') }),
     R('morph', { label: 'Morph', min: 0, max: 6, step: 1, integer: true, when: (s) => is('blob')(s) && motion(s), hint: 'How many times the drops circle and the surface wobbles per loop', format: (v) => (v > 0 ? String(v) : 'Still') }),
     R('sway', { label: 'Sway', min: 0, max: 0.2, step: 0.001, when: (s) => is('line')(s) && motion(s), hint: 'Points wander gently' }),
     R('peakSwing', { label: 'Light travel', min: 0, max: 0.6, step: 0.005, when: (s) => is('line')(s) && motion(s), hint: 'The bright point slides along the line' }),

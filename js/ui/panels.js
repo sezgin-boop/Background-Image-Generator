@@ -3,7 +3,7 @@
 import { h, icon } from './dom.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices } from './controls.js';
 import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
-import { remapTracks, copyTracks } from '../keyframes.js';
+import { remapTracks, copyTracks, trackJumps } from '../keyframes.js';
 import { gradientEditor } from './gradient-editor.js';
 import { curveEditor } from './curve-editor.js';
 import { SIZE_PRESETS, ALL_SIZES } from '../presets.js';
@@ -156,6 +156,8 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'shape.angle', label: 'Angle', min: 0, max: 360, step: 1, unit: '°', when: not('radial', 'mesh', 'noise') }),
       slider(store, { path: 'shape.zoom', label: 'Scale', min: 0.1, max: 4, step: 0.01, when: not('mesh') }),
       slider(store, { path: 'shape.twist', label: 'Twist', min: -8, max: 8, step: 0.05, when: is('spiral') }),
+      slider(store, { path: 'shape.focalX', label: 'Focal X', min: -0.95, max: 0.95, step: 0.005, when: is('radial'), hint: 'Shifts the inner colors toward one side, like light falling on a ball' }),
+      slider(store, { path: 'shape.focalY', label: 'Focal Y', min: -0.95, max: 0.95, step: 0.005, when: is('radial') }),
       select(store, {
         path: 'shape.combine', label: 'Combine X/Y', when: is('curves'), hint: 'How the X and Y curves blend into one gradient position', options: [
           { value: 'average', label: 'Mix' },
@@ -531,6 +533,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
     id: 'motion', title: 'Motion', items: [
       note('Every motion is a whole number of cycles, so the animation loops seamlessly.'),
       slider(store, { path: 'anim.duration', label: 'Loop length', min: 2, max: 60, step: 0.5, unit: 's' }),
+      toggle(store, { path: 'anim.keyBounce', label: 'Keyframes go back and forth', when: (s) => s.tracks.some((tr) => tr.on !== false && trackJumps(tr)), hint: 'Your keyframes end on a different look than they start. On: every other loop plays them in reverse, so videos with several loops and live wallpapers never jump. Off: each loop starts over.' }),
       slider(store, { path: 'anim.evolve', label: 'Evolve', min: 0, max: 6, step: 1, integer: true, hint: 'Noise flow cycles per loop' }),
       slider(store, { path: 'anim.drift', label: 'Drift', min: 0, max: 1.5, step: 0.01, hint: 'Circular drift of the warp field' }),
       slider(store, { path: 'anim.cycle', label: 'Color flow', min: -6, max: 6, step: 1, integer: true, hint: 'How many times colors travel through the gradient per loop' }),

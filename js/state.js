@@ -6,7 +6,7 @@ export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
 export const MAX_LINES = 4;
-export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob'];
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet'];
 
 export function defaultPatternLayer(type = 'grid') {
   return {
@@ -58,7 +58,7 @@ export function defaultElement(type = 'orb') {
     case 'sun':
       return {
         ...common, style: 'sun', size: 0.16, glowSize: 0.35, glow: 0.8, softness: 0.01,
-        rim: 0.6, rimWidth: 0.01, arc: 1, rimAngle: -90, flare: 0, rays: 0, raysAmount: 0, focus: 0,
+        rim: 0.6, rimWidth: 0.01, arc: 1, rimAngle: -90, flare: 0, rays: 0, raysAmount: 0, focus: 0, streak: 0, streakLength: 0.35,
         color: '#fff3d6', glowColor: '#ff7a2e', rimColor: '#ffd9a8',
       };
     case 'blackhole':
@@ -97,13 +97,19 @@ export function defaultElement(type = 'orb') {
         horizon: 0, highlight: 1, rim: 0.6, shadow: 0.35, depth: 0.6, angle: 0, morph: 1, seed: 1,
         color: '#eef3fb', shadowColor: '#2c313b', rimColor: '#a9d4ff',
       };
+    case 'planet':
+      return {
+        ...common, size: 0.26, style: 'swirl', scale: 1, swirl: 0.8, wobble: 0, lightAngle: -135, lightSide: 0.55,
+        rim: 0.8, atmosphere: 0.3, tilt: -12, gap: 0, gapPos: 0, dotSize: 0.4, gloss: 0.4, reflect: 0, flow: 1, seed: 1,
+        color: '#e8eef7', shadowColor: '#2a3346', rimColor: '#cfe3ff',
+      };
     case 'line':
       return {
         ...common, x: 0, y: 0, size: 0.004, core: 1,
         points: [[-0.05, 0.14], [0.3, 0.42], [0.16, 0.57], [0.6, 0.67], [1.05, 0.82]],
         glow: 0.02, rimWidth: 0.012, haze: 0.22, hazeSide: 1, hazeFalloff: 1, reach: 0.5,
         peak: 0.45, fadeIn: 0.35, fadeOut: 1, intensity: 1.2, rimAmount: 0.8, hazeAmount: 0.5,
-        sway: 0, swaySpeed: 1, peakSwing: 0,
+        sway: 0, swaySpeed: 1, peakSwing: 0, rainbow: 0,
         color: '#fff8f0', rimColor: '#ff7a3a', hazeColor: '#6aa8e8',
       };
     default:
@@ -137,6 +143,8 @@ export function defaultState() {
       angle: 0,
       cx: 0.5,
       cy: 0.5,
+      focalX: 0,
+      focalY: 0,
       zoom: 1,
       twist: 1.5,
       combine: 'average',
@@ -345,6 +353,7 @@ export function defaultState() {
     },
     anim: {
       duration: 12,
+      keyBounce: true,
       cycle: 0,
       rotate: 0,
       evolve: 1,

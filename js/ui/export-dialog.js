@@ -7,6 +7,7 @@ import {
 } from '../export.js';
 import { encodeShare, hydrate } from '../state.js';
 import { proContent, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT } from '../pro.js';
+import { trackJumps } from '../keyframes.js';
 
 const PREFS_KEY = 'backdrop:export';
 
@@ -160,7 +161,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const vFps = seg([24, 25, 30, 50, 60].map((v) => ({ value: v, label: `${v}` })), get('fps'), set('fps'));
   const gifWidth = seg([480, 640, 800, 1080].map((v) => ({ value: v, label: `${v}px` })), get('gifWidth'), set('gifWidth'));
   const gifFps = seg([12, 15, 20, 25].map((v) => ({ value: v, label: `${v}` })), get('gifFps'), set('gifFps'));
-  const vLoops = seg([1, 2, 3, 5].map((v) => ({ value: v, label: `${v}×` })), get('loops'), set('loops'));
+  const vLoops = seg([1, 2, 3, 4, 5].map((v) => ({ value: v, label: `${v}×` })), get('loops'), set('loops'));
   const vQuality = seg([{ value: 'standard', label: 'Standard' }, { value: 'high', label: 'High' }, { value: 'ultra', label: 'Ultra' }], get('vquality'), set('vquality'));
   const fShort = field('Resolution', vShort.el, 'shorter side');
   const fFps = field('Frame rate', vFps.el, 'fps');
@@ -293,16 +294,25 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     fGifW.hidden = !isGif;
     fGifFps.hidden = !isGif;
     const secs = s.anim.duration * prefs.loops;
+    // Keyframes that end on a different look play backward every other loop, so an odd number of
+    // loops ends away from the start: say so, and suggest an even count for a seamless repeat.
+    const bounces = s.anim.keyBounce !== false && s.tracks.some((tr) => tr.on !== false && trackJumps(tr));
+    const oddBounce = bounces && prefs.loops % 2 === 1;
+    const bounceTip = bounces
+      ? (oddBounce
+        ? 'Your keyframes play forward, then backward on the next loop. Choose 2× or 4× so the video repeats without a jump. '
+        : 'Your keyframes play forward, then backward, so the video repeats without a jump. ')
+      : '';
     if (isGif) {
       const gh = Math.round((prefs.gifWidth * s.canvas.height) / s.canvas.width);
-      vInfo.textContent = `${prefs.gifWidth} × ${gh} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.gifFps)} frames · loops forever`;
-      vNote.textContent = 'GIFs are limited to 256 colors. Hueloop builds one palette for the whole loop and uses ordered dithering, so gradients stay smooth and don’t shimmer. Keep GIFs short and small; use MP4 for anything large.';
+      vInfo.textContent = `${prefs.gifWidth} × ${gh} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.gifFps)} frames · ${oddBounce ? 'jumps when it repeats' : 'loops forever'}`;
+      vNote.textContent = bounceTip + 'GIFs are limited to 256 colors. Hueloop builds one palette for the whole loop and uses ordered dithering, so gradients stay smooth and don’t shimmer. Keep GIFs short and small; use MP4 for anything large.';
     } else {
       const vs = sizeForShortSide(s, effShort());
-      vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.fps)} frames · seamless loop`;
-      vNote.textContent = support.webcodecs
+      vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.fps)} frames · ${oddBounce ? 'ends on the last keyframe' : 'seamless loop'}`;
+      vNote.textContent = bounceTip + (support.webcodecs
         ? 'Rendered frame by frame (not screen-recorded), so motion is perfectly smooth and the end joins the start seamlessly — ideal for looping video backgrounds.'
-        : 'This browser lacks WebCodecs, so the video is recorded in real time as WebM. For MP4 use Chrome, Edge or Safari 17+.';
+        : 'This browser lacks WebCodecs, so the video is recorded in real time as WebM. For MP4 use Chrome, Edge or Safari 17+.');
     }
     vBtn.lastChild.textContent = isGif ? 'Render GIF' : 'Render video';
     if (document.activeElement !== nameInput) nameInput.value = s.name;

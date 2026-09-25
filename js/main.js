@@ -21,6 +21,7 @@ import { keyTimes, setAudioLevels } from './keyframes.js';
 import { createAudio } from './audio.js';
 import { restoreAssets, usedAssets, onLayersChange, hasClock } from './layers.js';
 import { addImageFile } from './ui/layers-panel.js';
+import { createDevicePreview } from './ui/device-preview.js';
 
 const AUTOSAVE_KEY = 'backdrop:autosave:v1';
 const $ = (id) => document.getElementById(id);
@@ -296,11 +297,15 @@ async function main() {
   // ---- Timeline
   let playing = true;
   let time = 0;
+  // Loops played since playback started: keyframes that don't end where they start play backward
+  // on every other loop, like the exports. Pausing, scrubbing or editing starts over going forward.
+  ui.loopPass = 0;
   const playBtn = $('play');
   const scrub = $('scrub');
   const timeLabel = $('time');
   const setPlaying = (v) => {
     playing = v;
+    if (!v) ui.loopPass = 0;
     playBtn.innerHTML = '';
     playBtn.append(icon(playing ? 'pause' : 'play', 16));
     playBtn.title = playing ? 'Pause (Space)' : 'Play (Space)';
@@ -332,6 +337,7 @@ async function main() {
     if (s.output === 'still' && playing) setPlaying(false);
   }
   scrub.addEventListener('input', () => {
+    ui.loopPass = 0;
     time = parseFloat(scrub.value) * store.state.anim.duration;
     requestRender();
   });
@@ -392,6 +398,10 @@ async function main() {
   };
   $('shuffle').addEventListener('click', nextPalette);
 
+  const deviceBtn = $('device');
+  deviceBtn.prepend(icon('phone', 14));
+  ui.device = createDevicePreview({ store, frame: $('frame'), button: deviceBtn });
+
   const curvesBtn = $('curves-toggle');
   curvesBtn.prepend(icon('curve', 14));
   const setCurvesOnCanvas = (v) => {
@@ -442,6 +452,8 @@ async function main() {
   let saveTimer = null;
   store.subscribe((s, info) => {
     const p = info.path;
+    // An edit keys the timeline going forward, so show it going forward too.
+    ui.loopPass = 0;
     // Outside Curves mode a curve only acts through its Bend: switch it on at the first edit.
     if ((p === 'shape.curveX' || p === 'shape.curveY') && s.shape.mode !== 'curves') {
       const k = p === 'shape.curveX' ? 'bendX' : 'bendY';
@@ -577,6 +589,7 @@ async function main() {
     const s = store.state;
     const duration = s.anim.duration;
     if (playing && !exporting && s.output === 'motion') {
+      if (time + dt >= duration) ui.loopPass++;
       time = (time + dt) % duration;
       dirty = true;
       acc += dt;
@@ -617,7 +630,7 @@ async function main() {
       hgt /= over;
     }
     const size = { width: Math.max(2, Math.round(w)), height: Math.max(2, Math.round(hgt)) };
-    const f = prepareFrame(renderer, s, ui.loopT, size.height);
+    const f = prepareFrame(renderer, s, ui.loopT, size.height, ui.loopPass);
     ui.motionT = f.t;
     renderer.render(f.state, f.t, size);
     stage.updateHandles(f.state, f.t);

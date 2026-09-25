@@ -256,21 +256,40 @@ function getIn(obj, keys) {
   return o;
 }
 
+function near(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(a), Math.abs(b));
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => near(x, b[i]));
+  return a === b;
+}
+
+/** Whether a keyframe track ends somewhere else than it starts, so repeating it would jump. */
+export function trackJumps(tr) {
+  if (tr.mode === 'audio' || tr.mode === 'wave' || !tr.keys || tr.keys.length < 2) return false;
+  return !near(trackValue(tr, 0), trackValue(tr, 1 - 1e-6));
+}
+
+/** Loop time for keyframes on the given pass: every other pass runs backward ("back and forth"). */
+export function bounceTime(t, pass) {
+  return pass % 2 === 1 ? Math.min(1 - 1e-6, Math.max(0, 1 - t)) : t;
+}
+
 /**
  * The state as it looks at loop time t. Returns the same object when nothing is animated;
- * otherwise a copy that shares every branch no track touches.
+ * otherwise a copy that shares every branch no track touches. `pass` counts the loops played so
+ * far: keyframes that don't end where they start play backward on odd passes, so nothing jumps.
  */
-export function animate(state, t) {
+export function animate(state, t, pass = 0) {
   const tracks = state.tracks;
   if (!tracks || !tracks.length) return state;
   const out = { ...state };
   const copied = new Set();
+  const bounce = pass % 2 === 1 && state.anim?.keyBounce !== false;
   for (const tr of tracks) {
     if (tr.on === false) continue;
     const keys = tr.path.split('.');
     const current = getIn(state, keys);
     if (current === undefined) continue;
-    const v = trackValue(tr, t);
+    const v = trackValue(tr, bounce && trackJumps(tr) ? bounceTime(t, pass) : t);
     if (v === undefined || kindOf(v) !== kindOf(current)) continue;
     let node = out;
     let prefix = '';

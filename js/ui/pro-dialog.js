@@ -12,7 +12,7 @@ const FEATURES = [
   ['image', 'Full-size images up to 8K, and the wallpaper pack for every screen'],
   ['film', 'Videos up to 4K and GIFs, with no watermark'],
   ['code', 'Live wallpapers for Windows, macOS, OBS and websites'],
-  ['sparkles', 'Every preset, including Moodboard, Light & chrome and Type'],
+  ['sparkles', 'Every preset, including Moodboard, Chromatic, Light & chrome and Type'],
   ['music', 'Music mode: designs that react to your microphone or songs'],
   ['file', 'Image and text layers in your exports without a watermark'],
 ];
