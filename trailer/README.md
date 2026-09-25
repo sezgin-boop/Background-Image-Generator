@@ -56,7 +56,7 @@ This writes `trailer/out/hueloop-trailer.mp4` (the finished trailer with sound) 
 ## After Effects
 
 1. Render the videos (above), or use the ones you were sent.
-2. Put `hueloop-trailer-plates.mp4` and `hueloop-trailer.wav` next to `build-hueloop-trailer.jsx` (or in `trailer/out/`).
+2. Put `hueloop-trailer-plates.mp4` (or its four 12-second parts, `hueloop-trailer-plates-1.mp4` … `-4.mp4`) and `hueloop-trailer.wav` next to `build-hueloop-trailer.jsx` (or in `trailer/out/`).
 3. Install **Outfit** and **Inter** (free on Google Fonts).
 4. In After Effects: **File → Scripts → Run Script File…** and pick `build-hueloop-trailer.jsx`.
 

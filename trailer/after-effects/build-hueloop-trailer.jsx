@@ -4,7 +4,7 @@
   File > Scripts > Run Script File… and pick this file (After Effects 2022 or newer).
 
   It builds a 1920×1080, 30 fps, 48-second comp "Hueloop Trailer" from:
-    • hueloop-trailer-plates.mp4  the picture: every preset, the studio UI, the devices and the logo,
+    • hueloop-trailer-plates.mp4  the picture (or hueloop-trailer-plates-1…4.mp4, four 12 s parts): every preset, the studio UI, the devices and the logo,
                                   rendered by Hueloop's own engine, without the headline type
     • hueloop-trailer.wav         the soundtrack (optional)
   and adds every headline as a live, editable text layer with the same timing and motion as the
@@ -159,9 +159,17 @@
 
     // ---- Build
 
-    var platesFile = find('hueloop-trailer-plates.mp4') || File.openDialog('Select hueloop-trailer-plates.mp4');
-    if (!platesFile) {
-        alert('The plates video is needed: hueloop-trailer-plates.mp4');
+    // One plates file, or the same picture in four 12-second parts (hueloop-trailer-plates-1…4.mp4).
+    var platesFiles = [];
+    var single = find('hueloop-trailer-plates.mp4');
+    if (single) platesFiles.push(single);
+    else for (var pi = 1; pi <= 4; pi++) if (find('hueloop-trailer-plates-' + pi + '.mp4')) platesFiles.push(find('hueloop-trailer-plates-' + pi + '.mp4'));
+    if (!platesFiles.length) {
+        var picked = File.openDialog('Select hueloop-trailer-plates.mp4');
+        if (picked) platesFiles.push(picked);
+    }
+    if (!platesFiles.length) {
+        alert('The plates video is needed: hueloop-trailer-plates.mp4 (or hueloop-trailer-plates-1…4.mp4)');
         return;
     }
     var audioFile = find('hueloop-trailer.wav');
@@ -174,11 +182,15 @@
     comp.parentFolder = folder;
     comp.bgColor = [6 / 255, 6 / 255, 9 / 255];
 
-    var plates = proj.importFile(new ImportOptions(platesFile));
-    plates.parentFolder = folder;
-    var platesLayer = comp.layers.add(plates);
-    platesLayer.name = 'Plates (Hueloop engine)';
-    platesLayer.locked = true;
+    var partLength = DURATION / platesFiles.length;
+    for (var pf = platesFiles.length - 1; pf >= 0; pf--) {
+        var plates = proj.importFile(new ImportOptions(platesFiles[pf]));
+        plates.parentFolder = folder;
+        var platesLayer = comp.layers.add(plates);
+        platesLayer.startTime = pf * partLength;
+        platesLayer.name = platesFiles.length > 1 ? 'Plates ' + (pf + 1) + ' (Hueloop engine)' : 'Plates (Hueloop engine)';
+        platesLayer.locked = true;
+    }
     if (audioFile) {
         var audio = proj.importFile(new ImportOptions(audioFile));
         audio.parentFolder = folder;
