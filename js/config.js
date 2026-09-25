@@ -1,14 +1,14 @@
-// Store settings for Hueloop Pro. Fill in the two checkout links from your Lemon Squeezy
-// dashboard (Products → Hueloop Pro → each variant → Share → Checkout URL).
+// Store settings for Hueloop Pro. The two checkout links come from the Lemon Squeezy dashboard
+// (live mode: Products → each plan → Share → Checkout URL).
 
 export const PRO = {
   // Where buyers pay (Lemon Squeezy checkout links). Empty: the upgrade screen says
   // checkout is coming soon.
-  checkoutMonthly: 'https://hueloop.lemonsqueezy.com/checkout/buy/71a7f229-a16b-4bbc-af07-3cbf5b5d5d50',
-  checkoutLifetime: 'https://hueloop.lemonsqueezy.com/checkout/buy/f61f7c10-a2cb-4579-9ec9-e1d34766b4a4',
-  // Shown on the upgrade screen.
-  priceMonthly: '$4.99',
-  priceLifetime: '$29.99',
+  checkoutMonthly: 'https://hueloop.lemonsqueezy.com/checkout/buy/a7e2bbf4-507d-460c-8a0c-cd38037d7e79',
+  checkoutLifetime: 'https://hueloop.lemonsqueezy.com/checkout/buy/0e7aa05d-ef8d-4565-94ef-02723ac89be9',
+  // Shown on the upgrade screen, in the store's currency.
+  priceMonthly: '€4.99',
+  priceLifetime: '€29.99',
   // License checks go through the site's own server function (functions/api/license.js).
   licenseApi: '/api/license',
   // Where subscribers manage or cancel their plan and find their license key.

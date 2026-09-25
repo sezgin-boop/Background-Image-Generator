@@ -159,7 +159,7 @@ Any setting can be animated, not just the built-in motion:
 - **On phones** the top bar and the live preview stay pinned at the top while you scroll the controls, so every change shows in real time. Tabs switch between Presets, Design and Effects, and the preview grows when the keyframe editor is open.
 
 ### Hueloop Pro
-Hueloop is free to use, with a paid **Pro** plan: **$4.99 a month** or **$29.99 once** (lifetime).
+Hueloop is free to use, with a paid **Pro** plan: **€4.99 a month** or **€29.99 once** (lifetime).
 
 | Free (with a free account) | Pro |
 |---|---|
@@ -223,13 +223,13 @@ The site is live at **https://hueloop.app** on Cloudflare Pages, which redeploys
 ## Selling Pro: setup checklist
 
 1. **Lemon Squeezy store.** Sign up at [lemonsqueezy.com](https://www.lemonsqueezy.com/), create a store and complete identity and payout verification.
-2. **Product.** Create a product called *Hueloop Pro* with two variants:
-   - *Monthly*: subscription, $4.99 every month.
-   - *Lifetime*: single payment, $29.99.
+2. **Products.** Create two products (or one product with two variants):
+   - *Hueloop Pro - Monthly*: subscription, €4.99 every month.
+   - *Hueloop Pro – Lifetime*: single payment, €29.99.
 
    For both, turn on **Generate license keys** and set an activation limit (for example 3 browsers). Lemon Squeezy emails the key after purchase and shows it on the receipt.
-3. **Checkout links.** For each variant, copy its checkout URL (**Share → Checkout URL**) into `js/config.js` (`checkoutMonthly`, `checkoutLifetime`).
-4. **Cloudflare Pages.** In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo, branch `main`, no build command, build output directory `/`. Under **Settings → Variables**, add `LS_STORE_ID` (your store's number, from Lemon Squeezy **Settings → Stores**) and `LS_PRODUCT_ID` (the Hueloop Pro product's number). Neither is a secret: Lemon Squeezy's license API needs no API key. Then add `LICENSE_SIGNING_KEY` as an **encrypted secret**: the private key that signs license tokens, a one-line JSON object whose public half is `publicKey` in `js/config.js`. Keep it out of the repository. Without it, Pro still works but needs a connection each time the app opens.
+3. **Checkout links.** For each plan, copy its checkout URL (**Share → Checkout URL**) into `js/config.js` (`checkoutMonthly`, `checkoutLifetime`), and its price into `priceMonthly` and `priceLifetime`.
+4. **Cloudflare Pages.** In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo, branch `main`, no build command, build output directory `/`. Under **Settings → Variables**, add `LS_STORE_ID` (your store's number, from Lemon Squeezy **Settings → Stores**) and `LS_PRODUCT_ID` (the product numbers, comma-separated, e.g. `1385870,1385787`). Neither is a secret: Lemon Squeezy's license API needs no API key. Then add `LICENSE_SIGNING_KEY` as an **encrypted secret**: the private key that signs license tokens, a one-line JSON object whose public half is `publicKey` in `js/config.js`. Keep it out of the repository. Without it, Pro still works but needs a connection each time the app opens.
 5. **Accounts.** Three things in the Cloudflare dashboard, then redeploy:
    - **Database.** **Workers & Pages → D1 SQL database → Create** (name it `hueloop`), then in the Pages project **Settings → Bindings → Add → D1 database**, variable name `DB`, pick `hueloop`. The tables are created automatically.
    - **Sign-in emails.** Create a free account at [resend.com](https://resend.com), add the domain `hueloop.app` (Resend can add the DNS records to Cloudflare for you), create an API key and add it to the Pages project as the secret `RESEND_API_KEY`. Optionally set `EMAIL_FROM` (default `Hueloop <login@hueloop.app>`).
@@ -238,6 +238,7 @@ The site is live at **https://hueloop.app** on Cloudflare Pages, which redeploys
 7. **Legal pages.** `terms.html` and `privacy.html` are filled in (seller: Sezgin Kyazim, Bulgaria; support: sezginkyazim@gmail.com). Have them checked for your country; Lemon Squeezy asks for them before the store goes live.
 8. **Private repo.** Make the GitHub repository private (**Settings → General → Danger Zone → Change visibility**), so the paid app can't simply be copied.
 9. **Test.** Turn on Lemon Squeezy's test mode, buy both plans with a test card, activate the keys in the app, and cancel the test subscription to check it expires.
+10. **Go live.** Test-mode and live-mode products are separate, with their own numbers and checkout links. Once the store is live: put the live checkout links in `js/config.js`, set `LS_PRODUCT_ID` to the live product numbers only (test keys then stop unlocking Pro, so nobody gets it with a test card), and replace `LS_API_KEY` with a key made in live mode. Redeploy after changing the variables. To give yourself Pro, make a 100%-off discount code in live mode and buy with it.
 
 ## Project structure
 
