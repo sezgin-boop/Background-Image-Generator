@@ -219,20 +219,25 @@ function showHero(i, first = false) {
   wake();
 }
 
-function drawHero(now) {
-  if (!hero.r || !hero.state || hero.covered) return;
-  const q = quality();
-  if (hero.drawn && now - hero.last < q.heroMs) return advanceHero(now);
-  const w = heroCanvas.clientWidth;
-  const h = heroCanvas.clientHeight;
-  if (w < 2 || h < 2) return;
-  let k = Math.min(1.5, window.devicePixelRatio || 1) * q.heroScale;
+/** Render a full-screen background at a resolution the device keeps up with; false if not laid out. */
+function renderFull(r, canvas, state, now, speed, offset) {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (w < 2 || h < 2) return false;
+  let k = Math.min(1.5, window.devicePixelRatio || 1) * quality().heroScale;
   k = Math.min(k, Math.sqrt(2.4e6 / (w * h)));
   const size = { width: Math.round(w * k), height: Math.round(h * k) };
-  hero.state.canvas.width = size.width;
-  hero.state.canvas.height = size.height;
+  state.canvas.width = size.width;
+  state.canvas.height = size.height;
+  renderFrame(r, state, loopTime(state, now, offset, speed), size);
+  return true;
+}
+
+function drawHero(now) {
+  if (!hero.r || !hero.state || hero.covered) return;
+  if (hero.drawn && now - hero.last < quality().heroMs) return advanceHero(now);
   try {
-    renderFrame(hero.r, hero.state, loopTime(hero.state, now, 0.1, HERO_SPEED), size);
+    if (!renderFull(hero.r, heroCanvas, hero.state, now, HERO_SPEED, 0.1)) return;
   } catch (e) {
     console.warn('Hero render failed', e);
     hero.r = null;
@@ -255,6 +260,38 @@ function advanceHero(now) {
   if (fill >= 1 && !reduced) showHero(hero.i + 1);
 }
 
+// ---- Closing section: Ring of Fire fills the whole screen behind the last call to action. It has
+// its own renderer (set up as the section comes near) so it's as sharp as the hero.
+
+const final = { r: null, canvas: $('#final-canvas'), state: null, visible: false, drawn: false, last: 0 };
+function setupFinal() {
+  watch($('.final'), (v) => {
+    final.visible = v;
+    if (v && final.r === null) {
+      try {
+        final.r = new Renderer(final.canvas);
+        final.state = presetState('ring-of-fire');
+      } catch {
+        final.r = false;
+      }
+    }
+    wake();
+  }, '600px');
+}
+function drawFinal(now) {
+  if (final.drawn && now - final.last < quality().heroMs) return;
+  try {
+    if (!renderFull(final.r, final.canvas, final.state, now, 0.55, 0.3)) return;
+  } catch (e) {
+    console.warn('Render failed', e);
+    final.r = false;
+    return;
+  }
+  final.drawn = true;
+  final.last = now;
+  final.canvas.classList.add('live');
+}
+
 // ---- The animation loop (idle while nothing is on screen)
 
 let raf = 0;
@@ -269,6 +306,10 @@ function tick(now) {
   if (hero.r && hero.state && !hero.covered) {
     drawHero(now);
     busy = !reduced;
+  }
+  if (final.r && final.visible) {
+    drawFinal(now);
+    busy = busy || !reduced;
   }
   for (const t of lives) {
     if (!t.visible || !t.active || !tileRenderer()) continue;
@@ -538,7 +579,7 @@ function tuneScene() {
   let lit = -1;
   function colors(state, now) {
     const t = now / 1000;
-    const delta = (t * 24) % 360;
+    const delta = (((now - phase.start) / 1000) * 75) % 360;
     shift.apply(state, delta);
     const wv = 0.5 + 0.5 * Math.sin(t * 0.9);
     const gv = 0.5 + 0.5 * Math.sin(t * 0.63 + 1.3);
@@ -605,7 +646,7 @@ function tuneScene() {
   }
   async function play(gen) {
     for (;;) {
-      for (const [name, ms] of [['colors', 7000], ['curves', 7600]]) {
+      for (const [name, ms] of [['colors', 3800], ['curves', 7600]]) {
         setPhase(name);
         scene.classList.remove('fading');
         if (!(await pause(run, gen, ms))) return;
@@ -1005,7 +1046,7 @@ function start() {
   setupHow();
   setupFeatures();
   setupGallery();
-  live($('#final-canvas'), 'ring-of-fire', { paint: cover($('#final-canvas')), speed: 0.55 });
+  setupFinal();
   onScroll();
   wake();
 }
