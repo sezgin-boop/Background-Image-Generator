@@ -148,6 +148,10 @@ function objectLayers(state) {
       layers.push({ x: el.x, y: el.y, r: R * 1.01, stops: [{ color: el.type === 'planet' && el.lightSide > 1 ? dark : light, a: 1, pos: 0 }, { color: mid, a: 1, pos: 0.7 }, { color: dark, a: 1, pos: 0.93 }, { color: rim, a: 1, pos: 0.975 }, { color: rim, a: 0, pos: 1 }] });
     } else if (el.type === 'halo') {
       layers.push({ x: el.x, y: el.y, r: R * 1.2, stops: [{ color: el.glowColor || el.color, a: 0, pos: 0 }, { color: el.glowColor || el.color, a: 0, pos: 0.7 }, { color: el.color, a: 1, pos: 0.83 }, { color: el.glowColor || el.color, a: 0, pos: 1 }] });
+    } else if (el.type === 'sparks') {
+      // The warm glow the sparks rise from; the sparks themselves need the live version.
+      if (el.haze > 0) layers.push({ x: el.x, y: el.y, r: Math.max(0.1, (el.rise || 0.8) * 0.45), stops: [{ color: el.glowColor, a: Math.min(0.7, el.haze * 0.35), pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
+      skipped.add('sparks');
     } else {
       skipped.add({ orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams' }[el.type] || 'objects');
     }
@@ -664,6 +668,7 @@ function objectWords(el) {
       const surf = el.style === 'dots' ? 'a surface of tiny dots' : el.style === 'chrome' ? 'a mirror-chrome surface' : el.style === 'plain' ? 'a smooth matte surface' : 'swirling marbled bands';
       return `a 3D sphere with ${surf}${el.lightSide > 1 ? ', lit from behind as a thin crescent' : ''}${el.gap > 0 ? ', sliced by a thin gap' : ''}`;
     }
+    case 'sparks': return `${el.feather > 0.6 ? 'soft, out-of-focus' : 'tiny glowing'} ${colorName(el.color)} sparks rising from the bottom${el.flare > 0.3 ? ', glinting like little stars' : ''}${el.haze > 0.3 ? ` above a warm ${colorName(el.glowColor)} glow` : ''}`;
     default: return '';
   }
 }
@@ -743,6 +748,7 @@ export function aiPrompt(state, m, target = 'image') {
       if (el.spin) mv.push(`the ${el.type === 'planet' ? 'sphere' : el.type === 'particles' ? 'particles' : 'object'} slowly spins`);
       if (el.floatX || el.floatY) mv.push('objects float slowly');
       if (el.pulse) mv.push('the light breathes softly');
+      if (el.type === 'sparks') mv.push(`sparks drift upward${el.sway > 0.01 ? ', swaying gently' : ''} and fade out as they rise`);
     });
     if (state.tracks?.some((tr) => tr.on !== false)) mv.push('the scene gradually changes over the loop');
     if (state.glitter.amount > 0) mv.push('stars twinkle');

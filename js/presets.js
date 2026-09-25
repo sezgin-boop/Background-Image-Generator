@@ -262,6 +262,26 @@ export const SCENE_PRESETS = [
     controls: [C.stop(0, 'Nebula'), C.stop(1, 'Violet'), C.stops([2, 3], 'Night'), C.num('glitter.amount', 'Stars', 0, 0.5), C.num('glitter.size', 'Star size', 0.3, 4), ctl.cx, ctl.cy],
   },
   {
+    id: 'sparko',
+    name: 'Sparko',
+    tags: ['everyday', 'sparkle'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#1d130b'], [0.4, '#0b0806'], [1, '#000000']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 1.08, zoom: 2.2, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{ type: 'sparks', x: 0.5, y: 1.02, size: 1.05, count: 150, rise: 0.9, speed: 1, dotSize: 1.1, feather: 0.45, glow: 0.8, flare: 0.25, brightness: 1.3, sway: 0.02, depth: 0.6, haze: 0.3, shrink: 0.45, fade: 0.35, twinkle: 3, flicker: 0.45, seed: 3, color: '#fff2c8', glowColor: '#ff7a1c', accent: '#ffd08a' }],
+      effects: { grain: 0.04, glow: 0.35, glowThreshold: 0.4, vignette: 0.3 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Sparks'), C.elColor(0, 'glowColor', 'Fading to'), C.stops([0, 1], 'Background'),
+      C.int('elements.0.count', 'Amount', 10, 800), C.el(0, 'dotSize', 'Spark size', 0.1, 4), C.el(0, 'feather', 'Feather', 0, 1),
+      C.el(0, 'glow', 'Glow', 0, 3), C.el(0, 'flare', 'Star flare', 0, 1.5), C.el(0, 'brightness', 'Brightness', 0, 5),
+      C.el(0, 'rise', 'Rise height', 0.1, 1.6, 0.005), C.el(0, 'haze', 'Bottom glow', 0, 3), C.el(0, 'wind', 'Wind', -1, 1, 0.005),
+      C.int('elements.0.speed', 'Speed', 1, 8, { when: onMotion }), C.el(0, 'sway', 'Sway', 0, 0.12, 0.001, { when: onMotion }),
+    ],
+  },
+  {
     id: 'studio-backdrop',
     name: 'Studio Backdrop',
     tags: ['everyday', 'gradient'],

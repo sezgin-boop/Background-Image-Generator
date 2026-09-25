@@ -1,13 +1,14 @@
 // Hueloop Pro: the license a buyer activated in this browser, and which features need it.
-// Everything renders on the user's device, so these checks keep honest people honest; they are
-// not meant to stop someone who edits the page's code.
+// Pro turns on only after the license server confirms the key in this session, or when the
+// browser holds a license token signed by that server (checked here with its public key), so
+// editing the browser's storage can't fake a license. Everything still renders on the user's
+// device: these checks stop casual tampering, not someone who rewrites the page's code.
 
 import { PRO } from './config.js';
 import { SCENE_PRESETS } from './presets.js';
 
 const KEY = 'backdrop:license:v1';
 const RECHECK_MS = 24 * 3600 * 1000; // ask the license server again after a day
-const GRACE_MS = 14 * 24 * 3600 * 1000; // keep Pro this long when the server can't be reached
 
 /** Presets that are part of Pro (free users can open and edit them; exports carry a watermark). */
 export const PRO_PRESETS = new Set(SCENE_PRESETS.filter((p) => (p.tags || []).some((t) => ['moodboard', 'chromatic', 'light', 'type'].includes(t))).map((p) => p.id));
@@ -44,6 +45,33 @@ function store(v) {
   }
 }
 
+function fromB64url(s) {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+async function sha256Hex(text) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+let pubKey = null;
+/** True when the license carries an unexpired token, signed by our server, for this very key. */
+async function tokenValid(lic) {
+  try {
+    if (!lic?.token || !PRO.publicKey || !crypto?.subtle) return false;
+    const [body, sig] = lic.token.split('.');
+    if (!body || !sig) return false;
+    pubKey ||= crypto.subtle.importKey('jwk', PRO.publicKey, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await pubKey, fromB64url(sig), new TextEncoder().encode(body));
+    if (!ok) return false;
+    const p = JSON.parse(new TextDecoder().decode(fromB64url(body)));
+    return p.kh === (await sha256Hex(lic.key)).slice(0, 32) && p.exp > Date.now();
+  } catch {
+    return false;
+  }
+}
+
 async function call(action, body) {
   let res;
   try {
@@ -73,12 +101,13 @@ async function call(action, body) {
 
 export function createPro() {
   let lic = load();
+  // Confirmed by the license server in this session, or by a valid signed token.
+  let trusted = false;
   const listeners = new Set();
   const changed = () => listeners.forEach((fn) => fn(api));
 
   function isPro() {
-    if (!lic || !lic.active) return false;
-    return Date.now() - (lic.checkedAt || 0) < GRACE_MS;
+    return !!(lic && lic.active && trusted);
   }
 
   function accept(key, data) {
@@ -89,8 +118,10 @@ export function createPro() {
       status: data.status || '',
       plan: data.plan || '',
       email: data.email || '',
+      token: data.valid ? data.token || '' : '',
       checkedAt: Date.now(),
     };
+    trusted = !!data.valid;
     store(lic);
     changed();
   }
@@ -105,15 +136,22 @@ export function createPro() {
     return data.plan;
   }
 
-  /** Re-check the license now and then (subscriptions end, refunds happen). */
+  /**
+   * Check the license: a signed token turns Pro on right away (and offline); the server is asked
+   * again after a day, or right now when there is no valid token.
+   */
   async function refresh(force = false) {
     if (!lic) return;
-    if (!force && Date.now() - (lic.checkedAt || 0) < RECHECK_MS) return;
+    if (!trusted && lic.active && (await tokenValid(lic))) {
+      trusted = true;
+      changed();
+    }
+    if (!force && trusted && Date.now() - (lic.checkedAt || 0) < RECHECK_MS) return;
     try {
       const data = await call('validate', { key: lic.key, instanceId: lic.instanceId });
       accept(lic.key, data);
     } catch (e) {
-      // Offline or server trouble: keep what we know until the grace period runs out.
+      // Offline or server trouble: a signed token keeps Pro on until it expires.
       if (!e.offline) throw e;
     }
   }
@@ -122,6 +160,7 @@ export function createPro() {
   async function deactivate() {
     const old = lic;
     lic = null;
+    trusted = false;
     store(null);
     changed();
     if (old?.instanceId) call('deactivate', { key: old.key, instanceId: old.instanceId }).catch(() => {});

@@ -229,7 +229,8 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     if (!e || e.type === 'line') return;
     const pose = Renderer.elementPose(e, i, T());
     const a = aspectOf();
-    const r = Math.hypot((x - pose.x) * a, y - pose.y);
+    let r = Math.hypot((x - pose.x) * a, y - pose.y);
+    if (e.type === 'sparks') r = (2 * r) / a;
     const k = pose.size / (e.size || 1);
     store.set(`elements.${i}.size`, Math.max(0.01, r3(r / (k || 1))), { commit: false });
   });
@@ -281,10 +282,12 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
         x = pose.x;
         y = pose.y;
         if (i === ui.element && show) {
-          const rpx = pose.size * fit.h;
+          // Sparks: size is the emitter's width as a share of the canvas width.
+          const half = e.type === 'sparks' ? (pose.size * a) / 2 : pose.size;
+          const rpx = half * fit.h;
           sizeRing.style.width = sizeRing.style.height = `${rpx * 2}px`;
           sizeRing.style.transform = `translate(${x * fit.w - rpx}px, ${y * fit.h - rpx}px)`;
-          sizeHandle.style.transform = `translate(${(x + pose.size / a) * fit.w}px, ${y * fit.h}px)`;
+          sizeHandle.style.transform = `translate(${(x + half / a) * fit.w}px, ${y * fit.h}px)`;
         }
       }
       hEl.textContent = TYPE_CHAR[e.type] || '•';
@@ -296,7 +299,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     updateMotionPath(show);
     const sel = els[ui.element];
     const circleSel = show && sel && sel.on && sel.type !== 'line';
-    sizeRing.hidden = !circleSel;
+    sizeRing.hidden = !circleSel || sel.type === 'sparks'; // sparks rise from a line: only the width handle
     sizeHandle.hidden = !circleSel;
     ensurePtHandles(selLine && show ? selLine.pts.length : 0);
     if (selLine && show) {
