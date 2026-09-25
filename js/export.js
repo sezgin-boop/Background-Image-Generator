@@ -15,6 +15,16 @@ function exportRenderer() {
   return shared;
 }
 
+/**
+ * Render frame i of a loop animation. The loop time and the number of loops already played come
+ * from the same number, so rounding can never put a frame on the wrong side of the loop point.
+ */
+function renderAt(r, state, i, fps, duration, size) {
+  const x = i / fps / duration;
+  const pass = Math.floor(x + 1e-9);
+  return renderFrame(r, state, Math.max(0, x - pass), size, pass);
+}
+
 /** The export renderer. Lookup tables are baked per frame by renderFrame (keyframes may change them). */
 function prepare() {
   return exportRenderer();
@@ -220,8 +230,7 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
     for (let i = 0; i < total; i++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
       if (encodeError) throw encodeError;
-      const loopT = ((i / fps) / duration) % 1;
-      renderFrame(r, state, loopT, size);
+      renderAt(r, state, i, fps, duration, size);
       const frame = new VideoFrame(finished(r, watermark), { timestamp: Math.round(i * frameDur), duration: Math.round(frameDur) });
       encoder.encode(frame, { keyFrame: i % keyEvery === 0 });
       frame.close();
@@ -265,7 +274,7 @@ async function recordRealtime(state, size, { fps, total, bitrate, watermark, onP
   try {
     for (let i = 0; i < total; i++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
-      renderFrame(r, state, ((i / fps) / duration) % 1, size);
+      renderAt(r, state, i, fps, duration, size);
       finished(r, watermark);
       track.requestFrame?.();
       onProgress?.((i + 1) / total);
@@ -310,7 +319,7 @@ export async function exportGif(state, { width = 640, fps = 20, loops = 1, water
   const writer = new GifWriter(w, h, buildPalette(samples), { delayCs });
   for (let i = 0; i < total; i++) {
     if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
-    renderFrame(r, state, ((i / fps) / duration) % 1, size);
+    renderAt(r, state, i, fps, duration, size);
     writer.addFrame(readPixels(finished(r, watermark), w, h));
     onProgress?.((i + 1) / total);
     await wait(0);
@@ -428,7 +437,7 @@ const CURVES = "${f32ToBase64(curves)}";
   let r;
   try { r = new Renderer(canvas); } catch (e) { document.body.innerHTML = '<p class="err">' + e.message + '</p>'; return; }
   const draw = ${animated
-    ? '(t) => { const f = M_frame.prepareFrame(r, STATE, t, size.height); r.render(f.state, f.t, size); }'
+    ? '(t, pass = 0) => { const f = M_frame.prepareFrame(r, STATE, t, size.height, pass); r.render(f.state, f.t, size); }'
     : '(t) => r.render(STATE, t, size)'};
   ${animated ? '' : 'r.setGradient(dec(GRAD));\n  r.setCurves(dec(CURVES));'}
   const aspect = STATE.canvas.width / STATE.canvas.height;
@@ -452,7 +461,8 @@ const CURVES = "${f32ToBase64(curves)}";
     requestAnimationFrame(tick);
     if (document.hidden || now - last < 1000 / FPS - 1.5) return;
     last = now;
-    draw((((now - t0) / 1000) / STATE.anim.duration) % 1);
+    const loops = ((now - t0) / 1000) / STATE.anim.duration;
+    draw(loops % 1, Math.floor(loops));
   };
   requestAnimationFrame(tick);
 })();

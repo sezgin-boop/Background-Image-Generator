@@ -52,8 +52,9 @@ export function createKeys({ store, ui }) {
     const s = store.state;
     if (!s.tracks.length) return s;
     const t = now();
-    if (cache.rev === store.rev && cache.t === t && cache.base === s) return cache.s;
-    cache = { rev: store.rev, t, base: s, s: animate(s, t) };
+    const pass = ui.loopPass || 0;
+    if (cache.rev === store.rev && cache.t === t && cache.pass === pass && cache.base === s) return cache.s;
+    cache = { rev: store.rev, t, pass, base: s, s: animate(s, t, pass) };
     return cache.s;
   }
 

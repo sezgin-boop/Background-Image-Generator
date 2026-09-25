@@ -10,7 +10,7 @@ const RECHECK_MS = 24 * 3600 * 1000; // ask the license server again after a day
 const GRACE_MS = 14 * 24 * 3600 * 1000; // keep Pro this long when the server can't be reached
 
 /** Presets that are part of Pro (free users can open and edit them; exports carry a watermark). */
-export const PRO_PRESETS = new Set(SCENE_PRESETS.filter((p) => (p.tags || []).some((t) => ['moodboard', 'light', 'type'].includes(t))).map((p) => p.id));
+export const PRO_PRESETS = new Set(SCENE_PRESETS.filter((p) => (p.tags || []).some((t) => ['moodboard', 'chromatic', 'light', 'type'].includes(t))).map((p) => p.id));
 
 /** Largest side of an image exported without Pro. */
 export const FREE_IMAGE_SIDE = 1920;

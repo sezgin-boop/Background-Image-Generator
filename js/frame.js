@@ -9,10 +9,11 @@ const lutKey = (s) => JSON.stringify([s.gradient.stops, s.gradient.space, s.grad
 
 /**
  * The state and procedural time for loop time t, with the renderer's lookup tables and layer
- * pictures up to date. `height` is the output height in pixels (text is drawn to match it).
+ * pictures up to date. `height` is the output height in pixels (text is drawn to match it). `pass`
+ * is how many loops have played (keyframes go back and forth, see animate).
  */
-export function prepareFrame(renderer, state, loopT, height) {
-  const s = animate(state, loopT);
+export function prepareFrame(renderer, state, loopT, height, pass = 0) {
+  const s = animate(state, loopT, pass);
   const key = lutKey(s);
   if (renderer.lutKey !== key) {
     renderer.lutKey = key;
@@ -24,8 +25,8 @@ export function prepareFrame(renderer, state, loopT, height) {
   return { state: s, t: pacedTime(state, loopT) };
 }
 
-export function renderFrame(renderer, state, loopT, size) {
-  const f = prepareFrame(renderer, state, loopT, size.height);
+export function renderFrame(renderer, state, loopT, size, pass = 0) {
+  const f = prepareFrame(renderer, state, loopT, size.height, pass);
   renderer.render(f.state, f.t, size);
   return f.state;
 }
