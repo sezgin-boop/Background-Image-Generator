@@ -7,7 +7,10 @@
 import { PRO } from './config.js';
 import { SCENE_PRESETS } from './presets.js';
 
+// This browser's own license (a key pasted here) and the signed-in account's license are kept
+// apart: signing out only drops the account's, so a key activated on this device keeps working.
 const KEY = 'backdrop:license:v1';
+const ACCT_KEY = 'backdrop:license:account';
 const RECHECK_MS = 24 * 3600 * 1000; // ask the license server again after a day
 
 /** Presets that are part of Pro (free users can open and edit them; exports carry a watermark). */
@@ -34,19 +37,19 @@ export function proContent(state) {
   return out;
 }
 
-function load() {
+function load(key) {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
     return v && typeof v.key === 'string' ? v : null;
   } catch {
     return null;
   }
 }
 
-function store(v) {
+function store(key, v) {
   try {
-    if (v) localStorage.setItem(KEY, JSON.stringify(v));
-    else localStorage.removeItem(KEY);
+    if (v) localStorage.setItem(key, JSON.stringify(v));
+    else localStorage.removeItem(key);
   } catch {
     /* storage unavailable: Pro lasts until the page closes */
   }
@@ -107,17 +110,28 @@ async function call(action, body) {
 }
 
 export function createPro() {
-  let lic = load();
+  let lic = load(KEY);
+  let acct = load(ACCT_KEY);
+  // An account license saved by an earlier version in this browser's slot moves to its own.
+  if (lic?.source === 'account') {
+    if (!acct) acct = lic;
+    lic = null;
+    store(KEY, null);
+    store(ACCT_KEY, acct);
+  }
   // Confirmed by the license server in this session, or by a valid signed token.
   let trusted = false;
+  let acctTrusted = false;
   const listeners = new Set();
   const changed = () => listeners.forEach((fn) => fn(api));
 
+  const deviceOn = () => !!(lic && lic.active && trusted);
+  const accountOn = () => !!(acct && acctTrusted);
   function isPro() {
-    return !!(lic && lic.active && trusted);
+    return deviceOn() || accountOn();
   }
 
-  function accept(key, data, source = 'device') {
+  function accept(key, data) {
     lic = {
       key,
       instanceId: data.instanceId || lic?.instanceId || '',
@@ -126,11 +140,11 @@ export function createPro() {
       plan: data.plan || '',
       email: data.email || '',
       token: data.valid ? data.token || '' : '',
-      source,
+      source: 'device',
       checkedAt: Date.now(),
     };
     trusted = !!data.valid;
-    store(lic);
+    store(KEY, lic);
     changed();
   }
 
@@ -146,17 +160,20 @@ export function createPro() {
   }
 
   /**
-   * Check the license: a signed token turns Pro on right away (and offline); the server is asked
-   * again after a day, or right now when there is no valid token.
+   * Check the licenses: a signed token turns Pro on right away (and offline); this browser's key is
+   * asked about again after a day, or right now when there is no valid token. The account's license
+   * is renewed whenever the account is loaded.
    */
   async function refresh(force = false) {
+    if (acct && !acctTrusted && (await tokenValid(acct))) {
+      acctTrusted = true;
+      changed();
+    }
     if (!lic) return;
     if (!trusted && lic.active && (await tokenValid(lic))) {
       trusted = true;
       changed();
     }
-    // A license that came with the account is renewed when the account is loaded.
-    if (lic.source === 'account') return;
     if (!force && trusted && Date.now() - (lic.checkedAt || 0) < RECHECK_MS) return;
     try {
       const data = await call('validate', { key: lic.key, instanceId: lic.instanceId });
@@ -170,21 +187,24 @@ export function createPro() {
   /** Use the license kept with the signed-in account (the server has just confirmed it). */
   function adopt(l) {
     if (!l?.key) return;
-    accept(l.key, { valid: true, instanceId: l.instanceId, plan: l.plan, token: l.token, status: 'active' }, 'account');
-  }
-
-  /** Forget a license that came with an account (on sign-out, or when it was removed). */
-  function dropAccountLicense() {
-    if (lic?.source !== 'account') return;
-    lic = null;
-    trusted = false;
-    store(null);
+    acct = { key: l.key, instanceId: l.instanceId || 'account', active: true, status: 'active', plan: l.plan || '', email: '', token: l.token || '', source: 'account', checkedAt: Date.now() };
+    acctTrusted = true;
+    store(ACCT_KEY, acct);
     changed();
   }
 
-  /** Remove the license from this browser (frees the activation for another device). */
+  /** Forget the account's license (on sign-out, or when the account has none). This browser's own key stays. */
+  function dropAccountLicense() {
+    if (!acct) return;
+    acct = null;
+    acctTrusted = false;
+    store(ACCT_KEY, null);
+    changed();
+  }
+
+  /** Remove Pro: from the account when it comes from there, else from this browser (freeing its activation). */
   async function deactivate() {
-    if (lic?.source === 'account') {
+    if (accountOn()) {
       await api.unlinkFromAccount?.();
       dropAccountLicense();
       return;
@@ -192,7 +212,7 @@ export function createPro() {
     const old = lic;
     lic = null;
     trusted = false;
-    store(null);
+    store(KEY, null);
     changed();
     if (old?.instanceId) call('deactivate', { key: old.key, instanceId: old.instanceId }).catch(() => {});
   }
@@ -207,8 +227,14 @@ export function createPro() {
     /** Set by the account module while signed in: keys are linked to the account instead. */
     linkToAccount: null,
     unlinkFromAccount: null,
+    /** The license in use: the account's when signed in with one, else this browser's. */
     get license() {
+      if (accountOn()) return { ...acct };
       return lic ? { ...lic } : null;
+    },
+    /** This browser's own confirmed key (so signing in can add it to the account), or ''. */
+    get deviceKey() {
+      return deviceOn() ? lic.key : '';
     },
     onChange(fn) {
       listeners.add(fn);

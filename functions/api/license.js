@@ -13,7 +13,8 @@
 // store and product before the app unlocks Pro, and keeps the app on its own origin. The account
 // functions (functions/api/account) use the same checks for keys linked to an account.
 
-const LS = 'https://api.lemonsqueezy.com/v1/licenses';
+// Lemon Squeezy's API. LS_API_URL can point it at a stand-in for local testing (unset in production).
+export const lsApi = (env) => env.LS_API_URL || 'https://api.lemonsqueezy.com/v1';
 const ACTIONS = { activate: 'activate', validate: 'validate', deactivate: 'deactivate' };
 
 const TOKEN_TTL = 10 * 24 * 3600 * 1000; // a signed license works offline this long; the app renews it daily
@@ -68,7 +69,7 @@ export async function checkLicense(env, action, key, { instanceId = '', name = '
   else if (instanceId) form.set('instance_id', instanceId);
   let data;
   try {
-    const res = await fetch(`${LS}/${action}`, {
+    const res = await fetch(`${lsApi(env)}/licenses/${action}`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: form,
