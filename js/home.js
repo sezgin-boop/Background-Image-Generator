@@ -328,6 +328,7 @@ function tick(now) {
 // ---- Scroll: the hero sinks back as the page slides over it; nav and "How it works" follow
 
 const nav = $('#nav');
+const statsEl = $('.stats');
 const howTrack = $('.how-track');
 const pinned = matchMedia('(min-width: 1000px) and (min-height: 620px)');
 let scrollQueued = false;
@@ -340,6 +341,10 @@ function onScroll() {
   if (covered !== hero.covered) {
     hero.covered = covered;
     wake();
+  }
+  if (!reduced) {
+    const r = statsEl.getBoundingClientRect();
+    statsEl.style.setProperty('--sx', clamp((innerHeight - r.top) / (innerHeight + r.height), 0, 1).toFixed(4));
   }
   howScroll();
 }
@@ -556,7 +561,7 @@ function pickScene() {
   };
 }
 
-// Scene 2: the colors sweep through the moods, then a light's curve is dragged into new shapes.
+// Scene 2: a light's curve is dragged into new shapes, then the colors sweep through the moods.
 function tuneScene() {
   const scene = $('.scene-tune');
   const paint = cover($('.scene-canvas', scene));
@@ -609,6 +614,16 @@ function tuneScene() {
     $('.ce-handles', svg).append(c);
     return c;
   });
+  /** The dashed path and its points, over the picture (720 × 450 view box). */
+  function drawGuide(pts) {
+    const px = pts.map(([x, y]) => [x * 720, y * 450]);
+    handles.forEach((c, j) => {
+      c.setAttribute('cx', px[j][0].toFixed(1));
+      c.setAttribute('cy', px[j][1].toFixed(1));
+    });
+    pathEl.setAttribute('d', throughPoints(px));
+  }
+  drawGuide(start);
   const DRAG = 3;
   handles[DRAG].classList.add('hot');
   const ROUTE = [start[DRAG], [0.66, 0.2], [0.27, 0.3], [0.58, 0.58], start[DRAG]];
@@ -621,18 +636,13 @@ function tuneScene() {
     const [a, b] = [ROUTE[i], ROUTE[i + 1]];
     const pts = state.elements[0].points;
     pts[DRAG] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-    const px = pts.map(([x, y]) => [x * 720, y * 450]);
-    handles.forEach((c, j) => {
-      c.setAttribute('cx', px[j][0].toFixed(1));
-      c.setAttribute('cy', px[j][1].toFixed(1));
-    });
-    pathEl.setAttribute('d', throughPoints(px));
+    drawGuide(pts);
     const r = scene.getBoundingClientRect();
     cursor.style.transform = `translate(${(pts[DRAG][0] * r.width).toFixed(1)}px, ${(pts[DRAG][1] * r.height).toFixed(1)}px)`;
   }
 
-  const phase = { name: 'colors', start: 0 };
-  const tile = live(scene, COLOR_ID, {
+  const phase = { name: 'curves', start: 0 };
+  const tile = live(scene, CURVE_ID, {
     active: false,
     paint,
     update: (state, now) => (phase.name === 'colors' ? colors(state, now) : curves(state, now)),
@@ -646,7 +656,7 @@ function tuneScene() {
   }
   async function play(gen) {
     for (;;) {
-      for (const [name, ms] of [['colors', 3800], ['curves', 7600]]) {
+      for (const [name, ms] of [['curves', 7600], ['colors', 3800]]) {
         setPhase(name);
         scene.classList.remove('fading');
         if (!(await pause(run, gen, ms))) return;

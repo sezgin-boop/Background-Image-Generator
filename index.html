@@ -127,7 +127,7 @@
             </li>
             <li class="step" data-step="1">
               <button class="step-btn" type="button"><span class="step-num">02</span><span class="step-title">Make it yours</span></button>
-              <p class="step-text">Swap the colors in one click, then shape it with curves, warp, grain, glass and light.</p>
+              <p class="step-text">Bend the light with curves, swap the colors in one click, and fine-tune warp, grain, glass and light.</p>
               <span class="step-bar"><i></i></span>
             </li>
             <li class="step" data-step="2">
@@ -152,9 +152,9 @@
               <p class="scene-alt">A grid of preset thumbnails; one is picked and fills the preview.</p>
             </div>
             <!-- 2: make it yours -->
-            <div class="scene scene-tune" data-scene="1">
+            <div class="scene scene-tune curves" data-scene="1">
               <canvas class="scene-canvas" width="720" height="450"></canvas>
-              <div class="tune-tabs" aria-hidden="true"><span class="on" data-tab="colors">Colors</span><span data-tab="curves">Curves</span></div>
+              <div class="tune-tabs" aria-hidden="true"><span class="on" data-tab="curves">Curves</span><span data-tab="colors">Colors</span></div>
               <div class="tune-panel" aria-hidden="true">
                 <div class="tune-row"><span>Colors</span><div class="tune-swatches" id="tune-swatches"></div></div>
                 <div class="tune-row"><span>Warp</span><div class="tune-slider"><i id="tune-warp"></i></div></div>
@@ -163,7 +163,7 @@
               <svg class="curve-edit" id="curve-edit" viewBox="0 0 720 450" preserveAspectRatio="none" aria-hidden="true"><path class="ce-path"/><g class="ce-handles"></g></svg>
               <svg class="cursor" id="tune-cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l15 10.5-6.6 1.2 4 7.3-2.7 1.4-4-7.3L4 20z"/></svg>
               <span class="pill tune-hint" aria-hidden="true">Drag the curve to reshape the light</span>
-              <p class="scene-alt">The preset's colors sweep through different moods, then a light's curve is dragged into new shapes.</p>
+              <p class="scene-alt">A light's curve is dragged into new shapes, then its colors sweep through different moods.</p>
             </div>
             <!-- 3: bring it to life -->
             <div class="scene scene-play" data-scene="2">
