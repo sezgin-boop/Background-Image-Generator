@@ -5,7 +5,7 @@ import { normalizeTracks } from './keyframes.js';
 export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
-export const MAX_LINES = 2;
+export const MAX_LINES = 4;
 export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob'];
 
 export function defaultPatternLayer(type = 'grid') {
@@ -32,6 +32,9 @@ export function defaultPatternLayer(type = 'grid') {
     spin: 0,
     pulse: 0,
     pulseSpeed: 1,
+    warp: 0,
+    warpScale: 1,
+    warpSpeed: 1,
   };
 }
 
@@ -165,6 +168,11 @@ export function defaultState() {
       warpDetail: 3,
       liquid: 0.12,
       flow: 0.35,
+      warpStretch: 0,
+      warpStretchAngle: 90,
+      burst: 0,
+      burstSpikes: 12,
+      burstSharp: 0.5,
       swirl: 0,
       swirlRadius: 0.45,
       waves: 0,
@@ -230,6 +238,9 @@ export function defaultState() {
       vignetteSoft: 0.6,
       dither: 0,
       ditherScale: 2,
+      stipple: 0,
+      stippleSize: 1,
+      stippleContrast: 0,
     },
     glitter: {
       amount: 0,
@@ -316,6 +327,9 @@ export function defaultState() {
       waveSpeed: 1,
       scrollX: 0,
       scrollY: 0,
+      warp: 0,
+      warpScale: 1,
+      warpSpeed: 1,
     },
     adjust: {
       exposure: 0,

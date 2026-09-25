@@ -257,6 +257,8 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'distort.warpScale', label: 'Scale', min: 0.2, max: 6, step: 0.01 }),
       slider(store, { path: 'distort.warpDetail', label: 'Detail', min: 1, max: 8, step: 1, integer: true, hint: 'Noise octaves' }),
       slider(store, { path: 'distort.flow', label: 'Flow', min: 0, max: 1.5, step: 0.01, hint: 'Advects fine detail along the larger currents' }),
+      slider(store, { path: 'distort.warpStretch', label: 'Stretch', min: 0, max: 1.5, step: 0.01, when: (s) => s.distort.warp > 0 || s.distort.liquid > 0, hint: 'Pulls the folds into long strands, like silk, flames or smoke' }),
+      slider(store, { path: 'distort.warpStretchAngle', label: 'Stretch direction', min: 0, max: 180, step: 1, unit: '°', when: (s) => (s.distort.warp > 0 || s.distort.liquid > 0) && s.distort.warpStretch > 0 }),
       slider(store, { path: 'distort.seed', label: 'Seed', min: 0, max: 999, step: 1, integer: true }),
       subhead('Blur'),
       slider(store, { path: 'distort.blur', label: 'Blur', min: 0, max: 1, step: 0.005, hint: 'Smooth, lens-like blur of the whole background (objects too). Patterns, dots and grain stay sharp' }),
@@ -266,7 +268,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
 
   addR(section({
     id: 'distort', title: 'Distort', open: false,
-    badge: (s) => { const d = s.distort; const n = [d.swirl !== 0, d.waves > 0, d.ripple > 0, d.kaleido >= 2, d.pixelate > 0, d.mirror !== 'off'].filter(Boolean).length; return n ? `${n} on` : 'Off'; },
+    badge: (s) => { const d = s.distort; const n = [d.swirl !== 0, d.waves > 0, d.ripple > 0, d.burst > 0, d.kaleido >= 2, d.pixelate > 0, d.mirror !== 'off'].filter(Boolean).length; return n ? `${n} on` : 'Off'; },
     items: [
       subhead('Mirror'),
       select(store, {
@@ -293,14 +295,18 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       subhead('Ripple'),
       slider(store, { path: 'distort.ripple', label: 'Ripple', min: 0, max: 1.5, step: 0.01 }),
       slider(store, { path: 'distort.rippleFreq', label: 'Rings', min: 0.5, max: 30, step: 0.1, when: (s) => s.distort.ripple > 0 }),
+      subhead('Burst'),
+      slider(store, { path: 'distort.burst', label: 'Burst', min: 0, max: 2, step: 0.01, hint: 'Splashes the design outward in sharp spikes around the focus point, like ink on paper' }),
+      slider(store, { path: 'distort.burstSpikes', label: 'Spikes', min: 2, max: 60, step: 1, integer: true, when: (s) => s.distort.burst > 0 }),
+      slider(store, { path: 'distort.burstSharp', label: 'Sharpness', min: 0, max: 1, step: 0.01, when: (s) => s.distort.burst > 0, hint: 'Higher values make fewer, thinner spikes' }),
       subhead('Kaleidoscope'),
       slider(store, { path: 'distort.kaleido', label: 'Segments', min: 0, max: 24, step: 1, integer: true, format: (v) => (v >= 2 ? String(v) : 'Off') }),
       slider(store, { path: 'distort.kaleidoAngle', label: 'Rotation', min: 0, max: 360, step: 1, unit: '°', when: (s) => s.distort.kaleido >= 2 }),
       subhead('Pixelate'),
       slider(store, { path: 'distort.pixelate', label: 'Cell size', min: 0, max: 120, step: 1, unit: 'px', format: (v) => (v > 0 ? String(v) : 'Off') }),
-      note('Swirl, ripple and kaleidoscope use the focus point. Drag it on the canvas.'),
+      note('Swirl, ripple, burst and kaleidoscope use the focus point. Drag it on the canvas.'),
     ],
-  }), { label: 'Distort', active: (s) => { const d = s.distort; return d.swirl !== 0 || d.waves > 0 || d.ripple > 0 || d.kaleido >= 2 || d.pixelate > 0 || d.mirror !== 'off'; } });
+  }), { label: 'Distort', active: (s) => { const d = s.distort; return d.swirl !== 0 || d.waves > 0 || d.ripple > 0 || d.burst > 0 || d.kaleido >= 2 || d.pixelate > 0 || d.mirror !== 'off'; } });
 
   // ---- Glass
   const glassOn = (s) => s.glass.style !== 'none';
@@ -386,16 +392,23 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       LS('weight', { label: 'Line width', min: 0, max: 1, step: 0.005, when: lt(...LINE_TYPES) }),
       LS('weight', { label: 'Weight', min: 0, max: 1, step: 0.005, when: ltNot(...LINE_TYPES) }),
       LS('rotation', { label: 'Rotation', min: -180, max: 180, step: 0.5, unit: '°', when: ltNot('contours', 'rings') }),
-      LS('offsetX', { label: 'Position X', min: -600, max: 600, step: 0.5, unit: 'px', when: ltNot('contours', 'rings') }),
-      LS('offsetY', { label: 'Position Y', min: -600, max: 600, step: 0.5, unit: 'px', when: ltNot('contours', 'rings', 'perspective') }),
+      LS('offsetX', { label: 'Position X', min: -1200, max: 1200, step: 0.5, unit: 'px', when: ltNot('contours') }),
+      LS('offsetY', { label: 'Position Y', min: -1200, max: 1200, step: 0.5, unit: 'px', when: ltNot('contours', 'perspective') }),
       LS('horizon', { label: 'Horizon', min: 0, max: 1, step: 0.005, when: lt('perspective'), hint: 'Height of the horizon line (0 = top)' }),
       subhead('Line details', { when: lt('grid', 'lines', 'perspective', 'hex', 'rings', 'crosshatch', 'zigzag', 'triangles', 'waves', 'contours') }),
       LS('subdiv', { label: 'Subdivisions', min: 0, max: 10, step: 1, integer: true, format: (v) => (v >= 2 ? String(v) : 'Off'), when: lt('grid', 'lines', 'perspective'), hint: 'Minor lines inside every cell' }),
       LS('minor', { label: 'Minor line opacity', min: 0, max: 1, step: 0.01, when: (s) => lt('grid', 'lines', 'perspective')(s) && lay(s).subdiv >= 2 }),
+      LS('subdiv', { label: 'Ring count', min: 0, max: 60, step: 1, integer: true, format: (v) => (v >= 1 ? String(v) : 'Endless'), when: lt('rings'), hint: 'Draw only this many rings, as a band of arcs' }),
+      LS('horizon', { label: 'First ring', min: 0, max: 60, step: 0.1, when: (s) => lt('rings')(s) && lay(s).subdiv >= 1, hint: 'How far from the center the band starts, in rings' }),
+      LS('minor', { label: 'Fade outward', min: 0, max: 1, step: 0.01, when: (s) => lt('rings')(s) && lay(s).subdiv >= 1, hint: 'Outer rings of the band get fainter' }),
       LS('dash', { label: 'Dashes', min: 0, max: 0.9, step: 0.01, format: (v) => (v > 0 ? v.toFixed(2) : 'Solid'), when: lt('grid', 'lines', 'perspective') }),
       LS('glow', { label: 'Glow', min: 0, max: 1.5, step: 0.01, when: lt(...LINE_TYPES), hint: 'Soft neon halo around the lines' }),
       LS('fade', { label: 'Edge fade', min: 0, max: 1, step: 0.01, when: ltNot('perspective') }),
       LS('fade', { label: 'Horizon fade', min: 0, max: 1, step: 0.01, when: lt('perspective') }),
+      subhead('Warp', { when: hasLayer }),
+      LS('warp', { label: 'Warp', min: 0, max: 2, step: 0.01, when: hasLayer, hint: 'Bends the lines into smooth, flowing waves' }),
+      LS('warpScale', { label: 'Warp size', min: 0.15, max: 4, step: 0.01, when: (s) => hasLayer(s) && lay(s).warp > 0, hint: 'Small values give tight ripples, large values slow, wide bends' }),
+      LS('warpSpeed', { label: 'Warp motion', min: 0, max: 4, step: 1, integer: true, format: (v) => (v > 0 ? String(v) : 'Still'), when: (s) => hasLayer(s) && lay(s).warp > 0 && s.output === 'motion', hint: 'How fast the bends flow (loops seamlessly)' }),
       subhead('Animation', { when: (s) => hasLayer(s) && s.output === 'motion' }),
       LS('scrollX', { label: 'Scroll X', min: -8, max: 8, step: 1, integer: true, unit: 'cells', when: (s) => ltNot('contours', 'rings')(s) && s.output === 'motion' }),
       LS('scrollY', { label: 'Scroll Y', min: -8, max: 8, step: 1, integer: true, unit: 'cells', when: (s) => ltNot('rings', 'contours')(s) && s.output === 'motion' }),
@@ -434,6 +447,10 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       toggle(store, { path: 'dots.invert', label: 'Bigger dots in light areas', when: (s) => dotsOn(s) && s.dots.halftone > 0 }),
       slider(store, { path: 'dots.matte', label: 'Background dim', min: 0, max: 1, step: 0.01, when: dotsOn, hint: 'Darkens the space between dots. With “From background” it makes an LED-screen look' }),
       slider(store, { path: 'dots.fade', label: 'Edge fade', min: 0, max: 1, step: 0.01, when: dotsOn }),
+      subhead('Warp', { when: dotsOn }),
+      slider(store, { path: 'dots.warp', label: 'Warp', min: 0, max: 2, step: 0.01, when: dotsOn, hint: 'Bends the rows of dots into smooth, flowing waves' }),
+      slider(store, { path: 'dots.warpScale', label: 'Warp size', min: 0.15, max: 4, step: 0.01, when: (s) => dotsOn(s) && s.dots.warp > 0, hint: 'Small values give tight ripples, large values slow, wide bends' }),
+      slider(store, { path: 'dots.warpSpeed', label: 'Warp motion', min: 0, max: 4, step: 1, integer: true, format: (v) => (v > 0 ? String(v) : 'Still'), when: (s) => dotsOn(s) && s.dots.warp > 0 && motion(s), hint: 'How fast the bends flow (loops seamlessly)' }),
       subhead('Animation', { when: (s) => dotsOn(s) && motion(s) }),
       slider(store, { path: 'dots.flicker', label: 'Flicker', min: 0, max: 1, step: 0.01, when: (s) => dotsOn(s) && motion(s) }),
       slider(store, { path: 'dots.flickerSpeed', label: 'Flicker speed', min: 1, max: 10, step: 1, integer: true, when: (s) => dotsOn(s) && motion(s) && s.dots.flicker > 0 }),
@@ -466,14 +483,18 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   }), { label: 'Glitter', active: glitterOn });
 
   addR(section({
-    id: 'texture', title: 'Grain', badge: (s) => (s.effects.grain > 0 ? 'On' : 'Off'), items: [
+    id: 'texture', title: 'Grain', badge: (s) => (s.effects.grain > 0 || s.effects.stipple > 0 ? 'On' : 'Off'), items: [
       slider(store, { path: 'effects.grain', label: 'Grain', min: 0, max: 1, step: 0.005 }),
       slider(store, { path: 'effects.grainSize', label: 'Grain size', min: 0.5, max: 8, step: 0.1, when: (s) => s.effects.grain > 0 }),
       select(store, { path: 'effects.grainBlend', label: 'Blend', options: BLEND_OPTIONS, when: (s) => s.effects.grain > 0 }),
       toggle(store, { path: 'effects.grainMono', label: 'Monochrome', when: (s) => s.effects.grain > 0 }),
-      toggle(store, { path: 'effects.grainAnimated', label: 'Film grain (animated)', when: (s) => s.effects.grain > 0 && motion(s) }),
+      toggle(store, { path: 'effects.grainAnimated', label: 'Film grain (animated)', when: (s) => (s.effects.grain > 0 || s.effects.stipple > 0) && motion(s) }),
+      subhead('Stipple'),
+      slider(store, { path: 'effects.stipple', label: 'Stipple', min: 0, max: 1, step: 0.01, hint: 'Redraws the picture as fine random specks, like sand or smoke photographed on film' }),
+      slider(store, { path: 'effects.stippleSize', label: 'Speck size', min: 0.5, max: 6, step: 0.1, when: (s) => s.effects.stipple > 0 }),
+      slider(store, { path: 'effects.stippleContrast', label: 'Contrast', min: 0, max: 1, step: 0.01, when: (s) => s.effects.stipple > 0, hint: 'Fewer specks in the mid-tones, for a darker, crisper look' }),
     ],
-  }), { label: 'Grain', active: (s) => s.effects.grain > 0 });
+  }), { label: 'Grain', active: (s) => s.effects.grain > 0 || s.effects.stipple > 0 });
 
   addR(section({
     id: 'light', title: 'Light & lens', open: false, items: [

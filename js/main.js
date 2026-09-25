@@ -162,9 +162,12 @@ async function main() {
     const output = store.state.output;
     const next = presetState(p, store.state.canvas);
     next.output = output;
-    // Your picture and text stay when the preset has none of its own.
-    if (!p.state.image) next.image = clone(store.state.image);
-    if (!p.state.text) next.text = clone(store.state.text);
+    // Your picture and text stay when the preset has none of its own; a preset's own text
+    // (left as the preset made it) goes away with that preset.
+    const cur = SCENE_PRESETS.find((x) => x.id === store.state.preset);
+    const presetsOwn = (key) => !!cur?.state[key] && JSON.stringify(presetState(cur)[key]) === JSON.stringify(store.state[key]);
+    if (!p.state.image && !presetsOwn('image')) next.image = clone(store.state.image);
+    if (!p.state.text && !presetsOwn('text')) next.text = clone(store.state.text);
     store.replace(next);
     ui.selectedStop = 0;
     ui.patternLayer = 0;
@@ -220,6 +223,31 @@ async function main() {
     curveOverlay.draw();
     requestRender();
   });
+
+  // Phones: tabs under the pinned preview switch between presets, design and effect controls.
+  const mobileTabs = [...document.querySelectorAll('#mobile-tabs [data-tab]')];
+  const setMobileTab = (tab, scroll) => {
+    const t = ['presets', 'design', 'effects'].includes(tab) ? tab : 'presets';
+    document.body.dataset.mtab = t;
+    mobileTabs.forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === t);
+      b.setAttribute('aria-selected', String(b.dataset.tab === t));
+    });
+    try {
+      localStorage.setItem('backdrop:mtab', t);
+    } catch {
+      /* storage unavailable */
+    }
+    if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  mobileTabs.forEach((b) => b.addEventListener('click', () => setMobileTab(b.dataset.tab, true)));
+  setMobileTab((() => {
+    try {
+      return localStorage.getItem('backdrop:mtab');
+    } catch {
+      return null;
+    }
+  })() || 'presets', false);
 
   // Drop a picture on the canvas to use it as the image layer.
   const stageEl = $('stage');

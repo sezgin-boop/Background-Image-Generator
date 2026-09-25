@@ -262,7 +262,7 @@ export function objectControls(store, ui) {
 
     // ---- Particles
     segmented(store, { path: P('layout'), label: 'Layout', when: is('particles'), options: [
-      { value: 'ring', label: 'Ring' }, { value: 'disc', label: 'Disc' }, { value: 'spiral', label: 'Spiral' }, { value: 'rays', label: 'Rays' },
+      { value: 'ring', label: 'Ring' }, { value: 'disc', label: 'Disc' }, { value: 'spiral', label: 'Spiral' }, { value: 'rays', label: 'Rays' }, { value: 'sphere', label: 'Sphere' },
     ] }),
     C('color', 'Inner color', is('particles')),
     C('glowColor', 'Outer color', is('particles')),
@@ -270,7 +270,7 @@ export function objectControls(store, ui) {
     R('brightness', { label: 'Brightness', min: 0, max: 5, step: 0.01, when: is('particles') }),
     R('density', { label: 'Density', min: 6, max: 120, step: 1, integer: true, when: is('particles'), hint: 'How many specks fit across the object' }),
     R('dotSize', { label: 'Speck size', min: 0.05, max: 1, step: 0.01, when: is('particles') }),
-    R('spread', { label: 'Spread', min: 0.02, max: 1, step: 0.005, when: is('particles'), hint: 'Ring width, disc edge, or how wide the arms and rays are' }),
+    R('spread', { label: 'Spread', min: 0.02, max: 1, step: 0.005, when: is('particles'), hint: 'Ring width, disc edge, how wide the arms and rays are, or how filled-in a sphere is' }),
     R('arms', { label: 'Arms', min: 1, max: 12, step: 1, integer: true, when: (s) => is('particles')(s) && ['spiral', 'rays'].includes(cur(s).layout) }),
     R('twist', { label: 'Twist', min: -4, max: 4, step: 0.01, when: (s) => is('particles')(s) && cur(s).layout === 'spiral' }),
     R('haze', { label: 'Haze', min: 0, max: 3, step: 0.01, when: is('particles'), hint: 'A soft glow following the shape' }),

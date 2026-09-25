@@ -19,7 +19,8 @@ export class Renderer {
   static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
   static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9 };
-  static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3 };
+  static MAX_LINES = 4;
+  static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4 };
   static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2 };
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
   static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
@@ -63,6 +64,56 @@ vec2 hash22(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+// psrdnoise 2D — Stefan Gustavson & Ian McEwan (MIT). Rotating gradients give seamless looping flow.
+float psrd(vec2 x, float alpha, out vec2 grad) {
+  vec2 uv = vec2(x.x + x.y * 0.5, x.y);
+  vec2 i0 = floor(uv);
+  vec2 f0 = fract(uv);
+  float cmp = step(f0.y, f0.x);
+  vec2 o1 = vec2(cmp, 1.0 - cmp);
+  vec2 i1 = i0 + o1;
+  vec2 i2 = i0 + 1.0;
+  vec2 v0 = vec2(i0.x - i0.y * 0.5, i0.y);
+  vec2 v1 = vec2(v0.x + o1.x - o1.y * 0.5, v0.y + o1.y);
+  vec2 v2 = vec2(v0.x + 0.5, v0.y + 1.0);
+  vec2 x0 = x - v0;
+  vec2 x1 = x - v1;
+  vec2 x2 = x - v2;
+  vec3 iu = vec3(i0.x, i1.x, i2.x);
+  vec3 iv = vec3(i0.y, i1.y, i2.y);
+  vec3 hash = mod(iu, 289.0);
+  hash = mod((hash * 51.0 + 2.0) * hash + iv, 289.0);
+  hash = mod((hash * 34.0 + 10.0) * hash, 289.0);
+  vec3 psi = hash * 0.07482 + alpha;
+  vec3 gx = cos(psi);
+  vec3 gy = sin(psi);
+  vec2 g0 = vec2(gx.x, gy.x);
+  vec2 g1 = vec2(gx.y, gy.y);
+  vec2 g2 = vec2(gx.z, gy.z);
+  vec3 w = max(0.8 - vec3(dot(x0, x0), dot(x1, x1), dot(x2, x2)), 0.0);
+  vec3 w2 = w * w;
+  vec3 w4 = w2 * w2;
+  vec3 gdotx = vec3(dot(g0, x0), dot(g1, x1), dot(g2, x2));
+  vec3 dw = -8.0 * w2 * w * gdotx;
+  grad = 10.9 * (w4.x * g0 + dw.x * x0 + w4.y * g1 + dw.y * x1 + w4.z * g2 + dw.z * x2);
+  return 10.9 * dot(w4, gdotx);
+}
+
+float fbm(vec2 p, float alpha, int octaves, float flow) {
+  float sum = 0.0, amp = 0.5, norm = 0.0;
+  vec2 g, gsum = vec2(0.0);
+  for (int i = 0; i < 8; i++) {
+    if (i >= octaves) break;
+    float n = psrd(p + gsum * flow, alpha * float(i + 1), g);
+    sum += amp * n;
+    norm += amp;
+    gsum += amp * g * 0.16;
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p;
+    amp *= 0.5;
+  }
+  return sum / max(norm, 1e-4);
 }
 
 vec3 linToSrgb(vec3 c) {
@@ -348,6 +399,8 @@ uniform float u_meshT[16];
 uniform float u_meshPow;
 uniform vec2 u_seed;
 uniform vec4 u_warp;      // amount, scale, octaves, liquid
+uniform vec2 u_warpStretch; // amount, angle
+uniform vec3 u_burst;     // amount, spikes, sharpness
 uniform float u_flow;
 uniform float u_evolve;
 uniform vec2 u_drift;
@@ -370,56 +423,6 @@ uniform sampler2D u_lineTex;
 float lutCoord(float t) { return (clamp(t, 0.0, 1.0) * 1023.0 + 0.5) / 1024.0; }
 vec3 gradAt(float t) { return texture(u_grad, vec2(lutCoord(t), 0.5)).rgb; }
 float curveAt(float t, float row) { return texture(u_curves, vec2(lutCoord(t), (row + 0.5) / 3.0)).r; }
-
-// psrdnoise 2D — Stefan Gustavson & Ian McEwan (MIT). Rotating gradients give seamless looping flow.
-float psrd(vec2 x, float alpha, out vec2 grad) {
-  vec2 uv = vec2(x.x + x.y * 0.5, x.y);
-  vec2 i0 = floor(uv);
-  vec2 f0 = fract(uv);
-  float cmp = step(f0.y, f0.x);
-  vec2 o1 = vec2(cmp, 1.0 - cmp);
-  vec2 i1 = i0 + o1;
-  vec2 i2 = i0 + 1.0;
-  vec2 v0 = vec2(i0.x - i0.y * 0.5, i0.y);
-  vec2 v1 = vec2(v0.x + o1.x - o1.y * 0.5, v0.y + o1.y);
-  vec2 v2 = vec2(v0.x + 0.5, v0.y + 1.0);
-  vec2 x0 = x - v0;
-  vec2 x1 = x - v1;
-  vec2 x2 = x - v2;
-  vec3 iu = vec3(i0.x, i1.x, i2.x);
-  vec3 iv = vec3(i0.y, i1.y, i2.y);
-  vec3 hash = mod(iu, 289.0);
-  hash = mod((hash * 51.0 + 2.0) * hash + iv, 289.0);
-  hash = mod((hash * 34.0 + 10.0) * hash, 289.0);
-  vec3 psi = hash * 0.07482 + alpha;
-  vec3 gx = cos(psi);
-  vec3 gy = sin(psi);
-  vec2 g0 = vec2(gx.x, gy.x);
-  vec2 g1 = vec2(gx.y, gy.y);
-  vec2 g2 = vec2(gx.z, gy.z);
-  vec3 w = max(0.8 - vec3(dot(x0, x0), dot(x1, x1), dot(x2, x2)), 0.0);
-  vec3 w2 = w * w;
-  vec3 w4 = w2 * w2;
-  vec3 gdotx = vec3(dot(g0, x0), dot(g1, x1), dot(g2, x2));
-  vec3 dw = -8.0 * w2 * w * gdotx;
-  grad = 10.9 * (w4.x * g0 + dw.x * x0 + w4.y * g1 + dw.y * x1 + w4.z * g2 + dw.z * x2);
-  return 10.9 * dot(w4, gdotx);
-}
-
-float fbm(vec2 p, float alpha, int octaves, float flow) {
-  float sum = 0.0, amp = 0.5, norm = 0.0;
-  vec2 g, gsum = vec2(0.0);
-  for (int i = 0; i < 8; i++) {
-    if (i >= octaves) break;
-    float n = psrd(p + gsum * flow, alpha * float(i + 1), g);
-    sum += amp * n;
-    norm += amp;
-    gsum += amp * g * 0.16;
-    p = mat2(1.6, 1.2, -1.2, 1.6) * p;
-    amp *= 0.5;
-  }
-  return sum / max(norm, 1e-4);
-}
 
 float wrapT(float s) {
   if (u_wrap == 0) return clamp(s, 0.0, 1.0);
@@ -723,6 +726,8 @@ float partDensity(int arr, float r, float th, vec4 B, vec4 C) {
   float spread = max(B.z, 0.02);
   if (arr == 0) return exp(-pow((r - 1.0) / spread, 2.0));
   if (arr == 1) return 1.0 - smoothstep(1.0 - spread, 1.0 + spread * 0.5, r);
+  // Sphere: a shell of dots seen from outside, sparse in the middle and dense at the rim.
+  if (arr == 4) return sat((0.08 + spread * 0.6) / sqrt(max(1.0 - r * r, 0.003))) * (1.0 - smoothstep(0.985, 1.03, r));
   float sharp = mix(10.0, 1.2, sat(spread));
   if (arr == 2) {
     float arm = 0.5 + 0.5 * cos(max(C.z, 1.0) * (th + C.w * r * PI));
@@ -962,8 +967,25 @@ void main() {
     p += (d / max(r, 1e-4)) * u_ripple.x * sin(r * u_ripple.y * TAU - u_ripple.z);
   }
 
+  // Burst: the design pushed out along thin, sharp spikes around the focus point (an ink splash).
+  if (u_burst.x != 0.0) {
+    vec2 d = p - u_center;
+    vec2 cs = normalize(d + vec2(1e-6, 0.0));
+    vec2 g;
+    float lump = psrd(cs * 1.1 + u_seed * 0.37, u_evolve, g);
+    float fine = psrd(cs * max(u_burst.y, 0.5) * 0.3 + u_seed * 0.37 + 4.1, u_evolve, g);
+    float spike = pow(max(fine, 0.0), 1.0 + u_burst.z * 5.0);
+    p = u_center + d / max(1.0 + u_burst.x * (0.35 * lump + 1.6 * spike), 0.1);
+  }
+
   if (u_warp.x > 0.0 || u_warp.w > 0.0) {
     vec2 s = p * u_warp.y + u_drift + u_seed;
+    // Stretch: long features along one direction (silk, flames, smoke).
+    if (u_warpStretch.x > 0.0) {
+      vec2 pr = rot(-u_warpStretch.y) * p;
+      pr.x /= 1.0 + u_warpStretch.x * 5.0;
+      s = pr * u_warp.y + u_drift + u_seed;
+    }
     int oct = int(u_warp.z);
     vec2 q = vec2(fbm(s, u_evolve, oct, u_flow), fbm(s + vec2(5.2, 1.3), u_evolve, oct, u_flow));
     vec2 disp = q * u_warp.x;
@@ -1094,6 +1116,7 @@ uniform vec4 u_patA[4];   // scale, aspect, weight, opacity
 uniform vec4 u_patB[4];   // rotation, offsetX, offsetY, fade
 uniform vec4 u_patC[4];   // subdivisions, minor opacity, dash, glow
 uniform vec4 u_patD[4];   // horizon, scrollX, scrollY, _
+uniform vec4 u_patE[4];   // warp amount, warp size, warp phase, _
 uniform vec3 u_patColor[4];
 uniform int u_dotsOn;
 uniform int u_dotsLayout;
@@ -1106,9 +1129,11 @@ uniform vec4 u_dotsC;     // opacity, softness, halftone, fade
 uniform vec4 u_dotsD;     // flicker, flicker speed, wave, wave phase
 uniform vec4 u_dotsE;     // density, matte, wave frequency, invert halftone
 uniform vec2 u_dotsScroll;
+uniform vec4 u_dotsW;     // warp amount, warp size, warp phase, _
 uniform vec3 u_dotsColor;
 uniform vec2 u_vignette;  // amount, softness
 uniform vec2 u_dither;    // levels, scale
+uniform vec3 u_stipple;   // amount, dot size, contrast
 uniform vec2 u_blur;      // radius (px), focus falloff
 uniform vec4 u_split;     // shadow tint ab, highlight tint ab (OKLab)
 uniform vec2 u_split2;    // amount, balance
@@ -1190,6 +1215,17 @@ float edgeFade(vec2 pp, float fade) {
   return mix(1.0, 1.0 - smoothstep(0.15, 1.05, r), fade);
 }
 
+// Bend a pattern's coordinates with smooth, looping noise (design px in, design px out).
+vec2 warpPP(vec2 pp, vec4 W) {
+  if (W.x <= 0.0) return pp;
+  float sz = 360.0 * max(W.y, 0.05);
+  vec2 p = pp / sz;
+  vec2 g;
+  vec2 d = vec2(psrd(p + vec2(1.3, 7.1), W.z, g), psrd(p + vec2(6.2, 2.9), W.z, g));
+  d += 0.3 * vec2(psrd(p * 2.1 + vec2(4.7, 0.6), W.z * 2.0, g), psrd(p * 2.1 + vec2(3.3, 8.8), W.z * 2.0, g));
+  return pp + d * W.x * sz * 0.16;
+}
+
 float patLayer(int t, vec2 pp, float tval, vec3 base, vec4 A, vec4 B, vec4 C, vec4 D) {
   vec2 half_ = u_res / u_unit * 0.5;
   float sc = max(A.x, 1.0);
@@ -1254,8 +1290,15 @@ float patLayer(int t, vec2 pp, float tval, vec3 base, vec4 A, vec4 B, vec4 C, ve
     m = 1.0 - smoothstep(lw, lw + 1.0, e);
     if (glow > 0.0) m = max(m, glow * 0.6 * exp(-e / (2.0 + glow * 10.0)));
   } else if (t == 11) {
-    vec2 cp = u_centerUv * u_res / u_unit;
-    m = lineG(length(pp - cp) / sc - D.z, 0.5 * pxW / sc, glow);
+    vec2 cp = u_centerUv * u_res / u_unit + B.yz;
+    float a = length(pp - cp) / sc;
+    m = lineG(a - D.z, 0.5 * pxW / sc, glow);
+    // A set number of rings, starting at a given ring, fading toward the outermost.
+    if (C.x >= 1.0) {
+      float rel = a - D.x;
+      m *= smoothstep(-0.5, 0.0, rel) * (1.0 - smoothstep(C.x - 0.5, C.x, rel));
+      m *= mix(1.0, 1.0 - clamp(rel / C.x, 0.0, 1.0), C.y);
+    }
   } else if (t == 12) {
     float H = u_res.y / u_unit;
     float dy = (pp.y - D.x * H) / H;
@@ -1411,7 +1454,7 @@ void main() {
   // Pattern layers, bottom to top.
   for (int i = 0; i < 4; i++) {
     if (i >= u_patCount) break;
-    float m = clamp(patLayer(u_patType[i], pp, tval, g, u_patA[i], u_patB[i], u_patC[i], u_patD[i]), 0.0, 1.0);
+    float m = clamp(patLayer(u_patType[i], warpPP(pp, u_patE[i]), tval, g, u_patA[i], u_patB[i], u_patC[i], u_patD[i]), 0.0, 1.0);
     g = mix(g, blendMode(g, u_patColor[i], u_patBlend[i]), m * u_patA[i].w);
   }
 
@@ -1420,8 +1463,9 @@ void main() {
     float sp = max(u_dotsA.x, 2.0);
     float cov = 0.0;
     vec3 dcol = u_dotsColor;
+    vec2 dp = warpPP(pp, u_dotsW);
     if (u_dotsLayout == 3) {
-      vec2 d0 = rot(u_dotsB.y) * (pp - focus - u_dotsB.zw);
+      vec2 d0 = rot(u_dotsB.y) * (dp - focus - u_dotsB.zw);
       float rr = length(d0) / sp;
       float ang = atan(d0.y, d0.x);
       float ring0 = floor(rr + 0.5);
@@ -1443,7 +1487,7 @@ void main() {
       }
     } else {
       vec2 cell = vec2(sp, sp * max(u_dotsA.y, 0.1));
-      vec2 q = rot(u_dotsB.y) * (pp - half_ - u_dotsB.zw);
+      vec2 q = rot(u_dotsB.y) * (dp - half_ - u_dotsB.zw);
       vec2 c = q / cell - u_dotsScroll;
       vec2 ci = floor(c);
       float jit = u_dotsLayout == 2 ? max(u_dotsB.x, 0.85) : u_dotsB.x;
@@ -1531,6 +1575,16 @@ void main() {
     g = spriteOver(i, g, spriteSample(i, sp0));
   }
 
+  // Stipple: the picture redrawn as random specks, dense in the light and sparse in the dark.
+  if (u_stipple.x > 0.0) {
+    float cell = max(1.0, u_stipple.y * u_unit);
+    vec4 h = hash4(ivec2(floor(gl_FragCoord.xy / cell)), uint(u_frame) * 104729u + 29u);
+    float lum = dot(g, vec3(0.2126, 0.7152, 0.0722));
+    float on = step(h.x, pow(clamp(lum, 0.0, 1.0), 1.0 + u_stipple.z * 2.0) * 1.15);
+    vec3 ink = min(g / max(lum, 0.04), vec3(1.0)) * mix(0.75, 1.0, h.y);
+    g = mix(g, ink * on, u_stipple.x);
+  }
+
   if (u_grain.x > 0.0) {
     float cell = max(1.0, u_grain.y * u_unit);
     vec4 h = hash4(ivec2(floor(gl_FragCoord.xy / cell)), uint(u_frame) * 7919u + 17u);
@@ -1585,13 +1639,13 @@ void main() {
       M: new Float32Array(M * 4), A: new Float32Array(M * 4), B: new Float32Array(M * 4),
       C: new Float32Array(M * 4), D: new Float32Array(M * 4),
       c1: new Float32Array(M * 3), c2: new Float32Array(M * 3), c3: new Float32Array(M * 3),
-      pts: new Float32Array(64 * 2 * 2), count: 0, disp: 0,
+      pts: new Float32Array(64 * Renderer.MAX_LINES * 2), count: 0, disp: 0,
     };
     this.lineTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.lineTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 64, 2, 0, gl.RG, gl.FLOAT, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 64, Renderer.MAX_LINES, 0, gl.RG, gl.FLOAT, null);
     // Image and text layers: textures on units 3 and 4 in both passes.
     this.sprTex = [0, 1].map(() => {
       const t = gl.createTexture();
@@ -1612,6 +1666,7 @@ void main() {
       B: new Float32Array(16),
       C: new Float32Array(16),
       D: new Float32Array(16),
+      E: new Float32Array(16),
       color: new Float32Array(12),
     };
   }
@@ -1936,7 +1991,7 @@ void main() {
     E.disp = 0;
     for (const el of list) {
       if (n >= R.MAX_EL) break;
-      if (el.type === 'line' && lines >= 2) continue;
+      if (el.type === 'line' && lines >= R.MAX_LINES) continue;
       const i = n++;
       const pose = R.elementPose(el, i, loopT);
       const X = (pose.x - 0.5) * aspect;
@@ -2052,7 +2107,7 @@ void main() {
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.lineTex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, 2, gl.RG, gl.FLOAT, E.pts);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, Renderer.MAX_LINES, gl.RG, gl.FLOAT, E.pts);
   }
 
   /**
@@ -2129,6 +2184,8 @@ void main() {
     const seed = d.seed || 0;
     this._set(sp, 'u_seed', ((seed * 12.9898) % 97) + 0.5, ((seed * 78.233) % 89) + 0.5);
     this._set(sp, 'u_warp', d.warp * 0.8, d.warpScale, Math.max(1, Math.min(8, d.warpDetail)), d.liquid * 0.8);
+    this._set(sp, 'u_warpStretch', d.warpStretch || 0, (d.warpStretchAngle ?? 90) * rad);
+    this._set(sp, 'u_burst', d.burst || 0, d.burstSpikes ?? 12, d.burstSharp ?? 0.5);
     this._set(sp, 'u_flow', d.flow);
     this._set(sp, 'u_evolve', (a.evolve || 0) * phase);
     const drift = (a.drift || 0) * 1.5;
@@ -2215,6 +2272,7 @@ void main() {
       P.B.set([l.rotation * rad + (l.spin || 0) * phase, l.offsetX, l.offsetY, l.fade], i * 4);
       P.C.set([l.subdiv >= 2 ? Math.round(l.subdiv) : 0, l.minor, l.dash, l.glow], i * 4);
       P.D.set([l.horizon, (l.scrollX || 0) * loopT, (l.scrollY || 0) * loopT, 0], i * 4);
+      P.E.set([l.warp || 0, l.warpScale || 1, Math.round(l.warpSpeed || 0) * phase, 0], i * 4);
       P.color.set(R.hex(l.color), i * 3);
     });
     this._int(pp, 'u_patCount', layers.length);
@@ -2224,6 +2282,7 @@ void main() {
     this._arr(pp, 'u_patB', P.B, 4);
     this._arr(pp, 'u_patC', P.C, 4);
     this._arr(pp, 'u_patD', P.D, 4);
+    this._arr(pp, 'u_patE', P.E, 4);
     this._arr(pp, 'u_patColor', P.color, 3);
 
     const dt = state.dots;
@@ -2240,10 +2299,12 @@ void main() {
       this._set(pp, 'u_dotsE', dt.density, dt.matte, dt.waveFreq, dt.invert ? 1 : 0);
       this._set(pp, 'u_dotsScroll', (dt.scrollX || 0) * loopT, (dt.scrollY || 0) * loopT * (dt.layout === 'hex' ? 2 : 1));
       this._set(pp, 'u_dotsColor', ...R.hex(dt.color));
+      this._set(pp, 'u_dotsW', dt.warp || 0, dt.warpScale || 1, Math.round(dt.warpSpeed || 0) * phase, 0);
     }
 
     this._set(pp, 'u_vignette', e.vignette, e.vignetteSoft);
     this._set(pp, 'u_dither', e.dither >= 2 ? Math.round(e.dither) : 0, e.ditherScale);
+    this._set(pp, 'u_stipple', e.stipple || 0, e.stippleSize || 1, e.stippleContrast || 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
