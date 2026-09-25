@@ -3,8 +3,10 @@
 
 import { h } from './dom.js';
 import { slider, segmented, toggle, color, colorInput, subhead, note, custom, speedSlider } from './controls.js';
-import { getPath, setPath } from '../state.js';
+import { getPath, setPath, hydrate, clone } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
+import { presetVariations } from '../variations.js';
+import { renderThumbnail } from '../export.js';
 
 const GENERIC = [
   { kind: 'color', path: 'gradient.stops.0.color', label: 'First color' },
@@ -49,6 +51,79 @@ function build(store, spec, getState) {
   });
 }
 
+// Thumbnails of each preset's variations, kept while the page is open.
+const thumbCache = new Map();
+
+/** "Color variations": the preset in other color families, one click each (with a live thumbnail). */
+function variationRow(store) {
+  const grid = h('div', { class: 'variations', role: 'group', 'aria-label': 'Color variations' });
+  const el = h('div', { class: 'ctl' }, h('div', { class: 'ctl-label var-label' }, 'Color variations'), grid);
+  let builtFor = null;
+  let chips = [];
+  let queue = [];
+  let timer = 0;
+
+  function drawNext() {
+    const job = queue.shift();
+    if (!job) return;
+    if (!job.img.isConnected) {
+      queue = [];
+      return;
+    }
+    try {
+      const s = clone(job.base);
+      job.v.apply(s);
+      const url = renderThumbnail(s, 144, 90);
+      thumbCache.set(job.key, url);
+      job.img.src = url;
+    } catch {
+      /* no WebGL: the name alone still works */
+    }
+    timer = (window.requestIdleCallback || ((fn) => setTimeout(fn, 16)))(drawNext);
+  }
+
+  function rebuild(state) {
+    builtFor = state.preset || '';
+    queue = [];
+    (window.cancelIdleCallback || clearTimeout)(timer);
+    const preset = SCENE_PRESETS.find((p) => p.id === state.preset);
+    if (!preset) {
+      chips = [];
+      grid.replaceChildren();
+      return;
+    }
+    const base = hydrate(clone(preset.state));
+    chips = presetVariations(base).map((v) => {
+      const key = `${preset.id}:${v.id}`;
+      const img = h('img', { alt: '', width: 72, height: 45, decoding: 'async' });
+      if (thumbCache.has(key)) img.src = thumbCache.get(key);
+      else queue.push({ key, img, base, v });
+      const btn = h('button', {
+        type: 'button', class: 'var-chip', title: v.id === 'original' ? 'The preset’s own colors' : `${preset.name} in ${v.name.toLowerCase()} colors`,
+        onclick: () => {
+          store.update((s) => {
+            v.apply(s);
+            s.variation = v.id;
+          }, { path: '*' });
+          store.commit();
+        },
+      }, h('span', { class: 'var-thumb' }, img), h('span', { class: 'var-name' }, v.name));
+      return { btn, v };
+    });
+    grid.replaceChildren(...chips.map((c) => c.btn));
+    if (queue.length) timer = setTimeout(drawNext, 60);
+  }
+
+  return custom(el, {
+    when: (s) => !!SCENE_PRESETS.find((p) => p.id === s.preset),
+    sync(state) {
+      if (builtFor !== (state.preset || '')) rebuild(state);
+      const cur = state.variation || 'original';
+      for (const c of chips) c.btn.classList.toggle('active', c.v.id === cur);
+    },
+  });
+}
+
 export function customizeControls(store) {
   const title = h('p', { class: 'note' });
   const body = h('div', { class: 'customize-body' });
@@ -68,6 +143,7 @@ export function customizeControls(store) {
   }
 
   return [
+    variationRow(store),
     custom(h('div', { class: 'ctl' }, title, body), {
       sync(state) {
         if (builtFor !== (state.preset || '')) rebuild(state);

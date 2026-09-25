@@ -133,6 +133,7 @@ export function defaultState() {
     name: 'Untitled',
     preset: '',
     palette: '',
+    variation: '',
     output: 'motion',
     canvas: { preset: 'fhd', width: 1920, height: 1080 },
     gradient: {

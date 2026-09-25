@@ -148,6 +148,7 @@ Any setting can be animated, not just the built-in motion:
   - **Bubbles**: Apple Silver, Apple White, Bubble Magnifier (a lens gliding between the bowls), Glossy Bubbles and Soap Bubbles.
   - **Thermal & warp**: Thermal, Heat Map, Infrared, Warp Haze, Liquid Focus and Ember Warp.
   - **Aura** (27 presets) brings soft, ambient layered-light gradients inspired by the [Aura Gradients](https://auragradients.vercel.app/) catalog, compared side by side with it: horizon glows (Sunrise Drift, Golden Hour, Midnight Sapphire, Aurora Nova, Neon Skyline…), glowing arcs (Phantom Arc, Silver Edge, Eclipse Bloom), mesh blobs, nebulae with floating orbs and stars, prisms (Rainbow Flare, Iris Halo, Splitlight), grain, glass, flux and lattice styles. Many use keyframes and waves for their motion.
+- **Color variations.** Every preset shows itself in up to seven other color families (such as Ocean, Rose, Gold, Forest and Mono) at the top of Customize, with a live thumbnail each; one click applies it, and Original brings the preset's own colors back. They are made from the preset's own colors: every hue turns together and lightness stays, so each design keeps its look and mood, and mostly gray designs get a gentle tint instead. Text and pictures keep their colors.
 - **Customize.** Every preset comes with its own short set of key controls (colors, shapes, object sizes and positions, motion) at the top of the effects panel.
 - Chips at the top of the effects panel jump to any section, and they light up when that effect is on.
 - Undo and redo, double-click a slider label to reset it, and arrow keys to nudge values.
@@ -257,6 +258,7 @@ js/frame.js             One frame: applies keyframes and pacing, re-bakes lookup
 js/layers.js            Image and text layers: picture storage (IndexedDB), fonts, text drawing, clock
 js/account.js           Email sign-in, favorites sync, free export counts and account-linked Pro
 js/favorites.js         Favorite presets (shown first)
+js/variations.js        Color variations of each preset (OKLCH hue turns and tints)
 js/random.js            Palette and scene randomizers
 js/export.js            Image, wallpaper pack, video (WebCodecs), GIF and live-wallpaper export
 js/yuv.js               Dithered RGB to BT.709 video-color conversion for video export
