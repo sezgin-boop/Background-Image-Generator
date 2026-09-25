@@ -151,6 +151,7 @@ export function applyPalette(state, palette, { grade = true } = {}) {
     }
   }
   state.palette = palette.id;
+  state.variation = '';
 }
 
 /** CSS gradient for a palette swatch. */
@@ -252,4 +253,5 @@ export function useAsGradient(state, palette) {
     st.color = toHex(ramp(labs, t));
   });
   state.palette = palette.id;
+  state.variation = '';
 }
