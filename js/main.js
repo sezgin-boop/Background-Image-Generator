@@ -136,6 +136,9 @@ async function main() {
     // While signed in, a pasted key is kept with the account (so every device gets Pro).
     pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
     pro.unlinkFromAccount = account.signedIn ? () => account.unlinkLicense() : null;
+    // Checkout opens with the account's email filled in, and the purchase is picked up on return.
+    pro.accountEmail = account.signedIn ? account.email : '';
+    pro.checkPurchase = account.signedIn ? () => account.checkPurchase() : null;
     pro.signInHint = account.enabled && !account.signedIn
       ? () => account.requestSignIn('Sign in with the email you used to buy Pro, and Pro turns on by itself.')
       : null;

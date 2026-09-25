@@ -46,14 +46,48 @@ export function createProDialog({ pro }) {
     return el;
   };
 
+  // Checkout links: filled in with the signed-in account's email, so the purchase lands on it.
+  const buyLinks = [];
+  let checkoutAt = 0;
+  const buyLink = (name, url, best) => {
+    const a = h('a', {
+      class: `btn wide pro-buy-btn${best ? ' primary' : ''}`, href: url, target: '_blank', rel: 'noopener',
+      onclick: () => {
+        checkoutAt = Date.now();
+      },
+    }, h('span', null, `Get ${name}`));
+    buyLinks.push({ a, url });
+    return a;
+  };
   const plan = (name, price, per, blurb, url, best) => anim(h('div', { class: `pro-plan${best ? ' best' : ''}` },
     best ? h('span', { class: 'pro-flag' }, 'Best value') : null,
     h('div', { class: 'pro-plan-name' }, name),
     h('div', { class: 'pro-price' }, h('b', null, price), h('span', null, per)),
     h('p', { class: 'pro-blurb' }, blurb),
     url
-      ? h('a', { class: `btn wide pro-buy-btn${best ? ' primary' : ''}`, href: url, target: '_blank', rel: 'noopener' }, h('span', null, `Get ${name}`))
+      ? buyLink(name, url, best)
       : h('button', { type: 'button', class: 'btn wide', disabled: true, title: 'The store isn’t open yet' }, 'Checkout opens soon')));
+
+  // Back from the checkout tab: look for the purchase now, and again shortly (the key can take a moment).
+  let checking = false;
+  async function lookForPurchase() {
+    if (checking || !checkoutAt || Date.now() - checkoutAt > 30 * 60e3 || pro.isPro() || !pro.checkPurchase) return;
+    checking = true;
+    try {
+      for (const wait of [0, 6000, 15000]) {
+        if (wait) await new Promise((r) => setTimeout(r, wait));
+        if (await pro.checkPurchase()) {
+          checkoutAt = 0;
+          toast('Hueloop Pro is active. Thank you!', { ms: 4500 });
+          break;
+        }
+      }
+    } finally {
+      checking = false;
+    }
+  }
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && lookForPurchase());
+  window.addEventListener('focus', lookForPurchase);
 
   const keyInput = h('input', { type: 'text', class: 'text-input', placeholder: 'Paste your license key', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'License key' });
   const activateBtn = h('button', { type: 'button', class: 'btn primary' }, 'Activate');
@@ -184,6 +218,9 @@ export function createProDialog({ pro }) {
     tagline.textContent = own ? 'Thanks for supporting Hueloop.' : 'Unlock everything in Hueloop.';
     const lic = pro.license;
     signinRow.hidden = own || !pro.signInHint;
+    for (const { a, url } of buyLinks) {
+      a.href = pro.accountEmail ? `${url}${url.includes('?') ? '&' : '?'}checkout[email]=${encodeURIComponent(pro.accountEmail)}` : url;
+    }
     if (removeBtn) {
       const acct = lic?.source === 'account';
       removeBtn.textContent = acct ? 'Remove from your account' : 'Remove from this device';
