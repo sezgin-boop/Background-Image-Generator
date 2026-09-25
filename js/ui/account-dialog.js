@@ -3,38 +3,80 @@
 
 import { h, icon, toast } from './dom.js';
 import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
+import { createLiveHero } from './live-hero.js';
+
+const HERO_PRESETS = ['aurora-night', 'aura-galactic-bloom', 'aura-aurora-mesh', 'sparko', 'aura-phantom-arc'];
+const SPARK = 'M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z';
+const RESEND_S = 30;
+
+function wordmark() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '-10 -10 20 20');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', SPARK);
+  svg.append(path);
+  return h('span', { class: 'wordmark acct-wm', 'aria-hidden': 'true' }, 'huelo', h('span', { class: 'wm-o' }, 'o', svg), 'p');
+}
 
 export function createAccountDialog({ account, pro, button }) {
   const reasonEl = h('p', { class: 'acct-reason', hidden: true });
-  const errorEl = h('p', { class: 'pro-error', hidden: true });
+  const errorEl = h('p', { class: 'pro-error acct-error', hidden: true });
 
   // Step 1: email
-  const emailInput = h('input', { type: 'email', class: 'text-input acct-email', placeholder: 'you@example.com', autocomplete: 'email', 'aria-label': 'Email', spellcheck: 'false' });
-  const sendBtn = h('button', { type: 'submit', class: 'btn primary wide' }, icon('mail', 15), 'Email me a sign-in code');
+  const emailInput = h('input', { type: 'email', class: 'acct-email', placeholder: 'you@example.com', autocomplete: 'email', 'aria-label': 'Email', spellcheck: 'false' });
+  const sendBtn = h('button', { type: 'submit', class: 'btn primary wide acct-go' }, h('span', null, 'Continue with email'), icon('chevron', 15));
+  const perk = (ic, text) => h('li', null, h('span', { class: 'acct-perk-icon' }, icon(ic, 14)), text);
   const emailStep = h('form', { class: 'acct-step' },
-    h('label', { class: 'field-label' }, 'Email'),
-    emailInput,
-    sendBtn,
-    h('p', { class: 'note' }, 'No password needed. Your account keeps your favorite presets and Pro on every device. ',
-      `Free accounts can export ${FREE_EXPORTS_DAY} times a day and ${FREE_EXPORTS_MONTH} times a month.`));
+    h('h3', { class: 'acct-h' }, 'Sign in or create your account'),
+    h('p', { class: 'acct-sub' }, 'Just your email. No password: we send you a 6-digit code.'),
+    h('ul', { class: 'acct-perks' },
+      perk('heart', 'Favorites and saved designs on every device'),
+      perk('sparkles', 'Pro follows you when you sign in'),
+      perk('download', `${FREE_EXPORTS_DAY} free exports a day, ${FREE_EXPORTS_MONTH} a month`)),
+    h('label', { class: 'acct-field' }, icon('mail', 16), emailInput),
+    sendBtn);
 
-  // Step 2: code
+  // Step 2: the code, typed into six boxes (one real input underneath, so pasting and the
+  // phone's "code from Messages/Mail" suggestion both work).
   const sentTo = h('b');
-  const codeInput = h('input', { type: 'text', class: 'text-input acct-code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '000000', 'aria-label': 'Sign-in code', spellcheck: 'false' });
-  const verifyBtn = h('button', { type: 'submit', class: 'btn primary wide' }, 'Sign in');
+  const codeInput = h('input', { type: 'text', class: 'otp-input', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, 'aria-label': 'Sign-in code', spellcheck: 'false' });
+  const boxes = Array.from({ length: 6 }, () => h('span', { class: 'otp-box' }));
+  const otp = h('label', { class: 'otp' }, ...boxes, codeInput);
+  const verifyBtn = h('button', { type: 'submit', class: 'btn primary wide acct-go' }, h('span', null, 'Sign in'));
+  const resendBtn = h('button', { type: 'button', class: 'link-btn', onclick: () => send(true) }, 'Send a new code');
   const devNote = h('p', { class: 'note', hidden: true });
   const codeStep = h('form', { class: 'acct-step', hidden: true },
-    h('p', { class: 'lead' }, 'We sent a 6-digit code to ', sentTo, '. Enter it here, or click the link in the email.'),
-    codeInput,
+    h('div', { class: 'acct-mailicon', 'aria-hidden': 'true' }, icon('mail', 22)),
+    h('h3', { class: 'acct-h' }, 'Check your email'),
+    h('p', { class: 'acct-sub' }, 'Enter the 6-digit code we sent to ', sentTo, ', or click the link in the email.'),
+    otp,
     verifyBtn,
     devNote,
     h('div', { class: 'acct-links' },
       h('button', { type: 'button', class: 'link-btn', onclick: () => showStep('email') }, 'Use a different email'),
-      h('button', { type: 'button', class: 'link-btn', onclick: () => send(true) }, 'Send a new code')));
+      resendBtn));
+  function syncBoxes() {
+    const v = codeInput.value;
+    const focused = document.activeElement === codeInput;
+    boxes.forEach((b, i) => {
+      b.textContent = v[i] || '';
+      b.classList.toggle('filled', i < v.length);
+      b.classList.toggle('active', focused && i === Math.min(v.length, 5));
+    });
+  }
+  ['focus', 'blur', 'keyup', 'select'].forEach((ev) => codeInput.addEventListener(ev, syncBoxes));
 
-  const closeBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => close(false) }, icon('close', 16));
-  const dialog = h('div', { class: 'modal small acct-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'acct-title' },
-    h('header', { class: 'modal-head' }, h('h2', { id: 'acct-title' }, 'Sign in to Hueloop'), closeBtn),
+  const heroCanvas = h('canvas', { class: 'acct-hero-canvas', 'aria-hidden': 'true' });
+  const closeBtn = h('button', { type: 'button', class: 'icon-btn acct-close', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => close(false) }, icon('close', 16));
+  const hero = h('header', { class: 'acct-hero' },
+    heroCanvas,
+    h('div', { class: 'acct-hero-shade' }),
+    h('h2', { id: 'acct-title', class: 'acct-title' }, wordmark(), h('span', { class: 'sr-only' }, 'Sign in to Hueloop')),
+    closeBtn);
+  const liveHero = createLiveHero(hero, heroCanvas, HERO_PRESETS);
+  const dialog = h('div', { class: 'modal acct-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'acct-title' },
+    hero,
     h('div', { class: 'acct-body' }, reasonEl, emailStep, codeStep, errorEl,
       h('p', { class: 'acct-legal' }, 'By signing in you agree to the ', h('a', { href: 'terms.html', target: '_blank' }, 'Terms'), ' and ', h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy policy'), '.')));
   const backdrop = h('div', { class: 'modal-backdrop acct-backdrop', hidden: true }, dialog);
@@ -43,16 +85,36 @@ export function createAccountDialog({ account, pro, button }) {
 
   let resolveOpen = null;
   let email = '';
+  let resendTimer = 0;
 
   function showError(msg) {
     errorEl.textContent = msg || '';
     errorEl.hidden = !msg;
+    if (msg) {
+      errorEl.classList.remove('shake');
+      void errorEl.offsetWidth;
+      errorEl.classList.add('shake');
+    }
   }
   function showStep(which) {
     emailStep.hidden = which !== 'email';
     codeStep.hidden = which !== 'code';
     showError('');
     (which === 'email' ? emailInput : codeInput).focus({ preventScroll: true });
+    syncBoxes();
+  }
+  /** "Send a new code" waits a little between codes (the server does too). */
+  function holdResend() {
+    clearInterval(resendTimer);
+    let left = RESEND_S;
+    const tick = () => {
+      resendBtn.disabled = left > 0;
+      resendBtn.textContent = left > 0 ? `Send a new code (${left}s)` : 'Send a new code';
+      left--;
+      if (left < -1) clearInterval(resendTimer);
+    };
+    tick();
+    resendTimer = setInterval(tick, 1000);
   }
   async function send(again = false) {
     const value = (again ? email : emailInput.value).trim();
@@ -61,6 +123,7 @@ export function createAccountDialog({ account, pro, button }) {
       return;
     }
     sendBtn.disabled = true;
+    sendBtn.classList.add('busy');
     showError('');
     try {
       const res = await account.start(value);
@@ -70,11 +133,13 @@ export function createAccountDialog({ account, pro, button }) {
       devNote.hidden = !res.dev;
       devNote.textContent = res.dev ? `Test server: your code is ${res.dev.code}` : '';
       showStep('code');
+      holdResend();
       if (again) toast('We sent you a new code');
     } catch (e) {
       showError(e.message);
     } finally {
       sendBtn.disabled = false;
+      sendBtn.classList.remove('busy');
     }
   }
   async function verify() {
@@ -84,6 +149,7 @@ export function createAccountDialog({ account, pro, button }) {
       return;
     }
     verifyBtn.disabled = true;
+    verifyBtn.classList.add('busy');
     showError('');
     try {
       await account.verify(email, code);
@@ -91,9 +157,13 @@ export function createAccountDialog({ account, pro, button }) {
       close(true);
     } catch (e) {
       showError(e.message);
+      otp.classList.remove('shake');
+      void otp.offsetWidth;
+      otp.classList.add('shake');
       codeInput.select();
     } finally {
       verifyBtn.disabled = false;
+      verifyBtn.classList.remove('busy');
     }
   }
   emailStep.addEventListener('submit', (e) => {
@@ -106,6 +176,7 @@ export function createAccountDialog({ account, pro, button }) {
   });
   codeInput.addEventListener('input', () => {
     codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);
+    syncBoxes();
     if (codeInput.value.length === 6) verify();
   });
 
@@ -118,7 +189,11 @@ export function createAccountDialog({ account, pro, button }) {
     lastFocus = document.activeElement;
     document.body.append(backdrop); // above any dialog that is already open
     backdrop.hidden = false;
+    dialog.classList.remove('playing');
+    void dialog.offsetWidth;
+    dialog.classList.add('playing');
     requestAnimationFrame(() => backdrop.classList.add('show'));
+    liveHero.start();
     showStep(email && !codeStep.hidden ? 'code' : 'email');
     return new Promise((resolve) => {
       resolveOpen = resolve;
@@ -128,6 +203,7 @@ export function createAccountDialog({ account, pro, button }) {
     if (backdrop.hidden) return;
     backdrop.classList.remove('show');
     backdrop.hidden = true;
+    liveHero.stop();
     resolveOpen?.(!!ok);
     resolveOpen = null;
     lastFocus?.focus?.();

@@ -1,5 +1,6 @@
 // Hueloop accounts: sign in with your email (a code or a link, no password). The account keeps your
-// favorite presets, your free export count and your Pro license on every device you sign in on.
+// favorite presets, your saved designs, your free export count and your Pro license on every device
+// you sign in on.
 // The server side is functions/api/account. If accounts aren't set up on the server, the app works
 // without them and counts free exports in this browser instead.
 
@@ -229,6 +230,20 @@ export function createAccount({ pro, favorites }) {
     if (data.account) apply(data.account);
   }
 
+  // Saved designs kept with the account (js/designs.js decides when to use them).
+  async function designCall(path, opts, fallback) {
+    const data = await call(path, opts);
+    if (data.status === 401) {
+      me = { signedIn: false };
+      changed();
+    }
+    if (!data.ok) throw new Error(data.error || fallback);
+    return data;
+  }
+  const listDesigns = async () => (await designCall('designs', {}, 'Couldn’t load your saved designs.')).designs || [];
+  const putDesign = async (d) => (await designCall(`designs/${d.id}`, { method: 'PUT', body: { name: d.name, data: d.data } }, 'Couldn’t save the design.')).design;
+  const deleteDesign = (id) => designCall(`designs/${id}`, { method: 'DELETE', body: {} }, 'Couldn’t delete the design.');
+
   /** Free exports left: { day, month } (null when unlimited or unknown). */
   function remaining() {
     if (pro.isPro()) return null;
@@ -252,6 +267,9 @@ export function createAccount({ pro, favorites }) {
     linkLicense,
     unlinkLicense,
     remaining,
+    listDesigns,
+    putDesign,
+    deleteDesign,
     get enabled() {
       return enabled;
     },

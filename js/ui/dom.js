@@ -66,6 +66,11 @@ const ICON_PATHS = {
   video: '<rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
   grid: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  save: '<path d="M6 4h9l4 4v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  infinity: '<path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4s4-4 6-4a4 4 0 0 1 0 8c-2 0-4-1.3-6-4z"/>',
 };
 
 export function icon(name, size = 16) {
@@ -76,14 +81,23 @@ export function icon(name, size = 16) {
 }
 
 let toastTimer = null;
-export function toast(message, { error = false, ms = 2600 } = {}) {
+/** A short message at the bottom. `action: { label, run }` adds a button (e.g. Undo). */
+export function toast(message, { error = false, ms = 2600, action = null } = {}) {
   const el = document.getElementById('toast');
   if (!el) return;
-  el.textContent = message;
+  const hide = () => el.classList.remove('show');
+  el.replaceChildren(message);
+  if (action) {
+    el.append(h('button', { type: 'button', class: 'toast-action', onclick: () => {
+      hide();
+      action.run();
+    } }, action.label));
+  }
+  el.classList.toggle('has-action', !!action);
   el.classList.toggle('error', error);
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  toastTimer = setTimeout(hide, action ? Math.max(ms, 5000) : ms);
 }
 
 /** Save a file. Resolves true once the download has been handed to the browser. */

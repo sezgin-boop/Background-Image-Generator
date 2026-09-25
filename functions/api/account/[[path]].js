@@ -1,6 +1,7 @@
 // Cloudflare Pages Function at /api/account/*: Hueloop accounts. People sign in with their email
 // (a 6-digit code or a one-click link, no password), and their account keeps their favorite presets,
-// their free export count (5 a day, 20 a month) and their Pro license, on every device.
+// their saved designs, their free export count (5 a day, 20 a month) and their Pro license, on every
+// device.
 //
 // Settings (Cloudflare → your Pages project → Settings):
 //   DB              a D1 database binding (Bindings → D1 database, variable name DB). The tables are
@@ -14,6 +15,7 @@
 //
 // Endpoints (JSON): GET me · POST start {email} · POST verify {email, code} or {token} · POST logout
 // · PUT favorites {ids} · POST export {kind} · POST export-release · POST license {key} · DELETE license
+// · GET designs · PUT designs/<id> {name, data} · DELETE designs/<id>
 
 import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense, lsApi, notOurs } from '../license.js';
 
@@ -23,6 +25,8 @@ const CODE_TTL = 15 * 60 * 1000;
 const SESSION_TTL = 60 * 24 * 3600 * 1000;
 const LICENSE_RECHECK = 24 * 3600 * 1000;
 const COOKIE = 'hl_session';
+const MAX_DESIGNS = 100;
+const MAX_DESIGN_SIZE = 60000; // a saved design is a share-link payload, usually 2 to 6 KB
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -36,6 +40,9 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
   'CREATE TABLE IF NOT EXISTS throttle (k TEXT PRIMARY KEY, count INTEGER NOT NULL, reset INTEGER NOT NULL)',
+  `CREATE TABLE IF NOT EXISTS designs (
+    user_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL,
+    PRIMARY KEY (user_id, id))`,
 ];
 let schemaReady = null;
 function ready(db) {
@@ -308,6 +315,39 @@ async function unlinkLicense(env, db, user) {
   return json({ ok: true, account: await publicAccount(env, db, u) });
 }
 
+// ---------------------------------------------------------------- saved designs
+
+const designId = (id) => typeof id === 'string' && /^[a-z0-9]{8,32}$/.test(id);
+
+async function listDesigns(db, user) {
+  const { results } = await db.prepare('SELECT id, name, data, updated FROM designs WHERE user_id = ? ORDER BY updated DESC LIMIT ?').bind(user.id, MAX_DESIGNS).all();
+  return json({ ok: true, designs: results || [] });
+}
+
+/** Save a design (new or changed). The data is the design as a share link encodes it. */
+async function putDesign(db, user, id, body) {
+  const name = (typeof body.name === 'string' ? body.name.trim() : '').slice(0, 60) || 'Untitled';
+  const data = typeof body.data === 'string' ? body.data : '';
+  if (!designId(id) || !/^[sj]=[A-Za-z0-9_-]+$/.test(data)) return json({ ok: false, error: 'Bad request.' }, 400);
+  if (data.length > MAX_DESIGN_SIZE) return json({ ok: false, error: 'This design is too large to save.' }, 413);
+  if (await throttled(db, `designs:${user.id}`, 300, 3600e3)) return json({ ok: false, error: 'Too many saves. Please try again in a little while.' }, 429);
+  const exists = await db.prepare('SELECT 1 AS x FROM designs WHERE user_id = ? AND id = ?').bind(user.id, id).first();
+  if (!exists) {
+    const n = await db.prepare('SELECT COUNT(*) AS n FROM designs WHERE user_id = ?').bind(user.id).first();
+    if ((n?.n || 0) >= MAX_DESIGNS) return json({ ok: false, reason: 'full', error: `You have ${MAX_DESIGNS} saved designs. Delete one to save a new one.` }, 409);
+  }
+  const updated = now();
+  await db.prepare(`INSERT INTO designs (user_id, id, name, data, updated) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (user_id, id) DO UPDATE SET name = excluded.name, data = excluded.data, updated = excluded.updated`).bind(user.id, id, name, data, updated).run();
+  return json({ ok: true, design: { id, name, data, updated } });
+}
+
+async function deleteDesign(db, user, id) {
+  if (!designId(id)) return json({ ok: false, error: 'Bad request.' }, 400);
+  await db.prepare('DELETE FROM designs WHERE user_id = ? AND id = ?').bind(user.id, id).run();
+  return json({ ok: true });
+}
+
 export async function onRequest({ request, env, params }) {
   if (!fromOwnSite(request)) return json({ ok: false, error: 'Not allowed.' }, 403);
   const route = (Array.isArray(params.path) ? params.path : [params.path]).filter(Boolean).join('/');
@@ -356,5 +396,8 @@ export async function onRequest({ request, env, params }) {
   if (route === 'export-release' && method === 'POST') return releaseExport(db, user);
   if (route === 'license' && method === 'POST') return linkLicense(env, db, user, body);
   if (route === 'license' && method === 'DELETE') return unlinkLicense(env, db, user);
+  if (route === 'designs' && method === 'GET') return listDesigns(db, user);
+  if (route.startsWith('designs/') && method === 'PUT') return putDesign(db, user, route.slice(8), body);
+  if (route.startsWith('designs/') && method === 'DELETE') return deleteDesign(db, user, route.slice(8));
   return json({ ok: false, error: 'Not found.' }, 404);
 }

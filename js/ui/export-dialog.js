@@ -99,7 +99,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const isPro = () => (pro ? pro.isPro() : true);
   // Free users keep the settings they chose, but exports use the largest free option.
   const effScale = () => (isPro() ? prefs.scale : Math.min(prefs.scale, FREE_IMAGE_SCALE));
-  const effShort = () => (isPro() || FREE_VIDEO_SHORT.includes(prefs.vshort) ? prefs.vshort : 1440);
+  const effShort = () => (isPro() || FREE_VIDEO_SHORT.includes(prefs.vshort) ? prefs.vshort : Math.max(...FREE_VIDEO_SHORT));
   const effFps = () => (isPro() ? prefs.fps : Math.min(prefs.fps, FREE_MAX_FPS));
   const effLoops = () => (isPro() ? prefs.loops : 1);
   const effQuality = () => (isPro() || FREE_VIDEO_QUALITY.includes(prefs.vquality) ? prefs.vquality : 'high');
@@ -304,7 +304,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     { value: 'gif', label: 'GIF', title: 'Animated GIF — for slides, email and chat' },
   ], get('vformat'), set('vformat'));
   const vShort = seg([720, 1080, 1440, 2160].map((v) => ({ value: v, label: v === 2160 ? '4K' : `${v}p` })), effShort,
-    guard(set('vshort'), (v) => FREE_VIDEO_SHORT.includes(v), '4K videos are part of Pro.'));
+    guard(set('vshort'), (v) => FREE_VIDEO_SHORT.includes(v), 'Videos in 1440p and 4K are part of Pro.'));
   const shortMarks = proMarks(vShort, (v) => !FREE_VIDEO_SHORT.includes(v));
   const vFps = seg([24, 25, 30, 50, 60].map((v) => ({ value: v, label: `${v}` })), effFps,
     guard(set('fps'), (v) => v <= FREE_MAX_FPS, 'Videos at 50 and 60 fps are part of Pro.'));
@@ -372,11 +372,14 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const fAi = field('For', aiTarget.el);
   const fAnim = field('Motion', codeAnim.el, 'CSS animation');
   const codeEl = h('code');
-  const codeBox = h('pre', { class: 'code-box', tabindex: '0', 'aria-label': 'Generated code' }, codeEl);
-  // Free users see the start of the code; copying and downloading it is part of Pro.
+  const blurEl = h('code', { class: 'code-blur', 'aria-hidden': 'true' });
+  const codeBox = h('pre', { class: 'code-box', tabindex: '0', 'aria-label': 'Generated code' }, codeEl, blurEl);
+  // Free users see the start of the code clearly and the rest blurred; copying and downloading it
+  // is part of Pro.
   const codeReason = 'Copying code and AI prompts is part of Pro.';
   const codeLock = h('div', { class: 'code-lock', hidden: true },
-    h('p', null, 'Copy and download the full code and AI prompts with Pro.'),
+    h('span', { class: 'code-lock-icon' }, icon('lock', 16)),
+    h('p', null, h('b', null, 'The full code is in Pro'), h('span', null, 'Copy or download it, and every AI prompt.')),
     h('button', { type: 'button', class: 'btn primary', onclick: () => pro?.upgrade(codeReason) }, icon('sparkles', 15), 'Unlock with Pro'));
   const codeWrap = h('div', { class: 'code-wrap' }, codeBox, codeLock);
   const copyLock = h('span', { class: 'pro-chip' }, 'PRO');
@@ -385,9 +388,15 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     copyLock.hidden = on;
     dlLock.hidden = on;
   };
+  // The clear part, and the next lines for the blur. Those are scrambled (same shape, other
+  // letters), so the full code isn't in the page.
+  const CLEAR_LINES = 5;
+  const scramble = (text) => text.replace(/[a-z]/g, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)])
+    .replace(/[A-Z]/g, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.floor(Math.random() * 26)])
+    .replace(/[0-9]/g, () => String(Math.floor(Math.random() * 10)));
   const codePreview = (text) => {
-    const lines = text.split('\n').slice(0, 9).join('\n');
-    return lines.length < text.length ? `${lines.slice(0, 420)}\n…` : text;
+    const lines = text.split('\n');
+    return { clear: `${lines.slice(0, CLEAR_LINES).join('\n').slice(0, 320)}\n`, blurred: scramble(lines.slice(CLEAR_LINES, CLEAR_LINES + 14).join('\n')) };
   };
   const codeNote = h('p', { class: 'note' });
   const CODE_NOTES = {
@@ -515,7 +524,14 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       fAi.hidden = prefs.codeFmt !== 'ai';
       fAnim.hidden = !['css', 'react'].includes(prefs.codeFmt) || store.state.output !== 'motion';
       codeBox.classList.toggle('wrap', prefs.codeFmt === 'ai');
-      codeEl.textContent = isPro() ? codeText() : codePreview(codeText());
+      if (isPro()) {
+        codeEl.textContent = codeText();
+        blurEl.textContent = '';
+      } else {
+        const { clear, blurred } = codePreview(codeText());
+        codeEl.textContent = clear;
+        blurEl.textContent = blurred;
+      }
       codeLock.hidden = isPro();
       codeWrap.classList.toggle('locked', !isPro());
       codeNote.textContent = CODE_NOTES[prefs.codeFmt] || '';
