@@ -1,10 +1,11 @@
-// Export dialog: image (+ wallpaper pack), video (MP4 / WebM / GIF), live wallpaper and project tabs.
+// Export dialog: image (+ wallpaper pack), video (MP4 / WebM / GIF), live wallpaper, code and project tabs.
 
 import { h, icon, toast, downloadBlob, slug } from './dom.js';
 import { addAsset, persistAsset, assetUrls, usedAssets } from '../layers.js';
 import {
-  exportImage, exportVideo, exportGif, exportPack, exportHTML, outputSize, sizeForShortSide, videoSupport, PACK_SIZES,
+  exportImage, exportVideo, exportGif, exportPack, exportHTML, outputSize, sizeForShortSide, videoSupport, PACK_SIZES, renderPixels,
 } from '../export.js';
+import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS } from '../codegen.js';
 import { encodeShare, hydrate } from '../state.js';
 import { proContent, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
@@ -16,6 +17,7 @@ function loadPrefs() {
     tab: 'image', format: 'png', scale: 1, quality: 0.92,
     vformat: 'mp4', vshort: 1080, fps: 30, loops: 1, vquality: 'high', gifWidth: 640, gifFps: 20,
     wmax: 2560, wfps: 60, pack: ['desktop4k', 'laptop', 'phone', 'tablet'],
+    codeFmt: 'css', aiTarget: 'image', codeAnim: true,
   };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
@@ -203,6 +205,77 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       h('button', { type: 'button', class: 'btn wide', onclick: needPro(wallReason, () => doHTML(true)) }, icon('eye', 16), 'Preview'),
       h('button', { type: 'button', class: 'btn primary wide', onclick: needPro(wallReason, () => doHTML(false)) }, icon('code', 16), 'Download .html', wallLock)));
 
+  // ---- Code tab: the design as CSS, Tailwind, SVG, React, SwiftUI, Flutter, tokens, an embed or an AI prompt
+  const codeFmt = seg(CODE_FORMATS.map((f) => ({ value: f.value, label: f.label })), get('codeFmt'), set('codeFmt'));
+  codeFmt.el.classList.add('code-formats');
+  const aiTarget = seg([
+    { value: 'image', label: 'Image AI', title: 'ChatGPT, Gemini, Firefly, Flux, Stable Diffusion' },
+    { value: 'midjourney', label: 'Midjourney', title: 'With --ar and --style raw' },
+    { value: 'video', label: 'Video AI', title: 'Sora, Veo, Runway, Kling: describes the motion and the loop' },
+  ], get('aiTarget'), set('aiTarget'));
+  const codeAnim = seg([{ value: true, label: 'Animated' }, { value: false, label: 'Still' }], get('codeAnim'), set('codeAnim'));
+  const fAi = field('For', aiTarget.el);
+  const fAnim = field('Motion', codeAnim.el, 'CSS animation');
+  const codeEl = h('code');
+  const codeBox = h('pre', { class: 'code-box', tabindex: '0', 'aria-label': 'Generated code' }, codeEl);
+  const codeNote = h('p', { class: 'note' });
+  const CODE_NOTES = {
+    css: 'Paste it into your stylesheet and add class="hueloop-bg" to any element. The colors are sampled from your design, so the gradient matches the preview.',
+    tailwind: 'Needs Tailwind CSS 3.3 or newer (it uses arbitrary values). Your palette is included as theme colors.',
+    svg: 'A scalable vector file: opens in Figma, Illustrator, Sketch and every browser.',
+    react: 'Save it as HueloopBackground.jsx and wrap your page with <HueloopBackground>. Works with Next.js, Vite and friends.',
+    swiftui: 'For iOS 15+ and macOS 12+. Add the file to your Xcode project and use HueloopBackground() as a background.',
+    flutter: 'Wrap any widget: HueloopBackground(child: …).',
+    tokens: 'Import the JSON into Tokens Studio for Figma or Style Dictionary, or use the CSS variables directly.',
+    embed: 'A hero section with your design moving behind the content, using the live wallpaper (or a video) with a CSS fallback.',
+    ai: 'Paste it into your favorite AI generator. Each model reads prompts a little differently, so treat it as a starting point.',
+  };
+  let codeCache = { key: '', text: '' };
+  function codeText() {
+    const s = store.state;
+    const key = `${store.rev}|${prefs.codeFmt}|${prefs.aiTarget}|${prefs.codeAnim}|${getLoopT().toFixed(3)}`;
+    if (codeCache.key === key) return codeCache.text;
+    let text;
+    try {
+      const g = gridFor(s.canvas.width / s.canvas.height);
+      const px = renderPixels(s, g.cols * 16, g.rows * 16, getLoopT());
+      const m = buildModel(s, sampleGrid(px.data, px.width, px.height, g.cols, g.rows));
+      text = generate(prefs.codeFmt, s, m, { animate: prefs.codeAnim, aiTarget: prefs.aiTarget, slugName: slug(s.name) });
+    } catch (e) {
+      text = `Couldn’t create the code: ${e.message}`;
+    }
+    codeCache = { key, text };
+    return text;
+  }
+  async function copyCode() {
+    const text = codeText();
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(prefs.codeFmt === 'ai' ? 'Prompt copied' : 'Code copied');
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(codeEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      toast('Press Ctrl+C (⌘C) to copy');
+    }
+  }
+  function downloadCode() {
+    const f = CODE_FORMATS.find((x) => x.value === prefs.codeFmt) || CODE_FORMATS[0];
+    const name = prefs.codeFmt === 'ai' ? `${slug(store.state.name)}-prompt.txt` : prefs.codeFmt === 'react' ? 'HueloopBackground.jsx'
+      : prefs.codeFmt === 'swiftui' ? 'HueloopBackground.swift' : prefs.codeFmt === 'flutter' ? 'hueloop_background.dart'
+        : prefs.codeFmt === 'tokens' ? `${slug(store.state.name)}-tokens.txt` : `${slug(store.state.name)}.${f.ext}`;
+    downloadBlob(new Blob([codeText()], { type: `${f.mime};charset=utf-8` }), name).then((ok) => ok && toast('Saved'));
+  }
+  const codeTab = h('div', { class: 'tab-pane' },
+    h('p', { class: 'lead' }, 'Use your design in code: websites, apps, design tools and AI image or video generators.'),
+    field('Format', codeFmt.el), fAi, fAnim, codeBox,
+    h('div', { class: 'btn-row' },
+      h('button', { type: 'button', class: 'btn primary wide', onclick: copyCode }, icon('copy', 16), 'Copy'),
+      h('button', { type: 'button', class: 'btn wide', onclick: downloadCode }, icon('download', 16), 'Download')),
+    codeNote);
+
   // ---- Project tab
   const nameInput = h('input', { type: 'text', class: 'text-input', maxlength: 60, 'aria-label': 'Project name' });
   nameInput.addEventListener('change', () => store.set('name', nameInput.value.trim() || 'Untitled'));
@@ -245,11 +318,12 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
 
   const tabs = [
     { id: 'image', label: 'Image', icon: 'image', el: imageTab },
-    { id: 'video', label: 'Video & GIF', icon: 'film', el: videoTab },
-    { id: 'wallpaper', label: 'Live wallpaper', icon: 'code', el: wallTab },
+    { id: 'video', label: 'Video', title: 'Video (MP4, WebM) and GIF', icon: 'film', el: videoTab },
+    { id: 'wallpaper', label: 'Live wallpaper', icon: 'monitor', el: wallTab },
+    { id: 'code', label: 'Code', icon: 'code', el: codeTab },
     { id: 'project', label: 'Project', icon: 'file', el: projectTab },
   ];
-  const tabBtns = tabs.map((t) => h('button', { type: 'button', class: 'tab', role: 'tab', onclick: () => set('tab')(t.id) }, icon(t.icon, 15), t.label));
+  const tabBtns = tabs.map((t) => h('button', { type: 'button', class: 'tab', role: 'tab', title: t.title || '', onclick: () => set('tab')(t.id) }, icon(t.icon, 15), t.label));
   const body = h('div', { class: 'tab-body' }, tabs.map((t) => t.el));
   const closeBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Close (Esc)', onclick: () => close() }, icon('close', 16));
   const dialog = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'export-title' },
@@ -265,7 +339,14 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   function update() {
     tabBtns.forEach((b, i) => b.classList.toggle('active', tabs[i].id === prefs.tab));
     tabs.forEach((t) => (t.el.hidden = t.id !== prefs.tab));
-    [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps].forEach((x) => x.refresh());
+    [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps, codeFmt, aiTarget, codeAnim].forEach((x) => x.refresh());
+    if (prefs.tab === 'code') {
+      fAi.hidden = prefs.codeFmt !== 'ai';
+      fAnim.hidden = !['css', 'react'].includes(prefs.codeFmt) || store.state.output !== 'motion';
+      codeBox.classList.toggle('wrap', prefs.codeFmt === 'ai');
+      codeEl.textContent = codeText();
+      codeNote.textContent = CODE_NOTES[prefs.codeFmt] || '';
+    }
     const s = store.state;
     qField.hidden = prefs.format === 'png';
     const pro_ = isPro();

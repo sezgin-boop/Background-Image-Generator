@@ -138,6 +138,19 @@ export function renderThumbnail(state, width, height, loopT = 0.12) {
   return r.canvas.toDataURL('image/jpeg', 0.86);
 }
 
+/** Render a small frame and return its pixels, top row first (for code export color sampling). */
+export function renderPixels(state, width, height, loopT = 0) {
+  const r = prepare(state);
+  renderFrame(r, state, loopT, { width, height });
+  const gl = r.gl;
+  const raw = new Uint8Array(width * height * 4);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+  const data = new Uint8Array(raw.length);
+  const row = width * 4;
+  for (let y = 0; y < height; y++) data.set(raw.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+  return { data, width, height };
+}
+
 const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
 
 export async function exportImage(state, loopT, { format = 'png', scale = 1, quality = 0.92, maxSide, watermark = false } = {}) {

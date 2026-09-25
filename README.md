@@ -121,6 +121,13 @@ Any setting can be animated, not just the built-in motion:
   - Plash on macOS
   - an OBS browser source or signage screen
   - an `<iframe>` hero background on a website
+- **Code.** Your design as code for developers, designers and AI tools, ready to copy or download:
+  - **CSS**, **Tailwind** and **React**: linear, radial and conic designs become real gradients whose colors are sampled from the design itself (blend space, tone curve, repeats and bands included). Mesh designs become layered soft blobs, suns and planets become circle layers, and line, grid and ring patterns become repeating gradients. It includes optional CSS motion (with `@property`, and it respects reduced-motion settings) and a film-grain overlay.
+  - **SVG** (keeps radial focal points), **SwiftUI** and **Flutter** versions of the same.
+  - **Design tokens** in the W3C format for Tokens Studio and Style Dictionary, plus CSS variables.
+  - **Website embed**: a hero section with the live wallpaper (or an MP4) behind your content and a CSS fallback.
+  - **AI prompt** for image models (ChatGPT, Gemini, Firefly, Flux, Stable Diffusion, with a negative prompt), **Midjourney** (with `--ar` for your canvas) or **video models** (Sora, Veo, Runway, Kling; describes the motion and the seamless loop). It names your colors, shapes, objects, glass, patterns, effects and text in plain words.
+  - Anything a gradient can't express (glass, warps, particles) is approximated from a render of the design, and each file says what it leaves out.
 - **Project.** Share links that contain the whole design, save and open `.json` files (which include your picture), and autosave in the browser.
 
 ### Workflow
@@ -228,6 +235,7 @@ js/layers.js            Image and text layers: picture storage (IndexedDB), font
 js/audio.js             Microphone / music-file analyser: bass, mids, highs and volume levels
 js/random.js            Palette and scene randomizers
 js/export.js            Image, wallpaper pack, video (WebCodecs), GIF and live-wallpaper export
+js/codegen.js           Code export: CSS, Tailwind, SVG, React, SwiftUI, Flutter, tokens, embed and AI prompts
 js/gif.js               Animated GIF encoder (median-cut palette, ordered dither, LZW)
 js/zip.js               Minimal ZIP writer for the wallpaper pack
 js/ui/*.js              Controls, panels, gradient editor, curve editor, stage, keyframe editor, export dialog
