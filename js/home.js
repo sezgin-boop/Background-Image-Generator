@@ -25,9 +25,9 @@ function presetState(id) {
   return s;
 }
 
-/** Calls fn(true/false) as the element comes into and goes out of view. */
-function watch(el, fn, rootMargin = '0px') {
-  const io = new IntersectionObserver((entries) => entries.forEach((e) => fn(e.isIntersecting)), { rootMargin });
+/** Calls fn(true/false) as the element comes into and goes out of view (at least `ratio` of it shown). */
+function watch(el, fn, rootMargin = '0px', ratio = 0) {
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => fn(e.isIntersecting && e.intersectionRatio >= ratio - 0.001)), { rootMargin, threshold: [0, ratio] });
   io.observe(el);
 }
 
@@ -260,36 +260,39 @@ function advanceHero(now) {
   if (fill >= 1 && !reduced) showHero(hero.i + 1);
 }
 
-// ---- Closing section: Ring of Fire fills the whole screen behind the last call to action. It has
-// its own renderer (set up as the section comes near) so it's as sharp as the hero.
+// ---- Large live backgrounds (the closing section, the Motion graphics card). Each has its own
+// renderer, set up as it comes near, so it's as sharp as the hero.
 
-const final = { r: null, canvas: $('#final-canvas'), state: null, visible: false, drawn: false, last: 0 };
-function setupFinal() {
-  watch($('.final'), (v) => {
-    final.visible = v;
-    if (v && final.r === null) {
+const bigs = [];
+function bigLive(section, canvas, id, { speed = 1, offset = 0 } = {}) {
+  const b = { r: null, canvas, id, state: null, speed, offset, visible: false, drawn: false, last: 0 };
+  watch(section, (v) => {
+    b.visible = v;
+    if (v && b.r === null) {
       try {
-        final.r = new Renderer(final.canvas);
-        final.state = presetState('ring-of-fire');
+        b.r = new Renderer(canvas);
+        b.state = presetState(id);
       } catch {
-        final.r = false;
+        b.r = false;
       }
     }
     wake();
   }, '600px');
+  bigs.push(b);
+  return b;
 }
-function drawFinal(now) {
-  if (final.drawn && now - final.last < quality().heroMs) return;
+function drawBig(b, now) {
+  if (b.drawn && now - b.last < quality().heroMs) return;
   try {
-    if (!renderFull(final.r, final.canvas, final.state, now, 0.55, 0.3)) return;
+    if (!renderFull(b.r, b.canvas, b.state, now, b.speed, b.offset)) return;
   } catch (e) {
     console.warn('Render failed', e);
-    final.r = false;
+    b.r = false;
     return;
   }
-  final.drawn = true;
-  final.last = now;
-  final.canvas.classList.add('live');
+  b.drawn = true;
+  b.last = now;
+  b.canvas.classList.add('live');
 }
 
 // ---- The animation loop (idle while nothing is on screen)
@@ -307,8 +310,9 @@ function tick(now) {
     drawHero(now);
     busy = !reduced;
   }
-  if (final.r && final.visible) {
-    drawFinal(now);
+  for (const b of bigs) {
+    if (!b.r || !b.visible) continue;
+    drawBig(b, now);
     busy = busy || !reduced;
   }
   for (const t of lives) {
@@ -447,10 +451,11 @@ function setupHow() {
     how.stageVisible = v;
     syncScenes();
   });
+  // On phones each box starts once most of it is on screen, so its opening is seen.
   scenes.forEach((s, i) => watch(s, (v) => {
     how.sceneVisible[i] = v;
     syncScenes();
-  }));
+  }, '0px', 0.6));
   how.controllers = [pickScene(), tuneScene(), playScene(), exportScene()];
   const onLayout = () => {
     if (pinned.matches) howScroll();
@@ -1010,6 +1015,81 @@ function setupGallery() {
   });
 }
 
+// ---- What's next: the Motion graphics card is drawn onto the page like a frame in a design tool
+// (a cursor drags it out, with its size shown), then its content animates in like motion graphics.
+
+function setupMograph() {
+  const card = $('#mograph');
+  bigLive(card, $('.mg-bg', card), 'aura-aurora-mesh', { speed: 0.5 });
+  // Letters of the title, for the kinetic type
+  const title = $('.mg-title', card);
+  const text = title.textContent;
+  title.setAttribute('aria-label', text);
+  title.textContent = '';
+  [...text].forEach((c, i) => {
+    const span = document.createElement('span');
+    span.className = 'ch';
+    span.setAttribute('aria-hidden', 'true');
+    span.textContent = c;
+    span.style.setProperty('--i', i);
+    title.append(span);
+  });
+  $$('.mg-chips span', card).forEach((el, i) => el.style.setProperty('--i', i));
+  if (reduced) {
+    card.classList.add('live');
+    return;
+  }
+  card.classList.add('armed');
+  const marquee = $('.mg-marquee', card);
+  const size = $('.mg-size', card);
+  const cursor = $('.mg-cursor', card);
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const frames = (ms, fn) => new Promise((resolve) => {
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms);
+      fn(k);
+      if (k < 1) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
+  });
+  const at = (x, y) => (cursor.style.transform = `translate(${x}px, ${y}px)`);
+  let played = false;
+  async function play() {
+    played = true;
+    const W = card.offsetWidth;
+    const H = card.offsetHeight;
+    // The cursor comes in to the top-left corner...
+    await frames(600, (k) => {
+      const e = ease(k);
+      at(-60 + 60 * e, -50 + 50 * e);
+      cursor.style.opacity = String(k);
+    });
+    await wait(150);
+    card.classList.add('dragging');
+    // ...and drags out the frame, its size counting up beside it.
+    await frames(1400, (k) => {
+      const e = ease(k);
+      marquee.style.setProperty('--w', `${W * e}px`);
+      marquee.style.setProperty('--h', `${H * e}px`);
+      size.textContent = `${Math.round(W * e)} × ${Math.round(H * e)}`;
+      at(W * e, H * e);
+    });
+    card.classList.add('placed');
+    await wait(450);
+    card.classList.add('live');
+    await frames(700, (k) => at(W - 60 * ease(k), H + 24 * ease(k)));
+    cursor.style.opacity = '0';
+    await wait(700);
+    card.classList.add('settled');
+  }
+  watch(card, (v) => {
+    if (v && !played) play();
+  }, '0px', 0.55);
+}
+
 // ---- Pricing, from the store settings in js/config.js
 
 function setupPricing() {
@@ -1056,7 +1136,8 @@ function start() {
   setupHow();
   setupFeatures();
   setupGallery();
-  setupFinal();
+  bigLive($('.final'), $('#final-canvas'), 'ring-of-fire', { speed: 0.55, offset: 0.3 });
+  setupMograph();
   onScroll();
   wake();
 }
