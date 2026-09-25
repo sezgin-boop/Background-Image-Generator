@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Hueloop trailer</title>
+  <link rel="stylesheet" href="trailer.css">
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1. The void: a single spark in the dark -->
+  <section class="scene" id="s-void">
+    <h2 class="big" id="v1">Every intro.</h2>
+    <h2 class="big" id="v2">Every stream.</h2>
+    <h2 class="big" id="v3">Every slide.</h2>
+    <h2 class="big" id="v4">It all starts with <span class="dim">a background.</span></h2>
+  </section>
+
+  <!-- 2. Flat: the background everyone settles for -->
+  <section class="scene" id="s-flat">
+    <div class="flat-bg" id="flat-bg"></div>
+    <div class="file-tag" id="file-tag"><b>background_final_FINAL_v7.jpg</b><span>1280 × 720 · 84 KB · static</span></div>
+    <h2 class="big grey" id="f1">Most of them just… sit there.</h2>
+  </section>
+
+  <!-- 3. Ignition: the spark bursts into a real preset -->
+  <section class="scene" id="s-title">
+    <canvas class="full" id="title-canvas" width="1920" height="1080"></canvas>
+    <div class="scrim"></div>
+    <div class="hero-block">
+      <p class="chip" id="title-chip"><span class="chip-dot" id="title-dot"></span><span><b>146</b> presets · 4K video · 8K images</span></p>
+      <h1 class="hero-title" id="title-h"><span id="th1">Backgrounds that</span><br><span id="th2"><span class="shine">come alive.</span></span></h1>
+    </div>
+  </section>
+  <div class="ring" id="ignite-ring"></div>
+
+  <!-- 4. Montage: cuts on the beat -->
+  <section class="scene" id="s-montage">
+    <canvas class="full" id="montage-canvas" width="1920" height="1080"></canvas>
+    <h2 class="mega" id="mega"></h2>
+    <div class="live-pill" id="live-pill"><i></i><span class="muted">Live</span><b id="live-name"></b></div>
+    <div class="counter" id="counter"><span class="muted">PRESET</span> <b id="counter-n">001</b><span class="muted"> / 146</span></div>
+  </section>
+
+  <!-- 5. The wall: every preset at once -->
+  <section class="scene" id="s-wall">
+    <div class="wall-cam"><div class="plane" id="plane"></div></div>
+    <div class="wall-scrim" id="wall-scrim"></div>
+    <div class="wall-copy">
+      <p class="eyebrow" id="wall-eyebrow"><i></i>01 — Pick a preset</p>
+      <h2 class="section-title" id="wall-h">146 presets.</h2>
+      <p class="lede" id="wall-p">Auroras, glass, chrome, space, sparkles and everyday classics.</p>
+    </div>
+  </section>
+
+  <!-- 6. The studio: make it yours -->
+  <section class="scene" id="s-studio">
+    <div class="side-copy" id="studio-copy">
+      <p class="eyebrow" id="studio-eyebrow"><i></i>02 — Make it yours</p>
+      <h2 class="section-title" id="studio-h">Any color.<br>Any mood.</h2>
+      <p class="lede" id="studio-p">Swap the colors in one click, then shape the light with curves, warp and grain.</p>
+    </div>
+    <div class="window" id="win">
+      <div class="win-bar"><i></i><i></i><i></i><span id="win-title">Hueloop Studio — Aurora</span></div>
+      <div class="win-body">
+        <canvas id="studio-canvas" width="1100" height="700"></canvas>
+        <svg class="curve-edit" id="curve-edit" viewBox="0 0 1100 700" preserveAspectRatio="none"><path class="ce-path" id="ce-path"/><g id="ce-handles"></g></svg>
+        <div class="tabs" id="tabs"><span class="on" data-tab="colors">Colors</span><span data-tab="curves">Curves</span></div>
+        <div class="panel" id="panel">
+          <div class="row"><span>Colors</span><div class="swatches" id="swatches"></div></div>
+          <div class="row"><span>Warp</span><div class="slider"><i id="warp-fill"></i><b id="warp-knob"></b></div></div>
+          <div class="row"><span>Grain</span><div class="slider"><i id="grain-fill"></i><b id="grain-knob"></b></div></div>
+        </div>
+        <span class="hint" id="hint">Drag the curve to reshape the light</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Bring it to life: keyframes and seamless loops -->
+  <section class="scene" id="s-life">
+    <canvas class="full" id="life-canvas" width="1920" height="1080"></canvas>
+    <div class="scrim-left"></div>
+    <div class="life-copy">
+      <p class="eyebrow" id="life-eyebrow"><i></i>03 — Bring it to life</p>
+      <h2 class="section-title" id="life-h">Every design<br>moves.</h2>
+      <p class="lede" id="life-p">Seamless loops. Keyframe any setting.</p>
+    </div>
+    <div class="play-chips" id="play-chips"><span class="pill"><i class="rec"></i>Motion</span><span class="pill">60 fps</span><span class="pill" id="loop-pill">∞ Loop <b id="loop-n">1</b></span></div>
+    <div class="timeline" id="timeline">
+      <div class="tl-top"><span class="tl-play"></span><span class="tl-time" id="tl-time">00.0 s</span><span class="tl-time muted" id="tl-end">4.5 s</span></div>
+      <div class="tl-lanes" id="tl-lanes"><b class="tl-head" id="tl-head"></b></div>
+    </div>
+  </section>
+
+  <!-- 8. Export anywhere -->
+  <section class="scene" id="s-export">
+    <div class="export-glow" id="export-glow"></div>
+    <header class="export-head">
+      <p class="eyebrow" id="export-eyebrow"><i></i>04 — Export anywhere</p>
+      <h2 class="section-title" id="export-h">Ship it everywhere.</h2>
+    </header>
+    <div class="laptop" id="laptop"><div class="laptop-screen"><canvas id="laptop-canvas" width="880" height="550"></canvas></div><div class="laptop-base"></div></div>
+    <div class="phone" id="phone"><canvas id="phone-canvas" width="250" height="540"></canvas><span class="notch"></span><span class="lock-time">9:41</span></div>
+    <ul class="export-list" id="export-list">
+      <li><span class="fmt">MP4</span><span class="meta"><b>Video loop</b><small>3840 × 2160 · 60 fps</small></span><span class="bar"><i></i></span><span class="check">✓</span></li>
+      <li><span class="fmt">PNG</span><span class="meta"><b>Image</b><small>7680 × 4320 · 8K</small></span><span class="bar"><i></i></span><span class="check">✓</span></li>
+      <li><span class="fmt">LIVE</span><span class="meta"><b>Live wallpaper</b><small>Windows · macOS · OBS</small></span><span class="bar"><i></i></span><span class="check">✓</span></li>
+      <li><span class="fmt">&lt;/&gt;</span><span class="meta"><b>React component</b><small>+ CSS, Tailwind, SwiftUI, Flutter</small></span><span class="bar"><i></i></span><span class="check">✓</span></li>
+    </ul>
+  </section>
+
+  <!-- 9. Finale: the spark becomes the logo -->
+  <section class="scene" id="s-final">
+    <canvas class="full" id="final-canvas" width="1920" height="1080"></canvas>
+    <div class="scrim final-scrim"></div>
+    <div class="final-block">
+      <div class="wordmark" id="wordmark"><span class="mask"><span class="l">h</span></span><span class="mask"><span class="l">u</span></span><span class="mask"><span class="l">e</span></span><span class="mask"><span class="l">l</span></span><span class="mask"><span class="l">o</span></span><span class="mask"><span class="l wm-o" id="wm-o">o<i id="wm-star"></i></span></span><span class="mask"><span class="l">p</span></span></div>
+      <p class="tagline" id="tagline">Backgrounds that <span class="shine">come alive.</span></p>
+      <div class="cta" id="cta"><span class="btn">Start creating — free <span class="arrow">→</span></span><span class="url">hueloop.app</span></div>
+    </div>
+  </section>
+
+  <div class="flat-overlay vignette"></div>
+  <div class="flat-overlay" id="fade"></div>
+  <div class="spark" id="spark"><div class="spark-glow"></div><svg viewBox="-10 -10 20 20"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></div>
+  <div class="flat-overlay" id="flash"></div>
+  <div class="flat-overlay" id="grain"></div>
+  <svg class="cursor" id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 10.5-6.6 1.2 4 7.3-2.7 1.4-4-7.3L4 20z"/></svg>
+  <div class="click" id="click"></div>
+</div>
+<script type="module" src="trailer.js"></script>
+</body>
+</html>

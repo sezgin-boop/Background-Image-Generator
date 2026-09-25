@@ -276,6 +276,8 @@ functions/api/license.js  Cloudflare Pages Function: checks Pro license keys wit
 functions/api/account/  Cloudflare Pages Function: accounts (sign-in codes, sessions, favorites, export limits) on D1
 robots.txt, _headers    Crawler rules (AI crawlers blocked) and security and caching headers
 terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
+trailer/                A 48-second launch trailer drawn with the app's own renderer, its soundtrack, a
+                        frame-exact video renderer and an After Effects project builder (trailer/README.md)
 ```
 
 Each frame first applies the keyframe tracks to the document (only the branches they touch are copied), and re-bakes the gradient and curve lookup tables if an animated color, stop or curve changed them. Rendering then happens in two passes:
