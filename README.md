@@ -2,7 +2,7 @@
 
 Hueloop is a browser app for designing detailed gradient backgrounds and exporting them as high-resolution images, seamlessly looping videos or live wallpapers. The idea comes from [Colir](https://colir.space/), a curve-driven gradient editor. Hueloop covers the same ground and adds animation, video export and many more effects.
 
-Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES modules. There is no build step. The only server code is a small license check for Pro, and your designs are never uploaded.
+Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES modules. There is no build step. The only server code is the Pro license check and optional email accounts; designs stay in the browser unless someone signs in and saves them to their account.
 
 ## Features
 
@@ -166,7 +166,7 @@ Hueloop is free to use, with a paid **Pro** plan: **€4.99 a month** or **€29
 | Every editing tool, object and effect | Everything in Free |
 | 5 exports a day and 20 a month | Unlimited exports |
 | Images at 1× and 2× (up to 4K), in any standard shape | Images at 3× and 4× (up to 8K), custom sizes and the wallpaper pack |
-| Video up to 1440p at 30 fps, one loop, Standard or High quality, and GIFs, with a small "Made with Hueloop" mark | Video up to 4K, 50 and 60 fps, several loops and Best quality, with no mark |
+| Video up to 1080p at 30 fps, one loop, Standard or High quality, and GIFs, with a small "Made with Hueloop" mark | Video in 1440p and 4K, 50 and 60 fps, several loops and Best quality, with no mark |
 | A preview of the code export | Code and AI prompt export: copy and download |
 | Most presets (Pro presets can be opened and edited) | Every preset (Moodboard, Chromatic, Light & chrome, Type) |
 | Image and text layers in the editor (images exported with them carry the mark) | Live wallpapers |
@@ -176,6 +176,7 @@ Buyers get a license key by email and paste it into **Go Pro → Already bought 
 ### Accounts
 People sign in with their email: Hueloop emails a 6-digit code and a one-click link (no password). You can design without signing in; free exports need an account, so the daily and monthly limits apply to each person. The account keeps:
 - **Favorites.** A heart on every preset card; favorites are shown first, and the ♥ Favorites chip shows only them. They are kept in the browser too, and merged into the account when you sign in.
+- **Saved designs.** **Save** in the top bar (Ctrl/Cmd+S) keeps your version of a design under a name, and the **My designs** chip in Presets lists them with thumbnails to open or delete (with Undo). The button lights up once a preset has changes. Signed out, designs are kept in the browser; on sign-in they move to the account (up to 100, stored the way share links encode them, so a picture in the image layer stays on the device it was added on).
 - **Free exports.** 5 a day and 20 a month, counted on the server. A cancelled or failed export doesn't count.
 - **Pro.** The linked license, on every device.
 
@@ -261,8 +262,9 @@ js/config.js            Pro checkout links, prices and the license token public 
 js/pro.js               Pro license (activation, signed tokens, daily re-check), what needs Pro
 js/frame.js             One frame: applies keyframes and pacing, re-bakes lookup tables, renders
 js/layers.js            Image and text layers: picture storage (IndexedDB), fonts, text drawing, clock
-js/account.js           Email sign-in, favorites sync, free export counts and account-linked Pro
+js/account.js           Email sign-in, favorites and saved-design sync, free export counts and account-linked Pro
 js/favorites.js         Favorite presets (shown first)
+js/designs.js           Saved designs ("My designs"): in the browser, or with the account when signed in
 js/variations.js        Color variations of each preset (OKLCH hue turns and tints)
 js/random.js            Palette and scene randomizers
 js/export.js            Image, wallpaper pack, video (WebCodecs), GIF and live-wallpaper export
@@ -270,10 +272,10 @@ js/yuv.js               Dithered RGB to BT.709 video-color conversion for video 
 js/codegen.js           Code export: CSS, Tailwind, SVG, React, SwiftUI, Flutter, tokens, embed and AI prompts
 js/gif.js               Animated GIF encoder (median-cut palette, ordered dither, LZW)
 js/zip.js               Minimal ZIP writer for the wallpaper pack
-js/ui/*.js              Controls, panels, gradient editor, curve editor, stage, keyframe editor, export dialog
+js/ui/*.js              Controls, panels, gradient editor, curve editor, stage, keyframe editor, export dialog, Pro and sign-in windows, Save and My designs
 vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
 functions/api/license.js  Cloudflare Pages Function: checks Pro license keys with Lemon Squeezy and signs license tokens
-functions/api/account/  Cloudflare Pages Function: accounts (sign-in codes, sessions, favorites, export limits) on D1
+functions/api/account/  Cloudflare Pages Function: accounts (sign-in codes, sessions, favorites, saved designs, export limits) on D1
 robots.txt, _headers    Crawler rules (AI crawlers blocked) and security and caching headers
 terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
 ```

@@ -7,6 +7,8 @@ import { SCENE_PRESETS, PRESET_CATEGORIES } from './presets.js';
 import { createFavorites } from './favorites.js';
 import { createAccount } from './account.js';
 import { createAccountDialog } from './ui/account-dialog.js';
+import { createDesigns } from './designs.js';
+import { createDesignsUi } from './ui/designs-ui.js';
 import { randomScene } from './random.js';
 import { CYCLE, PALETTES, applyPalette } from './palettes.js';
 import { renderThumbnail } from './export.js';
@@ -143,6 +145,23 @@ async function main() {
       ? () => account.requestSignIn('Sign in with the email you used to buy Pro, and Pro turns on by itself.')
       : null;
   });
+  // ---- Saved designs ("My designs"), in this browser or with the account.
+  const designs = createDesigns(account);
+  const designsUi = createDesignsUi({
+    store,
+    designs,
+    account,
+    button: $('save'),
+    showDesigns: () => {
+      setMobileTab('presets', true);
+      setPresetFilter('mine');
+      presetsEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    },
+    onOpen: (s) => openDocument(s),
+    onListChange: () => syncMineChip(),
+  });
+  ui.designs = designsUi;
+  if (from !== 'autosave') designsUi.detach();
   account.ready = account.init().then(({ signedInByLink, linkError }) => {
     if (signedInByLink) toast(`Signed in as ${account.email}${pro.isPro() ? ' · Pro' : ''}`);
     if (linkError) toast(linkError, { error: true, ms: 5000 });
@@ -171,14 +190,22 @@ async function main() {
   } catch {
     /* storage unavailable */
   }
-  const CATS = [PRESET_CATEGORIES[0], { id: 'favorites', label: 'Favorites' }, ...PRESET_CATEGORIES.slice(1)];
+  const CATS = [PRESET_CATEGORIES[0], { id: 'mine', label: 'My designs' }, { id: 'favorites', label: 'Favorites' }, ...PRESET_CATEGORIES.slice(1)];
   const filterBtns = CATS.map((cat) =>
-    h('button', { type: 'button', class: `filter-chip${cat.id === 'favorites' ? ' fav-chip' : ''}`, 'data-cat': cat.id, onclick: () => setPresetFilter(cat.id) },
-      cat.id === 'favorites' ? icon('heart', 11) : null, cat.label));
-  const favChip = filterBtns[1];
+    h('button', { type: 'button', class: `filter-chip${cat.id === 'favorites' ? ' fav-chip' : cat.id === 'mine' ? ' mine-chip' : ''}`, 'data-cat': cat.id, onclick: () => setPresetFilter(cat.id) },
+      cat.id === 'favorites' ? icon('heart', 11) : cat.id === 'mine' ? icon('folder', 11) : null, cat.label));
+  const mineChip = filterBtns[1];
+  const favChip = filterBtns[2];
+  function syncMineChip() {
+    mineChip.hidden = !designs.list().length;
+    setPresetFilter(presetFilter);
+  }
   function setPresetFilter(id) {
     presetFilter = CATS.some((c) => c.id === id) ? id : 'all';
     if (presetFilter === 'favorites' && !favorites.list.length) presetFilter = 'all';
+    if (presetFilter === 'mine' && !designs.list().length) presetFilter = 'all';
+    presetsGrid.hidden = presetFilter === 'mine';
+    designsUi.grid.hidden = presetFilter !== 'mine';
     filterBtns.forEach((b) => b.classList.toggle('active', b.dataset.cat === presetFilter));
     cards.forEach((c) => (c.item.hidden = presetFilter === 'favorites' ? !favorites.has(c.p.id) : presetFilter !== 'all' && !(c.p.tags || []).includes(presetFilter)));
     try {
@@ -187,7 +214,7 @@ async function main() {
       /* storage unavailable */
     }
   }
-  const presetsEl = h('div', { class: 'presets' }, h('div', { class: 'preset-filters' }, filterBtns), presetsGrid);
+  const presetsEl = h('div', { class: 'presets' }, h('div', { class: 'preset-filters' }, filterBtns), presetsGrid, designsUi.grid);
   /** Favorites first (newest first), then every other preset in its usual order. */
   function arrangePresets() {
     const favs = favorites.list;
@@ -205,6 +232,7 @@ async function main() {
     setPresetFilter(presetFilter);
   }
   favorites.onChange(arrangePresets);
+  mineChip.hidden = !designs.list().length;
   arrangePresets();
 
   function applyPreset(p) {
@@ -222,7 +250,18 @@ async function main() {
     ui.patternLayer = 0;
     ui.element = 0;
     time = output === 'still' ? time : 0;
+    designsUi.detach();
     toast(`Preset · ${p.name}`);
+  }
+
+  /** Open a saved design (Undo brings back what was open before). */
+  function openDocument(s) {
+    store.replace(s);
+    ui.selectedStop = 0;
+    ui.patternLayer = 0;
+    ui.element = 0;
+    time = 0;
+    setPlaying(s.output === 'motion' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
   function surprise() {
@@ -552,6 +591,11 @@ async function main() {
     const t = e.target;
     const typing = t instanceof HTMLInputElement && !['range', 'checkbox', 'button', 'color'].includes(t.type) || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
     const mod = e.metaKey || e.ctrlKey;
+    if (mod && !e.altKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (!exportDialog.isOpen && !document.querySelector('.modal-backdrop:not([hidden])')) designsUi.quickSave();
+      return;
+    }
     if (mod && e.key.toLowerCase() === 'z') {
       if (typing) return;
       e.preventDefault();
