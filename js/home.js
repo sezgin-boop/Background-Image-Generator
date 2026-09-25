@@ -7,6 +7,7 @@ import { renderFrame } from './frame.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES } from './presets.js';
 import { hydrate, clone } from './state.js';
 import { hueShifter } from './variations.js';
+import { animate, normalizeTracks } from './keyframes.js';
 import { PRO } from './config.js';
 import { PRO_PRESETS } from './pro.js';
 
@@ -73,7 +74,8 @@ function tileRenderer() {
   return shared;
 }
 
-const loopTime = (state, now, offset = 0) => ((now / 1000 / (state.anim.duration || 12)) + offset) % 1;
+/** Loop time at `now`; `speed` below 1 plays calmer than the design's own pace. */
+const loopTime = (state, now, offset = 0, speed = 1) => (((now / 1000) * speed) / (state.anim.duration || 12) + offset) % 1;
 
 /** Render a state at loop time t with the shared renderer; returns its canvas (or null). */
 function drawTile(state, t) {
@@ -136,11 +138,11 @@ function paintThumb(canvas, id) {
 
 // Boxes that play a preset while they're on screen (about 30 frames a second each).
 const lives = new Set();
-function live(el, id, { paint, update, offset = 0, active = true } = {}) {
-  const t = { id, state: presetState(id), paint, update, offset, active, visible: false, last: 0, drawn: false };
+function live(el, id, { paint, update, prepare = (s) => s, offset = 0, speed = 1, active = true } = {}) {
+  const t = { id, state: prepare(presetState(id)), paint, update, offset, speed, active, visible: false, last: 0, drawn: false };
   t.setPreset = (next) => {
     t.id = next;
-    t.state = presetState(next);
+    t.state = prepare(presetState(next));
     t.drawn = false;
   };
   watch(el, (v) => {
@@ -153,7 +155,7 @@ function live(el, id, { paint, update, offset = 0, active = true } = {}) {
 
 function renderLive(t, now) {
   t.update?.(t.state, now);
-  const lt = loopTime(t.state, now, t.offset);
+  const lt = loopTime(t.state, now, t.offset, t.speed);
   const src = drawTile(t.state, lt);
   if (src) t.paint(src, lt);
   t.drawn = true;
@@ -163,15 +165,18 @@ function renderLive(t, now) {
 // ---- Hero: a few showpiece presets, one after another
 
 const HERO = ['aura-phantom-arc', 'aurora-night', 'molten-silk', 'aura-galactic-bloom', 'sparko'];
-const SLIDE_MS = 9000;
+const SLIDE_MS = 10000;
+const HERO_SPEED = 0.6; // calmer than the presets' own pace
 const heroEl = $('.hero');
 const heroBg = $('#hero-bg');
 const heroCanvas = $('#hero-canvas');
-const hero = { r: null, i: 0, state: null, start: 0, last: 0, drawn: false, covered: false, switching: false, dots: [] };
+const hero = { r: null, i: 0, state: null, start: 0, last: 0, drawn: false, covered: false, fadeIn: false, dots: [] };
+let heroReady;
+const heroFirstFrame = new Promise((resolve) => (heroReady = resolve));
 
 function setupHero() {
   try {
-    hero.r = new Renderer(heroCanvas);
+    hero.r = new Renderer(heroCanvas, { preserveDrawingBuffer: true });
   } catch {
     document.documentElement.classList.add('no-gl');
     return;
@@ -190,30 +195,28 @@ function setupHero() {
   showHero(0, true);
 }
 
+/** Show background i: the last frame stays underneath while the new one fades in over it. */
 function showHero(i, first = false) {
   hero.i = (i + HERO.length) % HERO.length;
-  const set = () => {
-    hero.switching = false;
-    const id = HERO[hero.i];
-    hero.state = presetState(id);
-    hero.start = performance.now();
-    hero.drawn = false;
-    $('#hero-name').textContent = byId.get(id).name;
-    $('#hero-open').href = studioLink(id);
-    hero.dots.forEach((d, j) => {
-      d.setAttribute('aria-selected', String(j === hero.i));
-      d.style.setProperty('--fill', j < hero.i ? 1 : 0);
-    });
-    heroBg.classList.remove('swap');
-    wake();
-  };
-  if (first) {
-    set();
-    return;
+  if (!first && hero.drawn) {
+    const prev = $('#hero-prev');
+    prev.width = heroCanvas.width;
+    prev.height = heroCanvas.height;
+    prev.getContext('2d').drawImage(heroCanvas, 0, 0);
+    heroBg.classList.add('swap');
   }
-  hero.switching = true;
-  heroBg.classList.add('swap');
-  setTimeout(set, 450);
+  const id = HERO[hero.i];
+  hero.state = presetState(id);
+  hero.start = performance.now();
+  hero.drawn = false;
+  hero.fadeIn = true;
+  $('#hero-name').textContent = byId.get(id).name;
+  $('#hero-open').href = studioLink(id);
+  hero.dots.forEach((d, j) => {
+    d.setAttribute('aria-selected', String(j === hero.i));
+    d.style.setProperty('--fill', j < hero.i ? 1 : 0);
+  });
+  wake();
 }
 
 function drawHero(now) {
@@ -229,7 +232,7 @@ function drawHero(now) {
   hero.state.canvas.width = size.width;
   hero.state.canvas.height = size.height;
   try {
-    renderFrame(hero.r, hero.state, loopTime(hero.state, now, 0.1), size);
+    renderFrame(hero.r, hero.state, loopTime(hero.state, now, 0.1, HERO_SPEED), size);
   } catch (e) {
     console.warn('Hero render failed', e);
     hero.r = null;
@@ -238,13 +241,18 @@ function drawHero(now) {
   heroBg.classList.add('live');
   hero.drawn = true;
   hero.last = now;
+  heroReady();
+  if (hero.fadeIn) {
+    hero.fadeIn = false;
+    requestAnimationFrame(() => heroBg.classList.remove('swap'));
+  }
   advanceHero(now);
 }
 
 function advanceHero(now) {
   const fill = (now - hero.start) / SLIDE_MS;
   hero.dots[hero.i]?.style.setProperty('--fill', Math.min(1, fill));
-  if (fill >= 1 && !reduced && !hero.switching) showHero(hero.i + 1);
+  if (fill >= 1 && !reduced) showHero(hero.i + 1);
 }
 
 // ---- The animation loop (idle while nothing is on screen)
@@ -315,7 +323,7 @@ $$('#nav-links a').forEach((a) => a.addEventListener('click', () => {
 // ---- Reveal on scroll, with a small stagger inside each group
 
 function setupReveal() {
-  for (const group of ['.stats', '.bento', '.personas', '.road', '.plans', '.faq-list', '.hero-inner']) {
+  for (const group of ['.stats', '.bento', '.personas', '.road', '.plans', '.faq-list']) {
     $$(`${group} > .reveal`).forEach((el, i) => el.style.setProperty('--d', `${Math.min(i, 8) * 0.07}s`));
   }
   if (reduced) {
@@ -413,7 +421,8 @@ function setupHow() {
 
 // Scene 1: a cursor picks presets from a grid; each one grows to fill the preview.
 function pickScene() {
-  const PICKS = ['aura-rainbow-flare', 'kaleido-bloom', 'aurora-night', 'liquid-chrome', 'ring-of-fire', 'candy-swirl'];
+  // Free favorites and Pro presets, mixed.
+  const PICKS = ['aura-rainbow-flare', 'chrome-ribbons', 'aurora-night', 'deep-spotlight', 'ring-of-fire', 'crimson-wave'];
   const scene = $('.scene-pick');
   const grid = $('#pick-grid');
   const liveEl = $('#pick-live');
@@ -430,6 +439,12 @@ function pickScene() {
     const name = document.createElement('span');
     name.textContent = byId.get(id).name;
     cell.append(c, name);
+    if (PRO_PRESETS.has(id)) {
+      const pro = document.createElement('b');
+      pro.className = 'card-pro';
+      pro.textContent = 'PRO';
+      cell.append(pro);
+    }
     grid.append(cell);
     return { id, cell, canvas: c };
   });
@@ -458,7 +473,7 @@ function pickScene() {
       cursor.classList.add('tap');
       if (!(await pause(run, gen, 320))) return;
       tile.setPreset(id);
-      nameEl.textContent = byId.get(id).name;
+      nameEl.textContent = `${byId.get(id).name}${PRO_PRESETS.has(id) ? ' · Pro' : ''}`;
       liveEl.classList.remove('grow', 'back');
       flipTo(rectIn(cell));
       liveEl.classList.add('show');
@@ -500,80 +515,219 @@ function pickScene() {
   };
 }
 
-// Scene 2: the colors sweep through the moods while warp and grain move.
+// Scene 2: the colors sweep through the moods, then a light's curve is dragged into new shapes.
 function tuneScene() {
-  const ID = 'aurora';
   const scene = $('.scene-tune');
-  const base = presetState(ID);
+  const paint = cover($('.scene-canvas', scene));
+  const tabs = $$('.tune-tabs span', scene);
+  const run = { gen: 0 };
+
+  // Colors: every hue turns together while warp and grain move.
+  const COLOR_ID = 'aurora';
+  const base = presetState(COLOR_ID);
   const shift = hueShifter(base);
   const MOODS = [38, 85, 148, 195, 252, 298, 350];
-  const sw = $('#tune-swatches');
   const dots = MOODS.map((h) => {
     const i = document.createElement('i');
     i.style.background = `oklch(0.72 0.16 ${h})`;
-    sw.append(i);
+    $('#tune-swatches').append(i);
     return i;
   });
   const warpEl = $('#tune-warp');
   const grainEl = $('#tune-grain');
   let lit = -1;
-  const tile = live(scene, ID, {
-    paint: cover($('.scene-canvas', scene)),
-    active: false,
-    update(state, now) {
-      const t = now / 1000;
-      const delta = (t * 24) % 360;
-      shift.apply(state, delta);
-      const wv = 0.5 + 0.5 * Math.sin(t * 0.9);
-      const gv = 0.5 + 0.5 * Math.sin(t * 0.63 + 1.3);
-      state.distort.warp = base.distort.warp * (0.45 + 1.1 * wv);
-      state.effects.grain = 0.03 + 0.32 * gv;
-      warpEl.style.setProperty('--v', wv.toFixed(3));
-      grainEl.style.setProperty('--v', gv.toFixed(3));
-      const hue = (shift.hue + delta) % 360;
-      let best = 0;
-      MOODS.forEach((h, i) => {
-        if (Math.abs(((h - hue + 540) % 360) - 180) < Math.abs(((MOODS[best] - hue + 540) % 360) - 180)) best = i;
-      });
-      if (best !== lit) {
-        dots[lit]?.classList.remove('on');
-        dots[best].classList.add('on');
-        lit = best;
-      }
-    },
+  function colors(state, now) {
+    const t = now / 1000;
+    const delta = (t * 24) % 360;
+    shift.apply(state, delta);
+    const wv = 0.5 + 0.5 * Math.sin(t * 0.9);
+    const gv = 0.5 + 0.5 * Math.sin(t * 0.63 + 1.3);
+    state.distort.warp = base.distort.warp * (0.45 + 1.1 * wv);
+    state.effects.grain = 0.03 + 0.32 * gv;
+    warpEl.style.setProperty('--v', wv.toFixed(3));
+    grainEl.style.setProperty('--v', gv.toFixed(3));
+    const hue = (shift.hue + delta) % 360;
+    const dist = (h) => Math.abs(((h - hue + 540) % 360) - 180);
+    const best = MOODS.reduce((b, h, i) => (dist(h) < dist(MOODS[b]) ? i : b), 0);
+    if (best !== lit) {
+      dots[lit]?.classList.remove('on');
+      dots[best].classList.add('on');
+      lit = best;
+    }
+  }
+
+  // Curves: Comet Light's path, with one point dragged around by a cursor.
+  const CURVE_ID = 'comet-light';
+  const svg = $('#curve-edit');
+  const pathEl = $('.ce-path', svg);
+  const cursor = $('#tune-cursor');
+  const start = presetState(CURVE_ID).elements[0].points;
+  const handles = start.map(() => {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('r', '6');
+    $('.ce-handles', svg).append(c);
+    return c;
   });
-  return { on: false, start: () => { tile.active = true; wake(); }, stop: () => { tile.active = false; } };
+  const DRAG = 3;
+  handles[DRAG].classList.add('hot');
+  const ROUTE = [start[DRAG], [0.66, 0.2], [0.27, 0.3], [0.58, 0.58], start[DRAG]];
+  const SEG = 1.9; // seconds per move, including a short rest at the end
+  const smooth = (x) => x * x * (3 - 2 * x);
+  function curves(state, now) {
+    const k = (now - phase.start) / 1000 / SEG;
+    const i = Math.floor(k) % (ROUTE.length - 1);
+    const f = smooth(clamp((k % 1) * 1.3, 0, 1));
+    const [a, b] = [ROUTE[i], ROUTE[i + 1]];
+    const pts = state.elements[0].points;
+    pts[DRAG] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    const px = pts.map(([x, y]) => [x * 720, y * 450]);
+    handles.forEach((c, j) => {
+      c.setAttribute('cx', px[j][0].toFixed(1));
+      c.setAttribute('cy', px[j][1].toFixed(1));
+    });
+    pathEl.setAttribute('d', throughPoints(px));
+    const r = scene.getBoundingClientRect();
+    cursor.style.transform = `translate(${(pts[DRAG][0] * r.width).toFixed(1)}px, ${(pts[DRAG][1] * r.height).toFixed(1)}px)`;
+  }
+
+  const phase = { name: 'colors', start: 0 };
+  const tile = live(scene, COLOR_ID, {
+    active: false,
+    paint,
+    update: (state, now) => (phase.name === 'colors' ? colors(state, now) : curves(state, now)),
+  });
+  function setPhase(name) {
+    phase.name = name;
+    phase.start = performance.now();
+    tile.setPreset(name === 'colors' ? COLOR_ID : CURVE_ID);
+    scene.classList.toggle('curves', name === 'curves');
+    tabs.forEach((t) => t.classList.toggle('on', t.dataset.tab === name));
+  }
+  async function play(gen) {
+    for (;;) {
+      for (const [name, ms] of [['colors', 7000], ['curves', 7600]]) {
+        setPhase(name);
+        scene.classList.remove('fading');
+        if (!(await pause(run, gen, ms))) return;
+        scene.classList.add('fading');
+        if (!(await pause(run, gen, 500))) return;
+      }
+    }
+  }
+  return {
+    on: false,
+    start() {
+      tile.active = true;
+      wake();
+      run.gen++;
+      if (!reduced) play(run.gen);
+    },
+    stop() {
+      tile.active = false;
+      run.gen++;
+      scene.classList.remove('fading');
+    },
+  };
 }
 
-// Scene 3: an animated preset on a timeline with keyframes.
+/** A smooth SVG path through points (Catmull-Rom). */
+function throughPoints(p) {
+  const f = (v) => v.toFixed(1);
+  let d = `M${f(p[0][0])} ${f(p[0][1])}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const [p0, p1, p2, p3] = [p[i - 1] || p[i], p[i], p[i + 1], p[i + 2] || p[i + 1]];
+    d += ` C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`;
+  }
+  return d;
+}
+
+// Scene 3: real keyframes. Teal Eclipse's beam turns and changes color and its lens grows, on a
+// timeline with a lane for each setting; the loop is seamless.
 function playScene() {
   const scene = $('.scene-play');
   const paint = cover($('.scene-canvas', scene));
+  const LANES = [
+    { path: 'shape.angle', label: 'Beam angle', keys: [[0, 30], [0.5, 76], [1, 30]] },
+    { path: 'gradient.stops.4.color', label: 'Beam color', keys: [[0, '#ff8a3a'], [0.34, '#ff4fd8'], [0.67, '#5fe0ff'], [1, '#ff8a3a']] },
+    { path: 'elements.0.size', label: 'Lens size', keys: [[0, 0.12], [0.5, 0.2], [1, 0.12]] },
+  ];
+  const EDGE = [[0, '#e2451a'], [0.34, '#a3208f'], [0.67, '#1a7fa8'], [1, '#e2451a']];
+  const toKeys = (keys) => keys.map(([t, v]) => ({ t, v, ease: 'smooth' }));
+  const tracks = normalizeTracks([
+    ...LANES.map((l) => ({ path: l.path, label: l.label, keys: toKeys(l.keys) })),
+    { path: 'gradient.stops.3.color', keys: toKeys(EDGE) },
+    { path: 'gradient.stops.5.color', keys: toKeys(EDGE) },
+  ]);
+  const lanesEl = $('#tl-lanes');
   const head = $('#tl-head');
+  const colorDot = document.createElement('i');
+  const kfs = [];
+  for (const l of LANES) {
+    const lane = document.createElement('div');
+    lane.className = 'lane';
+    const name = document.createElement('span');
+    name.className = 'lane-name';
+    const dot = l.path.endsWith('color') ? colorDot : document.createElement('i');
+    dot.className = 'lane-dot';
+    name.append(dot, l.label);
+    const track = document.createElement('div');
+    track.className = 'lane-track';
+    for (const [t] of l.keys) {
+      const k = document.createElement('i');
+      k.className = 'kf';
+      k.style.left = `${t * 100}%`;
+      track.append(k);
+      kfs.push([k, t]);
+    }
+    lane.append(name, track);
+    lanesEl.insertBefore(lane, head);
+  }
   const time = $('#tl-time');
-  const keys = $$('.kf', scene).map((k) => [k, parseFloat(k.style.left) / 100]);
-  const tile = live(scene, 'sparko', {
+  const loopEl = $('#tl-loop');
+  const loopPill = loopEl.parentElement;
+  let loops = 1;
+  let prev = 0;
+  const tile = live(scene, 'teal-eclipse', {
     active: false,
+    prepare(state) {
+      state.tracks = tracks;
+      state.anim.duration = 8;
+      // Only the keyframes move it: no floating lens or swaying beam.
+      state.anim.sway = 0;
+      state.elements[0].floatX = 0;
+      state.elements[0].floatY = 0;
+      return state;
+    },
     paint(src, t) {
       paint(src);
-      head.style.left = `${(t * 100).toFixed(2)}%`;
+      lanesEl.style.setProperty('--t', t.toFixed(4));
       time.textContent = `${(t * tile.state.anim.duration).toFixed(1).padStart(4, '0')} s`;
-      keys.forEach(([k, at]) => k.classList.toggle('lit', t >= at && t - at < 0.05));
+      kfs.forEach(([k, at]) => k.classList.toggle('lit', Math.abs(t - at) < 0.035 || Math.abs(t - at) > 0.965));
+      colorDot.style.background = animate(tile.state, t).gradient.stops[4].color;
+      if (t < prev - 0.5) {
+        loopEl.textContent = String(++loops);
+        loopPill.classList.remove('tick');
+        void loopPill.offsetWidth;
+        loopPill.classList.add('tick');
+      }
+      prev = t;
     },
   });
-  $$('.tl-time.muted', scene).forEach((el) => (el.textContent = `${tile.state.anim.duration.toFixed(1)} s`));
+  $('#tl-end').textContent = `${tile.state.anim.duration.toFixed(1)} s`;
   return { on: false, start: () => { tile.active = true; wake(); }, stop: () => { tile.active = false; } };
 }
 
-// Scene 4: the design on a laptop and a phone while the exports finish one by one.
+// Scene 4: a cinematic eclipse on a laptop that opens and a phone that rises, while the exports
+// finish one by one.
 function exportScene() {
   const scene = $('.scene-export');
   const laptop = cover($('.laptop canvas', scene));
   const phoneCanvas = $('.phone canvas', scene);
   const phone = phoneCanvas.getContext('2d');
   const rows = $$('#export-list li');
-  const tile = live(scene, 'aura-iris-halo', {
+  const tile = live(scene, 'eclipse', {
     active: false,
+    speed: 0.7,
     paint(src) {
       laptop(src);
       // The phone shows the middle of the frame.
@@ -584,14 +738,13 @@ function exportScene() {
   const run = { gen: 0 };
   const reset = () => rows.forEach((r) => {
     r.classList.remove('on', 'done');
-    const bar = $('.ex-bar i', r);
-    bar.style.transition = 'none';
+    $('.ex-bar i', r).style.transition = 'none';
     r.style.setProperty('--p', 0);
   });
   async function play(gen) {
+    // Wait for the lid to open.
+    if (!(await pause(run, gen, 2200))) return;
     for (;;) {
-      reset();
-      if (!(await pause(run, gen, 500))) return;
       for (const r of rows) {
         r.classList.add('on');
         $('.ex-bar i', r).style.transition = 'width 1.2s cubic-bezier(0.4, 0, 0.2, 1)';
@@ -600,7 +753,9 @@ function exportScene() {
         r.classList.remove('on');
         r.classList.add('done');
       }
-      if (!(await pause(run, gen, 2200))) return;
+      if (!(await pause(run, gen, 2400))) return;
+      reset();
+      if (!(await pause(run, gen, 500))) return;
     }
   }
   return {
@@ -609,12 +764,21 @@ function exportScene() {
       tile.active = true;
       wake();
       run.gen++;
-      if (reduced) rows.forEach((r) => r.classList.add('done'));
-      else play(run.gen);
+      reset();
+      scene.classList.remove('opened');
+      void scene.offsetWidth;
+      if (reduced) {
+        scene.classList.add('opened');
+        rows.forEach((r) => r.classList.add('done'));
+        return;
+      }
+      requestAnimationFrame(() => scene.classList.add('opened'));
+      play(run.gen);
     },
     stop() {
       tile.active = false;
       run.gen++;
+      scene.classList.remove('opened');
     },
   };
 }
@@ -622,7 +786,7 @@ function exportScene() {
 // ---- Features: a live tile, and code that types itself
 
 function setupFeatures() {
-  live($('#feature-canvas'), 'liquid-prism', { paint: cover($('#feature-canvas')) });
+  live($('#feature-canvas'), 'liquid-prism', { paint: cover($('#feature-canvas')), speed: 0.3 });
 
   const SNIPPETS = [
     ['CSS', '.hero {\n  background:\n    radial-gradient(at 22% 30%, #7c5cff 0, transparent 55%),\n    radial-gradient(at 80% 70%, #ff5e8a 0, transparent 50%),\n    #0b0b12;\n}'],
@@ -809,6 +973,20 @@ function setupPricing() {
   if (months > 1) $('#life-payback').textContent = `Pays for itself in about ${months} months.`;
 }
 
+// ---- Hero intro: once the renderer is set up, the first frame is drawn and the fonts are in, so
+// nothing competes with it and it plays smoothly.
+
+async function heroIntro() {
+  const within = (ms, p) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+  await within(1500, heroFirstFrame);
+  await within(1000, document.fonts?.ready || Promise.resolve());
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  $$('.intro').forEach((el, i) => {
+    el.style.setProperty('--d', `${[0, 0.12, 0.32, 0.5, 0.66][i] ?? 0.7}s`);
+    el.classList.add('in');
+  });
+}
+
 // ---- Start
 
 function start() {
@@ -823,10 +1001,11 @@ function start() {
   setupPricing();
   tileRenderer(); // set up now, so the first animated frame isn't a slow one
   setupHero();
+  heroIntro();
   setupHow();
   setupFeatures();
   setupGallery();
-  live($('#final-canvas'), 'ring-of-fire', { paint: cover($('#final-canvas')) });
+  live($('#final-canvas'), 'ring-of-fire', { paint: cover($('#final-canvas')), speed: 0.55 });
   onScroll();
   wake();
 }
