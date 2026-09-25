@@ -7,6 +7,7 @@ import { renderFrame } from './frame.js';
 import { usedAssets, assetUrls, fontStylesheet } from './layers.js';
 import { GifWriter, buildPalette } from './gif.js';
 import { zipStore } from './zip.js';
+import { rgbaToI420, I420_COLOR_SPACE } from './yuv.js';
 
 let shared = null;
 
@@ -124,11 +125,33 @@ function finished(r, watermark) {
   const { width: w, height: hh } = r.canvas;
   if (c.width !== w) c.width = w;
   if (c.height !== hh) c.height = hh;
-  const ctx = c.getContext('2d');
+  // Read back every frame for video, so keep it in memory rather than on the GPU.
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.clearRect(0, 0, w, hh);
   ctx.drawImage(r.canvas, 0, 0);
   drawWatermark(ctx, w, hh);
   return c;
+}
+
+/**
+ * The finished frame as dithered BT.709 video pixels (I420). Converting here instead of handing the
+ * canvas to the encoder keeps dark gradients free of banding and the colors the same in every browser.
+ */
+function frameI420(r, watermark, { width: w, height: hh }, bufs) {
+  let px;
+  let flipY = false;
+  if (watermark) {
+    const c = finished(r, true);
+    px = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, hh).data;
+  } else {
+    const gl = r.gl;
+    if (!bufs.rgba || bufs.rgba.length !== w * hh * 4) bufs.rgba = new Uint8Array(w * hh * 4);
+    gl.readPixels(0, 0, w, hh, gl.RGBA, gl.UNSIGNED_BYTE, bufs.rgba);
+    px = bufs.rgba;
+    flipY = true; // WebGL rows start at the bottom
+  }
+  bufs.yuv = rgbaToI420(px, w, hh, { flipY, out: bufs.yuv });
+  return bufs.yuv;
 }
 
 /** Small preview image for preset cards. */
@@ -168,7 +191,15 @@ export async function exportImage(state, loopT, { format = 'png', scale = 1, qua
 
 const AVC = ['avc1.640034', 'avc1.640033', 'avc1.64002a', 'avc1.4d0034', 'avc1.4d0033', 'avc1.42e034', 'avc1.42e01f'];
 const VP9 = ['vp09.00.51.08', 'vp09.00.41.08', 'vp09.00.31.08', 'vp09.00.10.08'];
-const QUALITY_BPP = { standard: 0.06, high: 0.12, ultra: 0.25 };
+// Bits per pixel per frame. Soft gradients and film grain need far more than typical footage:
+// below about 0.25 the encoder smooths the grain away and flat areas turn into blocks.
+const QUALITY_BPP = { standard: 0.12, high: 0.3, ultra: 0.6 };
+const MAX_BITRATE = 200e6;
+
+/** Target bitrate (bits per second) for a video export. */
+export function videoBitrate(width, height, fps, quality) {
+  return Math.min(MAX_BITRATE, Math.round(width * height * fps * (QUALITY_BPP[quality] || QUALITY_BPP.high)));
+}
 
 export function videoSupport() {
   return {
@@ -181,14 +212,18 @@ async function pickEncoderConfig(container, width, height, fps, bitrate) {
   const list = container === 'mp4'
     ? [...AVC.map((c) => ({ codec: c, mux: 'avc' })), ...VP9.map((c) => ({ codec: c, mux: 'vp9' }))]
     : [...VP9.map((c) => ({ codec: c, mux: 'V_VP9' })), { codec: 'vp8', mux: 'V_VP8' }];
+  // Some hardware encoders cap the bitrate: step it down before giving up on a codec.
+  const rates = [bitrate, Math.round(bitrate * 0.6), Math.round(bitrate * 0.35)];
   for (const cand of list) {
-    const config = { codec: cand.codec, width, height, bitrate, framerate: fps, latencyMode: 'quality' };
-    if (cand.codec.startsWith('avc1')) config.avc = { format: 'avc' };
-    try {
-      const res = await VideoEncoder.isConfigSupported(config);
-      if (res.supported) return { config: res.config || config, mux: cand.mux };
-    } catch {
-      /* try the next candidate */
+    for (const rate of rates) {
+      const config = { codec: cand.codec, width, height, bitrate: rate, framerate: fps, latencyMode: 'quality' };
+      if (cand.codec.startsWith('avc1')) config.avc = { format: 'avc' };
+      try {
+        const res = await VideoEncoder.isConfigSupported(config);
+        if (res.supported) return { config: res.config || config, mux: cand.mux };
+      } catch {
+        /* try the next candidate */
+      }
     }
   }
   return null;
@@ -202,7 +237,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 export async function exportVideo(state, { container = 'mp4', short = 1080, fps = 30, loops = 1, quality = 'high', watermark = false, onProgress, signal } = {}) {
   const size = sizeForShortSide(state, short);
-  const bitrate = Math.min(150e6, Math.round(size.width * size.height * fps * (QUALITY_BPP[quality] || 0.12)));
+  const bitrate = videoBitrate(size.width, size.height, fps, quality);
   const duration = state.anim.duration;
   const total = Math.max(1, Math.round(duration * loops * fps));
   const support = videoSupport();
@@ -239,12 +274,25 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
   const r = prepare(state);
   const frameDur = 1e6 / fps;
   const keyEvery = Math.max(1, Math.round(fps * 2));
+  const bufs = {};
+  let yuv = true;
   try {
     for (let i = 0; i < total; i++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
       if (encodeError) throw encodeError;
       renderAt(r, state, i, fps, duration, size);
-      const frame = new VideoFrame(finished(r, watermark), { timestamp: Math.round(i * frameDur), duration: Math.round(frameDur) });
+      const timing = { timestamp: Math.round(i * frameDur), duration: Math.round(frameDur) };
+      let frame = null;
+      if (yuv) {
+        try {
+          frame = new VideoFrame(frameI420(r, watermark, size, bufs), {
+            format: 'I420', codedWidth: size.width, codedHeight: size.height, colorSpace: I420_COLOR_SPACE, ...timing,
+          });
+        } catch {
+          yuv = false; // this browser only takes canvas frames
+        }
+      }
+      if (!frame) frame = new VideoFrame(finished(r, watermark), timing);
       encoder.encode(frame, { keyFrame: i % keyEvery === 0 });
       frame.close();
       while (encoder.encodeQueueSize > 4) await wait(2);

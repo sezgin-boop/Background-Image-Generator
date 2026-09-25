@@ -41,7 +41,7 @@ A glass pane in front of the background, in 10 styles: **ribs** (fluted/reeded),
 - Drag the square handle on the canvas to move the mask and the corner handle to resize it. Every mask setting can be keyframed.
 
 ### Objects
-Up to 6 objects on top of any background, of nine kinds. Each has its own position, size, opacity and motion (float path, pulse, spin), independent of the background. Drag them on the canvas and resize with the ring handle.
+Up to 6 objects on top of any background, of eleven kinds. Each has its own position, size, opacity and motion (float path, pulse, spin), independent of the background. Drag them on the canvas and resize with the ring handle.
 - **Lens orb.** A glass ball that refracts whatever is behind it: magnify (0–1), flip like a crystal ball (above 1) or shrink (below 0). It has lens curve, squash, dispersion, highlight, edge shadow, rim light and tint.
 - **Sun.** Three styles: sun, eclipse and glowing ring. Controls include disc, glow and rim colors, glow size, glow that follows the bright arc, rim width, arc length and angle, a diamond-ring flare, a horizontal **lens streak** through the bright point, and rays.
 - **Black hole.** A lensed accretion disk with an arch above and a ring below the shadow. It has hot, mid and cool colors, brightness, heat, disk tilt and length, ring size, streaks, Doppler brightening, a photon ring, angle and background lensing.
@@ -52,6 +52,7 @@ Up to 6 objects on top of any background, of nine kinds. Each has its own positi
 - **Light beams.** Shafts of light (god rays) fanning out from a source, broken up by drifting fog. You can set direction, spread, reach and falloff, number and sharpness of the shafts, fog amount and scale, glinting dust and a glow at the source. The shafts and fog shimmer a whole number of times per loop.
 - **Chrome blob.** A liquid-metal shape made of up to 5 drops that melt together and circle each other. It mirrors a studio sky and ground (or your own gradient) with a sharp horizon. You can set gooeyness, wobble, roundness, extra reflections, horizon, highlight, rim light and a soft shadow.
 - **Planet.** A lit 3D sphere with a flowing surface: **marble** (bands pushed into swirls), a **dotted** mesh, **plain** or **chrome** (it mirrors your gradient). You can set its colors (or use your gradient), pattern size, swirl, dot size, a wobbly outline, the light's direction and how far to the side it is (from front-lit to a thin crescent), rim light, atmosphere glow, gloss, a slice across it and tilt. It spins and its surface flows seamlessly.
+- **Sparks.** Sparkles rising from a line (the bottom edge by default), like embers or fairy dust, in three depth layers: near sparks are bigger, softer and faster. You can set the amount, spark size, **feather** (from crisp points of light to soft, out-of-focus glows), glow, a four-pointed star flare, how high they rise, where they start fading, how much they shrink, depth, a warm glow along the bottom and wind. They sway and twinkle on the way up, and loop seamlessly. Drag the handle at the side to change the width.
 
 ### Pattern layers
 Stack up to 4 pattern layers on any design. There are 16 types:
@@ -112,9 +113,12 @@ Any setting can be animated, not just the built-in motion:
 - Key times are stored as fractions of the loop, so changing the loop length keeps the timing. Keyframes play in the preview, every export and the live wallpaper, and they are saved in projects and share links.
 
 ### Export
-- **Image.** PNG, JPG or WebP at 1×, 2×, 3× or 4× the canvas size, up to your GPU's limit (usually 8K or more).
+- **Shape.** Export horizontally (16:9), vertically (9:16), square, 4:5 or at a custom width and height, whatever shape you designed in. The design is laid out again for the new shape, and a preview shows the result before you download.
+- **Image.** PNG, JPG or WebP at 1×, 2×, 3× or 4× the canvas (or chosen shape) size, up to your GPU's limit (usually 8K or more).
 - **Wallpaper pack.** The same design rendered for several screens at once (desktop 4K, Full HD, ultrawide, MacBook, phone, tablet, square, video call) and downloaded as one `.zip`.
 - **Video.** MP4 (H.264) or WebM (VP9) at 720p, 1080p, 1440p or 4K, and 24, 25, 30, 50 or 60 fps, with 1 to 5 loops per file. Each frame is rendered and encoded individually with WebCodecs (not screen-recorded), so the loop is frame-exact. If WebCodecs is missing, the app falls back to real-time recording.
+  - **Quality**: Standard, High or Best (about 7, 19 or 37 Mbit/s at 1080p30), with the expected file size shown. Soft gradients and film grain need much more than ordinary footage; below High the encoder smooths the grain away and flat areas turn blocky.
+  - Frames are converted to video colors (BT.709) by the app with a fine dither, instead of by the browser, so dark gradients don't band and colors match in every browser.
 - **GIF.** An animated GIF (480 to 1080 px wide, 12 to 25 fps) that loops forever. It uses one palette for the whole loop plus ordered dithering, so gradients don't shimmer.
 - **Live wallpaper.** A single self-contained `.html` file (about 100 KB, plus any picture you added) that renders the animation live at any screen size. You can use it with:
   - Lively Wallpaper or Wallpaper Engine on Windows
@@ -131,8 +135,8 @@ Any setting can be animated, not just the built-in motion:
 - **Project.** Share links that contain the whole design, save and open `.json` files (which include your picture), and autosave in the browser.
 
 ### Workflow
-- 145 curated presets in categories (Everyday, Signature, Moodboard, Chromatic, Aura, Sun & space, Light & chrome, Type, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes. Your picture and text stay when you switch to a preset that has none of its own (a preset's own text, like a tagline, goes away with it).
-  - **Everyday** (free) covers what most people use a background for, based on 2026 wallpaper and video-call trends: calm soft gradients (Cloud Dancer, after Pantone's 2026 color, Soft Pastel), dark screens for always-on displays (Midnight Blue, True Black), warm earthy tones (Quiet Gold, Terracotta Dunes, Olive Grove), nature (Misty Mountains, Ocean Calm, Sunset Glow, Aurora Night, Starry Night), video calls and slides (Studio Backdrop, Office Bokeh, Brand Wall, Slide Deck) and the seasons (Snowfall, Holiday Lights).
+- 146 curated presets in categories (Everyday, Signature, Moodboard, Chromatic, Aura, Sun & space, Light & chrome, Type, Bubbles, Thermal & warp, Gradients, Glass, Grids & lines, Dots, Sparkle), plus **Surprise me** for random scenes. Your picture and text stay when you switch to a preset that has none of its own (a preset's own text, like a tagline, goes away with it).
+  - **Everyday** (free) covers what most people use a background for, based on 2026 wallpaper and video-call trends: calm soft gradients (Cloud Dancer, after Pantone's 2026 color, Soft Pastel), dark screens for always-on displays (Midnight Blue, True Black), warm earthy tones (Quiet Gold, Terracotta Dunes, Olive Grove), nature (Misty Mountains, Ocean Calm, Sunset Glow, Aurora Night, Starry Night), rising sparkles on black (Sparko), video calls and slides (Studio Backdrop, Office Bokeh, Brand Wall, Slide Deck) and the seasons (Snowfall, Holiday Lights).
   - **Chromatic** (Pro) is prism light, chrome and lit spheres: Marble Planet, Smoke Contour, Dot Sphere, Frosted Ring, Sliced Moon, Chromatic Eclipse, Chrome Ribbons, Liquid Prism, Prism Leak, Diamond Eclipse and Rainbow Flame.
   - **Signature** (Horizon Burn, Sage Mist, Amber Pillar, Violet Seam, Chrome Swirl): curve-driven designs that show off the X/Y curve engine.
   - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves, Ember Mirror, Silver Halo) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs, LED screens, grainy ember lobes and a ring of light with a smoky trail. In Teal Eclipse and Red Lens the ball and the beam move independently. A third set adds Crimson Wave (a red silk fold), Neon Arcs (glowing arcs from two corners), Ember Edge (a glowing edge with a tagline), Stipple Smoke (smoke drawn in film specks), Molten Silk (vertical flame silk), Particle Sphere, Deep Spotlight, Ink Bloom (an ink splash on paper) and Light Prism (a minimal prism of thin light lines).
@@ -148,7 +152,7 @@ Any setting can be animated, not just the built-in motion:
 - Undo and redo, double-click a slider label to reset it, and arrow keys to nudge values.
 - Canvas presets for desktop (up to 5K, ultrawide, MacBook and iMac), work (Zoom/Teams/Meet, slides, LinkedIn, X), and mobile or social sizes.
 - **Preview on a device.** **Preview** above the canvas shows your design as a phone lock screen (clock and date), a phone home screen (app icons and dock), a desktop (menu bar, window and dock), a video call (a person in front) or a website hero (menu, headline and button), so you can check nothing important is covered. It switches the canvas to a matching size (undo brings the old one back) and never appears in exports.
-- A fullscreen preview, a timeline scrubber above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size, light-line points, the glass mask, the picture and the text.
+- A fullscreen preview (free users see a small "Made with Hueloop" mark there, as on free videos), a timeline scrubber above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size, light-line points, the glass mask, the picture and the text.
 - The preview automatically lowers its resolution to keep editing smooth.
 - **On phones** the top bar and the live preview stay pinned at the top while you scroll the controls, so every change shows in real time. Tabs switch between Presets, Design and Effects, and the preview grows when the keyframe editor is open.
 
@@ -163,7 +167,11 @@ Hueloop is free to use, with a paid **Pro** plan: **$4.99 a month** or **$29.99 
 | Most presets (Pro presets can be opened and edited) | Every preset (Moodboard, Chromatic, Light & chrome, Type) |
 | Image and text layers in the editor (images exported with them carry the mark) | Music mode, and live wallpapers |
 
-Buyers get a license key by email and paste it into **Go Pro → Already bought Pro?**. The app remembers it in that browser and re-checks it about once a day (and keeps working offline for up to 14 days). A link to the site with `?upgrade` opens the Pro screen directly.
+Buyers get a license key by email and paste it into **Go Pro → Already bought Pro?**. The app remembers it in that browser and re-checks it about once a day. A link to the site with `?upgrade` opens the Pro screen directly.
+
+**How Pro is protected.** Pro turns on only after the license server confirms the key, or when the browser holds a license token signed by the server (valid for 10 days, so Pro keeps working offline). The app checks the signature with the public key in `js/config.js`, so a license can't be faked by editing the browser's storage, and a token only works with its own key. The license server only answers requests from Hueloop's own pages. Right-click saving of the preview is off for free users, and the debugging handle (`window.backdrop`) only exists on a local copy. Everything still renders in the user's browser, so these checks stop casual tampering, not someone who rewrites the app's code; `terms.html` forbids that, and copying the app, its presets or its code.
+
+**Crawlers and copying.** `robots.txt` blocks AI training crawlers and AI assistants that fetch pages for their users (search engines are welcome), and `_headers` stops other sites from framing Hueloop and asks AI systems not to use it (`X-Robots-Tag: noai`). For stronger blocking, turn on Cloudflare's **Security → Bots → Block AI bots** and **AI Labyrinth** for hueloop.app.
 
 ## Keyboard shortcuts
 
@@ -209,7 +217,7 @@ The site is live at **https://hueloop.app** on Cloudflare Pages, which redeploys
 
    For both, turn on **Generate license keys** and set an activation limit (for example 3 browsers). Lemon Squeezy emails the key after purchase and shows it on the receipt.
 3. **Checkout links.** For each variant, copy its checkout URL (**Share → Checkout URL**) into `js/config.js` (`checkoutMonthly`, `checkoutLifetime`).
-4. **Cloudflare Pages.** In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo, branch `main`, no build command, build output directory `/`. Under **Settings → Variables**, add `LS_STORE_ID` (your store's number, from Lemon Squeezy **Settings → Stores**) and `LS_PRODUCT_ID` (the Hueloop Pro product's number). Neither is a secret: Lemon Squeezy's license API needs no API key.
+4. **Cloudflare Pages.** In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo, branch `main`, no build command, build output directory `/`. Under **Settings → Variables**, add `LS_STORE_ID` (your store's number, from Lemon Squeezy **Settings → Stores**) and `LS_PRODUCT_ID` (the Hueloop Pro product's number). Neither is a secret: Lemon Squeezy's license API needs no API key. Then add `LICENSE_SIGNING_KEY` as an **encrypted secret**: the private key that signs license tokens, a one-line JSON object whose public half is `publicKey` in `js/config.js`. Keep it out of the repository. Without it, Pro still works but needs a connection each time the app opens.
 5. **Domain.** Register **hueloop.app** with Cloudflare Registrar (**Domain Registration → Register Domains**), then add it to the Pages project (**Custom domains**) and set it as the store's website in Lemon Squeezy. `.app` domains only work over HTTPS, which Cloudflare provides automatically.
 6. **Legal pages.** `terms.html` and `privacy.html` are filled in (seller: Sezgin Kyazim, Bulgaria; support: sezginkyazim@gmail.com). Have them checked for your country; Lemon Squeezy asks for them before the store goes live.
 7. **Private repo.** Make the GitHub repository private (**Settings → General → Danger Zone → Change visibility**), so the paid app can't simply be copied.
@@ -228,24 +236,26 @@ js/curves.js            Monotone cubic curves and curve presets
 js/presets.js           Canvas sizes, scene presets and their Customize controls
 js/palettes.js          Cinematic palettes and lightness-preserving recoloring
 js/keyframes.js         Keyframe, wave and music tracks: easing, OKLab color and curve-shape interpolation
-js/config.js            Pro checkout links and prices
-js/pro.js               Pro license (activation, daily re-check), what needs Pro
+js/config.js            Pro checkout links, prices and the license token public key
+js/pro.js               Pro license (activation, signed tokens, daily re-check), what needs Pro
 js/frame.js             One frame: applies keyframes and pacing, re-bakes lookup tables, renders
 js/layers.js            Image and text layers: picture storage (IndexedDB), fonts, text drawing, clock
 js/audio.js             Microphone / music-file analyser: bass, mids, highs and volume levels
 js/random.js            Palette and scene randomizers
 js/export.js            Image, wallpaper pack, video (WebCodecs), GIF and live-wallpaper export
+js/yuv.js               Dithered RGB to BT.709 video-color conversion for video export
 js/codegen.js           Code export: CSS, Tailwind, SVG, React, SwiftUI, Flutter, tokens, embed and AI prompts
 js/gif.js               Animated GIF encoder (median-cut palette, ordered dither, LZW)
 js/zip.js               Minimal ZIP writer for the wallpaper pack
 js/ui/*.js              Controls, panels, gradient editor, curve editor, stage, keyframe editor, export dialog
 vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
-functions/api/license.js  Cloudflare Pages Function: checks Pro license keys with Lemon Squeezy
+functions/api/license.js  Cloudflare Pages Function: checks Pro license keys with Lemon Squeezy and signs license tokens
+robots.txt, _headers    Crawler rules (AI crawlers blocked) and security and caching headers
 terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
 ```
 
 Each frame first applies the keyframe tracks to the document (only the branches they touch are copied), and re-bakes the gradient and curve lookup tables if an animated color, stop or curve changed them. Rendering then happens in two passes:
-1. **Scene pass.** Applies the distortions (pixelate → glass refraction → lens objects → mirror → kaleidoscope → swirl → waves → ripple → warp), evaluates the shape field, looks up the baked gradient, then places the picture and text that sit behind the glass and draws the objects (suns, black holes, bubbles, halos, light lines, particles, light beams, chrome blobs and lens shading). It writes to a half-float texture, storing the field value in alpha so contour lines can follow it.
+1. **Scene pass.** Applies the distortions (pixelate → glass refraction → lens objects → mirror → kaleidoscope → swirl → waves → ripple → warp), evaluates the shape field, looks up the baked gradient, then places the picture and text that sit behind the glass and draws the objects (suns, black holes, bubbles, halos, light lines, particles, light beams, chrome blobs, planets, sparks and lens shading). It writes to a half-float texture, storing the field value in alpha so contour lines can follow it.
 2. **Post pass.** Samples that texture's mipmaps for blur, glow and soft focus, then applies glass and lens dispersion, chromatic aberration, color grading and split toning, pattern layers, dots, vignette, glitter, the picture and text placed on top, grain and dithering.
 
 ## Credits

@@ -3,7 +3,8 @@
 import { h, icon, toast, downloadBlob, slug } from './dom.js';
 import { addAsset, persistAsset, assetUrls, usedAssets } from '../layers.js';
 import {
-  exportImage, exportVideo, exportGif, exportPack, exportHTML, outputSize, sizeForShortSide, videoSupport, PACK_SIZES, renderPixels,
+  exportImage, exportVideo, exportGif, exportPack, exportHTML, outputSize, sizeForShortSide, videoSupport, videoBitrate, PACK_SIZES,
+  renderPixels, renderThumbnail,
 } from '../export.js';
 import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS } from '../codegen.js';
 import { encodeShare, hydrate } from '../state.js';
@@ -18,6 +19,7 @@ function loadPrefs() {
     vformat: 'mp4', vshort: 1080, fps: 30, loops: 1, vquality: 'high', gifWidth: 640, gifFps: 20,
     wmax: 2560, wfps: 60, pack: ['desktop4k', 'laptop', 'phone', 'tablet'],
     codeFmt: 'css', aiTarget: 'image', codeAnim: true,
+    shape: 'canvas', shapeW: 1080, shapeH: 1350,
   };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
@@ -44,6 +46,25 @@ function proMarks(segObj, locked) {
     marks.push(m);
   });
   return (isPro) => marks.forEach((m) => (m.hidden = isPro));
+}
+
+// Export shapes. The design is laid out again for the new shape (like the wallpaper pack).
+const SHAPES = [
+  { value: 'canvas', label: 'Canvas', title: 'The size you designed at' },
+  { value: 'landscape', label: 'Horizontal', ratio: 16 / 9, title: '16:9 · desktops, YouTube, slides, TVs' },
+  { value: 'portrait', label: 'Vertical', ratio: 9 / 16, title: '9:16 · phones, Reels, TikTok, Stories' },
+  { value: 'square', label: 'Square', ratio: 1, title: '1:1 · posts and profile headers' },
+  { value: 'feed', label: '4:5', ratio: 4 / 5, title: '4:5 · Instagram and feed posts' },
+  { value: 'custom', label: 'Custom', title: 'Your own width and height in pixels' },
+];
+const SHAPE_MIN = 16;
+const SHAPE_MAX = 8192;
+const clampPx = (v, d) => Math.max(SHAPE_MIN, Math.min(SHAPE_MAX, Math.round(+v) || d));
+
+/** A small rectangle drawn in the shape's proportions. */
+function shapeGlyph(ratio) {
+  const k = 13;
+  return h('span', { class: 'shape-glyph', 'aria-hidden': 'true', style: { width: `${Math.round(ratio >= 1 ? k : k * ratio)}px`, height: `${Math.round(ratio >= 1 ? k / ratio : k)}px` } });
 }
 
 const field = (label, control, hint) =>
@@ -109,6 +130,78 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   let busy = false;
   let abort = null;
 
+  /** The design at the export shape: the canvas, a standard ratio at the same longer side, or a custom size. */
+  function shaped(s) {
+    const f = SHAPES.find((x) => x.value === prefs.shape);
+    if (!f || f.value === 'canvas') return s;
+    let w;
+    let hh;
+    if (f.value === 'custom') {
+      w = clampPx(prefs.shapeW, 1080);
+      hh = clampPx(prefs.shapeH, 1350);
+    } else {
+      const long = Math.max(s.canvas.width, s.canvas.height);
+      w = f.ratio >= 1 ? long : Math.round(long * f.ratio);
+      hh = f.ratio >= 1 ? Math.round(long / f.ratio) : long;
+    }
+    if (w === s.canvas.width && hh === s.canvas.height) return s;
+    return { ...s, canvas: { ...s.canvas, preset: 'custom', width: w, height: hh } };
+  }
+
+  // The Shape field appears on the Image and Video tabs; both copies share one setting and preview.
+  const shapeViews = [];
+  function shapeField() {
+    const sg = seg(SHAPES.map((o) => ({ value: o.value, title: o.title, label: [o.ratio ? shapeGlyph(o.ratio) : null, o.label] })), get('shape'), set('shape'));
+    sg.el.classList.add('shape-seg');
+    const num = (k, label) => {
+      const el = h('input', { type: 'number', class: 'text-input num', min: SHAPE_MIN, max: SHAPE_MAX, step: 1, inputmode: 'numeric', 'aria-label': label });
+      el.addEventListener('change', () => set(k)(clampPx(el.value, prefs[k])));
+      return el;
+    };
+    const wIn = num('shapeW', 'Width in pixels');
+    const hIn = num('shapeH', 'Height in pixels');
+    const swap = h('button', {
+      type: 'button', class: 'icon-btn', title: 'Swap width and height', 'aria-label': 'Swap width and height',
+      onclick: () => {
+        const w = prefs.shapeW;
+        prefs.shapeW = prefs.shapeH;
+        set('shapeH')(w);
+      },
+    }, icon('swap', 14));
+    const custom = h('div', { class: 'shape-custom' }, wIn, h('span', { class: 'shape-x' }, '×'), hIn, h('span', { class: 'field-hint' }, 'px'), swap);
+    const img = h('img', { class: 'shape-thumb', alt: '' });
+    const box = h('div', { class: 'shape-preview' }, img);
+    const view = { sg, wIn, hIn, custom, img, box, key: '' };
+    shapeViews.push(view);
+    return h('div', { class: 'field' },
+      h('div', { class: 'field-label' }, 'Shape', h('span', { class: 'field-hint' }, 'the design is re-fitted; check the preview')),
+      sg.el, custom, box);
+  }
+  function refreshShapes(visibleOnly) {
+    const s = shaped(store.state);
+    const { width: cw, height: ch } = s.canvas;
+    const k = Math.min(220 / cw, 150 / ch);
+    const tw = Math.max(8, Math.round(cw * k));
+    const th = Math.max(8, Math.round(ch * k));
+    for (const v of shapeViews) {
+      v.sg.refresh();
+      v.custom.hidden = prefs.shape !== 'custom';
+      if (document.activeElement !== v.wIn) v.wIn.value = prefs.shapeW;
+      if (document.activeElement !== v.hIn) v.hIn.value = prefs.shapeH;
+      if (visibleOnly && !v.box.offsetParent) continue;
+      const key = `${store.rev}|${cw}x${ch}|${getLoopT().toFixed(3)}`;
+      if (v.key === key) continue;
+      v.key = key;
+      v.img.style.width = `${tw}px`;
+      v.img.style.height = `${th}px`;
+      try {
+        v.img.src = renderThumbnail(s, Math.round(tw * 2), Math.round(th * 2), getLoopT());
+      } catch {
+        v.box.hidden = true;
+      }
+    }
+  }
+
   // ---- Image tab
   const imgFormat = seg([{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }, { value: 'webp', label: 'WebP' }], get('format'), set('format'));
   const imgScale = seg([1, 2, 3, 4].map((v) => ({ value: v, label: `${v}×` })), effScale,
@@ -138,6 +231,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const packBtn = h('button', { type: 'button', class: 'btn wide', onclick: needPro('The wallpaper pack is part of Pro.', doPack) }, icon('download', 16), 'Download pack (.zip)', packLock);
   const imageTab = h('div', { class: 'tab-pane' },
     field('Format', imgFormat.el),
+    shapeField(),
     field('Resolution', imgScale.el),
     qField,
     imgSize,
@@ -164,7 +258,11 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const gifWidth = seg([480, 640, 800, 1080].map((v) => ({ value: v, label: `${v}px` })), get('gifWidth'), set('gifWidth'));
   const gifFps = seg([12, 15, 20, 25].map((v) => ({ value: v, label: `${v}` })), get('gifFps'), set('gifFps'));
   const vLoops = seg([1, 2, 3, 4, 5].map((v) => ({ value: v, label: `${v}×` })), get('loops'), set('loops'));
-  const vQuality = seg([{ value: 'standard', label: 'Standard' }, { value: 'high', label: 'High' }, { value: 'ultra', label: 'Ultra' }], get('vquality'), set('vquality'));
+  const vQuality = seg([
+    { value: 'standard', label: 'Standard', title: 'Smaller files; fine grain may soften' },
+    { value: 'high', label: 'High', title: 'Keeps grain and soft gradients crisp' },
+    { value: 'ultra', label: 'Best', title: 'The most detail, for editing and big screens (large files)' },
+  ], get('vquality'), set('vquality'));
   const fShort = field('Resolution', vShort.el, 'shorter side');
   const fFps = field('Frame rate', vFps.el, 'fps');
   const fGifW = field('Width', gifWidth.el);
@@ -183,7 +281,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     h('p', { class: 'lead' }, 'This design is set to Still, so it has no animation to record.'),
     h('button', { type: 'button', class: 'btn primary wide', onclick: () => { onSwitchToMotion?.(); update(); } }, icon('motion', 16), 'Switch to Motion'));
   const videoControls = h('div', { class: 'tab-stack' },
-    field('Format', vFormat.el), fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
+    field('Format', vFormat.el), shapeField(), fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
     vInfo, vNote, vPro, vProgress.el, vBtn, cancelBtn);
   const videoTab = h('div', { class: 'tab-pane' }, stillNotice, videoControls);
 
@@ -353,8 +451,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     [scaleMarks, shortMarks].forEach((f) => f(pro_));
     packLock.hidden = pro_;
     wallLock.hidden = pro_;
-    const is = outputSize(s, effScale(), { max: pro_ ? undefined : FREE_IMAGE_SIDE });
-    const full = outputSize(s, 1);
+    const ss = shaped(s);
+    const is = outputSize(ss, effScale(), { max: pro_ ? undefined : FREE_IMAGE_SIDE });
+    const full = outputSize(ss, 1);
     imgSize.textContent = `${is.width} × ${is.height} px${is.clamped && pro_ ? ' (limited by your GPU)' : ''}${!pro_ && full.width > is.width ? ` · ${full.width} × ${full.height} with Pro` : ''}`;
     const uses = proContent(s);
     imgPro.hidden = pro_ || !uses.length;
@@ -385,17 +484,19 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
         : 'Your keyframes play forward, then backward, so the video repeats without a jump. ')
       : '';
     if (isGif) {
-      const gh = Math.round((prefs.gifWidth * s.canvas.height) / s.canvas.width);
+      const gh = Math.round((prefs.gifWidth * ss.canvas.height) / ss.canvas.width);
       vInfo.textContent = `${prefs.gifWidth} × ${gh} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.gifFps)} frames · ${oddBounce ? 'jumps when it repeats' : 'loops forever'}`;
       vNote.textContent = bounceTip + 'GIFs are limited to 256 colors. Hueloop builds one palette for the whole loop and uses ordered dithering, so gradients stay smooth and don’t shimmer. Keep GIFs short and small; use MP4 for anything large.';
     } else {
-      const vs = sizeForShortSide(s, effShort());
-      vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.fps)} frames · ${oddBounce ? 'ends on the last keyframe' : 'seamless loop'}`;
+      const vs = sizeForShortSide(ss, effShort());
+      const mb = (videoBitrate(vs.width, vs.height, prefs.fps, prefs.vquality) * secs) / 8 / 1048576;
+      vInfo.textContent = `${vs.width} × ${vs.height} · ${secs.toFixed(1)} s · ${Math.round(secs * prefs.fps)} frames · up to ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB · ${oddBounce ? 'ends on the last keyframe' : 'seamless loop'}`;
       vNote.textContent = bounceTip + (support.webcodecs
         ? 'Rendered frame by frame (not screen-recorded), so motion is perfectly smooth and the end joins the start seamlessly — ideal for looping video backgrounds.'
         : 'This browser lacks WebCodecs, so the video is recorded in real time as WebM. For MP4 use Chrome, Edge or Safari 17+.');
     }
     vBtn.lastChild.textContent = isGif ? 'Render GIF' : 'Render video';
+    refreshShapes(true);
     if (document.activeElement !== nameInput) nameInput.value = s.name;
   }
 
@@ -410,7 +511,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     setWorking(true);
     try {
       const free = !isPro();
-      const res = await exportImage(store.state, getLoopT(), {
+      const res = await exportImage(shaped(store.state), getLoopT(), {
         format: prefs.format, scale: effScale(), quality: prefs.quality,
         maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0,
       });
@@ -453,8 +554,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     try {
       const opts = { loops: prefs.loops, watermark: !isPro(), onProgress: (p) => vProgress.set(p), signal: abort.signal };
       const res = isGif
-        ? await exportGif(store.state, { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
-        : await exportVideo(store.state, { ...opts, container: prefs.vformat, short: effShort(), fps: prefs.fps, quality: prefs.vquality });
+        ? await exportGif(shaped(store.state), { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
+        : await exportVideo(shaped(store.state), { ...opts, container: prefs.vformat, short: effShort(), fps: prefs.fps, quality: prefs.vquality });
       const fps = isGif ? prefs.gifFps : prefs.fps;
       const saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
       const mb = (res.blob.size / 1048576).toFixed(1);

@@ -370,6 +370,12 @@ async function main() {
     else el.requestFullscreen?.().catch(() => toast('Fullscreen is not available here'));
   };
   fsBtn.addEventListener('click', toggleFullscreen);
+  // Free users see the "Made with Hueloop" mark in fullscreen, like on free videos, and can't
+  // save the preview with a right-click: exports are where the full-quality files come from.
+  $('frame').append(h('div', { class: 'fs-mark', 'aria-hidden': 'true' }, h('span', { class: 'fs-mark-ring' }), 'Made with Hueloop'));
+  view.addEventListener('contextmenu', (e) => {
+    if (!pro.isPro()) e.preventDefault();
+  });
   document.addEventListener('fullscreenchange', () => {
     ui.fullscreen = !!document.fullscreenElement;
     requestRender();
@@ -662,8 +668,8 @@ async function main() {
   if (from === 'link') toast('Loaded shared design');
   else if (from === 'autosave') toast('Restored your last session');
 
-  // Expose for debugging and automated checks.
-  window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, keys, keyEditor, audio, seek: (t) => { time = t; requestRender(); } };
+  // Expose for debugging and automated checks, on a local copy only (not on the live site).
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, keys, keyEditor, audio, seek: (t) => { time = t; requestRender(); } };
 }
 
 main();

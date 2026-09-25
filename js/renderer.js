@@ -18,7 +18,7 @@ export class Renderer {
   };
   static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
-  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10 };
+  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11 };
   static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3 };
   static MAX_LINES = 4;
   static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4 };
@@ -841,6 +841,90 @@ vec3 beamsEl(vec3 col, vec2 p, float seed, vec4 A, vec4 B, vec4 C, vec4 D, vec3 
   return col + em * A.w;
 }
 
+// Sparks: glowing specks rising from an emitter line, in three depth layers. Each layer is a grid of
+// specks that scrolls up a whole number of times per loop, so the loop is seamless; sway, wind,
+// fading and twinkle depend on height, so they loop with it. M.z seed, M.w loop time (0-1).
+// A: x, y, width (share of the canvas width), opacity. B: amount (sparks on a 16:9 screen), rise,
+// speed, speck size.
+// C: feather, glow, flare, brightness. D: sway, wind, depth, haze. E: shrink, fade, twinkle, flicker.
+vec3 sparksEl(vec3 col, vec2 p, float seed, float t, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
+  float hw = max(A.z, 0.01) * u_aspect * 0.5;
+  float rise = max(B.y, 0.05);
+  float y0 = A.y;
+  float u = (y0 - p.y) / rise;
+  vec3 em = vec3(0.0);
+  // Haze: a soft glow along the emitter.
+  if (D.w > 0.0) {
+    float edge = 1.0 - smoothstep(hw * 0.85, hw * 1.15 + 0.05, abs(p.x - A.x));
+    em += c2 * D.w * 0.3 * exp(-max(u, 0.0) * 5.0) * smoothstep(-0.12, 0.0, u) * edge;
+  }
+  if (u > -0.1 && u < 1.1 && abs(p.x - A.x - D.y * sat(u) * rise) < hw + 0.2) {
+    // Sparks per unit of area (the canvas height is 1), so every shape looks equally busy.
+    float dens = clamp(B.x, 1.0, 2000.0) / 1.6;
+    float F = sat(C.x);
+    float depth = sat(D.z);
+    float extra = floor(depth * 1.5 + 0.5);
+    float drift = D.y * sat(u) * rise;
+    for (int l = 0; l < 3; l++) {
+      float fl = float(l);
+      // Far, middle and near layers: nearer specks are fewer, larger, softer and faster.
+      float z = (fl - 1.0) * depth;
+      float scale = 1.0 + z * 0.55;
+      float share = mix(0.3333, l == 0 ? 0.45 : l == 1 ? 0.35 : 0.2, depth);
+      // Cells 1.7 times taller than wide, about 72% of them holding a speck.
+      float cols = max(1.0, floor(2.0 * hw / sqrt(0.72 / (dens * share * 1.7)) + 0.5));
+      float cw = 2.0 * hw / cols;
+      float ch = cw * 1.7;
+      float rows = max(2.0, floor(rise * 1.15 / ch + 0.5));
+      float period = rows * ch;
+      float cyc = max(1.0, floor(B.z + 0.5)) + (l == 2 ? extra : l == 1 ? floor(extra * 0.5) : 0.0);
+      float yf = p.y - y0 + t * cyc * period;
+      float xf = p.x - A.x + hw - drift;
+      float sway = D.x * (0.7 + 0.3 * scale);
+      int reach = int(min(3.0, 1.0 + ceil(max(sway - 0.15 * cw, 0.0) / cw)));
+      float cx0 = floor(xf / cw);
+      float cy0 = floor(yf / ch);
+      float s0 = max(B.w, 0.05) * 0.0045 * scale * mix(1.0, max(E.x, 0.05), smoothstep(0.0, 1.0, sat(u)));
+      float feather = sat(F + max(z, 0.0) * 0.6);
+      for (int dx = -3; dx <= 3; dx++) {
+        if (dx < -reach || dx > reach) continue;
+        float cx = cx0 + float(dx);
+        if (cx < 0.0 || cx >= cols) continue;
+        for (int dy = -1; dy <= 1; dy++) {
+          float cy = cy0 + float(dy);
+          vec2 cell = vec2(cx, mod(cy, rows)) + vec2(seed * 7.3 + fl * 31.0, fl * 13.1);
+          vec2 h1 = hash22(cell);
+          if (h1.x > 0.72) continue;
+          vec2 h2 = hash22(cell + 17.3);
+          // Where the speck is now: its place in the scrolling grid, then sway and wind.
+          float py = (cy + 0.15 + 0.7 * h1.y) * ch - t * cyc * period + y0;
+          float su = (y0 - py) / rise;
+          float life = smoothstep(-0.04, 0.06, su) * (1.0 - smoothstep(E.y, 1.0, su));
+          if (life <= 0.0) continue;
+          float px = A.x - hw + (cx + 0.2 + 0.6 * h2.x) * cw + D.y * sat(su) * rise + sway * sin(TAU * (su * 1.3 + h2.y));
+          vec2 d = p - vec2(px, py);
+          float dl = length(d);
+          // Each speck stays inside the cells searched around it, so none is ever cut off.
+          float win = 1.0 - smoothstep(0.65, 1.15, dl / cw);
+          if (win <= 0.0) continue;
+          float s = clamp(s0 * (0.45 + 0.9 * h2.x), 0.6 / u_res.y, cw * 0.35);
+          float rr = dl / (s * (0.7 + 2.0 * feather));
+          float I = exp(-pow(rr, mix(6.0, 2.0, feather))) * mix(1.0, 0.6, feather);
+          I += C.y * 0.35 * exp(-dl * dl / (s * s * 9.0));
+          if (C.z > 0.0) {
+            vec2 a = abs(d);
+            I += C.z * 0.8 * (exp(-a.x / (s * 0.1) - a.y / (s * 3.0)) + exp(-a.y / (s * 0.1) - a.x / (s * 3.0)));
+          }
+          float tw = 1.0 - E.w * (0.5 + 0.5 * sin(TAU * (su * max(E.z, 0.0) + h1.y * 3.0)));
+          vec3 pc = h2.y > 0.86 ? c3 : mix(c1, c2, smoothstep(0.0, 1.0, sat(su)));
+          em += pc * I * win * life * tw * (0.75 + 0.35 * scale);
+        }
+      }
+    }
+  }
+  return col + em * C.w * A.w;
+}
+
 // Chrome blob: merged, orbiting spheres of liquid metal that mirror a studio sky (or the design's own
 // gradient). M.z seed, M.w rotation. B: spheres, gooeyness, wobble, orbit. C: reflect gradient, bands,
 // horizon, motion phase. D: highlight, rim, shadow, depth. Colors: sky, ground, rim.
@@ -995,6 +1079,7 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
     else if (t == 8) col = beamsEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 9) col = blobEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 10) col = planetEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    else if (t == 11) col = sparksEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
   }
   return col;
 }
@@ -2161,6 +2246,16 @@ void main() {
           v4(E.B, R.PARTICLE_LAYOUTS[el.layout] ?? 0, 1 / Math.max(4, el.density || 40), el.spread, el.dotSize);
           v4(E.C, pose.spin, ph * Math.round(el.twinkle || 0), Math.max(1, Math.round(el.arms || 1)), el.twist);
           v4(E.D, el.brightness, el.haze, el.squash, (el.tilt || 0) * rad);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
+        case 'sparks':
+          v4(E.M, 11, 0, el.seed || 0, loopT);
+          v4(E.B, el.count, el.rise, Math.max(1, Math.round(el.speed || 1)), el.dotSize);
+          v4(E.C, el.feather, el.glow, el.flare, el.brightness);
+          v4(E.D, el.sway, el.wind, el.depth, el.haze);
+          v4(E.E, el.shrink, el.fade, el.twinkle, el.flicker);
           col(E.c1, el.color);
           col(E.c2, el.glowColor);
           col(E.c3, el.accent);

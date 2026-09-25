@@ -6,7 +6,7 @@ export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
 export const MAX_LINES = 4;
-export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet'];
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks'];
 
 export function defaultPatternLayer(type = 'grid') {
   return {
@@ -84,6 +84,13 @@ export function defaultElement(type = 'orb') {
         ...common, size: 0.3, layout: 'ring', density: 40, spread: 0.14, dotSize: 0.3, arms: 3, twist: 1,
         brightness: 1.4, haze: 0.4, squash: 1, tilt: 0, twinkle: 2, flicker: 0.5, seed: 1, spin: 1,
         color: '#ffffff', glowColor: '#8fb6ff', accent: '#ffc58a',
+      };
+    case 'sparks':
+      // Specks rising from an emitter line; size is the emitter's width (1 = the canvas width).
+      return {
+        ...common, x: 0.5, y: 1.02, size: 1, count: 140, rise: 0.85, speed: 1, dotSize: 1, feather: 0.45, glow: 0.7, flare: 0.2,
+        brightness: 1.2, sway: 0.02, wind: 0, depth: 0.6, haze: 0.35, shrink: 0.45, fade: 0.35, twinkle: 3, flicker: 0.45, seed: 1,
+        color: '#fff2c8', glowColor: '#ff7a1c', accent: '#ffd08a',
       };
     case 'beams':
       return {
