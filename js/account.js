@@ -81,7 +81,18 @@ export function createAccount({ pro, favorites }) {
       if (JSON.stringify(merged) !== JSON.stringify(me.favorites || [])) saveFavorites(merged);
     }
     changed();
+    linkDeviceKey();
   }
+
+  // A key activated in this browser before signing in goes to the account too, so the account
+  // (and every device signed in to it) has Pro. Tried once per page; a failure changes nothing here.
+  let linkTried = false;
+  function linkDeviceKey() {
+    if (linkTried || !me.signedIn || me.license || !pro.deviceKey) return;
+    linkTried = true;
+    linkLicense(pro.deviceKey).catch(() => {});
+  }
+  pro.onChange(() => linkDeviceKey());
 
   let applyingFavorites = false;
   let favTimer = 0;

@@ -15,7 +15,7 @@
 // Endpoints (JSON): GET me · POST start {email} · POST verify {email, code} or {token} · POST logout
 // · PUT favorites {ids} · POST export {kind} · POST export-release · POST license {key} · DELETE license
 
-import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense } from '../license.js';
+import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense, lsApi } from '../license.js';
 
 const FREE_DAY = 5;
 const FREE_MONTH = 20;
@@ -101,7 +101,7 @@ async function usageOf(db, user) {
 /** Find a Pro license bought with this email (needs LS_API_KEY). Returns the key or ''. */
 async function licenseForEmail(env, email) {
   if (!env.LS_API_KEY || !env.LS_STORE_ID) return '';
-  const api = (path) => fetch(`https://api.lemonsqueezy.com/v1/${path}`, {
+  const api = (path) => fetch(`${lsApi(env)}/${path}`, {
     headers: { Accept: 'application/vnd.api+json', Authorization: `Bearer ${env.LS_API_KEY}` },
   }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const orders = await api(`orders?filter[store_id]=${encodeURIComponent(env.LS_STORE_ID)}&filter[user_email]=${encodeURIComponent(email)}`);
