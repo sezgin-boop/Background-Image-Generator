@@ -278,6 +278,8 @@ robots.txt, _headers    Crawler rules (AI crawlers blocked) and security and cac
 terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
 trailer/                A 48-second launch trailer drawn with the app's own renderer, its soundtrack, a
                         frame-exact video renderer and an After Effects project builder (trailer/README.md)
+trailer/sneak-peek/     A 13-second vertical "coming soon" story: footage renderer, music and a script that
+                        builds the After Effects project on a Mac (trailer/sneak-peek/README.md)
 ```
 
 Each frame first applies the keyframe tracks to the document (only the branches they touch are copied), and re-bakes the gradient and curve lookup tables if an animated color, stop or curve changed them. Rendering then happens in two passes:

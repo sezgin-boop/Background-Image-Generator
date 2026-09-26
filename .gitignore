@@ -2,3 +2,6 @@ node_modules/
 .DS_Store
 *.log
 trailer/out/
+trailer/sneak-peek/node_modules/
+trailer/sneak-peek/Hueloop Sneak Peek/
+trailer/sneak-peek/package-lock.json

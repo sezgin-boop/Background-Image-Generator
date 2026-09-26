@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Hueloop sneak peek · plates</title>
+  <style>
+    html, body { margin: 0; background: #000; overflow: hidden; }
+    canvas { display: block; width: 1080px; height: 1920px; }
+    svg { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; display: none; }
+    body.overlay svg { display: block; }
+    path { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 14 14; }
+    circle { fill: #0b0b10; stroke: #fff; stroke-width: 5; }
+  </style>
+</head>
+<body>
+<canvas id="out" width="1080" height="1920"></canvas>
+<!-- ?overlay draws the curve on top, to check it lines up with the light (never in the footage). -->
+<svg viewBox="0 0 1080 1920"><path id="curve"/><g id="handles"></g></svg>
+<script type="module" src="plates.js"></script>
+</body>
+</html>
