@@ -665,7 +665,7 @@ function objectWords(el) {
     case 'beams': return `soft ${colorName(el.color)} light rays shining through haze`;
     case 'blob': return 'a liquid chrome blob with mirror reflections';
     case 'planet': {
-      const surf = el.style === 'dots' ? 'a surface of tiny dots' : el.style === 'chrome' ? 'a mirror-chrome surface' : el.style === 'plain' ? 'a smooth matte surface' : 'swirling marbled bands';
+      const surf = el.style === 'dots' ? 'a surface of tiny dots' : el.style === 'chrome' ? 'a mirror-chrome surface' : el.style === 'plain' ? 'a smooth matte surface' : el.style === 'prism' ? 'wedges of light fanning out like a crystal ball splitting light' : 'swirling marbled bands';
       return `a 3D sphere with ${surf}${el.lightSide > 1 ? ', lit from behind as a thin crescent' : ''}${el.gap > 0 ? ', sliced by a thin gap' : ''}`;
     }
     case 'sparks': return `${el.feather > 0.6 ? 'soft, out-of-focus' : 'tiny glowing'} ${colorName(el.color)} sparks rising from the bottom${el.flare > 0.3 ? ', glinting like little stars' : ''}${el.haze > 0.3 ? ` above a warm ${colorName(el.glowColor)} glow` : ''}`;

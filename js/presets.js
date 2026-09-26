@@ -800,6 +800,133 @@ export const SCENE_PRESETS = [
     ],
   },
 
+  // ---- Glowing objects from the user's GIFs: prism orb, light slab, ember vortex, blue moon, prism streaks
+  {
+    id: 'prism-orb',
+    name: 'Prism Orb',
+    tags: ['chromatic', 'space'],
+    state: {
+      // The gradient's first color is the background; the rest colors the wedges of light in the orb.
+      gradient: { space: 'oklab', stops: stops([[0, '#070b14'], [0.28, '#1a2a45'], [0.33, '#b7c5d8'], [0.55, '#f3efe5'], [0.75, '#e4ebf4'], [0.86, '#f6f0e2'], [0.9, '#e2a046'], [0.95, '#f0b865'], [1, '#fff4dc']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 60, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0, blur: 0.06 },
+      elements: [{
+        type: 'planet', x: 0.5, y: 0.52, size: 0.36, style: 'prism', scale: 0.6, swirl: 0.6, lightAngle: -80, lightSide: 1, rim: 0.4, atmosphere: 0.06,
+        gloss: 0.05, reflect: 1, tilt: 0, flow: 1, spin: 1, seed: 11, color: '#f2efe6', shadowColor: '#0c1a31', rimColor: '#9fb9e6',
+      }],
+      effects: { grain: 0.08, glow: 0.5, glowThreshold: 0.55, vignette: 0.3, chroma: 0.12 },
+      anim: { duration: 40, evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.stops([2, 3, 4, 5], 'Prism light'), C.stops([6, 7], 'Amber flare'), C.elColor(0, 'shadowColor', 'Shadow'), C.elColor(0, 'rimColor', 'Rim'), C.stop(0, 'Background'),
+      C.el(0, 'size', 'Size', 0.05, 0.8, 0.001), C.el(0, 'scale', 'Wedges', 0.1, 2), C.int('elements.0.seed', 'Pattern', 0, 99), C.el(0, 'swirl', 'Ripple', 0, 1),
+      C.el(0, 'rim', 'Rim light', 0, 3), C.num('effects.chroma', 'Chromatic edge', 0, 1, 0.005), C.int('elements.0.spin', 'Turns per loop', -6, 6, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'light-slab',
+    name: 'Light Slab',
+    tags: ['chromatic', 'light'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#01060a'], [0.3, '#08283a'], [0.45, '#5fb4dc'], [0.62, '#dff6ff'], [1, '#ffffff']]) },
+      // A block of light from two curves (across and down), cut into fine vertical lines by the dots,
+      // which take their color from it and dim the space between them.
+      shape: {
+        mode: 'curves', combine: 'multiply', wrap: 'clamp', curveSmooth: true,
+        curveX: [[0, 0.02], [0.385, 0.02], [0.392, 1], [0.405, 1], [0.425, 0.6], [0.47, 0.42], [0.53, 0.38], [0.575, 0.58], [0.6, 0.4], [0.625, 0.04], [1, 0.02]],
+        curveY: [[0, 0.03], [0.32, 0.05], [0.34, 0.9], [0.45, 1], [0.6, 0.85], [0.645, 0.08], [1, 0.03]],
+      },
+      distort: { warp: 0.012, warpScale: 2.5, liquid: 0, flow: 0.4 },
+      dots: {
+        on: true, layout: 'grid', shape: 'circle', colorMode: 'image', blend: 'normal', opacity: 1, spacing: 7, aspect: 0.25, size: 1.4, sizeVar: 0.2,
+        jitter: 0, density: 1, matte: 0.6, warp: 0.25, warpScale: 1.4, warpSpeed: 1, softness: 0.3,
+      },
+      glitter: { amount: 0.75, shape: 'dot', color: '#9fe0ff', tint: 0.8, spacing: 18, size: 0.9, variation: 0.8, brightness: 1.5, twinkle: 2, flicker: 1 },
+      effects: { grain: 0.1, glow: 1.1, glowThreshold: 0.3, vignette: 0.4, chroma: 0.5 },
+      anim: { evolve: 1, drift: 0 },
+    },
+    controls: [
+      C.stop(2, 'Light'), C.stops([3, 4], 'Highlight'), C.stop(1, 'Haze'), C.stop(0, 'Background'), C.color('glitter.color', 'Particle color'),
+      C.num('dots.spacing', 'Line spacing', 4, 30, 0.5, { unit: 'px' }), C.num('dots.size', 'Line width', 0.2, 1.4, 0.005), C.num('dots.warp', 'Wiggle', 0, 2),
+      C.num('dots.matte', 'Line contrast', 0, 1), C.num('glitter.amount', 'Particles', 0, 1), C.num('effects.glow', 'Glow', 0, 2), C.num('effects.chroma', 'Chromatic edge', 0, 1, 0.005),
+    ],
+  },
+  {
+    id: 'ember-vortex',
+    name: 'Ember Vortex',
+    tags: ['moodboard', 'space'],
+    state: {
+      gradient: { stops: stops([[0, '#000000'], [0.1, '#050101'], [0.2, '#3d0804'], [0.3, '#1c0302'], [0.5, '#030000'], [1, '#000000']]) },
+      shape: { mode: 'radial', cx: 0.485, cy: 0.49, zoom: 1, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      // Six comet rings of fire around one center, each spiraling inward as its trail fades.
+      elements: [0, 1, 2, 3, 4, 5].map((i) => ({
+        type: 'halo', x: 0.485, y: 0.49, size: [0.22, 0.18, 0.245, 0.155, 0.205, 0.13][i], squash: [0.95, 0.9, 0.97, 0.92, 0.93, 0.96][i],
+        tilt: [0, 20, -15, 40, -30, 10][i], head: [20, 140, 260, 80, 200, 320][i], direction: 1,
+        trail: 0.75, lead: 0.05, width: 0.003, spread: 0.3, glow: 1.25, brightness: 1.35, tailLevel: 0.6, drift: [-0.5, -0.42, -0.55, -0.35, -0.48, -0.3][i], outward: 0.4,
+        color: i === 5 ? '#f4e6ff' : '#fff0c2', glowColor: i === 3 ? '#ffb43c' : '#ff6414', tailColor: '#a3140a', spin: 1,
+      })),
+      effects: { grain: 0.08, glow: 0.35, glowThreshold: 0.4, vignette: 0.3 },
+      anim: { duration: 14, evolve: 0, drift: 0 },
+    },
+    controls: [
+      { kind: 'color', paths: [0, 1, 2, 3, 4, 5].map((i) => `elements.${i}.color`), label: 'Core' },
+      { kind: 'color', paths: [0, 1, 2, 4, 5].map((i) => `elements.${i}.glowColor`), label: 'Flame' },
+      C.elColor(3, 'glowColor', 'Gold ring'),
+      { kind: 'color', paths: [0, 1, 2, 3, 4, 5].map((i) => `elements.${i}.tailColor`), label: 'Embers' },
+      C.stops([2, 3], 'Red haze'),
+      C.el(2, 'size', 'Outer ring', 0.05, 0.5, 0.001), C.el(0, 'spread', 'Trail spread', 0, 1.5, 0.005), C.el(0, 'brightness', 'Brightness', 0, 5),
+      C.num('effects.glow', 'Glow', 0, 2),
+    ],
+  },
+  {
+    id: 'blue-moon',
+    name: 'Blue Moon',
+    tags: ['chromatic', 'space'],
+    state: {
+      gradient: { stops: stops([[0, '#02080b'], [1, '#000000']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.3, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0, blur: 0.2 },
+      elements: [
+        { type: 'sun', style: 'ring', x: 0.5, y: 0.51, size: 0.34, glowColor: '#062a33', rimColor: '#0c4652', glow: 0.3, glowSize: 0.09, rim: 0.2, rimWidth: 0.06, arc: 1, softness: 0.05 },
+        // One broad band, tilted, so the moon is ice-white on one side and deep blue on the other; it drifts as the surface turns.
+        {
+          type: 'planet', x: 0.5, y: 0.51, size: 0.22, style: 'swirl', scale: 0.1, swirl: 0.5, lightAngle: -135, lightSide: 0.2, rim: 0.3, atmosphere: 0.35,
+          gloss: 0, tilt: -40, flow: 1, spin: 1, seed: 4, color: '#d8fbff', shadowColor: '#2458e0', rimColor: '#48c8ff',
+        },
+      ],
+      effects: { grain: 0.12, glow: 0.5, glowThreshold: 0.5, vignette: 0.2 },
+      anim: { duration: 20, evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(1, 'color', 'Ice'), C.elColor(1, 'shadowColor', 'Deep blue'), C.elColor(1, 'rimColor', 'Edge glow'), C.elColor(0, 'rimColor', 'Halo ring'), C.stop(0, 'Background'),
+      C.el(1, 'size', 'Moon size', 0.05, 0.6, 0.001), C.el(0, 'size', 'Ring size', 0.05, 0.8, 0.001), C.el(1, 'swirl', 'Swirl', 0, 3), C.int('elements.1.seed', 'Pattern', 0, 99),
+      C.el(1, 'atmosphere', 'Atmosphere', 0, 1), C.num('distort.blur', 'Softness', 0, 1, 0.005), C.int('elements.1.spin', 'Turns per loop', -6, 6, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'prism-streaks',
+    name: 'Prism Streaks',
+    tags: ['chromatic', 'light'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#010206'], [0.3, '#020612'], [0.5, '#0b2f9e'], [0.66, '#2f6dff'], [0.8, '#dfe6ff'], [0.9, '#ff9f55'], [1, '#ffe3b8']]) },
+      // Bands of light (curves down the frame), stretched sideways into long streaks by the warp.
+      shape: {
+        mode: 'curves', combine: 'multiply', wrap: 'mirror', angle: -6, yRepeat: 1, curveSmooth: true,
+        curveX: [[0, 0.4], [0.35, 1], [0.6, 0.55], [0.8, 1], [1, 0.5]],
+        curveY: [[0, 0], [0.12, 0.9], [0.22, 0.1], [0.33, 1], [0.42, 0.15], [0.52, 0.85], [0.62, 0.05], [0.72, 0.95], [0.83, 0.2], [0.92, 0.8], [1, 0.1]],
+      },
+      distort: { warp: 0.34, warpScale: 0.8, liquid: 0.1, flow: 0.35, warpStretch: 2.4, warpStretchAngle: 172, blur: 0.06 },
+      effects: { grain: 0.1, glow: 0.5, glowThreshold: 0.5, vignette: 0.35, chroma: 0.6 },
+      anim: { evolve: 1, drift: 0.2 },
+    },
+    controls: [
+      C.stops([2, 3], 'Blue'), C.stop(4, 'White'), C.stops([5, 6], 'Amber'), C.stops([0, 1], 'Background'),
+      C.num('distort.warpStretch', 'Stretch', 0, 3), C.num('distort.warpStretchAngle', 'Direction', 0, 180, 1, { unit: '°' }), ctl.warp, ctl.liquid,
+      C.num('distort.blur', 'Softness', 0, 1, 0.005), C.num('effects.chroma', 'Chromatic edge', 0, 1, 0.005), ctl.glow,
+    ],
+  },
+
   // ---- Chromatic: prism light, chrome and lit spheres (the user's chromatic references)
   {
     id: 'marble-planet',

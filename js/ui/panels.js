@@ -258,7 +258,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'distort.warpScale', label: 'Scale', min: 0.2, max: 6, step: 0.01 }),
       slider(store, { path: 'distort.warpDetail', label: 'Detail', min: 1, max: 8, step: 1, integer: true, hint: 'Noise octaves' }),
       slider(store, { path: 'distort.flow', label: 'Flow', min: 0, max: 1.5, step: 0.01, hint: 'Advects fine detail along the larger currents' }),
-      slider(store, { path: 'distort.warpStretch', label: 'Stretch', min: 0, max: 1.5, step: 0.01, when: (s) => s.distort.warp > 0 || s.distort.liquid > 0, hint: 'Pulls the folds into long strands, like silk, flames or smoke' }),
+      slider(store, { path: 'distort.warpStretch', label: 'Stretch', min: 0, max: 3, step: 0.01, when: (s) => s.distort.warp > 0 || s.distort.liquid > 0, hint: 'Pulls the folds into long strands, like silk, flames or smoke' }),
       slider(store, { path: 'distort.warpStretchAngle', label: 'Stretch direction', min: 0, max: 180, step: 1, unit: '°', when: (s) => (s.distort.warp > 0 || s.distort.liquid > 0) && s.distort.warpStretch > 0 }),
       slider(store, { path: 'distort.seed', label: 'Seed', min: 0, max: 999, step: 1, integer: true }),
       subhead('Blur'),

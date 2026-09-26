@@ -16,7 +16,7 @@ export const OBJECT_TYPES = [
   { value: 'particles', label: 'Particles', char: '⁘', title: 'Glowing specks in a ring, a disc, spiral arms, rays or a turning 3D globe' },
   { value: 'beams', label: 'Light beams', char: '⟋', title: 'Shafts of light through drifting fog (god rays)' },
   { value: 'blob', label: 'Chrome blob', char: '◕', title: 'A liquid-metal blob that mirrors a studio sky or your gradient' },
-  { value: 'planet', label: 'Planet', char: '◒', title: 'A lit 3D sphere with a flowing marble, dotted, plain or chrome surface' },
+  { value: 'planet', label: 'Planet', char: '◒', title: 'A lit 3D sphere with a flowing marble, dotted, plain, chrome or prism surface' },
   { value: 'sparks', label: 'Sparks', char: '✦', title: 'Sparkles rising from the bottom, like embers or fairy dust' },
 ];
 export const TYPE_LABEL = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.label]));
@@ -264,7 +264,7 @@ export function objectControls(store, ui) {
     R('spread', { label: 'Trail spread', min: 0, max: 1.5, step: 0.005, when: is('halo'), hint: 'How wide and soft the light becomes along the trail' }),
     R('outward', { label: 'Spread outward', min: 0, max: 1.5, step: 0.01, when: is('halo'), hint: 'The trail spreads more outside the ring than inside' }),
     R('tailLevel', { label: 'Trail brightness', min: 0, max: 1.5, step: 0.01, when: is('halo') }),
-    R('drift', { label: 'Trail drift', min: -0.4, max: 0.6, step: 0.005, when: is('halo'), hint: 'The trail spirals outward (or inward) as it goes' }),
+    R('drift', { label: 'Trail drift', min: -0.6, max: 0.6, step: 0.005, when: is('halo'), hint: 'The trail spirals outward (or inward) as it goes' }),
 
     // ---- Particles
     segmented(store, { path: P('layout'), label: 'Layout', when: is('particles'), options: [
@@ -343,7 +343,7 @@ export function objectControls(store, ui) {
 
     // ---- Planet
     segmented(store, { path: P('style'), label: 'Surface', when: is('planet'), options: [
-      { value: 'swirl', label: 'Marble' }, { value: 'dots', label: 'Dots' }, { value: 'plain', label: 'Plain' }, { value: 'chrome', label: 'Chrome' },
+      { value: 'swirl', label: 'Marble' }, { value: 'dots', label: 'Dots' }, { value: 'plain', label: 'Plain' }, { value: 'chrome', label: 'Chrome' }, { value: 'prism', label: 'Prism' },
     ] }),
     C('color', 'Light color', is('planet')),
     C('shadowColor', 'Dark color', is('planet')),
