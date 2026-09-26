@@ -230,7 +230,7 @@ export function createAccountDialog({ account, pro, button }) {
     if (menuEl && !menuEl.contains(e.target) && !button.contains(e.target)) closeMenu();
   }
   function usageLine() {
-    if (pro.isPro()) return 'Hueloop Pro · unlimited exports';
+    if (pro.isPro()) return 'Pro membership · Unlimited exports';
     const left = account.remaining();
     if (!left) return 'Free plan';
     return `Free plan · ${left.day} of ${FREE_EXPORTS_DAY} exports left today, ${left.month} of ${FREE_EXPORTS_MONTH} this month`;
@@ -241,8 +241,8 @@ export function createAccountDialog({ account, pro, button }) {
       h('div', { class: 'acct-menu-head' }, h('span', { class: 'acct-avatar big' }, (account.email[0] || '?').toUpperCase()),
         h('div', null, h('div', { class: 'acct-menu-email' }, account.email), h('div', { class: 'acct-menu-plan' }, usageLine()))),
       pro.isPro()
-        ? h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); pro.upgrade(); } }, icon('sparkles', 14), 'Your Pro plan')
-        : h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); pro.upgrade('Unlimited exports, 4K video, code export and every preset.'); } }, icon('sparkles', 14), 'Go Pro: unlimited exports'),
+        ? h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); pro.upgrade(); } }, icon('sparkles', 14), 'Manage membership')
+        : h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); pro.upgrade('Unlimited exports, 4K video, code export and every preset.'); } }, icon('sparkles', 14), 'Upgrade to Pro'),
       h('button', {
         type: 'button', class: 'menu-item', role: 'menuitem',
         onclick: async () => {
@@ -250,7 +250,7 @@ export function createAccountDialog({ account, pro, button }) {
           await account.signOut();
           toast('Signed out');
         },
-      }, icon('close', 14), 'Sign out'));
+      }, icon('power', 14), 'Sign out'));
     document.body.append(menuEl);
     const r = button.getBoundingClientRect();
     const mr = menuEl.getBoundingClientRect();
