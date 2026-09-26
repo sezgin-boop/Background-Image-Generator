@@ -21,7 +21,7 @@ export class Renderer {
   static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12 };
   static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3, prism: 4 };
   static MAX_LINES = 4;
-  static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4, globe: 5 };
+  static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4, globe: 5, slab: 6 };
   static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2 };
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
   static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
@@ -41,8 +41,12 @@ void main() {
   // the scene (additively, before glow and grain). Rows of equal latitude steps hold the same number
   // of dots, so they crowd at the poles and the rim, like a point-cloud globe. Each point comes from
   // its index: row, column, then hashed jitter, radial scatter, size and twinkle.
-  // A: x, y, radius, opacity. B: rows, jitter, dot size (px), thickness. C: spin, twinkle phase,
-  // lean, roll. D: brightness, back fade, squash, seed. E: flicker, point size cap, rim light.
+  // Slab (F.x = 1): the same points make a block of dots in vertical columns, like a cube of
+  // particles: its edges gather light, its faces fold gently, and some dots stream off and fade.
+  // A: x, y, radius, opacity. B: rows, jitter (slab: share of dots streaming off), dot size (px),
+  // thickness. C: spin, twinkle phase, lean, roll. D: brightness, back fade, squash, seed.
+  // E: flicker, point size cap, rim light (slab: edge light). F: layout (0 globe, 1 slab), width,
+  // height, depth. G: fold phase, stream time, fold, stream distance.
   static GLOBE_VERT = `#version 300 es
 precision highp float;
 uniform float u_aspect;
@@ -51,6 +55,8 @@ uniform vec4 u_B;
 uniform vec4 u_C;
 uniform vec4 u_D;
 uniform vec3 u_E;
+uniform vec4 u_F;
+uniform vec4 u_G;
 uniform vec3 u_c1;
 uniform vec3 u_c2;
 uniform vec3 u_c3;
@@ -66,7 +72,91 @@ vec4 rnd(uint x) {
   v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
   return vec4(v) / 4294967296.0;
 }
+void hide() {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  gl_PointSize = 0.0;
+  v_col = vec3(0.0);
+  v_size = 1.0;
+}
+void slab() {
+  uint sd = uint(u_D.w) * 2246822519u;
+  vec4 h = rnd(uint(gl_VertexID) + sd);
+  vec4 g = rnd(uint(gl_VertexID) * 3266489917u + sd + 374761393u);
+  vec4 e = rnd(uint(gl_VertexID) * 668265263u + sd + 2654435761u);
+  vec3 B = max(u_F.yzw, vec3(0.02)) * 0.5;
+  // Columns across the faces, so the dots line up in vertical dotted lines.
+  float cs = 2.0 * max(B.x, B.z) / max(8.0, floor(u_B.x * 0.22));
+  vec3 P;
+  float onEdge = 0.0;
+  float faceGain = 1.0;
+  if (g.x < 0.25 * u_E.z) {
+    // On one of the twelve edges.
+    float k = floor(g.y * 12.0);
+    float t = h.x * 2.0 - 1.0;
+    vec2 s2 = vec2(mod(k, 2.0), mod(floor(k / 2.0), 2.0)) * 2.0 - 1.0;
+    if (k < 4.0) P = vec3(s2.x * B.x, t * B.y, s2.y * B.z);
+    else if (k < 8.0) P = vec3(t * B.x, s2.x * B.y, s2.y * B.z);
+    else P = vec3(s2.x * B.x, s2.y * B.y, t * B.z);
+    // Edges are a little thick, so they glow like bundles of light; upright ones are brightest.
+    P += (e.xyz - 0.5) * 0.16 * max(B.x, B.z);
+    onEdge = k < 4.0 ? 1.0 : 0.6;
+  } else {
+    // On a face, chosen by its area.
+    float aF = B.x * B.y, aS = B.z * B.y, aT = B.x * B.z;
+    float r = h.w * (aF + aS + aT);
+    float sg = h.z < 0.5 ? -1.0 : 1.0;
+    float cx = clamp((floor((h.x * 2.0 - 1.0) * B.x / cs) + 0.5) * cs, -B.x, B.x);
+    vec2 f2;
+    if (r < aF) { P = vec3(cx, (h.y * 2.0 - 1.0) * B.y, sg * B.z); f2 = vec2(B.x - abs(P.x), B.y - abs(P.y)); }
+    else if (r < aF + aS) { P = vec3(sg * B.x, (h.y * 2.0 - 1.0) * B.y, clamp((floor((h.x * 2.0 - 1.0) * B.z / cs) + 0.5) * cs, -B.z, B.z)); f2 = vec2(B.z - abs(P.z), B.y - abs(P.y)); }
+    else { P = vec3(cx, sg * B.y, (h.y * 2.0 - 1.0) * B.z); f2 = vec2(B.x - abs(P.x), B.z - abs(P.z)); }
+    // Faces glow near their borders and fade toward the middle, like a hollow frame of light.
+    faceGain = 0.15 + 0.85 * exp(-min(f2.x, f2.y) / (0.18 * min(B.x, B.y)));
+  }
+  // Fold: the faces bend in a slow wave (whole cycles per loop).
+  P.z += u_G.z * sin(P.x * 3.1 + P.y * 2.3 + u_G.x);
+  P.x += u_G.z * 0.5 * sin(P.y * 2.7 - u_G.x + 1.3);
+  // Turn around the vertical axis, then lean toward the viewer.
+  float cy = cos(u_C.x), sy = sin(u_C.x);
+  P = vec3(P.x * cy + P.z * sy, P.y, -P.x * sy + P.z * cy);
+  float cl = cos(u_C.z), sl = sin(u_C.z);
+  P = vec3(P.x, P.y * cl - P.z * sl, P.y * sl + P.z * cl);
+  vec2 q = vec2(P.x, P.y * u_D.z);
+  float cr = cos(u_C.w), sr = sin(u_C.w);
+  q = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
+  // Streaming: some dots leave the slab down and to the side and fade, a whole number of times
+  // per loop, so the loop is seamless.
+  float life = 0.0;
+  float fadeS = 1.0;
+  if (e.x < u_B.y) {
+    life = fract(u_G.y + e.y);
+    vec2 dir = normalize(vec2((e.z < 0.6 ? -0.7 : 0.9) + (e.w - 0.5) * 0.8, -0.8 + (g.w - 0.5) * 0.9));
+    q += dir * life * u_G.w * (0.5 + e.w);
+    fadeS = smoothstep(0.0, 0.06, life) * pow(1.0 - life, 1.6) * 0.7;
+  }
+  vec2 sc = vec2(u_A.x + q.x * u_A.z, u_A.y - q.y * u_A.z);
+  gl_Position = vec4(sc.x / (u_aspect * 0.5), -sc.y / 0.5, 0.0, 1.0);
+  float nz = clamp(P.z / max(max(B.x, B.z), 0.01), -1.0, 1.0);
+  float front = 0.5 + 0.5 * nz;
+  float fade = mix(1.0 - u_D.y, 1.0, front) * fadeS;
+  fade *= onEdge > 0.0 ? 1.0 + 1.6 * u_E.z * onEdge : 0.8 * faceGain;
+  // A key light from the left: the left side of the block is brighter.
+  fade *= mix(0.6, 1.4, 0.5 - 0.5 * clamp(q.x / max(max(B.x, B.z), 0.01), -1.0, 1.0));
+  float px = u_B.z * (0.45 + 0.9 * h.w) * (life > 0.0 ? 0.8 : 1.0);
+  float size = clamp(px, 1.4, u_E.y);
+  gl_PointSize = size * 2.0 + 1.0;
+  v_size = size;
+  float tw = 1.0 - u_E.x * (0.5 + 0.5 * sin(u_C.y * (1.0 + floor(g.x * 3.0)) + g.y * TAU));
+  float gain = u_D.x * fade * tw * min(1.0, (px * px) / (size * size)) * u_A.w;
+  vec3 c = mix(u_c2, u_c1, front);
+  if (onEdge > 0.5 && g.z > 0.8) c = u_c3;
+  v_col = c * gain * (0.4 + 0.6 * fract(g.w * 7.13 + h.x * 3.1));
+}
 void main() {
+  if (u_F.x > 0.5) {
+    slab();
+    return;
+  }
   float rows = u_B.x;
   float cols = rows * 2.0;
   float id = float(gl_VertexID);
@@ -80,10 +170,7 @@ void main() {
   float lam = (j + 0.5 + (h.y - 0.5) * jit) / cols * TAU + u_C.x;
   // Rows near the poles lose some dots, so the poles gather light without turning into white blobs.
   if (g.w > mix(1.0, sqrt(cos(phi)), 0.12)) {
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    gl_PointSize = 0.0;
-    v_col = vec3(0.0);
-    v_size = 1.0;
+    hide();
     return;
   }
   float rr = 1.0 + (h.z - 0.5) * u_B.w;
@@ -861,8 +948,9 @@ vec3 particlesEl(vec3 col, vec2 p, float seed, float flicker, vec4 A, vec4 B, ve
   float r = length(q);
   if (r > 1.9) return col;
   int arr = int(B.x + 0.5);
-  // Globe: the dots are real 3D points drawn after the scene (see GLOBE_VERT); only its haze here.
-  if (arr == 5) {
+  // Globe and slab: the dots are real 3D points drawn after the scene (see GLOBE_VERT); only their
+  // haze here.
+  if (arr >= 5) {
     if (D.y <= 0.0) return col;
     float shell = r < 1.0 ? 0.25 + 0.75 * pow(r, 6.0) : exp(-(r - 1.0) * 14.0);
     return col + mix(c1, c2, 0.5) * D.y * 0.1 * shell * D.x * A.w;
@@ -909,7 +997,8 @@ vec3 beamsEl(vec3 col, vec2 p, float seed, vec4 A, vec4 B, vec4 C, vec4 D, vec3 
   float reach = max(A.z, 0.01);
   float a = mod(atan(d.y, d.x) - B.x + PI, TAU) - PI;
   float u = a / max(B.y, 0.01);
-  float cone = exp(-pow(abs(u), 6.0));
+  // Soft edges: from a crisp-edged cone to a soft, spotlight-like fall-off at the sides.
+  float cone = exp(-pow(abs(u), mix(6.0, 1.6, sat(D.w))));
   vec2 g;
   float n = 0.7 * psrd(vec2(u * B.z, seed * 5.3), C.z, g) + 0.3 * psrd(vec2(u * B.z * 2.3, seed * 5.3 + 7.1), C.z * 2.0, g);
   float shafts = pow(sat(0.5 + 0.8 * n), 1.0 + B.w * 5.0);
@@ -1152,8 +1241,9 @@ vec3 streaksEl(vec3 col, vec2 p, float seed, float t, vec4 A, vec4 B, vec4 C, ve
     spec = mix(spec, c2, smoothstep(-0.3, -0.02, k));
     // A hot core under the orange edge; the blue below stays saturated.
     float lit = mix(1.0, 0.75, smoothstep(-0.1, 0.5, k)) + (1.0 - soft) * 0.6 * exp(-pow((k + 0.42) / 0.18, 2.0));
-    // Out-of-focus blades are mostly a blue glow.
-    vec3 bc = mix(spec * lit, c2 * lit * 0.9, smoothstep(0.0, 0.35, soft));
+    // Out-of-focus blades are a soft glow: blue, or orange for some (more with a wider prism split).
+    vec3 glowC = h2.y < 0.4 * dsp ? c3 : c2;
+    vec3 bc = mix(spec * lit, glowC * lit * 0.9, smoothstep(0.0, 0.35, soft));
     float hz = exp(-pow(v / (hw * 2.5 + 0.003), 2.0)) * D.y * 0.3;
     float I = pow(env, 1.5) * life * (0.2 + 1.3 * h3.x * h3.x) / (1.0 + soft * 3.0);
     float tw = 1.0 - sat(E.w) * (0.5 + 0.5 * sin(TAU * (t * max(cyc, 1.0) * 2.0 + h1.x)));
@@ -1166,7 +1256,7 @@ vec3 streaksEl(vec3 col, vec2 p, float seed, float t, vec4 A, vec4 B, vec4 C, ve
 
 // Planet: a lit 3D sphere with a flowing surface. M: type, flow phase, seed, spin.
 // B: style (swirl, dots, plain, chrome, prism), pattern scale, swirl, wobble. C: light angle, light side, rim, atmosphere.
-// D: tilt, gap, gloss, use the gradient. E: gap position, dot size. Colors: light, dark, rim.
+// D: tilt, gap, gloss, use the gradient. E: gap position, dot size, lit part (prism). Colors: light, dark, rim.
 vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
   float R = max(A.z, 0.003);
   vec2 q = rot(-D.x) * (p - A.xy) / R;
@@ -1219,7 +1309,7 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     float wi = mod(floor(fa), n);
     float wf = fract(fa);
     vec2 hw = hash22(vec2(wi, M.z + 3.7));
-    float body = smoothstep(0.0, 0.07, wf) * smoothstep(1.0, 0.9, wf);
+    float body = mix(0.45, 1.0, smoothstep(0.0, 0.07, wf) * smoothstep(1.0, 0.9, wf));
     float seam = exp(-pow(wf / 0.025, 2.0)) * (0.3 + 0.7 * hw.y);
     float rr = length(f);
     // Light ripples outward along each wedge (swirl sets how strongly); one ripple per flow, so it loops.
@@ -1228,7 +1318,12 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     float shimmer = 0.85 + 0.15 * sin(M.y + hw.x * TAU);
     // Fine lines along each wedge, like light through cut glass.
     float fine = 0.82 + 0.18 * sin(wf * TAU * 6.0 + hw.x * 11.0 + rr * 5.0);
-    v = sat((mix(0.3, 1.0, hw.x) * body * radial * fine + seam) * shimmer);
+    // Lit part: the fan fills only the side facing the light (1 = all around); the wedges turn
+    // under it, so the lit side stays put while the pattern moves.
+    float half_ = sat(E.z) * PI;
+    float da = abs(mod(atan(f.y, f.x) - C.x + PI, TAU) - PI);
+    float lit = E.z >= 0.999 ? 1.0 : 1.0 - smoothstep(half_ - 0.14, half_ + 0.14, da);
+    v = sat((mix(0.55, 1.0, hw.x) * body * radial * fine + seam) * shimmer) * mix(0.02, 1.0, lit);
     // Wedge colors come from the brighter part of the gradient (its start is the background).
     prismC = mix(c2, gradAt(mix(0.3, 1.0, hw.y)), v) * (1.0 + 0.9 * v);
   } else {
@@ -2444,7 +2539,7 @@ void main() {
           col(E.c3, el.tailColor);
           break;
         case 'particles':
-          if (el.layout === 'globe') this.globes.push({ el, X, Y, size: pose.size, spin: pose.spin, ph });
+          if (el.layout === 'globe' || el.layout === 'slab') this.globes.push({ el, X, Y, size: pose.size, spin: pose.spin, ph, loopT });
           v4(E.M, 7, 0, el.seed || 0, el.flicker || 0);
           v4(E.B, R.PARTICLE_LAYOUTS[el.layout] ?? 0, 1 / Math.max(4, el.density || 40), el.spread, el.dotSize);
           v4(E.C, pose.spin, ph * Math.round(el.twinkle || 0), Math.max(1, Math.round(el.arms || 1)), el.twist);
@@ -2477,7 +2572,7 @@ void main() {
           v4(E.M, 8, 0, el.seed || 0, 0);
           v4(E.B, el.angle * rad, Math.min(120, Math.max(1, el.spread)) * rad, el.count, el.sharpness);
           v4(E.C, el.fog, el.fogScale, ph * Math.round(el.speed || 0), el.glow);
-          v4(E.D, el.brightness, el.falloff, el.dust, 0);
+          v4(E.D, el.brightness, el.falloff, el.dust, el.soften || 0);
           col(E.c1, el.color);
           col(E.c2, el.hazeColor);
           col(E.c3, el.glowColor);
@@ -2496,7 +2591,7 @@ void main() {
           v4(E.B, R.PLANET_STYLES[el.style] ?? 0, el.scale, el.swirl, el.wobble);
           v4(E.C, (el.lightAngle || 0) * rad, el.lightSide, el.rim, el.atmosphere);
           v4(E.D, (el.tilt || 0) * rad, el.gap, el.gloss, el.reflect);
-          v4(E.E, el.gapPos || 0, el.dotSize ?? 0.4, 0, 0);
+          v4(E.E, el.gapPos || 0, el.dotSize ?? 0.4, el.fan ?? 1, 0);
           col(E.c1, el.color);
           col(E.c2, el.shadowColor);
           col(E.c3, el.rimColor);
@@ -2760,13 +2855,17 @@ void main() {
     // Add light; keep the scene's alpha (it carries the field for contour lines).
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
     this._set(gp, 'u_aspect', aspect);
-    for (const { el, X, Y, size, spin, ph } of this.globes) {
+    for (const { el, X, Y, size, spin, ph, loopT } of this.globes) {
+      const slab = el.layout === 'slab';
       const rows = Math.max(4, Math.min(160, Math.round(el.density || 60)));
       this._set(gp, 'u_A', X, Y, Math.max(0.0005, size), el.opacity ?? 1);
       this._set(gp, 'u_B', rows, Math.min(1, Math.max(0, el.spread ?? 0.8)), Math.max(0.05, el.dotSize ?? 0.5) * 6 * unit, el.thickness ?? 0.05);
-      this._set(gp, 'u_C', spin, ph * Math.round(el.twinkle || 0), (el.lean || 0) * rad, (el.tilt || 0) * rad);
+      this._set(gp, 'u_C', spin + (slab ? (el.yaw || 0) * rad : 0), ph * Math.round(el.twinkle || 0), (el.lean || 0) * rad, (el.tilt || 0) * rad);
       this._set(gp, 'u_D', el.brightness ?? 1, el.backFade ?? 0.45, Math.max(0.2, el.squash ?? 1), Math.round(el.seed || 0) + 1);
       this._set(gp, 'u_E', el.flicker || 0, Math.max(2, Math.min(this.pointMax / 2 - 1, 40 * unit)), el.rim ?? 0);
+      const passes = Math.max(0, Math.round(el.speed ?? 1));
+      this._set(gp, 'u_F', slab ? 1 : 0, el.boxW ?? 0.8, el.boxH ?? 1, el.boxD ?? 0.35);
+      this._set(gp, 'u_G', ph * passes, loopT * passes, slab ? el.fold ?? 0 : 0, el.stream ?? 0.8);
       this._set(gp, 'u_c1', ...Renderer.lin(el.color || '#ffffff'));
       this._set(gp, 'u_c2', ...Renderer.lin(el.glowColor || el.color || '#ffffff'));
       this._set(gp, 'u_c3', ...Renderer.lin(el.accent || el.color || '#ffffff'));
