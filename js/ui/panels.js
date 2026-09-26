@@ -230,7 +230,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
 
   addR(section({
     id: 'customize', title: 'Customize', hint: 'The most important controls for the current preset',
-    badge: (s) => (s.preset ? 'Preset' : ''), items: customizeControls(store),
+    badge: (s) => (s.preset ? 'Preset' : ''), items: customizeControls(store, ui),
   }), { label: 'Customize', active: (s) => !!s.preset });
 
   addR(section({
