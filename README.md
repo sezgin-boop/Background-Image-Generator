@@ -115,6 +115,7 @@ Any setting can be animated, not just the built-in motion:
 - Key times are stored as fractions of the loop, so changing the loop length keeps the timing. Keyframes play in the preview, every export and the live wallpaper, and they are saved in projects and share links.
 
 ### Export
+- **Make a post** (the send button in the top bar, or `P`). Pick where it's going, and the size, file type and loop length are set for you: Instagram Reels, Stories and posts, TikTok, YouTube Shorts, videos, thumbnails and banners, WhatsApp Status, X posts and headers, LinkedIn posts and banners, Facebook posts and covers, Pinterest Pins, phone and desktop wallpapers, and Zoom, Teams or Meet backgrounds. Videos are 1080p MP4 at 30 fps; the length defaults to the design's own loop when it suits the place (short videos replay best under 20 s), with a few other lengths to choose from, and keyframes that play back and forth get two loops, so the app's replay never jumps. A preview shows the design in that exact shape, and *Edit the design in this shape* switches the canvas to it for fine-tuning. It uses the same free limits and watermark rules as the rest of Export.
 - **Shape.** Export horizontally (16:9), vertically (9:16), square, 4:5 or at a custom width and height, whatever shape you designed in. The design is laid out again for the new shape, and a preview shows the result before you download.
 - **Image.** PNG, JPG or WebP at 1×, 2×, 3× or 4× the canvas (or chosen shape) size, up to your GPU's limit (usually 8K or more).
 - **Wallpaper pack.** The same design rendered for several screens at once (desktop 4K, Full HD, ultrawide, MacBook, phone, tablet, square, video call) and downloaded as one `.zip`.
@@ -197,6 +198,7 @@ The account button in the top bar shows your plan and the free exports left toda
 | `R` / `Shift+R` | Next cinematic palette / random scene |
 | `C` | Edit the X/Y curves on the canvas |
 | `E` | Export |
+| `P` | Make a post (sized for Instagram, TikTok, YouTube…) |
 | `F` | Fullscreen preview |
 | `H` | Show / hide handles |
 | `K` | Keyframe editor |
@@ -273,6 +275,7 @@ js/designs.js           Saved designs ("My designs"): in the browser, or with th
 js/variations.js        Color variations of each preset (OKLCH hue turns and tints)
 js/random.js            Palette and scene randomizers
 js/export.js            Image, wallpaper pack, video (WebCodecs), GIF and live-wallpaper export
+js/social.js            Make a post: the places people post to, with their sizes, file types and loop lengths
 js/yuv.js               Dithered RGB to BT.709 video-color conversion for video export
 js/codegen.js           Code export: CSS, Tailwind, SVG, React, SwiftUI, Flutter, tokens, embed and AI prompts
 js/gif.js               Animated GIF encoder (median-cut palette, ordered dither, LZW)

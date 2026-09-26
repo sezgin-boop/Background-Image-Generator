@@ -525,6 +525,8 @@ async function main() {
     ['preset', 'motion', 'login'].forEach((k) => params.delete(k));
     history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}${location.hash}`);
   }
+  $('post').prepend(icon('send', 16));
+  $('post').addEventListener('click', () => exportDialog.open('post'));
   $('export').prepend(icon('download', 16));
   $('export').addEventListener('click', () => exportDialog.open(store.state.output === 'still' ? 'image' : null));
   $('help').append(icon('keyboard', 16));
@@ -632,6 +634,10 @@ async function main() {
       case 'e':
       case 'E':
         exportDialog.open(store.state.output === 'still' ? 'image' : null);
+        break;
+      case 'p':
+      case 'P':
+        exportDialog.open('post');
         break;
       case 'f':
       case 'F':
