@@ -18,7 +18,7 @@ export class Renderer {
   };
   static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
-  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11 };
+  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12 };
   static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3, prism: 4 };
   static MAX_LINES = 4;
   static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4, globe: 5 };
@@ -1091,6 +1091,79 @@ float loopNoise(vec2 uv, float period, float alpha) {
   return mix(psrd(vec2(x, uv.y), alpha, g), psrd(vec2(x - period, uv.y), alpha, g), t);
 }
 
+// Light streaks: sharp blades of prism light in rows, each split into an orange upper edge, a white
+// core and a blue lower edge, in two groups with a dark seam between them. Their tilt grows from left
+// to right (the fan). Each blade slides outward along itself and fades in and out a whole number of
+// times per loop, so the loop is seamless. M.z seed, M.w loop time (0-1).
+// A: x, y, size (the height of the area; its width follows the canvas), opacity.
+// B: count (on a 16:9 canvas), length, width, angle. C: fan, jitter, bend, sharpness. D: dispersion, haze, brightness, depth.
+// E: passes per loop, travel, gap, shimmer. Colors: core, lower edge and haze, upper edge.
+vec3 streaksEl(vec3 col, vec2 p, float seed, float t, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
+  float H = max(A.z, 0.05);
+  float W = H * u_aspect;
+  vec2 d0 = p - A.xy;
+  // The amount is for a widescreen canvas; narrower ones get fewer, so they look as busy.
+  int n = int(clamp(B.x * sqrt(clamp(u_aspect / 1.7778, 0.25, 4.0)), 1.0, 48.0) + 0.5);
+  float L0 = max(B.y, 0.02);
+  float w0 = max(B.z, 0.0005);
+  float cyc = floor(max(E.x, 0.0) + 0.5);
+  float g = sat(E.z) * W * 0.5;
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 48; i++) {
+    if (i >= n) break;
+    float fi = float(i);
+    vec2 h1 = hash22(vec2(fi * 1.37 + seed * 7.1, seed * 3.3 + 0.7));
+    vec2 h2 = hash22(vec2(fi * 2.11 + 11.3, seed * 5.7 + fi * 0.3));
+    vec2 h3 = hash22(h1 * 91.7 + h2 * 13.1);
+    // Depth: some blades are out of focus, longer, wider, softer and dimmer.
+    float soft = sat(D.w) * smoothstep(0.25, 1.0, h2.x * 0.5 + h3.y * 0.5);
+    float L = L0 * (0.55 + 0.9 * h2.x) * (1.0 + soft * 0.4);
+    float hl = L * 0.5;
+    // Rows from top to bottom, taking turns on the left and the right of the seam.
+    float side = mod(fi, 2.0) < 0.5 ? -1.0 : 1.0;
+    float y = ((fi + 0.5 + 1.4 * (h1.x - 0.5)) / float(n) - 0.5) * H;
+    // Each blade starts near the seam and reaches outward, like light split around a center line.
+    float xc = side * (g + hl * (0.45 + 0.7 * h3.y) + h1.y * 0.8 * max(W * 0.5 - g - hl, 0.0));
+    float ang = B.w + C.x * 0.5 * xc / max(W * 0.5, 1e-3) + C.y * (h3.x - 0.5);
+    vec2 dir = vec2(cos(ang), sin(ang));
+    // Life: it slides outward and fades in and out, cyc times per loop (still when cyc is 0).
+    float ph = cyc > 0.0 ? fract(t * cyc + h2.y) : 0.5;
+    float life = cyc > 0.0 ? sin(PI * ph) : 1.0;
+    vec2 q = d0 - vec2(xc, y) - dir * side * (ph - 0.5) * E.y * L;
+    float u = dot(q, dir);
+    if (abs(u) > hl) continue;
+    float v = dot(q, vec2(-dir.y, dir.x));
+    float wi = w0 * (0.6 + 0.8 * h3.y) * (1.0 + soft * 1.5);
+    float uu = u / hl;
+    v -= C.z * hl * 0.25 * uu * uu;
+    if (abs(v) > wi * 14.0 + 0.02) continue;
+    // Brightest toward the outer end, fading gently toward the seam and to a point at the tip.
+    float s = uu * side;
+    float env = pow(max(1.0 - s * s, 0.0), 1.3) * (0.55 + 0.45 * s) * 1.6;
+    float hw = wi * (0.55 + 0.45 * min(env, 1.0));
+    // Across it: a hard upper edge and a softer fall below.
+    float k = v / hw;
+    float sh = mix(2.0, 12.0, sat(C.w) * (1.0 - soft) * (1.0 - soft));
+    float mask = k < 0.0 ? exp(-pow(-k, sh)) : exp(-pow(k / 0.7, 2.0));
+    // The light splits like a prism: orange at the upper edge, a hot white core, then blue below.
+    // Dispersion sets how wide the orange edge is (none at 0: a white edge).
+    float dsp = sat(D.x);
+    vec3 spec = mix(c3, c1, smoothstep(-1.0 + 0.35 * dsp, -0.98 + 0.5 * dsp, k));
+    spec = mix(spec, c2, smoothstep(-0.3, -0.02, k));
+    // A hot core under the orange edge; the blue below stays saturated.
+    float lit = mix(1.0, 0.75, smoothstep(-0.1, 0.5, k)) + (1.0 - soft) * 0.6 * exp(-pow((k + 0.42) / 0.18, 2.0));
+    // Out-of-focus blades are mostly a blue glow.
+    vec3 bc = mix(spec * lit, c2 * lit * 0.9, smoothstep(0.0, 0.35, soft));
+    float hz = exp(-pow(v / (hw * 2.5 + 0.003), 2.0)) * D.y * 0.3;
+    float I = pow(env, 1.5) * life * (0.2 + 1.3 * h3.x * h3.x) / (1.0 + soft * 3.0);
+    float tw = 1.0 - sat(E.w) * (0.5 + 0.5 * sin(TAU * (t * max(cyc, 1.0) * 2.0 + h1.x)));
+    // A faint orange spill just above the sharp edge.
+    float spill = k < -1.0 ? exp(-pow((-k - 1.0) / 0.6, 2.0)) * 0.3 * dsp * (1.0 - soft) : 0.0;
+    acc += (bc * mask + c3 * spill + c2 * hz) * I * tw;
+  }
+  return col + acc * D.z * A.w;
+}
+
 // Planet: a lit 3D sphere with a flowing surface. M: type, flow phase, seed, spin.
 // B: style (swirl, dots, plain, chrome, prism), pattern scale, swirl, wobble. C: light angle, light side, rim, atmosphere.
 // D: tilt, gap, gloss, use the gradient. E: gap position, dot size. Colors: light, dark, rim.
@@ -1204,6 +1277,7 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
     else if (t == 9) col = blobEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 10) col = planetEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 11) col = sparksEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    else if (t == 12) col = streaksEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
   }
   return col;
 }
@@ -2375,6 +2449,16 @@ void main() {
           v4(E.B, R.PARTICLE_LAYOUTS[el.layout] ?? 0, 1 / Math.max(4, el.density || 40), el.spread, el.dotSize);
           v4(E.C, pose.spin, ph * Math.round(el.twinkle || 0), Math.max(1, Math.round(el.arms || 1)), el.twist);
           v4(E.D, el.brightness, el.haze, el.squash, (el.tilt || 0) * rad);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
+        case 'streaks':
+          v4(E.M, 12, 0, el.seed || 0, loopT);
+          v4(E.B, el.count, el.length, el.width, (el.angle || 0) * rad);
+          v4(E.C, (el.fan || 0) * rad, (el.jitter || 0) * rad, el.bend, el.sharpness);
+          v4(E.D, el.dispersion, el.haze, el.brightness, el.depth);
+          v4(E.E, Math.max(0, Math.round(el.speed ?? 1)), el.travel, el.gap, el.shimmer);
           col(E.c1, el.color);
           col(E.c2, el.glowColor);
           col(E.c3, el.accent);

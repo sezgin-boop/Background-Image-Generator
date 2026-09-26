@@ -909,21 +909,24 @@ export const SCENE_PRESETS = [
     name: 'Prism Streaks',
     tags: ['chromatic', 'light'],
     state: {
-      gradient: { space: 'oklab', stops: stops([[0, '#010206'], [0.3, '#020612'], [0.5, '#0b2f9e'], [0.66, '#2f6dff'], [0.8, '#dfe6ff'], [0.9, '#ff9f55'], [1, '#ffe3b8']]) },
-      // Bands of light (curves down the frame), stretched sideways into long streaks by the warp.
-      shape: {
-        mode: 'curves', combine: 'multiply', wrap: 'mirror', angle: -6, yRepeat: 1, curveSmooth: true,
-        curveX: [[0, 0.4], [0.35, 1], [0.6, 0.55], [0.8, 1], [1, 0.5]],
-        curveY: [[0, 0], [0.12, 0.9], [0.22, 0.1], [0.33, 1], [0.42, 0.15], [0.52, 0.85], [0.62, 0.05], [0.72, 0.95], [0.83, 0.2], [0.92, 0.8], [1, 0.1]],
-      },
-      distort: { warp: 0.34, warpScale: 0.8, liquid: 0.1, flow: 0.35, warpStretch: 2.4, warpStretchAngle: 172, blur: 0.06 },
-      effects: { grain: 0.1, glow: 0.5, glowThreshold: 0.5, vignette: 0.35, chroma: 0.6 },
-      anim: { evolve: 1, drift: 0.2 },
+      gradient: { stops: stops([[0, '#02050f'], [0.6, '#010208'], [1, '#000000']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.4, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      // Sharp blades of prism light reaching out from a dark center line, steeper toward the right.
+      elements: [{
+        type: 'streaks', x: 0.5, y: 0.45, size: 0.92, count: 22, length: 0.46, width: 0.038, angle: 10, fan: 20, jitter: 10, bend: 0.1,
+        sharpness: 0.7, dispersion: 1, haze: 0.3, brightness: 1.8, depth: 0.6, speed: 1, travel: 0.5, gap: 0.02, shimmer: 0.25, seed: 13,
+        color: '#f4f6ff', glowColor: '#2a6bff', accent: '#ff9a45',
+      }],
+      effects: { grain: 0.1, glow: 0.3, glowThreshold: 0.6, vignette: 0.35 },
+      anim: { duration: 16, evolve: 0, drift: 0 },
     },
     controls: [
-      C.stops([2, 3], 'Blue'), C.stop(4, 'White'), C.stops([5, 6], 'Amber'), C.stops([0, 1], 'Background'),
-      C.num('distort.warpStretch', 'Stretch', 0, 3), C.num('distort.warpStretchAngle', 'Direction', 0, 180, 1, { unit: '°' }), ctl.warp, ctl.liquid,
-      C.num('distort.blur', 'Softness', 0, 1, 0.005), C.num('effects.chroma', 'Chromatic edge', 0, 1, 0.005), ctl.glow,
+      C.elColor(0, 'glowColor', 'Blue'), C.elColor(0, 'color', 'Core'), C.elColor(0, 'accent', 'Prism edge'), C.stops([0, 1], 'Background'),
+      C.el(0, 'angle', 'Angle', -60, 60, 0.5, { unit: '°' }), C.el(0, 'fan', 'Fan', -60, 60, 0.5, { unit: '°' }), C.int('elements.0.count', 'Amount', 1, 48),
+      C.el(0, 'length', 'Length', 0.05, 1.2, 0.005), C.el(0, 'width', 'Thickness', 0.003, 0.12, 0.001), C.el(0, 'sharpness', 'Sharpness', 0, 1),
+      C.el(0, 'dispersion', 'Prism split', 0, 1), C.el(0, 'depth', 'Focus depth', 0, 1), C.el(0, 'brightness', 'Brightness', 0, 5),
+      C.int('elements.0.seed', 'Pattern', 0, 99), C.int('elements.0.speed', 'Passes per loop', 0, 6, { when: onMotion }),
     ],
   },
 
