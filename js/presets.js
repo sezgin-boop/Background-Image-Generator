@@ -744,20 +744,21 @@ export const SCENE_PRESETS = [
     name: 'Deep Spotlight',
     tags: ['moodboard', 'light'],
     state: {
-      gradient: { stops: stops([[0, '#0b2a8a'], [0.35, '#061a5a'], [0.7, '#030d33'], [1, '#02081f']]) },
-      shape: { mode: 'radial', cx: 0.5, cy: -0.05, zoom: 2.2 },
-      distort: { warp: 0.08, warpScale: 1, liquid: 0 },
+      gradient: { stops: stops([[0, '#0a1a33'], [0.35, '#061022'], [0.7, '#030914'], [1, '#02060d']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0, zoom: 2.2 },
+      distort: { warp: 0, liquid: 0, blur: 0.2 },
+      // A narrow, soft-edged cone from a small source: white-hot near it, deep blue below, fading out.
       elements: [{
-        type: 'beams', x: 0.5, y: -0.06, size: 1.2, angle: 90, spread: 17, count: 1, sharpness: 0, fog: 0.7, fogScale: 1.6,
-        brightness: 1.1, falloff: 1.2, dust: 0.15, glow: 1.4, speed: 1, seed: 2, color: '#9cc8ff', hazeColor: '#2a5bff', glowColor: '#e6f1ff',
+        type: 'beams', x: 0.5, y: -0.02, size: 0.5, angle: 90, spread: 10, soften: 1, count: 18, sharpness: 0, fog: 0.3, fogScale: 2,
+        brightness: 7, falloff: 2.6, dust: 0.15, glow: 0.5, speed: 1, seed: 2, color: '#5aa8ff', hazeColor: '#1f5fe0', glowColor: '#e6f3ff',
       }],
-      effects: { glow: 0.5, glowThreshold: 0.45, grain: 0.07, vignette: 0.4 },
+      effects: { glow: 0.55, glowThreshold: 0.45, grain: 0.16, vignette: 0.35 },
       anim: { evolve: 1, drift: 0.1 },
     },
     controls: [
-      C.elColor(0, 'color', 'Light'), C.elColor(0, 'hazeColor', 'Fog'), C.stops([0, 1], 'Glow'), C.stops([2, 3], 'Background'),
-      C.el(0, 'spread', 'Beam width', 2, 60, 0.5, { unit: '°' }), C.el(0, 'x', 'Source X', 0, 1, 0.001), C.el(0, 'brightness', 'Brightness', 0, 4),
-      C.el(0, 'fog', 'Fog', 0, 1), C.el(0, 'dust', 'Dust', 0, 2),
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'hazeColor', 'Fog color'), C.elColor(0, 'glowColor', 'Source'), C.stops([0, 1], 'Glow'), C.stops([2, 3], 'Background'),
+      C.el(0, 'spread', 'Beam width', 2, 60, 0.5, { unit: '°' }), C.el(0, 'size', 'Reach', 0.1, 2, 0.005), C.el(0, 'soften', 'Soft edges', 0, 1),
+      C.el(0, 'x', 'Source X', 0, 1, 0.001), C.el(0, 'brightness', 'Brightness', 0, 10), C.el(0, 'fog', 'Fog', 0, 1), C.el(0, 'dust', 'Dust', 0, 2),
     ],
   },
   {
@@ -807,20 +808,23 @@ export const SCENE_PRESETS = [
     tags: ['chromatic', 'space'],
     state: {
       // The gradient's first color is the background; the rest colors the wedges of light in the orb.
-      gradient: { space: 'oklab', stops: stops([[0, '#070b14'], [0.28, '#1a2a45'], [0.33, '#b7c5d8'], [0.55, '#f3efe5'], [0.75, '#e4ebf4'], [0.86, '#f6f0e2'], [0.9, '#e2a046'], [0.95, '#f0b865'], [1, '#fff4dc']]) },
+      gradient: { space: 'oklab', stops: stops([[0, '#020203'], [0.28, '#1a2a45'], [0.33, '#a9b9cc'], [0.5, '#ece6d8'], [0.64, '#f7f3ea'], [0.76, '#cdd6e2'], [0.88, '#f5eddc'], [0.925, '#f2a53c'], [0.955, '#ffc766'], [0.975, '#faf2e2'], [1, '#fff8ea']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 60, wrap: 'clamp' },
-      distort: { warp: 0, liquid: 0, blur: 0.06 },
+      distort: { warp: 0, liquid: 0, blur: 0.05 },
+      // A crystal ball: a fan of light fills its upper part (the side facing the light) and turns
+      // slowly; the lower part is dark glass.
       elements: [{
-        type: 'planet', x: 0.5, y: 0.52, size: 0.36, style: 'prism', scale: 0.6, swirl: 0.6, lightAngle: -80, lightSide: 1, rim: 0.4, atmosphere: 0.06,
-        gloss: 0.05, reflect: 1, tilt: 0, flow: 1, spin: 1, seed: 11, color: '#f2efe6', shadowColor: '#0c1a31', rimColor: '#9fb9e6',
+        type: 'planet', x: 0.5, y: 0.5, size: 0.36, style: 'prism', scale: 0.55, swirl: 0.5, lightAngle: -100, lightSide: 0.35, rim: 0.7, atmosphere: 0.04,
+        gloss: 0.05, reflect: 1, tilt: 0, flow: 1, spin: 1, seed: 5, fan: 0.5, color: '#f2efe6', shadowColor: '#0e2146', rimColor: '#9fc2ee',
       }],
-      effects: { grain: 0.08, glow: 0.5, glowThreshold: 0.55, vignette: 0.3, chroma: 0.12 },
+      effects: { grain: 0.08, glow: 0.45, glowThreshold: 0.6, vignette: 0.2, chroma: 0.15 },
       anim: { duration: 40, evolve: 0, drift: 0 },
     },
     controls: [
-      C.stops([2, 3, 4, 5], 'Prism light'), C.stops([6, 7], 'Amber flare'), C.elColor(0, 'shadowColor', 'Shadow'), C.elColor(0, 'rimColor', 'Rim'), C.stop(0, 'Background'),
-      C.el(0, 'size', 'Size', 0.05, 0.8, 0.001), C.el(0, 'scale', 'Wedges', 0.1, 2), C.int('elements.0.seed', 'Pattern', 0, 99), C.el(0, 'swirl', 'Ripple', 0, 1),
-      C.el(0, 'rim', 'Rim light', 0, 3), C.num('effects.chroma', 'Chromatic edge', 0, 1, 0.005), C.int('elements.0.spin', 'Turns per loop', -6, 6, { when: onMotion }),
+      C.stops([3, 4, 6, 9, 10], 'Prism light'), C.stops([2, 5], 'Cool light'), C.stops([7, 8], 'Amber flare'), C.elColor(0, 'shadowColor', 'Dark glass'), C.elColor(0, 'rimColor', 'Rim'), C.stop(0, 'Background'),
+      C.el(0, 'size', 'Size', 0.05, 0.8, 0.001), C.el(0, 'fan', 'Lit part', 0.05, 1), C.el(0, 'lightAngle', 'Light direction', -180, 180, 1, { unit: '°' }), C.el(0, 'scale', 'Wedges', 0.1, 2),
+      C.int('elements.0.seed', 'Pattern', 0, 99), C.el(0, 'swirl', 'Ripple', 0, 1), C.el(0, 'rim', 'Rim light', 0, 3), C.num('effects.chroma', 'Chromatic edge', 0, 1, 0.005),
+      C.int('elements.0.spin', 'Turns per loop', -6, 6, { when: onMotion }),
     ],
   },
   {
@@ -828,27 +832,24 @@ export const SCENE_PRESETS = [
     name: 'Light Slab',
     tags: ['chromatic', 'light'],
     state: {
-      gradient: { space: 'oklab', stops: stops([[0, '#01060a'], [0.3, '#08283a'], [0.45, '#5fb4dc'], [0.62, '#dff6ff'], [1, '#ffffff']]) },
-      // A block of light from two curves (across and down), cut into fine vertical lines by the dots,
-      // which take their color from it and dim the space between them.
-      shape: {
-        mode: 'curves', combine: 'multiply', wrap: 'clamp', curveSmooth: true,
-        curveX: [[0, 0.02], [0.385, 0.02], [0.392, 1], [0.405, 1], [0.425, 0.6], [0.47, 0.42], [0.53, 0.38], [0.575, 0.58], [0.6, 0.4], [0.625, 0.04], [1, 0.02]],
-        curveY: [[0, 0.03], [0.32, 0.05], [0.34, 0.9], [0.45, 1], [0.6, 0.85], [0.645, 0.08], [1, 0.03]],
-      },
-      distort: { warp: 0.012, warpScale: 2.5, liquid: 0, flow: 0.4 },
-      dots: {
-        on: true, layout: 'grid', shape: 'circle', colorMode: 'image', blend: 'normal', opacity: 1, spacing: 7, aspect: 0.25, size: 1.4, sizeVar: 0.2,
-        jitter: 0, density: 1, matte: 0.6, warp: 0.25, warpScale: 1.4, warpSpeed: 1, softness: 0.3,
-      },
-      glitter: { amount: 0.75, shape: 'dot', color: '#9fe0ff', tint: 0.8, spacing: 18, size: 0.9, variation: 0.8, brightness: 1.5, twinkle: 2, flicker: 1 },
-      effects: { grain: 0.1, glow: 1.1, glowThreshold: 0.3, vignette: 0.4, chroma: 0.5 },
-      anim: { evolve: 1, drift: 0 },
+      gradient: { stops: stops([[0, '#030a10'], [1, '#010306']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.4 },
+      distort: { warp: 0, liquid: 0 },
+      // A 3D block of dots in vertical columns (the particles' Slab layout): glowing edges, hollow
+      // faces that fold gently, and dust streaming off it.
+      elements: [{
+        type: 'particles', layout: 'slab', x: 0.49, y: 0.47, size: 0.25, density: 160, spread: 0.55, dotSize: 0.3, boxW: 0.8, boxH: 1.2, boxD: 0.45, yaw: 34,
+        fold: 0.22, stream: 2.4, speed: 1, rim: 1, backFade: 0.5, lean: 10, squash: 1, tilt: 0, brightness: 3.4, haze: 0, twinkle: 0, flicker: 0, spin: 0, seed: 3,
+        color: '#e4f6ff', glowColor: '#4d9fd6', accent: '#c8ecff',
+      }],
+      effects: { grain: 0.06, glow: 1, glowThreshold: 0.3, vignette: 0.3, chroma: 0.5 },
+      anim: { duration: 30, evolve: 0, drift: 0 },
     },
     controls: [
-      C.stop(2, 'Light'), C.stops([3, 4], 'Highlight'), C.stop(1, 'Haze'), C.stop(0, 'Background'), C.color('glitter.color', 'Particle color'),
-      C.num('dots.spacing', 'Line spacing', 4, 30, 0.5, { unit: 'px' }), C.num('dots.size', 'Line width', 0.2, 1.4, 0.005), C.num('dots.warp', 'Wiggle', 0, 2),
-      C.num('dots.matte', 'Line contrast', 0, 1), C.num('glitter.amount', 'Particles', 0, 1), C.num('effects.glow', 'Glow', 0, 2), C.num('effects.chroma', 'Chromatic edge', 0, 1, 0.005),
+      C.elColor(0, 'color', 'Front'), C.elColor(0, 'glowColor', 'Back'), C.elColor(0, 'accent', 'Edge sparkle'), C.stop(0, 'Background'),
+      C.el(0, 'size', 'Size', 0.05, 0.8, 0.001), C.el(0, 'yaw', 'Turn', -180, 180, 0.5, { unit: '°' }), C.el(0, 'fold', 'Fold', 0, 0.6, 0.005),
+      C.el(0, 'spread', 'Streaming dots', 0, 1, 0.005), C.el(0, 'stream', 'Stream distance', 0, 4), C.el(0, 'rim', 'Edge light', 0, 1), C.el(0, 'brightness', 'Brightness', 0, 5),
+      C.num('effects.chroma', 'Chromatic edge', 0, 1, 0.005), C.int('elements.0.spin', 'Turns per loop', -6, 6, { when: onMotion }),
     ],
   },
   {
@@ -915,10 +916,10 @@ export const SCENE_PRESETS = [
       // Sharp blades of prism light reaching out from a dark center line, steeper toward the right.
       elements: [{
         type: 'streaks', x: 0.5, y: 0.45, size: 0.92, count: 22, length: 0.46, width: 0.038, angle: 10, fan: 20, jitter: 10, bend: 0.1,
-        sharpness: 0.7, dispersion: 1, haze: 0.3, brightness: 1.8, depth: 0.6, speed: 1, travel: 0.5, gap: 0.02, shimmer: 0.25, seed: 13,
-        color: '#f4f6ff', glowColor: '#2a6bff', accent: '#ff9a45',
+        sharpness: 0.7, dispersion: 1, haze: 0.3, brightness: 3, depth: 0.7, speed: 1, travel: 0.5, gap: 0.02, shimmer: 0.25, seed: 13,
+        color: '#fff4e6', glowColor: '#2a6bff', accent: '#ffa23f',
       }],
-      effects: { grain: 0.1, glow: 0.3, glowThreshold: 0.6, vignette: 0.35 },
+      effects: { grain: 0.1, glow: 0.5, glowThreshold: 0.5, vignette: 0.35 },
       anim: { duration: 16, evolve: 0, drift: 0 },
     },
     controls: [
@@ -978,15 +979,24 @@ export const SCENE_PRESETS = [
     name: 'Frosted Ring',
     tags: ['chromatic', 'glass'],
     state: {
-      gradient: { stops: stops([[0, '#06162a'], [1, '#020912']]) },
+      gradient: { stops: stops([[0, '#051224'], [1, '#01060d']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.4 },
       distort: { warp: 0, liquid: 0 },
-      elements: [{ type: 'sun', style: 'ring', x: 0.5, y: 0.5, size: 0.19, glowSize: 0.3, glow: 0.9, rim: 1.2, rimWidth: 0.08, arc: 0.5, rimAngle: -90, focus: 0.5, softness: 0.06, color: '#d8f2ff', glowColor: '#2f8fd0', rimColor: '#bfe8ff' }],
-      glass: { style: 'ribs', strength: 2.6, count: 30, angle: 0, curve: 1.5, irregular: 1, light: 0.05, shadow: 0.05, frost: 0.3, drift: 1 },
-      effects: { grain: 0.1, glow: 0.5, glowThreshold: 0.4, soft: 0.15, vignette: 0.4 },
+      // A dim ring of light with two bright spots, top and bottom, seen through fluted glass.
+      elements: [
+        { type: 'sun', style: 'ring', x: 0.5, y: 0.5, size: 0.215, glowSize: 0.2, glow: 0.16, rim: 0.5, rimWidth: 0.075, arc: 1, rimAngle: -90, focus: 0.6, softness: 0.15, color: '#d8f2ff', glowColor: '#12476e', rimColor: '#5fb2e0' },
+        { type: 'sun', style: 'sun', x: 0.468, y: 0.29, size: 0.02, glowSize: 1.8, glow: 0.85, softness: 0.8, rim: 0, color: '#e6f8ff', glowColor: '#8fd2f2', rimColor: '#e6f8ff' },
+        { type: 'sun', style: 'sun', x: 0.482, y: 0.708, size: 0.02, glowSize: 1.8, glow: 0.72, softness: 0.8, rim: 0, color: '#e6f8ff', glowColor: '#8fd2f2', rimColor: '#e6f8ff' },
+      ],
+      glass: { style: 'ribs', strength: 2.4, count: 34, angle: 0, curve: 1.2, irregular: 1, light: 0.03, shadow: 0.03, frost: 0.3, drift: 1 },
+      effects: { grain: 0.12, glow: 0.4, glowThreshold: 0.45, soft: 0.25, vignette: 0.45 },
       anim: { evolve: 0, drift: 0 },
     },
-    controls: [C.elColor(0, 'color', 'Ring'), C.elColor(0, 'glowColor', 'Glow'), C.stop(0, 'Background'), C.el(0, 'size', 'Ring size', 0.05, 0.6, 0.001), C.num('glass.strength', 'Smear', 0, 4), C.int('glass.count', 'Streaks', 4, 80), C.num('glass.frost', 'Frost', 0, 1), C.int('glass.drift', 'Drift', -4, 4, { when: onMotion })],
+    controls: [
+      C.elColor(0, 'rimColor', 'Ring'), { kind: 'color', paths: ['elements.1.glowColor', 'elements.2.glowColor'], label: 'Light spots' }, C.stop(0, 'Background'),
+      C.el(0, 'size', 'Ring size', 0.05, 0.6, 0.001), C.el(0, 'rim', 'Ring brightness', 0, 3), C.el(1, 'glow', 'Top spot', 0, 3), C.el(2, 'glow', 'Bottom spot', 0, 3),
+      C.num('glass.strength', 'Smear', 0, 4), C.int('glass.count', 'Streaks', 4, 80), C.num('glass.frost', 'Frost', 0, 1), C.int('glass.drift', 'Drift', -4, 4, { when: onMotion }),
+    ],
   },
   {
     id: 'sliced-moon',

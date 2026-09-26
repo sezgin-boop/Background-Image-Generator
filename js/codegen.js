@@ -665,8 +665,8 @@ function objectWords(el) {
     case 'bubble': return el.style === 'soap' ? 'iridescent soap bubbles' : el.style === 'bowl' ? 'a glossy Apple-style glass bowl' : 'a glossy glass sphere';
     case 'line': return el.rainbow > 0.2 ? 'a curving streak of prismatic rainbow light' : `a thin curving line of ${colorName(el.color)} light with a soft glow`;
     case 'halo': return 'a thin elliptical ring of light fading into a smoky trail';
-    case 'particles': return el.layout === 'sphere' ? 'a sphere made of tiny glowing particles' : el.layout === 'spiral' ? 'a spiral galaxy of glowing particles' : el.layout === 'rays' ? 'bursts of glowing particles' : el.layout === 'disc' ? 'a disc of glowing particles' : 'a ring of glowing particles';
-    case 'beams': return `soft ${colorName(el.color)} light rays shining through haze`;
+    case 'particles': return el.layout === 'slab' ? 'a glowing 3D block made of columns of tiny particles, with dust streaming off it' : el.layout === 'globe' ? 'a 3D globe made of tiny white dots' : el.layout === 'sphere' ? 'a sphere made of tiny glowing particles' : el.layout === 'spiral' ? 'a spiral galaxy of glowing particles' : el.layout === 'rays' ? 'bursts of glowing particles' : el.layout === 'disc' ? 'a disc of glowing particles' : 'a ring of glowing particles';
+    case 'beams': return el.soften > 0.5 && el.spread < 20 ? `a narrow ${colorName(el.color)} spotlight shining down from a small bright source` : `soft ${colorName(el.color)} light rays shining through haze`;
     case 'blob': return 'a liquid chrome blob with mirror reflections';
     case 'planet': {
       const surf = el.style === 'dots' ? 'a surface of tiny dots' : el.style === 'chrome' ? 'a mirror-chrome surface' : el.style === 'plain' ? 'a smooth matte surface' : el.style === 'prism' ? 'wedges of light fanning out like a crystal ball splitting light' : 'swirling marbled bands';
