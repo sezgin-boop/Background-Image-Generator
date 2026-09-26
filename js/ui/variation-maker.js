@@ -48,7 +48,8 @@ export function variationMaker(store, { account, pro }) {
   });
 
   // ---- AI
-  const aiBtn = h('button', { type: 'button', class: 'btn vm-ai', 'aria-expanded': 'false' }, icon('sparkles', 15), h('span', null, 'With AI'));
+  const soon = h('span', { class: 'vm-soon' }, 'Soon');
+  const aiBtn = h('button', { type: 'button', class: 'btn vm-ai', 'aria-expanded': 'false' }, icon('sparkles', 15), h('span', null, 'With AI'), soon);
   const input = h('textarea', { class: 'vm-input', rows: 2, maxlength: 240, spellcheck: 'true', placeholder: 'Describe it, or leave empty to be surprised: silver sparks, calmer, more of them…', 'aria-label': 'Describe the variation' });
   const chips = h('div', { class: 'vm-ideas' }, IDEAS.map((idea) => h('button', {
     type: 'button', class: 'vm-idea',
@@ -67,6 +68,11 @@ export function variationMaker(store, { account, pro }) {
   const el = h('div', { class: 'ctl vm' }, h('div', { class: 'ctl-label' }, 'Create a variation'), row, panel);
 
   aiBtn.addEventListener('click', () => {
+    // Until AI variations are switched on (an API key on the server), the button says they're coming.
+    if (!account.ai.on) {
+      toast('AI variations are coming soon: describe a change and AI designs it for you.');
+      return;
+    }
     panel.hidden = !panel.hidden;
     aiBtn.setAttribute('aria-expanded', String(!panel.hidden));
     aiBtn.classList.toggle('active', !panel.hidden);
@@ -82,9 +88,14 @@ export function variationMaker(store, { account, pro }) {
 
   function syncAi() {
     const ai = account.ai;
-    aiBtn.hidden = !ai.on;
-    row.classList.toggle('solo', !ai.on);
-    if (!ai.on) panel.hidden = true;
+    aiBtn.classList.toggle('is-soon', !ai.on);
+    soon.hidden = ai.on;
+    aiBtn.title = ai.on ? 'Describe a change, or leave it to the AI: a new version of this design' : 'AI variations are coming soon';
+    if (!ai.on) {
+      panel.hidden = true;
+      aiBtn.classList.remove('active');
+      aiBtn.setAttribute('aria-expanded', 'false');
+    }
     if (!account.signedIn) left.textContent = 'Free with an account';
     else if (typeof ai.left === 'number') left.textContent = ai.pro ? `${ai.left} left today` : `${ai.left} of ${ai.limit} free today`;
     else left.textContent = '';

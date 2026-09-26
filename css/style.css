@@ -1675,13 +1675,15 @@ body.is-pro .frame:fullscreen .fs-mark { display: none; }
 
 /* Create a variation: Remix (free, instant) and AI */
 .vm-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.vm-buttons.solo { grid-template-columns: 1fr; }
 .vm-buttons .btn { height: 34px; }
 .vm-remix.spin .icon { animation: vm-spin 0.55s cubic-bezier(0.2, 1.2, 0.4, 1); }
 @keyframes vm-spin { from { transform: rotate(-200deg) scale(0.7); } }
 .vm-ai { border-color: rgba(167, 139, 250, 0.45); background: linear-gradient(135deg, rgba(124, 92, 255, 0.2), rgba(255, 94, 138, 0.12)); }
 .vm-ai .icon { color: #d9c8ff; }
 .vm-ai.active, .vm-ai:hover:not(:disabled) { border-color: var(--accent-2); background: linear-gradient(135deg, rgba(124, 92, 255, 0.3), rgba(255, 94, 138, 0.18)); }
+.vm-soon { padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #e9e2ff; font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.vm-ai.is-soon { gap: 6px; opacity: 0.85; cursor: default; }
+.vm-ai.is-soon:hover:not(:disabled) { border-color: rgba(167, 139, 250, 0.45); background: linear-gradient(135deg, rgba(124, 92, 255, 0.2), rgba(255, 94, 138, 0.12)); }
 .vm-panel { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 12px; background: linear-gradient(180deg, rgba(124, 92, 255, 0.1), rgba(255, 94, 138, 0.04)); box-shadow: inset 0 0 0 1px rgba(170, 140, 255, 0.22); }
 .vm-input { width: 100%; min-height: 54px; padding: 8px 10px; resize: vertical; border: 1px solid var(--line-2); border-radius: 9px; background: var(--field); color: var(--text); font: inherit; font-size: 12.5px; line-height: 1.4; outline: none; }
 .vm-input::placeholder { color: var(--muted-2); }
