@@ -1018,8 +1018,80 @@ function setupGallery() {
 // ---- What's next: the Motion graphics card is drawn onto the page like a frame in a design tool
 // (a cursor drags it out, with its size shown), then its content animates in like motion graphics.
 
+/**
+ * The composition in the motion graphics card: four UI scenes (a kinetic title, a message thread,
+ * a Dynamic Island export and a lower third) play one after another, like clips on the timeline
+ * under them. Runs only while the card is on screen.
+ */
+function mographReel(card) {
+  const comp = $('.mg-comp', card);
+  const scenes = $$('.mg-scene', comp);
+  const clips = $$('.tl-clip', comp);
+  const head = $('.tl-head', comp);
+  const pct = $('.isl-pct', comp);
+  const LENGTHS = [4.4, 5.8, 5.4, 4.6];
+  const OUT = 0.55;
+  clips.forEach((c, i) => c.style.setProperty('--d', LENGTHS[i]));
+  const smooth = (x) => x * x * (3 - 2 * x);
+  let i = -1;
+  let sceneStart = 0;
+  let pausedAt = 0;
+  let raf = 0;
+  let running = false;
+  function show(n, now) {
+    scenes.forEach((s, k) => k !== n && s.classList.remove('on', 'play', 'out'));
+    clips.forEach((c, k) => c.classList.toggle('on', k === n));
+    const s = scenes[n];
+    s.classList.remove('play', 'out');
+    void s.offsetWidth; // restart its animations
+    s.classList.add('on', 'play');
+    i = n;
+    sceneStart = now;
+  }
+  function tick(now) {
+    raf = requestAnimationFrame(tick);
+    let t = (now - sceneStart) / 1000;
+    if (t >= LENGTHS[i]) {
+      show((i + 1) % scenes.length, now);
+      t = 0;
+    } else if (t >= LENGTHS[i] - OUT) scenes[i].classList.add('out');
+    const c = clips[i];
+    head.style.transform = `translateX(${c.offsetLeft + c.offsetWidth * Math.min(1, t / LENGTHS[i]) - 1}px)`;
+    // The island's percentage follows its progress bar (1.2 s to 3.1 s into the scene).
+    if (i === 2) pct.textContent = `${Math.round(smooth(Math.min(1, Math.max(0, (t - 1.2) / 1.9))) * 100)}%`;
+  }
+  if (reduced) {
+    // One still frame: the message thread, finished.
+    scenes[1].classList.add('on', 'play');
+    clips[1].classList.add('on');
+    requestAnimationFrame(() => (head.style.transform = `translateX(${clips[1].offsetLeft + clips[1].offsetWidth * 0.8}px)`));
+    return { start() {}, stop() {} };
+  }
+  return {
+    start() {
+      if (running) return;
+      running = true;
+      comp.classList.remove('paused');
+      const now = performance.now();
+      if (i < 0) show(0, now);
+      else sceneStart += now - pausedAt;
+      raf = requestAnimationFrame(tick);
+    },
+    stop() {
+      if (!running) return;
+      running = false;
+      cancelAnimationFrame(raf);
+      pausedAt = performance.now();
+      comp.classList.add('paused');
+    },
+  };
+}
+
 function setupMograph() {
   const card = $('#mograph');
+  const reel = mographReel(card);
+  // For automated checks, on a local copy only.
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.hueloopHome = { reel };
   bigLive(card, $('.mg-bg', card), 'aura-aurora-mesh', { speed: 0.5 });
   // Letters of the title, for the kinetic type
   const title = $('.mg-title', card);
@@ -1039,6 +1111,12 @@ function setupMograph() {
     card.classList.add('live');
     return;
   }
+  // The reel plays while the card is on screen, once the frame has been drawn.
+  let onScreen = false;
+  watch(card, (v) => {
+    onScreen = v;
+    if (card.classList.contains('live')) (v ? reel.start() : reel.stop());
+  }, '80px');
   card.classList.add('armed');
   const marquee = $('.mg-marquee', card);
   const size = $('.mg-size', card);
@@ -1080,6 +1158,7 @@ function setupMograph() {
     card.classList.add('placed');
     await wait(450);
     card.classList.add('live');
+    if (onScreen) reel.start();
     await frames(700, (k) => at(W - 60 * ease(k), H + 24 * ease(k)));
     cursor.style.opacity = '0';
     await wait(700);

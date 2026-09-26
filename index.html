@@ -348,19 +348,49 @@
           <div class="mg-content">
             <span class="badge badge-soon"><i></i>Coming soon</span>
             <h3 class="mg-title">Motion graphics</h3>
-            <p>Animated titles, lower thirds, shapes and logo reveals on top of your backgrounds. Every element fully customizable, exported together as one video.</p>
-            <div class="mg-chips"><span>Kinetic text</span><span>Lower thirds</span><span>Shapes</span><span>Logo reveals</span><span>Keyframes</span><span>One-click export</span></div>
+            <p>Kinetic titles, message bubbles, notifications, lower thirds and logo reveals on top of your backgrounds. Every element fully customizable, exported together as one video.</p>
+            <div class="mg-chips"><span>Kinetic text</span><span>Chat bubbles</span><span>Notifications</span><span>Lower thirds</span><span>Logo reveals</span><span>One-click export</span></div>
           </div>
+          <!-- The composition on the right: UI motion graphics, looping like clips on a timeline -->
           <div class="mg-comp" aria-hidden="true">
-            <svg class="mg-shapes" viewBox="0 0 400 300">
-              <defs><linearGradient id="mg-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#ff5e8a"/></linearGradient></defs>
-              <circle class="mg-ring" cx="290" cy="92" r="56"/>
-              <circle class="mg-ring2" cx="290" cy="92" r="74"/>
-              <rect class="mg-square" x="96" y="46" width="44" height="44" rx="9"/>
-              <path class="mg-squiggle" d="M30 150c24-34 48 34 72 0s48 34 72 0 48 34 72 0"/>
-              <circle class="mg-dot" cx="196" cy="60" r="7"/><circle class="mg-dot" cx="220" cy="60" r="7"/><circle class="mg-dot" cx="244" cy="60" r="7"/>
-            </svg>
-            <div class="lt"><i class="lt-accent"></i><div class="lt-lines"><div class="lt-main"><span>Your title here</span></div><div class="lt-sub"><span>Lower third · Hueloop</span></div></div></div>
+            <div class="mg-stage">
+              <div class="mg-scene sc-type">
+                <p class="kt-small"><span class="kw"><span>Titles</span></span> <span class="kw"><span>that</span></span></p>
+                <p class="kt-big"><span class="kw"><span class="kt-grad">move.</span></span></p>
+              </div>
+              <div class="mg-scene sc-chat">
+                <div class="chat-row">
+                  <div class="bub bub-in">Is the new intro ready?</div>
+                  <div class="bub bub-in typing"><i></i><i></i><i></i></div>
+                </div>
+                <div class="chat-row chat-out">
+                  <div class="bub bub-out">Exported in 4K. Sending it now
+                    <span class="tapback"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.2 4.3 2.4.7-1.2 2.1-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg></span>
+                  </div>
+                  <span class="delivered">Delivered</span>
+                </div>
+              </div>
+              <div class="mg-scene sc-island">
+                <div class="island">
+                  <span class="isl-icon"></span>
+                  <span class="isl-text">
+                    <span class="isl-titles"><b>Rendering 4K loop</b><b>Export ready</b></span>
+                    <span class="isl-bar"><i></i></span>
+                  </span>
+                  <span class="isl-end"><span class="isl-pct">0%</span><svg class="isl-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.3 3 3 6-6.3"/></svg></span>
+                </div>
+              </div>
+              <div class="mg-scene sc-lower">
+                <div class="lt"><i class="lt-accent"></i><div class="lt-lines"><div class="lt-main"><span>Alex Rivera</span></div><div class="lt-sub"><span>Motion designer · Studio North</span></div></div></div>
+              </div>
+            </div>
+            <div class="mg-timeline">
+              <span class="tl-clip" style="--c: #8b6cff">Title</span>
+              <span class="tl-clip" style="--c: #3b9bff">Messages</span>
+              <span class="tl-clip" style="--c: #2ee6a6">Island</span>
+              <span class="tl-clip" style="--c: #ff5e8a">Lower third</span>
+              <i class="tl-head"></i>
+            </div>
           </div>
         </article>
         <article class="road-card next reveal">
