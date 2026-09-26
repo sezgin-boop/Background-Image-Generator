@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Hueloop store header</title>
+  <style>
+    @font-face { font-family: Outfit; src: url(../fonts/Outfit.woff2) format("woff2"); font-weight: 100 900; }
+    @font-face { font-family: Inter; src: url(../fonts/Inter.woff2) format("woff2"); font-weight: 100 900; }
+    html, body { margin: 0; background: #000; }
+    #stage { position: relative; width: 1600px; height: 300px; overflow: hidden; background: #060609; color: #f5f3ef; -webkit-font-smoothing: antialiased; }
+    canvas { position: absolute; inset: 0; width: 1600px; height: 300px; }
+    .scrim { position: absolute; inset: 0; background: radial-gradient(38% 80% at 50% 50%, rgba(6, 6, 9, 0.5), rgba(6, 6, 9, 0) 75%); }
+    .block { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.35); }
+    .wordmark { font: 900 116px/1 Outfit, sans-serif; letter-spacing: -0.04em; }
+    .wm-o { position: relative; display: inline-block; padding-right: 0.04em; margin-right: -0.04em;
+      background: conic-gradient(from 200deg at 49.2% 62%, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77);
+      -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+    .wm-o svg { position: absolute; left: 49.2%; top: 62%; width: 0.17em; height: 0.17em; transform: translate(-50%, -50%); fill: #f5f3ef; }
+    .tagline { font: 600 34px/1 Outfit, sans-serif; letter-spacing: -0.03em; }
+    .tagline span { background: linear-gradient(100deg, #fff 0%, #ffd2e6 30%, #d9c9ff 60%, #b9f1ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .fine { margin-top: 4px; font: 500 17px/1 Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+  </style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1600" height="300"></canvas>
+  <div class="scrim"></div>
+  <div class="block">
+    <div class="wordmark">huelo<span class="wm-o">o<svg viewBox="-10 -10 20 20"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></span>p</div>
+    <div class="tagline">Backgrounds that <span>come alive.</span></div>
+    <div class="fine">146 presets · 4K video loops · 8K images · Code</div>
+  </div>
+</div>
+<script type="module">
+  import { Renderer } from '../../js/renderer.js';
+  import { renderFrame } from '../../js/frame.js';
+  import { SCENE_PRESETS } from '../../js/presets.js';
+  import { hydrate, clone } from '../../js/state.js';
+  const q = new URLSearchParams(location.search);
+  const id = q.get('preset') || 'aura-phantom-arc';
+  const t = Number(q.get('t') || 0.3);
+  const SS = 2; // rendered at twice the size, then scaled down: crisper stars and particles
+  const s = hydrate(clone(SCENE_PRESETS.find((p) => p.id === id).state));
+  s.canvas.width = 1600 * SS;
+  s.canvas.height = 300 * SS;
+  const r = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+  await document.fonts.load('900 100px Outfit');
+  await document.fonts.load('600 30px Outfit');
+  await document.fonts.load('500 17px Inter');
+  renderFrame(r, s, t, { width: 1600 * SS, height: 300 * SS });
+  const ctx = document.getElementById('bg').getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(r.canvas, 0, 0, 1600, 300);
+  document.title = 'ready';
+</script>
+</body>
+</html>
