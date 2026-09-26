@@ -7,10 +7,12 @@ export const PRO = {
   checkoutMonthly: 'https://hueloop.lemonsqueezy.com/checkout/buy/a7e2bbf4-507d-460c-8a0c-cd38037d7e79',
   checkoutLifetime: 'https://hueloop.lemonsqueezy.com/checkout/buy/0e7aa05d-ef8d-4565-94ef-02723ac89be9',
   // Shown on the home page and the upgrade screen, in the store's currency. What buyers pay is set
-  // in Lemon Squeezy: keep the two in step. priceMonthlyWas shows crossed out next to the monthly
-  // price (empty: no crossed-out price).
+  // in Lemon Squeezy: keep the two in step. priceMonthlyTag is a small tag on the monthly plan, and
+  // priceMonthlyWas an earlier price shown crossed out next to it (empty: none). In the EU a
+  // crossed-out price must be the lowest one charged in the 30 days before.
   priceMonthly: '€5.99',
-  priceMonthlyWas: '€7.99',
+  priceMonthlyTag: 'Launch price',
+  priceMonthlyWas: '',
   priceLifetime: '€34.99',
   // License checks go through the site's own server function (functions/api/license.js).
   licenseApi: '/api/license',

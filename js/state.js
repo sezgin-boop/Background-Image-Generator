@@ -83,6 +83,7 @@ export function defaultElement(type = 'orb') {
       return {
         ...common, size: 0.3, layout: 'ring', density: 40, spread: 0.14, dotSize: 0.3, arms: 3, twist: 1,
         brightness: 1.4, haze: 0.4, squash: 1, tilt: 0, twinkle: 2, flicker: 0.5, seed: 1, spin: 1,
+        thickness: 0.05, backFade: 0.45, lean: 0, rim: 0,
         color: '#ffffff', glowColor: '#8fb6ff', accent: '#ffc58a',
       };
     case 'sparks':

@@ -1173,12 +1173,15 @@ function setupMograph() {
 
 function setupPricing() {
   $$('[data-price="monthly"]').forEach((el) => (el.textContent = PRO.priceMonthly));
-  // A crossed-out earlier price next to the monthly one, with its "Launch price" tag.
+  // The monthly plan's tag ("Launch price") and, if set, an earlier price crossed out.
   $$('[data-price-was="monthly"]').forEach((el) => {
     el.textContent = PRO.priceMonthlyWas || '';
     el.hidden = !PRO.priceMonthlyWas;
   });
-  $$('[data-price-deal]').forEach((el) => (el.hidden = !PRO.priceMonthlyWas));
+  $$('[data-price-deal]').forEach((el) => {
+    el.textContent = PRO.priceMonthlyTag || '';
+    el.hidden = !PRO.priceMonthlyTag;
+  });
   $$('[data-price="lifetime"]').forEach((el) => (el.textContent = PRO.priceLifetime));
   $$('[data-checkout]').forEach((a) => {
     const url = a.dataset.checkout === 'monthly' ? PRO.checkoutMonthly : PRO.checkoutLifetime;

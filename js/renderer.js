@@ -21,7 +21,7 @@ export class Renderer {
   static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11 };
   static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3 };
   static MAX_LINES = 4;
-  static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4 };
+  static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4, globe: 5 };
   static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2 };
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
   static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
@@ -35,6 +35,98 @@ export class Renderer {
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+  // Globe particles: a real 3D shell of dots turning around its vertical axis, drawn as points over
+  // the scene (additively, before glow and grain). Rows of equal latitude steps hold the same number
+  // of dots, so they crowd at the poles and the rim, like a point-cloud globe. Each point comes from
+  // its index: row, column, then hashed jitter, radial scatter, size and twinkle.
+  // A: x, y, radius, opacity. B: rows, jitter, dot size (px), thickness. C: spin, twinkle phase,
+  // lean, roll. D: brightness, back fade, squash, seed. E: flicker, point size cap, rim light.
+  static GLOBE_VERT = `#version 300 es
+precision highp float;
+uniform float u_aspect;
+uniform vec4 u_A;
+uniform vec4 u_B;
+uniform vec4 u_C;
+uniform vec4 u_D;
+uniform vec3 u_E;
+uniform vec3 u_c1;
+uniform vec3 u_c2;
+uniform vec3 u_c3;
+out vec3 v_col;
+out float v_size;
+const float PI = 3.14159265;
+const float TAU = 6.2831853;
+vec4 rnd(uint x) {
+  uvec4 v = uvec4(x, x * 747796405u + 2891336453u, x ^ 0x9e3779b9u, x * 2654435769u + 1u);
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  v ^= v >> 16u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  return vec4(v) / 4294967296.0;
+}
+void main() {
+  float rows = u_B.x;
+  float cols = rows * 2.0;
+  float id = float(gl_VertexID);
+  float k = floor(id / cols);
+  float j = id - k * cols;
+  uint sd = uint(u_D.w) * 2246822519u;
+  vec4 h = rnd(uint(gl_VertexID) + sd);
+  vec4 g = rnd(uint(gl_VertexID) * 3266489917u + sd + 374761393u);
+  float jit = u_B.y;
+  float phi = -PI * 0.5 + (k + 0.5 + (h.x - 0.5) * jit) / rows * PI;
+  float lam = (j + 0.5 + (h.y - 0.5) * jit) / cols * TAU + u_C.x;
+  // Rows near the poles lose some dots, so the poles gather light without turning into white blobs.
+  if (g.w > mix(1.0, sqrt(cos(phi)), 0.12)) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    v_col = vec3(0.0);
+    v_size = 1.0;
+    return;
+  }
+  float rr = 1.0 + (h.z - 0.5) * u_B.w;
+  vec3 P = rr * vec3(cos(phi) * sin(lam), sin(phi), cos(phi) * cos(lam));
+  // Lean: tip the north pole toward the viewer.
+  float cl = cos(u_C.z), sl = sin(u_C.z);
+  P = vec3(P.x, P.y * cl - P.z * sl, P.y * sl + P.z * cl);
+  vec2 q = vec2(P.x, P.y * u_D.z);
+  float cr = cos(u_C.w), sr = sin(u_C.w);
+  q = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
+  vec2 sc = vec2(u_A.x + q.x * u_A.z, u_A.y - q.y * u_A.z);
+  gl_Position = vec4(sc.x / (u_aspect * 0.5), -sc.y / 0.5, 0.0, 1.0);
+  float nz = P.z / max(rr, 0.001);
+  float front = 0.5 + 0.5 * nz;
+  float fade = mix(1.0 - u_D.y, 1.0, front);
+  // Rim light: dots facing you thin out and dots near the outline gather, on both sides. Each dot
+  // fades in smoothly as it turns toward the outline (its own threshold), so nothing pops.
+  float edge = pow(1.0 - abs(nz), 1.2);
+  float t = fract(h.x * 13.7 + h.y * 5.3);
+  fade *= mix(1.0, smoothstep(t - 0.12, t + 0.12, 0.03 + 1.1 * edge) * (0.55 + 0.6 * edge), u_E.z);
+  float px = u_B.z * (0.45 + 0.9 * h.w);
+  float size = clamp(px, 1.4, u_E.y);
+  gl_PointSize = size * 2.0 + 1.0;
+  v_size = size;
+  float tw = 1.0 - u_E.x * (0.5 + 0.5 * sin(u_C.y * (1.0 + floor(g.x * 3.0)) + g.y * TAU));
+  // Dots smaller than about a pixel get dimmer instead of smaller.
+  float gain = u_D.x * fade * tw * min(1.0, (px * px) / (size * size)) * u_A.w;
+  vec3 c = mix(u_c2, u_c1, front);
+  if (g.z > 0.92) c = u_c3;
+  v_col = c * gain * (0.35 + 0.65 * fract(g.w * 7.13 + h.x * 3.1));
+}`;
+
+  static GLOBE_FRAG = `#version 300 es
+precision highp float;
+in vec3 v_col;
+in float v_size;
+out vec4 o;
+void main() {
+  float d = length(gl_PointCoord - 0.5) * (v_size * 2.0 + 1.0);
+  float s = v_size * 0.5;
+  float I = exp(-(d * d) / (s * s) * 1.4);
+  if (I < 0.004) discard;
+  o = vec4(v_col * I, 0.0);
 }`;
 
   static COMMON = `#version 300 es
@@ -769,6 +861,12 @@ vec3 particlesEl(vec3 col, vec2 p, float seed, float flicker, vec4 A, vec4 B, ve
   float r = length(q);
   if (r > 1.9) return col;
   int arr = int(B.x + 0.5);
+  // Globe: the dots are real 3D points drawn after the scene (see GLOBE_VERT); only its haze here.
+  if (arr == 5) {
+    if (D.y <= 0.0) return col;
+    float shell = r < 1.0 ? 0.25 + 0.75 * pow(r, 6.0) : exp(-(r - 1.0) * 14.0);
+    return col + mix(c1, c2, 0.5) * D.y * 0.1 * shell * D.x * A.w;
+  }
   float cw = max(B.y, 0.008);
   float th = atan(q.y, q.x) - C.x;
   float dotR = min(max(B.w, 0.05) * cw * R, cw * R * min(1.0, squash) * 0.45);
@@ -1819,6 +1917,9 @@ void main() {
     );
     this.sceneProg = this._program(Renderer.VERT, Renderer.SCENE);
     this.postProg = this._program(Renderer.VERT, Renderer.POST);
+    this.globeProg = this._program(Renderer.GLOBE_VERT, Renderer.GLOBE_FRAG);
+    this.globes = [];
+    this.pointMax = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)?.[1] || 64;
     this.vao = gl.createVertexArray();
 
     const L = Renderer.LUT;
@@ -2184,6 +2285,7 @@ void main() {
     let n = 0;
     let lines = 0;
     E.disp = 0;
+    this.globes = [];
     for (const el of list) {
       if (n >= R.MAX_EL) break;
       if (el.type === 'line' && lines >= R.MAX_LINES) continue;
@@ -2242,6 +2344,7 @@ void main() {
           col(E.c3, el.tailColor);
           break;
         case 'particles':
+          if (el.layout === 'globe') this.globes.push({ el, X, Y, size: pose.size, spin: pose.spin, ph });
           v4(E.M, 7, 0, el.seed || 0, el.flicker || 0);
           v4(E.B, R.PARTICLE_LAYOUTS[el.layout] ?? 0, 1 / Math.max(4, el.density || 40), el.spread, el.dotSize);
           v4(E.C, pose.spin, ph * Math.round(el.twinkle || 0), Math.max(1, Math.round(el.arms || 1)), el.twist);
@@ -2442,6 +2545,7 @@ void main() {
     this._packSprites(state, aspect);
     this._setSprites(sp);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (this.globes.length) this._drawGlobes(aspect, unit);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.target.tex);
@@ -2535,6 +2639,33 @@ void main() {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  /** Globe particles: points added over the scene (before glow and grain). */
+  _drawGlobes(aspect, unit) {
+    const gl = this.gl;
+    const gp = this.globeProg;
+    const rad = Math.PI / 180;
+    gl.useProgram(gp.prog);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.FUNC_ADD);
+    // Add light; keep the scene's alpha (it carries the field for contour lines).
+    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+    this._set(gp, 'u_aspect', aspect);
+    for (const { el, X, Y, size, spin, ph } of this.globes) {
+      const rows = Math.max(4, Math.min(160, Math.round(el.density || 60)));
+      this._set(gp, 'u_A', X, Y, Math.max(0.0005, size), el.opacity ?? 1);
+      this._set(gp, 'u_B', rows, Math.min(1, Math.max(0, el.spread ?? 0.8)), Math.max(0.05, el.dotSize ?? 0.5) * 6 * unit, el.thickness ?? 0.05);
+      this._set(gp, 'u_C', spin, ph * Math.round(el.twinkle || 0), (el.lean || 0) * rad, (el.tilt || 0) * rad);
+      this._set(gp, 'u_D', el.brightness ?? 1, el.backFade ?? 0.45, Math.max(0.2, el.squash ?? 1), Math.round(el.seed || 0) + 1);
+      this._set(gp, 'u_E', el.flicker || 0, Math.max(2, Math.min(this.pointMax / 2 - 1, 40 * unit)), el.rim ?? 0);
+      this._set(gp, 'u_c1', ...Renderer.lin(el.color || '#ffffff'));
+      this._set(gp, 'u_c2', ...Renderer.lin(el.glowColor || el.color || '#ffffff'));
+      this._set(gp, 'u_c3', ...Renderer.lin(el.accent || el.color || '#ffffff'));
+      gl.drawArrays(gl.POINTS, 0, rows * rows * 2);
+    }
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.sceneProg.prog);
+  }
+
   dispose() {
     const gl = this.gl;
     if (this.target) {
@@ -2546,6 +2677,7 @@ void main() {
     gl.deleteTexture(this.lineTex);
     gl.deleteProgram(this.sceneProg.prog);
     gl.deleteProgram(this.postProg.prog);
+    gl.deleteProgram(this.globeProg.prog);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }

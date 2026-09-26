@@ -58,9 +58,9 @@ export function createProDialog({ pro }) {
     buyLinks.push({ a, url });
     return a;
   };
-  const plan = (name, price, per, blurb, url, best, was) => anim(h('div', { class: `pro-plan ${best ? 'best' : 'pro-plan-monthly'}` },
+  const plan = (name, price, per, blurb, url, best, was, tag) => anim(h('div', { class: `pro-plan ${best ? 'best' : 'pro-plan-monthly'}` },
     best ? h('span', { class: 'pro-flag' }, 'Best value') : null,
-    h('div', { class: 'pro-plan-name' }, name, was ? h('span', { class: 'pro-deal' }, 'Launch price') : null),
+    h('div', { class: 'pro-plan-name' }, name, tag ? h('span', { class: 'pro-deal' }, tag) : null),
     h('div', { class: 'pro-price' }, was ? h('s', { class: 'pro-was' }, was) : null, h('b', null, price), h('span', null, per)),
     h('p', { class: 'pro-blurb' }, blurb),
     url
@@ -94,7 +94,7 @@ export function createProDialog({ pro }) {
   const num = (v) => parseFloat(String(v).replace(/[^0-9.,]/g, '').replace(',', '.'));
   const payback = Math.round(num(PRO.priceLifetime) / num(PRO.priceMonthly));
   const plans = h('div', { class: 'pro-plans' },
-    plan('Monthly', PRO.priceMonthly, '/ month', 'Everything in Pro. Cancel any time.', PRO.checkoutMonthly, false, PRO.priceMonthlyWas),
+    plan('Monthly', PRO.priceMonthly, '/ month', 'Everything in Pro. Cancel any time.', PRO.checkoutMonthly, false, PRO.priceMonthlyWas, PRO.priceMonthlyTag),
     plan('Lifetime', PRO.priceLifetime, 'once', `Pay once, keep Pro and every update.${payback > 1 ? ` Pays for itself in about ${payback} months.` : ''}`, PRO.checkoutLifetime, true));
 
   // ---- What Pro adds, as tiles with a small picture each and the free → Pro difference.
