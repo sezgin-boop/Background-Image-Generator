@@ -299,7 +299,8 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     updateMotionPath(show);
     const sel = els[ui.element];
     const circleSel = show && sel && sel.on && sel.type !== 'line';
-    sizeRing.hidden = !circleSel || sel.type === 'sparks'; // sparks rise from a line: only the width handle
+    // Sparks rise from a line and light streaks fill an area: only the size handle.
+    sizeRing.hidden = !circleSel || sel.type === 'sparks' || sel.type === 'streaks';
     sizeHandle.hidden = !circleSel;
     ensurePtHandles(selLine && show ? selLine.pts.length : 0);
     if (selLine && show) {

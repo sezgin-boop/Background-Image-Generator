@@ -6,7 +6,7 @@ export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
 export const MAX_LINES = 4;
-export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks'];
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks', 'streaks'];
 
 export function defaultPatternLayer(type = 'grid') {
   return {
@@ -92,6 +92,13 @@ export function defaultElement(type = 'orb') {
         ...common, x: 0.5, y: 1.02, size: 1, count: 140, rise: 0.85, speed: 1, dotSize: 1, feather: 0.45, glow: 0.7, flare: 0.2,
         brightness: 1.2, sway: 0.02, wind: 0, depth: 0.6, haze: 0.35, shrink: 0.45, fade: 0.35, twinkle: 3, flicker: 0.45, seed: 1,
         color: '#fff2c8', glowColor: '#ff7a1c', accent: '#ffd08a',
+      };
+    case 'streaks':
+      // Sharp blades of prism light in rows; size is the height of the area they fill (1 = the canvas).
+      return {
+        ...common, size: 0.95, count: 22, length: 0.46, width: 0.038, angle: 10, fan: 20, jitter: 10, bend: 0.1, sharpness: 0.7,
+        dispersion: 1, haze: 0.3, brightness: 1.8, depth: 0.6, speed: 1, travel: 0.5, gap: 0.02, shimmer: 0.25, seed: 9,
+        color: '#f4f6ff', glowColor: '#2a6bff', accent: '#ff9a45',
       };
     case 'beams':
       return {

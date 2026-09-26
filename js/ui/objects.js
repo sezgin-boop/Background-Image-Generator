@@ -1,5 +1,6 @@
 // Objects panel: free-standing scene objects (lens orbs, suns, black holes, bubbles, light lines,
-// halos, particles, light beams, chrome blobs, planets and sparks), each with its own position, size, look and motion.
+// halos, particles, light beams, chrome blobs, planets, sparks and light streaks), each with its own position, size,
+// look and motion.
 
 import { h, icon } from './dom.js';
 import { slider, segmented, toggle, color, subhead, note, custom, keyButton } from './controls.js';
@@ -18,6 +19,7 @@ export const OBJECT_TYPES = [
   { value: 'blob', label: 'Chrome blob', char: '◕', title: 'A liquid-metal blob that mirrors a studio sky or your gradient' },
   { value: 'planet', label: 'Planet', char: '◒', title: 'A lit 3D sphere with a flowing marble, dotted, plain, chrome or prism surface' },
   { value: 'sparks', label: 'Sparks', char: '✦', title: 'Sparkles rising from the bottom, like embers or fairy dust' },
+  { value: 'streaks', label: 'Light streaks', char: '⫽', title: 'Sharp diagonal streaks of prism light: blue, with white and orange edges' },
 ];
 export const TYPE_LABEL = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.label]));
 export const TYPE_CHAR = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.char]));
@@ -54,9 +56,10 @@ export function objectControls(store, ui) {
       // Stagger new objects so they don't stack exactly on top of each other.
       const n = s.elements.length;
       el.x = 0.5 + (n % 3 === 1 ? 0.18 : n % 3 === 2 ? -0.18 : 0);
-      // Light beams keep their source above the canvas; sparks rise from the bottom edge across it.
-      if (type === 'sparks') el.x = 0.5;
-      else if (type !== 'beams') el.y = 0.5;
+      // Light beams keep their source above the canvas; sparks rise from the bottom edge across it;
+      // light streaks fill the canvas from its middle.
+      if (type === 'sparks' || type === 'streaks') el.x = 0.5;
+      if (type !== 'beams' && type !== 'sparks') el.y = 0.5;
     }
     store.update((st) => st.elements.push(el), { path: 'elements' });
     ui.element = store.state.elements.length - 1;
@@ -170,7 +173,8 @@ export function objectControls(store, ui) {
     R('y', { label: 'Position Y', min: -0.5, max: 1.5, step: 0.001, when: (s) => has(s) && !is('line')(s) }),
     R('x', { label: 'Move X', min: -1, max: 1, step: 0.001, when: is('line') }),
     R('y', { label: 'Move Y', min: -1, max: 1, step: 0.001, when: is('line') }),
-    R('size', { label: 'Size', min: 0.01, max: 1.2, step: 0.001, when: (s) => has(s) && !is('line', 'beams', 'sparks')(s), hint: 'Radius, relative to the canvas height' }),
+    R('size', { label: 'Size', min: 0.01, max: 1.2, step: 0.001, when: (s) => has(s) && !is('line', 'beams', 'sparks', 'streaks')(s), hint: 'Radius, relative to the canvas height' }),
+    R('size', { label: 'Area', min: 0.1, max: 2, step: 0.001, when: is('streaks'), hint: 'How much of the canvas the streaks fill (1 = its full height and width)' }),
     R('size', { label: 'Width', min: 0.02, max: 1.6, step: 0.001, when: is('sparks'), hint: 'How wide the line the sparks rise from is (1 = the canvas width)' }),
     R('opacity', { label: 'Opacity', min: 0, max: 1, step: 0.01, when: has }),
 
@@ -306,6 +310,25 @@ export function objectControls(store, ui) {
     R('wind', { label: 'Wind', min: -1, max: 1, step: 0.005, when: is('sparks'), hint: 'Sparks drift sideways as they rise' }),
     R('seed', { label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: is('sparks') }),
 
+    // ---- Light streaks
+    C('glowColor', 'Streak color', is('streaks')),
+    C('color', 'Core color', is('streaks')),
+    C('accent', 'Edge color', is('streaks')),
+    R('brightness', { label: 'Brightness', min: 0, max: 5, step: 0.01, when: is('streaks') }),
+    R('count', { label: 'Amount', min: 1, max: 48, step: 1, integer: true, when: is('streaks'), hint: 'About how many streaks fill a widescreen canvas' }),
+    R('length', { label: 'Length', min: 0.05, max: 1.2, step: 0.005, when: is('streaks'), hint: 'Relative to the canvas height' }),
+    R('width', { label: 'Thickness', min: 0.003, max: 0.12, step: 0.001, when: is('streaks') }),
+    R('angle', { label: 'Angle', min: -60, max: 60, step: 0.5, unit: '°', when: is('streaks'), hint: 'Above 0 the streaks slope down to the right' }),
+    R('fan', { label: 'Fan', min: -60, max: 60, step: 0.5, unit: '°', when: is('streaks'), hint: 'How much steeper the streaks on the right are than those on the left' }),
+    R('jitter', { label: 'Angle variety', min: 0, max: 40, step: 0.5, unit: '°', when: is('streaks') }),
+    R('bend', { label: 'Bend', min: -1, max: 1, step: 0.01, when: is('streaks'), hint: 'Curves each streak into a gentle arc' }),
+    R('sharpness', { label: 'Sharpness', min: 0, max: 1, step: 0.01, when: is('streaks'), hint: 'How crisp the lit edge is' }),
+    R('dispersion', { label: 'Prism split', min: 0, max: 1, step: 0.01, when: is('streaks'), hint: 'How wide the colored edge is, like light split by a prism (0: a white edge)' }),
+    R('depth', { label: 'Focus depth', min: 0, max: 1, step: 0.01, when: is('streaks'), hint: 'Some streaks are out of focus: longer, wider, softer and bluer' }),
+    R('haze', { label: 'Glow', min: 0, max: 2, step: 0.01, when: is('streaks') }),
+    R('gap', { label: 'Center gap', min: 0, max: 0.5, step: 0.005, when: is('streaks'), hint: 'A dark seam down the middle, with the streaks reaching out from it' }),
+    R('seed', { label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: is('streaks') }),
+
     // ---- Light beams
     C('color', 'Light color', is('beams')),
     C('hazeColor', 'Fog color', is('beams')),
@@ -399,6 +422,9 @@ export function objectControls(store, ui) {
     R('sway', { label: 'Sway', min: 0, max: 0.12, step: 0.001, when: (s) => is('sparks')(s) && motion(s), hint: 'Sparks weave from side to side as they rise' }),
     R('twinkle', { label: 'Twinkle', min: 0, max: 12, step: 0.5, when: (s) => is('sparks')(s) && motion(s), hint: 'How many times each spark flickers on its way up', format: (v) => (v > 0 ? String(v) : 'Off') }),
     R('flicker', { label: 'Twinkle depth', min: 0, max: 1, step: 0.01, when: (s) => is('sparks')(s) && motion(s) && cur(s).twinkle > 0 }),
+    R('speed', { label: 'Passes', min: 0, max: 6, step: 1, integer: true, when: (s) => is('streaks')(s) && motion(s), hint: 'How many times each streak slides out and fades per loop', format: (v) => (v > 0 ? String(v) : 'Still') }),
+    R('travel', { label: 'Slide', min: 0, max: 2, step: 0.01, when: (s) => is('streaks')(s) && motion(s) && cur(s).speed > 0, hint: 'How far each streak slides, relative to its length' }),
+    R('shimmer', { label: 'Shimmer', min: 0, max: 1, step: 0.01, when: (s) => is('streaks')(s) && motion(s), hint: 'The streaks brighten and dim as they go' }),
     R('speed', { label: 'Shimmer', min: 0, max: 6, step: 1, integer: true, when: (s) => is('beams')(s) && motion(s), hint: 'How many times the shafts and fog shift per loop', format: (v) => (v > 0 ? String(v) : 'Still') }),
     R('flow', { label: 'Flow', min: 0, max: 6, step: 1, integer: true, when: (s) => is('planet')(s) && motion(s), hint: 'How many times the surface swirls and the outline wobbles per loop', format: (v) => (v > 0 ? String(v) : 'Still') }),
     R('morph', { label: 'Morph', min: 0, max: 6, step: 1, integer: true, when: (s) => is('blob')(s) && motion(s), hint: 'How many times the drops circle and the surface wobbles per loop', format: (v) => (v > 0 ? String(v) : 'Still') }),
