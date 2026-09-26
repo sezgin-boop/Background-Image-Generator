@@ -718,20 +718,25 @@ export const SCENE_PRESETS = [
     name: 'Particle Sphere',
     tags: ['moodboard', 'space'],
     state: {
-      gradient: { stops: stops([[0, '#000000'], [1, '#07070a']]) },
+      gradient: { stops: stops([[0, '#000000'], [1, '#000000']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.5 },
       distort: { warp: 0, liquid: 0 },
+      // A 3D shell of white dots turning around its vertical axis: rows from pole to pole hold the
+      // same number of dots, so they crowd at the poles and the rim, and the far side shows through.
       elements: [{
-        type: 'particles', x: 0.5, y: 0.5, size: 0.3, layout: 'sphere', density: 80, spread: 0.02, dotSize: 0.26, squash: 1, tilt: 0,
-        brightness: 1.6, haze: 0.25, twinkle: 2, flicker: 0.35, spin: 1, seed: 3, color: '#ffffff', glowColor: '#e6ecff', accent: '#ffffff',
+        type: 'particles', x: 0.5, y: 0.5, size: 0.27, layout: 'globe', density: 80, spread: 0.85, dotSize: 0.42, thickness: 0.1,
+        backFade: 0.15, rim: 1, lean: 12, squash: 1, tilt: 0, brightness: 1.65, haze: 0, twinkle: 0, flicker: 0, spin: 1, seed: 3,
+        color: '#ffffff', glowColor: '#c9ccd4', accent: '#ffffff',
       }],
-      effects: { glow: 0.35, glowThreshold: 0.55, grain: 0.04, vignette: 0.2 },
-      anim: { evolve: 0, drift: 0 },
+      effects: { glow: 0, grain: 0, vignette: 0 },
+      anim: { duration: 30, evolve: 0, drift: 0 },
     },
     controls: [
-      C.elColor(0, 'color', 'Specks'), C.elColor(0, 'glowColor', 'Rim specks'), C.stop(1, 'Background'),
-      C.el(0, 'size', 'Size', 0.05, 1, 0.001), C.el(0, 'density', 'Density', 6, 120, 1, { integer: true }), C.el(0, 'spread', 'Fill', 0.02, 1, 0.005),
-      C.el(0, 'dotSize', 'Speck size', 0.05, 1), C.el(0, 'haze', 'Haze', 0, 3), C.int('elements.0.spin', 'Spin', -6, 6, { when: onMotion }),
+      C.elColor(0, 'color', 'Dots'), C.elColor(0, 'glowColor', 'Far side'), C.stops([0, 1], 'Background'),
+      C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.int('elements.0.density', 'Rows', 12, 120), C.el(0, 'spread', 'Scatter', 0.02, 1, 0.005),
+      C.el(0, 'dotSize', 'Dot size', 0.05, 1.5), C.el(0, 'thickness', 'Shell depth', 0, 0.6, 0.005), C.el(0, 'rim', 'Rim light', 0, 1),
+      C.el(0, 'backFade', 'Back fade', 0, 1), C.el(0, 'brightness', 'Brightness', 0, 4), C.el(0, 'lean', 'Lean', -90, 90, 0.5, { unit: '°' }),
+      C.int('elements.0.spin', 'Turns per loop', -6, 6, { when: onMotion }),
     ],
   },
   {
