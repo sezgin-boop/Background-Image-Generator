@@ -19,7 +19,7 @@ export class Renderer {
   static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
   static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11 };
-  static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3 };
+  static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3, prism: 4 };
   static MAX_LINES = 4;
   static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4, globe: 5 };
   static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2 };
@@ -1092,7 +1092,7 @@ float loopNoise(vec2 uv, float period, float alpha) {
 }
 
 // Planet: a lit 3D sphere with a flowing surface. M: type, flow phase, seed, spin.
-// B: style (swirl, dots, plain, chrome), pattern scale, swirl, wobble. C: light angle, light side, rim, atmosphere.
+// B: style (swirl, dots, plain, chrome, prism), pattern scale, swirl, wobble. C: light angle, light side, rim, atmosphere.
 // D: tilt, gap, gloss, use the gradient. E: gap position, dot size. Colors: light, dark, rim.
 vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
   float R = max(A.z, 0.003);
@@ -1119,6 +1119,7 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   float P = TAU * sc;
   vec2 uv = vec2(lon, lat) * sc + M.z * 1.7;
   float v;
+  vec3 prismC = vec3(0.0);
   if (st == 1) {
     // Dotted mesh: dots on latitude rings, spaced evenly around each ring.
     float rows = floor(6.0 + sc * 10.0);
@@ -1134,6 +1135,29 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     v = 1.0 - smoothstep(dotR - w, dotR + w, dr);
   } else if (st == 2) {
     v = 0.5 + 0.25 * loopNoise(uv * 1.5, P * 1.5, M.y);
+  } else if (st == 4) {
+    // Prism: wedges of light fanning out from a point just above the middle, like a crystal ball
+    // splitting light. Each wedge has its own brightness (and, with "use the gradient", its own
+    // color from the gradient); a thin bright seam runs along one side of each.
+    vec2 f = s2 + vec2(0.0, 0.06);
+    float n = floor(5.0 + sc * 7.0);
+    // One whole turn per spin, so the wedges line up again where the loop starts.
+    float fa = (atan(f.y, f.x) + M.w) / TAU * n + M.z * 0.37;
+    float wi = mod(floor(fa), n);
+    float wf = fract(fa);
+    vec2 hw = hash22(vec2(wi, M.z + 3.7));
+    float body = smoothstep(0.0, 0.07, wf) * smoothstep(1.0, 0.9, wf);
+    float seam = exp(-pow(wf / 0.025, 2.0)) * (0.3 + 0.7 * hw.y);
+    float rr = length(f);
+    // Light ripples outward along each wedge (swirl sets how strongly); one ripple per flow, so it loops.
+    float rip = 0.25 * sat(B.z);
+    float radial = smoothstep(0.02, 0.45, rr) * (1.0 - rip + rip * sin(rr * 7.0 + hw.x * 6.0 - M.y));
+    float shimmer = 0.85 + 0.15 * sin(M.y + hw.x * TAU);
+    // Fine lines along each wedge, like light through cut glass.
+    float fine = 0.82 + 0.18 * sin(wf * TAU * 6.0 + hw.x * 11.0 + rr * 5.0);
+    v = sat((mix(0.3, 1.0, hw.x) * body * radial * fine + seam) * shimmer);
+    // Wedge colors come from the brighter part of the gradient (its start is the background).
+    prismC = mix(c2, gradAt(mix(0.3, 1.0, hw.y)), v) * (1.0 + 0.9 * v);
   } else {
     // Bands around the planet, pushed into swirls by looping noise.
     vec2 wv = vec2(loopNoise(uv + vec2(0.0, 3.3), P, M.y), loopNoise(uv + vec2(0.0, 8.1), P, M.y));
@@ -1147,6 +1171,8 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     vec3 Rv = vec3(2.0 * N.z * N.xy, 2.0 * N.z * N.z - 1.0);
     float e = 0.5 + 0.45 * Rv.y + 0.2 * Rv.x + B.z * 0.15 * (v - 0.5);
     base = mix(mix(c2, c1, sat(fract(e * sc) * 1.2)), gradAt(sat(e)), D.w);
+  } else if (st == 4) {
+    base = mix(base, prismC, D.w);
   } else {
     base = mix(base, gradAt(v), D.w);
   }
