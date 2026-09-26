@@ -1,0 +1,52 @@
+/* Hueloop sneak peek: a fixed 1080×1920 stage; story.js sets every moving value per frame. */
+
+@font-face { font-family: Outfit; src: url(../fonts/Outfit.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: Inter; src: url(../fonts/Inter.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url(../fonts/JetBrainsMono.woff2) format("woff2"); font-weight: 100 900; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #000; overflow: hidden; }
+p { margin: 0; }
+#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #060609; color: #f5f3ef; font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; }
+#bg { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+.layer { position: absolute; inset: 0; width: 1080px; height: 1920px; pointer-events: none; }
+.vignette { background: radial-gradient(75% 60% at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.55) 100%); }
+#flash { background: #fff; opacity: 0; mix-blend-mode: plus-lighter; }
+#grain { opacity: 0.09; mix-blend-mode: overlay; }
+
+/* Text: story.js places each block by its first baseline. */
+.t { position: absolute; left: 0; width: 1080px; text-align: center; white-space: nowrap; visibility: hidden; }
+.big { font: 700 118px/128px Outfit, sans-serif; letter-spacing: -0.045em; }
+.big .dim, .big .dim .w { color: #6f6c7c; }
+.title { font: 700 112px/1 Outfit, sans-serif; letter-spacing: -0.05em; }
+.huge { font: 700 150px/150px Outfit, sans-serif; letter-spacing: -0.055em; }
+.tag { font: 700 58px/1 Outfit, sans-serif; letter-spacing: -0.03em; }
+.lav, .lav .w { color: #d9ccff; }
+.url { font: 500 34px/1 "JetBrains Mono", monospace; color: #d1ccdb; letter-spacing: 0.02em; }
+.shadow { text-shadow: 0 0 40px rgba(0, 0, 0, 0.55), 0 4px 24px rgba(0, 0, 0, 0.35); }
+.mask { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.12em 0.05em 0.2em; margin: -0.12em -0.05em -0.2em; }
+.w { display: inline-block; will-change: transform; }
+
+/* Logo */
+#logo { position: absolute; left: 0; width: 1080px; text-align: center; visibility: hidden; }
+.wm { font: 900 230px/1 Outfit, sans-serif; letter-spacing: -0.04em; white-space: nowrap; }
+.wm .o2 { -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.04em; margin-right: -0.04em; }
+#pill { position: absolute; left: 260px; top: 1201px; width: 560px; height: 118px; border-radius: 59px; background: #f5f3ef; color: #0b0b10;
+  display: grid; place-items: center; font: 600 44px/1 Inter, sans-serif; letter-spacing: -0.01em; box-shadow: 0 16px 60px rgba(180, 150, 255, 0.35); visibility: hidden; }
+
+/* Curve, cursor, rings */
+#curve { visibility: hidden; }
+#curve-path { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 14 14; }
+#curve-points circle { fill: #0b0b10; stroke: #fff; stroke-width: 5; }
+#curve-points circle.hot { fill: #fff; }
+#cursor { position: absolute; left: 0; top: 0; width: 96px; height: 96px; margin: -8px 0 0 -16px; transform-origin: 16px 8px; visibility: hidden; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.5)); }
+#cursor path { fill: #fff; stroke: #0b0b10; stroke-width: 1.25; stroke-linejoin: round; }
+.ring { position: absolute; left: 0; top: 0; border-radius: 50%; visibility: hidden; box-shadow: 0 0 0 6px #fff, 0 0 30px 8px rgba(190, 200, 255, 0.6); }
+.ring.thin { box-shadow: 0 0 0 5px #fff, 0 0 16px 4px rgba(255, 255, 255, 0.35); }
+#light-line { position: absolute; left: 540px; top: 1558px; height: 3px; width: 0; background: #fff; box-shadow: 0 0 18px 4px rgba(255, 255, 255, 0.7), 0 0 60px 10px rgba(200, 200, 255, 0.35); visibility: hidden; }
+
+/* The spark: 40 px at scale 1 */
+.spark { position: absolute; left: 0; top: 0; width: 0; height: 0; visibility: hidden; }
+.spark svg { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; fill: #fff; filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.9)); }
+.spark .glow { position: absolute; left: -160px; top: -160px; width: 320px; height: 320px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.7) 0 9%, rgba(217, 204, 255, 0.55) 18%, rgba(217, 204, 255, 0.18) 40%, transparent 68%); }

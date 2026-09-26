@@ -2,7 +2,11 @@
 
 A 13-second vertical story (1080×1920, 30 fps) teasing Hueloop's launch, built in After Effects. The backgrounds are real presets rendered by Hueloop's own engine; everything else is native, editable After Effects layers.
 
-## Make it (on a Mac)
+## The finished video
+
+`story.html` is the whole sneak peek (backgrounds, text, spark, curve and cursor, logo), drawn from the same timings as the After Effects project. `node render-story.mjs` renders it with the music to `out/hueloop-sneak-peek.mp4`. Open `story.html?play` (served from the repository root) to watch it live, or `?f=200` for one frame.
+
+## Make the After Effects project (on a Mac)
 
 1. Install [Node.js](https://nodejs.org) (LTS) if you don't have it.
 2. Double-click **Make Sneak Peek.command**. The first time, macOS may block it: right-click it and choose **Open**.
@@ -41,7 +45,9 @@ The beat is 128.6 BPM, so a beat is exactly 14 frames and every cut lands on one
 ## Files
 
 ```
-Make Sneak Peek.command        Does everything above
+Make Sneak Peek.command        Builds the After Effects project (above)
+edit.js                        The shots: which preset plays where, and the curve drag
+story.html / story.js          The finished video; render-story.mjs renders it
 render-plates.mjs              Renders the footage (plates.html / plates.js) and footage/clips.json
 Build Hueloop Sneak Peek.jsx   Builds and saves the After Effects project
 soundtrack.py                  The music, synthesized in code → hueloop-sneak-peek.wav

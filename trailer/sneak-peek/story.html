@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Hueloop sneak peek</title>
+  <link rel="stylesheet" href="story.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1080" height="1920"></canvas>
+  <div class="layer vignette"></div>
+
+  <!-- 1. The void -->
+  <p class="t big" id="v1">Every intro.</p>
+  <p class="t big" id="v2">Every stream.</p>
+  <p class="t big" id="v3">Every slide.</p>
+  <p class="t big" id="v4">It all starts with<br><span class="dim">a background.</span></p>
+
+  <!-- 2. Ignition -->
+  <div class="ring" id="ignite-ring"></div>
+
+  <!-- 3. Shape the light -->
+  <svg class="layer" id="curve" viewBox="0 0 1080 1920"><path id="curve-path"/><g id="curve-points"></g></svg>
+  <div class="ring thin" id="click"></div>
+  <svg id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 10.5-6.6 1.2 4 7.3-2.7 1.4-4-7.3L4 20z"/></svg>
+  <p class="t title shadow" id="shape">Shape the light.</p>
+
+  <!-- 4. Every design moves -->
+  <p class="t huge shadow" id="moves">Every design<br>moves.</p>
+
+  <!-- 5. Coming soon -->
+  <p class="t huge shadow" id="soon">Coming soon</p>
+  <div id="light-line"></div>
+
+  <!-- 6. The logo -->
+  <div id="logo"><span class="wm" id="wordmark"></span></div>
+  <p class="t tag" id="tagline">Backgrounds that <span class="lav">come alive.</span></p>
+  <div id="pill"><span>Follow for launch</span></div>
+  <p class="t url" id="url">hueloop.app</p>
+  <div class="ring thin" id="land-ring"></div>
+
+  <div class="spark" id="spark-a"><div class="glow"></div><svg viewBox="-10 -10 20 20"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></div>
+  <div class="spark" id="spark-b"><div class="glow"></div><svg viewBox="-10 -10 20 20"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></div>
+
+  <div class="layer" id="flash"></div>
+  <div class="layer" id="grain"></div>
+</div>
+<script type="module" src="story.js"></script>
+</body>
+</html>
