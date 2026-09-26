@@ -58,10 +58,10 @@ export function createProDialog({ pro }) {
     buyLinks.push({ a, url });
     return a;
   };
-  const plan = (name, price, per, blurb, url, best) => anim(h('div', { class: `pro-plan ${best ? 'best' : 'pro-plan-monthly'}` },
+  const plan = (name, price, per, blurb, url, best, was) => anim(h('div', { class: `pro-plan ${best ? 'best' : 'pro-plan-monthly'}` },
     best ? h('span', { class: 'pro-flag' }, 'Best value') : null,
-    h('div', { class: 'pro-plan-name' }, name),
-    h('div', { class: 'pro-price' }, h('b', null, price), h('span', null, per)),
+    h('div', { class: 'pro-plan-name' }, name, was ? h('span', { class: 'pro-deal' }, 'Launch price') : null),
+    h('div', { class: 'pro-price' }, was ? h('s', { class: 'pro-was' }, was) : null, h('b', null, price), h('span', null, per)),
     h('p', { class: 'pro-blurb' }, blurb),
     url
       ? buyLink(name, url, best)
@@ -94,7 +94,7 @@ export function createProDialog({ pro }) {
   const num = (v) => parseFloat(String(v).replace(/[^0-9.,]/g, '').replace(',', '.'));
   const payback = Math.round(num(PRO.priceLifetime) / num(PRO.priceMonthly));
   const plans = h('div', { class: 'pro-plans' },
-    plan('Monthly', PRO.priceMonthly, '/ month', 'Everything in Pro. Cancel any time.', PRO.checkoutMonthly, false),
+    plan('Monthly', PRO.priceMonthly, '/ month', 'Everything in Pro. Cancel any time.', PRO.checkoutMonthly, false, PRO.priceMonthlyWas),
     plan('Lifetime', PRO.priceLifetime, 'once', `Pay once, keep Pro and every update.${payback > 1 ? ` Pays for itself in about ${payback} months.` : ''}`, PRO.checkoutLifetime, true));
 
   // ---- What Pro adds, as tiles with a small picture each and the free → Pro difference.
@@ -113,11 +113,11 @@ export function createProDialog({ pro }) {
       '8K images, any size', '4K', '8K + custom'),
     perk('code', h('div', { class: 'pk-code' }, h('div', { class: 'pk-tabs' }, h('b', null, 'CSS'), h('span', null, 'React'), h('span', null, 'SwiftUI')), h('i'), h('i'), h('i'), h('i')),
       'Code & AI prompts', 'Preview', 'Copy & download'),
-    perk('mark', h('div', { class: 'pk-frame' }, h('span', { class: 'pk-mark' }, h('i'), 'Made with Hueloop')),
-      'No watermark', 'On videos', 'None'),
+    perk('wall', h('div', { class: 'pk-frame pk-desk' }, h('span', { class: 'pk-bar' }), h('span', { class: 'pk-dock' }, h('i'), h('i'), h('i'), h('i'))),
+      'Live wallpapers', 'None', 'Mac, Windows, OBS'),
     perk('presets', h('div', { class: 'pk-fan' }, ...presetThumbs, h('span', { class: 'pro-chip' }, 'PRO')),
       'Every Pro preset', 'Try them', 'Export them'));
-  const perksNote = anim(h('p', { class: 'perks-note' }, 'Also in Pro: live wallpapers for Windows, macOS, OBS and websites, the wallpaper pack, several loops and Best video quality.'));
+  const perksNote = anim(h('p', { class: 'perks-note' }, 'Also in Pro: the wallpaper pack, several loops and Best video quality, animated website backgrounds, and no watermark on Pro presets, pictures or text.'));
   const features = h('div', { class: 'pro-perks' }, anim(h('div', { class: 'perks-head' }, 'What you get with Pro')), perks, perksNote);
   function drawPerkThumbs() {
     if (thumbsDrawn) return;

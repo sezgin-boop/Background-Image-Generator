@@ -155,22 +155,22 @@ Any setting can be animated, not just the built-in motion:
 - Undo and redo, double-click a slider label to reset it, and arrow keys to nudge values.
 - Canvas presets for desktop (up to 5K, ultrawide, MacBook and iMac), work (Zoom/Teams/Meet, slides, LinkedIn, X), and mobile or social sizes.
 - **Preview on a device.** **Preview** above the canvas shows your design as a phone lock screen (clock and date), a phone home screen (app icons and dock), a desktop (menu bar, window and dock), a video call (a person in front) or a website hero (menu, headline and button), so you can check nothing important is covered. It switches the canvas to a matching size (undo brings the old one back) and never appears in exports.
-- A fullscreen preview (free users see a small "Made with Hueloop" mark there, as on free videos), a timeline scrubber above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size, light-line points, the glass mask, the picture and the text.
+- A fullscreen preview (free users see a small "Made with Hueloop" mark there on designs with Pro content, as on their free exports), a timeline scrubber above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size, light-line points, the glass mask, the picture and the text.
 - The preview automatically lowers its resolution to keep editing smooth.
 - **On phones** the top bar and the live preview stay pinned at the top while you scroll the controls, so every change shows in real time. Tabs switch between Presets, Design and Effects, and the preview grows when the keyframe editor is open.
 
 ### Hueloop Pro
-Hueloop is free to use, with a paid **Pro** plan: **€4.99 a month** or **€29.99 once** (lifetime).
+Hueloop is free to use, with a paid **Pro** plan: **€5.99 a month** (shown as a launch price, down from €7.99) or **€34.99 once** (lifetime).
 
 | Free (with a free account) | Pro |
 |---|---|
 | Every editing tool, object and effect | Everything in Free |
 | 5 exports a day and 20 a month | Unlimited exports |
 | Images at 1× and 2× (up to 4K), in any standard shape | Images at 3× and 4× (up to 8K), custom sizes and the wallpaper pack |
-| Video up to 1080p at 30 fps, one loop, Standard or High quality, and GIFs, with a small "Made with Hueloop" mark | Video in 1440p and 4K, 50 and 60 fps, several loops and Best quality, with no mark |
+| Video up to 1080p at 30 fps, one loop, Standard or High quality, and GIFs, with no watermark | Video in 1440p and 4K, 50 and 60 fps, several loops and Best quality |
 | A preview of the code export | Code and AI prompt export: copy and download |
-| Most presets (Pro presets can be opened and edited) | Every preset (Moodboard, Chromatic, Light & chrome, Type) |
-| Image and text layers in the editor (images exported with them carry the mark) | Live wallpapers |
+| Most presets (Pro presets can be opened, edited and exported with a small "Made with Hueloop" mark) | Every preset (Moodboard, Chromatic, Light & chrome, Type), with no mark |
+| Image and text layers in the editor (exports with them carry the mark) | Live wallpapers |
 
 Buyers get a license key by email and paste it into **Go Pro → Already bought Pro?**. When they're signed in, the key is kept with their account, so every device they sign in on has Pro; buyers who sign in with the email they bought with get Pro by themselves (with `LS_API_KEY` set). Without an account the key stays in that browser. The app re-checks it about once a day. Links into the studio can open things directly: `/studio?upgrade` opens the Pro screen, `/studio?login` the sign-in window, and `/studio?preset=<id>&motion` opens a preset and plays it (Undo brings back what was open before). Old links to the home page with a shared design, a sign-in token or `?upgrade` are forwarded to the studio.
 
@@ -226,8 +226,8 @@ The site is live at **https://hueloop.app** on Cloudflare Pages, which redeploys
 
 1. **Lemon Squeezy store.** Sign up at [lemonsqueezy.com](https://www.lemonsqueezy.com/), create a store and complete identity and payout verification.
 2. **Products.** Create two products (or one product with two variants):
-   - *Hueloop Pro - Monthly*: subscription, €4.99 every month.
-   - *Hueloop Pro – Lifetime*: single payment, €29.99.
+   - *Hueloop Pro - Monthly*: subscription, €5.99 every month.
+   - *Hueloop Pro – Lifetime*: single payment, €34.99.
 
    For both, turn on **Generate license keys** and set an activation limit (for example 3 browsers). Lemon Squeezy emails the key after purchase and shows it on the receipt.
 3. **Checkout links.** For each plan, copy its checkout URL (**Share → Checkout URL**) into `js/config.js` (`checkoutMonthly`, `checkoutLifetime`), and its price into `priceMonthly` and `priceLifetime`.

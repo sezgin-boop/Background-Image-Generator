@@ -16,7 +16,7 @@ import { h, icon, toast } from './ui/dom.js';
 import { buildPanels } from './ui/panels.js';
 import { createStage } from './ui/stage.js';
 import { createExportDialog } from './ui/export-dialog.js';
-import { createPro, PRO_PRESETS } from './pro.js';
+import { createPro, PRO_PRESETS, proContent } from './pro.js';
 import { createProDialog } from './ui/pro-dialog.js';
 import { createCurveOverlay } from './ui/curve-overlay.js';
 import { createKeys } from './ui/keys.js';
@@ -407,6 +407,7 @@ async function main() {
     keysBtn.hidden = s.output === 'still' && !s.tracks.length;
     outputBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === s.output));
     document.body.dataset.output = s.output;
+    document.body.classList.toggle('pro-content', proContent(s).length > 0);
     scrub.title = s.output === 'still' ? 'Choose the moment of the still image' : 'Timeline';
     if (s.output === 'still' && playing) setPlaying(false);
   }
@@ -444,8 +445,9 @@ async function main() {
     else el.requestFullscreen?.().catch(() => toast('Fullscreen is not available here'));
   };
   fsBtn.addEventListener('click', toggleFullscreen);
-  // Free users see the "Made with Hueloop" mark in fullscreen, like on free videos, and can't
-  // save the preview with a right-click: exports are where the full-quality files come from.
+  // Free users see the "Made with Hueloop" mark in fullscreen when the design uses Pro content (as on
+  // its free exports), and can't save the preview with a right-click: exports are where the
+  // full-quality files come from.
   $('frame').append(h('div', { class: 'fs-mark', 'aria-hidden': 'true' }, h('span', { class: 'fs-mark-ring' }), 'Made with Hueloop'));
   view.addEventListener('contextmenu', (e) => {
     if (!pro.isPro()) e.preventDefault();

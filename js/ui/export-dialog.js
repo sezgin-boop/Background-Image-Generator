@@ -331,9 +331,10 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const cancelBtn = h('button', { type: 'button', class: 'btn wide', hidden: true, onclick: () => abort?.abort() }, 'Cancel');
   const support = videoSupport();
   const vNote = h('p', { class: 'note' });
-  const vPro = h('p', { class: 'note pro-note', hidden: true },
-    'Free videos and GIFs carry a small “Made with Hueloop” mark. ',
-    h('button', { type: 'button', class: 'link-btn', onclick: () => pro?.upgrade('Pro removes the watermark from videos and GIFs.') }, 'Remove it with Pro'));
+  // Free videos and GIFs have no watermark, unless the design uses Pro content (like images).
+  const vProText = h('span');
+  const vPro = h('p', { class: 'note pro-note', hidden: true }, vProText, ' ',
+    h('button', { type: 'button', class: 'link-btn', onclick: () => pro?.upgrade('Pro exports Pro presets, pictures and text without the watermark.') }, 'Remove it with Pro'));
   const stillNotice = h('div', { class: 'still-notice' },
     h('p', { class: 'lead' }, 'This design is set to Still, so it has no animation to record.'),
     h('button', { type: 'button', class: 'btn primary wide', onclick: () => { onSwitchToMotion?.(); update(); } }, icon('motion', 16), 'Switch to Motion'));
@@ -549,7 +550,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const uses = proContent(s);
     imgPro.hidden = pro_ || !uses.length;
     imgPro.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free images carry a small watermark.` : '';
-    vPro.hidden = pro_;
+    vPro.hidden = pro_ || !uses.length;
+    vProText.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free videos and GIFs carry a small “Made with Hueloop” mark.` : '';
     frameNote.textContent = s.output === 'still'
       ? 'Exports the still frame shown in the preview, with every effect, at full resolution.'
       : `Exports the frame at ${(getLoopT() * s.anim.duration).toFixed(1)} s, with every effect, at full resolution. Pause and scrub the timeline to pick another moment.`;
@@ -652,7 +654,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     vBtn.hidden = true;
     const isGif = prefs.vformat === 'gif';
     try {
-      const opts = { loops: effLoops(), watermark: !isPro(), onProgress: (p) => vProgress.set(p), signal: abort.signal };
+      const opts = { loops: effLoops(), watermark: !isPro() && proContent(store.state).length > 0, onProgress: (p) => vProgress.set(p), signal: abort.signal };
       const res = isGif
         ? await exportGif(shaped(store.state), { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
         : await exportVideo(shaped(store.state), { ...opts, container: prefs.vformat, short: effShort(), fps: effFps(), quality: effQuality() });

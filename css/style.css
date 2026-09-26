@@ -1365,6 +1365,8 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 .pro-price { display: flex; align-items: baseline; gap: 6px; }
 .pro-price b { font-size: 28px; font-weight: 750; color: var(--text); }
 .pro-price span { color: var(--muted); font-size: 13px; }
+.pro-price .pro-was { align-self: center; color: var(--muted); font-size: 15px; font-weight: 500; text-decoration: line-through; text-decoration-color: rgba(255, 94, 138, 0.85); text-decoration-thickness: 1.5px; }
+.pro-deal { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: linear-gradient(95deg, #7c5cff, #ff5e8a); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; vertical-align: 1px; }
 .pro-blurb { margin: 0 0 6px; color: var(--text-2); font-size: 12.5px; line-height: 1.4; flex: 1; }
 .pro-plan a.btn { text-decoration: none; justify-content: center; }
 .pro-features { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 8px; }
@@ -1514,9 +1516,12 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 .pk-code i:nth-of-type(4) { width: 34%; background: #b69cff; }
 /* Watermark: the mark fades away */
 .pk-frame { position: relative; width: 104px; height: 60px; border-radius: 7px; background: radial-gradient(70% 90% at 25% 30%, #7c5cff, transparent 70%), radial-gradient(70% 90% at 80% 80%, #ff5e8a, transparent 70%), #1a1030; }
-.pk-mark { position: absolute; right: 5px; bottom: 5px; display: flex; align-items: center; gap: 3px; padding: 2px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); color: rgba(255, 255, 255, 0.9); font-size: 7.5px; font-weight: 700; white-space: nowrap; animation: pk-mark 3.6s ease-in-out infinite; }
-.pk-mark i { width: 7px; height: 7px; border-radius: 50%; background: conic-gradient(#ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77); }
-@keyframes pk-mark { 0%, 30% { opacity: 1; transform: none; filter: none; } 55%, 85% { opacity: 0; transform: translateY(3px) scale(0.9); filter: blur(3px); } 100% { opacity: 1; transform: none; filter: none; } }
+.pk-desk { overflow: hidden; }
+.pk-bar { position: absolute; left: 0; right: 0; top: 0; height: 6px; background: rgba(255, 255, 255, 0.28); }
+.pk-dock { position: absolute; left: 50%; bottom: 4px; display: flex; gap: 3px; padding: 3px 4px; border-radius: 5px; background: rgba(255, 255, 255, 0.22); transform: translateX(-50%); }
+.pk-dock i { width: 7px; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, 0.85); }
+.pk-desk { background-size: 180% 180%; animation: pk-desk 6s ease-in-out infinite alternate; }
+@keyframes pk-desk { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
 /* Presets: three Pro presets fanned out */
 .pk-fan { position: relative; width: 120px; height: 62px; }
 .pk-fan img { position: absolute; top: 6px; width: 64px; height: 40px; border-radius: 6px; object-fit: cover; background: #221a35; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.12); }
@@ -1578,10 +1583,10 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 .shape-preview { display: flex; justify-content: center; align-items: center; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: repeating-conic-gradient(rgba(255, 255, 255, 0.025) 0% 25%, transparent 0% 50%) 50% / 14px 14px, var(--field); }
 .shape-thumb { display: block; max-width: 100%; border-radius: 4px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45); object-fit: cover; }
 
-/* "Made with Hueloop" in the fullscreen preview for free users (Pro hides it) */
+/* "Made with Hueloop" in the fullscreen preview for free users, on designs with Pro content (Pro hides it) */
 .fs-mark { display: none; position: absolute; right: 2.2vmin; bottom: 2vmin; align-items: center; gap: 0.9vmin; color: rgba(255, 255, 255, 0.88); font: 600 max(11px, 2.4vmin)/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-shadow: 0 0 1.2vmin rgba(0, 0, 0, 0.45); pointer-events: none; user-select: none; }
 .fs-mark-ring { width: 1.3em; height: 1.3em; border-radius: 50%; background: conic-gradient(from 110deg, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77); -webkit-mask: radial-gradient(circle, transparent 0 40%, #000 42%); mask: radial-gradient(circle, transparent 0 40%, #000 42%); box-shadow: 0 0 1vmin rgba(0, 0, 0, 0.35); }
-.frame:fullscreen .fs-mark { display: flex; }
+body.pro-content .frame:fullscreen .fs-mark { display: flex; }
 body.is-pro .frame:fullscreen .fs-mark { display: none; }
 
 /* Code tab for free users: the start of the code, then the rest blurred and fading, with the lock over it */

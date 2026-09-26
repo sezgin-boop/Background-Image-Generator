@@ -6,9 +6,12 @@ export const PRO = {
   // checkout is coming soon.
   checkoutMonthly: 'https://hueloop.lemonsqueezy.com/checkout/buy/a7e2bbf4-507d-460c-8a0c-cd38037d7e79',
   checkoutLifetime: 'https://hueloop.lemonsqueezy.com/checkout/buy/0e7aa05d-ef8d-4565-94ef-02723ac89be9',
-  // Shown on the upgrade screen, in the store's currency.
-  priceMonthly: '€4.99',
-  priceLifetime: '€29.99',
+  // Shown on the home page and the upgrade screen, in the store's currency. What buyers pay is set
+  // in Lemon Squeezy: keep the two in step. priceMonthlyWas shows crossed out next to the monthly
+  // price (empty: no crossed-out price).
+  priceMonthly: '€5.99',
+  priceMonthlyWas: '€7.99',
+  priceLifetime: '€34.99',
   // License checks go through the site's own server function (functions/api/license.js).
   licenseApi: '/api/license',
   // Where subscribers manage or cancel their plan and find their license key.
