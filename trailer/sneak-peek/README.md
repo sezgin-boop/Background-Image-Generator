@@ -38,8 +38,8 @@ The beat is 128.6 BPM, so a beat is exactly 14 frames and every cut lands on one
 
 - **Text.** Every line is a text layer: retype it in After Effects.
 - **Timing.** Layers are trimmed to the cuts, and the comp markers name each scene. The music layer has a marker on every beat.
-- **Backgrounds.** Swap a clip with Alt/Option-drag in After Effects. To change which preset renders, edit `CLIPS` in `plates.js`, then run the command again.
-- **The curve's drag.** `ROUTE` in `plates.js`: the light and the After Effects curve and cursor all follow it (through `footage/clips.json`).
+- **Backgrounds.** Swap a clip with Alt/Option-drag in After Effects. To change which preset renders, edit `CLIPS` in `edit.js`, then run the command again.
+- **The curve's drag.** `ROUTE` in `edit.js`: the light and the After Effects curve and cursor all follow it (through `footage/clips.json`).
 - **Music.** `python3 soundtrack.py hueloop-sneak-peek.wav` (needs numpy and scipy) after editing it.
 
 ## Files
