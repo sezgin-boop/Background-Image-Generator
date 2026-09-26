@@ -7,16 +7,9 @@ import { getPath, setPath, hydrate, clone } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { presetVariations } from '../variations.js';
 import { renderThumbnail } from '../export.js';
+import { designControls } from '../design-controls.js';
+import { variationMaker } from './variation-maker.js';
 
-const GENERIC = [
-  { kind: 'color', path: 'gradient.stops.0.color', label: 'First color' },
-  { kind: 'color', path: (s) => `gradient.stops.${s.gradient.stops.length - 1}.color`, label: 'Last color' },
-  { kind: 'slider', path: 'shape.zoom', label: 'Scale', min: 0.1, max: 4, step: 0.01 },
-  { kind: 'slider', path: 'shape.angle', label: 'Angle', min: 0, max: 360, step: 1, unit: '°' },
-  { kind: 'slider', path: 'distort.warp', label: 'Warp', min: 0, max: 1.5, step: 0.01 },
-  { kind: 'slider', path: 'distort.blur', label: 'Blur', min: 0, max: 1, step: 0.005 },
-  { kind: 'slider', path: 'effects.grain', label: 'Grain', min: 0, max: 1, step: 0.005 },
-];
 
 /** One color picker driving several paths (e.g. both edges of a beam). */
 function multiColor(store, { paths, label, when }) {
@@ -124,15 +117,14 @@ function variationRow(store) {
   });
 }
 
-export function customizeControls(store) {
+export function customizeControls(store, ui) {
   const title = h('p', { class: 'note' });
   const body = h('div', { class: 'customize-body' });
   let builtFor = null;
   let children = [];
 
   function rebuild(state) {
-    const preset = SCENE_PRESETS.find((p) => p.id === state.preset);
-    const spec = preset?.controls?.length ? preset.controls : GENERIC;
+    const { preset, controls: spec } = designControls(state);
     title.textContent = preset
       ? `The key settings of ${preset.name}. Everything else is in the sections below.`
       : 'Quick controls for your design. Pick a preset to get controls made for it.';
@@ -144,6 +136,7 @@ export function customizeControls(store) {
 
   return [
     variationRow(store),
+    variationMaker(store, ui),
     custom(h('div', { class: 'ctl' }, title, body), {
       sync(state) {
         if (builtFor !== (state.preset || '')) rebuild(state);

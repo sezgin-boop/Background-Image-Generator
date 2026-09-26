@@ -22,7 +22,7 @@ const MOODS = [
 const SHOWN = 6;
 
 /** Paths of every color in a design (not the text or picture layers; animated colors apart). */
-function colorPaths(state) {
+export function colorPaths(state) {
   const out = [];
   const walk = (v, path) => {
     if (typeof v === 'string') {

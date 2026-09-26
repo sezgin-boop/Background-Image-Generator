@@ -16,8 +16,10 @@
 // Endpoints (JSON): GET me · POST start {email} · POST verify {email, code} or {token} · POST logout
 // · PUT favorites {ids} · POST export {kind} · POST export-release · POST license {key} · DELETE license
 // · GET designs · PUT designs/<id> {name, data} · DELETE designs/<id>
+// · POST ai-variation {name, kind, prompt, numbers, colors} (AI variations: see functions/api/ai.js)
 
 import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense, lsApi, notOurs } from '../license.js';
+import { aiOn, aiLimits, cleanSpec, createVariation } from '../ai.js';
 
 const FREE_DAY = 5;
 const FREE_MONTH = 20;
@@ -43,6 +45,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS designs (
     user_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL,
     PRIMARY KEY (user_id, id))`,
+  'CREATE TABLE IF NOT EXISTS ai_usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
 ];
 let schemaReady = null;
 function ready(db) {
@@ -151,6 +154,7 @@ async function refreshPro(env, db, user, { force = false } = {}) {
 
 async function publicAccount(env, db, user) {
   const pro = !!(user.license_key && user.license_valid);
+  const ai = aiOn(env) ? { on: true, pro, ...(await aiLeft(env, db, user.id, pro)) } : { on: false };
   const instance = user.license_instance || 'account';
   return {
     signedIn: true,
@@ -160,6 +164,7 @@ async function publicAccount(env, db, user) {
     license: pro ? { key: user.license_key, plan: user.license_plan || '', instanceId: instance, token: await signToken(env, user.license_key, instance, user.license_plan || '') } : null,
     favorites: safeList(user.favorites),
     usage: await usageOf(db, user),
+    ai,
   };
 }
 
@@ -315,6 +320,46 @@ async function unlinkLicense(env, db, user) {
   return json({ ok: true, account: await publicAccount(env, db, u) });
 }
 
+// ---------------------------------------------------------------- AI variations
+
+// A day's count per account, and '*' for everyone together (the cap on the daily API bill).
+const aiUsed = async (db, id) => (await db.prepare('SELECT count FROM ai_usage WHERE user_id = ? AND day = ?').bind(id, today()).first())?.count || 0;
+const aiCount = (db, id, delta) => db.prepare('INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, MAX(0, ?)) ON CONFLICT (user_id, day) DO UPDATE SET count = MAX(0, count + ?)').bind(id, today(), delta, delta);
+
+async function aiLeft(env, db, id, pro) {
+  const limit = pro ? aiLimits(env).pro : aiLimits(env).free;
+  return { limit, left: Math.max(0, limit - (await aiUsed(db, id))) };
+}
+
+async function aiVariation(env, db, user, body) {
+  if (!aiOn(env)) return json({ ok: false, reason: 'off', error: 'AI variations aren’t switched on yet.' }, 503);
+  const spec = cleanSpec(body);
+  if (!spec) return json({ ok: false, error: 'Bad request.' }, 400);
+  const u = await refreshPro(env, db, user);
+  const pro = !!(u.license_key && u.license_valid);
+  const limits = aiLimits(env);
+  const { limit, left } = await aiLeft(env, db, u.id, pro);
+  const status = (l) => ({ on: true, pro, limit, left: l });
+  if (left <= 0) {
+    return json({
+      ok: false,
+      reason: pro ? 'limit' : 'free-limit',
+      error: pro ? `You’ve made today’s ${limit} AI variations. More tomorrow.` : `You’ve used today’s ${limit} free AI variations. Pro gives you ${limits.pro} a day.`,
+      ai: status(0),
+    }, 429);
+  }
+  if ((await aiUsed(db, '*')) >= limits.all) return json({ ok: false, reason: 'busy', error: 'AI variations are resting for today. Please try again tomorrow.', ai: status(left) }, 429);
+  // Counted first, so requests sent at the same time can't go over; given back if it fails.
+  await db.batch([aiCount(db, u.id, 1), aiCount(db, '*', 1)]);
+  try {
+    const variation = await createVariation(env, spec);
+    return json({ ok: true, variation, ai: status(left - 1) });
+  } catch (e) {
+    await db.batch([aiCount(db, u.id, -1), aiCount(db, '*', -1)]).catch(() => {});
+    return json({ ok: false, error: e.message || 'AI variations aren’t working right now.', ai: status(left) }, e.status || 502);
+  }
+}
+
 // ---------------------------------------------------------------- saved designs
 
 const designId = (id) => typeof id === 'string' && /^[a-z0-9]{8,32}$/.test(id);
@@ -381,7 +426,7 @@ export async function onRequest({ request, env, params }) {
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
   if (route === 'me' && method === 'GET') {
-    if (!user) return json({ signedIn: false, accounts: true });
+    if (!user) return json({ signedIn: false, accounts: true, ai: { on: aiOn(env) } });
     // ?check=1 right after a checkout: look for the new purchase now (at most every 15 seconds).
     const check = new URL(request.url).searchParams.get('check') === '1' && !(user.license_key && user.license_valid) && now() - (user.license_checked || 0) > 15e3;
     return json(await publicAccount(env, db, await refreshPro(env, db, user, { force: check })));
@@ -396,6 +441,7 @@ export async function onRequest({ request, env, params }) {
   if (route === 'export-release' && method === 'POST') return releaseExport(db, user);
   if (route === 'license' && method === 'POST') return linkLicense(env, db, user, body);
   if (route === 'license' && method === 'DELETE') return unlinkLicense(env, db, user);
+  if (route === 'ai-variation' && method === 'POST') return aiVariation(env, db, user, body);
   if (route === 'designs' && method === 'GET') return listDesigns(db, user);
   if (route.startsWith('designs/') && method === 'PUT') return putDesign(db, user, route.slice(8), body);
   if (route.startsWith('designs/') && method === 'DELETE') return deleteDesign(db, user, route.slice(8));

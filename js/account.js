@@ -64,6 +64,7 @@ function saveLocalUsage(u) {
 export function createAccount({ pro, favorites }) {
   let enabled = null; // null: not known yet; false: the server has no accounts
   let me = { signedIn: false };
+  let ai = { on: false }; // AI variations: { on, pro, left, limit } (the counts once signed in)
   const listeners = new Set();
   const changed = () => listeners.forEach((fn) => fn(api));
 
@@ -71,6 +72,7 @@ export function createAccount({ pro, favorites }) {
   function apply(data) {
     const wasSignedIn = me.signedIn;
     me = data?.signedIn ? data : { signedIn: false };
+    ai = data?.ai || { on: false };
     if (me.signedIn) {
       if (me.license) pro.adopt(me.license);
       else pro.dropAccountLicense();
@@ -170,6 +172,7 @@ export function createAccount({ pro, favorites }) {
     await call('logout', { method: 'POST', body: {} }).catch(() => {});
     pro.dropAccountLicense();
     me = { signedIn: false };
+    ai = { on: ai.on };
     changed();
   }
 
@@ -244,6 +247,24 @@ export function createAccount({ pro, favorites }) {
   const putDesign = async (d) => (await designCall(`designs/${d.id}`, { method: 'PUT', body: { name: d.name, data: d.data } }, 'Couldn’t save the design.')).design;
   const deleteDesign = (id) => designCall(`designs/${id}`, { method: 'DELETE', body: {} }, 'Couldn’t delete the design.');
 
+  /**
+   * An AI variation of a design (see js/ui/variation-maker.js for what `design` holds). Resolves
+   * { name, idea, colors, numbers }; throws with the server's message, and `reason` ('signin',
+   * 'free-limit', 'limit', 'off', 'busy') when it's more than a hiccup.
+   */
+  async function aiVariation(design) {
+    const data = await call('ai-variation', { method: 'POST', body: design });
+    if (data.ai) ai = data.ai;
+    if (data.status === 401) {
+      me = { signedIn: false };
+      changed();
+      throw Object.assign(new Error('Please sign in again.'), { reason: 'signin' });
+    }
+    changed();
+    if (!data.ok) throw Object.assign(new Error(data.error || 'AI variations aren’t working right now.'), { reason: data.reason || '' });
+    return data.variation;
+  }
+
   /** Free exports left: { day, month } (null when unlimited or unknown). */
   function remaining() {
     if (pro.isPro()) return null;
@@ -270,6 +291,11 @@ export function createAccount({ pro, favorites }) {
     listDesigns,
     putDesign,
     deleteDesign,
+    aiVariation,
+    /** AI variations: { on } and, once signed in, { pro, left, limit } for today. */
+    get ai() {
+      return ai;
+    },
     get enabled() {
       return enabled;
     },

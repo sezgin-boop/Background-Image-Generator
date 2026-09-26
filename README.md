@@ -150,6 +150,7 @@ Any setting can be animated, not just the built-in motion:
   - **Aura** (27 presets) brings soft, ambient layered-light gradients inspired by the [Aura Gradients](https://auragradients.vercel.app/) catalog, compared side by side with it: horizon glows (Sunrise Drift, Golden Hour, Midnight Sapphire, Aurora Nova, Neon Skyline…), glowing arcs (Phantom Arc, Silver Edge, Eclipse Bloom), mesh blobs, nebulae with floating orbs and stars, prisms (Rainbow Flare, Iris Halo, Splitlight), grain, glass, flux and lattice styles. Many use keyframes and waves for their motion.
 - **Color variations.** Every preset shows itself in up to seven other color families (such as Ocean, Rose, Gold, Forest and Mono) at the top of Customize, with a live thumbnail each; one click applies it, and Original brings the preset's own colors back. They are made from the preset's own colors: every hue turns together and lightness stays, so each design keeps its look and mood, and mostly gray designs get a gentle tint instead. Text and pictures keep their colors.
 - **Customize.** Every preset comes with its own short set of key controls (colors, shapes, object sizes and positions, motion) at the top of the effects panel.
+- **Create a variation.** Under the color variations in Customize: **Remix** makes a new take on the design right away (free, in the browser). It moves the design's own Customize controls within their ranges and relative to their current values, often turns its colors to another family, and reshuffles the seeds that place sparks, dots and folds; Ctrl+Z goes back. **With AI** asks Claude (Anthropic's model) for a new version, optionally from a few words or idea chips ("silver sparks, calmer"); it names the result and says what changed, and Undo or **Another one** are right there. AI variations need an account: 2 a day free and 30 with Pro by default, counted on the server (see step 5 of the setup).
 - Chips at the top of the effects panel jump to any section, and they light up when that effect is on.
 - Undo and redo, double-click a slider label to reset it, and arrow keys to nudge values.
 - Canvas presets for desktop (up to 5K, ultrawide, MacBook and iMac), work (Zoom/Teams/Meet, slides, LinkedIn, X), and mobile or social sizes.
@@ -235,6 +236,7 @@ The site is live at **https://hueloop.app** on Cloudflare Pages, which redeploys
    - **Database.** **Workers & Pages → D1 SQL database → Create** (name it `hueloop`), then in the Pages project **Settings → Bindings → Add → D1 database**, variable name `DB`, pick `hueloop`. The tables are created automatically.
    - **Sign-in emails.** Create a free account at [resend.com](https://resend.com), add the domain `hueloop.app` (Resend can add the DNS records to Cloudflare for you), create an API key and add it to the Pages project as the secret `RESEND_API_KEY`. Optionally set `EMAIL_FROM` (default `Hueloop <login@hueloop.app>`).
    - **Automatic Pro for buyers (optional).** In Lemon Squeezy **Settings → API**, create an API key and add it as the secret `LS_API_KEY`. Then buyers who sign in with the email they bought with get Pro without pasting their key.
+   - **AI variations (optional).** Create an API key at [platform.claude.com](https://platform.claude.com) and add it as the secret `ANTHROPIC_API_KEY`; the **With AI** button appears once it is set. Each variation is one request to Claude Opus 5 with low effort, typically a few cents. Limits (optional variables): `AI_FREE_PER_DAY` (default 2), `AI_PRO_PER_DAY` (default 30) and `AI_MAX_PER_DAY` (default 300, for everyone together, a cap on the daily bill); `AI_EFFORT` can be `medium` or `high` for more considered (slower, costlier) answers. A request the model's safety checks decline is retried on its recommended fallback model; one that still fails, or times out, doesn't count against the limits. It's also worth setting a monthly spend limit in the Claude Console.
 6. **Domain.** Register **hueloop.app** with Cloudflare Registrar (**Domain Registration → Register Domains**), then add it to the Pages project (**Custom domains**) and set it as the store's website in Lemon Squeezy. `.app` domains only work over HTTPS, which Cloudflare provides automatically.
 7. **Legal pages.** `terms.html` and `privacy.html` are filled in (seller: Sezgin Kyazim, Bulgaria; support: sezginkyazim@gmail.com). Have them checked for your country; Lemon Squeezy asks for them before the store goes live.
 8. **Private repo.** Make the GitHub repository private (**Settings → General → Danger Zone → Change visibility**), so the paid app can't simply be copied.
@@ -264,6 +266,8 @@ js/frame.js             One frame: applies keyframes and pacing, re-bakes lookup
 js/layers.js            Image and text layers: picture storage (IndexedDB), fonts, text drawing, clock
 js/account.js           Email sign-in, favorites and saved-design sync, free export counts and account-linked Pro
 js/favorites.js         Favorite presets (shown first)
+js/design-controls.js   Each design's key controls (the preset's Customize controls, or general ones)
+js/remix.js             Remix: a new take on a design within its own controls
 js/designs.js           Saved designs ("My designs"): in the browser, or with the account when signed in
 js/variations.js        Color variations of each preset (OKLCH hue turns and tints)
 js/random.js            Palette and scene randomizers
@@ -275,6 +279,7 @@ js/zip.js               Minimal ZIP writer for the wallpaper pack
 js/ui/*.js              Controls, panels, gradient editor, curve editor, stage, keyframe editor, export dialog, Pro and sign-in windows, Save and My designs
 vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
 functions/api/license.js  Cloudflare Pages Function: checks Pro license keys with Lemon Squeezy and signs license tokens
+functions/api/ai.js     AI variations: asks Claude for a new version of a design and checks its answer
 functions/api/account/  Cloudflare Pages Function: accounts (sign-in codes, sessions, favorites, saved designs, export limits) on D1
 robots.txt, _headers    Crawler rules (AI crawlers blocked) and security and caching headers
 terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
