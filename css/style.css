@@ -782,6 +782,16 @@ kbd {
 }
 @media (max-width: 900px) {
   #save .label, #share .label, #account .label { display: none; }
+  #help, .top-actions .sep:last-of-type { display: none; }
+}
+/* "Make a post" keeps its full label on wide screens, then "Post", then its tinted send icon alone. */
+.post-short { display: none; }
+@media (max-width: 1180px) {
+  .post-long { display: none; }
+  .post-short { display: inline; }
+}
+@media (max-width: 1000px) {
+  #post .label { display: none; }
 }
 
 @media (max-width: 680px) {
@@ -1801,3 +1811,58 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 .var-chip:hover .var-name { color: var(--text); }
 .var-chip.active .var-thumb { box-shadow: 0 0 0 2px var(--accent); }
 .var-chip.active .var-name { color: var(--text); font-weight: 600; }
+
+/* ------------------------------------------------------------------ make a post */
+.post-btn { border-color: rgba(139, 108, 255, 0.5); background: linear-gradient(180deg, rgba(139, 108, 255, 0.16), rgba(139, 108, 255, 0.06)); }
+.post-btn:hover { border-color: var(--accent); }
+.post-pick { display: flex; flex-direction: column; gap: 14px; }
+.post-group { display: flex; flex-direction: column; gap: 7px; }
+.post-group-label { color: var(--muted); font-size: 10.5px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; }
+.post-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.post-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.post-card:hover { border-color: var(--line-2); background: var(--raised); }
+.post-card.active { border-color: var(--accent); background: rgba(139, 108, 255, 0.1); }
+.post-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 8px; background: var(--raised); color: var(--text); overflow: hidden; }
+.post-badge svg { display: block; width: 80%; height: 80%; }
+.post-card-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.post-name { overflow: hidden; font-size: 12.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.post-meta { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.post-detail { display: flex; flex-direction: column; gap: 14px; }
+.post-top { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.post-back { font-size: 12px; }
+.post-title-row { display: flex; align-items: center; gap: 12px; }
+.post-title-text { display: flex; flex-direction: column; gap: 2px; }
+.post-title { font-size: 15px; font-weight: 650; }
+.post-size { color: var(--muted); font: 500 11.5px var(--mono); }
+.post-preview {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 150px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.025) 0% 25%, transparent 0% 50%) 50% / 14px 14px, var(--field);
+}
+.post-thumb { display: block; max-width: 100%; border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); object-fit: cover; }
+.post-best { margin-left: 5px; padding: 1px 5px; border-radius: 5px; background: rgba(139, 108, 255, 0.2); color: var(--accent-2); font-size: 10px; font-weight: 650; }
+.post-go { min-height: 42px; font-size: 14px; }
+@media (max-width: 460px) {
+  #share { display: none; }
+}
+@media (max-width: 420px) {
+  .post-grid { grid-template-columns: minmax(0, 1fr); }
+}
