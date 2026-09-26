@@ -1,0 +1,89 @@
+/* Hueloop carousel: 1080×1350 (4:5) slides. Two looks share one layout:
+   body.ui    the studio's UI: dark smoked chips with a thin line
+   body.glass liquid glass: frosted, bright-edged panels that bend the light behind them */
+
+@font-face { font-family: Outfit; src: url(../fonts/Outfit.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: Inter; src: url(../fonts/Inter.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url(../fonts/JetBrainsMono.woff2) format("woff2"); font-weight: 100 900; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #000; }
+p, h1, h2 { margin: 0; }
+#stage { position: relative; width: 1080px; height: 1350px; overflow: hidden; background: #060609; color: #f5f3ef; font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; }
+#bg { position: absolute; inset: 0; width: 1080px; height: 1350px; }
+.shade { position: absolute; inset: 0; pointer-events: none; }
+.slide { position: absolute; inset: 0; display: none; }
+body[data-slide="1"] [data-slide="1"], body[data-slide="2"] [data-slide="2"], body[data-slide="3"] [data-slide="3"], body[data-slide="4"] [data-slide="4"] { display: block; }
+
+/* ---- Panels: the two looks */
+.glass-pill { display: inline-flex; align-items: center; gap: 12px; border-radius: 999px; white-space: nowrap; }
+.ui .glass-pill { background: rgba(12, 12, 18, 0.62); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.25); backdrop-filter: blur(14px); }
+.glass .glass-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.07));
+  backdrop-filter: blur(28px) saturate(140%) brightness(1.04);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.65), inset 0 -1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 14px 44px rgba(0, 0, 0, 0.28);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.25);
+}
+
+/* ---- The frame on every slide */
+.chrome { position: absolute; left: 48px; right: 48px; top: 44px; display: flex; justify-content: space-between; align-items: center; }
+.brand { padding: 13px 24px; font: 600 22px/1 Inter, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.86); }
+.brand .wm { font: 900 30px/1 Outfit, sans-serif; letter-spacing: -0.04em; text-transform: none; color: #f5f3ef; }
+.wm-o { background: conic-gradient(from 200deg at 49.2% 62%, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.04em; margin-right: -0.04em; }
+.brand .sep { width: 1.5px; height: 22px; background: rgba(255, 255, 255, 0.3); }
+.count { padding: 13px 22px; font: 500 22px/1 "JetBrains Mono", monospace; letter-spacing: 0.04em; }
+.spark { position: absolute; width: 0; height: 0; display: none; }
+.spark svg { position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; fill: #fff; filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 40px rgba(255, 210, 170, 0.8)); }
+.grain { position: absolute; inset: 0; opacity: 0.07; mix-blend-mode: overlay; pointer-events: none; }
+
+/* ---- Type */
+h1 { font: 700 168px/0.9 Outfit, sans-serif; letter-spacing: -0.055em; text-shadow: 0 8px 60px rgba(0, 0, 0, 0.35); }
+h2 { font: 700 84px/0.95 Outfit, sans-serif; letter-spacing: -0.05em; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.35); }
+.eyebrow { font: 600 22px/1 Inter, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(255, 255, 255, 0.78); margin-bottom: 20px; }
+.head { position: absolute; left: 64px; top: 150px; }
+.head.center { left: 0; right: 0; text-align: center; top: 138px; }
+
+/* ---- 1. Cover */
+.cover { position: absolute; left: 64px; right: 64px; bottom: 190px; }
+.kicker { padding: 12px 24px 12px 16px; font: 600 24px/1 Inter, sans-serif; margin-bottom: 34px; }
+.kicker .dot { width: 14px; height: 14px; border-radius: 50%; background: #ff5e3a; box-shadow: 0 0 14px #ff5e3a; }
+.hook { margin-top: 28px; font: 500 44px/1.2 Outfit, sans-serif; letter-spacing: -0.02em; color: rgba(255, 255, 255, 0.9); text-shadow: 0 4px 30px rgba(0, 0, 0, 0.4); }
+.swipe { position: absolute; right: 48px; bottom: 56px; padding: 18px 30px; font: 600 26px/1 Inter, sans-serif; }
+.swipe span { font-size: 30px; }
+
+/* ---- 2. What's inside */
+.callouts { position: absolute; inset: 0; width: 1080px; height: 1350px; }
+.callouts line { stroke: rgba(255, 255, 255, 0.85); stroke-width: 2.5; }
+.callouts circle.ring { fill: none; stroke: #fff; stroke-width: 3; }
+.callouts circle.core { fill: #fff; }
+.labels { position: absolute; inset: 0; }
+.label { position: absolute; padding: 16px 24px 16px 18px; flex-direction: column; align-items: flex-start; gap: 6px; border-radius: 26px !important; }
+.label b { font: 600 27px/1 Outfit, sans-serif; letter-spacing: -0.01em; }
+.label small { font: 500 20px/1 "JetBrains Mono", monospace; color: rgba(255, 255, 255, 0.78); display: flex; align-items: center; gap: 10px; }
+.label .sw { width: 20px; height: 20px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5); }
+.specs { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); padding: 18px 30px; font: 500 22px/1 "JetBrains Mono", monospace; letter-spacing: 0.02em; }
+
+/* ---- 3. The curve */
+.curve { position: absolute; inset: 0; width: 1080px; height: 1350px; }
+.curve-line { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 16 12; filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.6)); }
+.curve-points circle { fill: rgba(210, 210, 215, 0.95); stroke: rgba(0, 0, 0, 0.5); stroke-width: 3; }
+.curve-points circle.hot { fill: #fff; stroke: #ff7418; stroke-width: 5; }
+.cursor { position: absolute; left: 0; top: 0; width: 84px; height: 84px; margin: -7px 0 0 -14px; transform-origin: 14px 7px; filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.5)); }
+.cursor path { fill: #fff; stroke: #0b0b10; stroke-width: 1.3; stroke-linejoin: round; }
+.toolbar { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); padding: 8px; gap: 6px; }
+.tab { padding: 14px 28px; border-radius: 999px; font: 600 24px/1 Inter, sans-serif; color: rgba(255, 255, 255, 0.72); }
+.tab.on { background: #f5f3ef; color: #0b0b10; }
+.glass .tab.on { background: rgba(255, 255, 255, 0.92); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
+.caption { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); padding: 16px 28px; font: 500 22px/1 "JetBrains Mono", monospace; }
+
+/* ---- 4. Make it yours */
+.grid { position: absolute; left: 64px; right: 64px; top: 330px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.tile { position: relative; height: 262px; border-radius: 30px; overflow: hidden; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35), inset 0 0 0 1.5px rgba(255, 255, 255, 0.16); }
+.tile canvas { width: 100%; height: 100%; display: block; }
+.tile .num { position: absolute; left: 16px; top: 16px; width: 56px; height: 56px; justify-content: center; padding: 0; font: 700 28px/1 Outfit, sans-serif; }
+.tile .mood { position: absolute; left: 16px; bottom: 16px; padding: 10px 18px; font: 600 21px/1 Inter, sans-serif; }
+.cta { position: absolute; left: 0; right: 0; bottom: 60px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.ask { font: 600 38px/1 Outfit, sans-serif; letter-spacing: -0.02em; }
+.ask b { color: #ffb050; }
+.url { padding: 18px 32px; font: 500 26px/1 Inter, sans-serif; }
+.url b { font-weight: 700; }

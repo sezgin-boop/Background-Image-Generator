@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Hueloop carousel</title>
+  <link rel="stylesheet" href="carousel.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1080" height="1350"></canvas>
+  <div class="shade"></div>
+
+  <!-- Slide 1: cover -->
+  <section class="slide" data-slide="1">
+    <div class="cover">
+      <p class="kicker glass-pill"><i class="dot"></i><span data-drop></span> · New preset</p>
+      <h1 data-name></h1>
+      <p class="hook" data-hook></p>
+    </div>
+    <p class="swipe glass-pill">Swipe to shape it <span>→</span></p>
+  </section>
+
+  <!-- Slide 2: what's inside -->
+  <section class="slide" data-slide="2">
+    <header class="head">
+      <p class="eyebrow">What's inside</p>
+      <h2 data-name></h2>
+    </header>
+    <svg class="callouts" viewBox="0 0 1080 1350"></svg>
+    <div class="labels"></div>
+    <p class="specs glass-pill" data-specs></p>
+  </section>
+
+  <!-- Slide 3: the curve (video) -->
+  <section class="slide" data-slide="3">
+    <header class="head">
+      <p class="eyebrow">Curves</p>
+      <h2>Drag one point.<br>The silk follows.</h2>
+    </header>
+    <svg class="curve" viewBox="0 0 1080 1350">
+      <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.2" stop-color="#fff" stop-opacity="0"/><stop offset="0.3" stop-color="#fff"/></linearGradient>
+      <mask id="below-title" maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1350"><rect width="1080" height="1350" fill="url(#fade)"/></mask></defs>
+      <g mask="url(#below-title)"><path class="curve-line"/><g class="curve-points"></g></g>
+    </svg>
+    <svg class="cursor" viewBox="0 0 24 24"><path d="M4 2l15 10.5-6.6 1.2 4 7.3-2.7 1.4-4-7.3L4 20z"/></svg>
+    <div class="toolbar glass-pill"><span class="tab">Colors</span><span class="tab on">Curves</span><span class="tab">Motion</span></div>
+    <p class="caption glass-pill" data-caption>Y curve · Bend 100%</p>
+  </section>
+
+  <!-- Slide 4: make it yours -->
+  <section class="slide solid" data-slide="4">
+    <header class="head center">
+      <p class="eyebrow">Make it yours</p>
+      <h2>Which one's yours?</h2>
+    </header>
+    <div class="grid"></div>
+    <div class="cta">
+      <p class="ask">Comment <b>1–6</b> · Save it for later</p>
+      <p class="url glass-pill">Free at <b>hueloop.app</b></p>
+    </div>
+  </section>
+
+  <!-- The frame, on every slide -->
+  <div class="chrome">
+    <p class="brand glass-pill"><span class="wm">huelo<span class="wm-o">o</span>p</span><span class="sep"></span><span data-drop></span></p>
+    <p class="count glass-pill"><span data-count></span></p>
+  </div>
+  <div class="spark"><svg viewBox="-10 -10 20 20"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></div>
+  <div class="grain"></div>
+</div>
+<script type="module" src="carousel.js"></script>
+</body>
+</html>
