@@ -18,6 +18,8 @@ export const PRO = {
   licenseApi: '/api/license',
   // Where subscribers manage or cancel their plan and find their license key.
   manageUrl: 'https://app.lemonsqueezy.com/my-orders',
+  // Shown to members for help with billing or a license (the same address as on the legal pages).
+  supportEmail: 'sezginkyazim@gmail.com',
   // Checks the license tokens signed by the license server (its private half is the
   // LICENSE_SIGNING_KEY secret in Cloudflare). Public by design: it can only check, not sign.
   publicKey: { kty: 'EC', crv: 'P-256', x: 'c0fX1DjUSQ4VQFS5-8yI4XFH9DC7pe4z29fUHG23VxM', y: 'oMo51drKQeoBDNahwYhhKENmO7oJ9GKSiyzGkA96gaE' },

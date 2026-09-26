@@ -109,17 +109,14 @@ function canvasSize(store) {
   });
 }
 
-export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
+export function buildPanels({ store, ui, getLut, left, right }) {
   const all = [];
   const add = (container, sec) => {
     container.append(sec.el);
     all.push(...sec.controls);
   };
 
-  const presets = custom(presetsEl);
-  add(left, section({ id: 'presets', title: 'Presets', items: [presets] }));
-
-
+  left.append(h('header', { class: 'view-head' }, h('div', { class: 'view-title-row' }, h('h2', { class: 'view-title' }, 'Design'))));
   add(left, section({ id: 'canvas', title: 'Canvas', items: [canvasSize(store)] }));
 
   const ge = gradientEditor(store, ui, getLut);

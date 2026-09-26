@@ -157,6 +157,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       el.textContent = text;
       el.hidden = !text;
     }
+    syncPlan();
   }
   /** Count a free export before it starts. Resolves with a ticket, or null when it can't go ahead. */
   async function beginExport(kind) {
@@ -228,14 +229,17 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const box = h('div', { class: 'shape-preview' }, img);
     const view = { sg, wIn, hIn, custom, img, box, key: '' };
     shapeViews.push(view);
-    return h('div', { class: 'field' },
-      h('div', { class: 'field-label' }, 'Shape', h('span', { class: 'field-hint' }, 'the design is re-fitted; check the preview')),
-      sg.el, custom, box);
+    return {
+      box,
+      field: h('div', { class: 'field' },
+        h('div', { class: 'field-label' }, 'Shape', h('span', { class: 'field-hint' }, 'the design is re-fitted; check the preview')),
+        sg.el, custom),
+    };
   }
   function refreshShapes(visibleOnly) {
     const s = shaped(store.state);
     const { width: cw, height: ch } = s.canvas;
-    const k = Math.min(220 / cw, 150 / ch);
+    const k = Math.min(460 / cw, 210 / ch);
     const tw = Math.max(8, Math.round(cw * k));
     const th = Math.max(8, Math.round(ch * k));
     for (const v of shapeViews) {
@@ -299,7 +303,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     postView = 'detail';
     save();
     update();
-    dialog.scrollTop = 0;
+    body.scrollTop = 0;
   }
   const postGrid = h('div', { class: 'post-pick' },
     h('p', { class: 'lead' }, 'Where is it going? Pick a place, and the size, length and file type are set for you.'),
@@ -359,9 +363,11 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     h('div', { class: 'post-top' },
       h('button', { type: 'button', class: 'link-btn post-back', onclick: () => { postView = 'grid'; update(); } }, '← All places'),
       h('div', { class: 'post-title-row' }, postBadge, h('div', { class: 'post-title-text' }, postTitle, postSize))),
-    postPreview, fPostKind, fPostLen, postInfo, postStill, postNote, postPro, quotaNote(), postProgress.el, postBtn, postCancel,
+    postPreview, fPostKind, fPostLen, postStill, postNote, postPro, quotaNote(),
     h('p', { class: 'note' }, 'Your design is fitted to this shape. ', postEdit, ' to move things around first.'));
   const postTab = h('div', { class: 'tab-pane' }, postGrid, postDetail);
+  const postFoot = h('div', { class: 'export-foot' }, postProgress.el,
+    h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, postInfo), h('div', { class: 'foot-actions' }, postCancel, postBtn)));
   let postThumbKey = '';
 
   function updatePost() {
@@ -409,7 +415,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     postPro.hidden = pro_ || !uses.length;
     postProText.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free ${video ? 'videos' : 'images'} carry a small “Made with Hueloop” mark.` : '';
     // The preview, in the place's shape.
-    const k = Math.min(300 / p.w, 220 / p.h);
+    const k = Math.min(420 / p.w, 230 / p.h);
     const tw = Math.max(8, Math.round(p.w * k));
     const th = Math.max(8, Math.round(p.h * k));
     const key = `${store.rev}|${p.id}|${getLoopT().toFixed(3)}`;
@@ -520,22 +526,24 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const packProgress = progressUI();
   const packLock = h('span', { class: 'pro-chip' }, 'PRO');
   const packBtn = h('button', { type: 'button', class: 'btn wide', onclick: needPro('The wallpaper pack is part of Pro.', doPack) }, icon('download', 16), 'Download pack (.zip)', packLock);
+  const imgShape = shapeField();
   const imageTab = h('div', { class: 'tab-pane' },
+    imgShape.box,
     field('Format', imgFormat.el),
-    shapeField(),
+    imgShape.field,
     field('Resolution', imgScale.el),
     qField,
-    imgSize,
     frameNote,
     imgPro,
     quotaNote(),
-    imgBtn,
     h('div', { class: 'pane-divider' }),
     h('div', { class: 'field' },
       h('div', { class: 'field-label' }, 'Wallpaper pack', h('span', { class: 'field-hint' }, 'same design, sized for each screen')),
       h('div', { class: 'pack-grid' }, packChips.map((c) => c.b))),
     packProgress.el,
     packBtn);
+  const imageFoot = h('div', { class: 'export-foot' },
+    h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, imgSize), h('div', { class: 'foot-actions' }, imgBtn)));
 
   // ---- Video tab
   const vFormat = seg([
@@ -578,10 +586,13 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const stillNotice = h('div', { class: 'still-notice' },
     h('p', { class: 'lead' }, 'This design is set to Still, so it has no animation to record.'),
     h('button', { type: 'button', class: 'btn primary wide', onclick: () => { onSwitchToMotion?.(); update(); } }, icon('motion', 16), 'Switch to Motion'));
+  const vShape = shapeField();
   const videoControls = h('div', { class: 'tab-stack' },
-    field('Format', vFormat.el), shapeField(), fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
-    vInfo, vNote, vPro, quotaNote(), vProgress.el, vBtn, cancelBtn);
+    vShape.box, field('Format', vFormat.el), vShape.field, fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
+    vNote, vPro, quotaNote());
   const videoTab = h('div', { class: 'tab-pane' }, stillNotice, videoControls);
+  const videoFoot = h('div', { class: 'export-foot' }, vProgress.el,
+    h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, vInfo), h('div', { class: 'foot-actions' }, cancelBtn, vBtn)));
 
   // ---- Live wallpaper tab
   const wMax = seg([{ value: 1920, label: '1080p' }, { value: 2560, label: '1440p' }, { value: 3840, label: '4K' }], get('wmax'), set('wmax'));
@@ -596,10 +607,13 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       h('li', null, h('b', null, 'Windows'), ' — Lively Wallpaper or Wallpaper Engine (web wallpaper)'),
       h('li', null, h('b', null, 'macOS'), ' — Plash, or any “web page as wallpaper” app'),
       h('li', null, h('b', null, 'Streaming & signage'), ' — OBS browser source, lobby screens, kiosks'),
-      h('li', null, h('b', null, 'Websites'), ' — host it and embed with an <iframe> as a hero background')),
-    h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn wide', onclick: needPro(wallReason, () => doHTML(true)) }, icon('eye', 16), 'Preview'),
-      h('button', { type: 'button', class: 'btn primary wide', onclick: needPro(wallReason, () => doHTML(false)) }, icon('code', 16), 'Download .html', wallLock)));
+      h('li', null, h('b', null, 'Websites'), ' — host it and embed with an <iframe> as a hero background')));
+  const wallFoot = h('div', { class: 'export-foot' },
+    h('div', { class: 'foot-row' },
+      h('div', { class: 'foot-info' }, 'One .html file · renders live on the GPU'),
+      h('div', { class: 'foot-actions' },
+        h('button', { type: 'button', class: 'btn', onclick: needPro(wallReason, () => doHTML(true)) }, icon('eye', 16), 'Preview'),
+        h('button', { type: 'button', class: 'btn primary', onclick: needPro(wallReason, () => doHTML(false)) }, icon('download', 16), 'Download .html', wallLock))));
 
   // ---- Code tab: the design as CSS, Tailwind, SVG, React, SwiftUI, Flutter, tokens, an embed or an AI prompt
   const codeFmt = seg(CODE_FORMATS.map((f) => ({ value: f.value, label: f.label })), get('codeFmt'), set('codeFmt'));
@@ -692,10 +706,13 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const codeTab = h('div', { class: 'tab-pane' },
     h('p', { class: 'lead' }, 'Use your design in code: websites, apps, design tools and AI image or video generators.'),
     field('Format', codeFmt.el), fAi, fAnim, codeWrap,
-    h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn primary wide', onclick: needPro(codeReason, copyCode) }, icon('copy', 16), 'Copy', copyLock),
-      h('button', { type: 'button', class: 'btn wide', onclick: needPro(codeReason, downloadCode) }, icon('download', 16), 'Download', dlLock)),
     codeNote);
+  const codeFoot = h('div', { class: 'export-foot' },
+    h('div', { class: 'foot-row' },
+      h('div', { class: 'foot-info' }, 'Colors sampled from your design'),
+      h('div', { class: 'foot-actions' },
+        h('button', { type: 'button', class: 'btn', onclick: needPro(codeReason, downloadCode) }, icon('download', 16), 'Download', dlLock),
+        h('button', { type: 'button', class: 'btn primary', onclick: needPro(codeReason, copyCode) }, icon('copy', 16), 'Copy', copyLock))));
 
   // ---- Project tab
   const nameInput = h('input', { type: 'text', class: 'text-input', maxlength: 60, 'aria-label': 'Project name' });
@@ -738,30 +755,89 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     h('p', { class: 'note' }, 'Share links contain the whole design — anyone who opens one gets an editable copy. Your latest work is also autosaved in this browser.'));
 
   const tabs = [
-    { id: 'post', label: 'Make a post', title: 'Sized for Instagram, TikTok, YouTube and more', icon: 'send', el: postTab },
-    { id: 'image', label: 'Image', icon: 'image', el: imageTab },
-    { id: 'video', label: 'Video', title: 'Video (MP4, WebM) and GIF', icon: 'film', el: videoTab },
-    { id: 'wallpaper', label: 'Live wallpaper', icon: 'monitor', el: wallTab },
-    { id: 'code', label: 'Code', icon: 'code', el: codeTab },
-    { id: 'project', label: 'Project', icon: 'file', el: projectTab },
+    { id: 'post', label: 'Make a post', desc: 'Instagram, TikTok, YouTube…', title: 'Sized for Instagram, TikTok, YouTube and more', icon: 'send', el: postTab, foot: postFoot },
+    { id: 'image', label: 'Image', desc: 'PNG, JPG or WebP, up to 8K', icon: 'image', el: imageTab, foot: imageFoot },
+    { id: 'video', label: 'Video & GIF', desc: 'Seamless MP4, WebM or GIF', title: 'Video (MP4, WebM) and GIF', icon: 'film', el: videoTab, foot: videoFoot },
+    { id: 'wallpaper', label: 'Live wallpaper', desc: 'Desktop, OBS and websites', icon: 'monitor', el: wallTab, foot: wallFoot },
+    { id: 'code', label: 'Code', desc: 'CSS, React, SwiftUI, AI prompts', icon: 'code', el: codeTab, foot: codeFoot },
+    { id: 'project', label: 'Project', desc: 'Share link or .json file', icon: 'file', el: projectTab, foot: null },
   ];
-  const tabBtns = tabs.map((t) => h('button', { type: 'button', class: 'tab', role: 'tab', title: t.title || '', onclick: () => set('tab')(t.id) }, icon(t.icon, 15), t.label));
+  const tabBtns = tabs.map((t) => h('button', { type: 'button', class: `tab xnav-item xnav-${t.id}`, role: 'tab', title: t.title || '', onclick: () => set('tab')(t.id) },
+    h('span', { class: 'xnav-icon' }, icon(t.icon, 17)),
+    h('span', { class: 'xnav-text' }, h('b', null, t.label), h('small', null, t.desc))));
   const body = h('div', { class: 'tab-body' }, tabs.map((t) => t.el));
-  const closeBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Close (Esc)', onclick: () => close() }, icon('close', 16));
-  const titleEl = h('h2', { id: 'export-title' }, 'Export');
-  const dialog = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'export-title' },
-    h('header', { class: 'modal-head' }, titleEl, closeBtn),
-    h('nav', { class: 'tabs', role: 'tablist' }, tabBtns),
-    body);
+  const feet = h('div', { class: 'export-feet' }, tabs.map((t) => t.foot).filter(Boolean));
+  const closeBtn = h('button', { type: 'button', class: 'icon-btn export-close', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => close() }, icon('close', 16));
+  const titleEl = h('h2', { id: 'export-title', class: 'export-title' }, 'Export');
+  const subEl = h('p', { class: 'export-sub' });
+  const docEl = h('span', { class: 'export-doc' });
+
+  // The plan card at the foot of the sidebar: exports left today, or Pro.
+  const planTitle = h('b');
+  const planText = h('span');
+  const planBtn = h('button', { type: 'button', class: 'btn small primary' });
+  const planCard = h('div', { class: 'export-plan' }, h('span', { class: 'export-plan-icon' }, icon('sparkles', 15)), h('div', { class: 'export-plan-text' }, planTitle, planText), planBtn);
+  planBtn.addEventListener('click', () => {
+    if (account?.enabled && !account.signedIn && !isPro()) account.requestSignIn?.();
+    else pro?.upgrade('Unlimited exports, 4K video, 8K images, code and every Pro preset.');
+  });
+  function syncPlan() {
+    const pro_ = isPro();
+    planCard.classList.toggle('is-pro', pro_);
+    planBtn.hidden = pro_;
+    if (pro_) {
+      planTitle.textContent = 'Hueloop Pro';
+      planText.textContent = 'Unlimited exports, 4K 60 fps video and 8K images.';
+    } else if (account?.enabled && !account.signedIn) {
+      planTitle.textContent = 'Free plan';
+      planText.textContent = `Sign in to export: ${FREE_EXPORTS_DAY} free exports a day, ${FREE_EXPORTS_MONTH} a month.`;
+      planBtn.textContent = 'Sign in';
+    } else {
+      const left = account?.remaining?.();
+      planTitle.textContent = 'Free plan';
+      planText.textContent = left ? `${left.day} of ${FREE_EXPORTS_DAY} exports left today · ${left.month} this month` : `${FREE_EXPORTS_DAY} exports a day, up to 1080p video.`;
+      planBtn.textContent = 'Upgrade to Pro';
+    }
+  }
+
+  const dialog = h('div', { class: 'modal export-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'export-title' },
+    h('aside', { class: 'export-side' },
+      h('div', { class: 'export-side-head' }, h('span', { class: 'export-kicker' }, 'Export'), docEl),
+      h('nav', { class: 'tabs xnav', role: 'tablist', 'aria-label': 'Export as' }, tabBtns),
+      planCard),
+    h('section', { class: 'export-main' },
+      h('header', { class: 'export-head' }, h('div', { class: 'export-head-text' }, titleEl, subEl), closeBtn),
+      body,
+      feet));
   const backdrop = h('div', { class: 'modal-backdrop', hidden: true }, dialog);
   backdrop.addEventListener('pointerdown', (e) => {
     if (e.target === backdrop && !busy) close();
   });
   document.body.append(backdrop);
 
+  const SUBS = {
+    post: 'Pick where it’s going: the size, length and file type are set for you.',
+    image: 'A still frame with every effect, at full resolution.',
+    video: 'Rendered frame by frame, so the loop is perfectly smooth.',
+    wallpaper: 'Your background, running live on any screen.',
+    code: 'Use your design in websites, apps, design tools and AI generators.',
+    project: 'Keep an editable copy, or send it to someone.',
+  };
+
   function update() {
-    tabBtns.forEach((b, i) => b.classList.toggle('active', tabs[i].id === prefs.tab));
-    tabs.forEach((t) => (t.el.hidden = t.id !== prefs.tab));
+    tabBtns.forEach((b, i) => {
+      b.classList.toggle('active', tabs[i].id === prefs.tab);
+      b.setAttribute('aria-selected', String(tabs[i].id === prefs.tab));
+    });
+    tabs.forEach((t) => {
+      t.el.hidden = t.id !== prefs.tab;
+      if (t.foot) t.foot.hidden = t.id !== prefs.tab;
+    });
+    const tab = tabs.find((t) => t.id === prefs.tab) || tabs[0];
+    titleEl.textContent = tab.label;
+    subEl.textContent = SUBS[tab.id] || '';
+    docEl.textContent = store.state.name;
+    syncPlan();
     [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps, codeFmt, aiTarget, codeAnim].forEach((x) => x.refresh());
     if (prefs.tab === 'code') {
       fAi.hidden = prefs.codeFmt !== 'ai';
@@ -779,8 +855,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       codeWrap.classList.toggle('locked', !isPro());
       codeNote.textContent = CODE_NOTES[prefs.codeFmt] || '';
     }
-    titleEl.textContent = prefs.tab === 'post' ? 'Make a post' : 'Export';
     if (prefs.tab === 'post') updatePost();
+    postFoot.hidden = prefs.tab !== 'post' || postView !== 'detail' || !curPlatform();
     const s = store.state;
     qField.hidden = prefs.format === 'png';
     const pro_ = isPro();
@@ -805,6 +881,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const isGif = prefs.vformat === 'gif';
     stillNotice.hidden = s.output !== 'still';
     videoControls.hidden = s.output === 'still';
+    if (prefs.tab === 'video') videoFoot.hidden = s.output === 'still';
     fShort.hidden = isGif;
     fFps.hidden = isGif;
     fQuality.hidden = isGif;
