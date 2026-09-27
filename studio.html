@@ -57,25 +57,17 @@
     </aside>
 
     <main class="stage" id="stage">
-      <div class="stage-inner" id="stage-inner">
-        <span id="quality" class="quality" title="Canvas size (the preview may render smaller while it plays)"></span>
-        <div class="frame" id="frame">
-          <canvas id="view"></canvas>
-          <div class="overlay" id="overlay"></div>
-        </div>
-      </div>
       <div class="dock glass" id="dock">
         <div class="timeline" id="timeline">
-          <div class="scrub-row">
-            <div class="scrub-wrap">
-              <input id="scrub" class="scrub" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Timeline">
-              <div id="scrub-keys" class="scrub-keys" aria-hidden="true"></div>
-            </div>
-          </div>
           <div class="transport">
             <div id="output" class="segmented output-toggle" role="group" aria-label="Output"></div>
-            <button id="play" class="icon-btn play" type="button"></button>
-            <span id="time" class="time">0.0 / 12.0 s</span>
+            <span class="dock-sep"></span>
+            <div class="transport-play">
+              <button id="to-start" class="icon-btn" type="button" title="Back to the start (Home)" aria-label="Back to the start"></button>
+              <button id="play" class="icon-btn play" type="button"></button>
+              <button id="key-prev" class="icon-btn key-nav" type="button" title="Previous keyframe ([)" aria-label="Previous keyframe"></button>
+              <button id="key-next" class="icon-btn key-nav" type="button" title="Next keyframe (])" aria-label="Next keyframe"></button>
+            </div>
             <span class="grow"></span>
             <button id="keys-toggle" class="btn small keys-toggle" type="button" title="Keyframes: animate any setting over time (K)"><span class="label">Keyframes</span></button>
             <span class="dock-sep"></span>
@@ -84,6 +76,25 @@
             <button id="handles" class="icon-btn" type="button" title="Show handles (H)" aria-label="Toggle handles"></button>
             <button id="fullscreen" class="icon-btn" type="button" title="Fullscreen preview (F)" aria-label="Fullscreen preview"></button>
           </div>
+          <div class="scrub-row">
+            <span id="time" class="time">0.0 s</span>
+            <div class="scrub-wrap">
+              <div id="scrub-ruler" class="scrub-ruler" aria-hidden="true"></div>
+              <input id="scrub" class="scrub" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Timeline">
+              <div id="scrub-keys" class="scrub-keys" aria-hidden="true"></div>
+            </div>
+            <label class="loop-len" title="Loop length: one seamless loop of the animation. Videos and wallpapers repeat it without a jump">
+              <span class="loop-len-label">Loop</span>
+              <span class="select-wrap"><select id="loop-len" aria-label="Loop length"></select></span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="stage-inner" id="stage-inner">
+        <span id="quality" class="quality" title="Canvas size (the preview may render smaller while it plays)"></span>
+        <div class="frame" id="frame">
+          <canvas id="view"></canvas>
+          <div class="overlay" id="overlay"></div>
         </div>
       </div>
     </main>
@@ -114,6 +125,7 @@
         <dt><kbd>C</kbd></dt><dd>Edit curves on the canvas</dd>
         <dt><kbd>K</kbd></dt><dd>Keyframe editor</dd>
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next keyframe</dd>
+        <dt><kbd>Home</kbd></dt><dd>Back to the start of the loop</dd>
         <dt><kbd>/</kbd></dt><dd>Search presets</dd>
         <dt><kbd>\</kbd></dt><dd>Show / hide the side panel</dd>
         <dt><kbd>R</kbd></dt><dd>Next cinematic palette</dd>

@@ -505,9 +505,15 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     guard(set('scale'), (v) => v <= FREE_IMAGE_SCALE, 'Images at 3× and 4× (up to 8K) are part of Pro.'));
   const scaleMarks = proMarks(imgScale, (v) => v > FREE_IMAGE_SCALE);
   const qRange = h('input', { type: 'range', min: 0.5, max: 1, step: 0.01, 'aria-label': 'Quality' });
-  qRange.value = prefs.quality;
+  const qVal = h('span', { class: 'field-value' });
+  /** The slider's filled part and the number follow the value. */
+  const syncQuality = () => {
+    if (document.activeElement !== qRange) qRange.value = prefs.quality;
+    qRange.style.setProperty('--p', `${((prefs.quality - 0.5) / 0.5) * 100}%`);
+    qVal.textContent = `${Math.round(prefs.quality * 100)}%`;
+  };
   qRange.addEventListener('input', () => set('quality')(parseFloat(qRange.value)));
-  const qField = field('Quality', qRange);
+  const qField = h('div', { class: 'field' }, h('div', { class: 'field-label field-label-row' }, 'Quality', h('span', { class: 'field-hint' }, 'JPG and WebP'), qVal), qRange);
   const imgSize = h('div', { class: 'out-size' });
   const frameNote = h('p', { class: 'note' });
   const imgPro = h('p', { class: 'note pro-note', hidden: true });
@@ -639,9 +645,11 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const codeWrap = h('div', { class: 'code-wrap' }, codeBox, codeLock);
   const copyLock = h('span', { class: 'pro-chip' }, 'PRO');
   const dlLock = h('span', { class: 'pro-chip' }, 'PRO');
+  const promptLock = h('span', { class: 'pro-chip' }, 'PRO');
   const codeMarks = (on) => {
     copyLock.hidden = on;
     dlLock.hidden = on;
+    promptLock.hidden = on;
   };
   // The clear part, and the next lines for the blur. Those are scrambled (same shape, other
   // letters), so the full code isn't in the page.
@@ -665,37 +673,50 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     embed: 'A hero section with your design moving behind the content, using the live wallpaper (or a video) with a CSS fallback.',
     ai: 'Paste it into your favorite AI generator. Each model reads prompts a little differently, so treat it as a starting point.',
   };
-  let codeCache = { key: '', text: '' };
-  function codeText() {
+  // The design sampled once per edit and moment; each format is written from it.
+  let modelCache = { key: '', m: null };
+  const codeCache = new Map();
+  function codeModel() {
     const s = store.state;
-    const key = `${store.rev}|${prefs.codeFmt}|${prefs.aiTarget}|${prefs.codeAnim}|${getLoopT().toFixed(3)}`;
-    if (codeCache.key === key) return codeCache.text;
-    let text;
-    try {
+    const key = `${store.rev}|${getLoopT().toFixed(3)}`;
+    if (modelCache.key !== key) {
       const g = gridFor(s.canvas.width / s.canvas.height);
       const px = renderPixels(s, g.cols * 16, g.rows * 16, getLoopT());
-      const m = buildModel(s, sampleGrid(px.data, px.width, px.height, g.cols, g.rows));
-      text = generate(prefs.codeFmt, s, m, { animate: prefs.codeAnim, aiTarget: prefs.aiTarget, slugName: slug(s.name) });
+      modelCache = { key, m: buildModel(s, sampleGrid(px.data, px.width, px.height, g.cols, g.rows)) };
+      codeCache.clear();
+    }
+    return modelCache.m;
+  }
+  function codeText(fmt = prefs.codeFmt) {
+    const s = store.state;
+    let m;
+    try {
+      m = codeModel();
+    } catch (e) {
+      return `Couldn’t create the code: ${e.message}`;
+    }
+    const key = `${fmt}|${prefs.aiTarget}|${prefs.codeAnim}`;
+    if (codeCache.has(key)) return codeCache.get(key);
+    let text;
+    try {
+      text = generate(fmt, s, m, { animate: prefs.codeAnim, aiTarget: prefs.aiTarget, slugName: slug(s.name) });
     } catch (e) {
       text = `Couldn’t create the code: ${e.message}`;
     }
-    codeCache = { key, text };
+    codeCache.set(key, text);
     return text;
   }
-  async function copyCode() {
-    const text = codeText();
+  async function copyText(text, done) {
     try {
       await navigator.clipboard.writeText(text);
-      toast(prefs.codeFmt === 'ai' ? 'Prompt copied' : 'Code copied');
+      toast(done);
     } catch {
-      const range = document.createRange();
-      range.selectNodeContents(codeEl);
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-      toast('Press Ctrl+C (⌘C) to copy');
+      window.prompt('Copy this:', text);
     }
   }
+  const AI_FOR = { image: 'image AI (ChatGPT, Gemini, Firefly, Flux)', midjourney: 'Midjourney', video: 'video AI (Sora, Veo, Runway, Kling)' };
+  const copyCode = () => copyText(codeText(), prefs.codeFmt === 'ai' ? 'Prompt copied' : 'Code copied');
+  const copyPrompt = () => copyText(codeText('ai'), `Prompt for ${AI_FOR[prefs.aiTarget]?.split(' (')[0] || 'AI'} copied`);
   function downloadCode() {
     const f = CODE_FORMATS.find((x) => x.value === prefs.codeFmt) || CODE_FORMATS[0];
     const name = prefs.codeFmt === 'ai' ? `${slug(store.state.name)}-prompt.txt` : prefs.codeFmt === 'react' ? 'HueloopBackground.jsx'
@@ -707,12 +728,16 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     h('p', { class: 'lead' }, 'Use your design in code: websites, apps, design tools and AI image or video generators.'),
     field('Format', codeFmt.el), fAi, fAnim, codeWrap,
     codeNote);
+  // "Copy prompt" works from every format: an AI prompt that describes this design.
+  const copyLabel = h('span', null, 'Copy');
+  const promptBtn = h('button', { type: 'button', class: 'btn prompt-btn', onclick: needPro(codeReason, copyPrompt) }, icon('sparkles', 16), 'Copy prompt', promptLock);
   const codeFoot = h('div', { class: 'export-foot' },
     h('div', { class: 'foot-row' },
-      h('div', { class: 'foot-info' }, 'Colors sampled from your design'),
+      h('div', { class: 'foot-info' }),
       h('div', { class: 'foot-actions' },
         h('button', { type: 'button', class: 'btn', onclick: needPro(codeReason, downloadCode) }, icon('download', 16), 'Download', dlLock),
-        h('button', { type: 'button', class: 'btn primary', onclick: needPro(codeReason, copyCode) }, icon('copy', 16), 'Copy', copyLock))));
+        promptBtn,
+        h('button', { type: 'button', class: 'btn primary', onclick: needPro(codeReason, copyCode) }, icon('copy', 16), copyLabel, copyLock))));
 
   // ---- Project tab
   const nameInput = h('input', { type: 'text', class: 'text-input', maxlength: 60, 'aria-label': 'Project name' });
@@ -854,11 +879,16 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       codeLock.hidden = isPro();
       codeWrap.classList.toggle('locked', !isPro());
       codeNote.textContent = CODE_NOTES[prefs.codeFmt] || '';
+      const isAi = prefs.codeFmt === 'ai';
+      promptBtn.hidden = isAi;
+      promptBtn.title = `Copy a prompt that describes this design, for ${AI_FOR[prefs.aiTarget] || 'AI image and video tools'}`;
+      copyLabel.textContent = isAi ? 'Copy prompt' : 'Copy code';
     }
     if (prefs.tab === 'post') updatePost();
     postFoot.hidden = prefs.tab !== 'post' || postView !== 'detail' || !curPlatform();
     const s = store.state;
     qField.hidden = prefs.format === 'png';
+    syncQuality();
     const pro_ = isPro();
     [scaleMarks, shortMarks, fpsMarks, loopMarks, qualityMarks, ...shapeMarks, codeMarks].forEach((f) => f(pro_));
     packLock.hidden = pro_;
