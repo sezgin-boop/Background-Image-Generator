@@ -357,10 +357,75 @@ async function main() {
   keysBtn.prepend(icon('keys', 14));
   const keyEditor = createKeyEditor({ store, ui, keys, host: $('dock'), before: null, toggleBtn: keysBtn });
   keysBtn.addEventListener('click', () => keyEditor.toggle());
+  // ---- Motion bar: keyframe marks and a seconds ruler on the timeline, and a loop-length picker.
   const scrubKeys = $('scrub-keys');
+  const ruler = $('scrub-ruler');
+  const keyPrev = $('key-prev');
+  const keyNext = $('key-next');
+  keyPrev.append(icon('keyPrev', 16));
+  keyNext.append(icon('keyNext', 16));
+  keyPrev.addEventListener('click', () => keys.jump(-1));
+  keyNext.addEventListener('click', () => keys.jump(1));
+  let rulerKey = '';
   const renderScrubKeys = (s) => {
-    scrubKeys.replaceChildren(...keyTimes(s).map((t) => h('span', { style: { left: `${t * 100}%` } })));
+    const times = keyTimes(s);
+    scrubKeys.replaceChildren(...times.map((t) => h('span', { style: { left: `${t * 100}%` } })));
+    keyPrev.disabled = keyNext.disabled = !times.length;
+    renderRuler(s.anim.duration);
   };
+  /** Second marks on the timeline: labels as close as the width allows, the loop's end always labelled. */
+  function renderRuler(d) {
+    const w = ruler.clientWidth || 400;
+    const key = `${d}|${Math.round(w / 20)}`;
+    if (rulerKey === key) return;
+    rulerKey = key;
+    const STEPS = [0.5, 1, 2, 5, 10, 15, 30];
+    const label = STEPS.find((v) => (v / d) * w >= 48) || 60;
+    const minor = STEPS.slice().reverse().find((v) => v < label && (v / d) * w >= 9 && Math.abs(label / v - Math.round(label / v)) < 1e-6) || label;
+    const ticks = [];
+    const n = Math.floor(d / minor + 1e-6);
+    for (let i = 0; i <= n; i++) {
+      const t = i * minor;
+      const major = Math.abs(t / label - Math.round(t / label)) < 1e-6;
+      // A label too close to the end mark would run into it.
+      const room = ((d - t) / d) * w >= 54;
+      ticks.push(h('span', { class: `tick${major ? ' major' : ''}`, style: { left: `${(t / d) * 100}%` } }, major && room ? `${Number(t.toFixed(1))}s` : ''));
+    }
+    ticks.push(h('span', { class: 'tick major end', style: { left: '100%' } }, `${Number(d.toFixed(1))}s`));
+    ruler.replaceChildren(...ticks);
+  }
+  new ResizeObserver(() => renderRuler(store.state.anim.duration)).observe(ruler);
+  // Click or drag on the ruler to move the playhead.
+  ruler.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    ruler.setPointerCapture(e.pointerId);
+    const at = (ev) => {
+      const r = ruler.getBoundingClientRect();
+      ui.seek?.(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)));
+    };
+    at(e);
+    const up = () => {
+      ruler.removeEventListener('pointermove', at);
+      ruler.removeEventListener('pointerup', up);
+    };
+    ruler.addEventListener('pointermove', at);
+    ruler.addEventListener('pointerup', up);
+  });
+  const loopSel = $('loop-len');
+  const LOOPS = [3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 30, 45, 60];
+  const syncLoopSel = (d) => {
+    const list = LOOPS.includes(d) ? LOOPS : [...LOOPS, d].sort((a, b) => a - b);
+    const key = list.join(',');
+    if (loopSel.dataset.key !== key) {
+      loopSel.dataset.key = key;
+      loopSel.replaceChildren(...list.map((v) => h('option', { value: String(v) }, `${Number(v.toFixed(1))} s`)));
+    }
+    loopSel.value = String(d);
+  };
+  loopSel.addEventListener('change', () => {
+    const v = parseFloat(loopSel.value);
+    if (v > 0) store.set('anim.duration', v);
+  });
 
   // ---- Export dialog
   let exporting = false;
@@ -395,6 +460,13 @@ async function main() {
   };
   setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   playBtn.addEventListener('click', () => setPlaying(!playing));
+  const toStart = () => {
+    ui.loopPass = 0;
+    time = 0;
+    requestRender();
+  };
+  $('to-start').append(icon('toStart', 16));
+  $('to-start').addEventListener('click', toStart);
 
   // Still / Motion output switch.
   const outputBtns = [
@@ -412,6 +484,7 @@ async function main() {
   }
   function syncOutput(s) {
     keysBtn.hidden = s.output === 'still' && !s.tracks.length;
+    syncLoopSel(s.anim.duration);
     outputBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === s.output));
     document.body.dataset.output = s.output;
     document.body.classList.toggle('pro-content', proContent(s).length > 0);
@@ -665,6 +738,10 @@ async function main() {
       case '[':
         keys.jump(-1);
         break;
+      case 'Home':
+        e.preventDefault();
+        toStart();
+        break;
       case ']':
         keys.jump(1);
         break;
@@ -797,7 +874,7 @@ async function main() {
 
     if (document.activeElement !== scrub) scrub.value = ui.loopT.toFixed(4);
     scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
-    timeLabel.textContent = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} / ${duration.toFixed(1)} s`;
+    timeLabel.textContent = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} s`;
     qualityEl.textContent = `${s.canvas.width} × ${s.canvas.height}${quality < 0.99 ? ` · preview ${Math.round(quality * 100)}%` : ''}`;
   }
 
