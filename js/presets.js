@@ -1,5 +1,7 @@
 // Canvas size presets and curated scene presets (partial states merged onto defaults).
 
+import { STYLE_PALETTES, styleStops } from './styles.js';
+
 export const SIZE_PRESETS = [
   { group: 'Desktop', items: [
     { id: 'fhd', label: 'Full HD', w: 1920, h: 1080 },
@@ -84,11 +86,56 @@ const ctl = {
   ],
 };
 
+// ---- Style presets (Sky, Aurora, Flow, Retro): a style, one of its palettes and a few settings.
+const range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
+const DIRS = [{ value: 'up', label: 'Up' }, { value: 'right', label: 'Right' }, { value: 'down', label: 'Down' }, { value: 'left', label: 'Left' }];
+const STYLE_CONTROLS = {
+  sky: (n) => [
+    C.stop(0, 'Clouds'), C.stops(range(1, n - 1), 'Haze'), C.stop(n - 1, 'Sky'),
+    C.num('style.sky.scale', 'Cloud size', 0, 1), C.num('style.sky.cover', 'Cloud cover', 0, 1), C.num('style.sky.warp', 'Billow', 0, 1.5),
+    C.num('style.sky.wind', 'Wind', 0, 1, 0.01, { when: onMotion }), C.seg('style.sky.direction', 'Direction', DIRS),
+  ],
+  aurora: (n) => [
+    C.stop(0, 'Light'), C.stop(1, 'Glow'), C.stops(range(2, n - 1), 'Haze'), C.stop(n - 1, 'Night'),
+    C.num('style.aurora.fold', 'Fold', 0, 1.5), C.num('style.aurora.height', 'Curtain height', 0, 1), C.num('style.aurora.position', 'Band height', 0, 1),
+    C.num('style.aurora.stars', 'Stars', 0, 1), C.num('style.aurora.drift', 'Drift', 0, 1, 0.01, { when: onMotion }),
+  ],
+  flow: (n) => [
+    ...range(0, n).map((i) => C.stop(i, `Color ${i + 1}`)),
+    C.num('style.flow.scale', 'Scale', 0, 1), C.num('style.flow.distortion', 'Distortion', 0, 1.5), C.num('style.flow.swirl', 'Swirl', -1, 1),
+    C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion }),
+  ],
+  retro: (n) => [
+    C.stop(0, 'Ground'), ...range(1, n).map((i) => C.stop(i, `Blob ${i}`)),
+    C.num('style.retro.size', 'Blob size', 0, 1), C.num('style.retro.softness', 'Softness', 0, 1), ctl.grain,
+    C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion }),
+  ],
+};
+function styled(id, name, mode, paletteName, style, extra = {}) {
+  const pal = STYLE_PALETTES[mode].find((p) => p.name === paletteName);
+  const { tags = [], effects = {}, shape = {}, anim = {}, seed = 7, spots } = extra;
+  const stops = styleStops(mode, pal.colors).map((st, i) => (spots?.[i] ? { ...st, x: spots[i][0], y: spots[i][1] } : st));
+  return {
+    id, name, tags: ['new', mode === 'sky' || mode === 'aurora' ? 'skies' : 'flow', ...tags],
+    state: {
+      gradient: { space: 'oklab', stops },
+      shape: { mode, ...shape },
+      style,
+      distort: { warp: 0, liquid: 0, seed },
+      effects: { grain: 0.05, glow: 0.12, glowThreshold: 0.65, vignette: 0.05, ...effects },
+      anim: { evolve: 0, drift: 0, ...anim },
+    },
+    controls: STYLE_CONTROLS[mode](pal.colors.length),
+  };
+}
+
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
   { id: 'everyday', label: 'Everyday' },
   { id: 'clean', label: 'Clean' },
+  { id: 'skies', label: 'Sky & aurora' },
+  { id: 'flow', label: 'Flow & retro' },
   { id: 'signature', label: 'Signature' },
   { id: 'moodboard', label: 'Moodboard' },
   { id: 'chromatic', label: 'Chromatic' },
@@ -368,6 +415,29 @@ export const SCENE_PRESETS = [
     },
     controls: [C.stop(0, 'Red'), C.stop(1, 'Gold'), C.stop(2, 'Green'), C.stop(3, 'Orange'), C.num('dots.size', 'Light size', 0.05, 1.4, 0.005), C.num('dots.density', 'How many', 0.02, 1), C.num('dots.flicker', 'Twinkle', 0, 1, 0.01, { when: onMotion })],
   },
+  // ---- Sky & aurora, Flow & retro: the style modes with their own palettes
+  styled('blue-sky', 'Blue Sky', 'sky', 'Blue sky', { sky: { scale: 0.5, cover: 0.5, warp: 0.5, wind: 0.35 } }, { tags: ['everyday'] }),
+  styled('golden-hour-sky', 'Golden Hour Sky', 'sky', 'Golden hour', { sky: { scale: 0.6, cover: 0.45, warp: 0.45, wind: 0.3, horizon: 0.65, softness: 0.65 } }, { seed: 21, effects: { grain: 0.05, glow: 0.2, glowThreshold: 0.7 } }),
+  styled('night-clouds', 'Night Clouds', 'sky', 'Night sky', { sky: { scale: 0.4, cover: 0.4, warp: 0.4, wind: 0.25, softness: 0.7 } }, { seed: 33, effects: { grain: 0.06, vignette: 0.25 } }),
+  styled('blossom-sky', 'Blossom Sky', 'sky', 'Cherry blossom', { sky: { scale: 0.55, cover: 0.55, warp: 0.4, wind: 0.3, softness: 0.65 } }, { seed: 48 }),
+  styled('storm-clouds', 'Storm Clouds', 'sky', 'Storm', { sky: { scale: 0.4, cover: 0.7, warp: 0.5, wind: 0.6, softness: 0.45, speed: 2 } }, { seed: 61, effects: { grain: 0.08, vignette: 0.3 } }),
+  styled('coral-sky', 'Coral Sky', 'sky', 'Coral', { sky: { scale: 0.65, cover: 0.4, warp: 0.35, wind: 0.3, horizon: 0.7, softness: 0.6 } }, { seed: 77 }),
+  styled('northern-lights', 'Northern Lights', 'aurora', 'Northern lights', { aurora: { scale: 0.45, fold: 0.6, height: 0.5, stars: 0.6, drift: 0.4 } }, { tags: ['space'], effects: { grain: 0.05, glow: 0.35, glowThreshold: 0.5 } }),
+  styled('violet-veil', 'Violet Veil', 'aurora', 'Violet veil', { aurora: { scale: 0.55, fold: 0.9, height: 0.65, stars: 0.5, drift: 0.3 } }, { seed: 14, tags: ['space'], effects: { grain: 0.05, glow: 0.4, glowThreshold: 0.45 } }),
+  styled('polar-dawn', 'Polar Dawn', 'aurora', 'Polar dawn', { aurora: { scale: 0.4, fold: 0.5, height: 0.7, stars: 0.3, position: 0.35, drift: 0.35 } }, { seed: 26, tags: ['space'], effects: { grain: 0.04, glow: 0.3, glowThreshold: 0.5 } }),
+  styled('emerald-night', 'Emerald Night', 'aurora', 'Emerald', { aurora: { scale: 0.3, fold: 1.1, height: 0.4, stars: 0.8, position: 0.6, drift: 0.5, speed: 2 } }, { seed: 39, tags: ['space'], effects: { grain: 0.05, glow: 0.45, glowThreshold: 0.45 } }),
+  styled('solar-storm', 'Solar Storm', 'aurora', 'Solar storm', { aurora: { scale: 0.5, fold: 0.8, height: 0.55, stars: 0.4, drift: 0.6, speed: 2 } }, { seed: 52, tags: ['space'], effects: { grain: 0.06, glow: 0.45, glowThreshold: 0.45 } }),
+  styled('moonstone-flow', 'Moonstone Flow', 'flow', 'Moonstone', { flow: { scale: 0.5, distortion: 0.6, swirl: 0.1, speed: 1 } }, { shape: { meshSoftness: 1.6 }, anim: { meshMotion: 0.25 } }),
+  styled('lagoon-flow', 'Lagoon Flow', 'flow', 'Lagoon', { flow: { scale: 0.6, distortion: 0.8, swirl: 0.25, speed: 1 } }, { spots: [[0.1, 0.9], [0.5, 0.2], [0.9, 0.6], [0.3, 0.45]], seed: 18, shape: { meshSoftness: 1.4 }, anim: { meshMotion: 0.3 } }),
+  styled('solar-flare-flow', 'Solar Flare', 'flow', 'Solar flare', { flow: { scale: 0.4, distortion: 0.9, swirl: -0.3, speed: 1 } }, { seed: 29, shape: { meshSoftness: 1.8 }, anim: { meshMotion: 0.3 } }),
+  styled('electric-tide', 'Electric Tide', 'flow', 'Electric tide', { flow: { scale: 0.55, distortion: 1, swirl: 0.4, speed: 1 } }, { spots: [[0.9, 0.2], [0.2, 0.3], [0.6, 0.85], [0.95, 0.95]], seed: 41, shape: { meshSoftness: 1.5 }, anim: { meshMotion: 0.25 }, effects: { grain: 0.06, glow: 0.2, glowThreshold: 0.6 } }),
+  styled('midnight-bloom', 'Midnight Bloom', 'flow', 'Midnight bloom', { flow: { scale: 0.45, distortion: 0.7, swirl: 0.2, speed: 1 } }, { seed: 57, shape: { meshSoftness: 1.3 }, anim: { meshMotion: 0.3 }, effects: { grain: 0.07, vignette: 0.2 } }),
+  styled('rose-gold-flow', 'Rose Gold Flow', 'flow', 'Rose gold', { flow: { scale: 0.65, distortion: 0.5, swirl: 0.15, speed: 1 } }, { seed: 63, shape: { meshSoftness: 1.6 }, anim: { meshMotion: 0.2 } }),
+  styled('sunset-pop', 'Sunset Pop', 'retro', 'Sunset pop', { retro: { size: 0.55, softness: 0.6 } }, { anim: { meshMotion: 0.2 }, effects: { grain: 0.28 } }),
+  styled('vaporwave', 'Vaporwave', 'retro', 'Vaporwave', { retro: { size: 0.6, softness: 0.7 } }, { spots: [[0.5, 0.5], [0.2, 0.8], [0.78, 0.2], [0.55, 0.95]], anim: { meshMotion: 0.25 }, effects: { grain: 0.26 } }),
+  styled('seventies', 'Seventies', 'retro', 'Seventies', { retro: { size: 0.5, softness: 0.45 } }, { spots: [[0.5, 0.5], [0.15, 0.25], [0.75, 0.75], [0.35, 0.95]], anim: { meshMotion: 0.18 }, effects: { grain: 0.32 } }),
+  styled('miami', 'Miami', 'retro', 'Miami', { retro: { size: 0.55, softness: 0.6 } }, { spots: [[0.5, 0.5], [0.12, 0.7], [0.85, 0.2], [0.6, 0.95]], anim: { meshMotion: 0.22 }, effects: { grain: 0.24 } }),
+  styled('cosmic-retro', 'Cosmic', 'retro', 'Cosmic', { retro: { size: 0.5, softness: 0.65 } }, { spots: [[0.5, 0.5], [0.8, 0.25], [0.25, 0.85], [0.9, 0.9]], anim: { meshMotion: 0.25 }, effects: { grain: 0.3, vignette: 0.2 } }),
   // ---- The user's latest references: a glass ball at dusk, a voice orb, a spectrum eclipse, an
   // edge-on black hole in grainy light and a wavy sphere of dots
   {

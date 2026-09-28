@@ -11,6 +11,7 @@ import { SIZE_PRESETS, ALL_SIZES } from '../presets.js';
 import { objectControls } from './objects.js';
 import { shapeControls } from './shapes-panel.js';
 import { customizeControls } from './customize.js';
+import { styleControls } from './style-controls.js';
 import { palettePicker, picturePalettes } from './palette-picker.js';
 import { imageLayerControls, textLayerControls } from './layers-panel.js';
 
@@ -39,7 +40,12 @@ const MODES = [
   { value: 'diamond', label: 'Diamond', desc: 'Four-sided' },
   { value: 'spiral', label: 'Spiral', desc: 'Twisting arms' },
   { value: 'noise', label: 'Fluid', desc: 'Organic noise field' },
+  { value: 'sky', label: 'Sky', desc: 'Clouds drifting across a sky', fresh: 'styles' },
+  { value: 'aurora', label: 'Aurora', desc: 'Northern lights over a starry night', fresh: 'styles' },
+  { value: 'flow', label: 'Flow', desc: 'A soft fluid blend of color spots', fresh: 'styles' },
+  { value: 'retro', label: 'Retro', desc: 'Grainy 70s color blobs', fresh: 'styles' },
 ];
+const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro'];
 
 const is = (...modes) => (s) => modes.includes(s.shape.mode);
 const not = (...modes) => (s) => !modes.includes(s.shape.mode);
@@ -47,7 +53,7 @@ const not = (...modes) => (s) => !modes.includes(s.shape.mode);
 function modeGrid(store) {
   const btns = MODES.map((m) =>
     h('button', { type: 'button', class: 'mode-btn', title: m.desc, 'data-mode': m.value, onclick: () => store.set('shape.mode', m.value) },
-      h('span', { class: `mode-glyph glyph-${m.value}` }), h('span', null, m.label)));
+      h('span', { class: `mode-glyph glyph-${m.value}` }), h('span', null, m.label), m.fresh && isNew(m.fresh) ? newBadge('corner') : null));
   return custom(h('div', { class: 'mode-grid' }, btns), {
     sync: (s) => btns.forEach((b, i) => b.classList.toggle('active', MODES[i].value === s.shape.mode)),
   });
@@ -153,8 +159,9 @@ export function buildPanels({ store, ui, getLut, left, right }) {
   add(left, section({
     id: 'shape', title: 'Shape', items: [
       modeGrid(store),
-      slider(store, { path: 'shape.angle', label: 'Angle', min: 0, max: 360, step: 1, unit: '°', when: not('radial', 'mesh', 'noise') }),
-      slider(store, { path: 'shape.zoom', label: 'Scale', min: 0.1, max: 4, step: 0.01, when: not('mesh') }),
+      ...styleControls(store),
+      slider(store, { path: 'shape.angle', label: 'Angle', min: 0, max: 360, step: 1, unit: '°', when: not('radial', 'mesh', 'noise', ...STYLE_ONLY) }),
+      slider(store, { path: 'shape.zoom', label: 'Scale', min: 0.1, max: 4, step: 0.01, when: not('mesh', ...STYLE_ONLY) }),
       slider(store, { path: 'shape.twist', label: 'Twist', min: -8, max: 8, step: 0.05, when: is('spiral') }),
       slider(store, { path: 'shape.focalX', label: 'Focal X', min: -0.95, max: 0.95, step: 0.005, when: is('radial'), hint: 'Shifts the inner colors toward one side, like light falling on a ball' }),
       slider(store, { path: 'shape.focalY', label: 'Focal Y', min: -0.95, max: 0.95, step: 0.005, when: is('radial') }),
@@ -180,18 +187,18 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'shape.noiseDetail', label: 'Noise detail', min: 1, max: 8, step: 1, integer: true, when: is('noise') }),
       slider(store, { path: 'shape.cx', label: 'Focus X', min: 0, max: 1, step: 0.001, when: is('radial', 'conic', 'diamond', 'spiral') }),
       slider(store, { path: 'shape.cy', label: 'Focus Y', min: 0, max: 1, step: 0.001, when: is('radial', 'conic', 'diamond', 'spiral') }),
-      subhead('Mapping'),
+      subhead('Mapping', { when: not(...STYLE_ONLY) }),
       segmented(store, {
-        path: 'shape.wrap', label: 'Edges', hint: 'What happens past the ends of the gradient', options: [
+        path: 'shape.wrap', label: 'Edges', when: not(...STYLE_ONLY), hint: 'What happens past the ends of the gradient', options: [
           { value: 'clamp', label: 'Clamp' },
           { value: 'repeat', label: 'Repeat' },
           { value: 'mirror', label: 'Mirror' },
         ],
       }),
-      slider(store, { path: 'shape.repeat', label: 'Repeat', min: 0.25, max: 10, step: 0.01, unit: '×', when: not('mesh') }),
-      slider(store, { path: 'shape.offset', label: 'Offset', min: -1, max: 1, step: 0.001 }),
-      slider(store, { path: 'shape.bands', label: 'Bands', min: 0, max: 32, step: 1, integer: true, hint: 'Posterize into stripes (0 = off)', when: not('mesh'), format: (v) => (v >= 2 ? String(v) : 'Off') }),
-      slider(store, { path: 'shape.feather', label: 'Band feather', min: 0, max: 1, step: 0.01, when: (s) => s.shape.mode !== 'mesh' && s.shape.bands >= 2 }),
+      slider(store, { path: 'shape.repeat', label: 'Repeat', min: 0.25, max: 10, step: 0.01, unit: '×', when: not('mesh', ...STYLE_ONLY) }),
+      slider(store, { path: 'shape.offset', label: 'Offset', min: -1, max: 1, step: 0.001, when: not(...STYLE_ONLY) }),
+      slider(store, { path: 'shape.bands', label: 'Bands', min: 0, max: 32, step: 1, integer: true, hint: 'Posterize into stripes (0 = off)', when: not('mesh', 'flow', 'retro'), format: (v) => (v >= 2 ? String(v) : 'Off') }),
+      slider(store, { path: 'shape.feather', label: 'Band feather', min: 0, max: 1, step: 0.01, when: (s) => !['mesh', 'flow', 'retro'].includes(s.shape.mode) && s.shape.bands >= 2 }),
     ],
   }));
 
@@ -555,7 +562,7 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'anim.curveWave', label: 'Curve wave', min: 0, max: 1, step: 0.01, when: cv, hint: 'A travelling wave that bends both curves' }),
       slider(store, { path: 'anim.curveWaveFreq', label: 'Wave count', min: 0.5, max: 8, step: 0.1, when: (s) => cv(s) && s.anim.curveWave > 0 }),
       slider(store, { path: 'anim.curveWaveSpeed', label: 'Wave cycles', min: -6, max: 6, step: 1, integer: true, when: (s) => cv(s) && s.anim.curveWave > 0 }),
-      slider(store, { path: 'anim.meshMotion', label: 'Mesh orbit', min: 0, max: 1, step: 0.01, when: is('mesh') }),
+      slider(store, { path: 'anim.meshMotion', label: 'Mesh orbit', min: 0, max: 1, step: 0.01, when: is('mesh', 'flow', 'retro') }),
       slider(store, { path: 'anim.wavesSpeed', label: 'Wave travel', min: -6, max: 6, step: 1, integer: true, when: (s) => s.distort.waves > 0 }),
       slider(store, { path: 'anim.rippleSpeed', label: 'Ripple travel', min: -8, max: 8, step: 1, integer: true, when: (s) => s.distort.ripple > 0 }),
       slider(store, { path: 'anim.hueCycle', label: 'Hue cycle', min: -3, max: 3, step: 1, integer: true, unit: 'turns' }),

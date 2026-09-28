@@ -4,7 +4,8 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11 };
+  static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
   static BLENDS = {
@@ -610,6 +611,7 @@ uniform int u_meshCount;
 uniform vec2 u_meshPos[16];
 uniform float u_meshT[16];
 uniform float u_meshPow;
+uniform vec4 u_style[4];  // settings of the style modes (Sky, Aurora, Flow, Retro); [3]: loop time, its angle
 uniform vec2 u_seed;
 uniform vec4 u_warp;      // amount, scale, octaves, liquid
 uniform vec2 u_warpStretch; // amount, angle
@@ -1225,6 +1227,116 @@ float loopNoise(vec2 uv, float period, float alpha) {
   float t = fract(uv.x / period);
   float x = t * period;
   return mix(psrd(vec2(x, uv.y), alpha, g), psrd(vec2(x - period, uv.y), alpha, g), t);
+}
+
+// ---- Style modes. Each returns a position in the gradient (0 = its first color, 1 = its last),
+// so palettes, color variations and code export work with them like any other mode.
+
+float styleFbm(vec2 p, float alpha, int oct) {
+  float sum = 0.0, amp = 0.5;
+  vec2 g;
+  for (int i = 0; i < 6; i++) {
+    if (i >= oct) break;
+    sum += amp * psrd(p, alpha * float(i + 1), g);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p;
+    amp *= 0.5;
+  }
+  return sum;
+}
+
+// Wind that loops: the field slides L along dir over one loop while a copy one loop behind fades
+// in, so the last frame is the first again. Dividing by the blend's length keeps the contrast.
+float windField(vec2 s, vec2 dir, float L, float lt, float alpha, int oct) {
+  float a = styleFbm(s - dir * L * lt, alpha, oct);
+  float b = styleFbm(s - dir * L * (lt - 1.0), alpha, oct);
+  return (a * (1.0 - lt) + b * lt) / sqrt((1.0 - lt) * (1.0 - lt) + lt * lt);
+}
+
+// Sky: drifting clouds over a sky that gets lighter toward the horizon. The first color is the
+// clouds' light side, the last the top of the sky.
+// [0] scale, warp, wind, speed (cycles). [1] wind angle, cover, horizon, softness.
+float skyT(vec2 p) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  float lt = u_style[3].x;
+  float alpha = u_style[3].y * S0.w;
+  float sc = mix(3.4, 0.7, S0.x) / max(u_zoom, 0.05);
+  vec2 dir = vec2(cos(S1.x), sin(S1.x));
+  vec2 s = p * sc + u_seed * 0.05;
+  float L = S0.z * 1.4 * sc;
+  vec2 wv = vec2(windField(s * 0.5 + vec2(1.7, 9.2), dir, L * 0.5, lt, alpha, 3),
+                 windField(s * 0.5 + vec2(8.3, 2.8), dir, L * 0.5, lt, alpha, 3));
+  vec2 sw = s + wv * S0.y * 0.5;
+  float n = windField(sw, dir, L, lt, alpha, 5) * 0.8 + 0.5;
+  float soft = 0.2 + S1.w * 0.35;
+  float lo = 0.64 - S1.y * 0.45;
+  float dens = smoothstep(lo, lo + soft, n);
+  // Light from above: cloud above a point shades it.
+  float na = windField(sw + vec2(0.0, -0.22) * sc * 0.25, dir, L, lt, alpha, 3) * 0.8 + 0.5;
+  float shade = smoothstep(lo, lo + soft * 1.4, na) * dens;
+  float cloudT = mix(0.0, 0.34, shade);
+  float skyTop = 1.0 - 0.52 * smoothstep(-0.55, 0.75, p.y + (S1.z - 0.5) * 0.7);
+  return mix(skyTop, cloudT, dens);
+}
+
+// Aurora: curtains of light rising from a folding band, over a night sky with stars. The first
+// color is the brightest light, the last the night.
+// [0] scale, fold, drift, speed (cycles). [1] direction, curtain height, stars, band height.
+float auroraT(vec2 p) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  float lt = u_style[3].x;
+  float alpha = u_style[3].y * S0.w;
+  vec2 q = rot(-S1.x - PI * 0.5) * p;
+  float sc = mix(2.6, 0.7, S0.x) / max(u_zoom, 0.05);
+  float x = q.x * sc + u_seed.x * 0.1;
+  float L = S0.z * 2.0;
+  vec2 ex = vec2(1.0, 0.0);
+  float path = windField(vec2(x * 0.3, 3.1), ex, L * 0.3, lt, alpha, 3);
+  float yb = 0.25 - S1.w * 0.5 + S0.y * 0.6 * path + 0.05 * q.x;
+  float h = yb - q.y;
+  float Hc = 0.06 + S1.y * 0.42;
+  float rx = x * 4.5 + 2.5 * path;
+  float rays = pow(clamp(0.5 + 0.9 * windField(vec2(rx, h * 1.2 * sc), ex, L * 4.5, lt, alpha * 2.0, 3), 0.0, 1.0), 1.6);
+  rays *= 0.72 + 0.28 * windField(vec2(rx * 3.1, h * 2.0 * sc + 7.0), ex, L * 13.95, lt, alpha * 3.0, 2);
+  float prof = smoothstep(-0.035, 0.04, h) * exp(-max(h, 0.0) / Hc) + 0.35 * exp(-max(-h, 0.0) / 0.035) * (1.0 - smoothstep(-0.03, 0.03, h));
+  float I = prof * (0.04 + 1.6 * rays);
+  float h2 = yb - 0.1 - 0.07 * path - q.y;
+  float prof2 = smoothstep(-0.02, 0.03, h2) * exp(-max(h2, 0.0) / (Hc * 1.4));
+  float rays2 = pow(clamp(0.5 + 0.8 * windField(vec2(rx * 0.6 + 11.0, h2 * sc), ex, L * 4.2, lt, alpha * 2.0, 2), 0.0, 1.0), 2.0);
+  I = max(I, prof2 * rays2 * 0.7);
+  I *= 0.6 + 0.6 * windField(vec2(x * 0.8, 9.3), ex, L * 0.8, lt, alpha, 2);
+  // A soft glow around the curtains.
+  I += 0.2 * exp(-abs(h - Hc * 0.3) / (Hc * 0.8)) * rays;
+  float t = 1.0 - clamp(I, 0.0, 1.0) * 0.96;
+  t = min(t, 1.0 - 0.1 * smoothstep(-0.2, 0.7, p.y));
+  if (S1.z > 0.0) {
+    vec2 sp = p * 140.0;
+    vec2 cell = floor(sp);
+    vec2 hs = hash22(cell + 17.0);
+    if (hs.x < 0.06 * S1.z + 0.005) {
+      vec2 pos = cell + 0.25 + 0.5 * hash22(cell + 5.3);
+      float dd = length(sp - pos);
+      float tw = 0.6 + 0.4 * sin(TAU * lt * (1.0 + floor(hs.y * 3.0)) + hs.y * 20.0);
+      float star = exp(-dd * dd * 14.0) * tw * (0.45 + 0.55 * hs.y) * (1.0 - clamp(I * 2.0, 0.0, 1.0));
+      t = mix(t, 0.0, clamp(star * S1.z * 1.4, 0.0, 1.0));
+    }
+  }
+  return t;
+}
+
+// Flow: the color spots, pulled through a double warp and a swirl around the focus point.
+// [0] scale, distortion, swirl, speed (cycles).
+vec2 flowWarp(vec2 p) {
+  vec4 S0 = u_style[0];
+  float alpha = u_style[3].y * S0.w;
+  float sc = mix(1.8, 0.35, S0.x);
+  vec2 s = p * sc + u_seed * 0.05;
+  vec2 w = vec2(styleFbm(s, alpha, 2), styleFbm(s + vec2(5.2, 1.3), alpha, 2));
+  vec2 w2 = vec2(styleFbm(s + 1.5 * w + vec2(1.7, 9.2), alpha, 2), styleFbm(s + 1.5 * w + vec2(8.3, 2.8), alpha, 2));
+  vec2 q = p + (w * 0.7 + w2 * 0.4) * S0.y * 0.55;
+  vec2 dc = q - u_center;
+  return u_center + rot(S0.z * 5.0 * exp(-dot(dc, dc) * 3.0)) * dc;
 }
 
 // Light streaks: sharp blades of prism light in rows, each split into an orange upper edge, a white
@@ -1916,13 +2028,18 @@ void main() {
   vec3 col;
   float tv;
 
-  if (u_mode == 6) {
+  if (u_mode == 6 || u_mode == 10 || u_mode == 11) {
     vec3 lab = vec3(0.0);
     float wsum = 0.0, tsum = 0.0;
+    vec2 pm = u_mode == 10 ? flowWarp(p) : p;
+    // Retro: the first color is the ground; the others are soft blobs on it ([0] size, softness).
+    float rr = 0.1 + 0.42 * u_style[0].x;
+    float rk = mix(5.0, 1.3, u_style[0].y);
     for (int i = 0; i < 16; i++) {
       if (i >= u_meshCount) break;
-      vec2 dd = p - u_meshPos[i];
-      float w = 1.0 / (pow(dot(dd, dd), u_meshPow) + 1e-7);
+      vec2 dd = pm - u_meshPos[i];
+      float w = u_mode == 11 ? (i == 0 ? 0.22 : 6.0 * exp(-pow(length(dd) / rr, rk)))
+        : 1.0 / (pow(dot(dd, dd), u_meshPow) + 1e-7);
       float ti = curveAt(wrapT(u_meshT[i] + u_offset), 2.0);
       lab += w * linToOklab(gradAt(ti));
       wsum += w;
@@ -1974,6 +2091,10 @@ void main() {
       else if (u_combine == 8) t = cy < 0.5 ? 2.0 * cx * cy : 1.0 - 2.0 * (1.0 - cx) * (1.0 - cy);
       else if (u_combine == 9) t = cy < 0.5 ? cx - (1.0 - 2.0 * cy) * cx * (1.0 - cx) : cx + (2.0 * cy - 1.0) * (sqrt(max(cx, 0.0)) - cx);
       else t = cx + cy - 2.0 * cx * cy;
+    } else if (u_mode == 8) {
+      t = skyT(p);
+    } else if (u_mode == 9) {
+      t = auroraT(p);
     } else {
       t = 0.5 + 0.9 * fbm(d / u_zoom * u_noiseScale + u_seed + vec2(3.1, 7.7), u_evolve, u_noiseDetail, u_flow);
     }
@@ -2561,6 +2682,7 @@ void main() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, L, 3, 0, gl.RED, gl.FLOAT, null);
     this.target = null;
     this.meshPos = new Float32Array(32);
+    this.styleData = new Float32Array(16);
     this.meshT = new Float32Array(16);
     const M = Renderer.MAX_EL;
     this.el = {
@@ -2988,6 +3110,34 @@ void main() {
     });
   }
 
+  /** The style modes' settings: four vec4s (see skyT, auroraT, flowWarp and the Retro blobs). */
+  _setStyle(p, state, loopT) {
+    const R = Renderer;
+    const S = this.styleData;
+    S.fill(0);
+    const st = state.style || {};
+    const rad = Math.PI / 180;
+    const cyc = (v) => Math.max(0, Math.round(v ?? 1));
+    const mode = state.shape.mode;
+    if (mode === 'sky' && st.sky) {
+      const k = st.sky;
+      S.set([k.scale, k.warp, k.wind, cyc(k.speed)], 0);
+      S.set([(R.STYLE_DIRS[k.direction] ?? 0) * rad, k.cover, k.horizon, k.softness ?? 0.5], 4);
+    } else if (mode === 'aurora' && st.aurora) {
+      const k = st.aurora;
+      S.set([k.scale, k.fold, k.drift, cyc(k.speed)], 0);
+      S.set([(R.STYLE_DIRS[k.direction] ?? -90) * rad, k.height, k.stars, k.position ?? 0.5], 4);
+    } else if (mode === 'flow' && st.flow) {
+      const k = st.flow;
+      S.set([k.scale, k.distortion, k.swirl, cyc(k.speed)], 0);
+    } else if (mode === 'retro' && st.retro) {
+      const k = st.retro;
+      S.set([k.size, k.softness, 0, 0], 0);
+    }
+    S.set([loopT, loopT * Math.PI * 2, 0, 0], 12);
+    this._arr(p, 'u_style', S, 4);
+  }
+
   _setGlass(p, state, loopT, center, aspect, height) {
     const R = Renderer;
     const G = state.glass;
@@ -3264,6 +3414,7 @@ void main() {
     this._arr(sp, 'u_meshPos', this.meshPos, 2);
     this._arr(sp, 'u_meshT', this.meshT, 1);
     this._set(sp, 'u_meshPow', s.meshSoftness);
+    this._setStyle(sp, state, loopT);
 
     const seed = d.seed || 0;
     this._set(sp, 'u_seed', ((seed * 12.9898) % 97) + 0.5, ((seed * 78.233) % 89) + 0.5);

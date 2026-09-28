@@ -719,6 +719,10 @@ export function aiPrompt(state, m, target = 'image') {
     curves: 'sweeping curved bands of light',
     mesh: 'a soft mesh gradient of blurred color blobs',
     noise: 'flowing, organic shapes',
+    sky: 'a bright sky with soft, fluffy clouds drifting across it, lighter toward the horizon',
+    aurora: 'northern lights: curtains of glowing light rising from a folding band over a dark, starry night sky',
+    flow: 'a soft, flowing fluid blend of colors, like silk in water',
+    retro: 'big soft retro color blobs on a plain ground, 1970s poster style',
   };
   const parts = [`${shapeWords[s.mode] || 'an abstract gradient'} in ${colors}`];
   if (s.bands >= 2) parts.push(`posterized into ${Math.round(s.bands)} soft layered bands`);

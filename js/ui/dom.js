@@ -95,6 +95,8 @@ const ICON_PATHS = {
   power: '<path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>',
   unlink: '<path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 0 1 4 8M8 12h3"/><path d="m3 3 18 18"/>',
   infinity: '<path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4s4-4 6-4a4 4 0 0 1 0 8c-2 0-4-1.3-6-4z"/>',
+  cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-8A6 6 0 0 0 6.6 9 4.8 4.8 0 0 0 7 18.5Z"/>',
+  aurora: '<path d="M3 20V11c3-3 5 2 9-1s5-6 9-4v14"/><path d="M7 20v-6M11.5 20v-7M16 20v-9"/>',
 };
 
 export function icon(name, size = 16) {
