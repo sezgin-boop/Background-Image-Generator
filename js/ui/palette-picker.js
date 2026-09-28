@@ -1,11 +1,12 @@
 // Cinematic palette picker: grouped swatches that recolor the design by lightness.
 
-import { h, icon, toast } from './dom.js';
+import { h, icon, toast, newBadge } from './dom.js';
+import { isNew } from '../whats-new.js';
 import { custom } from './controls.js';
 import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss, palettesFromImage, useAsGradient } from '../palettes.js';
 import { getAsset, loadImageFile } from '../layers.js';
 
-export function palettePicker(store) {
+export function palettePicker(store, ui) {
   let group = 'film';
   try {
     group = localStorage.getItem('backdrop:paletteGroup') || 'film';
@@ -13,7 +14,7 @@ export function palettePicker(store) {
     /* storage unavailable */
   }
   const chips = PALETTE_GROUPS.map((g) =>
-    h('button', { type: 'button', class: 'filter-chip', 'data-g': g.id, onclick: () => setGroup(g.id) }, g.label));
+    h('button', { type: 'button', class: 'filter-chip', 'data-g': g.id, onclick: () => setGroup(g.id) }, g.label, g.id === 'mono' && isNew('mono') ? newBadge('mini') : null));
   const grid = h('div', { class: 'palette-grid' });
   const cards = PALETTES.map((p) => {
     const card = h('button', {
@@ -21,7 +22,7 @@ export function palettePicker(store) {
       onclick: () => {
         store.update((s) => applyPalette(s, p), { path: 'gradient.stops' });
       },
-    }, h('span', { class: 'palette-strip', style: { background: paletteCss(p) } }), p.name);
+    }, h('span', { class: 'palette-strip', style: { background: paletteCss(p) } }), p.name, p.isNew && isNew('mono') ? newBadge('mini') : null);
     card.dataset.group = p.group;
     return card;
   });
@@ -38,6 +39,7 @@ export function palettePicker(store) {
     }
   }
   setGroup(group);
+  if (ui) ui.setPaletteGroup = setGroup;
 
   const el = h('div', { class: 'ctl palette-groups' },
     h('div', { class: 'preset-filters' }, chips),

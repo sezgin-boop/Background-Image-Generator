@@ -27,6 +27,7 @@ import { restoreAssets, usedAssets, onLayersChange, hasClock } from './layers.js
 import { addImageFile } from './ui/layers-panel.js';
 import { createDevicePreview } from './ui/device-preview.js';
 import { createPresetBrowser } from './ui/preset-browser.js';
+import { createWhatsNew } from './ui/whats-new-dialog.js';
 
 const AUTOSAVE_KEY = 'backdrop:autosave:v1';
 const $ = (id) => document.getElementById(id);
@@ -324,6 +325,11 @@ async function main() {
     if (b.dataset.tab === 'presets') setLeftView('presets');
     setMobileTab(b.dataset.tab, true);
   }));
+  /** Show the side a section lives on: the Design view on the left, or the effects on phones. */
+  ui.revealPanel = (side) => {
+    if (side === 'left') setLeftView('design', true);
+    else if (window.matchMedia('(max-width: 1000px)').matches) setMobileTab('effects');
+  };
   setLeftView(leftView);
   if (window.matchMedia('(max-width: 1000px)').matches) setMobileTab(read('backdrop:mtab') || 'presets', false);
   else {
@@ -609,8 +615,41 @@ async function main() {
   $('post').addEventListener('click', () => exportDialog.open('post'));
   $('export').prepend(icon('download', 16));
   $('export').addEventListener('click', () => exportDialog.open(store.state.output === 'still' ? 'image' : null));
-  $('help').append(icon('keyboard', 16));
+  $('help').append(icon('keyboard', 17));
   $('help').addEventListener('click', () => toggleHelp());
+
+  // ---- What's new: release notes with a "Try it" for each change
+  $('whatsnew').prepend(icon('sparkles', 19));
+  $('whatsnew-m').append(icon('sparkles', 17));
+  const presetById = (id) => SCENE_PRESETS.find((p) => p.id === id);
+  const whatsNew = createWhatsNew({
+    buttons: [$('whatsnew'), $('whatsnew-m')],
+    name: (id) => presetById(id)?.name || id,
+    thumb: (id) => {
+      const p = presetById(id);
+      try {
+        return p ? renderThumbnail(presetState(p), 192, 120) : '';
+      } catch {
+        return '';
+      }
+    },
+    run: (a) => {
+      if (a.type === 'preset' && presetById(a.id)) {
+        applyPreset(presetById(a.id));
+      } else if (a.type === 'filter') {
+        setLeftView('presets', true);
+        presetBrowser.setFilter(a.id);
+      } else if (a.type === 'section') {
+        ui.openSection?.(a.id);
+        if (a.add === 'shape3d') ui.addElement?.('shape3d');
+      } else if (a.type === 'palettes') {
+        ui.openSection?.('colors');
+        ui.setPaletteGroup?.(a.group);
+      } else if (a.type === 'export') {
+        exportDialog.open(a.tab);
+      }
+    },
+  });
 
   const nameEl = $('doc-name');
   nameEl.addEventListener('change', () => store.set('name', nameEl.value.trim() || 'Untitled'));
@@ -751,6 +790,10 @@ async function main() {
         break;
       case '?':
         toggleHelp();
+        break;
+      case 'n':
+      case 'N':
+        whatsNew.open();
         break;
       case '/':
         e.preventDefault();

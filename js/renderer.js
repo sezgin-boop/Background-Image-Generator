@@ -23,10 +23,10 @@ export class Renderer {
   static MATERIALS = { glass: 0, chrome: 1, clay: 2, iridescent: 3 };
   static SHAPES = { line: 1, arrow: 2, rect: 3, circle: 4, corners: 5, cross: 6, polygon: 7, star: 8, squiggle: 9, arc: 10 };
   static MAX_SHAPES = 16;
-  static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3, prism: 4 };
+  static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3, prism: 4, voice: 5 };
   static MAX_LINES = 4;
   static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4, globe: 5, slab: 6 };
-  static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2 };
+  static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2, window: 3 };
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
   static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
   static MAX_EL = 6;
@@ -58,7 +58,7 @@ uniform vec4 u_A;
 uniform vec4 u_B;
 uniform vec4 u_C;
 uniform vec4 u_D;
-uniform vec3 u_E;
+uniform vec4 u_E;
 uniform vec4 u_F;
 uniform vec4 u_G;
 uniform vec3 u_c1;
@@ -156,6 +156,19 @@ void slab() {
   if (onEdge > 0.5 && g.z > 0.8) c = u_c3;
   v_col = c * gain * (0.4 + 0.6 * fract(g.w * 7.13 + h.x * 3.1));
 }
+// Globe waves (G.z amount, G.w size, G.x phase): the shell bulges and folds like cloth, in whole
+// cycles per loop.
+float waveAt(vec3 d) {
+  float F = u_G.w;
+  float t = u_G.x;
+  return u_G.z * 0.17 * (0.6 * sin(dot(d, vec3(2.1, 1.3, 0.7)) * F + t)
+    + 0.4 * sin(dot(d, vec3(-0.9, 2.3, 1.1)) * F * 1.3 - t + 1.7)
+    + 0.3 * sin(dot(d, vec3(1.2, -0.6, 2.2)) * F * 0.8 + 2.0 * t + 0.6));
+}
+vec3 globeAt(float phi, float lam, float rr) {
+  vec3 d = vec3(cos(phi) * sin(lam), sin(phi), cos(phi) * cos(lam));
+  return d * (rr + (u_G.z > 0.0 ? waveAt(d) : 0.0));
+}
 void main() {
   if (u_F.x > 0.5) {
     slab();
@@ -178,17 +191,27 @@ void main() {
     return;
   }
   float rr = 1.0 + (h.z - 0.5) * u_B.w;
-  vec3 P = rr * vec3(cos(phi) * sin(lam), sin(phi), cos(phi) * cos(lam));
+  vec3 P = globeAt(phi, lam, rr);
+  // The surface normal (the waves tilt it), from two nearby points on the shell.
+  vec3 Nw = P / max(length(P), 0.001);
+  if (u_G.z > 0.0) {
+    vec3 tp = globeAt(phi + 0.01, lam, rr) - P;
+    vec3 tl = globeAt(phi, lam + 0.01, rr) - P;
+    vec3 n = cross(tl, tp);
+    Nw = dot(n, P) < 0.0 ? -n : n;
+    Nw /= max(length(Nw), 1e-6);
+  }
   // Lean: tip the north pole toward the viewer.
   float cl = cos(u_C.z), sl = sin(u_C.z);
   P = vec3(P.x, P.y * cl - P.z * sl, P.y * sl + P.z * cl);
+  Nw = vec3(Nw.x, Nw.y * cl - Nw.z * sl, Nw.y * sl + Nw.z * cl);
   vec2 q = vec2(P.x, P.y * u_D.z);
   float cr = cos(u_C.w), sr = sin(u_C.w);
   q = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
   vec2 sc = vec2(u_A.x + q.x * u_A.z, u_A.y - q.y * u_A.z);
   gl_Position = vec4(sc.x / (u_aspect * 0.5), -sc.y / 0.5, 0.0, 1.0);
-  float nz = P.z / max(rr, 0.001);
-  float front = 0.5 + 0.5 * nz;
+  float nz = u_G.z > 0.0 ? Nw.z : P.z / max(rr, 0.001);
+  float front = 0.5 + 0.5 * (u_G.z > 0.0 ? clamp(P.z, -1.0, 1.0) : nz);
   float fade = mix(1.0 - u_D.y, 1.0, front);
   // Rim light: dots facing you thin out and dots near the outline gather, on both sides. Each dot
   // fades in smoothly as it turns toward the outline (its own threshold), so nothing pops.
@@ -203,7 +226,9 @@ void main() {
   // Dots smaller than about a pixel get dimmer instead of smaller.
   float gain = u_D.x * fade * tw * min(1.0, (px * px) / (size * size)) * u_A.w;
   vec3 c = mix(u_c2, u_c1, front);
-  if (g.z > 0.92) c = u_c3;
+  // Edge color: dots turned away from you (the folds and the outline) take the accent color.
+  if (u_E.w > 0.0) c = mix(c, u_c3, u_E.w * smoothstep(0.05, 0.85, 1.0 - abs(nz)));
+  else if (g.z > 0.92) c = u_c3;
   v_col = c * gain * (0.35 + 0.65 * fract(g.w * 7.13 + h.x * 3.1));
 }`;
 
@@ -547,7 +572,9 @@ vec2 lensField(vec2 p, bool forDispersion) {
     if (t == 1) {
       float x = length(vec2(d.x, d.y / max(B.z, 0.05))) / R;
       if (x < 1.0) {
-        vec2 v = -d * B.x * (1.0 + B.y) * sqrt(max(1.0 - x * x, 0.0)) * A.w;
+        // Edge bend (D.x): the glass bends light hardest near its rim, pulling what is behind the
+        // middle out to the edge, like a thin crystal ball.
+        vec2 v = (-d * B.x * (1.0 + B.y) * sqrt(max(1.0 - x * x, 0.0)) - d * u_elD[i].x * pow(x, 4.0)) * A.w;
         acc += forDispersion ? v * B.w : v;
       }
     } else if (t == 3 && !forDispersion) {
@@ -671,7 +698,8 @@ vec3 sunEl(vec3 col, vec2 p, float rimW, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E,
   float arcM = full ? 1.0 : exp(-pow(da / (max(C.y, 0.02) * PI), 2.0));
   float arcW = full ? 1.0 : exp(-pow(da / (min(max(C.y, 0.02) * 2.2, 1.0) * PI), 2.0));
   float gs = max(B.y, 0.01);
-  float out_ = style == 2 ? abs(r - 1.0) : max(r - 1.0, 0.0);
+  // Window (3): the glow runs out into the sky and a little way into the opening.
+  float out_ = style == 2 ? abs(r - 1.0) : style == 3 ? (r > 1.0 ? r - 1.0 : (1.0 - r) * 2.2) : max(r - 1.0, 0.0);
   float glowF = exp(-out_ / gs) * mix(1.0, 0.25 + 0.75 * arcW, D.w);
   vec3 glow = c2 * B.z * glowF;
   glow += c2 * B.z * 0.6 * exp(-out_ / (gs * 0.18)) * mix(1.0, arcW, D.w);
@@ -692,6 +720,9 @@ vec3 sunEl(vec3 col, vec2 p, float rimW, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E,
     res += glow;
     res = mix(res, c1, disc);
     res += rim * (0.45 + 0.55 * step(1.0, r));
+  } else if (style == 3) {
+    // Window: the design shows through a round opening in a sky of the disc color.
+    res = mix(c1, col, disc) + glow + rim;
   } else {
     res += glow + c3 * C.x * exp(-abs(r - 1.0) / rw) * mix(0.35, 1.3, arcM);
   }
@@ -723,7 +754,7 @@ vec3 heatRamp(float e, vec3 hot, vec3 mid, vec3 cool) {
 
 // Black hole. B: lens, tilt, disk extent, ring size. C: brightness, streaks, doppler, spin phase.
 // D: angle, photon ring, heat. Colors: hot, mid, cool.
-vec3 holeEl(vec3 col, vec2 p, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, vec3 c3) {
+vec3 holeEl(vec3 col, vec2 p, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
   float R = max(A.z, 0.002);
   vec2 q = rot(-D.x) * (p - A.xy) / R;
   float r = length(q);
@@ -741,6 +772,16 @@ vec3 holeEl(vec3 col, vec2 p, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, 
   float tL = (length(ql) - 1.1) / max(lowOut - 1.1, 1e-3);
   float archL = step(0.0, tL) * smoothstep(1.02, 0.82, tL) * (0.7 + 0.3 * (1.0 - tL)) * smoothstep(0.0, 0.08, tL) * (1.0 - up) * 0.9;
   float tb = max(tU, 0.0) * up + max(tL, 0.0) * (1.0 - up);
+  if (E.x > 0.0) {
+    // Thin arcs (E.x wide): a wide loop over the disk and a tight ring hugging the shadow below.
+    float aw = E.x;
+    vec2 qa = q + vec2(0.0, (ring - 1.0) * 0.55);
+    float ra = 1.0 + (ring - 1.0) * 1.15;
+    float la = length(vec2(qa.x / 1.05, qa.y));
+    archU = exp(-pow((la - ra) / aw, 2.0)) * smoothstep(0.04, -0.04, q.y);
+    archL = exp(-pow((length(q - vec2(0.0, 0.04)) - 1.1) / (aw * 0.8), 2.0)) * (1.0 - up) * 0.95;
+    tb = 0.35 + 0.3 * sin(ang * 2.0);
+  }
   float arch = archU + archL;
   float rd = length(vec2(q.x, q.y / tilt));
   float td = (rd - 1.4) / (ext - 1.4);
@@ -749,8 +790,8 @@ vec3 holeEl(vec3 col, vec2 p, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, 
   float e = arch * holeTex(tb * 1.2, ang, C.y, C.w) + disk * holeTex(q.y / (tilt * ext) * 3.0, 0.0, C.y * 0.5, C.w) * 0.9 + archU * 0.0;
   e *= clamp(1.0 - C.z * q.x / max(max(r, rd * 0.5), 1e-3), 0.12, 2.2);
   e += D.y * 0.8 * exp(-abs(r - 1.0) / 0.008);
-  float E = e * C.x;
-  vec3 em = heatRamp(sat(E * 0.5 * D.z), c1, c2, c3) * E;
+  float Em = e * C.x;
+  vec3 em = heatRamp(sat(Em * 0.5 * D.z), c1, c2, c3) * Em;
   vec3 res = col * (1.0 - shadow) + em;
   return mix(col, res, A.w);
 }
@@ -1263,6 +1304,48 @@ vec3 streaksEl(vec3 col, vec2 p, float seed, float t, vec4 A, vec4 B, vec4 C, ve
 // Planet: a lit 3D sphere with a flowing surface. M: type, flow phase, seed, spin.
 // B: style (swirl, dots, plain, chrome, prism), pattern scale, swirl, wobble. C: light angle, light side, rim, atmosphere.
 // D: tilt, gap, gloss, use the gradient. E: gap position, dot size, lit part (prism). Colors: light, dark, rim.
+// Voice orb: a dark glass ball with ribbons of colored light flowing through its middle, pinched
+// at the sides: a warm one above (c1, red into orange), a cool one below (c2, cyan into blue) and a
+// white thread between; the rim catches their colors (c3 on the right). Swirl sets how high they
+// wave, scale how wide they are, E.w how bright; M.y is the flow phase (whole cycles per loop).
+vec3 voiceOrb(vec3 col, vec2 s2, vec3 N, float r, float px, vec4 M, vec4 B, vec4 C, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
+  float x = s2.x, y = s2.y;
+  float env = sqrt(max(1.0 - x * x, 0.0));
+  float ph = M.y;
+  float amp = 0.04 + 0.22 * sat(B.z);
+  float wid = 0.05 + 0.12 * sat(B.y * 0.5);
+  float gain = max(E.w, 0.0);
+  vec3 warmHi = mix(c1, vec3(1.0, 0.72, 0.3), 0.6);
+  vec3 coolHi = mix(c2, vec3(0.5, 0.95, 1.0), 0.65);
+  float sh = M.z * 1.3;
+  // Two sheets of light that fold past each other: the warm one glows upward from a bright lower
+  // edge, the cool one downward from a bright upper edge.
+  float yw = env * (-0.02 + amp * sin(x * 2.3 + ph + 0.5 + sh) + 0.04 * sin(x * 5.1 - ph + sh));
+  float yc = env * (0.02 + amp * 0.85 * sin(x * 2.3 + ph + 1.7 + sh) + 0.04 * sin(x * 4.7 + ph + 1.1 + sh));
+  float ew = 0.035 * env + 0.004;
+  float dw = y - yw;
+  float warm = dw < 0.0 ? exp(-pow(dw / (wid * env + 0.01), 2.0)) : exp(-pow(dw / ew, 2.0));
+  vec3 warmC = mix(c1, warmHi, exp(-pow(max(-dw, 0.0) / (wid * 0.35 * env + 0.005), 2.0)));
+  float dc = y - yc;
+  float cool = dc > 0.0 ? exp(-pow(dc / (wid * env + 0.01), 2.0)) : exp(-pow(dc / ew, 2.0));
+  vec3 coolC = mix(c2, coolHi, exp(-pow(max(dc, 0.0) / (wid * 0.35 * env + 0.005), 2.0)));
+  // Where the sheets meet they burn white.
+  float meet = exp(-abs(yw - yc) / 0.03) * exp(-pow((y - 0.5 * (yw + yc)) / (0.012 + 0.012 * env), 2.0));
+  vec3 light = (warmC * warm + coolC * cool) * pow(env, 0.7) * 1.35 + mix(vec3(1.0), c3, 0.3) * meet * 0.9 * env;
+  // A soft glow of their colors inside the glass.
+  light += (c1 * exp(-abs(y - yw + 0.1) / 0.22) + c2 * exp(-abs(y - yc - 0.1) / 0.22)) * 0.06 * env;
+  vec3 c = col * 0.06 + light * gain;
+  // Rim: brightest on the lower left in the sheets' colors, white on the right, faint on top.
+  float a = atan(y, x);
+  float fr = pow(1.0 - N.z, 3.0);
+  float edgeLine = exp(-(1.0 - min(r, 1.0)) / (0.012 + px));
+  float dl = abs(mod(a - 2.5 + PI, TAU) - PI);
+  float drr = abs(mod(a - 0.15 + PI, TAU) - PI);
+  vec3 rimC = mix(c1, c2, smoothstep(-0.2, 0.5, y)) * (0.05 + 0.95 * exp(-dl * dl / 0.9)) + c3 * 0.4 * exp(-drr * drr / 0.3);
+  c += rimC * C.z * (fr * 0.35 + edgeLine * 0.45);
+  return c;
+}
+
 vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
   float R = max(A.z, 0.003);
   vec2 q = rot(-D.x) * (p - A.xy) / R;
@@ -1281,6 +1364,7 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   if (cov <= 0.0) return outc;
   vec2 s2 = q / wob;
   vec3 N = vec3(s2, sqrt(max(1.0 - dot(s2, s2), 0.0)));
+  if (st == 5) return mix(outc, voiceOrb(outc, s2, N, r, px, M, B, C, E, c1, c2, c3), cov * A.w);
   // Surface coordinates: longitude turns with the spin, latitude runs pole to pole.
   float lon = atan(N.x, N.z) + M.w;
   float lat = asin(clamp(N.y, -1.0, 1.0));
@@ -1712,7 +1796,7 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
     int t = int(u_elM[i].x + 0.5);
     if (t == 1) col = orbEl(col, lp, u_elA[i], u_elB[i], u_elC[i], u_elC1[i], u_elC2[i]);
     else if (t == 2) col = sunEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 3) col = holeEl(col, pe, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    else if (t == 3) col = holeEl(col, pe, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 4) col = bubbleEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 5) col = lineEl(col, pe, int(u_elM[i].y + 0.5), u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
     else if (t == 6) col = haloEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
@@ -2951,7 +3035,7 @@ void main() {
         case 'orb':
           v4(E.B, el.strength, el.curve, el.squash, el.dispersion);
           v4(E.C, el.light, el.shadow, el.rim, el.tint);
-          v4(E.D, 0, 0, 0, 0);
+          v4(E.D, el.edge || 0, 0, 0, 0);
           col(E.c1, el.color);
           col(E.c2, el.rimColor);
           col(E.c3, el.rimColor);
@@ -2970,6 +3054,7 @@ void main() {
           v4(E.B, el.lens, el.tilt, el.extent, el.ring);
           v4(E.C, el.brightness, el.streaks, el.doppler, pose.spin);
           v4(E.D, el.angle * rad, el.photon, el.heat, 0);
+          v4(E.E, el.arcWidth || 0, 0, 0, 0);
           col(E.c1, el.color);
           col(E.c2, el.midColor);
           col(E.c3, el.coolColor);
@@ -3044,7 +3129,7 @@ void main() {
           v4(E.B, R.PLANET_STYLES[el.style] ?? 0, el.scale, el.swirl, el.wobble);
           v4(E.C, (el.lightAngle || 0) * rad, el.lightSide, el.rim, el.atmosphere);
           v4(E.D, (el.tilt || 0) * rad, el.gap, el.gloss, el.reflect);
-          v4(E.E, el.gapPos || 0, el.dotSize ?? 0.4, el.fan ?? 1, 0);
+          v4(E.E, el.gapPos || 0, el.dotSize ?? 0.4, el.fan ?? 1, el.ribbons ?? 1);
           col(E.c1, el.color);
           col(E.c2, el.shadowColor);
           col(E.c3, el.rimColor);
@@ -3330,10 +3415,10 @@ void main() {
       this._set(gp, 'u_B', rows, Math.min(1, Math.max(0, el.spread ?? 0.8)), Math.max(0.05, el.dotSize ?? 0.5) * 6 * unit, el.thickness ?? 0.05);
       this._set(gp, 'u_C', spin + (slab ? (el.yaw || 0) * rad : 0), ph * Math.round(el.twinkle || 0), (el.lean || 0) * rad, (el.tilt || 0) * rad);
       this._set(gp, 'u_D', el.brightness ?? 1, el.backFade ?? 0.45, Math.max(0.2, el.squash ?? 1), Math.round(el.seed || 0) + 1);
-      this._set(gp, 'u_E', el.flicker || 0, Math.max(2, Math.min(this.pointMax / 2 - 1, 40 * unit)), el.rim ?? 0);
+      this._set(gp, 'u_E', el.flicker || 0, Math.max(2, Math.min(this.pointMax / 2 - 1, 40 * unit)), el.rim ?? 0, slab ? 0 : el.edgeTint || 0);
       const passes = Math.max(0, Math.round(el.speed ?? 1));
       this._set(gp, 'u_F', slab ? 1 : 0, el.boxW ?? 0.8, el.boxH ?? 1, el.boxD ?? 0.35);
-      this._set(gp, 'u_G', ph * passes, loopT * passes, slab ? el.fold ?? 0 : 0, el.stream ?? 0.8);
+      this._set(gp, 'u_G', ph * passes, loopT * passes, slab ? el.fold ?? 0 : el.wave || 0, slab ? el.stream ?? 0.8 : el.waveSize ?? 2.5);
       this._set(gp, 'u_c1', ...Renderer.lin(el.color || '#ffffff'));
       this._set(gp, 'u_c2', ...Renderer.lin(el.glowColor || el.color || '#ffffff'));
       this._set(gp, 'u_c3', ...Renderer.lin(el.accent || el.color || '#ffffff'));

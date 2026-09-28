@@ -10,6 +10,8 @@ import { hueShifter } from './variations.js';
 import { animate, normalizeTracks } from './keyframes.js';
 import { PRO } from './config.js';
 import { PRO_PRESETS } from './pro.js';
+import { RELEASES, formatDate } from './whats-new.js';
+import { icon } from './ui/dom.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -843,6 +845,17 @@ function exportScene() {
 
 function setupFeatures() {
   live($('#feature-canvas'), 'liquid-prism', { paint: cover($('#feature-canvas')), speed: 0.3 });
+  // The 3D tile keeps its object to the right of the words.
+  if (byId.has('gem-light')) {
+    live($('#feature-3d'), 'gem-light', {
+      paint: cover($('#feature-3d')), speed: 0.5,
+      prepare: (st) => {
+        st.elements.forEach((el) => (el.x = 0.72));
+        st.shape.cx = 0.72;
+        return st;
+      },
+    });
+  }
 
   const SNIPPETS = [
     ['CSS', '.hero {\n  background:\n    radial-gradient(at 22% 30%, #7c5cff 0, transparent 55%),\n    radial-gradient(at 80% 70%, #ff5e8a 0, transparent 50%),\n    #0b0b12;\n}'],
@@ -899,7 +912,7 @@ function setupFeatures() {
 // ---- Templates gallery
 
 const FEATURED = [
-  'aura-phantom-arc', 'kaleido-bloom', 'black-hole', 'liquid-chrome', 'aurora-night', 'candy-swirl',
+  'voice-orb', 'dusk-lens', 'spectrum-eclipse', 'wave-sphere', 'aura-phantom-arc', 'kaleido-bloom', 'black-hole', 'liquid-chrome', 'aurora-night', 'candy-swirl',
   'ring-of-fire', 'teal-eclipse', 'lava', 'aura-iris-halo', 'sparko', 'blue-satin', 'prism-leak',
   'rainbow-flame', 'molten-silk', 'particle-sphere', 'liquid-prism', 'chromatic-eclipse',
   'aura-galactic-bloom', 'aura-sakura', 'aura-rainbow-flare', 'aurora', 'aura-neon-rain', 'apple-magnify',
@@ -916,7 +929,7 @@ function setupGallery() {
   const hoverCanvas = { el: null };
   const hover = live(gallery, order[0], { active: false, paint: (src) => hoverCanvas.el && cover(hoverCanvas.el)(src) });
 
-  const SHOWN_CATEGORIES = ['all', 'everyday', 'aura', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
+  const SHOWN_CATEGORIES = ['all', 'new', 'everyday', 'clean', 'aura', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
   const cats = PRESET_CATEGORIES.filter((c) => SHOWN_CATEGORIES.includes(c.id) && (c.id === 'all' || SCENE_PRESETS.some((p) => p.tags?.includes(c.id))));
   cats.forEach((c) => {
     const b = document.createElement('button');
@@ -955,6 +968,12 @@ function setupGallery() {
       pro.className = 'card-pro';
       pro.textContent = 'PRO';
       a.append(pro);
+    }
+    if (p.tags?.includes('new')) {
+      const fresh = document.createElement('span');
+      fresh.className = 'card-new';
+      fresh.textContent = 'NEW';
+      a.append(fresh);
     }
     let painted = false;
     watch(a, (v) => {
@@ -1012,6 +1031,113 @@ function setupGallery() {
       entered = true;
       render({ all: true });
     }
+  });
+}
+
+// ---- What's new: the latest presets playing on a stage (pick one, or let them take turns), and
+// the changelog from js/whats-new.js: the two latest releases, the rest behind a button.
+
+function setupNews() {
+  const stage = $('#news-canvas');
+  const picksEl = $('#news-picks');
+  const list = $('#news-list');
+  if (!stage || !list) return;
+  const ids = (RELEASES.find((r) => r.items.some((it) => it.presets?.length))?.items.find((it) => it.presets?.length)?.presets || []).filter((id) => byId.has(id));
+  const nameEl = $('#news-name');
+  const openEl = $('#news-open');
+  let current = 0;
+  let timer = 0;
+  const player = ids.length ? live(stage, ids[0], { paint: cover(stage), speed: 0.7 }) : null;
+  const picks = ids.map((id, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'news-pick';
+    b.setAttribute('role', 'tab');
+    const c = document.createElement('canvas');
+    c.width = 240;
+    c.height = 150;
+    const label = document.createElement('span');
+    label.textContent = byId.get(id).name;
+    b.append(c, label);
+    b.addEventListener('click', () => {
+      show(i);
+      restart();
+    });
+    let painted = false;
+    watch(b, (v) => {
+      if (v && !painted) {
+        painted = true;
+        paintThumb(c, id);
+      }
+    }, '200px');
+    picksEl.append(b);
+    return b;
+  });
+  const fresh = SCENE_PRESETS.filter((p) => p.tags?.includes('new')).length;
+  if (fresh > ids.length) {
+    const all = document.createElement('a');
+    all.className = 'news-pick news-all';
+    all.href = '#templates';
+    all.innerHTML = `<b>+${fresh - ids.length}</b><span>more new presets</span>`;
+    all.addEventListener('click', () => $$('#filters .filter').find((b) => b.textContent === 'New')?.click());
+    picksEl.append(all);
+  }
+  function show(i) {
+    current = (i + ids.length) % ids.length;
+    const id = ids[current];
+    player?.setPreset(id);
+    nameEl.textContent = byId.get(id).name;
+    openEl.href = studioLink(id);
+    picks.forEach((b, k) => {
+      b.classList.toggle('on', k === current);
+      b.setAttribute('aria-selected', String(k === current));
+    });
+    wake();
+  }
+  function restart() {
+    clearInterval(timer);
+    if (!reduced) timer = setInterval(() => show(current + 1), 7000);
+  }
+  if (ids.length) {
+    show(0);
+    watch(stage, (v) => (v ? restart() : clearInterval(timer)));
+  }
+
+  RELEASES.forEach((r, ri) => {
+    const rel = document.createElement('article');
+    rel.className = `news-release${ri === 0 ? ' latest' : ''}${ri > 1 ? ' older' : ''}`;
+    if (ri > 1) rel.hidden = true;
+    const head = document.createElement('header');
+    head.innerHTML = `<time datetime="${r.date}">${formatDate(r.date)}</time>${ri === 0 ? '<span class="news-latest">Latest</span>' : ''}`;
+    const h3 = document.createElement('h3');
+    h3.textContent = r.title;
+    const grid = document.createElement('div');
+    grid.className = 'news-items';
+    r.items.forEach((it) => {
+      const item = document.createElement('div');
+      item.className = `news-item tone-${it.tone || 'violet'}`;
+      const ic = document.createElement('span');
+      ic.className = 'news-icon';
+      ic.append(icon(it.icon || 'sparkles', 18));
+      const body = document.createElement('div');
+      const t = document.createElement('h4');
+      t.textContent = it.title;
+      const d = document.createElement('p');
+      d.textContent = it.text;
+      body.append(t, d);
+      item.append(ic, body);
+      grid.append(item);
+    });
+    rel.append(head, h3, grid);
+    list.append(rel);
+  });
+  const more = $('#news-more');
+  more.hidden = RELEASES.length <= 2;
+  more.addEventListener('click', () => {
+    const open = more.getAttribute('aria-expanded') !== 'true';
+    $$('.news-release.older', list).forEach((el) => (el.hidden = !open));
+    more.setAttribute('aria-expanded', String(open));
+    more.textContent = open ? 'Show less' : 'Show the full changelog';
   });
 }
 
@@ -1223,6 +1349,7 @@ function start() {
   heroIntro();
   setupHow();
   setupFeatures();
+  setupNews();
   setupGallery();
   bigLive($('.final'), $('#final-canvas'), 'ring-of-fire', { speed: 0.55, offset: 0.3 });
   setupMograph();

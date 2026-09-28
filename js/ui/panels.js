@@ -1,6 +1,7 @@
 // Declarative sidebar layout: every section and control, bound to store paths.
 
-import { h, icon } from './dom.js';
+import { h, icon, newBadge } from './dom.js';
+import { isNew } from '../whats-new.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices, speedSlider } from './controls.js';
 import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
 import { remapTracks, copyTracks, trackJumps } from '../keyframes.js';
@@ -112,9 +113,11 @@ function canvasSize(store) {
 
 export function buildPanels({ store, ui, getLut, left, right }) {
   const all = [];
+  const secById = new Map();
   const add = (container, sec) => {
     container.append(sec.el);
     all.push(...sec.controls);
+    secById.set(sec.el.dataset.id, { sec, side: container === left ? 'left' : 'right' });
   };
 
   left.append(h('header', { class: 'view-head' }, h('div', { class: 'view-title-row' }, h('h2', { class: 'view-title' }, 'Design'))));
@@ -141,7 +144,7 @@ export function buildPanels({ store, ui, getLut, left, right }) {
         ],
       }),
       subhead('Cinematic palettes', { hint: 'Film-style color looks mapped onto your design by lightness' }),
-      palettePicker(store),
+      palettePicker(store, ui),
       subhead('Colors from a picture', { hint: 'Take a palette from a photo, a screenshot or the image layer' }),
       picturePalettes(store),
     ],
@@ -238,11 +241,11 @@ export function buildPanels({ store, ui, getLut, left, right }) {
   }), { label: 'Objects', active: (s) => s.elements.some((e) => e.on) });
 
   addR(section({
-    id: 'shapes', title: 'Shapes',
+    id: 'shapes', title: 'Shapes', fresh: isNew('shapes'),
     hint: 'Lines, boxes, circles, brackets and more, drawn over the background',
     badge: (s) => (s.shapes.length ? `${s.shapes.length}` : 'None'),
     items: shapeControls(store, ui),
-  }), { label: 'Shapes', active: (s) => s.shapes.some((sh) => sh.on) });
+  }), { label: 'Shapes', active: (s) => s.shapes.some((sh) => sh.on), fresh: isNew('shapes') });
 
   addR(section({
     id: 'image', title: 'Image',
@@ -573,10 +576,19 @@ export function buildPanels({ store, ui, getLut, left, right }) {
         sec.open();
         sec.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       },
-    }, h('span', { class: 'chip-dot' }), chip.label);
+    }, h('span', { class: 'chip-dot' }), chip.label, chip.fresh ? newBadge('mini') : null);
     return { b, chip, sec };
   });
   right.prepend(h('nav', { class: 'panel-nav', 'aria-label': 'Effect sections' }, chips.map((c) => c.b)));
+
+  /** Open a section by id and bring it into view (the side it lives on is shown first). */
+  ui.openSection = (id) => {
+    const hit = secById.get(id);
+    if (!hit) return;
+    ui.revealPanel?.(hit.side);
+    hit.sec.open();
+    requestAnimationFrame(() => hit.sec.el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
 
   function sync(state) {
     for (const c of all) {

@@ -86,6 +86,7 @@ const ctl = {
 
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
+  { id: 'new', label: 'New' },
   { id: 'everyday', label: 'Everyday' },
   { id: 'clean', label: 'Clean' },
   { id: 'signature', label: 'Signature' },
@@ -367,11 +368,113 @@ export const SCENE_PRESETS = [
     },
     controls: [C.stop(0, 'Red'), C.stop(1, 'Gold'), C.stop(2, 'Green'), C.stop(3, 'Orange'), C.num('dots.size', 'Light size', 0.05, 1.4, 0.005), C.num('dots.density', 'How many', 0.02, 1), C.num('dots.flicker', 'Twinkle', 0, 1, 0.01, { when: onMotion })],
   },
+  // ---- The user's latest references: a glass ball at dusk, a voice orb, a spectrum eclipse, an
+  // edge-on black hole in grainy light and a wavy sphere of dots
+  {
+    id: 'dusk-lens',
+    name: 'Dusk Lens',
+    tags: ['new', 'clean', 'glass'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#283050'], [0.28, '#2f3a5e'], [0.43, '#3f5075'], [0.49, '#62759a'], [0.518, '#aeb3bf'], [0.53, '#d9987a'], [0.536, '#1c1a25'], [0.6, '#16151d'], [1, '#111015']]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'orb', x: 0.5, y: 0.5, size: 0.4, strength: 0.1, curve: 0.5, edge: 0.9, squash: 1, light: 0, shadow: 0, rim: 0.9, rimColor: '#ffe2cf', floatY: 0.012, floatSpeed: 1 },
+      ],
+      effects: { grain: 0.04, glow: 0.12, glowThreshold: 0.6, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Sky'), C.stops([3, 4], 'Horizon light'), C.stop(5, 'Sunset line'), C.stops([6, 7, 8], 'Ground'),
+      C.el(0, 'size', 'Ball size', 0.05, 0.6, 0.001), C.el(0, 'y', 'Ball height', 0, 1, 0.001), C.el(0, 'edge', 'Edge bend', 0, 2), C.el(0, 'strength', 'Magnify', -1, 1.5),
+      C.el(0, 'rim', 'Rim light', 0, 2), C.elColor(0, 'rimColor', 'Rim'),
+    ],
+  },
+  {
+    id: 'voice-orb',
+    name: 'Voice Orb',
+    tags: ['new', 'chromatic'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#030306'], [1, '#000000']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.2, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'planet', style: 'voice', x: 0.5, y: 0.5, size: 0.3, color: '#ff3d14', shadowColor: '#1a5cff', rimColor: '#ffffff', swirl: 0.8, scale: 1.4, rim: 1, atmosphere: 0, flow: 1, spin: 0, tilt: 0, ribbons: 1, pulse: 0.04, seed: 1 },
+      ],
+      effects: { grain: 0.04, glow: 0.3, glowThreshold: 0.45, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Warm light'), C.elColor(0, 'shadowColor', 'Cool light'), C.elColor(0, 'rimColor', 'Edge light'),
+      C.el(0, 'swirl', 'Wave height', 0, 1), C.el(0, 'scale', 'Ribbon width', 0.2, 2), C.el(0, 'ribbons', 'Brightness', 0, 2), C.el(0, 'rim', 'Rim light', 0, 2),
+      C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.int('elements.0.flow', 'Flow', 0, 4, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'spectrum-eclipse',
+    name: 'Spectrum Eclipse',
+    tags: ['new', 'chromatic', 'space'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [0.2, '#02030a'], [0.32, '#0a1f6e'], [0.42, '#1552d4'], [0.52, '#3aa0f0'], [0.6, '#9fd0f4'], [0.7, '#d8c8f4'], [0.8, '#f0b6e6'], [0.9, '#ffc0a8'], [1, '#ff9a70']]) },
+      shape: { mode: 'linear', angle: 90, cx: 0.5, cy: 0.52, zoom: 0.78, wrap: 'clamp' },
+      distort: { warp: 0.1, warpScale: 0.8, warpDetail: 2, liquid: 0.04 },
+      elements: [
+        { type: 'sun', style: 'window', x: 0.5, y: 0.52, size: 0.36, color: '#000000', glowColor: '#ff5a1a', rimColor: '#ffe6c8', glow: 1, glowSize: 0.16, softness: 0.02, rim: 0.9, rimWidth: 0.006, arc: 0.22, rimAngle: -90, focus: 0.5, pulse: 0.06 },
+      ],
+      effects: { grain: 0.2, glow: 0.4, glowThreshold: 0.5, chroma: 0.35, soft: 0.15, vignette: 0 },
+      anim: { evolve: 1, drift: 0.05 },
+    },
+    controls: [
+      C.stops([0, 1], 'Top'), C.stops([2, 3], 'Blue'), C.stops([4, 5], 'Sky blue'), C.stops([6, 7], 'Lilac'), C.stops([8, 9], 'Peach'),
+      C.elColor(0, 'glowColor', 'Glow'), C.elColor(0, 'rimColor', 'Rim'), C.el(0, 'glow', 'Glow', 0, 3), C.el(0, 'glowSize', 'Glow size', 0.02, 0.6, 0.005),
+      C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), ctl.grain,
+    ],
+  },
+  {
+    id: 'event-horizon',
+    name: 'Event Horizon',
+    tags: ['new', 'space'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'blackhole', x: 0.46, y: 0.52, size: 0.07, angle: 90, tilt: 0.05, extent: 14, ring: 2.6, arcWidth: 0.12, lens: 0.25, brightness: 1.3, photon: 0.3, streaks: 9, doppler: 0.25, heat: 0.9, spin: 1, color: '#ffa630', midColor: '#e8420c', coolColor: '#3a0500' },
+      ],
+      effects: { grain: 0.1, stipple: 0.75, glow: 0.35, glowThreshold: 0.4, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Hot'), C.elColor(0, 'midColor', 'Glow'), C.elColor(0, 'coolColor', 'Edge'),
+      C.el(0, 'size', 'Size', 0.01, 0.3, 0.001), C.el(0, 'ring', 'Loop size', 1.3, 3.5), C.el(0, 'arcWidth', 'Loop width', 0.02, 0.4, 0.005), C.el(0, 'extent', 'Disk length', 2, 20, 0.1),
+      C.el(0, 'angle', 'Angle', -180, 180, 1, { unit: '°' }), C.num('effects.stipple', 'Speckle', 0, 1),
+    ],
+  },
+  {
+    id: 'wave-sphere',
+    name: 'Wave Sphere',
+    tags: ['new', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'particles', layout: 'globe', x: 0.5, y: 0.5, size: 0.3, density: 62, spread: 0, dotSize: 0.5, thickness: 0, wave: 1, waveSize: 2.4, edgeTint: 1, color: '#8a4dff', glowColor: '#3b1aa8', accent: '#ff9a1f', backFade: 0.95, rim: 0, brightness: 1.8, spin: 1, speed: 1, twinkle: 0, flicker: 0, lean: 0, tilt: 0, haze: 0 },
+      ],
+      effects: { grain: 0.03, glow: 0.45, glowThreshold: 0.3, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Front'), C.elColor(0, 'accent', 'Folds'), C.elColor(0, 'glowColor', 'Back'),
+      C.el(0, 'wave', 'Waves', 0, 2), C.el(0, 'waveSize', 'Wave size', 0.5, 6, 0.05), C.int('elements.0.density', 'Rows of dots', 10, 120),
+      C.el(0, 'dotSize', 'Dot size', 0.05, 2), C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.int('elements.0.speed', 'Wave speed', 0, 4, { when: onMotion }),
+    ],
+  },
   // ---- Clean: calm backgrounds with drawn lines and marks, and 3D objects that catch the light
   {
     id: 'blue-signal',
     name: 'Blue Signal',
-    tags: ['clean', 'space'],
+    tags: ['new', 'clean', 'space'],
     state: {
       gradient: { space: 'oklab', stops: stops([
         [0, '#000000', 0.53, 0.64], [0.07, '#000000', 0.53, 0.98], [0.13, '#000000', 0.3, 0.84], [0.2, '#000000', 0.74, 0.8],
@@ -405,7 +508,7 @@ export const SCENE_PRESETS = [
   {
     id: 'sketchbook',
     name: 'Sketchbook',
-    tags: ['clean'],
+    tags: ['new', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#fbf8f1'], [0.6, '#f3eee3'], [1, '#e7e0d1']]) },
       shape: { mode: 'radial', cx: 0.45, cy: 0.35, zoom: 1.8, wrap: 'clamp' },
@@ -430,7 +533,7 @@ export const SCENE_PRESETS = [
   {
     id: 'glass-donut',
     name: 'Glass Donut',
-    tags: ['clean', 'glass'],
+    tags: ['new', 'clean', 'glass'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#f6dff5', 0.12, 0.18], [0.33, '#cfe0ff', 0.85, 0.2], [0.66, '#ffe2c9', 0.2, 0.85], [1, '#d6f3ea', 0.86, 0.82]]) },
       shape: { mode: 'mesh', meshSoftness: 1.4 },
@@ -450,7 +553,7 @@ export const SCENE_PRESETS = [
   {
     id: 'chrome-pill',
     name: 'Chrome Pill',
-    tags: ['clean', 'light'],
+    tags: ['new', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#f4f6f9'], [0.45, '#d5dbe3'], [0.7, '#9aa4b2'], [1, '#4d5563']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -470,7 +573,7 @@ export const SCENE_PRESETS = [
   {
     id: 'clay-pair',
     name: 'Clay Pair',
-    tags: ['clean'],
+    tags: ['new', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#f4ebdf', 0.2, 0.2], [0.5, '#ecdfcf', 0.8, 0.3], [1, '#e2d2bf', 0.5, 0.9]]) },
       shape: { mode: 'mesh', meshSoftness: 1.3 },
@@ -491,7 +594,7 @@ export const SCENE_PRESETS = [
   {
     id: 'soap-orb',
     name: 'Soap Orb',
-    tags: ['clean', 'bubbles'],
+    tags: ['new', 'clean', 'bubbles'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#2b1f52'], [0.35, '#120d26'], [0.7, '#07060f'], [1, '#030307']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.4, wrap: 'clamp' },
@@ -510,7 +613,7 @@ export const SCENE_PRESETS = [
   {
     id: 'gem-light',
     name: 'Gem Light',
-    tags: ['clean', 'glass'],
+    tags: ['new', 'clean', 'glass'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#5d8bff'], [0.22, '#2542b8'], [0.55, '#0b1238'], [1, '#03040b']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.42, zoom: 1.5, wrap: 'clamp' },
@@ -529,7 +632,7 @@ export const SCENE_PRESETS = [
   {
     id: 'editorial-circle',
     name: 'Editorial',
-    tags: ['clean'],
+    tags: ['new', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#efe9df'], [0.55, '#e4dccf'], [1, '#cfc4b3']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -553,7 +656,7 @@ export const SCENE_PRESETS = [
   {
     id: 'neon-outline',
     name: 'Neon Outline',
-    tags: ['clean', 'light'],
+    tags: ['new', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#1a0f2e'], [0.5, '#0a0714'], [1, '#040308']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.6, wrap: 'clamp' },
@@ -574,7 +677,7 @@ export const SCENE_PRESETS = [
   {
     id: 'soft-horizon',
     name: 'Soft Horizon',
-    tags: ['clean', 'gradient'],
+    tags: ['new', 'clean', 'gradient'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#f6d7c3'], [0.45, '#f2b9a6'], [0.62, '#e7a9a8'], [0.63, '#aebbd8'], [1, '#8c9dc6']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -594,7 +697,7 @@ export const SCENE_PRESETS = [
   {
     id: 'studio-gray',
     name: 'Studio Gray',
-    tags: ['clean', 'everyday'],
+    tags: ['new', 'clean', 'everyday'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#e4e5e7'], [0.35, '#c9cbcf'], [0.7, '#9a9da3'], [1, '#62656c']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.3, zoom: 2.2, wrap: 'clamp' },
@@ -607,7 +710,7 @@ export const SCENE_PRESETS = [
   {
     id: 'blueprint-lines',
     name: 'Blueprint',
-    tags: ['clean', 'grid'],
+    tags: ['new', 'clean', 'grid'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#1a5ab8'], [0.55, '#0e3f8f'], [1, '#0a2c68']]) },
       shape: { mode: 'radial', cx: 0.4, cy: 0.35, zoom: 2, wrap: 'clamp' },

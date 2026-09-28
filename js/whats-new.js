@@ -1,0 +1,175 @@
+// What's new: the release notes shown in the studio's What's New window and on the home page, and
+// the NEW badges next to recently added features (they go away by themselves a few weeks later).
+//
+// Each item can have a "try" action the studio knows how to run: open a preset, show the New
+// presets, open a section (optionally adding an object or a shape), show a palette group, or open
+// the Export window on a tab. "presets" lists preset ids shown as live thumbnails.
+
+export const RELEASES = [
+  {
+    id: '2026-09-28b',
+    date: '2026-09-28',
+    title: 'Glass at dusk, a voice orb and mono palettes',
+    summary: 'Five presets made from your references, 14 mono palettes, and new looks for four objects.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Five new presets',
+        text: 'Dusk Lens, a glass ball holding the horizon; Voice Orb, ribbons of light in dark glass; Spectrum Eclipse; Event Horizon, a black hole in grainy light; and Wave Sphere, a sphere of dots folding like cloth.',
+        presets: ['dusk-lens', 'voice-orb', 'spectrum-eclipse', 'event-horizon', 'wave-sphere'],
+        try: { type: 'filter', id: 'new', label: 'See the New presets' },
+      },
+      {
+        icon: 'palette', tone: 'mono', title: '14 mono palettes',
+        text: 'Film Noir, Hard Contrast, Graphite, Pearl, Selenium, Cyanotype, Charcoal & Cream, Mocha, Gold Leaf, Sage, Slate, Deep Teal, Dusty Rose and Plum. They keep your lights and darks and turn everything to one tone.',
+        try: { type: 'palettes', group: 'mono', label: 'Open Mono palettes' },
+      },
+      {
+        icon: 'globe', tone: 'blue', title: 'New looks for objects',
+        text: 'Planet has a Voice surface (a dark glass orb with flowing ribbons of light). Sun has a Window style that shows your design through a round opening. The lens orb has Edge bend, Globe 3D particles fold in Waves, and black holes can draw their light as thin loops.',
+        try: { type: 'preset', id: 'voice-orb', label: 'Try Voice Orb' },
+      },
+      {
+        icon: 'bell', tone: 'amber', title: 'This window',
+        text: 'Everything new in Hueloop, in one place. A dot on the What’s new button tells you when something arrives, and NEW badges mark fresh features for a few weeks.',
+      },
+    ],
+  },
+  {
+    id: '2026-09-28',
+    date: '2026-09-28',
+    title: '3D shapes, drawn shapes and clean presets',
+    summary: 'Real 3D objects in your background, a Shapes layer, and twelve calm presets.',
+    items: [
+      {
+        icon: 'cube', tone: 'blue', title: '3D shapes',
+        text: 'A sphere, donut, cube, pill, gem and more, in glass (it bends the design behind it), chrome (it mirrors it), clay or pearl, with a soft shadow. They spin, tumble or rock without a jump when the loop starts again.',
+        try: { type: 'section', id: 'objects', add: 'shape3d', label: 'Add a 3D shape' },
+      },
+      {
+        icon: 'shapes', tone: 'pink', title: 'Shapes',
+        text: 'Lines, arrows, rectangles, circles, corner brackets, crosses, stars, squiggles and arcs, clean or hand-drawn. Draw them right on the canvas, and let them draw themselves on, pulse, blink, drift or wiggle.',
+        try: { type: 'section', id: 'shapes', label: 'Open Shapes' },
+      },
+      {
+        icon: 'grid', tone: 'mint', title: '12 clean presets',
+        text: 'Blue Signal, Sketchbook, Glass Donut, Chrome Pill, Clay Pair, Soap Orb, Gem Light, Editorial, Neon Outline, Soft Horizon, Studio Gray and Blueprint.',
+        presets: ['blue-signal', 'sketchbook', 'glass-donut', 'clay-pair', 'neon-outline'],
+        try: { type: 'filter', id: 'clean', label: 'See Clean presets' },
+      },
+      {
+        icon: 'image', tone: 'amber', title: 'Drop a photo for its colors',
+        text: 'Drop a photo on “Colors from a picture” to take its palette. Trying palettes one after another no longer darkens the design.',
+        try: { type: 'section', id: 'colors', label: 'Open Colors' },
+      },
+    ],
+  },
+  {
+    id: '2026-09-27',
+    date: '2026-09-27',
+    title: 'Motion bar on top, Copy prompt',
+    items: [
+      {
+        icon: 'film', tone: 'violet', title: 'A motion bar above the canvas',
+        text: 'A ruler with seconds, back to the start, jump to the previous or next keyframe, and how many times the loop plays.',
+      },
+      {
+        icon: 'copy', tone: 'blue', title: 'Copy prompt',
+        text: 'Every code format has a Copy prompt button that copies an AI prompt describing your design.',
+        try: { type: 'export', tab: 'code', label: 'Open Code export' },
+      },
+    ],
+  },
+  {
+    id: '2026-09-26',
+    date: '2026-09-26',
+    title: 'A new studio',
+    items: [
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Liquid glass',
+        text: 'Panels, menus and windows are frosted glass lit by a soft copy of your design, so the studio takes on its colors.',
+      },
+      {
+        icon: 'search', tone: 'blue', title: 'Preset browser',
+        text: 'Search by name, category or color, and browse one row per category, with favorites first.',
+        try: { type: 'filter', id: 'all', label: 'Browse presets' },
+      },
+      {
+        icon: 'send', tone: 'amber', title: 'Make a post',
+        text: 'Pick where it is going (Instagram, TikTok, YouTube and more) and get the right size, length and file type.',
+        try: { type: 'export', tab: 'post', label: 'Make a post' },
+      },
+      {
+        icon: 'dice', tone: 'mint', title: 'Remix',
+        text: 'A new take on any design within its own controls, colors and seeds, in one click.',
+      },
+      {
+        icon: 'globe', tone: 'violet', title: 'Prism Orb, Light Slab, Prism Streaks',
+        text: 'A crystal ball splitting light, a 3D block of dots, and sharp diagonal streaks of prism light.',
+        presets: ['prism-orb', 'light-slab', 'prism-streaks'],
+      },
+    ],
+  },
+  {
+    id: '2026-09-25',
+    date: '2026-09-25',
+    title: 'Accounts, code export and a home page',
+    items: [
+      { icon: 'user', tone: 'violet', title: 'Accounts', text: 'Sign in with your email to keep favorites and saved designs on every device.' },
+      { icon: 'code', tone: 'blue', title: 'Code export', text: 'CSS, Tailwind, SVG, React, SwiftUI, Flutter, design tokens, an embed and AI prompts.' },
+      { icon: 'palette', tone: 'pink', title: 'Color variations', text: 'Every preset in up to seven other color families, with a live thumbnail each.' },
+      { icon: 'sparkles', tone: 'amber', title: 'Sparks and Everyday presets', text: 'Rising sparkles, and calm backgrounds for phones, desktops, calls and slides.' },
+    ],
+  },
+  {
+    id: '2026-09-24',
+    date: '2026-09-24',
+    title: 'Hueloop is born',
+    items: [
+      { icon: 'curve', tone: 'violet', title: 'Curves, mesh and eight shape modes', text: 'Sculpt how color flows with X and Y curves, or drag mesh points on the canvas.' },
+      { icon: 'key', tone: 'amber', title: 'Keyframes and waves', text: 'Animate almost anything, with seamless loops for video and live wallpapers.' },
+      { icon: 'globe', tone: 'blue', title: 'Objects, glass and layers', text: 'Suns, black holes, bubbles, halos, light lines, glass panes, patterns, dots, pictures and text.' },
+    ],
+  },
+];
+
+export const LATEST = RELEASES[0].id;
+
+/** When each feature arrived; its NEW badge shows for NEW_DAYS after that. */
+const FEATURES = {
+  'new-presets': '2026-09-28',
+  shape3d: '2026-09-28',
+  shapes: '2026-09-28',
+  clean: '2026-09-28',
+  mono: '2026-09-28',
+  voice: '2026-09-28',
+  window: '2026-09-28',
+  'globe-waves': '2026-09-28',
+  'whats-new': '2026-09-28',
+};
+const NEW_DAYS = 42;
+
+export function isNew(key, now = Date.now()) {
+  const d = FEATURES[key];
+  return !!d && now - Date.parse(`${d}T00:00:00Z`) < NEW_DAYS * 864e5;
+}
+
+export function formatDate(iso) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  return d.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+const SEEN_KEY = 'hueloop:seenRelease';
+export function hasUnseen() {
+  try {
+    return localStorage.getItem(SEEN_KEY) !== LATEST;
+  } catch {
+    return false;
+  }
+}
+export function markSeen() {
+  try {
+    localStorage.setItem(SEEN_KEY, LATEST);
+  } catch {
+    /* storage unavailable */
+  }
+}

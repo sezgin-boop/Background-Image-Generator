@@ -2,7 +2,8 @@
 // halos, particles, light beams, chrome blobs, planets, sparks and light streaks), each with its own position, size,
 // look and motion.
 
-import { h, icon } from './dom.js';
+import { h, icon, newBadge } from './dom.js';
+import { isNew } from '../whats-new.js';
 import { slider, segmented, toggle, color, subhead, note, custom, keyButton, choices } from './controls.js';
 import { defaultElement, MAX_ELEMENTS, MAX_LINES } from '../state.js';
 import { remapTracks, copyTracks } from '../keyframes.js';
@@ -20,7 +21,7 @@ export const OBJECT_TYPES = [
   { value: 'planet', label: 'Planet', char: '◒', title: 'A lit 3D sphere with a flowing marble, dotted, plain, chrome or prism surface' },
   { value: 'sparks', label: 'Sparks', char: '✦', title: 'Sparkles rising from the bottom, like embers or fairy dust' },
   { value: 'streaks', label: 'Light streaks', char: '⫽', title: 'Sharp diagonal streaks of prism light: blue, with white and orange edges' },
-  { value: 'shape3d', label: '3D shape', char: '⬢', title: 'A 3D glass, chrome, clay or iridescent shape that bends, mirrors or catches the colors of the background' },
+  { value: 'shape3d', label: '3D shape', char: '⬢', newKey: 'shape3d', title: 'A 3D glass, chrome, clay or iridescent shape that bends, mirrors or catches the colors of the background' },
 ];
 
 const SOLID_CHOICES = [
@@ -56,7 +57,7 @@ export function objectControls(store, ui) {
     h('button', {
       type: 'button', class: 'choice-btn', title: t.title,
       onclick: () => addObject(t.value),
-    }, h('span', { class: 'choice-glyph' }, t.char), h('span', { class: 'choice-label' }, t.label)));
+    }, h('span', { class: 'choice-glyph' }, t.char), h('span', { class: 'choice-label' }, t.label), t.newKey && isNew(t.newKey) ? newBadge('corner') : null));
   const addGrid = h('div', { class: 'add-grid' }, addBtns);
 
   function addObject(type) {
@@ -77,6 +78,7 @@ export function objectControls(store, ui) {
     ui.element = store.state.elements.length - 1;
     store.emit({ path: 'elements' });
   }
+  ui.addElement = addObject;
 
   const act = (fn) => () => {
     if (store.state.elements[ui.element]) fn(ui.element);
@@ -194,6 +196,7 @@ export function objectControls(store, ui) {
     subhead('Lens', { when: is('orb') }),
     R('strength', { label: 'Refraction', min: -1, max: 3, step: 0.01, when: is('orb'), hint: '0–1 magnifies, above 1 flips the image like a crystal ball, below 0 shrinks it' }),
     R('curve', { label: 'Lens curve', min: 0, max: 1.5, step: 0.01, when: is('orb') }),
+    R('edge', { label: 'Edge bend', min: 0, max: 2, step: 0.01, when: is('orb'), hint: 'Bends light hardest near the rim, so the edge shows what is behind the middle, like a crystal ball at dusk' }),
     R('squash', { label: 'Squash', min: 0.2, max: 2, step: 0.01, when: is('orb'), hint: 'Stretch into an ellipse' }),
     R('dispersion', { label: 'Dispersion', min: 0, max: 1, step: 0.01, when: is('orb'), hint: 'Rainbow fringes along the refraction' }),
     R('light', { label: 'Highlight', min: -1, max: 1.5, step: 0.01, when: is('orb') }),
@@ -205,9 +208,11 @@ export function objectControls(store, ui) {
 
     // ---- Sun / eclipse / ring
     segmented(store, { path: P('style'), label: 'Style', when: is('sun'), options: [
-      { value: 'sun', label: 'Sun' }, { value: 'eclipse', label: 'Eclipse' }, { value: 'ring', label: 'Ring' },
+      { value: 'sun', label: 'Sun' }, { value: 'eclipse', label: 'Eclipse' }, { value: 'ring', label: 'Ring' }, { value: 'window', label: 'Window', title: 'The design shows through a round opening in a dark sky' },
     ] }),
-    C('color', 'Disc color', (s) => is('sun')(s) && cur(s).style !== 'ring'),
+    note('Window: your design shows through the circle. The disc color paints the sky around it.', { when: style('sun', 'window') }),
+    C('color', 'Disc color', (s) => is('sun')(s) && !['ring', 'window'].includes(cur(s).style)),
+    C('color', 'Sky color', style('sun', 'window')),
     C('glowColor', 'Glow color', is('sun')),
     C('rimColor', 'Rim color', is('sun')),
     R('glow', { label: 'Glow', min: 0, max: 3, step: 0.01, when: is('sun') }),
@@ -234,6 +239,7 @@ export function objectControls(store, ui) {
     R('tilt', { label: 'Disk tilt', min: 0.005, max: 0.4, step: 0.001, when: is('blackhole') }),
     R('extent', { label: 'Disk length', min: 1.8, max: 12, step: 0.01, when: is('blackhole') }),
     R('ring', { label: 'Ring size', min: 1.3, max: 4, step: 0.01, when: is('blackhole') }),
+    R('arcWidth', { label: 'Thin arcs', min: 0, max: 0.4, step: 0.005, when: is('blackhole'), hint: 'Draws the lensed light as thin loops (a wide one over the disk, a tight one under the hole) instead of solid bands', format: (v) => (v > 0 ? v.toFixed(3) : 'Off') }),
     R('streaks', { label: 'Streaks', min: 0, max: 30, step: 0.1, when: is('blackhole') }),
     R('doppler', { label: 'Doppler', min: -1, max: 1, step: 0.01, when: is('blackhole'), hint: 'One side of the disk brighter than the other' }),
     R('photon', { label: 'Photon ring', min: 0, max: 2, step: 0.01, when: is('blackhole') }),
@@ -301,6 +307,9 @@ export function objectControls(store, ui) {
     R('spread', { label: 'Streaming dots', min: 0, max: 1, step: 0.005, when: (s) => is('particles')(s) && cur(s).layout === 'slab', hint: 'How many dots drift off the block and fade' }),
     R('stream', { label: 'Stream distance', min: 0, max: 4, step: 0.01, when: (s) => is('particles')(s) && cur(s).layout === 'slab' && cur(s).spread > 0 }),
     R('thickness', { label: 'Shell depth', min: 0, max: 0.6, step: 0.005, when: (s) => is('particles')(s) && cur(s).layout === 'globe', hint: 'How far the dots scatter in and out of the surface' }),
+    R('wave', { label: 'Waves', min: 0, max: 2, step: 0.01, when: (s) => is('particles')(s) && cur(s).layout === 'globe', hint: 'Folds the shell like cloth; the folds move a whole number of times per loop' }),
+    R('waveSize', { label: 'Wave size', min: 0.5, max: 6, step: 0.05, when: (s) => is('particles')(s) && cur(s).layout === 'globe' && cur(s).wave > 0, hint: 'Higher: more, smaller folds' }),
+    R('edgeTint', { label: 'Fold color', min: 0, max: 1, step: 0.01, when: (s) => is('particles')(s) && cur(s).layout === 'globe', hint: 'Dots turned away from you (the folds and the outline) take the accent color' }),
     R('backFade', { label: 'Back fade', min: 0, max: 1, step: 0.01, when: (s) => is('particles')(s) && ['globe', 'slab'].includes(cur(s).layout), hint: 'Dims the dots on the far side' }),
     R('rim', { label: 'Rim light', min: 0, max: 1, step: 0.01, when: (s) => is('particles')(s) && cur(s).layout === 'globe', hint: 'Thins out the dots facing you and gathers light at the outline' }),
     R('rim', { label: 'Edge light', min: 0, max: 1, step: 0.01, when: (s) => is('particles')(s) && cur(s).layout === 'slab', hint: 'Gathers dots along the edges of the block, so they glow' }),
@@ -419,22 +428,27 @@ export function objectControls(store, ui) {
 
     // ---- Planet
     segmented(store, { path: P('style'), label: 'Surface', when: is('planet'), options: [
-      { value: 'swirl', label: 'Marble' }, { value: 'dots', label: 'Dots' }, { value: 'plain', label: 'Plain' }, { value: 'chrome', label: 'Chrome' }, { value: 'prism', label: 'Prism' },
+      { value: 'swirl', label: 'Marble' }, { value: 'dots', label: 'Dots' }, { value: 'plain', label: 'Plain' }, { value: 'chrome', label: 'Chrome' }, { value: 'prism', label: 'Prism' }, { value: 'voice', label: 'Voice', title: 'A dark glass orb with ribbons of light flowing through it' },
     ] }),
-    C('color', 'Light color', is('planet')),
-    C('shadowColor', 'Dark color', is('planet')),
+    C('color', 'Light color', (s) => is('planet')(s) && cur(s).style !== 'voice'),
+    C('shadowColor', 'Dark color', (s) => is('planet')(s) && cur(s).style !== 'voice'),
+    C('color', 'Warm ribbon', style('planet', 'voice')),
+    C('shadowColor', 'Cool ribbon', style('planet', 'voice')),
+    R('ribbons', { label: 'Ribbon light', min: 0, max: 2, step: 0.01, when: style('planet', 'voice') }),
     C('rimColor', 'Rim color', is('planet')),
-    R('reflect', { label: 'Use gradient', min: 0, max: 1, step: 0.01, when: is('planet'), hint: 'Colors the surface with your gradient instead of the light and dark colors' }),
-    R('scale', { label: 'Pattern size', min: 0.2, max: 4, step: 0.01, when: is('planet'), hint: 'How many swirls, bands or dots wrap around the planet' }),
-    R('swirl', { label: 'Swirl', min: 0, max: 3, step: 0.01, when: (s) => is('planet')(s) && cur(s).style !== 'dots', hint: 'Low: calm bands. High: marbled storms' }),
+    R('reflect', { label: 'Use gradient', min: 0, max: 1, step: 0.01, when: (s) => is('planet')(s) && cur(s).style !== 'voice', hint: 'Colors the surface with your gradient instead of the light and dark colors' }),
+    R('scale', { label: 'Pattern size', min: 0.2, max: 4, step: 0.01, when: (s) => is('planet')(s) && cur(s).style !== 'voice', hint: 'How many swirls, bands or dots wrap around the planet' }),
+    R('swirl', { label: 'Swirl', min: 0, max: 3, step: 0.01, when: (s) => is('planet')(s) && !['dots', 'voice'].includes(cur(s).style), hint: 'Low: calm bands. High: marbled storms' }),
+    R('scale', { label: 'Ribbon width', min: 0.2, max: 2, step: 0.01, when: style('planet', 'voice') }),
+    R('swirl', { label: 'Wave height', min: 0, max: 1, step: 0.01, when: style('planet', 'voice') }),
     R('dotSize', { label: 'Dot size', min: 0, max: 1, step: 0.01, when: (s) => is('planet')(s) && cur(s).style === 'dots' }),
     R('fan', { label: 'Lit part', min: 0.05, max: 1, step: 0.01, when: (s) => is('planet')(s) && cur(s).style === 'prism', hint: 'How much of the ball the fan of light fills, on the side facing the light (1: all around)' }),
     R('wobble', { label: 'Wobble', min: 0, max: 2, step: 0.01, when: is('planet'), hint: 'Bends the round outline into a soft, uneven shape' }),
-    R('lightAngle', { label: 'Light direction', min: -180, max: 180, step: 1, unit: '°', when: is('planet') }),
-    R('lightSide', { label: 'Light from the side', min: 0, max: 1.6, step: 0.01, when: is('planet'), hint: '0: lit from the front. 1: half lit. Above 1: lit from behind, a thin crescent' }),
+    R('lightAngle', { label: 'Light direction', min: -180, max: 180, step: 1, unit: '°', when: (s) => is('planet')(s) && cur(s).style !== 'voice' }),
+    R('lightSide', { label: 'Light from the side', min: 0, max: 1.6, step: 0.01, when: (s) => is('planet')(s) && cur(s).style !== 'voice', hint: '0: lit from the front. 1: half lit. Above 1: lit from behind, a thin crescent' }),
     R('rim', { label: 'Rim light', min: 0, max: 3, step: 0.01, when: is('planet') }),
     R('atmosphere', { label: 'Atmosphere', min: 0, max: 3, step: 0.01, when: is('planet'), hint: 'A soft glow around the edge' }),
-    R('gloss', { label: 'Gloss', min: 0, max: 2, step: 0.01, when: is('planet') }),
+    R('gloss', { label: 'Gloss', min: 0, max: 2, step: 0.01, when: (s) => is('planet')(s) && cur(s).style !== 'voice' }),
     R('gap', { label: 'Slice', min: 0, max: 0.5, step: 0.005, when: is('planet'), hint: 'A thin gap across the sphere, like a sliced planet', format: (v) => (v > 0 ? v.toFixed(3) : 'Off') }),
     R('gapPos', { label: 'Slice position', min: -0.95, max: 0.95, step: 0.005, when: (s) => is('planet')(s) && cur(s).gap > 0 }),
     R('tilt', { label: 'Tilt', min: -180, max: 180, step: 0.5, unit: '°', when: is('planet') }),
