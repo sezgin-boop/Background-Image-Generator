@@ -918,7 +918,9 @@ const FEATURED = [
   'aura-galactic-bloom', 'aura-sakura', 'aura-rainbow-flare', 'aurora', 'aura-neon-rain', 'apple-magnify',
 ];
 function setupGallery() {
-  const order = [...FEATURED.filter((id) => byId.has(id)), ...SCENE_PRESETS.map((p) => p.id).filter((id) => !FEATURED.includes(id))];
+  // Posters have their own shapes and typography; they live in the studio's poster gallery.
+  const inGallery = SCENE_PRESETS.filter((p) => !p.tags?.includes('posters')).map((p) => p.id);
+  const order = [...FEATURED.filter((id) => byId.has(id)), ...inGallery.filter((id) => !FEATURED.includes(id))];
   const gallery = $('#gallery');
   const more = $('#gallery-more');
   const filters = $('#filters');

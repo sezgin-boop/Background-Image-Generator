@@ -7,6 +7,28 @@
 
 export const RELEASES = [
   {
+    id: '2026-09-28g',
+    date: '2026-09-28',
+    title: 'Posters & type',
+    summary: '24 poster templates with real typography, and as much text on a design as you like.',
+    items: [
+      {
+        icon: 'image', tone: 'violet', title: 'A poster gallery',
+        text: '24 templates in Posters & type: film and event posters, album covers, brand banners, magazine covers, social posts and stories, each in its own shape (A4, square, 4:5, 9:16 or 16:9) over one of the new backgrounds. Filter by Posters, Music, Brand, Editorial, Social or Stories.',
+        try: { type: 'filter', id: 'posters', label: 'Open the poster gallery' },
+      },
+      {
+        icon: 'pencil', tone: 'pink', title: 'Change the words in Customize',
+        text: 'Every poster lists its words in Customize (title, tagline, date, credits), so making it yours is typing. The canvas switches to the poster’s shape, and Undo brings yours back.',
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'More text',
+        text: 'The Text section has More text: add titles, names, dates and small labels, each with its own font, size, weight, spacing, color, rounded label and place. Drag the numbered handles on the canvas to move them; SVG for Figma exports each one as its own text layer.',
+        try: { type: 'section', id: 'text', label: 'Open Text' },
+      },
+    ],
+  },
+  {
     id: '2026-09-28f',
     date: '2026-09-28',
     title: 'Copy, Figma layers, palette cards and web pages',
@@ -263,6 +285,7 @@ const FEATURES = {
   styles: '2026-09-28',
   styles2: '2026-09-28',
   'color-check': '2026-09-28',
+  posters: '2026-09-28',
 };
 const NEW_DAYS = 42;
 

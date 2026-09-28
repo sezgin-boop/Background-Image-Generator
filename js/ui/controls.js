@@ -151,6 +151,22 @@ export function speedSlider(store, { when } = {}) {
   return { el: row, sync, when };
 }
 
+/** A box for words on the design (poster titles, names, dates), bound to a path. */
+export function textField(store, { path: rawPath, label, when, rows = 1, max = 300 }) {
+  const path = () => resolve(rawPath);
+  const area = h('textarea', { class: 'text-content', rows, maxlength: max, spellcheck: 'false', 'aria-label': label });
+  area.addEventListener('input', () => store.set(path(), area.value, { commit: false }));
+  area.addEventListener('change', () => store.commit());
+  const row = h('div', { class: 'ctl' }, label ? h('label', { class: 'ctl-label' }, label) : null, area);
+  return {
+    el: row,
+    when,
+    sync(state) {
+      if (document.activeElement !== area) area.value = getPath(state, path()) ?? '';
+    },
+  };
+}
+
 export function select(store, { path: rawPath, label, options, when, hint, onChange }) {
   const path = rawPath ? () => resolve(rawPath) : null;
   const sel = h('select', { 'aria-label': label });

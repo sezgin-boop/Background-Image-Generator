@@ -92,6 +92,19 @@ export function defaultPatternLayer(type = 'grid') {
 }
 
 /** Scene objects: each has its own position, size and motion, independent of the background. */
+/**
+ * One more piece of text on the design (a title, a name, a date, a small tag). x is where its left
+ * edge, center or right edge sits (following its alignment) and y is its middle, both 0-1 of the
+ * canvas; size is the letter height relative to the canvas height. pill puts it on a rounded
+ * label in the bg color.
+ */
+export function defaultTextBlock() {
+  return {
+    content: 'Text', font: 'sans', weight: 600, italic: false, upper: false, size: 0.05, spacing: 0, lineHeight: 1.1,
+    align: 'center', color: '#ffffff', pill: false, bg: '#111111', x: 0.5, y: 0.5, rotation: 0, opacity: 1,
+  };
+}
+
 export function defaultElement(type = 'orb') {
   const common = {
     type,
@@ -398,6 +411,8 @@ export function defaultState() {
       blend: 'normal',
       place: 'over',
       distort: false,
+      // More text for posters and titles: each block has its own words, font, size, color and place.
+      blocks: [],
     },
     dots: {
       on: false,

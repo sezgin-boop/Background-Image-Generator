@@ -577,12 +577,11 @@ const toDataUrl = (blob) => new Promise((resolve, reject) => {
 });
 const xml = (v) => String(v ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
 
-/** The text layer as real, editable SVG text, placed like the studio draws it. */
-function svgText(state, W, H) {
-  const t = state.text;
-  if (!t?.on || !t.content) return '';
+/** One piece of text as real, editable SVG text, placed like the studio draws it. */
+function svgTextItem(t, W, H, centered, name) {
   const font = FONTS.find((f) => f.id === t.font) || FONTS[0];
   const content = resolveText(t.content);
+  if (!content) return '';
   const lines = (t.upper ? content.toUpperCase() : content).split('\n');
   const px = (t.size || 0.1) * H;
   const lineH = px * (t.lineHeight || 1.1);
@@ -593,19 +592,31 @@ function svgText(state, W, H) {
   const maxW = Math.max(...lines.map((l) => ctx.measureText(l).width));
   const cx = (t.x ?? 0.5) * W;
   const cy = (t.y ?? 0.5) * H;
-  const blockH = lineH * (lines.length - 1) + px * 1.25;
-  const top = cy - blockH / 2 + px * 0.95;
-  const anchor = t.align === 'left' ? 'start' : t.align === 'right' ? 'end' : 'middle';
-  const x = t.align === 'left' ? cx - maxW / 2 : t.align === 'right' ? cx + maxW / 2 : cx;
   const r2 = (v) => Math.round(v * 100) / 100;
+  // The main text is placed by its middle; text blocks by the edge they are aligned to.
+  const left = centered || !t.align || t.align === 'center' ? cx - maxW / 2 : t.align === 'right' ? cx - maxW : cx;
+  const blockH = lineH * (lines.length - 1) + px * (centered ? 1.25 : 1.2);
+  const top = cy - blockH / 2 + px * (centered ? 0.95 : 0.93);
+  const anchor = t.align === 'left' ? 'start' : t.align === 'right' ? 'end' : 'middle';
+  const x = t.align === 'left' ? left : t.align === 'right' ? left + maxW : left + maxW / 2;
   const spans = lines.map((l, i) => `      <tspan x="${r2(x)}" y="${r2(top + i * lineH)}">${xml(l)}</tspan>`).join('\n');
   const rotate = t.rotation ? ` transform="rotate(${r2(t.rotation)} ${r2(cx)} ${r2(cy)})"` : '';
-  return `  <g id="Text"${rotate}>
-    <text font-family="${xml(font.css)}" font-size="${r2(px)}" font-weight="${weight}"${t.italic ? ' font-style="italic"' : ''} letter-spacing="${r2((t.spacing || 0) * px)}" text-anchor="${anchor}" fill="${xml(t.color || '#ffffff')}"${t.opacity < 1 ? ` opacity="${r2(t.opacity)}"` : ''}>
+  const pill = t.pill ? `    <rect x="${r2(left - px * 0.55)}" y="${r2(cy - blockH / 2 - px * 0.32)}" width="${r2(maxW + px * 1.1)}" height="${r2(blockH + px * 0.64)}" rx="${r2(Math.min((blockH + px * 0.64) / 2, px * 0.7))}" fill="${xml(t.bg || '#111111')}"/>\n` : '';
+  return `  <g id="${xml(name)}"${rotate}${t.opacity < 1 ? ` opacity="${r2(t.opacity)}"` : ''}>
+${pill}    <text font-family="${xml(font.css)}" font-size="${r2(px)}" font-weight="${weight}"${t.italic ? ' font-style="italic"' : ''} letter-spacing="${r2((t.spacing || 0) * px)}" text-anchor="${anchor}" fill="${xml(t.color || '#ffffff')}">
 ${spans}
     </text>
   </g>
 `;
+}
+
+/** The text layer and its text blocks, each as its own named layer. */
+function svgText(state, W, H) {
+  const t = state.text;
+  if (!t?.on) return '';
+  const label = (b) => `Text: ${String(resolveText(b.content)).split('\n')[0].slice(0, 40)}`;
+  return (t.content ? svgTextItem(t, W, H, true, t.blocks?.length ? label(t) : 'Text') : '')
+    + (t.blocks || []).map((b) => svgTextItem(b, W, H, false, label(b))).join('');
 }
 
 /**
