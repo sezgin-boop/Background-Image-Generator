@@ -701,12 +701,6 @@ select:focus, .text-input:focus { box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.2)
 .preset-name { padding: 0 2px; font-size: 11.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preset-card:hover .preset-name { color: var(--text); }
 .preset-item.is-current .preset-thumb { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 0 5px rgba(160, 110, 255, 0.35), 0 10px 22px -8px rgba(0, 0, 0, 0.8); }
-/* Posters bring their own shape: shown whole, like a print on a wall. */
-.preset-item.poster .preset-thumb { background: radial-gradient(120% 100% at 50% 20%, #2c2c36, #131318); }
-.preset-item.poster .preset-thumb img { position: static; width: auto; height: auto; max-width: 86%; max-height: 86%; border-radius: 3px; box-shadow: 0 10px 22px -8px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06); }
-.preset-grid.posters .preset-item.poster .preset-thumb { aspect-ratio: 4 / 5; }
-.kind-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 12px; }
-.kind-row[hidden] { display: none; }
 .preset-item.is-current .preset-name { color: #fff; font-weight: 650; }
 
 /* Chip rows elsewhere (cinematic palette groups) */

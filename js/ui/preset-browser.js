@@ -10,15 +10,6 @@ import { fontsReady } from '../layers.js';
 
 const THUMB_W = 240;
 const THUMB_H = 150;
-/** Posters bring their own shape: their thumbnail fits a 4:5 frame. */
-const POSTER_BOX = [240, 300];
-const isPoster = (p) => !!p.state.canvas;
-function thumbSize(p) {
-  if (!isPoster(p)) return [THUMB_W, THUMB_H];
-  const a = p.state.canvas.width / p.state.canvas.height;
-  const [bw, bh] = POSTER_BOX;
-  return a >= bw / bh ? [bw, Math.round(bw / a)] : [Math.round(bh * a), bh];
-}
 const SHELF_MAX = 12;
 const VIEW_KEY = 'backdrop:presetLayout';
 const FILTER_KEY = 'backdrop:presetFilter';
@@ -128,7 +119,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
       // Typography needs its web fonts before it is drawn.
       fontsReady(st).then(() => {
         try {
-          const src = renderThumbnail(st, ...thumbSize(p));
+          const src = renderThumbnail(st, THUMB_W, THUMB_H);
           thumbs.set(id, src);
           imgs.get(id)?.forEach((im) => (im.src = src));
         } catch (e) {
@@ -142,14 +133,14 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     idle(drawNext);
   }
   function thumbImg(id) {
-    const [tw, th] = thumbSize(SCENE_PRESETS.find((x) => x.id === id));
-    const img = h('img', { alt: '', width: tw / 2, height: th / 2, decoding: 'async' });
+    const img = h('img', { alt: '', width: THUMB_W / 2, height: THUMB_H / 2, decoding: 'async' });
     img.dataset.pid = id;
     if (thumbs.get(id)) img.src = thumbs.get(id);
     if (!imgs.has(id)) imgs.set(id, new Set());
     imgs.get(id).add(img);
-    io?.observe(img);
-    if (!queued.has(id)) {
+    // Thumbnails are drawn when their card comes near the screen, not all at once on load.
+    if (io) io.observe(img);
+    else if (!queued.has(id)) {
       queued.add(id);
       queue.push(id);
     }
@@ -178,7 +169,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
       type: 'button', class: 'fav-btn', 'aria-label': `Favorite ${p.name}`,
       onclick: () => toast(favorites.toggle(p.id) ? `${p.name} added to your favorites` : `${p.name} removed from your favorites`),
     }, icon('heart', 13));
-    const item = h('div', { class: `preset-item${isPoster(p) ? ' poster' : ''}` }, btn, fav);
+    const item = h('div', { class: 'preset-item' }, btn, fav);
     item.dataset.id = p.id;
     if (!cardSets.has(p.id)) cardSets.set(p.id, new Set());
     cardSets.get(p.id).add(item);
@@ -247,12 +238,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   const gridHead = h('div', { class: 'grid-head' });
   const grid = h('div', { class: 'preset-grid' });
   const empty = h('div', { class: 'view-empty', hidden: true });
-  // Posters: what they're for (music, brand, editorial, social, stories).
-  const KINDS = [['all', 'All'], ['poster', 'Posters'], ['music', 'Music'], ['brand', 'Brand'], ['editorial', 'Editorial'], ['social', 'Social'], ['stories', 'Stories']];
-  let kind = 'all';
-  const kindBtns = KINDS.map(([id, label]) => h('button', { type: 'button', class: 'filter-chip', 'data-kind': id, onclick: () => { kind = id; render(); } }, label));
-  const kindRow = h('div', { class: 'kind-row', hidden: true }, kindBtns);
-  const body = h('div', { class: 'view-body' }, shelves, gridHead, kindRow, grid, empty);
+  const body = h('div', { class: 'view-body' }, shelves, gridHead, grid, empty);
   host.append(head, body);
 
   let layout = read(VIEW_KEY, 'shelves') === 'grid' ? 'grid' : 'shelves';
@@ -289,7 +275,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     const q = norm(search.value.trim());
     let list = SCENE_PRESETS;
     if (filter === 'favorites') list = favorites.list.map((id) => SCENE_PRESETS.find((p) => p.id === id)).filter(Boolean);
-    else if (filter !== 'all') list = ordered(list.filter((p) => inCat(p, filter) && (filter !== 'posters' || kind === 'all' || inCat(p, kind))));
+    else if (filter !== 'all') list = ordered(list.filter((p) => inCat(p, filter)));
     else list = ordered(list);
     if (q) {
       const terms = q.split(/\s+/);
@@ -315,9 +301,6 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     shelves.hidden = !useShelves;
     grid.hidden = useShelves || !list.length;
     gridHead.hidden = useShelves || (!q && filter === 'all');
-    kindRow.hidden = useShelves || filter !== 'posters';
-    kindBtns.forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
-    grid.classList.toggle('posters', filter === 'posters');
     empty.hidden = useShelves || list.length > 0;
     countEl.textContent = String(useShelves ? SCENE_PRESETS.length : list.length);
     if (useShelves) {

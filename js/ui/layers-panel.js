@@ -174,8 +174,8 @@ const FONT_OPTIONS = [
 ];
 
 /**
- * More text: extra blocks with their own words, font, size, color and place, for posters and
- * titles (a headline, a name, a date, a small tag). ui.textBlock is the selected block.
+ * More text: extra blocks with their own words, font, size, color and place (a headline, a name,
+ * a date, a small tag). ui.textBlock is the selected block.
  */
 export function textBlockControls(store, ui) {
   ui.textBlock ??= 0;

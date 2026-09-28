@@ -1,7 +1,6 @@
 // Canvas size presets and curated scene presets (partial states merged onto defaults).
 
 import { STYLE_PALETTES, styleStops } from './styles.js';
-import { defaultTextBlock } from './state.js';
 
 export const SIZE_PRESETS = [
   { group: 'Desktop', items: [
@@ -139,13 +138,12 @@ const STYLE_CONTROLS = {
     C.num('style.skyline.twinkle', 'Twinkle', 0, 4, 1, { integer: true, when: onMotion }),
   ],
 };
-const STYLE_CATEGORY = { sky: 'skies', aurora: 'skies', flow: 'flow', retro: 'flow', mist: 'scenes', skyline: 'scenes', watercolor: 'paint', silk: 'paint' };
 function styled(id, name, mode, paletteName, style, extra = {}) {
   const pal = STYLE_PALETTES[mode].find((p) => p.name === paletteName);
   const { tags = [], effects = {}, shape = {}, anim = {}, seed = 7, spots } = extra;
   const stops = styleStops(mode, pal.colors).map((st, i) => (spots?.[i] ? { ...st, x: spots[i][0], y: spots[i][1] } : st));
   return {
-    id, name, tags: ['new', STYLE_CATEGORY[mode], ...tags],
+    id, name, tags: ['new', 'styles', ...tags],
     state: {
       gradient: { space: 'oklab', stops },
       shape: { mode, ...shape },
@@ -158,51 +156,12 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
   };
 }
 
-// ---- Posters: one of the styles as the background and typography on top, in the poster's own
-// shape (a story is 9:16, an album cover square). Every piece of text is editable in Customize.
-const SHAPES = {
-  poster: { preset: 'a4', width: 1754, height: 2480 },
-  square: { preset: 'square', width: 2048, height: 2048 },
-  post: { preset: 'igpost', width: 1080, height: 1350 },
-  story: { preset: 'story', width: 1080, height: 1920 },
-  wide: { preset: 'fhd', width: 1920, height: 1080 },
-};
-const T = (content, o = {}) => ({ ...defaultTextBlock(), content, ...o });
-function poster(id, name, kind, shape, [mode, paletteName, style], blocks, extra = {}) {
-  const pal = STYLE_PALETTES[mode].find((p) => p.name === paletteName);
-  const { labels = [], effects = {}, anim = {}, seed = 7, spots, meshSoftness } = extra;
-  const stops = styleStops(mode, pal.colors).map((st, i) => (spots?.[i] ? { ...st, x: spots[i][0], y: spots[i][1] } : st));
-  const n = pal.colors.length;
-  return {
-    id, name, tags: ['new', 'posters', kind],
-    state: {
-      canvas: SHAPES[shape],
-      gradient: { space: 'oklab', stops },
-      shape: { mode, ...(meshSoftness ? { meshSoftness } : {}) },
-      style: { [mode]: style },
-      distort: { warp: 0, liquid: 0, seed },
-      effects: { grain: 0.05, glow: 0.1, glowThreshold: 0.7, vignette: 0.04, ...effects },
-      anim: { evolve: 0, drift: 0, ...anim },
-      text: { on: true, content: '', place: 'over', blocks },
-    },
-    controls: [
-      ...blocks.map((b, i) => ({ kind: 'text', path: `text.blocks.${i}.content`, label: labels[i] || `Text ${i + 1}`, rows: b.content.includes('\n') ? 2 : 1 })),
-      C.color('text.blocks.0.color', 'Title color'),
-      C.stop(0, 'Light'), C.stops(range(1, n - 1), 'Middle'), C.stop(n - 1, 'Dark'),
-    ],
-  };
-}
-
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
   { id: 'everyday', label: 'Everyday' },
-  { id: 'posters', label: 'Posters & type' },
   { id: 'clean', label: 'Clean' },
-  { id: 'skies', label: 'Sky & aurora' },
-  { id: 'flow', label: 'Flow & retro' },
-  { id: 'scenes', label: 'Mist & skyline' },
-  { id: 'paint', label: 'Watercolor & silk' },
+  { id: 'styles', label: 'Styles' },
   { id: 'signature', label: 'Signature' },
   { id: 'moodboard', label: 'Moodboard' },
   { id: 'chromatic', label: 'Chromatic' },
@@ -482,206 +441,15 @@ export const SCENE_PRESETS = [
     },
     controls: [C.stop(0, 'Red'), C.stop(1, 'Gold'), C.stop(2, 'Green'), C.stop(3, 'Orange'), C.num('dots.size', 'Light size', 0.05, 1.4, 0.005), C.num('dots.density', 'How many', 0.02, 1), C.num('dots.flicker', 'Twinkle', 0, 1, 0.01, { when: onMotion })],
   },
-  // ---- Sky & aurora, Flow & retro: the style modes with their own palettes
+  // ---- Styles: one preset each; their other palettes are its color variations
   styled('blue-sky', 'Blue Sky', 'sky', 'Blue sky', { sky: { scale: 0.5, cover: 0.5, warp: 0.5, wind: 0.35 } }, { tags: ['everyday'] }),
-  styled('golden-hour-sky', 'Golden Hour Sky', 'sky', 'Golden hour', { sky: { scale: 0.6, cover: 0.45, warp: 0.45, wind: 0.3, horizon: 0.65, softness: 0.65 } }, { seed: 21, effects: { grain: 0.05, glow: 0.2, glowThreshold: 0.7 } }),
-  styled('night-clouds', 'Night Clouds', 'sky', 'Night sky', { sky: { scale: 0.4, cover: 0.4, warp: 0.4, wind: 0.25, softness: 0.7 } }, { seed: 33, effects: { grain: 0.06, vignette: 0.25 } }),
-  styled('blossom-sky', 'Blossom Sky', 'sky', 'Cherry blossom', { sky: { scale: 0.55, cover: 0.55, warp: 0.4, wind: 0.3, softness: 0.65 } }, { seed: 48 }),
-  styled('storm-clouds', 'Storm Clouds', 'sky', 'Storm', { sky: { scale: 0.4, cover: 0.7, warp: 0.5, wind: 0.6, softness: 0.45, speed: 2 } }, { seed: 61, effects: { grain: 0.08, vignette: 0.3 } }),
-  styled('coral-sky', 'Coral Sky', 'sky', 'Coral', { sky: { scale: 0.65, cover: 0.4, warp: 0.35, wind: 0.3, horizon: 0.7, softness: 0.6 } }, { seed: 77 }),
   styled('northern-lights', 'Northern Lights', 'aurora', 'Northern lights', { aurora: { scale: 0.45, fold: 0.6, height: 0.5, stars: 0.6, drift: 0.4 } }, { tags: ['space'], effects: { grain: 0.05, glow: 0.35, glowThreshold: 0.5 } }),
-  styled('violet-veil', 'Violet Veil', 'aurora', 'Violet veil', { aurora: { scale: 0.55, fold: 0.9, height: 0.65, stars: 0.5, drift: 0.3 } }, { seed: 14, tags: ['space'], effects: { grain: 0.05, glow: 0.4, glowThreshold: 0.45 } }),
-  styled('polar-dawn', 'Polar Dawn', 'aurora', 'Polar dawn', { aurora: { scale: 0.4, fold: 0.5, height: 0.7, stars: 0.3, position: 0.35, drift: 0.35 } }, { seed: 26, tags: ['space'], effects: { grain: 0.04, glow: 0.3, glowThreshold: 0.5 } }),
-  styled('emerald-night', 'Emerald Night', 'aurora', 'Emerald', { aurora: { scale: 0.3, fold: 1.1, height: 0.4, stars: 0.8, position: 0.6, drift: 0.5, speed: 2 } }, { seed: 39, tags: ['space'], effects: { grain: 0.05, glow: 0.45, glowThreshold: 0.45 } }),
-  styled('solar-storm', 'Solar Storm', 'aurora', 'Solar storm', { aurora: { scale: 0.5, fold: 0.8, height: 0.55, stars: 0.4, drift: 0.6, speed: 2 } }, { seed: 52, tags: ['space'], effects: { grain: 0.06, glow: 0.45, glowThreshold: 0.45 } }),
   styled('moonstone-flow', 'Moonstone Flow', 'flow', 'Moonstone', { flow: { scale: 0.5, distortion: 0.6, swirl: 0.1, speed: 1 } }, { shape: { meshSoftness: 1.6 }, anim: { meshMotion: 0.25 } }),
-  styled('lagoon-flow', 'Lagoon Flow', 'flow', 'Lagoon', { flow: { scale: 0.6, distortion: 0.8, swirl: 0.25, speed: 1 } }, { spots: [[0.1, 0.9], [0.5, 0.2], [0.9, 0.6], [0.3, 0.45]], seed: 18, shape: { meshSoftness: 1.4 }, anim: { meshMotion: 0.3 } }),
-  styled('solar-flare-flow', 'Solar Flare', 'flow', 'Solar flare', { flow: { scale: 0.4, distortion: 0.9, swirl: -0.3, speed: 1 } }, { seed: 29, shape: { meshSoftness: 1.8 }, anim: { meshMotion: 0.3 } }),
-  styled('electric-tide', 'Electric Tide', 'flow', 'Electric tide', { flow: { scale: 0.55, distortion: 1, swirl: 0.4, speed: 1 } }, { spots: [[0.9, 0.2], [0.2, 0.3], [0.6, 0.85], [0.95, 0.95]], seed: 41, shape: { meshSoftness: 1.5 }, anim: { meshMotion: 0.25 }, effects: { grain: 0.06, glow: 0.2, glowThreshold: 0.6 } }),
-  styled('midnight-bloom', 'Midnight Bloom', 'flow', 'Midnight bloom', { flow: { scale: 0.45, distortion: 0.7, swirl: 0.2, speed: 1 } }, { seed: 57, shape: { meshSoftness: 1.3 }, anim: { meshMotion: 0.3 }, effects: { grain: 0.07, vignette: 0.2 } }),
-  styled('rose-gold-flow', 'Rose Gold Flow', 'flow', 'Rose gold', { flow: { scale: 0.65, distortion: 0.5, swirl: 0.15, speed: 1 } }, { seed: 63, shape: { meshSoftness: 1.6 }, anim: { meshMotion: 0.2 } }),
   styled('sunset-pop', 'Sunset Pop', 'retro', 'Sunset pop', { retro: { size: 0.55, softness: 0.6 } }, { anim: { meshMotion: 0.2 }, effects: { grain: 0.28 } }),
-  styled('vaporwave', 'Vaporwave', 'retro', 'Vaporwave', { retro: { size: 0.6, softness: 0.7 } }, { spots: [[0.5, 0.5], [0.2, 0.8], [0.78, 0.2], [0.55, 0.95]], anim: { meshMotion: 0.25 }, effects: { grain: 0.26 } }),
-  styled('seventies', 'Seventies', 'retro', 'Seventies', { retro: { size: 0.5, softness: 0.45 } }, { spots: [[0.5, 0.5], [0.15, 0.25], [0.75, 0.75], [0.35, 0.95]], anim: { meshMotion: 0.18 }, effects: { grain: 0.32 } }),
-  styled('miami', 'Miami', 'retro', 'Miami', { retro: { size: 0.55, softness: 0.6 } }, { spots: [[0.5, 0.5], [0.12, 0.7], [0.85, 0.2], [0.6, 0.95]], anim: { meshMotion: 0.22 }, effects: { grain: 0.24 } }),
-  styled('cosmic-retro', 'Cosmic', 'retro', 'Cosmic', { retro: { size: 0.5, softness: 0.65 } }, { spots: [[0.5, 0.5], [0.8, 0.25], [0.25, 0.85], [0.9, 0.9]], anim: { meshMotion: 0.25 }, effects: { grain: 0.3, vignette: 0.2 } }),
-  // Mist
   styled('blue-ridge', 'Blue Ridge', 'mist', 'Blue ridge', { mist: { ranges: 5, horizon: 0.42, peaks: 0.55, sharpness: 0.35, haze: 0.6, sun: 0.5, sunX: 0.68, drift: 0.3 } }, { tags: ['everyday'] }),
-  styled('misty-dawn', 'Misty Dawn', 'mist', 'Dawn', { mist: { ranges: 6, horizon: 0.4, peaks: 0.6, sharpness: 0.45, haze: 0.7, sun: 0.55, sunX: 0.3, drift: 0.3 } }, { seed: 14 }),
-  styled('ink-mountains', 'Ink Mountains', 'mist', 'Ink wash', { mist: { ranges: 4, horizon: 0.5, peaks: 0.85, sharpness: 0.65, haze: 0.8, sun: 0, sunX: 0.5, drift: 0.25 } }, { seed: 27, effects: { grain: 0.1 } }),
-  styled('desert-haze', 'Desert Haze', 'mist', 'Desert', { mist: { ranges: 4, horizon: 0.5, peaks: 0.4, sharpness: 0.2, haze: 0.5, sun: 0.7, sunX: 0.6, drift: 0.3 } }, { seed: 35 }),
-  styled('pine-valley', 'Pine Valley', 'mist', 'Pine', { mist: { ranges: 6, horizon: 0.35, peaks: 0.6, sharpness: 0.5, haze: 0.75, sun: 0.4, sunX: 0.25, drift: 0.3 } }, { seed: 44 }),
-  styled('moonlit-peaks', 'Moonlit Peaks', 'mist', 'Moonlight', { mist: { ranges: 5, horizon: 0.45, peaks: 0.6, sharpness: 0.55, haze: 0.5, sun: 0.35, sunX: 0.7, drift: 0.3 } }, { seed: 58, effects: { glow: 0.2 } }),
-  // Watercolor
   styled('garden-wash', 'Garden Wash', 'watercolor', 'Garden', { watercolor: { size: 0.35, wetness: 0.5, pigment: 0.8, speed: 1, edges: 0.5, blooms: 0.3, granulation: 0.3, wash: 'wet', tooth: 0.5, warmth: 0.3 } }, { tags: ['everyday'], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
-  styled('sea-glass', 'Sea Glass', 'watercolor', 'Sea glass', { watercolor: { size: 0.45, wetness: 0.6, pigment: 0.7, speed: 1, edges: 0.3, blooms: 0.2, granulation: 0.25, wash: 'glaze', tooth: 0.4, warmth: 0.15 } }, { seed: 12, spots: [[0.5, 0.5], [0.25, 0.3], [0.7, 0.66], [0.55, 0.22]], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
-  styled('peony-bloom', 'Peony Bloom', 'watercolor', 'Peony', { watercolor: { size: 0.4, wetness: 0.65, pigment: 0.85, speed: 1, edges: 0.6, blooms: 0.7, granulation: 0.35, wash: 'wet', tooth: 0.5, warmth: 0.35 } }, { seed: 23, spots: [[0.5, 0.5], [0.36, 0.44], [0.6, 0.56], [0.75, 0.28]], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
-  styled('indigo-pools', 'Indigo Pools', 'watercolor', 'Indigo', { watercolor: { size: 0.35, wetness: 0.3, pigment: 0.9, speed: 1, edges: 0.8, blooms: 0.5, granulation: 0.5, wash: 'pools', tooth: 0.6, warmth: 0.3 } }, { seed: 31, effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.12 } }),
-  styled('autumn-glaze', 'Autumn Glaze', 'watercolor', 'Autumn', { watercolor: { size: 0.5, wetness: 0.45, pigment: 0.75, speed: 1, edges: 0.4, blooms: 0.25, granulation: 0.45, wash: 'glaze', tooth: 0.5, warmth: 0.5 } }, { seed: 46, spots: [[0.5, 0.5], [0.2, 0.62], [0.52, 0.4], [0.82, 0.62]], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
-  styled('citrus-splash', 'Citrus Splash', 'watercolor', 'Citrus', { watercolor: { size: 0.3, wetness: 0.4, pigment: 0.85, speed: 1, edges: 0.9, blooms: 0.4, granulation: 0.35, wash: 'pools', tooth: 0.5, warmth: 0.2 } }, { seed: 53, spots: [[0.5, 0.5], [0.3, 0.35], [0.66, 0.42], [0.48, 0.7]], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
-  // Silk
   styled('champagne-drape', 'Champagne Drape', 'silk', 'Champagne', { silk: { folds: 0.3, depth: 0.55, drape: 0.4, speed: 1, angle: 20, gather: 0.25, closeup: 0.2, light: -40, lustre: 0.6, highlights: 0.6, weave: 0.15 } }, { tags: ['everyday'] }),
-  styled('midnight-silk', 'Midnight Silk', 'silk', 'Midnight', { silk: { folds: 0.45, depth: 0.7, drape: 0.25, speed: 1, angle: -30, gather: 0.5, closeup: 0.1, light: -60, lustre: 0.8, highlights: 0.8, weave: 0.1 } }, { seed: 16 }),
-  styled('rose-drape', 'Rose Drape', 'silk', 'Rose', { silk: { folds: 0.2, depth: 0.8, drape: 0.7, speed: 1, angle: 60, gather: 0, closeup: 0.4, light: 30, lustre: 0.5, highlights: 0.5, weave: 0.3 } }, { seed: 28 }),
-  styled('emerald-satin', 'Emerald Satin', 'silk', 'Emerald', { silk: { folds: 0.4, depth: 0.5, drape: 0.3, speed: 1, angle: -15, gather: 0.2, closeup: 0.25, light: -70, lustre: 0.35, highlights: 0.6, weave: 0.25 } }, { seed: 37 }),
-  styled('pearl-satin', 'Pearl Satin', 'silk', 'Pearl', { silk: { folds: 0.25, depth: 0.45, drape: 0.5, speed: 1, angle: 35, gather: 0.3, closeup: 0.3, light: -50, lustre: 0.4, highlights: 0.55, weave: 0.3 } }, { seed: 42 }),
-  styled('gold-silk', 'Gold Silk', 'silk', 'Gold', { silk: { folds: 0.5, depth: 0.7, drape: 0.35, speed: 1, angle: 0, gather: 0.6, closeup: 0.1, light: -45, lustre: 0.85, highlights: 0.8, weave: 0.1 } }, { seed: 55 }),
-  // Skyline
   styled('city-dusk', 'City Dusk', 'skyline', 'Dusk', { skyline: { height: 0.5, density: 0.5, windows: 0.4, twinkle: 1, horizon: 0.7, haze: 0.5, sun: 0.4, sunX: 0.3, water: 0.6, rows: 3, city: 'downtown' } }, { tags: ['everyday'] }),
-  styled('night-city', 'Night City', 'skyline', 'Night city', { skyline: { height: 0.6, density: 0.5, windows: 0.5, twinkle: 1, horizon: 0.68, haze: 0.4, sun: 0, sunX: 0.3, water: 0.7, rows: 3, city: 'towers' } }, { seed: 19, effects: { glow: 0.25, glowThreshold: 0.5 } }),
-  styled('morning-city', 'Morning City', 'skyline', 'Morning', { skyline: { height: 0.45, density: 0.55, windows: 0, twinkle: 0, horizon: 0.72, haze: 0.75, sun: 0.5, sunX: 0.7, water: 0.5, rows: 3, city: 'downtown' } }, { seed: 24 }),
-  styled('neon-nights', 'Neon Nights', 'skyline', 'Neon', { skyline: { height: 0.65, density: 0.6, windows: 0.7, twinkle: 2, horizon: 0.66, haze: 0.35, sun: 0, sunX: 0.5, water: 0.8, rows: 3, city: 'towers' } }, { seed: 38, effects: { glow: 0.35, glowThreshold: 0.45 } }),
-  styled('old-town', 'Old Town', 'skyline', 'Golden', { skyline: { height: 0.5, density: 0.4, windows: 0.2, twinkle: 1, horizon: 0.85, haze: 0.6, sun: 0.6, sunX: 0.65, water: 0, rows: 2, city: 'oldtown' } }, { seed: 47 }),
-  styled('foggy-towers', 'Foggy Towers', 'skyline', 'Fog', { skyline: { height: 0.6, density: 0.5, windows: 0, twinkle: 0, horizon: 0.72, haze: 0.9, sun: 0, sunX: 0.5, water: 0.4, rows: 3, city: 'towers' } }, { seed: 61, effects: { grain: 0.06 } }),
-
-  // ---- Posters & type: posters, music, brand, editorial, social and stories
-  poster('poster-summit', 'Summit', 'poster', 'poster',
-    ['mist', 'Sunset', { ranges: 6, horizon: 0.55, peaks: 0.7, sharpness: 0.8, haze: 0.7, sun: 0.6, sunX: 0.5, drift: 0.3 }], [
-      T('SUMMIT', { font: 'bebas', weight: 400, size: 0.2, spacing: 0.03, color: '#3b2445', y: 0.15 }),
-      T('A film about getting lost on purpose', { font: 'serif', weight: 400, italic: true, size: 0.028, color: '#3b2445', y: 0.27 }),
-      T('Directed by\nMara Lind', { size: 0.018, weight: 500, lineHeight: 1.35, align: 'left', color: '#fff3c9', x: 0.07, y: 0.85 }),
-      T('Music by\nOskar Vale', { size: 0.018, weight: 500, lineHeight: 1.35, align: 'right', color: '#fff3c9', x: 0.93, y: 0.85 }),
-      T('IN CINEMAS 12.10', { size: 0.02, weight: 700, spacing: 0.2, color: '#fff3c9', pill: true, bg: '#3b2445', y: 0.93 }),
-    ], { labels: ['Title', 'Tagline', 'Credit left', 'Credit right', 'Date'], seed: 12 }),
-  poster('poster-aurora-nights', 'Aurora Nights', 'poster', 'poster',
-    ['aurora', 'Northern lights', { scale: 0.5, fold: 0.8, drift: 0.4, speed: 1, direction: 'up', height: 0.7, stars: 0.8, position: 0.62 }], [
-      T('AURORA\nNIGHTS', { font: 'syne', weight: 800, size: 0.088, lineHeight: 0.92, spacing: -0.02, align: 'left', color: '#eafff4', x: 0.07, y: 0.17 }),
-      T('Live electronic sets under the northern sky', { font: 'grotesk', weight: 400, size: 0.022, align: 'left', color: '#bfeedd', x: 0.07, y: 0.33 }),
-      T('21—23 FEB', { font: 'syne', weight: 700, size: 0.045, align: 'left', color: '#4be8a0', x: 0.07, y: 0.86 }),
-      T('TROMSØ HARBOUR ARENA\nDOORS 20:00', { font: 'mono', weight: 500, size: 0.016, lineHeight: 1.5, spacing: 0.08, align: 'right', color: '#eafff4', x: 0.93, y: 0.865 }),
-    ], { labels: ['Title', 'Line', 'Dates', 'Venue'], seed: 23, effects: { glow: 0.3, glowThreshold: 0.5 } }),
-  poster('poster-bloom', 'Bloom', 'poster', 'poster',
-    ['watercolor', 'Peony', { size: 0.42, wetness: 0.65, pigment: 0.85, speed: 1, edges: 0.6, blooms: 0.7, granulation: 0.35, wash: 'wet', tooth: 0.6, warmth: 0.4 }], [
-      T('Bloom', { font: 'instrument', weight: 400, italic: true, size: 0.2, color: '#8c2f4d', y: 0.14 }),
-      T('WATERCOLOURS BY INES ARO', { size: 0.017, weight: 600, spacing: 0.3, color: '#8c2f4d', y: 0.25 }),
-      T('Gallery Nove\n4 May — 30 June', { font: 'serif', weight: 400, size: 0.022, lineHeight: 1.4, color: '#5c2436', y: 0.9 }),
-    ], { labels: ['Title', 'Artist', 'Where & when'], seed: 31, spots: [[0.5, 0.5], [0.4, 0.55], [0.6, 0.62], [0.72, 0.45]], effects: { grain: 0.02, glow: 0 } }),
-  poster('poster-night-shift', 'Night Shift', 'poster', 'poster',
-    ['skyline', 'Neon', { height: 0.45, density: 0.6, windows: 0.7, twinkle: 2, horizon: 0.78, haze: 0.35, sun: 0, sunX: 0.5, water: 0.8, rows: 3, city: 'towers' }], [
-      T('NIGHT\nSHIFT', { font: 'unbounded', weight: 800, size: 0.1, lineHeight: 0.95, color: '#ffe3f5', y: 0.15 }),
-      T('A city that never sleeps', { font: 'grotesk', weight: 500, size: 0.026, color: '#ffe3f5', y: 0.265 }),
-      T('OUT NOW', { size: 0.018, weight: 800, spacing: 0.25, color: '#0d0618', pill: true, bg: '#ff5fa8', y: 0.93 }),
-    ], { labels: ['Title', 'Tagline', 'Label'], seed: 38, effects: { glow: 0.35, glowThreshold: 0.45 } }),
-  poster('poster-silk-gala', 'Silk Gala', 'poster', 'poster',
-    ['silk', 'Champagne', { folds: 0.35, depth: 0.6, drape: 0.45, speed: 1, angle: 25, gather: 0.35, closeup: 0.2, light: -40, lustre: 0.7, highlights: 0.7, weave: 0.1 }], [
-      T('The Silk Gala', { font: 'playfair', weight: 500, italic: true, size: 0.085, color: '#2e2116', y: 0.42 }),
-      T('AN EVENING OF MUSIC & LIGHT', { size: 0.016, weight: 600, spacing: 0.35, color: '#2e2116', y: 0.5 }),
-      T('Saturday 14 December · 8 pm\nThe Glass House', { font: 'serif', weight: 400, size: 0.02, lineHeight: 1.5, color: '#2e2116', y: 0.9 }),
-    ], { labels: ['Title', 'Line', 'Details'], seed: 44 }),
-  // Music
-  poster('music-slow-tides', 'Slow Tides', 'music', 'square',
-    ['flow', 'Electric tide', { scale: 0.55, distortion: 0.9, swirl: 0.3, speed: 1 }], [
-      T('SLOW TIDES', { font: 'grotesk', weight: 600, size: 0.032, spacing: 0.35, align: 'left', color: '#e6f3ff', x: 0.07, y: 0.08 }),
-      T('Mira Hale', { font: 'instrument', weight: 400, italic: true, size: 0.07, align: 'right', color: '#e6f3ff', x: 0.93, y: 0.9 }),
-    ], { labels: ['Title', 'Artist'], seed: 41, spots: [[0.8, 0.2], [0.3, 0.7], [0.6, 0.45], [0.15, 0.15]], meshSoftness: 1.4 }),
-  poster('music-vapor-club', 'Vapor Club', 'music', 'square',
-    ['retro', 'Vaporwave', { size: 0.6, softness: 0.65 }], [
-      T('VAPOR\nCLUB', { font: 'bebas', weight: 400, size: 0.26, lineHeight: 0.85, color: '#2d0f4a', y: 0.46 }),
-      T('VOL. 2', { size: 0.028, weight: 800, spacing: 0.3, color: '#fdeaff', pill: true, bg: '#2d0f4a', y: 0.82 }),
-    ], { labels: ['Title', 'Label'], seed: 17, spots: [[0.5, 0.5], [0.2, 0.25], [0.82, 0.3], [0.5, 0.85]], effects: { grain: 0.28 } }),
-  poster('music-midnight-radio', 'Midnight Radio', 'music', 'square',
-    ['aurora', 'Violet veil', { scale: 0.45, fold: 0.7, drift: 0.4, speed: 1, direction: 'up', height: 0.6, stars: 0.7, position: 0.45 }], [
-      T('MIDNIGHT RADIO', { font: 'unbounded', weight: 700, size: 0.055, spacing: 0.02, color: '#f6ecff', y: 0.82 }),
-      T('EP · 2026', { font: 'mono', weight: 500, size: 0.024, spacing: 0.25, color: '#c79bff', y: 0.89 }),
-    ], { labels: ['Title', 'Line'], seed: 26, effects: { glow: 0.3, glowThreshold: 0.5 } }),
-  poster('music-golden', 'Golden', 'music', 'square',
-    ['sky', 'Golden hour', { scale: 0.5, warp: 0.5, wind: 0.4, speed: 1, direction: 'right', cover: 0.55, horizon: 0.55, softness: 0.55 }], [
-      T('golden', { font: 'instrument', weight: 400, size: 0.22, color: '#ffffff', y: 0.48 }),
-      T('a single by June Ray', { font: 'serif', weight: 400, italic: true, size: 0.03, color: '#6b3b5b', pill: true, bg: '#fffaf0', y: 0.63 }),
-    ], { labels: ['Title', 'Artist'], seed: 21 }),
-  // Brand
-  poster('brand-launch', 'Launch Day', 'brand', 'wide',
-    ['flow', 'Moonstone', { scale: 0.5, distortion: 0.7, swirl: 0.15, speed: 1 }], [
-      T('AVAILABLE TODAY', { size: 0.024, weight: 700, spacing: 0.2, align: 'left', color: '#eaf4fc', pill: true, bg: '#1e50a2', x: 0.08, y: 0.3 }),
-      T('Meet Lumen.', { font: 'grotesk', weight: 700, size: 0.14, spacing: -0.03, align: 'left', color: '#14243f', x: 0.075, y: 0.46 }),
-      T('The calm way to plan your week.', { font: 'grotesk', weight: 400, size: 0.045, align: 'left', color: '#14243f', x: 0.08, y: 0.6 }),
-    ], { labels: ['Label', 'Headline', 'Line'], seed: 9, spots: [[0.25, 0.4], [0.85, 0.3], [0.7, 0.85], [0.95, 0.9]], meshSoftness: 1.5 }),
-  poster('brand-quarterly', 'Quarterly', 'brand', 'wide',
-    ['silk', 'Midnight', { folds: 0.3, depth: 0.6, drape: 0.25, speed: 1, angle: -30, gather: 0.4, closeup: 0.1, light: 120, lustre: 0.55, highlights: 0.22, weave: 0.05 }], [
-      T('NORTHWIND', { font: 'mono', weight: 700, size: 0.03, spacing: 0.35, align: 'left', color: '#e9eefc', x: 0.06, y: 0.1 }),
-      T('Q3 2026', { font: 'syne', weight: 800, size: 0.2, align: 'left', color: '#ffffff', x: 0.055, y: 0.5 }),
-      T('Results & outlook', { font: 'grotesk', weight: 500, size: 0.045, align: 'left', color: '#ffffff', pill: true, bg: '#070b1f', x: 0.075, y: 0.68 }),
-    ], { labels: ['Brand', 'Title', 'Line'], seed: 16 }),
-  poster('brand-soft-studio', 'Soft Studio', 'brand', 'wide',
-    ['watercolor', 'Sea glass', { size: 0.4, wetness: 0.6, pigment: 0.7, speed: 1, edges: 0.3, blooms: 0.2, granulation: 0.25, wash: 'glaze', tooth: 0.4, warmth: 0.15 }], [
-      T('Soft Studio', { font: 'playfair', weight: 500, size: 0.13, color: '#1d4c55', y: 0.45 }),
-      T('BRAND IDENTITY · ILLUSTRATION · MOTION', { size: 0.022, weight: 600, spacing: 0.3, color: '#1d4c55', y: 0.58 }),
-    ], { labels: ['Name', 'Services'], seed: 12, spots: [[0.5, 0.5], [0.18, 0.3], [0.85, 0.7], [0.6, 0.2]], effects: { grain: 0.02, glow: 0 } }),
-  poster('brand-webinar', 'Webinar', 'brand', 'wide',
-    ['sky', 'Blue sky', { scale: 0.45, warp: 0.5, wind: 0.4, speed: 1, direction: 'right', cover: 0.45, horizon: 0.5, softness: 0.5 }], [
-      T('LIVE WEBINAR', { size: 0.024, weight: 800, spacing: 0.22, color: '#ffffff', pill: true, bg: '#1d4fa8', y: 0.3 }),
-      T('Designing for calm', { font: 'grotesk', weight: 700, size: 0.12, spacing: -0.02, color: '#0f2f66', y: 0.47 }),
-      T('Thursday 18 October · 17:00 CET', { font: 'grotesk', weight: 500, size: 0.04, color: '#0f2f66', y: 0.62 }),
-    ], { labels: ['Label', 'Title', 'When'], seed: 5 }),
-  // Editorial
-  poster('editorial-atlas', 'Atlas', 'editorial', 'poster',
-    ['mist', 'Ink wash', { ranges: 5, horizon: 0.5, peaks: 0.85, sharpness: 0.65, haze: 0.8, sun: 0, sunX: 0.5, drift: 0.25 }], [
-      T('ATLAS', { font: 'bebas', weight: 400, size: 0.22, spacing: 0.02, color: '#1e1e1f', y: 0.12 }),
-      T('ISSUE 07 · WINTER', { font: 'mono', weight: 500, size: 0.015, spacing: 0.3, color: '#1e1e1f', y: 0.215 }),
-      T('The quiet\nmountains', { font: 'serif', weight: 700, size: 0.05, lineHeight: 1.05, align: 'left', color: '#f7f5f0', x: 0.07, y: 0.8 }),
-      T('Why we walk, and\nwhere it takes us', { font: 'serif', weight: 400, italic: true, size: 0.022, lineHeight: 1.35, align: 'left', color: '#e6e3dc', x: 0.07, y: 0.9 }),
-    ], { labels: ['Masthead', 'Issue', 'Cover line', 'Second line'], seed: 27, effects: { grain: 0.1 } }),
-  poster('editorial-form', 'Form', 'editorial', 'poster',
-    ['silk', 'Rose', { folds: 0.2, depth: 0.8, drape: 0.7, speed: 1, angle: 60, gather: 0, closeup: 0.4, light: 30, lustre: 0.5, highlights: 0.5, weave: 0.3 }], [
-      T('FORM', { font: 'unbounded', weight: 800, size: 0.17, spacing: 0.04, color: '#fff3f5', y: 0.11 }),
-      T('NO. 12 — THE TEXTURE ISSUE', { size: 0.015, weight: 700, spacing: 0.3, color: '#30101d', y: 0.2 }),
-      T('Soft power:\nfabric in\nmotion', { font: 'playfair', weight: 600, italic: true, size: 0.05, lineHeight: 1.05, align: 'right', color: '#30101d', x: 0.93, y: 0.84 }),
-    ], { labels: ['Masthead', 'Issue', 'Cover line'], seed: 28 }),
-  poster('editorial-metropolis', 'Metropolis', 'editorial', 'poster',
-    ['skyline', 'Fog', { height: 0.62, density: 0.5, windows: 0, twinkle: 0, horizon: 0.8, haze: 0.9, sun: 0, sunX: 0.5, water: 0.35, rows: 3, city: 'towers' }], [
-      T('METROPOLIS', { font: 'bebas', weight: 400, size: 0.12, spacing: 0.03, color: '#3f4650', y: 0.1 }),
-      T('The city issue', { font: 'instrument', weight: 400, italic: true, size: 0.04, color: '#3f4650', y: 0.18 }),
-      T('48 hours in the tallest\nneighbourhoods on earth', { font: 'grotesk', weight: 500, size: 0.02, lineHeight: 1.35, align: 'left', color: '#ffffff', x: 0.07, y: 0.93 }),
-    ], { labels: ['Masthead', 'Issue', 'Cover line'], seed: 61, effects: { grain: 0.06 } }),
-  poster('editorial-garden-letter', 'Garden Letter', 'editorial', 'poster',
-    ['watercolor', 'Garden', { size: 0.35, wetness: 0.5, pigment: 0.8, speed: 1, edges: 0.5, blooms: 0.3, granulation: 0.3, wash: 'wet', tooth: 0.5, warmth: 0.35 }], [
-      T('The Garden\nLetter', { font: 'playfair', weight: 500, size: 0.085, lineHeight: 1, align: 'left', color: '#2f3b2b', x: 0.07, y: 0.14 }),
-      T('NO. 12 — SPRING', { font: 'mono', weight: 500, size: 0.015, spacing: 0.3, align: 'left', color: '#2f3b2b', x: 0.075, y: 0.26 }),
-      T('Planting for\nslow mornings', { font: 'serif', weight: 400, italic: true, size: 0.03, lineHeight: 1.3, align: 'right', color: '#2f3b2b', x: 0.93, y: 0.9 }),
-    ], { labels: ['Title', 'Issue', 'Cover line'], seed: 8, spots: [[0.5, 0.5], [0.3, 0.55], [0.62, 0.42], [0.55, 0.72]], effects: { grain: 0.02, glow: 0 } }),
-  // Social
-  poster('social-proverb', 'Proverb', 'social', 'post',
-    ['flow', 'Peach glow', { scale: 0.5, distortion: 0.6, swirl: 0.2, speed: 1 }], [
-      T('“Slow is smooth,\nand smooth\nis fast.”', { font: 'playfair', weight: 600, italic: true, size: 0.075, lineHeight: 1.12, align: 'left', color: '#5a2a24', x: 0.1, y: 0.44 }),
-      T('— AN OLD SAYING', { size: 0.02, weight: 700, spacing: 0.25, align: 'left', color: '#5a2a24', x: 0.1, y: 0.68 }),
-    ], { labels: ['Quote', 'Source'], seed: 14, spots: [[0.2, 0.2], [0.8, 0.3], [0.3, 0.85], [0.85, 0.85]] }),
-  poster('social-big-news', 'Big News', 'social', 'post',
-    ['retro', 'Miami', { size: 0.55, softness: 0.6 }], [
-      T('BIG\nNEWS', { font: 'bebas', weight: 400, size: 0.26, lineHeight: 0.85, color: '#1f1a3d', y: 0.4 }),
-      T('We are opening a second shop', { font: 'grotesk', weight: 500, size: 0.032, color: '#1f1a3d', y: 0.63 }),
-      T('SWIPE  →', { size: 0.022, weight: 800, spacing: 0.25, color: '#fff4ec', pill: true, bg: '#1f1a3d', y: 0.88 }),
-    ], { labels: ['Title', 'Line', 'Label'], seed: 19, spots: [[0.5, 0.5], [0.15, 0.7], [0.85, 0.2], [0.6, 0.95]], effects: { grain: 0.24 } }),
-  poster('social-summer-sale', 'Summer Sale', 'social', 'post',
-    ['sky', 'Coral', { scale: 0.5, warp: 0.6, wind: 0.4, speed: 1, direction: 'right', cover: 0.5, horizon: 0.5, softness: 0.55 }], [
-      T('Summer sale', { font: 'syne', weight: 700, size: 0.07, color: '#ffffff', y: 0.3 }),
-      T('−30%', { font: 'unbounded', weight: 800, size: 0.2, spacing: -0.03, color: '#ffffff', y: 0.48 }),
-      T('THIS WEEKEND ONLY', { size: 0.022, weight: 800, spacing: 0.25, color: '#8c5a8f', pill: true, bg: '#ffffff', y: 0.68 }),
-    ], { labels: ['Title', 'Offer', 'Label'], seed: 77 }),
-  poster('social-open-studio', 'Open Studio', 'social', 'post',
-    ['mist', 'Dawn', { ranges: 5, horizon: 0.5, peaks: 0.55, sharpness: 0.4, haze: 0.7, sun: 0.5, sunX: 0.7, drift: 0.3 }], [
-      T('Open studio', { font: 'instrument', weight: 400, size: 0.1, color: '#3a3558', y: 0.14 }),
-      T('Sat 9 Nov · 12–6 pm', { font: 'grotesk', weight: 500, size: 0.03, color: '#3a3558', y: 0.23 }),
-      T('FREE ENTRY', { size: 0.02, weight: 800, spacing: 0.25, color: '#fff1dc', pill: true, bg: '#3a3558', y: 0.9 }),
-    ], { labels: ['Title', 'When', 'Label'], seed: 14 }),
-  // Stories
-  poster('story-new-post', 'New Post', 'stories', 'story',
-    ['aurora', 'Pink curtain', { scale: 0.45, fold: 0.7, drift: 0.4, speed: 1, direction: 'up', height: 0.7, stars: 0.7, position: 0.55 }], [
-      T('NEW POST', { size: 0.02, weight: 800, spacing: 0.3, color: '#0d0716', pill: true, bg: '#ff7ab8', y: 0.12 }),
-      T('The night\nwe saw\nthe lights', { font: 'playfair', weight: 600, italic: true, size: 0.07, lineHeight: 1.05, color: '#fff0f6', y: 0.3 }),
-      T('Tap to read ↑', { font: 'grotesk', weight: 500, size: 0.022, color: '#ffb6d8', y: 0.9 }),
-    ], { labels: ['Label', 'Title', 'Call to action'], seed: 33, effects: { glow: 0.3, glowThreshold: 0.5 } }),
-  poster('story-countdown', 'Countdown', 'stories', 'story',
-    ['flow', 'Solar flare', { scale: 0.45, distortion: 0.8, swirl: 0.35, speed: 1 }], [
-      T('3', { font: 'unbounded', weight: 800, size: 0.4, color: '#fff3d6', y: 0.42 }),
-      T('DAYS UNTIL LAUNCH', { font: 'grotesk', weight: 800, size: 0.026, spacing: 0.3, color: '#7a1e44', y: 0.6 }),
-      T('Turn on notifications', { font: 'grotesk', weight: 500, size: 0.02, color: '#7a1e44', pill: true, bg: '#fff3d6', y: 0.88 }),
-    ], { labels: ['Number', 'Line', 'Call to action'], seed: 29, spots: [[0.2, 0.15], [0.8, 0.35], [0.3, 0.7], [0.75, 0.9]] }),
-  poster('story-travel-diary', 'Travel Diary', 'stories', 'story',
-    ['mist', 'Glacier', { ranges: 6, horizon: 0.45, peaks: 0.75, sharpness: 0.7, haze: 0.65, sun: 0.35, sunX: 0.3, drift: 0.3 }], [
-      T('DAY 04', { font: 'mono', weight: 600, size: 0.018, spacing: 0.3, color: '#ffffff', pill: true, bg: '#1f4a63', y: 0.08 }),
-      T('Lofoten', { font: 'playfair', weight: 600, size: 0.1, color: '#1f4a63', y: 0.17 }),
-      T('a diary of cold light', { font: 'serif', weight: 400, italic: true, size: 0.026, color: '#1f4a63', y: 0.24 }),
-    ], { labels: ['Label', 'Place', 'Line'], seed: 52 }),
   // ---- The user's latest references: a glass ball at dusk, a voice orb, a spectrum eclipse, an
   // edge-on black hole in grainy light and a wavy sphere of dots
   {

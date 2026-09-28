@@ -411,7 +411,7 @@ export function defaultState() {
       blend: 'normal',
       place: 'over',
       distort: false,
-      // More text for posters and titles: each block has its own words, font, size, color and place.
+      // More text (titles, names, dates, labels): each block has its own words, font, size, color and place.
       blocks: [],
     },
     dots: {
