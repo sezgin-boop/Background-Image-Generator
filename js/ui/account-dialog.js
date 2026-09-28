@@ -96,11 +96,11 @@ export function createAccountDialog({ account, pro, button }) {
       errorEl.classList.add('shake');
     }
   }
-  function showStep(which) {
+  function showStep(which, focus = true) {
     emailStep.hidden = which !== 'email';
     codeStep.hidden = which !== 'code';
     showError('');
-    (which === 'email' ? emailInput : codeInput).focus({ preventScroll: true });
+    if (focus) (which === 'email' ? emailInput : codeInput).focus({ preventScroll: true });
     syncBoxes();
   }
   /** "Send a new code" waits a little between codes (the server does too). */
@@ -194,7 +194,8 @@ export function createAccountDialog({ account, pro, button }) {
     dialog.classList.add('playing');
     requestAnimationFrame(() => backdrop.classList.add('show'));
     liveHero.start();
-    showStep(email && !codeStep.hidden ? 'code' : 'email');
+    // On phones the keyboard would cover half the window as it opens: wait for a tap on the field.
+    showStep(email && !codeStep.hidden ? 'code' : 'email', !window.matchMedia?.('(pointer: coarse)').matches);
     return new Promise((resolve) => {
       resolveOpen = resolve;
     });

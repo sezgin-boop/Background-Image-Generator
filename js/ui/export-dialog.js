@@ -657,9 +657,16 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const scramble = (text) => text.replace(/[a-z]/g, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)])
     .replace(/[A-Z]/g, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.floor(Math.random() * 26)])
     .replace(/[0-9]/g, () => String(Math.floor(Math.random() * 10)));
-  const codePreview = (text) => {
+  // Code: the first lines, each cut short (one long line can hold a whole gradient). A prompt is
+  // prose, so only its first few words stay clear.
+  const codePreview = (text, prose) => {
+    if (prose) {
+      const cut = text.slice(0, 64).replace(/\s+\S*$/, '');
+      return { clear: `${cut}…\n`, blurred: scramble(text.slice(cut.length, cut.length + 900)) };
+    }
     const lines = text.split('\n');
-    return { clear: `${lines.slice(0, CLEAR_LINES).join('\n').slice(0, 320)}\n`, blurred: scramble(lines.slice(CLEAR_LINES, CLEAR_LINES + 14).join('\n')) };
+    const clear = lines.slice(0, CLEAR_LINES).map((l) => (l.length > 64 ? `${l.slice(0, 64)}…` : l)).join('\n');
+    return { clear: `${clear}\n`, blurred: scramble(lines.slice(CLEAR_LINES, CLEAR_LINES + 14).join('\n')) };
   };
   const codeNote = h('p', { class: 'note' });
   const CODE_NOTES = {
@@ -872,7 +879,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
         codeEl.textContent = codeText();
         blurEl.textContent = '';
       } else {
-        const { clear, blurred } = codePreview(codeText());
+        const { clear, blurred } = codePreview(codeText(), prefs.codeFmt === 'ai');
         codeEl.textContent = clear;
         blurEl.textContent = blurred;
       }

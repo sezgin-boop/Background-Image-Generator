@@ -762,6 +762,7 @@ async function main() {
         break;
       case 'Escape':
         toggleHelp(false);
+        if (ui.drawMode) ui.setDrawMode?.(false);
         break;
       case 'ArrowRight':
       case 'ArrowLeft': {

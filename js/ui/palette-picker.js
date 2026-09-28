@@ -77,22 +77,58 @@ export function picturePalettes(store) {
       }, 'As gradient'))));
   }
 
+  const open = (f) => {
+    if (!f) return;
+    if (!/^image\//.test(f.type)) {
+      toast('That isn’t a picture. Drop a JPG, PNG, WebP or GIF.', { error: true });
+      return;
+    }
+    loadImageFile(f).then((img) => show(img, 'Picture')).catch((e) => toast(e.message, { error: true }));
+  };
   input.addEventListener('change', () => {
     const f = input.files?.[0];
     input.value = '';
-    if (!f) return;
-    loadImageFile(f).then((img) => show(img, 'Picture')).catch((e) => toast(e.message, { error: true }));
+    open(f);
   });
   layerBtn.addEventListener('click', () => {
     const a = getAsset(store.state.image.asset);
     if (a?.ready) show(a.img, 'Image layer');
   });
 
-  const el = h('div', { class: 'ctl palette-groups' },
+  // Drop a photo on the box (or anywhere on this control) to take its colors.
+  const drop = h('div', { class: 'pic-drop', role: 'button', tabindex: '0', title: 'Drop a photo here, or click to pick one', onclick: () => input.click() },
+    icon('image', 20),
+    h('span', { class: 'pic-drop-text' }, h('b', null, 'Drop a photo here'), h('span', null, 'or click to pick one')));
+  drop.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      input.click();
+    }
+  });
+  const el = h('div', { class: 'ctl palette-groups pic-palettes' },
+    drop,
     h('div', { class: 'palette-tools' }, fileBtn, layerBtn, input),
     thumb,
     grid,
     h('p', { class: 'note' }, 'Colors are found by grouping similar pixels. Click a strip to recolor your design, or “As gradient” to use the colors as they are.'));
+  const hasFile = (e) => [...(e.dataTransfer?.items || [])].some((it) => it.kind === 'file');
+  el.addEventListener('dragover', (e) => {
+    if (!hasFile(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+    drop.classList.add('over');
+  });
+  el.addEventListener('dragleave', (e) => {
+    if (!el.contains(e.relatedTarget)) drop.classList.remove('over');
+  });
+  el.addEventListener('drop', (e) => {
+    drop.classList.remove('over');
+    if (!hasFile(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    open([...(e.dataTransfer.files || [])].find((f) => /^image\//.test(f.type)) || e.dataTransfer.files?.[0]);
+  });
   return custom(el, {
     sync(state) {
       layerBtn.disabled = !(state.image.asset && getAsset(state.image.asset)?.ready);

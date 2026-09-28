@@ -8,6 +8,7 @@ import { gradientEditor } from './gradient-editor.js';
 import { curveEditor } from './curve-editor.js';
 import { SIZE_PRESETS, ALL_SIZES } from '../presets.js';
 import { objectControls } from './objects.js';
+import { shapeControls } from './shapes-panel.js';
 import { customizeControls } from './customize.js';
 import { palettePicker, picturePalettes } from './palette-picker.js';
 import { imageLayerControls, textLayerControls } from './layers-panel.js';
@@ -235,6 +236,13 @@ export function buildPanels({ store, ui, getLut, left, right }) {
     badge: (s) => (s.elements.length ? `${s.elements.length}` : 'None'),
     items: objectControls(store, ui),
   }), { label: 'Objects', active: (s) => s.elements.some((e) => e.on) });
+
+  addR(section({
+    id: 'shapes', title: 'Shapes',
+    hint: 'Lines, boxes, circles, brackets and more, drawn over the background',
+    badge: (s) => (s.shapes.length ? `${s.shapes.length}` : 'None'),
+    items: shapeControls(store, ui),
+  }), { label: 'Shapes', active: (s) => s.shapes.some((sh) => sh.on) });
 
   addR(section({
     id: 'image', title: 'Image',

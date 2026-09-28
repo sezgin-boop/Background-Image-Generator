@@ -6,6 +6,7 @@ import { animate, trackValue, kindOf, keyablePath, waveShape, pathSeed, MAX_TRAC
 import { getPath } from '../state.js';
 import { hexToOklch, oklchToHex } from '../color.js';
 import { TYPE_LABEL } from './objects.js';
+import { SHAPE_LABEL } from './shapes-panel.js';
 
 const clone = (v) => (Array.isArray(v) ? v.map((p) => (Array.isArray(p) ? [...p] : p)) : v);
 
@@ -25,6 +26,10 @@ export function pathGroup(state, path) {
     return `${TYPE_LABEL[el?.type] || 'Object'} ${+p[1] + 1}`;
   }
   if (p[0] === 'gradient' && p[1] === 'stops') return `Color stop ${+p[2] + 1}`;
+  if (p[0] === 'shapes') {
+    const sh = state.shapes?.[+p[1]];
+    return `${SHAPE_LABEL[sh?.kind] || 'Shape'} ${+p[1] + 1}`;
+  }
   if (p[0] === 'patterns') return `Pattern ${+p[1] + 1}`;
   if (p[0] === 'distort' && /^(warp|liquid|warpScale|warpDetail|flow|seed|blur|blurFocus)$/.test(p[1])) return 'Warp';
   return GROUPS[p[0]] || humanize(p[0]);
