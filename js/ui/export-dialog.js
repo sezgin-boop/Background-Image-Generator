@@ -4,9 +4,10 @@
 import { h, icon, toast, downloadBlob, slug } from './dom.js';
 import { addAsset, persistAsset, assetUrls, usedAssets } from '../layers.js';
 import {
-  exportImage, exportVideo, exportGif, exportPack, exportHTML, outputSize, sizeForShortSide, videoSupport, videoBitrate, PACK_SIZES,
-  renderPixels, renderThumbnail,
+  exportImage, exportVideo, exportGif, exportPack, exportHTML, exportFigmaSVG, exportPaletteCard, outputSize, sizeForShortSide, videoSupport,
+  videoBitrate, PACK_SIZES, renderPixels, renderThumbnail,
 } from '../export.js';
+import { luminance } from '../color-names.js';
 import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS } from '../codegen.js';
 import { encodeShare, hydrate } from '../state.js';
 import { proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT, FREE_MAX_FPS, FREE_VIDEO_QUALITY, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
@@ -21,6 +22,8 @@ function loadPrefs() {
     tab: 'image', format: 'png', scale: 1, quality: 0.92,
     vformat: 'mp4', vshort: 1080, fps: 30, loops: 1, vquality: 'high', gifWidth: 640, gifFps: 20,
     wmax: 2560, wfps: 60, pack: ['desktop4k', 'laptop', 'phone', 'tablet'],
+    wkind: 'wallpaper', pageHeadline: 'Make something beautiful', pageText: 'A few words about what you do, over a background that moves.', pageButton: 'Get started', pageLink: '#',
+    cardTheme: 'light',
     codeFmt: 'css', aiTarget: 'image', codeAnim: true,
     shape: 'canvas', shapeW: 1080, shapeH: 1350,
     post: '', postKind: 'video', postLen: 0,
@@ -500,7 +503,11 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   }
 
   // ---- Image tab
-  const imgFormat = seg([{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }, { value: 'webp', label: 'WebP' }], get('format'), set('format'));
+  const imgFormat = seg([
+    { value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }, { value: 'webp', label: 'WebP' },
+    { value: 'svg', label: 'SVG for Figma', title: 'Separate layers for Figma: the picture, your text as real text and, with Pro, an editable gradient' },
+  ], get('format'), set('format'));
+  const svgNote = h('p', { class: 'note' });
   const imgScale = seg([1, 2, 3, 4].map((v) => ({ value: v, label: `${v}×` })), effScale,
     guard(set('scale'), (v) => v <= FREE_IMAGE_SCALE, 'Images at 3× and 4× (up to 8K) are part of Pro.'));
   const scaleMarks = proMarks(imgScale, (v) => v > FREE_IMAGE_SCALE);
@@ -518,6 +525,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const frameNote = h('p', { class: 'note' });
   const imgPro = h('p', { class: 'note pro-note', hidden: true });
   const imgBtn = h('button', { type: 'button', class: 'btn primary wide', onclick: doImage }, icon('download', 16), 'Download image');
+  const copyBtn = h('button', { type: 'button', class: 'btn', title: 'Copy the image (PNG) to paste into Figma, Slack, Docs or a chat', onclick: copyImage }, icon('copy', 16), 'Copy');
+  const cardTheme = seg([{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], get('cardTheme'), set('cardTheme'));
+  const cardBtn = h('button', { type: 'button', class: 'btn wide', onclick: doCard }, icon('palette', 16), 'Download palette card');
 
   const packChips = PACK_SIZES.map((p) => {
     const b = h('button', {
@@ -539,6 +549,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     imgShape.field,
     field('Resolution', imgScale.el),
     qField,
+    svgNote,
     frameNote,
     imgPro,
     quotaNote(),
@@ -547,9 +558,14 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       h('div', { class: 'field-label' }, 'Wallpaper pack', h('span', { class: 'field-hint' }, 'same design, sized for each screen')),
       h('div', { class: 'pack-grid' }, packChips.map((c) => c.b))),
     packProgress.el,
-    packBtn);
+    packBtn,
+    h('div', { class: 'pane-divider' }),
+    h('div', { class: 'field' },
+      h('div', { class: 'field-label' }, 'Palette card', h('span', { class: 'field-hint' }, 'the design and its colors with names, codes and contrast, to share')),
+      cardTheme.el),
+    cardBtn);
   const imageFoot = h('div', { class: 'export-foot' },
-    h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, imgSize), h('div', { class: 'foot-actions' }, imgBtn)));
+    h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, imgSize), h('div', { class: 'foot-actions' }, copyBtn, imgBtn)));
 
   // ---- Video tab
   const vFormat = seg([
@@ -605,8 +621,22 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const wFps = seg([{ value: 30, label: '30 fps' }, { value: 60, label: '60 fps' }], get('wfps'), set('wfps'));
   const wallReason = 'Live wallpapers are part of Pro.';
   const wallLock = h('span', { class: 'pro-chip' }, 'PRO');
+  const wKind = seg([
+    { value: 'wallpaper', label: 'Wallpaper', title: 'Just the design, full screen' },
+    { value: 'page', label: 'Web page', title: 'A headline, a line of text and a button over the live design' },
+  ], get('wkind'), set('wkind'));
+  const pageInput = (key, label, max) => {
+    const el = h('input', { type: 'text', class: 'text-input', maxlength: max, 'aria-label': label, value: prefs[key] });
+    el.addEventListener('input', () => set(key)(el.value));
+    return field(label, el);
+  };
+  const pageFields = h('div', { class: 'tab-stack page-fields' },
+    pageInput('pageHeadline', 'Headline', 90), pageInput('pageText', 'Text', 200), pageInput('pageButton', 'Button', 40), pageInput('pageLink', 'Button link', 300),
+    h('p', { class: 'note' }, 'The text turns white or dark to stay readable on your design. Open the file in any editor to change it later.'));
   const wallTab = h('div', { class: 'tab-pane' },
     h('p', { class: 'lead' }, 'A single, self-contained HTML file that renders your background live on the GPU — infinitely, at any screen size, in a few hundred KB.'),
+    field('Make', wKind.el),
+    pageFields,
     field('Max resolution', wMax.el),
     field('Frame-rate cap', wFps.el),
     h('ul', { class: 'uses' },
@@ -790,7 +820,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     { id: 'post', label: 'Make a post', desc: 'Instagram, TikTok, YouTube…', title: 'Sized for Instagram, TikTok, YouTube and more', icon: 'send', el: postTab, foot: postFoot },
     { id: 'image', label: 'Image', desc: 'PNG, JPG or WebP, up to 8K', icon: 'image', el: imageTab, foot: imageFoot },
     { id: 'video', label: 'Video & GIF', desc: 'Seamless MP4, WebM or GIF', title: 'Video (MP4, WebM) and GIF', icon: 'film', el: videoTab, foot: videoFoot },
-    { id: 'wallpaper', label: 'Live wallpaper', desc: 'Desktop, OBS and websites', icon: 'monitor', el: wallTab, foot: wallFoot },
+    { id: 'wallpaper', label: 'Live wallpaper', desc: 'Wallpaper or web page', icon: 'monitor', el: wallTab, foot: wallFoot },
     { id: 'code', label: 'Code', desc: 'CSS, React, SwiftUI, AI prompts', icon: 'code', el: codeTab, foot: codeFoot },
     { id: 'project', label: 'Project', desc: 'Share link or .json file', icon: 'file', el: projectTab, foot: null },
   ];
@@ -870,7 +900,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     subEl.textContent = SUBS[tab.id] || '';
     docEl.textContent = store.state.name;
     syncPlan();
-    [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps, codeFmt, aiTarget, codeAnim].forEach((x) => x.refresh());
+    [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps, wKind, cardTheme, codeFmt, aiTarget, codeAnim].forEach((x) => x.refresh());
+    pageFields.hidden = prefs.wkind !== 'page';
     if (prefs.tab === 'code') {
       fAi.hidden = prefs.codeFmt !== 'ai';
       fAnim.hidden = !['css', 'react'].includes(prefs.codeFmt) || store.state.output !== 'motion';
@@ -894,7 +925,11 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     if (prefs.tab === 'post') updatePost();
     postFoot.hidden = prefs.tab !== 'post' || postView !== 'detail' || !curPlatform();
     const s = store.state;
-    qField.hidden = prefs.format === 'png';
+    qField.hidden = prefs.format === 'png' || prefs.format === 'svg';
+    svgNote.hidden = prefs.format !== 'svg';
+    svgNote.textContent = isPro()
+      ? 'Opens in Figma as separate layers: the picture, your text as real text, and an editable vector gradient under the picture (hide the picture to edit it).'
+      : 'Opens in Figma as separate layers: the picture and your text as real text. Pro adds an editable vector gradient layer.';
     syncQuality();
     const pro_ = isPro();
     [scaleMarks, shortMarks, fpsMarks, loopMarks, qualityMarks, ...shapeMarks, codeMarks].forEach((f) => f(pro_));
@@ -907,6 +942,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const uses = proContent(s);
     imgPro.hidden = pro_ || !uses.length;
     imgPro.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free images carry a small watermark.` : '';
+    imgBtn.lastChild.textContent = prefs.format === 'svg' ? 'Download SVG' : 'Download image';
     vPro.hidden = pro_ || !uses.length;
     vProText.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free videos and GIFs carry a small “Made with Hueloop” mark.` : '';
     frameNote.textContent = s.output === 'still'
@@ -955,7 +991,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   function setWorking(on) {
     busy = on;
     setBusy?.(on);
-    [imgBtn, vBtn, packBtn, postBtn].forEach((b) => (b.disabled = on));
+    [imgBtn, copyBtn, cardBtn, vBtn, packBtn, postBtn].forEach((b) => (b.disabled = on));
     closeBtn.disabled = on;
   }
 
@@ -966,10 +1002,10 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     setWorking(true);
     try {
       const free = !isPro();
-      const res = await exportImage(shaped(store.state), getLoopT(), {
-        format: prefs.format, scale: effScale(), quality: prefs.quality,
-        maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0,
-      });
+      const opts = { scale: effScale(), maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0 };
+      const res = prefs.format === 'svg'
+        ? { ...(await exportFigmaSVG(shaped(store.state), getLoopT(), { ...opts, model: free ? null : codeModel() })), ext: 'svg' }
+        : await exportImage(shaped(store.state), getLoopT(), { ...opts, format: prefs.format, quality: prefs.quality });
       saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}.${res.ext}`);
       if (saved) toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
     } catch (e) {
@@ -980,6 +1016,63 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       // Nothing was saved: the free export counts again.
       if (!saved) await account?.releaseExport(ticket);
       syncQuota();
+    }
+  }
+
+  /** The web page's words, and whether dark or white text reads better on this design. */
+  function pageSpec() {
+    const px = renderPixels(store.state, 48, 27, getLoopT()).data;
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += luminance([px[i] / 255, px[i + 1] / 255, px[i + 2] / 255]);
+    const avg = sum / (px.length / 4);
+    // White text wins unless the design is light (contrast with white < contrast with black).
+    const ink = (1.05 / (avg + 0.05)) < ((avg + 0.05) / 0.05) ? 'dark' : 'light';
+    return { headline: prefs.pageHeadline, text: prefs.pageText, button: prefs.pageButton, link: prefs.pageLink, ink };
+  }
+
+  /** Copy a PNG of the design to the clipboard (counts as an image export). */
+  async function copyImage() {
+    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+      toast('Copying images isn’t supported in this browser. Use Download instead.', { error: true });
+      return;
+    }
+    let ticket = null;
+    let size = null;
+    // The clipboard write starts right away (Safari needs it inside the click); the image follows.
+    const png = (async () => {
+      ticket = await beginExport('image');
+      if (!ticket) throw new Error('cancelled');
+      const free = !isPro();
+      const res = await exportImage(shaped(store.state), getLoopT(), {
+        format: 'png', scale: effScale(), maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0,
+      });
+      size = res;
+      return res.blob;
+    })();
+    setWorking(true);
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      toast(`Copied ${size.width} × ${size.height} PNG`);
+    } catch (e) {
+      if (ticket) await account?.releaseExport(ticket);
+      if (e.message !== 'cancelled') toast('Could not copy the image. Use Download instead.', { error: true });
+    } finally {
+      setWorking(false);
+      syncQuota();
+    }
+  }
+
+  async function doCard() {
+    setWorking(true);
+    try {
+      const free = !isPro();
+      const res = await exportPaletteCard(store.state, getLoopT(), { theme: prefs.cardTheme, watermark: free && proContent(store.state).length > 0 });
+      if (await downloadBlob(res.blob, `${slug(store.state.name)}-palette.png`)) toast('Saved palette card');
+    } catch (e) {
+      console.error(e);
+      toast(e.message || 'Palette card failed', { error: true });
+    } finally {
+      setWorking(false);
     }
   }
 
@@ -1050,7 +1143,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const win = preview ? window.open('about:blank', '_blank') : null;
     let blob;
     try {
-      blob = await exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps, loopT: getLoopT() });
+      blob = await exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps, loopT: getLoopT(), page: prefs.wkind === 'page' ? pageSpec() : null });
     } catch (e) {
       win?.close();
       toast(e.message || 'Could not build the live wallpaper', { error: true, ms: 5000 });
@@ -1064,8 +1157,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       } else window.open(url, '_blank', 'noopener');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } else {
-      if (await downloadBlob(blob, `${slug(store.state.name)}-live.html`)) {
-        toast(`Saved live wallpaper · ${(blob.size / 1024).toFixed(0)} KB`);
+      const page = prefs.wkind === 'page';
+      if (await downloadBlob(blob, `${slug(store.state.name)}-${page ? 'page' : 'live'}.html`)) {
+        toast(`Saved ${page ? 'web page' : 'live wallpaper'} · ${(blob.size / 1024).toFixed(0)} KB`);
       }
     }
   }
@@ -1114,5 +1208,5 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     if (!backdrop.hidden) update();
   });
 
-  return { open, close, copyLink, get isOpen() { return !backdrop.hidden; } };
+  return { open, close, copyLink, copyImage, get isOpen() { return !backdrop.hidden; } };
 }

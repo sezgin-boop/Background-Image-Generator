@@ -740,6 +740,12 @@ async function main() {
       store.redo();
       return;
     }
+    if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c') {
+      if (typing || document.querySelector('.modal-backdrop:not([hidden])')) return;
+      e.preventDefault();
+      exportDialog.copyImage();
+      return;
+    }
     if (typing || mod || e.altKey || exportDialog.isOpen) return;
     // Another window (Pro, sign-in) is open: keys stay with it. The shortcuts list closes with ? or Esc.
     if ([...document.querySelectorAll('.modal-backdrop:not([hidden])')].some((m) => m !== helpEl)) return;
