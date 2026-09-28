@@ -59,6 +59,7 @@
     <nav class="nav-links" id="nav-links" aria-label="Sections">
       <a href="#how">How it works</a>
       <a href="#features">Features</a>
+      <a class="nav-news" href="#whats-new">What’s new <span class="nav-new">NEW</span></a>
       <a href="#templates">Templates</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
@@ -230,7 +231,7 @@
           <p>Shape how color flows with X/Y curves, mesh points and fluid distortion.</p>
         </article>
         <article class="tile reveal">
-          <div class="tile-art chips-art" aria-hidden="true"><span>Orb lens</span><span>Sun</span><span>Black hole</span><span>Bubbles</span><span>Sparks</span><span>Light beams</span><span>Planet</span><span>Glass</span></div>
+          <div class="tile-art chips-art" aria-hidden="true"><span>Orb lens</span><span>Sun</span><span>Black hole</span><span>Voice orb</span><span>3D shapes</span><span>Sparks</span><span>Light beams</span><span>Planet</span><span>Glass</span></div>
           <h3>Glass, grain &amp; light</h3>
           <p>Drop in lenses, suns, planets, sparks and beams, then finish with glass, grain and glitter.</p>
         </article>
@@ -267,6 +268,58 @@
           <h3>Nothing to install</h3>
           <p>Runs in Chrome, Safari, Edge and Firefox, on your computer, tablet or phone.</p>
         </article>
+        <article class="tile tile-wide tile-live reveal">
+          <canvas class="tile-canvas" id="feature-3d" width="720" height="450" aria-hidden="true"></canvas>
+          <span class="tile-new">NEW</span>
+          <div class="tile-over">
+            <h3>Real 3D objects</h3>
+            <p>A glass, chrome, clay or pearl sphere, donut, cube, pill or gem that bends and mirrors your design, spinning in a seamless loop.</p>
+          </div>
+        </article>
+        <article class="tile reveal">
+          <span class="tile-new">NEW</span>
+          <svg class="tile-art doodle-art" viewBox="0 0 160 80" aria-hidden="true">
+            <path class="d1" d="M40 14c-15 1-26 11-26 25s12 26 27 25 25-11 25-26S54 13 40 14"/>
+            <path class="d2" d="M78 58c10-8 22-18 40-22M110 30l9 6-7 8"/>
+            <path class="d3" d="M136 12l3 8 9 1-7 5 3 9-8-5-8 5 3-9-7-5 9-1Z"/>
+            <path class="d4" d="M84 70c6-6 10 6 16 0s10 6 16 0 10 6 16 0"/>
+          </svg>
+          <h3>Shapes &amp; doodles</h3>
+          <p>Lines, arrows, boxes, circles, brackets and stars, clean or hand-drawn, drawn right on the canvas.</p>
+        </article>
+        <article class="tile reveal">
+          <span class="tile-new">NEW</span>
+          <div class="tile-art mono-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <h3>Mono palettes</h3>
+          <p>Film Noir, Selenium, Cyanotype, Pearl and more: one click turns any design into a single tone.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- What's new -->
+    <section class="news" id="whats-new">
+      <header class="section-head">
+        <p class="eyebrow">What’s new</p>
+        <h2 class="reveal">Fresh from the studio</h2>
+        <p class="section-lede reveal">New presets, objects and tools land all the time. Here is what arrived most recently.</p>
+      </header>
+      <div class="news-wrap">
+        <div class="news-reel reveal" id="news-reel">
+          <div class="news-stage">
+            <canvas id="news-canvas" width="720" height="450" aria-hidden="true"></canvas>
+            <div class="news-stage-over">
+              <span class="news-tag">NEW PRESET</span>
+              <b id="news-name">Dusk Lens</b>
+              <a class="news-open" id="news-open" href="/studio">Open in studio <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+          <div class="news-picks" id="news-picks" role="tablist" aria-label="New presets"></div>
+        </div>
+        <div class="news-list" id="news-list"></div>
+        <div class="news-more">
+          <button class="btn btn-glass" id="news-more" type="button">Show the full changelog</button>
+          <a class="link-arrow" href="/studio">Try it all in the studio <span aria-hidden="true">→</span></a>
+        </div>
       </div>
     </section>
 
@@ -533,7 +586,7 @@
       <p>Animated backgrounds, made in your browser.</p>
     </div>
     <nav class="foot-cols" aria-label="Footer">
-      <div><h4>Product</h4><a href="/studio">Studio</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div>
+      <div><h4>Product</h4><a href="/studio">Studio</a><a href="#whats-new">What’s new</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div>
       <div><h4>Account</h4><a href="/studio?login">Sign in</a><a href="https://app.lemonsqueezy.com/my-orders" rel="noopener">Manage plan</a></div>
       <div><h4>Legal</h4><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><a href="mailto:sezginkyazim@gmail.com">Contact</a></div>
     </nav>

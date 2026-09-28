@@ -2,7 +2,7 @@
 // or a grid. Favorites come first; the preset in use is outlined. Thumbnails are drawn once per
 // preset, the ones on screen first, and shared by every card that shows that preset.
 
-import { h, icon, toast } from './dom.js';
+import { h, icon, toast, newBadge } from './dom.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES } from '../presets.js';
 import { PRO_PRESETS } from '../pro.js';
 import { renderThumbnail } from '../export.js';
@@ -155,7 +155,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
       title: isPro ? `${p.name} · Pro preset (try it free; free exports carry a watermark)` : p.name,
       onclick: () => onApply(p),
     },
-    h('span', { class: 'preset-thumb' }, thumbImg(p.id), isPro ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null),
+    h('span', { class: 'preset-thumb' }, thumbImg(p.id), isPro ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null, (p.tags || []).includes('new') ? newBadge('on-thumb') : null),
     h('span', { class: 'preset-name' }, p.name));
     const fav = h('button', {
       type: 'button', class: 'fav-btn', 'aria-label': `Favorite ${p.name}`,
@@ -203,7 +203,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   const allChip = chip('all', 'All');
   const favChip = chip('favorites', 'Favorites', 'fav-chip', 'heart');
   const mineChip = h('button', { type: 'button', class: 'filter-chip mine-chip', onclick: () => onShowSaved() }, icon('folder', 11), 'My designs');
-  const catChips = CATS.map((c) => chip(c.id, c.label));
+  const catChips = CATS.map((c) => (c.id === 'new' ? chip(c.id, c.label, 'new-chip', 'sparkles') : chip(c.id, c.label)));
   const strip = h('div', { class: 'cat-strip', role: 'tablist', 'aria-label': 'Categories' }, allChip, favChip, mineChip, ...catChips);
   const arrow = (dir) => h('button', { type: 'button', class: `strip-arrow ${dir}`, 'aria-label': dir === 'left' ? 'Scroll left' : 'Scroll right', tabindex: '-1', onclick: () => strip.scrollBy({ left: (dir === 'left' ? -1 : 1) * strip.clientWidth * 0.7, behavior: 'smooth' }) }, icon(dir === 'left' ? 'prev' : 'next', 14));
   const leftArrow = arrow('left');
@@ -257,7 +257,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     const favList = favorites.list.map((id) => SCENE_PRESETS.find((p) => p.id === id)).filter(Boolean);
     shelves.replaceChildren(
       ...(favList.length ? [shelf('Favorites', favList, 'favorites', { icon: 'heart', cls: 'fav-shelf' })] : []),
-      ...CATS.map((c) => shelf(c.label, ordered(SCENE_PRESETS.filter((p) => inCat(p, c.id))), c.id)),
+      ...CATS.map((c) => shelf(c.label, ordered(SCENE_PRESETS.filter((p) => inCat(p, c.id))), c.id, c.id === 'new' ? { icon: 'sparkles', cls: 'new-shelf' } : {})),
     );
   }
   let shelvesBuilt = false;
@@ -370,6 +370,10 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     focusSearch() {
       search.focus();
       search.select();
+    },
+    setFilter(id) {
+      search.value = '';
+      setFilter(id);
     },
     refresh: render,
   };

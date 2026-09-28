@@ -1,6 +1,6 @@
 // Bound form controls. Each factory returns { el, sync(state) } and is wired to a store path.
 
-import { h, icon } from './dom.js';
+import { h, icon, newBadge } from './dom.js';
 import { getPath, defaultState } from '../state.js';
 import { isHex, normalizeHex } from '../color.js';
 
@@ -189,7 +189,7 @@ export function segmented(store, { path: rawPath, label, options, when, hint }) 
       o.icon ? icon(o.icon, 14) : null, o.label));
   const row = h('div', { class: 'ctl ctl-seg' },
     label ? h('label', { class: 'ctl-label', title: hint || '' }, label) : null,
-    h('div', { class: 'segmented' }, btns));
+    h('div', { class: options.length > 5 ? 'segmented wrap' : 'segmented' }, btns));
   return {
     el: row,
     when,
@@ -312,7 +312,7 @@ export function custom(el, { sync, when } = {}) {
 /**
  * Collapsible panel section. `items` are control objects; returns { el, controls }.
  */
-export function section({ id, title, items, open = true, badge, hint }) {
+export function section({ id, title, items, open = true, badge, hint, fresh = false }) {
   const saved = (() => {
     try {
       return localStorage.getItem(`backdrop:sec:${id}`);
@@ -325,6 +325,7 @@ export function section({ id, title, items, open = true, badge, hint }) {
   const badgeEl = h('span', { class: 'section-badge', hidden: true });
   const head = h('button', { type: 'button', class: 'section-head', 'aria-expanded': String(isOpen), title: hint || '' },
     h('span', { class: 'section-title' }, title),
+    fresh ? newBadge() : null,
     badgeEl,
     icon('chevron', 14));
   const el = h('section', { class: `section${isOpen ? ' open' : ''}`, 'data-id': id }, head, body);

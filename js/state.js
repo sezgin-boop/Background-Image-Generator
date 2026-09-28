@@ -117,7 +117,7 @@ export function defaultElement(type = 'orb') {
     case 'blackhole':
       return {
         ...common, size: 0.12, lens: 0.25, tilt: 0.05, extent: 5, ring: 1.9, brightness: 1.2,
-        streaks: 9, doppler: 0.3, angle: 0, photon: 0.8, heat: 1,
+        streaks: 9, doppler: 0.3, angle: 0, photon: 0.8, heat: 1, arcWidth: 0,
         color: '#ffe0a0', midColor: '#ff5a10', coolColor: '#5a0800',
       };
     case 'bubble':
@@ -137,6 +137,7 @@ export function defaultElement(type = 'orb') {
         ...common, size: 0.3, layout: 'ring', density: 40, spread: 0.14, dotSize: 0.3, arms: 3, twist: 1,
         brightness: 1.4, haze: 0.4, squash: 1, tilt: 0, twinkle: 2, flicker: 0.5, seed: 1, spin: 1,
         thickness: 0.05, backFade: 0.45, lean: 0, rim: 0, boxW: 0.8, boxH: 1, boxD: 0.35, yaw: 30, fold: 0, stream: 0.8, speed: 1,
+        wave: 0, waveSize: 2.5, edgeTint: 0,
         color: '#ffffff', glowColor: '#8fb6ff', accent: '#ffc58a',
       };
     case 'sparks':
@@ -177,7 +178,7 @@ export function defaultElement(type = 'orb') {
     case 'planet':
       return {
         ...common, size: 0.26, style: 'swirl', scale: 1, swirl: 0.8, wobble: 0, lightAngle: -135, lightSide: 0.55,
-        rim: 0.8, atmosphere: 0.3, tilt: -12, gap: 0, gapPos: 0, dotSize: 0.4, fan: 1, gloss: 0.4, reflect: 0, flow: 1, seed: 1,
+        rim: 0.8, atmosphere: 0.3, tilt: -12, gap: 0, gapPos: 0, dotSize: 0.4, fan: 1, gloss: 0.4, reflect: 0, flow: 1, ribbons: 1, seed: 1,
         color: '#e8eef7', shadowColor: '#2a3346', rimColor: '#cfe3ff',
       };
     case 'line':
@@ -192,7 +193,7 @@ export function defaultElement(type = 'orb') {
     default:
       return {
         ...common, type: 'orb', size: 0.16, strength: 1.2, curve: 0.8, squash: 1, dispersion: 0,
-        light: 0.35, shadow: 0.4, rim: 0.2, tint: 0, color: '#ffffff', rimColor: '#ffffff',
+        light: 0.35, shadow: 0.4, rim: 0.2, tint: 0, edge: 0, color: '#ffffff', rimColor: '#ffffff',
       };
   }
 }

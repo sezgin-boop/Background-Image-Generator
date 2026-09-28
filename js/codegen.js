@@ -663,18 +663,20 @@ const SHAPE_WORDS = {
 function objectWords(el) {
   switch (el.type) {
     case 'sun': {
-      const base = el.style === 'eclipse' ? 'a solar eclipse with a thin bright rim' : el.style === 'ring' ? 'a glowing ring of light' : `a glowing ${colorName(el.color)} sun`;
+      const base = el.style === 'eclipse' ? 'a solar eclipse with a thin bright rim' : el.style === 'ring' ? 'a glowing ring of light'
+        : el.style === 'window' ? `a round window onto the gradient, ringed by a soft ${colorName(el.glowColor)} halo in a dark sky` : `a glowing ${colorName(el.color)} sun`;
       return base + (el.flare > 0.2 ? ' and a diamond-ring flare' : '') + (el.streak > 0.2 ? ', with an anamorphic lens-flare streak' : '');
     }
-    case 'orb': return 'a clear glass lens sphere refracting the background';
+    case 'orb': return el.edge > 0.4 ? 'a clear crystal ball that curls the horizon light around its rim' : 'a clear glass lens sphere refracting the background';
     case 'blackhole': return 'a black hole with a glowing, lensed accretion disk';
     case 'bubble': return el.style === 'soap' ? 'iridescent soap bubbles' : el.style === 'bowl' ? 'a glossy Apple-style glass bowl' : 'a glossy glass sphere';
     case 'line': return el.rainbow > 0.2 ? 'a curving streak of prismatic rainbow light' : `a thin curving line of ${colorName(el.color)} light with a soft glow`;
     case 'halo': return 'a thin elliptical ring of light fading into a smoky trail';
-    case 'particles': return el.layout === 'slab' ? 'a glowing 3D block made of columns of tiny particles, with dust streaming off it' : el.layout === 'globe' ? 'a 3D globe made of tiny white dots' : el.layout === 'sphere' ? 'a sphere made of tiny glowing particles' : el.layout === 'spiral' ? 'a spiral galaxy of glowing particles' : el.layout === 'rays' ? 'bursts of glowing particles' : el.layout === 'disc' ? 'a disc of glowing particles' : 'a ring of glowing particles';
+    case 'particles': return el.layout === 'globe' && el.wave > 0.2 ? `a sphere of tiny ${colorName(el.color)} dots rippling like cloth, its folds glowing ${colorName(el.accent)}` : el.layout === 'slab' ? 'a glowing 3D block made of columns of tiny particles, with dust streaming off it' : el.layout === 'globe' ? 'a 3D globe made of tiny white dots' : el.layout === 'sphere' ? 'a sphere made of tiny glowing particles' : el.layout === 'spiral' ? 'a spiral galaxy of glowing particles' : el.layout === 'rays' ? 'bursts of glowing particles' : el.layout === 'disc' ? 'a disc of glowing particles' : 'a ring of glowing particles';
     case 'beams': return el.soften > 0.5 && el.spread < 20 ? `a narrow ${colorName(el.color)} spotlight shining down from a small bright source` : `soft ${colorName(el.color)} light rays shining through haze`;
     case 'blob': return 'a liquid chrome blob with mirror reflections';
     case 'planet': {
+      if (el.style === 'voice') return `a dark glass orb with ribbons of ${colorName(el.color)} and ${colorName(el.shadowColor)} light flowing through its middle, like a voice assistant`;
       const surf = el.style === 'dots' ? 'a surface of tiny dots' : el.style === 'chrome' ? 'a mirror-chrome surface' : el.style === 'plain' ? 'a smooth matte surface' : el.style === 'prism' ? 'wedges of light fanning out like a crystal ball splitting light' : 'swirling marbled bands';
       return `a 3D sphere with ${surf}${el.lightSide > 1 ? ', lit from behind as a thin crescent' : ''}${el.gap > 0 ? ', sliced by a thin gap' : ''}`;
     }
