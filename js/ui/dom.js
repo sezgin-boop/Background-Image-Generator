@@ -97,6 +97,9 @@ const ICON_PATHS = {
   infinity: '<path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4s4-4 6-4a4 4 0 0 1 0 8c-2 0-4-1.3-6-4z"/>',
   cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-8A6 6 0 0 0 6.6 9 4.8 4.8 0 0 0 7 18.5Z"/>',
   aurora: '<path d="M3 20V11c3-3 5 2 9-1s5-6 9-4v14"/><path d="M7 20v-6M11.5 20v-7M16 20v-9"/>',
+  mountain: '<path d="m2.5 19 6-9 3.5 5 2.5-3.5 7 7.5Z"/><circle cx="17" cy="6" r="2"/>',
+  brush: '<path d="M19.5 3.5 10 13"/><path d="M10 13c-2.5-.5-5 1-5.2 3.8-.1 1.5-1 2.7-2.3 3.2 3.8 1 8.3-.4 8.9-4.3.2-1.1-.4-2.1-1.4-2.7Z"/>',
+  city: '<path d="M3 21V11h5v10M8 21V5h7v16M15 21v-8h6v8"/><path d="M2 21h20M11 9h1M11 13h1M11 17h1"/>',
 };
 
 export function icon(name, size = 16) {

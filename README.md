@@ -20,7 +20,7 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
 - **Palette generator.** 13 color harmonies: analogous, complementary, triadic, pastel, neon and more.
 - **Colors from a picture.** Drop a photo on the box (or open one, a screenshot, or the image layer) and Hueloop finds its main colors by grouping similar pixels in OKLab. It offers three palettes (natural, vivid and night): apply one to recolor your design while keeping its lights and darks, or use its colors as the gradient directly.
 - **Trying palettes in a row.** Each palette recolors the colors you had before the first one, so clicking through palettes never darkens or muddies the design. Once you change a color by hand, that becomes the new starting point.
-- **12 shape modes:**
+- **16 shape modes:**
   - **Curves** (Colir-style): X and Y curves sculpt how color flows. They're combined with one of 11 modes: mix, multiply, screen, overlay, hard light, soft light, lighten, darken, difference, exclusion or add. Press **C** to edit both curves directly on the canvas, like Colir: the X curve runs across the image, the Y curve (dashed) runs down it. Each curve also has strength, repeat and shift controls, smooth or straight segments, numeric point editing, mirror and random buttons, and can scroll or wave over time.
   - **Mesh**: color points you drag directly on the canvas.
   - **Linear**, **Radial**, **Conic**, **Diamond** and **Spiral**. Radial has a **focal point** that shifts the inner colors toward one side, like light falling on a ball.
@@ -29,7 +29,11 @@ Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES mo
   - **Aurora**: curtains of light rising from a folding band over a starry night, colored from the brightest light to the night. Controls: size, fold, curtain height, band height, stars, which way the curtains rise, drift along the band and how the rays dance.
   - **Flow**: a soft fluid blend where each color is a spot you drag on the canvas (like Mesh), pushed through a two-level warp with scale, distortion, swirl around the focus point and blend.
   - **Retro**: soft, grainy blobs of color on a ground, like a 70s poster. The first color is the ground; drag the dots to move the blobs, and set their size, softness, drift and grain.
-  - Each of these four has its own palettes as round swatches right under the mode (12 skies, 8 auroras, 12 flows, 8 retros), and they all loop without a jump: clouds and curtains drift by blending with a copy one loop behind, and their shapes change a whole number of times per loop.
+  - **Mist**: mountain ranges one behind another, sinking into mist under a low sun or moon. Colors run from the sun through the haze and the sky to the nearest range. Controls: ranges, horizon, peaks, sharp peaks (rolling hills to jagged), haze, sun size and position, and drift (nearer ranges move faster).
+  - **Watercolor**: washes of paint on paper. The first color is the paper; every other color is a wash around its own dot, which you drag on the canvas. Washes darken where they overlap, like real glazes. Choose Wet wash, Pools (hard, dark dried edges) or Glaze (smooth and even), and set wash size, wetness, pigment, dry edges, blooms, granulation, paper tooth and paper warmth; in motion the paint shifts and the washes drift.
+  - **Silk**: fabric draped in folds, lit from one side, from highlights to the deepest folds. Controls: folds, depth, drape, gather, angle, close-up, light angle, lustre (satin to glossy), highlights, weave, and ripple (folds rolling past).
+  - **Skyline**: a city against the sky (Downtown, Towers or Old town) in up to three rows fading into haze, with lit windows that can twinkle, a sun or moon, and an optional reflection in the water. Controls: rows, height, density, lit windows, ground line, haze, sun and reflection.
+  - Each of these eight has its own palettes as round swatches right under the mode (12 skies, 8 auroras, 12 flows, 8 retros, 10 mists, 10 watercolors, 10 silks and 8 skylines), and they all loop without a jump: clouds, curtains and ranges drift by blending with a copy one loop behind, and their shapes change a whole number of times per loop.
 - **Curve bend (every other mode).** Outside Curves mode, the X and Y curves bend the design instead: raise a point of the X curve to lift that part of the image, move a Y curve point to shift it sideways. Each curve has its own **Bend** amount (at 1 the image follows the curve exactly), and editing a curve switches its bend on. Press **C** to drag them on the canvas in any mode; curve scroll and wave animate the bend too.
 - **Mapping.** Edge handling (clamp, repeat or mirror), repeat count, offset, a tone curve, and posterized bands with adjustable feather.
 
@@ -165,6 +169,8 @@ The Export window lists every kind of export on the left (Make a post, Image, Vi
   - **Moodboard** (Aqua Chrome, Black Ribbons, Light Flutes, Blue Satin, Aura Ring, Teal Eclipse, Sliced Sun, Red Lens, LED Waves, Ember Mirror, Silver Halo) recreates a set of Pinterest reference wallpapers: chrome, glossy ribbons, fluted glass, grainy satin, glass orbs, LED screens, grainy ember lobes and a ring of light with a smoky trail. In Teal Eclipse and Red Lens the ball and the beam move independently. A third set adds Crimson Wave (a red silk fold), Neon Arcs (glowing arcs from two corners), Ember Edge (a glowing edge with a tagline), Stipple Smoke (smoke drawn in film specks), Molten Silk (vertical flame silk), Particle Sphere (a real 3D shell of white dots turning around its axis, crowded at the poles and the rim, with the far side showing through: the particles' Globe 3D layout, drawn as points after the scene), Deep Spotlight (a narrow, soft spotlight, white-hot at the source and deep blue below), Ink Bloom (an ink splash on paper) and Light Prism (a minimal prism of thin light lines).
   - **Sky & aurora** (11): Blue Sky, Golden Hour Sky, Night Clouds, Blossom Sky, Storm Clouds, Coral Sky, Northern Lights, Violet Veil, Polar Dawn, Emerald Night and Solar Storm.
   - **Flow & retro** (11): Moonstone Flow, Lagoon Flow, Solar Flare, Electric Tide, Midnight Bloom, Rose Gold Flow, Sunset Pop, Vaporwave, Seventies, Miami and Cosmic.
+  - **Mist & skyline** (12): Blue Ridge, Misty Dawn, Ink Mountains, Desert Haze, Pine Valley, Moonlit Peaks, City Dusk, Night City, Morning City, Neon Nights, Old Town and Foggy Towers.
+  - **Watercolor & silk** (12): Garden Wash, Sea Glass, Peony Bloom, Indigo Pools, Autumn Glaze, Citrus Splash, Champagne Drape, Midnight Silk, Rose Drape, Emerald Satin, Pearl Satin and Gold Silk.
   - **Glass** includes masked panes: Glass Card (frosted glassmorphism), Liquid Glass (edge refraction), Fluted Panel, Porthole, Frosted Window and Glass Band.
   - **Sun & space**: Comet Light, Eclipse, Black Hole, Red Giant, Ring of Fire, Sunset Mirror, Stardust Ring and Galaxy.
   - **Light & chrome**: God Rays, Stage Lights, Chrome Drop and Liquid Metal.
@@ -290,7 +296,7 @@ js/curves.js            Monotone cubic curves and curve presets
 js/presets.js           Canvas sizes, scene presets and their Customize controls
 js/whats-new.js         Release notes (studio What's New window and home page) and the NEW badges' dates
 js/palettes.js          Cinematic palettes and lightness-preserving recoloring
-js/styles.js            Sky, Aurora, Flow and Retro: their palettes and applying one
+js/styles.js            Style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): palettes, applying one
 js/keyframes.js         Keyframe and wave tracks: easing, OKLab color and curve-shape interpolation
 js/config.js            Pro checkout links, prices and the license token public key
 js/pro.js               Pro license (activation, signed tokens, daily re-check), what needs Pro

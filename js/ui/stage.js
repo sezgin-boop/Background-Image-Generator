@@ -512,7 +512,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
   /** Called every rendered frame to keep handles glued to animated points. */
   function updateHandles(state, loopT) {
     const show = handlesVisible && !ui.fullscreen;
-    const isMesh = ['mesh', 'flow', 'retro'].includes(state.shape.mode);
+    const isMesh = ['mesh', 'flow', 'retro', 'watercolor'].includes(state.shape.mode);
     ensureMeshHandles(isMesh ? state.gradient.stops.length : 0);
     if (isMesh) {
       const pts = Renderer.meshPoints(state, loopT);

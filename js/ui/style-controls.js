@@ -1,5 +1,5 @@
-// Controls for the style modes (Sky, Aurora, Flow, Retro): the style's own palettes as round
-// swatches, and a few plain sliders for how it looks and moves.
+// Controls for the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): the
+// style's own palettes as round swatches, and a few plain sliders for how it looks and moves.
 
 import { h } from './dom.js';
 import { slider, segmented, note, custom } from './controls.js';
@@ -29,6 +29,9 @@ function paletteChips(store, mode) {
     },
   });
 }
+
+const cycles = (off) => (v) => (v > 0 ? `${v}×` : off);
+const offOr = (v) => (v > 0 ? v.toFixed(2) : 'Off');
 
 const DIRECTIONS = [
   { value: 'up', label: 'Up' }, { value: 'right', label: 'Right' }, { value: 'down', label: 'Down' }, { value: 'left', label: 'Left' },
@@ -69,5 +72,54 @@ export function styleControls(store) {
     // Flow and Retro: the spots drift around
     slider(store, { path: 'anim.meshMotion', label: 'Drift', min: 0, max: 1, step: 0.01, when: (s) => is('flow', 'retro')(s) && motion(s), hint: 'How far the color spots wander over a loop' }),
     slider(store, { path: 'effects.grain', label: 'Grain', min: 0, max: 1, step: 0.005, when: is('retro') }),
+    // Mist
+    R('mist', 'ranges', { label: 'Ranges', min: 1, max: 8, step: 1, integer: true, hint: 'How many mountain ranges, one behind another' }),
+    R('mist', 'horizon', { label: 'Horizon', min: 0.1, max: 0.9, step: 0.01, hint: 'How much of the picture is sky' }),
+    R('mist', 'peaks', { label: 'Peaks', min: 0, max: 1, step: 0.01, hint: 'How tall the mountains rise' }),
+    R('mist', 'sharpness', { label: 'Sharp peaks', min: 0, max: 1, step: 0.01, hint: 'Rolling hills at 0, jagged peaks at 1' }),
+    R('mist', 'haze', { label: 'Haze', min: 0, max: 1, step: 0.01, hint: 'Mist between the ranges; far ranges fade into it' }),
+    R('mist', 'sun', { label: 'Sun', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The size of the sun (or moon)' }),
+    R('mist', 'sunX', { label: 'Sun position', min: 0, max: 1, step: 0.01, when: (s) => is('mist')(s) && s.style.mist.sun > 0 }),
+    R('mist', 'drift', { label: 'Drift', min: 0, max: 1, step: 0.01, when: (s) => is('mist')(s) && motion(s), hint: 'How far the ranges and the mist drift in one loop; nearer ranges move faster' }),
+    // Watercolor
+    segmented(store, { path: 'style.watercolor.wash', label: 'Wash', when: is('watercolor'), hint: 'Wet wash bleeds softly, Pools dries with dark edges, Glaze lays smooth, even color', options: [
+      { value: 'wet', label: 'Wet wash' }, { value: 'pools', label: 'Pools' }, { value: 'glaze', label: 'Glaze' },
+    ] }),
+    R('watercolor', 'size', { label: 'Wash size', min: 0, max: 1, step: 0.01 }),
+    R('watercolor', 'wetness', { label: 'Wetness', min: 0, max: 1, step: 0.01, hint: 'How far the paint bleeds and how ragged its edges are' }),
+    R('watercolor', 'pigment', { label: 'Pigment', min: 0.2, max: 1.6, step: 0.01, hint: 'How strong the paint is' }),
+    R('watercolor', 'edges', { label: 'Dry edges', min: 0, max: 1.5, step: 0.01, hint: 'Darker paint where each wash dried' }),
+    R('watercolor', 'blooms', { label: 'Blooms', min: 0, max: 1, step: 0.01, hint: 'Pale flowers where water ran back into the paint' }),
+    R('watercolor', 'granulation', { label: 'Granulation', min: 0, max: 1, step: 0.01, hint: 'Pigment settling into the grain of the paper' }),
+    R('watercolor', 'tooth', { label: 'Paper tooth', min: 0, max: 1, step: 0.01, hint: 'The paper\'s texture' }),
+    R('watercolor', 'warmth', { label: 'Paper warmth', min: 0, max: 1, step: 0.01 }),
+    R('watercolor', 'speed', { label: 'Bleed', min: 0, max: 4, step: 1, integer: true, when: (s) => is('watercolor')(s) && motion(s), hint: 'How many times the paint shifts per loop', format: cycles('Still') }),
+    slider(store, { path: 'anim.meshMotion', label: 'Drift', min: 0, max: 1, step: 0.01, when: (s) => is('watercolor')(s) && motion(s), hint: 'How far the washes wander over a loop' }),
+    // Silk
+    R('silk', 'folds', { label: 'Folds', min: 0, max: 1, step: 0.01, hint: 'Fewer, wider folds or many fine ones' }),
+    R('silk', 'depth', { label: 'Depth', min: 0, max: 1, step: 0.01, hint: 'How deep the folds are' }),
+    R('silk', 'drape', { label: 'Drape', min: 0, max: 1, step: 0.01, hint: 'How much the folds bend and billow' }),
+    R('silk', 'gather', { label: 'Gather', min: 0, max: 1, step: 0.01, hint: 'The folds gather together toward the top' }),
+    R('silk', 'angle', { label: 'Angle', min: -90, max: 90, step: 1, unit: '°' }),
+    R('silk', 'closeup', { label: 'Close-up', min: 0, max: 1, step: 0.01 }),
+    R('silk', 'light', { label: 'Light angle', min: -180, max: 180, step: 1, unit: '°' }),
+    R('silk', 'lustre', { label: 'Lustre', min: 0, max: 1, step: 0.01, hint: 'Soft satin at 0, glossy silk at 1' }),
+    R('silk', 'highlights', { label: 'Highlights', min: 0, max: 1.5, step: 0.01 }),
+    R('silk', 'weave', { label: 'Weave', min: 0, max: 1, step: 0.01, hint: 'A fine woven texture' }),
+    R('silk', 'speed', { label: 'Ripple', min: 0, max: 4, step: 1, integer: true, when: (s) => is('silk')(s) && motion(s), hint: 'How many times the folds roll past per loop', format: cycles('Still') }),
+    // Skyline
+    segmented(store, { path: 'style.skyline.city', label: 'City', when: is('skyline'), options: [
+      { value: 'downtown', label: 'Downtown' }, { value: 'towers', label: 'Towers' }, { value: 'oldtown', label: 'Old town' },
+    ] }),
+    R('skyline', 'rows', { label: 'Rows', min: 1, max: 3, step: 1, integer: true, hint: 'Rows of buildings, the far ones fading into haze' }),
+    R('skyline', 'height', { label: 'Height', min: 0, max: 1, step: 0.01 }),
+    R('skyline', 'density', { label: 'Density', min: 0, max: 1, step: 0.01, hint: 'Fewer, wider buildings or many narrow ones' }),
+    R('skyline', 'windows', { label: 'Lit windows', min: 0, max: 1, step: 0.01, format: offOr }),
+    R('skyline', 'horizon', { label: 'Ground line', min: 0.3, max: 0.95, step: 0.01, hint: 'Where the city stands' }),
+    R('skyline', 'haze', { label: 'Haze', min: 0, max: 1, step: 0.01 }),
+    R('skyline', 'sun', { label: 'Sun', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The size of the sun (or moon)' }),
+    R('skyline', 'sunX', { label: 'Sun position', min: 0, max: 1, step: 0.01, when: (s) => is('skyline')(s) && s.style.skyline.sun > 0 }),
+    R('skyline', 'water', { label: 'Reflection', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Water under the city that mirrors it' }),
+    R('skyline', 'twinkle', { label: 'Twinkle', min: 0, max: 4, step: 1, integer: true, when: (s) => is('skyline')(s) && motion(s), hint: 'How many times some windows switch on and off per loop', format: cycles('Off') }),
   ];
 }
