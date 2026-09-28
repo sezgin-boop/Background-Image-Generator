@@ -186,6 +186,8 @@ The Export window lists every kind of export on the left (Make a post, Image, Vi
 - Undo and redo, double-click a slider label to reset it, and arrow keys to nudge values.
 - Canvas presets for desktop (up to 5K, ultrawide, MacBook and iMac), work (Zoom/Teams/Meet, slides, LinkedIn, X), and mobile or social sizes.
 - **Preview on a device.** **Preview** in the motion bar shows your design as a phone lock screen (clock and date), a phone home screen (app icons and dock), a desktop (menu bar, window and dock), a video call (a person in front) or a website hero (menu, headline and button), so you can check nothing important is covered. It switches the canvas to a matching size (undo brings the old one back) and never appears in exports.
+- **Color names and contrast.** **Colors** in the motion bar tags every color of the design on the canvas with a name (the nearest of about 200 named colors, matched in OKLab, such as Dusty rose, Cobalt or Sage), its hex code and how white and black text read on it, graded like WCAG 2: AAA (7:1), AA (4.5:1), AA+ (3:1, large or bold text only) or Fail. Click a tag to copy its hex code; in Mesh, Flow, Retro and Watercolor each tag sits next to its dot. **Contrast** renders the current frame small and shades where white, black or your own text color would be hard to read (red) or readable only when large (amber), with the share of each, and follows the frame you are on. Neither is ever exported.
+- **Surprise within a style.** Under the palettes of Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk and Skyline, **Surprise** picks another of the style's palettes, new settings within ranges that always look good, and a new seed. The top bar's **Surprise** (Shift+R) still makes a whole new scene.
 - A fullscreen preview (free users see a small "Made with Hueloop" mark there on designs with Pro content, as on their free exports), a timeline above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size, light-line points, the glass mask, the picture and the text.
 - The preview automatically lowers its resolution to keep editing smooth.
 - **On phones** the top bar and the live preview stay pinned at the top while you scroll the controls, so every change shows in real time. Tabs switch between Presets, Design and Effects, and the preview grows when the keyframe editor is open.
@@ -296,6 +298,7 @@ js/curves.js            Monotone cubic curves and curve presets
 js/presets.js           Canvas sizes, scene presets and their Customize controls
 js/whats-new.js         Release notes (studio What's New window and home page) and the NEW badges' dates
 js/palettes.js          Cinematic palettes and lightness-preserving recoloring
+js/color-names.js       Color names (nearest named color in OKLab) and WCAG text contrast grades
 js/styles.js            Style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): palettes, applying one
 js/keyframes.js         Keyframe and wave tracks: easing, OKLab color and curve-shape interpolation
 js/config.js            Pro checkout links, prices and the license token public key

@@ -1,9 +1,9 @@
 // Controls for the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): the
 // style's own palettes as round swatches, and a few plain sliders for how it looks and moves.
 
-import { h } from './dom.js';
+import { h, icon, toast } from './dom.js';
 import { slider, segmented, note, custom } from './controls.js';
-import { STYLE_MODES, STYLE_INFO, STYLE_PALETTES, applyStylePalette } from '../styles.js';
+import { STYLE_MODES, STYLE_INFO, STYLE_PALETTES, applyStylePalette, surpriseStyle } from '../styles.js';
 
 const is = (...modes) => (s) => modes.includes(s.shape.mode);
 const motion = (s) => s.output === 'motion';
@@ -33,6 +33,18 @@ function paletteChips(store, mode) {
 const cycles = (off) => (v) => (v > 0 ? `${v}×` : off);
 const offOr = (v) => (v > 0 ? v.toFixed(2) : 'Off');
 
+/** "New Sky": another of the style's palettes with new settings and a new seed. */
+function surpriseButton(store, mode) {
+  const el = h('div', { class: 'ctl style-surprise' },
+    h('button', { type: 'button', class: 'btn small', title: `A new ${STYLE_INFO[mode].label.toLowerCase()}: another palette, new settings and a new seed`, onclick: () => {
+      let pal = null;
+      store.update((s) => { pal = surpriseStyle(s); }, { path: '*' });
+      store.commit();
+      if (pal) toast(`${STYLE_INFO[mode].label} · ${pal.name}`);
+    } }, icon('dice', 14), `Surprise: a new ${STYLE_INFO[mode].label.toLowerCase()}`));
+  return custom(el, { when: is(mode) });
+}
+
 const DIRECTIONS = [
   { value: 'up', label: 'Up' }, { value: 'right', label: 'Right' }, { value: 'down', label: 'Down' }, { value: 'left', label: 'Left' },
 ];
@@ -42,6 +54,7 @@ export function styleControls(store) {
   return [
     ...STYLE_MODES.map((m) => note(STYLE_INFO[m].hint, { when: is(m) })),
     ...STYLE_MODES.map((m) => paletteChips(store, m)),
+    ...STYLE_MODES.map((m) => surpriseButton(store, m)),
     // Sky
     R('sky', 'scale', { label: 'Cloud size', min: 0, max: 1, step: 0.01 }),
     R('sky', 'cover', { label: 'Cloud cover', min: 0, max: 1, step: 0.01, hint: 'How much of the sky the clouds fill' }),
