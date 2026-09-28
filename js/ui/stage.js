@@ -126,13 +126,39 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
   };
   const imageHandle = layerHandle('image', '▣', 'Picture');
   const textHandle = layerHandle('text', 'T', 'Text');
+  // Text blocks: a numbered handle where each one is anchored; pressing it selects it in Text.
+  let blockHandles = [];
+  function ensureBlockHandles(n) {
+    if (blockHandles.length === n) return;
+    blockHandles.forEach((el) => el.remove());
+    blockHandles = Array.from({ length: n }, (_, i) => {
+      const el = h('div', { class: 'handle layer-handle block-handle', title: 'Text — drag to move', hidden: true }, String(i + 1));
+      let start = null;
+      el.addEventListener('pointerdown', () => ui.selectTextBlock?.(i));
+      dragHandle(el, (x, y) => {
+        if (!start) return;
+        store.setMany({ [`text.blocks.${i}.x`]: r3(start.ox + x - start.px), [`text.blocks.${i}.y`]: r3(start.oy + y - start.py) }, { commit: false, path: 'text' });
+      }, (px, py) => {
+        const b = store.view().text.blocks[i];
+        start = { ox: b.x, oy: b.y, px, py };
+      });
+      overlay.append(el);
+      return el;
+    });
+  }
   function updateLayerHandles(state, show) {
     const im = state.image;
     imageHandle.hidden = !show || !(im.on && im.asset);
     imageHandle.style.transform = `translate(${im.x * fit.w}px, ${im.y * fit.h}px)`;
     const tx = state.text;
-    textHandle.hidden = !show || !tx.on;
+    textHandle.hidden = !show || !tx.on || !tx.content;
     textHandle.style.transform = `translate(${tx.x * fit.w}px, ${tx.y * fit.h}px)`;
+    const blocks = tx.blocks || [];
+    ensureBlockHandles(blocks.length);
+    blocks.forEach((b, i) => {
+      blockHandles[i].hidden = !show || !tx.on;
+      blockHandles[i].style.transform = `translate(${b.x * fit.w}px, ${b.y * fit.h}px)`;
+    });
   }
 
   function ensureMeshHandles(n) {

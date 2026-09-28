@@ -2,7 +2,7 @@
 // defined per preset in presets.js (falls back to general controls for custom designs).
 
 import { h } from './dom.js';
-import { slider, segmented, toggle, color, colorInput, subhead, note, custom, speedSlider } from './controls.js';
+import { slider, segmented, toggle, color, colorInput, subhead, note, custom, speedSlider, textField } from './controls.js';
 import { getPath, setPath, hydrate, clone } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { presetVariations } from '../variations.js';
@@ -38,6 +38,8 @@ function build(store, spec, getState) {
         return segmented(store, { path, label: c.label, options: c.options, when, hint: c.hint });
       case 'head':
         return subhead(c.label, { when: c.when });
+      case 'text':
+        return textField(store, { path, label: c.label, when, rows: c.rows });
       default:
         return slider(store, { ...c, path, when });
     }

@@ -74,31 +74,60 @@ export const FONTS = [
   { id: 'unbounded', label: 'Unbounded', css: '"Unbounded", sans-serif', google: 'Unbounded:wght@300..800' },
 ];
 
-const requested = new Set();
-
 /** Stylesheet URL for the web fonts a document uses (for the live wallpaper). */
 export function fontStylesheet(state) {
   const f = FONTS.find((x) => x.id === state.text?.font);
   return state.text?.on && f?.google ? `https://fonts.googleapis.com/css2?family=${f.google}&display=swap` : '';
 }
 
-function ensureFont(font, weight, italic) {
-  if (!font.google || typeof document === 'undefined') return;
-  const key = `${font.id}|${weight}|${italic}`;
-  if (requested.has(key)) return;
-  requested.add(key);
-  if (!document.querySelector(`link[data-font="${font.id}"]`)) {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = `https://fonts.googleapis.com/css2?family=${font.google}&display=swap`;
-    link.dataset.font = font.id;
-    document.head.append(link);
+const sheets = new Map(); // font id -> promise of its stylesheet
+const loading = new Map(); // font|weight|italic -> promise of the font
+
+/** The web font's stylesheet, added once; resolves when it has loaded (or failed). */
+function fontSheet(font) {
+  if (!sheets.has(font.id)) {
+    sheets.set(font.id, new Promise((resolve) => {
+      const found = document.querySelector(`link[data-font="${font.id}"]`);
+      const link = found || document.createElement('link');
+      link.addEventListener('load', resolve, { once: true });
+      link.addEventListener('error', resolve, { once: true });
+      if (!found) {
+        link.rel = 'stylesheet';
+        link.href = `https://fonts.googleapis.com/css2?family=${font.google}&display=swap`;
+        link.dataset.font = font.id;
+        document.head.append(link);
+      } else if (link.sheet) resolve();
+    }));
   }
-  const family = font.css.split(',')[0];
-  document.fonts?.load(`${italic ? 'italic ' : ''}${weight} 64px ${family}`).then(() => {
-    fontsVersion++;
-    changed();
-  }).catch(() => {});
+  return sheets.get(font.id);
+}
+
+/** Load a web font; text is redrawn once it arrives. Resolves when it can be drawn. */
+function ensureFont(font, weight, italic) {
+  if (!font.google || typeof document === 'undefined') return Promise.resolve();
+  const key = `${font.id}|${weight}|${italic}`;
+  if (!loading.has(key)) {
+    const family = font.css.split(',')[0];
+    // Only ask for the font once its stylesheet is in: before that the browser doesn't know it.
+    loading.set(key, fontSheet(font)
+      .then(() => document.fonts?.load(`${italic ? 'italic ' : ''}${weight} 64px ${family}`))
+      .then(() => {
+        fontsVersion++;
+        changed();
+      })
+      .catch(() => {}));
+  }
+  return loading.get(key);
+}
+
+/** Resolves when every web font a design's text uses has loaded (for thumbnails and exports). */
+export function fontsReady(state) {
+  const t = state.text;
+  if (!t?.on || typeof document === 'undefined') return Promise.resolve();
+  return Promise.all([t, ...(t.blocks || [])].map((b) => {
+    const font = FONTS.find((f) => f.id === b.font);
+    return font?.google ? ensureFont(font, Math.round(b.weight || 600), !!b.italic) : null;
+  })).then(() => {});
 }
 
 // ---------------------------------------------------------------- text
@@ -117,7 +146,9 @@ export function resolveText(content, now = new Date()) {
 
 /** True when the text layer shows the time or date (it has to be redrawn as the clock ticks). */
 export function hasClock(state) {
-  return !!(state.text && state.text.on && /\{(time|date|day|month|year)\}/.test(state.text.content));
+  const t = state.text;
+  const clock = (s) => /\{(time|date|day|month|year)\}/.test(s || '');
+  return !!(t && t.on && (clock(t.content) || (t.blocks || []).some((b) => clock(b.content))));
 }
 
 /** Font size in pixels to draw at, in steps so small preview-size changes don't redraw the text. */
@@ -175,6 +206,78 @@ export function renderText(t, content, fontPx) {
   return { canvas: c, fontPx };
 }
 
+/**
+ * Draw one piece of text onto a full-canvas 2D context (W x H). Text blocks are placed by their
+ * aligned edge (x) and middle (y); the main text (`centered`) by its middle, as the text layer is.
+ */
+function drawTextBlock(ctx, b, W, H, centered = false) {
+  const content = resolveText(b.content);
+  if (!content) return;
+  const font = FONTS.find((f) => f.id === b.font) || FONTS[0];
+  const weight = Math.round(b.weight || 600);
+  ensureFont(font, weight, !!b.italic);
+  const px = Math.max(1, (b.size || 0.05) * H);
+  const lines = (b.upper ? content.toUpperCase() : content).split('\n');
+  ctx.save();
+  ctx.font = `${b.italic ? 'italic ' : ''}${weight} ${px}px ${font.css}`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${(b.spacing || 0) * px}px`;
+  const widths = lines.map((l) => ctx.measureText(l).width);
+  const maxW = Math.max(...widths);
+  const lineH = px * (b.lineHeight || 1.1);
+  const blockH = lineH * (lines.length - 1) + px * 1.2;
+  const ax = (b.x ?? 0.5) * W;
+  const ay = (b.y ?? 0.5) * H;
+  const left = centered || b.align === 'center' || !b.align ? ax - maxW / 2 : b.align === 'right' ? ax - maxW : ax;
+  const top = ay - blockH / 2;
+  ctx.translate(ax, ay);
+  ctx.rotate(((b.rotation || 0) * Math.PI) / 180);
+  ctx.translate(-ax, -ay);
+  ctx.globalAlpha = b.opacity ?? 1;
+  if (b.pill) {
+    const padX = px * 0.55;
+    const padY = px * 0.32;
+    const w = maxW + padX * 2;
+    const hh = blockH + padY * 2;
+    const r = Math.min(hh / 2, px * 0.7);
+    const x0 = left - padX;
+    const y0 = top - padY;
+    ctx.fillStyle = b.bg || '#111111';
+    ctx.beginPath();
+    ctx.moveTo(x0 + r, y0);
+    ctx.arcTo(x0 + w, y0, x0 + w, y0 + hh, r);
+    ctx.arcTo(x0 + w, y0 + hh, x0, y0 + hh, r);
+    ctx.arcTo(x0, y0 + hh, x0, y0, r);
+    ctx.arcTo(x0, y0, x0 + w, y0, r);
+    ctx.fill();
+  }
+  ctx.fillStyle = b.color || '#ffffff';
+  const glow = (b.glow || 0) * px * 0.5;
+  if (glow > 0) {
+    ctx.shadowColor = b.glowColor || b.color || '#ffffff';
+    ctx.shadowBlur = glow;
+  }
+  lines.forEach((line, i) => {
+    const lw = widths[i];
+    const x = b.align === 'left' ? left : b.align === 'right' ? left + maxW - lw : left + (maxW - lw) / 2;
+    const y = top + px * 0.93 + i * lineH;
+    ctx.fillText(line, x, y);
+    if (glow > 0) ctx.fillText(line, x, y);
+  });
+  ctx.restore();
+}
+
+/** The main text and every text block, drawn over the whole canvas (posters and titles). */
+export function renderTextPage(t, W, H) {
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.textBaseline = 'alphabetic';
+  if (t.content) drawTextBlock(ctx, t, W, H, true);
+  (t.blocks || []).forEach((b) => drawTextBlock(ctx, b, W, H));
+  return c;
+}
+
 /** Make the renderer's layer textures match the document (called once per frame). */
 export function syncLayers(renderer, state, renderH) {
   const im = state.image;
@@ -190,7 +293,19 @@ export function syncLayers(renderer, state, renderH) {
     }
   }
   const t = state.text;
-  if (t && t.on && t.content) {
+  if (t && t.on && t.blocks?.length) {
+    // With text blocks, all the text is drawn over the whole canvas at the output's height.
+    const H = Math.min(2880, Math.max(360, Math.ceil((renderH || 1080) / 180) * 180));
+    const aspect = state.canvas.width / state.canvas.height;
+    const W = Math.max(1, Math.round(H * aspect));
+    const blocks = t.blocks.map((b) => ({ ...b, content: resolveText(b.content) }));
+    const key = JSON.stringify(['page', resolveText(t.content), t.font, t.weight, t.italic, t.upper, t.spacing, t.lineHeight, t.align, t.color, t.glow, t.glowColor,
+      t.size, t.x, t.y, t.rotation, blocks, W, H, fontsVersion]);
+    if (renderer.layerText !== key) {
+      renderer.setSprite(1, renderTextPage({ ...t, content: resolveText(t.content), opacity: 1 }, W, H), { full: true, aspect });
+      renderer.layerText = key;
+    }
+  } else if (t && t.on && t.content) {
     const content = resolveText(t.content);
     const fontPx = fontPxFor(t, renderH || 1080);
     const key = textKey(t, content, fontPx);

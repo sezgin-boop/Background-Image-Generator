@@ -13,7 +13,7 @@ import { shapeControls } from './shapes-panel.js';
 import { customizeControls } from './customize.js';
 import { styleControls } from './style-controls.js';
 import { palettePicker, picturePalettes } from './palette-picker.js';
-import { imageLayerControls, textLayerControls } from './layers-panel.js';
+import { imageLayerControls, textLayerControls, textBlockControls } from './layers-panel.js';
 
 export const BLEND_OPTIONS = [
   { value: 'normal', label: 'Normal' },
@@ -267,10 +267,10 @@ export function buildPanels({ store, ui, getLut, left, right }) {
   }), { label: 'Image', active: (s) => !!s.image.asset && s.image.on });
 
   addR(section({
-    id: 'text', title: 'Text',
+    id: 'text', title: 'Text', fresh: isNew('posters'),
     badge: (s) => (s.text.on ? (s.text.place === 'over' ? 'On top' : 'Behind glass') : 'Off'),
-    items: textLayerControls(store),
-  }), { label: 'Text', active: (s) => s.text.on });
+    items: [...textLayerControls(store), ...textBlockControls(store, ui)],
+  }), { label: 'Text', active: (s) => s.text.on, fresh: isNew('posters') });
 
   addR(section({
     id: 'warp', title: 'Warp', badge: (s) => (s.distort.warp > 0 || s.distort.liquid > 0 ? 'On' : 'Off'), items: [

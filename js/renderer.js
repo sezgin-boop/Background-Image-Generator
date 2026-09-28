@@ -3079,7 +3079,12 @@ void main() {
     }
     const tx = state.text;
     const ti = this.sprInfo[1];
-    if (tx && tx.on && ti && ti.fontPx) {
+    if (tx && tx.on && ti && ti.full) {
+      // All the text drawn over the whole canvas, at full height and the canvas's own shape.
+      S.A.set([0, 0, ti.aspect / 2, 0.5], 4);
+      S.B.set([1, 0, tx.opacity ?? 1, place(tx.place)], 4);
+      S.C.set([R.BLENDS[tx.blend] ?? 0, tx.distort ? 1 : 0, 0, 0], 4);
+    } else if (tx && tx.on && ti && ti.fontPx) {
       const unit = Math.max(0.005, tx.size || 0.1) / ti.fontPx;
       const a = ((tx.rotation || 0) * Math.PI) / 180;
       S.A.set([((tx.x ?? 0.5) - 0.5) * aspect, (tx.y ?? 0.5) - 0.5, (ti.w * unit) / 2, (ti.h * unit) / 2], 4);
