@@ -7,6 +7,29 @@
 
 export const RELEASES = [
   {
+    id: '2026-09-28e',
+    date: '2026-09-28',
+    title: 'Color names, contrast and style surprises',
+    summary: 'See what every color is called, where text stays readable, and roll a new take on any style.',
+    items: [
+      {
+        icon: 'tag', tone: 'pink', title: 'Color names and grades',
+        text: 'Colors, in the bar above the canvas, tags every color in your design with a name (Dusty rose, Cobalt, Sage…), its hex code, and how white and black text read on it: AAA, AA, AA+ for large text only, or Fail. Click a tag to copy the hex code. In Mesh, Flow, Retro and Watercolor each tag sits next to its dot.',
+        try: { type: 'tool', id: 'labels', label: 'Show color names' },
+      },
+      {
+        icon: 'contrast', tone: 'amber', title: 'Contrast view',
+        text: 'Contrast shades the parts of the design where white, black or your own text color would be hard to read, and the parts where only large text works, with the share of each. It follows the frame you are on, so you can find a calm spot for a headline in a moving design.',
+        try: { type: 'tool', id: 'contrast', label: 'Check contrast' },
+      },
+      {
+        icon: 'dice', tone: 'violet', title: 'Surprise within a style',
+        text: 'Under the palettes of Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk and Skyline: one click for another palette, new settings and a new seed of the same style.',
+        try: { type: 'section', id: 'shape', label: 'Open Shape' },
+      },
+    ],
+  },
+  {
     id: '2026-09-28d',
     date: '2026-09-28',
     title: 'Mist, watercolor, silk and skylines',
@@ -211,6 +234,7 @@ const FEATURES = {
   'whats-new': '2026-09-28',
   styles: '2026-09-28',
   styles2: '2026-09-28',
+  'color-check': '2026-09-28',
 };
 const NEW_DAYS = 42;
 

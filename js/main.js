@@ -26,6 +26,7 @@ import { keyTimes } from './keyframes.js';
 import { restoreAssets, usedAssets, onLayersChange, hasClock } from './layers.js';
 import { addImageFile } from './ui/layers-panel.js';
 import { createDevicePreview } from './ui/device-preview.js';
+import { createColorCheck } from './ui/color-check.js';
 import { createPresetBrowser } from './ui/preset-browser.js';
 import { createWhatsNew } from './ui/whats-new-dialog.js';
 
@@ -569,6 +570,9 @@ async function main() {
   const deviceBtn = $('device');
   deviceBtn.prepend(icon('phone', 14));
   ui.device = createDevicePreview({ store, frame: $('frame'), button: deviceBtn });
+  $('labels').prepend(icon('tag', 14));
+  $('contrast').prepend(icon('contrast', 14));
+  ui.colorCheck = createColorCheck({ store, ui, frame: $('frame'), labelsBtn: $('labels'), contrastBtn: $('contrast') });
 
   const curvesBtn = $('curves-toggle');
   curvesBtn.prepend(icon('curve', 14));
@@ -639,6 +643,9 @@ async function main() {
       } else if (a.type === 'filter') {
         setLeftView('presets', true);
         presetBrowser.setFilter(a.id);
+      } else if (a.type === 'tool') {
+        if (a.id === 'labels' && !ui.colorCheck.labels) ui.colorCheck.setLabels(true);
+        if (a.id === 'contrast' && !ui.colorCheck.contrast) ui.colorCheck.setContrast(true);
       } else if (a.type === 'section') {
         ui.openSection?.(a.id);
         if (a.add === 'shape3d') ui.addElement?.('shape3d');

@@ -148,3 +148,39 @@ export function applyStylePalette(state, mode, palette) {
   state.palette = '';
   state.variation = '';
 }
+
+// ---- Surprise within a style: another of its palettes and new settings, kept within ranges that
+// always look good, and a new seed (a different sky, range of mountains or city).
+const pickOf = (rand, arr) => arr[Math.floor(rand() * arr.length)];
+const SURPRISE = {
+  sky: (r, k, pick) => ({ ...k, scale: r(0.25, 0.75), warp: r(0.2, 0.9), wind: r(0.2, 0.7), cover: r(0.3, 0.75), horizon: r(0.3, 0.7), softness: r(0.3, 0.7), direction: pick(['right', 'right', 'left', 'up']) }),
+  aurora: (r, k) => ({ ...k, scale: r(0.3, 0.7), fold: r(0.3, 1), drift: r(0.2, 0.6), height: r(0.3, 0.8), stars: r(0.3, 0.9), position: r(0.35, 0.65) }),
+  flow: (r, k) => ({ ...k, scale: r(0.3, 0.7), distortion: r(0.3, 1), swirl: r(-0.4, 0.4) }),
+  retro: (r, k) => ({ ...k, size: r(0.4, 0.7), softness: r(0.4, 0.8) }),
+  mist: (r, k, pick, rand) => ({ ...k, ranges: Math.round(r(3, 7)), horizon: r(0.3, 0.55), peaks: r(0.4, 0.8), sharpness: r(0.1, 0.8), haze: r(0.4, 0.85), sun: rand() < 0.25 ? 0 : r(0.3, 0.7), sunX: r(0.15, 0.85) }),
+  watercolor: (r, k, pick) => ({ ...k, wash: pick(['wet', 'wet', 'pools', 'glaze']), size: r(0.25, 0.5), wetness: r(0.3, 0.7), pigment: r(0.65, 1), edges: r(0.3, 1), blooms: r(0, 0.7), granulation: r(0.2, 0.6) }),
+  silk: (r, k) => ({ ...k, folds: r(0.15, 0.6), depth: r(0.4, 0.8), drape: r(0.2, 0.7), angle: Math.round(r(-60, 60)), gather: r(0, 0.6), closeup: r(0, 0.4), light: Math.round(r(-120, 60)), lustre: r(0.3, 0.9), highlights: r(0.4, 0.9) }),
+  skyline: (r, k, pick, rand) => ({ ...k, city: pick(['downtown', 'downtown', 'towers', 'oldtown']), rows: Math.round(r(2, 3)), height: r(0.35, 0.7), density: r(0.3, 0.7), windows: r(0.2, 0.7), horizon: r(0.62, 0.8), haze: r(0.3, 0.8), sun: rand() < 0.4 ? 0 : r(0.3, 0.7), sunX: r(0.15, 0.85), water: rand() < 0.3 ? 0 : r(0.4, 0.9) }),
+};
+
+/** A new take on the current style (mutates). Returns the palette used, or null outside a style. */
+export function surpriseStyle(state, rand = Math.random) {
+  const mode = state.shape.mode;
+  if (!STYLE_MODES.includes(mode)) return null;
+  const list = STYLE_PALETTES[mode];
+  const now = state.gradient.stops.map((st) => st.color.toLowerCase()).join();
+  const others = list.filter((p) => p.colors.map((c) => c.toLowerCase()).join() !== now);
+  const pal = pickOf(rand, others.length ? others : list);
+  applyStylePalette(state, mode, pal);
+  if (SPOTS[mode]) {
+    state.gradient.stops.forEach((st) => {
+      st.x = +(0.15 + rand() * 0.7).toFixed(3);
+      st.y = +(0.15 + rand() * 0.7).toFixed(3);
+    });
+  }
+  const r = (a, b) => +(a + rand() * (b - a)).toFixed(3);
+  state.style ||= {};
+  state.style[mode] = SURPRISE[mode](r, state.style[mode] || {}, (arr) => pickOf(rand, arr), rand);
+  state.distort.seed = Math.floor(rand() * 1000);
+  return pal;
+}
