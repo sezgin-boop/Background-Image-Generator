@@ -249,6 +249,14 @@ export function defaultState() {
       noiseScale: 1.6,
       noiseDetail: 4,
     },
+    // Settings of the style modes (Sky, Aurora, Flow, Retro), kept per style so switching back
+    // finds them as they were.
+    style: {
+      sky: { scale: 0.45, warp: 0.5, wind: 0.4, speed: 1, direction: 'right', cover: 0.5, horizon: 0.5, softness: 0.5 },
+      aurora: { scale: 0.45, fold: 0.6, drift: 0.4, speed: 1, direction: 'up', height: 0.5, stars: 0.6, position: 0.5 },
+      flow: { scale: 0.5, distortion: 0.6, swirl: 0.1, speed: 1 },
+      retro: { size: 0.55, softness: 0.6 },
+    },
     distort: {
       warp: 0.32,
       warpScale: 1.2,

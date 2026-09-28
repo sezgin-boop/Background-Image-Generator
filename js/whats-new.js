@@ -7,6 +7,38 @@
 
 export const RELEASES = [
   {
+    id: '2026-09-28c',
+    date: '2026-09-28',
+    title: 'Skies, auroras, flow and retro',
+    summary: 'Four new kinds of design, each with its own palettes and controls, and 22 presets to start from.',
+    items: [
+      {
+        icon: 'cloud', tone: 'blue', title: 'Sky',
+        text: 'Soft clouds drifting over a sky that gets lighter toward the horizon. Set cloud size, cover, billow and softness, and which way the wind blows. Twelve sky palettes, from Blue sky and Golden hour to Storm and Night sky.',
+        presets: ['blue-sky', 'golden-hour-sky', 'blossom-sky', 'storm-clouds', 'night-clouds'],
+        try: { type: 'filter', id: 'skies', label: 'See Sky & aurora presets' },
+      },
+      {
+        icon: 'aurora', tone: 'mint', title: 'Aurora',
+        text: 'Curtains of light rising from a folding band over a starry night. Choose how high the curtains reach, how much the band folds and how the rays dance. Eight aurora palettes.',
+        presets: ['northern-lights', 'violet-veil', 'polar-dawn', 'emerald-night', 'solar-storm'],
+        try: { type: 'preset', id: 'northern-lights', label: 'Try Northern Lights' },
+      },
+      {
+        icon: 'wave', tone: 'violet', title: 'Flow',
+        text: 'A soft fluid blend where every color is a spot you drag on the canvas. Scale, distortion and swirl shape it; in motion it keeps flowing and loops without a jump. Twelve flow palettes.',
+        presets: ['moonstone-flow', 'lagoon-flow', 'electric-tide', 'midnight-bloom', 'rose-gold-flow'],
+        try: { type: 'filter', id: 'flow', label: 'See Flow & retro presets' },
+      },
+      {
+        icon: 'palette', tone: 'amber', title: 'Retro',
+        text: 'Soft, grainy blobs of color on a ground, like a 70s poster. Drag the blobs, change their size and softness, and let them drift. Eight retro palettes, such as Vaporwave, Seventies and Miami.',
+        presets: ['sunset-pop', 'vaporwave', 'seventies', 'miami', 'cosmic-retro'],
+        try: { type: 'preset', id: 'vaporwave', label: 'Try Vaporwave' },
+      },
+    ],
+  },
+  {
     id: '2026-09-28b',
     date: '2026-09-28',
     title: 'Glass at dusk, a voice orb and mono palettes',
@@ -145,6 +177,7 @@ const FEATURES = {
   window: '2026-09-28',
   'globe-waves': '2026-09-28',
   'whats-new': '2026-09-28',
+  styles: '2026-09-28',
 };
 const NEW_DAYS = 42;
 

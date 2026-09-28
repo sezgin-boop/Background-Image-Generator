@@ -31,6 +31,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
 
   const needsCenter = (s) =>
     CENTER_MODES.has(s.shape.mode) ||
+    (s.shape.mode === 'flow' && s.style?.flow?.swirl !== 0) ||
     s.distort.swirl !== 0 || s.distort.ripple !== 0 || s.distort.kaleido >= 2 ||
     s.patterns.some((l) => l.on && l.type === 'rings') ||
     (s.dots.on && (s.dots.layout === 'radial' || s.dots.wave > 0)) ||
@@ -511,7 +512,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
   /** Called every rendered frame to keep handles glued to animated points. */
   function updateHandles(state, loopT) {
     const show = handlesVisible && !ui.fullscreen;
-    const isMesh = state.shape.mode === 'mesh';
+    const isMesh = ['mesh', 'flow', 'retro'].includes(state.shape.mode);
     ensureMeshHandles(isMesh ? state.gradient.stops.length : 0);
     if (isMesh) {
       const pts = Renderer.meshPoints(state, loopT);
