@@ -181,8 +181,7 @@ async function main() {
 
   function applyPreset(p) {
     const output = store.state.output;
-    // Posters bring their own shape (a story is 9:16, an album cover square); Undo brings yours back.
-    const next = presetState(p, p.state.canvas ? null : store.state.canvas);
+    const next = presetState(p, store.state.canvas);
     next.output = output;
     // Your picture and text stay when the preset has none of its own; a preset's own text
     // (left as the preset made it) goes away with that preset.
@@ -196,7 +195,7 @@ async function main() {
     ui.element = 0;
     time = output === 'still' ? time : 0;
     designsUi.detach();
-    toast(p.state.canvas ? `Preset · ${p.name} · ${next.canvas.width} × ${next.canvas.height}` : `Preset · ${p.name}`);
+    toast(`Preset · ${p.name}`);
   }
 
   /** Open a saved design (Undo brings back what was open before). */

@@ -151,7 +151,7 @@ export function speedSlider(store, { when } = {}) {
   return { el: row, sync, when };
 }
 
-/** A box for words on the design (poster titles, names, dates), bound to a path. */
+/** A box for words on the design (titles, names, dates), bound to a path. */
 export function textField(store, { path: rawPath, label, when, rows = 1, max = 300 }) {
   const path = () => resolve(rawPath);
   const area = h('textarea', { class: 'text-content', rows, maxlength: max, spellcheck: 'false', 'aria-label': label });

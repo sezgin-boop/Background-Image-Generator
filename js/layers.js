@@ -266,7 +266,7 @@ function drawTextBlock(ctx, b, W, H, centered = false) {
   ctx.restore();
 }
 
-/** The main text and every text block, drawn over the whole canvas (posters and titles). */
+/** The main text and every text block, drawn over the whole canvas. */
 export function renderTextPage(t, W, H) {
   const c = document.createElement('canvas');
   c.width = W;

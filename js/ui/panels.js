@@ -267,10 +267,10 @@ export function buildPanels({ store, ui, getLut, left, right }) {
   }), { label: 'Image', active: (s) => !!s.image.asset && s.image.on });
 
   addR(section({
-    id: 'text', title: 'Text', fresh: isNew('posters'),
+    id: 'text', title: 'Text', fresh: isNew('more-text'),
     badge: (s) => (s.text.on ? (s.text.place === 'over' ? 'On top' : 'Behind glass') : 'Off'),
     items: [...textLayerControls(store), ...textBlockControls(store, ui)],
-  }), { label: 'Text', active: (s) => s.text.on, fresh: isNew('posters') });
+  }), { label: 'Text', active: (s) => s.text.on, fresh: isNew('more-text') });
 
   addR(section({
     id: 'warp', title: 'Warp', badge: (s) => (s.distort.warp > 0 || s.distort.liquid > 0 ? 'On' : 'Off'), items: [

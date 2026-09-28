@@ -2,9 +2,13 @@
 // all hues turn together (so a two-color design stays two colors, just in another family) and
 // lightness stays, so dark designs stay dark and bright ones stay bright. Designs that are mostly
 // gray get a gentle tint instead. Text and pictures keep their colors.
+//
+// Presets of the styles (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline) use the style's
+// own palettes instead: Blue Sky at golden hour, at night, in a storm…
 
 import { hexToOklch, oklchToHex } from './color.js';
 import { getPath, setPath } from './state.js';
+import { STYLE_MODES, STYLE_PALETTES, styleStops } from './styles.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const SKIP = new Set(['text', 'image', 'canvas', 'tracks']);
@@ -112,6 +116,7 @@ export function hueShifter(base) {
  * Each has { id, name, apply(state) }; apply recolors a state in place.
  */
 export function presetVariations(base) {
+  if (STYLE_MODES.includes(base.shape?.mode)) return styleVariations(base);
   const { hue, chroma } = profile(base);
   const neutral = chroma < 0.035;
   const out = [{ id: 'original', name: 'Original', apply: (s) => recolor(s, base, (x) => x) }];
@@ -124,5 +129,24 @@ export function presetVariations(base) {
     out.push({ id: m.id, name: m.name, apply: (s) => recolor(s, base, fn) });
   }
   if (!neutral) out.push({ id: 'mono', name: 'Mono', apply: (s) => recolor(s, base, mono) });
+  return out;
+}
+
+/** A style preset in each of its style's other palettes (its settings and color spots stay). */
+function styleVariations(base) {
+  const mode = base.shape.mode;
+  const own = base.gradient.stops.map((st) => st.color.toLowerCase()).join();
+  const out = [{ id: 'original', name: 'Original', apply: (s) => recolor(s, base, (x) => x) }];
+  for (const pal of STYLE_PALETTES[mode]) {
+    if (pal.colors.map((c) => c.toLowerCase()).join() === own) continue;
+    out.push({
+      id: `pal-${pal.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      name: pal.name,
+      apply: (s) => {
+        recolor(s, base, (x) => x);
+        s.gradient.stops = styleStops(mode, pal.colors, base.gradient.stops);
+      },
+    });
+  }
   return out;
 }

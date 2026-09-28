@@ -1231,6 +1231,7 @@ float loopNoise(vec2 uv, float period, float alpha) {
   return mix(psrd(vec2(x, uv.y), alpha, g), psrd(vec2(x - period, uv.y), alpha, g), t);
 }
 
+#ifdef STYLE_MODES
 // ---- Style modes. Each returns a position in the gradient (0 = its first color, 1 = its last),
 // so palettes, color variations and code export work with them like any other mode.
 
@@ -1628,6 +1629,8 @@ vec3 watercolor(vec2 p, out float tv) {
   tv = clamp(total * 0.5, 0.0, 1.0);
   return max(col, 0.0);
 }
+
+#endif
 
 // Light streaks: sharp blades of prism light in rows, each split into an orange upper edge, a white
 // core and a blue lower edge, in two groups with a dark seam between them. Their tilt grows from left
@@ -2321,15 +2324,23 @@ void main() {
   if (u_mode == 6 || u_mode == 10 || u_mode == 11) {
     vec3 lab = vec3(0.0);
     float wsum = 0.0, tsum = 0.0;
+#ifdef STYLE_MODES
     vec2 pm = u_mode == 10 ? flowWarp(p) : p;
     // Retro: the first color is the ground; the others are soft blobs on it ([0] size, softness).
     float rr = 0.1 + 0.42 * u_style[0].x;
     float rk = mix(5.0, 1.3, u_style[0].y);
+#else
+    vec2 pm = p;
+#endif
     for (int i = 0; i < 16; i++) {
       if (i >= u_meshCount) break;
       vec2 dd = pm - u_meshPos[i];
+#ifdef STYLE_MODES
       float w = u_mode == 11 ? (i == 0 ? 0.22 : 6.0 * exp(-pow(length(dd) / rr, rk)))
         : 1.0 / (pow(dot(dd, dd), u_meshPow) + 1e-7);
+#else
+      float w = 1.0 / (pow(dot(dd, dd), u_meshPow) + 1e-7);
+#endif
       float ti = curveAt(wrapT(u_meshT[i] + u_offset), 2.0);
       lab += w * linToOklab(gradAt(ti));
       wsum += w;
@@ -2337,8 +2348,10 @@ void main() {
     }
     col = max(oklabToLin(lab / wsum), 0.0);
     tv = tsum / wsum;
+#ifdef STYLE_MODES
   } else if (u_mode == 13) {
     col = watercolor(p, tv);
+#endif
   } else {
     float t;
     if (u_mode == 0) {
@@ -2383,6 +2396,7 @@ void main() {
       else if (u_combine == 8) t = cy < 0.5 ? 2.0 * cx * cy : 1.0 - 2.0 * (1.0 - cx) * (1.0 - cy);
       else if (u_combine == 9) t = cy < 0.5 ? cx - (1.0 - 2.0 * cy) * cx * (1.0 - cx) : cx + (2.0 * cy - 1.0) * (sqrt(max(cx, 0.0)) - cx);
       else t = cx + cy - 2.0 * cx * cy;
+#ifdef STYLE_MODES
     } else if (u_mode == 8) {
       t = skyT(p);
     } else if (u_mode == 9) {
@@ -2393,6 +2407,7 @@ void main() {
       t = silkT(p);
     } else if (u_mode == 15) {
       t = skylineT(p);
+#endif
     } else {
       t = 0.5 + 0.9 * fbm(d / u_zoom * u_noiseScale + u_seed + vec2(3.1, 7.7), u_evolve, u_noiseDetail, u_flow);
     }
@@ -2966,7 +2981,11 @@ void main() {
       gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
       ...gl.getParameter(gl.MAX_VIEWPORT_DIMS),
     );
+    // The style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline) live in a second
+    // version of the scene shader, built the first time one is shown, so every other design keeps a
+    // smaller, faster shader.
     this.sceneProg = this._program(Renderer.VERT, Renderer.SCENE);
+    this.styleProg = null;
     this.postProg = this._program(Renderer.VERT, Renderer.POST);
     this.globeProg = this._program(Renderer.GLOBE_VERT, Renderer.GLOBE_FRAG);
     this.globes = [];
@@ -3685,7 +3704,8 @@ void main() {
     }
 
     // ---- Scene pass
-    const sp = this.sceneProg;
+    const sp = (R.MODES[s.mode] ?? 0) >= 8 ? this._styleProgram() : this.sceneProg;
+    this.curScene = sp;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fbo);
     gl.viewport(0, 0, width, height);
     gl.useProgram(sp.prog);
@@ -3897,7 +3917,13 @@ void main() {
       gl.drawArrays(gl.POINTS, 0, rows * rows * 2);
     }
     gl.disable(gl.BLEND);
-    gl.useProgram(this.sceneProg.prog);
+    gl.useProgram((this.curScene || this.sceneProg).prog);
+  }
+
+  /** The scene shader with the style modes, built on first use. */
+  _styleProgram() {
+    this.styleProg ||= this._program(Renderer.VERT, Renderer.SCENE.replace('#version 300 es\n', '#version 300 es\n#define STYLE_MODES\n'));
+    return this.styleProg;
   }
 
   dispose() {
@@ -3911,6 +3937,7 @@ void main() {
     gl.deleteTexture(this.lineTex);
     gl.deleteTexture(this.shapeTex);
     gl.deleteProgram(this.sceneProg.prog);
+    if (this.styleProg) gl.deleteProgram(this.styleProg.prog);
     gl.deleteProgram(this.postProg.prog);
     gl.deleteProgram(this.globeProg.prog);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
