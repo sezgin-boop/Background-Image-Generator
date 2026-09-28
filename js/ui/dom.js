@@ -74,6 +74,7 @@ const ICON_PATHS = {
   toStart: '<path d="M6 5v14"/><path d="M18 5.5v13a.8.8 0 0 1-1.2.7l-9-6.5a.8.8 0 0 1 0-1.4l9-6.5a.8.8 0 0 1 1.2.7Z" fill="currentColor" stroke="none"/>',
   keyPrev: '<path d="m15 6-6 6 6 6"/><path d="M19 9.5 21.5 12 19 14.5 16.5 12Z" fill="currentColor" stroke="none"/>',
   keyNext: '<path d="m9 6 6 6-6 6"/><path d="M5 9.5 7.5 12 5 14.5 2.5 12Z" fill="currentColor" stroke="none"/>',
+  pencil: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5Z"/><path d="M13.5 7l3 3"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>',
   rows: '<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>',
   sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',

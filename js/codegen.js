@@ -157,7 +157,7 @@ function objectLayers(state) {
       if (el.haze > 0) layers.push({ x: el.x, y: el.y, r: Math.max(0.1, (el.rise || 0.8) * 0.45), stops: [{ color: el.glowColor, a: Math.min(0.7, el.haze * 0.35), pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
       skipped.add('sparks');
     } else {
-      skipped.add({ orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams' }[el.type] || 'objects');
+      skipped.add({ orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams', shape3d: '3D shapes' }[el.type] || 'objects');
     }
   }
   // Stops must run from 0 to 1 in order (SwiftUI and Flutter reject anything else).
@@ -194,6 +194,7 @@ export function buildModel(state, samples) {
   if ((d.warp || 0) + (d.liquid || 0) > 0.2) notes.push('warp');
   if (state.text?.on) notes.push('text');
   if (state.image?.on && state.image.asset) notes.push('the image layer');
+  if ((state.shapes || []).some((sh) => sh.on !== false)) notes.push('drawn shapes');
   let model;
   const native = gradientOnly(state) || !samples;
   const [layers, skipped] = native ? objectLayers(state) : [[], []];
@@ -654,6 +655,11 @@ const GLASS_WORDS = {
   frosted: 'behind frosted glass', clear: 'behind a clear glass pane', orb: 'with a glass lens sphere',
 };
 
+const SHAPE_WORDS = {
+  line: 'lines', arrow: 'arrows', rect: 'rectangles', circle: 'circles', corners: 'corner brackets', cross: 'small crosses',
+  polygon: 'polygons', star: 'stars', squiggle: 'squiggles', arc: 'arcs',
+};
+
 function objectWords(el) {
   switch (el.type) {
     case 'sun': {
@@ -674,6 +680,11 @@ function objectWords(el) {
     }
     case 'streaks': return `sharp diagonal streaks of ${colorName(el.glowColor)} light with white cores and ${colorName(el.accent)} prism edges, fanning out from a dark center line`;
     case 'sparks': return `${el.feather > 0.6 ? 'soft, out-of-focus' : 'tiny glowing'} ${colorName(el.color)} sparks rising from the bottom${el.flare > 0.3 ? ', glinting like little stars' : ''}${el.haze > 0.3 ? ` above a warm ${colorName(el.glowColor)} glow` : ''}`;
+    case 'shape3d': {
+      const solid = { sphere: 'sphere', torus: 'torus (donut)', cube: 'rounded cube', pill: 'capsule', cylinder: 'cylinder', gem: 'faceted gem', cone: 'cone', blob: 'organic blob' }[el.shape] || 'shape';
+      const mat = { glass: 'clear glass 3D', chrome: 'mirror-chrome 3D', clay: `matte ${colorName(el.color)} clay 3D`, iridescent: 'iridescent pearly 3D' }[el.material] || '3D';
+      return `a floating ${mat} ${solid}${el.material === 'glass' ? ' refracting the background' : ''}${el.shadow > 0.2 ? ' with a soft contact shadow' : ''}`;
+    }
     default: return '';
   }
 }
@@ -718,6 +729,13 @@ export function aiPrompt(state, m, target = 'image') {
   if (d.mirror !== 'off') parts.push('mirrored symmetrically');
   const objs = (state.elements || []).filter((el) => el.on !== false).map(objectWords).filter(Boolean);
   if (objs.length) parts.push(`featuring ${[...new Set(objs)].join(', ')}`);
+  const drawn = (state.shapes || []).filter((sh) => sh.on !== false);
+  if (drawn.length) {
+    const kinds = [...new Set(drawn.map((sh) => SHAPE_WORDS[sh.kind]).filter(Boolean))].slice(0, 4);
+    const hand = drawn.some((sh) => sh.sketch > 0.3);
+    const glow = drawn.some((sh) => sh.glow > 0.6);
+    parts.push(`with ${hand ? 'hand-drawn doodles' : glow ? 'glowing neon outlines' : 'thin minimal line marks'} (${kinds.join(', ')}) in ${[...new Set(drawn.map((sh) => colorName(sh.color)))].slice(0, 2).join(' and ')}`);
+  }
   if (state.glass.style !== 'none') parts.push(state.glass.maskShape === 'card' ? 'with a frosted glass card in the middle' : GLASS_WORDS[state.glass.style] || 'behind glass');
   const pats = (state.patterns || []).filter((l) => l.on && PATTERN_WORDS[l.type]).map((l) => `${PATTERN_WORDS[l.type]} in ${colorName(l.color)}`);
   if (pats.length) parts.push(`overlaid with ${[...new Set(pats)].join(' and ')}${(state.patterns || []).some((l) => l.on && l.warp > 0.2) ? ' that bend and flow' : ''}`);

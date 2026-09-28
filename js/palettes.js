@@ -95,11 +95,55 @@ function toHex([L, a, b]) {
 /** Every color in an object's color fields (element colors live under these keys). */
 const ELEMENT_COLOR_KEYS = ['color', 'glowColor', 'rimColor', 'midColor', 'coolColor', 'shadowColor', 'accent', 'hazeColor', 'tailColor'];
 
+// Palettes applied one after another all start from the design's own colors (the ones it had
+// before the first of them), so they replace each other instead of stacking up and drifting
+// darker. Once a color is changed by hand, the colors as they are become the new starting point.
+let paletteChain = null; // { base: snapshot, after: JSON of the colors the last palette left }
+function colorSnapshot(state) {
+  const a = state.adjust || {};
+  return {
+    stops: state.gradient.stops.map((s) => s.color),
+    els: (state.elements || []).map((el) => ELEMENT_COLOR_KEYS.map((k) => el[k])),
+    shapes: (state.shapes || []).map((s) => s.color),
+    tracks: (state.tracks || []).map((tr) => ({ keys: (tr.keys || []).map((k) => (typeof k.v === 'string' ? k.v : null)), from: tr.wave?.from, to: tr.wave?.to })),
+    grade: [a.split, a.shadowTint, a.highlightTint],
+  };
+}
+function restoreSnapshot(state, snap) {
+  state.gradient.stops.forEach((s, i) => (s.color = snap.stops[i]));
+  (state.elements || []).forEach((el, i) => ELEMENT_COLOR_KEYS.forEach((k, j) => {
+    if (typeof snap.els[i]?.[j] === 'string') el[k] = snap.els[i][j];
+  }));
+  (state.shapes || []).forEach((s, i) => {
+    if (typeof snap.shapes[i] === 'string') s.color = snap.shapes[i];
+  });
+  (state.tracks || []).forEach((tr, i) => {
+    const t = snap.tracks[i];
+    if (!t) return;
+    (tr.keys || []).forEach((k, j) => {
+      if (typeof t.keys[j] === 'string') k.v = t.keys[j];
+    });
+    if (tr.wave) {
+      if (typeof t.from === 'string') tr.wave.from = t.from;
+      if (typeof t.to === 'string') tr.wave.to = t.to;
+    }
+  });
+  if (state.adjust) [state.adjust.split, state.adjust.shadowTint, state.adjust.highlightTint] = snap.grade;
+}
+
 /**
  * Recolor a state with a palette (mutates). Gradient stops and object colors are mapped by their
  * lightness onto the palette, keeping a share of the original lightness so the design holds.
  */
 export function applyPalette(state, palette, { grade = true } = {}) {
+  const now = JSON.stringify(colorSnapshot(state));
+  if (paletteChain && paletteChain.after === now) restoreSnapshot(state, paletteChain.base);
+  else paletteChain = { base: colorSnapshot(state), after: '' };
+  recolor(state, palette, grade);
+  paletteChain.after = JSON.stringify(colorSnapshot(state));
+}
+
+function recolor(state, palette, grade) {
   const labs = palette.colors.map(lab);
   const keep = palette.keep ?? DEFAULT_KEEP[palette.group] ?? 0.6;
   const stops = [...state.gradient.stops].sort((a, b) => a.pos - b.pos);
@@ -127,17 +171,19 @@ export function applyPalette(state, palette, { grade = true } = {}) {
   for (const el of state.elements || []) {
     for (const k of ELEMENT_COLOR_KEYS) if (typeof el[k] === 'string') el[k] = map(el[k]);
   }
+  for (const sh of state.shapes || []) if (typeof sh.color === 'string') sh.color = map(sh.color);
   // Animated colors: recolor every key and wave color the same way.
   for (const tr of state.tracks || []) {
     const m = tr.path.match(/^gradient\.stops\.(\d+)\.color$/);
     const isEl = /^elements\.\d+\.(\w+)$/.test(tr.path) && ELEMENT_COLOR_KEYS.includes(tr.path.split('.')[2]);
-    if (!m && !isEl) continue;
+    const isShape = /^shapes\.\d+\.color$/.test(tr.path);
+    if (!m && !isEl && !isShape) continue;
     const pos = m ? state.gradient.stops[+m[1]]?.pos : undefined;
-    const recolor = (v) => (typeof v === 'string' && v.startsWith('#') ? map(v, pos) : v);
-    tr.keys.forEach((k) => (k.v = recolor(k.v)));
+    const re = (v) => (typeof v === 'string' && v.startsWith('#') ? map(v, pos) : v);
+    tr.keys.forEach((k) => (k.v = re(k.v)));
     if (tr.wave) {
-      tr.wave.from = recolor(tr.wave.from);
-      tr.wave.to = recolor(tr.wave.to);
+      tr.wave.from = re(tr.wave.from);
+      tr.wave.to = re(tr.wave.to);
     }
   }
   if (grade) {

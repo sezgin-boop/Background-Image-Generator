@@ -6,7 +6,60 @@ export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
 export const MAX_LINES = 4;
-export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks', 'streaks'];
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks', 'streaks', 'shape3d'];
+export const MAX_SHAPES = 16;
+export const SHAPE_KINDS = ['line', 'arrow', 'rect', 'circle', 'corners', 'cross', 'polygon', 'star', 'squiggle', 'arc'];
+
+/**
+ * Drawn shapes (lines, boxes, circles, brackets…): outlines drawn over the background, clean or
+ * hand-drawn. x, y: center (canvas uv). w, h: full width and height as a share of the canvas height.
+ * width: stroke width in pixels at 1080p.
+ */
+export function defaultShape(kind = 'rect') {
+  const base = {
+    kind,
+    on: true,
+    x: 0.5,
+    y: 0.5,
+    w: 0.36,
+    h: 0.24,
+    rotation: 0,
+    color: '#ffffff',
+    opacity: 0.85,
+    width: 2,
+    glow: 0.25,
+    sketch: 0,
+    dash: 0,
+    radius: 0,
+    sides: 6,
+    span: 270,
+    waves: 3,
+    corner: 0.22,
+    gap: 0,
+    anim: 'none',
+    animCycles: 1,
+    animAmount: 0.5,
+    seed: 1,
+  };
+  switch (kind) {
+    case 'line':
+    case 'arrow':
+      return { ...base, w: 0.5, h: 0.08 };
+    case 'circle':
+    case 'polygon':
+    case 'star':
+    case 'arc':
+      return { ...base, w: 0.3, h: 0.3 };
+    case 'corners':
+      return { ...base, w: 0.5, h: 0.32, width: 1.6 };
+    case 'cross':
+      return { ...base, w: 0.06, h: 0.06, width: 1.4, gap: 0.2 };
+    case 'squiggle':
+      return { ...base, w: 0.5, h: 0.05 };
+    default:
+      return base;
+  }
+}
 
 export function defaultPatternLayer(type = 'grid') {
   return {
@@ -99,6 +152,15 @@ export function defaultElement(type = 'orb') {
         ...common, size: 0.95, count: 22, length: 0.46, width: 0.038, angle: 10, fan: 20, jitter: 10, bend: 0.1, sharpness: 0.7,
         dispersion: 1, haze: 0.3, brightness: 1.8, depth: 0.6, speed: 1, travel: 0.5, gap: 0.02, shimmer: 0.25, seed: 9,
         color: '#f4f6ff', glowColor: '#2a6bff', accent: '#ff9a45',
+      };
+    case 'shape3d':
+      // A raymarched solid that refracts (glass), mirrors (chrome) or catches the light of the
+      // design (clay). Angles in degrees; spin turns it around its own vertical axis.
+      return {
+        ...common, size: 0.22, shape: 'torus', material: 'glass', yaw: 25, tilt: 18, roll: 0, spin: 1, rock: 0, rockSpeed: 1, tumble: 0,
+        perspective: 0.45, refraction: 0.85, reflection: 0.6, frost: 0.04, absorb: 0.25, lightAngle: 135, specular: 1.2, rim: 0.5,
+        shadow: 0.3, thickness: 0.42, twist: 0, bumps: 0, iridescence: 0, seed: 3,
+        color: '#dfe9ff', rimColor: '#ffffff', accent: '#9fc4ff',
       };
     case 'beams':
       return {
@@ -283,6 +345,7 @@ export function defaultState() {
     },
     patterns: [],
     elements: [],
+    shapes: [],
     tracks: [],
     image: {
       on: false,
@@ -497,6 +560,10 @@ export function hydrate(partial) {
       }
       return e;
     });
+  s.shapes = (Array.isArray(s.shapes) ? s.shapes : [])
+    .filter((sh) => isObj(sh) && SHAPE_KINDS.includes(sh.kind))
+    .slice(0, MAX_SHAPES)
+    .map((sh) => mergeInto(defaultShape(sh.kind), sh));
   s.tracks = normalizeTracks(s.tracks);
   // Image and text layers: an asset id is a short token, never a URL; text is capped.
   if (!/^img-[a-z0-9-]{1,40}$/.test(s.image.asset)) s.image.asset = '';

@@ -310,6 +310,204 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     }
   }
 
+  // ---- Drawn shapes: a dot at each one's center to pick it; the selected one gets an outline, a
+  // move handle, a resize corner and a rotate knob (lines: a handle at each end).
+  const LINE_KINDS = new Set(['line', 'arrow', 'squiggle']);
+  let shDots = [];
+  const shBox = h('div', { class: 'shape-box', hidden: true });
+  const shMove = h('div', { class: 'handle shape-handle', title: 'Shape — drag to move', hidden: true });
+  const shSize = h('div', { class: 'handle size-handle', title: 'Drag to resize', hidden: true });
+  const shRot = h('div', { class: 'handle rot-handle', title: 'Drag to rotate', hidden: true });
+  const shEnds = [0, 1].map(() => h('div', { class: 'handle pt-handle', title: 'Drag this end', hidden: true }));
+  overlay.append(shBox, shMove, shSize, shRot, ...shEnds);
+  const shapeAt = () => {
+    const i = ui.shape ?? 0;
+    const sh = store.view().shapes[i];
+    return sh ? { i, sh, pose: Renderer.shapePose(sh, i, T()) } : null;
+  };
+  // A shape's drags keep the part of its position that comes from its own motion.
+  let shStart = null;
+  dragHandle(shMove, (x, y) => {
+    const c = shapeAt();
+    if (!c || !shStart) return;
+    store.setMany({ [`shapes.${c.i}.x`]: r3(shStart.ox + x - shStart.px), [`shapes.${c.i}.y`]: r3(shStart.oy + y - shStart.py) }, { commit: false, path: 'shapes' });
+  }, (px, py) => {
+    const c = shapeAt();
+    shStart = c ? { ox: c.sh.x, oy: c.sh.y, px, py } : null;
+  });
+  const local = (c, x, y) => {
+    const a = aspectOf();
+    const dx = (x - c.pose.x) * a;
+    const dy = y - c.pose.y;
+    return [Math.cos(c.pose.rot) * dx + Math.sin(c.pose.rot) * dy, -Math.sin(c.pose.rot) * dx + Math.cos(c.pose.rot) * dy];
+  };
+  dragHandle(shSize, (x, y) => {
+    const c = shapeAt();
+    if (!c) return;
+    const [lx, ly] = local(c, x, y);
+    const w = Math.max(0.005, r3(Math.abs(lx) * 2));
+    const hh = Math.max(0.005, r3(Math.abs(ly) * 2));
+    if (['circle', 'polygon', 'star', 'arc'].includes(c.sh.kind) && Math.abs(c.sh.w - c.sh.h) < 1e-3) {
+      const m = Math.max(w, hh);
+      store.setMany({ [`shapes.${c.i}.w`]: m, [`shapes.${c.i}.h`]: m }, { commit: false, path: 'shapes' });
+    } else store.setMany({ [`shapes.${c.i}.w`]: w, [`shapes.${c.i}.h`]: hh }, { commit: false, path: 'shapes' });
+  });
+  dragHandle(shRot, (x, y) => {
+    const c = shapeAt();
+    if (!c) return;
+    const a = aspectOf();
+    let deg = (Math.atan2(y - c.pose.y, (x - c.pose.x) * a) * 180) / Math.PI + 90;
+    deg = ((deg + 540) % 360) - 180;
+    const base = deg - ((c.pose.rot - ((c.sh.rotation || 0) * Math.PI) / 180) * 180) / Math.PI;
+    store.set(`shapes.${c.i}.rotation`, Math.round(base * 2) / 2, { commit: false });
+  });
+  shEnds.forEach((el, k) => dragHandle(el, (x, y) => {
+    const c = shapeAt();
+    if (!c) return;
+    const a = aspectOf();
+    // The other end stays put.
+    const hw = c.sh.w / 2;
+    const s = k === 0 ? 1 : -1;
+    const ox = c.pose.x + (s * hw * Math.cos(c.pose.rot)) / a;
+    const oy = c.pose.y + s * hw * Math.sin(c.pose.rot);
+    const dx = (x - ox) * a;
+    const dy = y - oy;
+    const len = Math.max(0.005, Math.hypot(dx, dy));
+    let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (k === 0) deg += 180;
+    deg = ((deg + 540) % 360) - 180;
+    store.setMany({
+      [`shapes.${c.i}.x`]: r3(c.sh.x + ((x + ox) / 2 - c.pose.x)),
+      [`shapes.${c.i}.y`]: r3(c.sh.y + ((y + oy) / 2 - c.pose.y)),
+      [`shapes.${c.i}.w`]: r3(len),
+      [`shapes.${c.i}.rotation`]: Math.round(deg * 2) / 2,
+    }, { commit: false, path: 'shapes' });
+  }));
+
+  function ensureShDots(n) {
+    if (shDots.length === n) return;
+    shDots.forEach((d) => d.remove());
+    shDots = Array.from({ length: n }, (_, i) => {
+      const d = h('div', { class: 'handle shape-dot', title: 'Select this shape' });
+      d.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        ui.shape = i;
+        store.emit({ path: 'shapes' });
+      });
+      overlay.append(d);
+      return d;
+    });
+  }
+
+  function updateShapeHandles(state, loopT, show) {
+    const shapes = state.shapes || [];
+    ensureShDots(shapes.length);
+    const sel = ui.shape ?? 0;
+    shapes.forEach((sh, i) => {
+      const p = Renderer.shapePose(sh, i, loopT);
+      shDots[i].style.transform = `translate(${p.x * fit.w}px, ${p.y * fit.h}px)`;
+      shDots[i].hidden = !show || !sh.on || i === sel;
+    });
+    const sh = shapes[sel];
+    const on = show && sh && sh.on;
+    [shBox, shMove, shSize, shRot, ...shEnds].forEach((el) => (el.hidden = !on));
+    if (!on) return;
+    const p = Renderer.shapePose(sh, sel, loopT);
+    const cx = p.x * fit.w;
+    const cy = p.y * fit.h;
+    const hw = (sh.w / 2) * fit.h;
+    const hh = (sh.h / 2) * fit.h;
+    const line = LINE_KINDS.has(sh.kind);
+    const cs = Math.cos(p.rot);
+    const sn = Math.sin(p.rot);
+    const at = (lx, ly) => `translate(${cx + cs * lx - sn * ly}px, ${cy + sn * lx + cs * ly}px)`;
+    const bh = line && sh.kind !== 'squiggle' ? 0 : hh;
+    shBox.style.width = `${hw * 2}px`;
+    shBox.style.height = `${bh * 2}px`;
+    shBox.style.transform = `translate(${cx - hw}px, ${cy - bh}px) rotate(${p.rot}rad)`;
+    shBox.classList.toggle('flat', bh === 0);
+    shMove.textContent = '';
+    shMove.style.transform = `translate(${cx}px, ${cy}px)`;
+    shSize.hidden = line;
+    shSize.style.transform = at(hw, hh);
+    shRot.hidden = line;
+    shRot.style.transform = at(0, -hh - 22);
+    shEnds.forEach((el, k) => {
+      el.hidden = !line;
+      el.style.transform = at(k === 0 ? -hw : hw, 0);
+    });
+  }
+
+  // ---- Draw on the canvas: with a shape picked in Draw mode, drag to draw it.
+  const drawLayer = h('div', { class: 'draw-layer', hidden: true });
+  const drawPreview = h('div', { class: 'draw-preview', hidden: true });
+  overlay.append(drawLayer, drawPreview);
+  let drawTool = null;
+  ui.on('drawmode', (tool) => {
+    drawTool = tool;
+    drawLayer.hidden = !tool;
+    frame.classList.toggle('drawing', !!tool);
+  });
+  drawLayer.addEventListener('pointerdown', (e) => {
+    if (!drawTool) return;
+    e.preventDefault();
+    drawLayer.setPointerCapture(e.pointerId);
+    const r = frame.getBoundingClientRect();
+    const uv = (ev) => [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height];
+    const start = uv(e);
+    let end = start;
+    const line = LINE_KINDS.has(drawTool);
+    const place = () => {
+      const a = aspectOf();
+      const dx = (end[0] - start[0]) * a;
+      const dy = end[1] - start[1];
+      if (line) {
+        const len = Math.hypot(dx, dy);
+        return { x: (start[0] + end[0]) / 2, y: (start[1] + end[1]) / 2, w: len, rotation: (Math.atan2(dy, dx) * 180) / Math.PI, len };
+      }
+      let w = Math.abs(dx);
+      let hh = Math.abs(dy);
+      if (e.shiftKey || ['circle', 'polygon', 'star', 'arc', 'cross'].includes(drawTool)) {
+        if (e.shiftKey || drawTool !== 'circle') w = hh = Math.max(w, hh);
+      }
+      return { x: start[0] + (Math.sign(end[0] - start[0]) * w) / a / 2, y: start[1] + (Math.sign(end[1] - start[1]) * hh) / 2, w, h: hh, len: Math.max(w, hh) };
+    };
+    drawPreview.hidden = false;
+    const show = () => {
+      const g = place();
+      drawPreview.classList.toggle('flat', line);
+      if (line) {
+        drawPreview.style.width = `${g.w * fit.h}px`;
+        drawPreview.style.height = '0px';
+        drawPreview.style.transform = `translate(${g.x * fit.w - (g.w * fit.h) / 2}px, ${g.y * fit.h}px) rotate(${g.rotation}deg)`;
+      } else {
+        drawPreview.style.width = `${g.w * fit.h}px`;
+        drawPreview.style.height = `${g.h * fit.h}px`;
+        drawPreview.style.transform = `translate(${g.x * fit.w - (g.w * fit.h) / 2}px, ${g.y * fit.h - (g.h * fit.h) / 2}px)`;
+        drawPreview.style.borderRadius = drawTool === 'circle' ? '50%' : '0';
+      }
+    };
+    show();
+    const move = (ev) => {
+      end = uv(ev);
+      show();
+    };
+    const up = () => {
+      drawLayer.removeEventListener('pointermove', move);
+      drawLayer.removeEventListener('pointerup', up);
+      drawLayer.removeEventListener('pointercancel', up);
+      drawPreview.hidden = true;
+      const g = place();
+      const tiny = g.len < 0.012;
+      const init = tiny ? { x: r3(start[0]), y: r3(start[1]) } : { x: r3(g.x), y: r3(g.y), w: Math.max(0.005, r3(g.w)), ...(line ? { rotation: Math.round(g.rotation * 2) / 2 } : { h: Math.max(0.005, r3(g.h)) }) };
+      ui.addShape?.(drawTool, init);
+      store.commit();
+    };
+    drawLayer.addEventListener('pointermove', move);
+    drawLayer.addEventListener('pointerup', up);
+    drawLayer.addEventListener('pointercancel', up);
+  });
+
   /** Called every rendered frame to keep handles glued to animated points. */
   function updateHandles(state, loopT) {
     const show = handlesVisible && !ui.fullscreen;
@@ -330,6 +528,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     updateElementHandles(state, loopT, show);
     updateMaskHandles(state, show);
     updateLayerHandles(state, show);
+    updateShapeHandles(state, loopT, show || !!drawTool);
   }
 
   return {

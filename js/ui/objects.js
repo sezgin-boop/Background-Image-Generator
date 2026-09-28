@@ -3,7 +3,7 @@
 // look and motion.
 
 import { h, icon } from './dom.js';
-import { slider, segmented, toggle, color, subhead, note, custom, keyButton } from './controls.js';
+import { slider, segmented, toggle, color, subhead, note, custom, keyButton, choices } from './controls.js';
 import { defaultElement, MAX_ELEMENTS, MAX_LINES } from '../state.js';
 import { remapTracks, copyTracks } from '../keyframes.js';
 
@@ -20,6 +20,18 @@ export const OBJECT_TYPES = [
   { value: 'planet', label: 'Planet', char: '◒', title: 'A lit 3D sphere with a flowing marble, dotted, plain, chrome or prism surface' },
   { value: 'sparks', label: 'Sparks', char: '✦', title: 'Sparkles rising from the bottom, like embers or fairy dust' },
   { value: 'streaks', label: 'Light streaks', char: '⫽', title: 'Sharp diagonal streaks of prism light: blue, with white and orange edges' },
+  { value: 'shape3d', label: '3D shape', char: '⬢', title: 'A 3D glass, chrome, clay or iridescent shape that bends, mirrors or catches the colors of the background' },
+];
+
+const SOLID_CHOICES = [
+  { value: 'sphere', label: 'Sphere', char: '●' },
+  { value: 'torus', label: 'Torus', char: '◎' },
+  { value: 'cube', label: 'Cube', char: '■' },
+  { value: 'pill', label: 'Pill', char: '⬮' },
+  { value: 'cylinder', label: 'Cylinder', char: '▮' },
+  { value: 'gem', label: 'Gem', char: '◆' },
+  { value: 'cone', label: 'Cone', char: '▲' },
+  { value: 'blob', label: 'Blob', char: '☁' },
 ];
 export const TYPE_LABEL = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.label]));
 export const TYPE_CHAR = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.char]));
@@ -337,6 +349,38 @@ export function objectControls(store, ui) {
     R('gap', { label: 'Center gap', min: 0, max: 0.5, step: 0.005, when: is('streaks'), hint: 'A dark seam down the middle, with the streaks reaching out from it' }),
     R('seed', { label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: is('streaks') }),
 
+    // ---- 3D shape
+    choices(store, { path: P('shape'), label: 'Shape', when: is('shape3d'), options: SOLID_CHOICES, columns: 4 }),
+    segmented(store, { path: P('material'), label: 'Material', when: is('shape3d'), options: [
+      { value: 'glass', label: 'Glass', title: 'Clear glass: bends the background behind it and reflects your gradient' },
+      { value: 'chrome', label: 'Chrome', title: 'Polished metal: mirrors the background around it' },
+      { value: 'clay', label: 'Clay', title: 'Matte and softly lit, taking on the colors around it' },
+      { value: 'iridescent', label: 'Iridescent', title: 'Glass with a rainbow film, like a soap bubble' },
+    ] }),
+    C('color', 'Tint', is('shape3d')),
+    C('rimColor', 'Highlight color', is('shape3d')),
+    C('accent', 'Rim light color', is('shape3d')),
+    R('refraction', { label: 'Refraction', min: 0, max: 2, step: 0.01, when: (s) => is('shape3d')(s) && ['glass', 'iridescent'].includes(cur(s).material), hint: 'How strongly the glass bends what is behind it' }),
+    R('reflection', { label: 'Reflection', min: 0, max: 1.5, step: 0.01, when: (s) => is('shape3d')(s) && cur(s).material !== 'clay', hint: 'Glass: how much of your gradient shows on its surface. Chrome: how far it mirrors the background around it' }),
+    R('absorb', { label: 'Tint depth', min: 0, max: 2, step: 0.01, when: (s) => is('shape3d')(s) && ['glass', 'iridescent'].includes(cur(s).material), hint: 'Thicker parts take on more of the tint color' }),
+    R('frost', { label: 'Frost', min: 0, max: 1, step: 0.01, when: (s) => is('shape3d')(s) && ['glass', 'iridescent'].includes(cur(s).material), hint: 'Frosted glass: softer highlights and a hazier view through it' }),
+    R('frost', { label: 'Roughness', min: 0, max: 1, step: 0.01, when: (s) => is('shape3d')(s) && ['chrome', 'clay'].includes(cur(s).material) }),
+    R('iridescence', { label: 'Rainbow film', min: 0, max: 1, step: 0.01, when: (s) => is('shape3d')(s) && ['glass', 'iridescent'].includes(cur(s).material) }),
+    R('thickness', { label: 'Thickness', min: 0.05, max: 1, step: 0.01, when: (s) => is('shape3d')(s) && ['torus', 'pill'].includes(cur(s).shape), hint: 'How thick the ring or the pill is' }),
+    R('thickness', { label: 'Roundness', min: 0, max: 1, step: 0.01, when: (s) => is('shape3d')(s) && ['cube', 'cylinder', 'gem', 'cone'].includes(cur(s).shape), hint: 'How rounded the edges are' }),
+    R('twist', { label: 'Twist', min: -2, max: 2, step: 0.01, when: (s) => is('shape3d')(s) && cur(s).shape !== 'sphere' }),
+    R('bumps', { label: 'Bumps', min: 0, max: 1.5, step: 0.01, when: is('shape3d'), hint: 'Ripples the surface into a softer, organic shape' }),
+    subhead('Angle & light', { when: is('shape3d') }),
+    R('yaw', { label: 'Turn', min: -180, max: 180, step: 0.5, unit: '°', when: is('shape3d') }),
+    R('tilt', { label: 'Tilt', min: -90, max: 90, step: 0.5, unit: '°', when: is('shape3d'), hint: 'Tips the top toward you' }),
+    R('roll', { label: 'Roll', min: -180, max: 180, step: 0.5, unit: '°', when: is('shape3d') }),
+    R('perspective', { label: 'Perspective', min: 0, max: 1, step: 0.01, when: is('shape3d'), hint: '0: flat, like a far-away lens. 1: close to the camera, with strong depth' }),
+    R('lightAngle', { label: 'Light direction', min: -180, max: 180, step: 1, unit: '°', when: is('shape3d') }),
+    R('specular', { label: 'Highlight', min: 0, max: 3, step: 0.01, when: is('shape3d') }),
+    R('rim', { label: 'Rim light', min: 0, max: 3, step: 0.01, when: is('shape3d') }),
+    R('shadow', { label: 'Shadow', min: 0, max: 1, step: 0.01, when: is('shape3d'), hint: 'A soft shadow on the background under the shape' }),
+    R('seed', { label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: (s) => is('shape3d')(s) && (cur(s).bumps > 0 || cur(s).shape === 'blob' || cur(s).material === 'iridescent') }),
+
     // ---- Light beams
     C('color', 'Light color', is('beams')),
     C('hazeColor', 'Fog color', is('beams')),
@@ -425,7 +469,10 @@ export function objectControls(store, ui) {
     R('floatSpeed', { label: 'Float cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => has(s) && motion(s) && (cur(s).floatX > 0 || cur(s).floatY > 0) }),
     R('pulse', { label: 'Pulse', min: 0, max: 1, step: 0.01, when: (s) => has(s) && motion(s), hint: 'Size (or brightness for lines) breathes' }),
     R('pulseSpeed', { label: 'Pulse cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => has(s) && motion(s) && cur(s).pulse > 0 }),
-    R('spin', { label: 'Spin', min: -6, max: 6, step: 1, integer: true, unit: 'turns', when: (s) => is('sun', 'blackhole', 'bubble', 'halo', 'particles', 'blob', 'planet')(s) && motion(s), hint: 'Rotates rays, flare, disk streaks, specks, light or a planet’s surface (a halo’s head circles the ring)' }),
+    R('spin', { label: 'Spin', min: -6, max: 6, step: 1, integer: true, unit: 'turns', when: (s) => is('sun', 'blackhole', 'bubble', 'halo', 'particles', 'blob', 'planet', 'shape3d')(s) && motion(s), hint: 'Rotates rays, flare, disk streaks, specks, light, a planet’s surface or a 3D shape around its own axis (a halo’s head circles the ring)' }),
+    R('tumble', { label: 'Tumble', min: -4, max: 4, step: 1, integer: true, unit: 'turns', when: (s) => is('shape3d')(s) && motion(s), hint: 'Rolls the shape over, face over face' }),
+    R('rock', { label: 'Rock', min: 0, max: 45, step: 0.5, unit: '°', when: (s) => is('shape3d')(s) && motion(s), hint: 'Tips back and forth' }),
+    R('rockSpeed', { label: 'Rock cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => is('shape3d')(s) && motion(s) && cur(s).rock > 0 }),
     R('speed', { label: 'Stream passes', min: 0, max: 6, step: 1, integer: true, when: (s) => is('particles')(s) && motion(s) && cur(s).layout === 'slab', hint: 'How many times the dots stream off and the faces fold per loop', format: (v) => (v > 0 ? String(v) : 'Still') }),
     R('twinkle', { label: 'Twinkle', min: 0, max: 8, step: 1, integer: true, when: (s) => is('particles')(s) && motion(s), format: (v) => (v > 0 ? String(v) : 'Off') }),
     R('flicker', { label: 'Twinkle depth', min: 0, max: 1, step: 0.01, when: (s) => is('particles')(s) && motion(s) && cur(s).twinkle > 0 }),
