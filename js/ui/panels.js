@@ -44,8 +44,14 @@ const MODES = [
   { value: 'aurora', label: 'Aurora', desc: 'Northern lights over a starry night', fresh: 'styles' },
   { value: 'flow', label: 'Flow', desc: 'A soft fluid blend of color spots', fresh: 'styles' },
   { value: 'retro', label: 'Retro', desc: 'Grainy 70s color blobs', fresh: 'styles' },
+  { value: 'mist', label: 'Mist', desc: 'Mountain ranges fading into haze', fresh: 'styles2' },
+  { value: 'watercolor', label: 'Watercolor', desc: 'Washes of paint on paper', fresh: 'styles2' },
+  { value: 'silk', label: 'Silk', desc: 'Draped fabric with a sheen', fresh: 'styles2' },
+  { value: 'skyline', label: 'Skyline', desc: 'A city against the sky', fresh: 'styles2' },
 ];
-const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro'];
+const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline'];
+/** Modes whose colors are dots you place on the canvas. */
+const SPOT_MODES = ['mesh', 'flow', 'retro', 'watercolor'];
 
 const is = (...modes) => (s) => modes.includes(s.shape.mode);
 const not = (...modes) => (s) => !modes.includes(s.shape.mode);
@@ -197,8 +203,8 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       }),
       slider(store, { path: 'shape.repeat', label: 'Repeat', min: 0.25, max: 10, step: 0.01, unit: '×', when: not('mesh', ...STYLE_ONLY) }),
       slider(store, { path: 'shape.offset', label: 'Offset', min: -1, max: 1, step: 0.001, when: not(...STYLE_ONLY) }),
-      slider(store, { path: 'shape.bands', label: 'Bands', min: 0, max: 32, step: 1, integer: true, hint: 'Posterize into stripes (0 = off)', when: not('mesh', 'flow', 'retro'), format: (v) => (v >= 2 ? String(v) : 'Off') }),
-      slider(store, { path: 'shape.feather', label: 'Band feather', min: 0, max: 1, step: 0.01, when: (s) => !['mesh', 'flow', 'retro'].includes(s.shape.mode) && s.shape.bands >= 2 }),
+      slider(store, { path: 'shape.bands', label: 'Bands', min: 0, max: 32, step: 1, integer: true, hint: 'Posterize into stripes (0 = off)', when: not(...SPOT_MODES), format: (v) => (v >= 2 ? String(v) : 'Off') }),
+      slider(store, { path: 'shape.feather', label: 'Band feather', min: 0, max: 1, step: 0.01, when: (s) => !SPOT_MODES.includes(s.shape.mode) && s.shape.bands >= 2 }),
     ],
   }));
 
@@ -562,7 +568,7 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'anim.curveWave', label: 'Curve wave', min: 0, max: 1, step: 0.01, when: cv, hint: 'A travelling wave that bends both curves' }),
       slider(store, { path: 'anim.curveWaveFreq', label: 'Wave count', min: 0.5, max: 8, step: 0.1, when: (s) => cv(s) && s.anim.curveWave > 0 }),
       slider(store, { path: 'anim.curveWaveSpeed', label: 'Wave cycles', min: -6, max: 6, step: 1, integer: true, when: (s) => cv(s) && s.anim.curveWave > 0 }),
-      slider(store, { path: 'anim.meshMotion', label: 'Mesh orbit', min: 0, max: 1, step: 0.01, when: is('mesh', 'flow', 'retro') }),
+      slider(store, { path: 'anim.meshMotion', label: 'Mesh orbit', min: 0, max: 1, step: 0.01, when: is(...SPOT_MODES) }),
       slider(store, { path: 'anim.wavesSpeed', label: 'Wave travel', min: -6, max: 6, step: 1, integer: true, when: (s) => s.distort.waves > 0 }),
       slider(store, { path: 'anim.rippleSpeed', label: 'Ripple travel', min: -8, max: 8, step: 1, integer: true, when: (s) => s.distort.ripple > 0 }),
       slider(store, { path: 'anim.hueCycle', label: 'Hue cycle', min: -3, max: 3, step: 1, integer: true, unit: 'turns' }),

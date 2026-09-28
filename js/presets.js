@@ -86,9 +86,12 @@ const ctl = {
   ],
 };
 
-// ---- Style presets (Sky, Aurora, Flow, Retro): a style, one of its palettes and a few settings.
+// ---- Style presets (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): a style, one of its
+// palettes and a few settings.
 const range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
 const DIRS = [{ value: 'up', label: 'Up' }, { value: 'right', label: 'Right' }, { value: 'down', label: 'Down' }, { value: 'left', label: 'Left' }];
+const WASHES = [{ value: 'wet', label: 'Wet wash' }, { value: 'pools', label: 'Pools' }, { value: 'glaze', label: 'Glaze' }];
+const CITIES = [{ value: 'downtown', label: 'Downtown' }, { value: 'towers', label: 'Towers' }, { value: 'oldtown', label: 'Old town' }];
 const STYLE_CONTROLS = {
   sky: (n) => [
     C.stop(0, 'Clouds'), C.stops(range(1, n - 1), 'Haze'), C.stop(n - 1, 'Sky'),
@@ -110,13 +113,38 @@ const STYLE_CONTROLS = {
     C.num('style.retro.size', 'Blob size', 0, 1), C.num('style.retro.softness', 'Softness', 0, 1), ctl.grain,
     C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion }),
   ],
+  mist: (n) => [
+    C.stop(0, 'Sun'), C.stop(1, 'Haze'), C.stops(range(2, n - 1), 'Far ranges'), C.stop(n - 1, 'Near range'),
+    C.num('style.mist.ranges', 'Ranges', 1, 8, 1, { integer: true }), C.num('style.mist.peaks', 'Peaks', 0, 1), C.num('style.mist.sharpness', 'Sharp peaks', 0, 1),
+    C.num('style.mist.haze', 'Haze', 0, 1), C.num('style.mist.sun', 'Sun', 0, 1), C.num('style.mist.sunX', 'Sun position', 0, 1),
+    C.num('style.mist.drift', 'Drift', 0, 1, 0.01, { when: onMotion }),
+  ],
+  watercolor: (n) => [
+    C.stop(0, 'Paper'), ...range(1, n).map((i) => C.stop(i, `Paint ${i}`)),
+    C.seg('style.watercolor.wash', 'Wash', WASHES), C.num('style.watercolor.size', 'Wash size', 0, 1), C.num('style.watercolor.wetness', 'Wetness', 0, 1),
+    C.num('style.watercolor.edges', 'Dry edges', 0, 1.5), C.num('style.watercolor.blooms', 'Blooms', 0, 1), C.num('style.watercolor.granulation', 'Granulation', 0, 1),
+    C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion }),
+  ],
+  silk: (n) => [
+    C.stop(0, 'Highlight'), C.stops(range(1, n - 1), 'Fabric'), C.stop(n - 1, 'Shadow'),
+    C.num('style.silk.folds', 'Folds', 0, 1), C.num('style.silk.depth', 'Depth', 0, 1), C.num('style.silk.drape', 'Drape', 0, 1),
+    C.num('style.silk.angle', 'Angle', -90, 90, 1), C.num('style.silk.light', 'Light angle', -180, 180, 1), C.num('style.silk.lustre', 'Lustre', 0, 1),
+    C.num('style.silk.speed', 'Ripple', 0, 4, 1, { integer: true, when: onMotion }),
+  ],
+  skyline: (n) => [
+    C.stop(0, 'Lights'), C.stop(1, 'Horizon'), C.stops(range(2, n - 1), 'Sky & far rows'), C.stop(n - 1, 'Buildings'),
+    C.seg('style.skyline.city', 'City', CITIES), C.num('style.skyline.height', 'Height', 0, 1), C.num('style.skyline.windows', 'Lit windows', 0, 1),
+    C.num('style.skyline.haze', 'Haze', 0, 1), C.num('style.skyline.sun', 'Sun', 0, 1), C.num('style.skyline.water', 'Reflection', 0, 1),
+    C.num('style.skyline.twinkle', 'Twinkle', 0, 4, 1, { integer: true, when: onMotion }),
+  ],
 };
+const STYLE_CATEGORY = { sky: 'skies', aurora: 'skies', flow: 'flow', retro: 'flow', mist: 'scenes', skyline: 'scenes', watercolor: 'paint', silk: 'paint' };
 function styled(id, name, mode, paletteName, style, extra = {}) {
   const pal = STYLE_PALETTES[mode].find((p) => p.name === paletteName);
   const { tags = [], effects = {}, shape = {}, anim = {}, seed = 7, spots } = extra;
   const stops = styleStops(mode, pal.colors).map((st, i) => (spots?.[i] ? { ...st, x: spots[i][0], y: spots[i][1] } : st));
   return {
-    id, name, tags: ['new', mode === 'sky' || mode === 'aurora' ? 'skies' : 'flow', ...tags],
+    id, name, tags: ['new', STYLE_CATEGORY[mode], ...tags],
     state: {
       gradient: { space: 'oklab', stops },
       shape: { mode, ...shape },
@@ -136,6 +164,8 @@ export const PRESET_CATEGORIES = [
   { id: 'clean', label: 'Clean' },
   { id: 'skies', label: 'Sky & aurora' },
   { id: 'flow', label: 'Flow & retro' },
+  { id: 'scenes', label: 'Mist & skyline' },
+  { id: 'paint', label: 'Watercolor & silk' },
   { id: 'signature', label: 'Signature' },
   { id: 'moodboard', label: 'Moodboard' },
   { id: 'chromatic', label: 'Chromatic' },
@@ -438,6 +468,34 @@ export const SCENE_PRESETS = [
   styled('seventies', 'Seventies', 'retro', 'Seventies', { retro: { size: 0.5, softness: 0.45 } }, { spots: [[0.5, 0.5], [0.15, 0.25], [0.75, 0.75], [0.35, 0.95]], anim: { meshMotion: 0.18 }, effects: { grain: 0.32 } }),
   styled('miami', 'Miami', 'retro', 'Miami', { retro: { size: 0.55, softness: 0.6 } }, { spots: [[0.5, 0.5], [0.12, 0.7], [0.85, 0.2], [0.6, 0.95]], anim: { meshMotion: 0.22 }, effects: { grain: 0.24 } }),
   styled('cosmic-retro', 'Cosmic', 'retro', 'Cosmic', { retro: { size: 0.5, softness: 0.65 } }, { spots: [[0.5, 0.5], [0.8, 0.25], [0.25, 0.85], [0.9, 0.9]], anim: { meshMotion: 0.25 }, effects: { grain: 0.3, vignette: 0.2 } }),
+  // Mist
+  styled('blue-ridge', 'Blue Ridge', 'mist', 'Blue ridge', { mist: { ranges: 5, horizon: 0.42, peaks: 0.55, sharpness: 0.35, haze: 0.6, sun: 0.5, sunX: 0.68, drift: 0.3 } }, { tags: ['everyday'] }),
+  styled('misty-dawn', 'Misty Dawn', 'mist', 'Dawn', { mist: { ranges: 6, horizon: 0.4, peaks: 0.6, sharpness: 0.45, haze: 0.7, sun: 0.55, sunX: 0.3, drift: 0.3 } }, { seed: 14 }),
+  styled('ink-mountains', 'Ink Mountains', 'mist', 'Ink wash', { mist: { ranges: 4, horizon: 0.5, peaks: 0.85, sharpness: 0.65, haze: 0.8, sun: 0, sunX: 0.5, drift: 0.25 } }, { seed: 27, effects: { grain: 0.1 } }),
+  styled('desert-haze', 'Desert Haze', 'mist', 'Desert', { mist: { ranges: 4, horizon: 0.5, peaks: 0.4, sharpness: 0.2, haze: 0.5, sun: 0.7, sunX: 0.6, drift: 0.3 } }, { seed: 35 }),
+  styled('pine-valley', 'Pine Valley', 'mist', 'Pine', { mist: { ranges: 6, horizon: 0.35, peaks: 0.6, sharpness: 0.5, haze: 0.75, sun: 0.4, sunX: 0.25, drift: 0.3 } }, { seed: 44 }),
+  styled('moonlit-peaks', 'Moonlit Peaks', 'mist', 'Moonlight', { mist: { ranges: 5, horizon: 0.45, peaks: 0.6, sharpness: 0.55, haze: 0.5, sun: 0.35, sunX: 0.7, drift: 0.3 } }, { seed: 58, effects: { glow: 0.2 } }),
+  // Watercolor
+  styled('garden-wash', 'Garden Wash', 'watercolor', 'Garden', { watercolor: { size: 0.35, wetness: 0.5, pigment: 0.8, speed: 1, edges: 0.5, blooms: 0.3, granulation: 0.3, wash: 'wet', tooth: 0.5, warmth: 0.3 } }, { tags: ['everyday'], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
+  styled('sea-glass', 'Sea Glass', 'watercolor', 'Sea glass', { watercolor: { size: 0.45, wetness: 0.6, pigment: 0.7, speed: 1, edges: 0.3, blooms: 0.2, granulation: 0.25, wash: 'glaze', tooth: 0.4, warmth: 0.15 } }, { seed: 12, spots: [[0.5, 0.5], [0.25, 0.3], [0.7, 0.66], [0.55, 0.22]], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
+  styled('peony-bloom', 'Peony Bloom', 'watercolor', 'Peony', { watercolor: { size: 0.4, wetness: 0.65, pigment: 0.85, speed: 1, edges: 0.6, blooms: 0.7, granulation: 0.35, wash: 'wet', tooth: 0.5, warmth: 0.35 } }, { seed: 23, spots: [[0.5, 0.5], [0.36, 0.44], [0.6, 0.56], [0.75, 0.28]], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
+  styled('indigo-pools', 'Indigo Pools', 'watercolor', 'Indigo', { watercolor: { size: 0.35, wetness: 0.3, pigment: 0.9, speed: 1, edges: 0.8, blooms: 0.5, granulation: 0.5, wash: 'pools', tooth: 0.6, warmth: 0.3 } }, { seed: 31, effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.12 } }),
+  styled('autumn-glaze', 'Autumn Glaze', 'watercolor', 'Autumn', { watercolor: { size: 0.5, wetness: 0.45, pigment: 0.75, speed: 1, edges: 0.4, blooms: 0.25, granulation: 0.45, wash: 'glaze', tooth: 0.5, warmth: 0.5 } }, { seed: 46, spots: [[0.5, 0.5], [0.2, 0.62], [0.52, 0.4], [0.82, 0.62]], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
+  styled('citrus-splash', 'Citrus Splash', 'watercolor', 'Citrus', { watercolor: { size: 0.3, wetness: 0.4, pigment: 0.85, speed: 1, edges: 0.9, blooms: 0.4, granulation: 0.35, wash: 'pools', tooth: 0.5, warmth: 0.2 } }, { seed: 53, spots: [[0.5, 0.5], [0.3, 0.35], [0.66, 0.42], [0.48, 0.7]], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
+  // Silk
+  styled('champagne-drape', 'Champagne Drape', 'silk', 'Champagne', { silk: { folds: 0.3, depth: 0.55, drape: 0.4, speed: 1, angle: 20, gather: 0.25, closeup: 0.2, light: -40, lustre: 0.6, highlights: 0.6, weave: 0.15 } }, { tags: ['everyday'] }),
+  styled('midnight-silk', 'Midnight Silk', 'silk', 'Midnight', { silk: { folds: 0.45, depth: 0.7, drape: 0.25, speed: 1, angle: -30, gather: 0.5, closeup: 0.1, light: -60, lustre: 0.8, highlights: 0.8, weave: 0.1 } }, { seed: 16 }),
+  styled('rose-drape', 'Rose Drape', 'silk', 'Rose', { silk: { folds: 0.2, depth: 0.8, drape: 0.7, speed: 1, angle: 60, gather: 0, closeup: 0.4, light: 30, lustre: 0.5, highlights: 0.5, weave: 0.3 } }, { seed: 28 }),
+  styled('emerald-satin', 'Emerald Satin', 'silk', 'Emerald', { silk: { folds: 0.4, depth: 0.5, drape: 0.3, speed: 1, angle: -15, gather: 0.2, closeup: 0.25, light: -70, lustre: 0.35, highlights: 0.6, weave: 0.25 } }, { seed: 37 }),
+  styled('pearl-satin', 'Pearl Satin', 'silk', 'Pearl', { silk: { folds: 0.25, depth: 0.45, drape: 0.5, speed: 1, angle: 35, gather: 0.3, closeup: 0.3, light: -50, lustre: 0.4, highlights: 0.55, weave: 0.3 } }, { seed: 42 }),
+  styled('gold-silk', 'Gold Silk', 'silk', 'Gold', { silk: { folds: 0.5, depth: 0.7, drape: 0.35, speed: 1, angle: 0, gather: 0.6, closeup: 0.1, light: -45, lustre: 0.85, highlights: 0.8, weave: 0.1 } }, { seed: 55 }),
+  // Skyline
+  styled('city-dusk', 'City Dusk', 'skyline', 'Dusk', { skyline: { height: 0.5, density: 0.5, windows: 0.4, twinkle: 1, horizon: 0.7, haze: 0.5, sun: 0.4, sunX: 0.3, water: 0.6, rows: 3, city: 'downtown' } }, { tags: ['everyday'] }),
+  styled('night-city', 'Night City', 'skyline', 'Night city', { skyline: { height: 0.6, density: 0.5, windows: 0.5, twinkle: 1, horizon: 0.68, haze: 0.4, sun: 0, sunX: 0.3, water: 0.7, rows: 3, city: 'towers' } }, { seed: 19, effects: { glow: 0.25, glowThreshold: 0.5 } }),
+  styled('morning-city', 'Morning City', 'skyline', 'Morning', { skyline: { height: 0.45, density: 0.55, windows: 0, twinkle: 0, horizon: 0.72, haze: 0.75, sun: 0.5, sunX: 0.7, water: 0.5, rows: 3, city: 'downtown' } }, { seed: 24 }),
+  styled('neon-nights', 'Neon Nights', 'skyline', 'Neon', { skyline: { height: 0.65, density: 0.6, windows: 0.7, twinkle: 2, horizon: 0.66, haze: 0.35, sun: 0, sunX: 0.5, water: 0.8, rows: 3, city: 'towers' } }, { seed: 38, effects: { glow: 0.35, glowThreshold: 0.45 } }),
+  styled('old-town', 'Old Town', 'skyline', 'Golden', { skyline: { height: 0.5, density: 0.4, windows: 0.2, twinkle: 1, horizon: 0.85, haze: 0.6, sun: 0.6, sunX: 0.65, water: 0, rows: 2, city: 'oldtown' } }, { seed: 47 }),
+  styled('foggy-towers', 'Foggy Towers', 'skyline', 'Fog', { skyline: { height: 0.6, density: 0.5, windows: 0, twinkle: 0, horizon: 0.72, haze: 0.9, sun: 0, sunX: 0.5, water: 0.4, rows: 3, city: 'towers' } }, { seed: 61, effects: { grain: 0.06 } }),
   // ---- The user's latest references: a glass ball at dusk, a voice orb, a spectrum eclipse, an
   // edge-on black hole in grainy light and a wavy sphere of dots
   {

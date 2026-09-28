@@ -1,17 +1,27 @@
-// Style modes (Sky, Aurora, Flow, Retro): what each is, its own palettes, and applying one.
+// Style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): what each is, its own
+// palettes, and applying one.
 //
 // Sky and Aurora read their colors from the gradient from light to dark: the first color is the
 // clouds (or the brightest light), the last the top of the sky (or the night). Flow and Retro place
 // each color as a spot you can drag on the canvas; in Retro the first color is the ground and the
 // others are soft blobs on it.
+//
+// Mist and Skyline run from the light (the sun, and the windows) through the haze at the horizon and
+// the top of the sky to the nearest mountains or buildings. Silk runs from its highlights to the
+// deepest folds. In Watercolor the first color is the paper and each other color is a wash of
+// pigment around its own dot on the canvas.
 
-export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro'];
+export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline'];
 
 export const STYLE_INFO = {
   sky: { label: 'Sky', hint: 'Soft clouds drifting over a sky that gets lighter toward the horizon. Colors run from the clouds to the top of the sky.' },
   aurora: { label: 'Aurora', hint: 'Curtains of light rising from a folding band over a starry night. Colors run from the brightest light to the night.' },
   flow: { label: 'Flow', hint: 'A soft fluid blend. Each color is a spot: drag the dots on the canvas to place them.' },
   retro: { label: 'Retro', hint: 'Soft, grainy blobs of color on a ground, like a 70s poster. The first color is the ground; drag the dots to move the blobs.' },
+  mist: { label: 'Mist', hint: 'Mountain ranges one behind another, fading into haze under a low sun. Colors run from the sun and the haze to the nearest range.' },
+  watercolor: { label: 'Watercolor', hint: 'Washes of paint on paper. The first color is the paper; every other color is a wash around its dot: drag the dots to move the paint.' },
+  silk: { label: 'Silk', hint: 'Fabric draped in soft folds with a sheen. Colors run from the highlights to the deepest folds.' },
+  skyline: { label: 'Skyline', hint: 'A city against the sky with lit windows and a reflection in the water. Colors run from the sun and windows through the sky to the nearest buildings.' },
 };
 
 const P = (name, colors) => ({ name, colors });
@@ -65,12 +75,59 @@ export const STYLE_PALETTES = {
     P('Harvest', ['#f4efd9', '#a3a95f', '#6b7045', '#e0b36a']),
     P('Bubblegum', ['#fff0f7', '#ff9ccd', '#a6e3ff', '#ffe066']),
   ],
+  mist: [
+    P('Blue ridge', ['#fffaf0', '#e3ebf2', '#b7cadd', '#7890a8', '#2c3f55']),
+    P('Dawn', ['#fff1dc', '#fbd9c6', '#e0aab4', '#8f6f98', '#3a3558']),
+    P('Pine', ['#fbfbf2', '#dde6da', '#b3cbbe', '#5f8577', '#1f3a33']),
+    P('Desert', ['#fff4df', '#f8dcb8', '#efbe92', '#b06c52', '#4d2b2b']),
+    P('Ink wash', ['#fbfaf6', '#e6e3dc', '#c9c6bf', '#6e6b67', '#1e1e1f']),
+    P('Lavender', ['#fff8f0', '#ece2f6', '#c9b8e6', '#7f6cae', '#342c5c']),
+    P('Sunset', ['#fff3c9', '#ffd29e', '#f4a07e', '#9c5270', '#3b2445']),
+    P('Moonlight', ['#f7f3de', '#8ea2c8', '#4f6594', '#26355f', '#0c1430']),
+    P('Autumn', ['#fff6e3', '#f6dcb4', '#e7b27e', '#955035', '#3d2016']),
+    P('Glacier', ['#ffffff', '#e4f3f8', '#b4d8e6', '#5f93b0', '#1f4a63']),
+  ],
+  watercolor: [
+    P('Garden', ['#fbf7ef', '#f2a7b5', '#8cc7a1', '#7fa8de']),
+    P('Sea glass', ['#f8f8f2', '#9fd8d0', '#6aa9cf', '#c9e3a8']),
+    P('Peony', ['#fdf8f3', '#f4a6b8', '#e8718d', '#f7d08a']),
+    P('Indigo', ['#f9f7f1', '#8aa4d6', '#4460ad', '#b8c9e8']),
+    P('Autumn', ['#fbf6ea', '#eaa65f', '#c85a3e', '#9a9447']),
+    P('Lavender', ['#fbf8f4', '#bca6e2', '#8b76cb', '#e7b7d8']),
+    P('Citrus', ['#fdfaf0', '#ffd45c', '#ff9a4d', '#9ccf6a']),
+    P('Earth', ['#f7f1e3', '#caa47b', '#8c6b4e', '#7c9a7b']),
+    P('Sunset', ['#fdf6ee', '#ffb38a', '#f07190', '#8a70d2']),
+    P('Ink & rose', ['#fbf8f4', '#4a5878', '#e59aa8', '#c9d3e6']),
+  ],
+  silk: [
+    P('Champagne', ['#fffaf2', '#f1dfc4', '#cfae86', '#8a6a4a', '#2e2116']),
+    P('Midnight', ['#e9eefc', '#8fa2d6', '#3f4f94', '#1a2250', '#070b1f']),
+    P('Rose', ['#fff3f5', '#f6c1cc', '#d97a92', '#8c3552', '#30101d']),
+    P('Emerald', ['#effff7', '#9fe0c0', '#2f9c73', '#0f4a38', '#041a14']),
+    P('Pearl', ['#ffffff', '#eceef2', '#c4c8d0', '#80858f', '#34373d']),
+    P('Crimson', ['#fff1ec', '#ff9a8a', '#d0303f', '#6b0f22', '#23050c']),
+    P('Gold', ['#fffbe8', '#ffe39a', '#d9a53c', '#7a5212', '#281a05']),
+    P('Onyx', ['#f4f4f4', '#9a9a9a', '#3d3d3d', '#161616', '#050505']),
+    P('Lilac', ['#fbf6ff', '#dccaf2', '#a488d0', '#5a4285', '#1f1633']),
+    P('Teal', ['#ecfdff', '#9fe0e8', '#2f97a8', '#0f4650', '#04171b']),
+  ],
+  skyline: [
+    P('Dusk', ['#ffe3a3', '#ffa27c', '#9a6fb0', '#4a3a6e', '#1a1430']),
+    P('Night city', ['#ffd98a', '#4a5a96', '#1c2750', '#141b3a', '#070a18']),
+    P('Morning', ['#fffaf0', '#fde7cb', '#a9c8e8', '#7d90a8', '#3a4658']),
+    P('Neon', ['#ffe3f5', '#ff5fa8', '#4a1f7a', '#2a1648', '#0d0618']),
+    P('Golden', ['#fff3c4', '#ffc86b', '#e58c6c', '#7a4a5a', '#2b1a26']),
+    P('Fog', ['#ffffff', '#e8eaed', '#c7cdd4', '#8a939d', '#3f4650']),
+    P('Rain', ['#f4e6c4', '#95abc0', '#56697d', '#2f3d4c', '#141c24']),
+    P('Mint dawn', ['#fffdf2', '#d9f5ea', '#94d2ca', '#4f7f8a', '#1f3640']),
+  ],
 };
 
 /** Where a style's color spots sit when a palette brings a new number of colors. */
 const SPOTS = {
   flow: [[0.85, 0.88], [0.62, 0.28], [0.18, 0.55], [0.9, 0.1], [0.35, 0.9], [0.1, 0.12], [0.5, 0.5], [0.7, 0.62]],
   retro: [[0.5, 0.5], [0.84, 0.3], [0.8, 0.9], [0.12, 0.14], [0.3, 0.82], [0.55, 0.12], [0.1, 0.55], [0.95, 0.6]],
+  watercolor: [[0.5, 0.5], [0.3, 0.38], [0.66, 0.6], [0.52, 0.28], [0.2, 0.72], [0.8, 0.3], [0.44, 0.78], [0.86, 0.8]],
 };
 
 /** A gradient from a style palette, keeping the spots where they were when the count matches. */

@@ -7,6 +7,38 @@
 
 export const RELEASES = [
   {
+    id: '2026-09-28d',
+    date: '2026-09-28',
+    title: 'Mist, watercolor, silk and skylines',
+    summary: 'Four more kinds of design with their own palettes and controls, and 24 presets.',
+    items: [
+      {
+        icon: 'mountain', tone: 'blue', title: 'Mist',
+        text: 'Mountain ranges one behind another, sinking into mist under a low sun or moon. Choose how many ranges, how tall and sharp the peaks are, how much haze and where the sun sits; in motion the nearer ranges drift faster. Ten mist palettes.',
+        presets: ['blue-ridge', 'misty-dawn', 'ink-mountains', 'pine-valley', 'moonlit-peaks'],
+        try: { type: 'filter', id: 'scenes', label: 'See Mist & skyline presets' },
+      },
+      {
+        icon: 'brush', tone: 'pink', title: 'Watercolor',
+        text: 'Washes of paint on paper that darken where they overlap, like real glazes. Wet wash, Pools or Glaze, with wetness, dry edges, blooms, granulation and paper texture. Every color is a wash you drag on the canvas.',
+        presets: ['garden-wash', 'peony-bloom', 'indigo-pools', 'sea-glass', 'citrus-splash'],
+        try: { type: 'filter', id: 'paint', label: 'See Watercolor & silk presets' },
+      },
+      {
+        icon: 'wave', tone: 'amber', title: 'Silk',
+        text: 'Fabric draped in soft folds and lit from one side: set the folds, depth, drape and gather, the light angle, lustre from satin to glossy silk, and a fine weave. In motion the folds roll past without a jump.',
+        presets: ['champagne-drape', 'midnight-silk', 'rose-drape', 'emerald-satin', 'gold-silk'],
+        try: { type: 'preset', id: 'midnight-silk', label: 'Try Midnight Silk' },
+      },
+      {
+        icon: 'city', tone: 'violet', title: 'Skyline',
+        text: 'A city against the sky: Downtown, Towers or Old town, in up to three rows fading into haze, with lit windows that can twinkle and a reflection in the water.',
+        presets: ['city-dusk', 'night-city', 'neon-nights', 'old-town', 'foggy-towers'],
+        try: { type: 'preset', id: 'night-city', label: 'Try Night City' },
+      },
+    ],
+  },
+  {
     id: '2026-09-28c',
     date: '2026-09-28',
     title: 'Skies, auroras, flow and retro',
@@ -178,6 +210,7 @@ const FEATURES = {
   'globe-waves': '2026-09-28',
   'whats-new': '2026-09-28',
   styles: '2026-09-28',
+  styles2: '2026-09-28',
 };
 const NEW_DAYS = 42;
 

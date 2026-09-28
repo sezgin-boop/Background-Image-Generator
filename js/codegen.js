@@ -723,6 +723,10 @@ export function aiPrompt(state, m, target = 'image') {
     aurora: 'northern lights: curtains of glowing light rising from a folding band over a dark, starry night sky',
     flow: 'a soft, flowing fluid blend of colors, like silk in water',
     retro: 'big soft retro color blobs on a plain ground, 1970s poster style',
+    mist: 'layered mountain ranges one behind another, fading into soft mist and haze toward a glowing sky with a low sun',
+    watercolor: 'loose watercolor washes on textured paper, with soft bleeding edges, darker dried edges and pigment granulation',
+    silk: 'draped silk fabric in soft flowing folds, with a glossy sheen and bright highlights along the folds',
+    skyline: 'a city skyline silhouette against the sky, with rows of buildings fading into haze, lit windows and a reflection in the water',
   };
   const parts = [`${shapeWords[s.mode] || 'an abstract gradient'} in ${colors}`];
   if (s.bands >= 2) parts.push(`posterized into ${Math.round(s.bands)} soft layered bands`);
