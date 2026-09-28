@@ -139,13 +139,15 @@ Any setting can be animated, not just the built-in motion:
 The Export window lists every kind of export on the left (Make a post, Image, Video & GIF, Live wallpaper, Code, Project), with your plan and the free exports left underneath. The right side shows a large preview of the output shape and the settings, and the download button stays at the bottom with the output size, length and file size.
 - **Make a post** (the send button in the top bar, or `P`). Pick where it's going, and the size, file type and loop length are set for you: Instagram Reels, Stories and posts, TikTok, YouTube Shorts, videos, thumbnails and banners, WhatsApp Status, X posts and headers, LinkedIn posts and banners, Facebook posts and covers, Pinterest Pins, phone and desktop wallpapers, and Zoom, Teams or Meet backgrounds. Videos are 1080p MP4 at 30 fps; the length defaults to the design's own loop when it suits the place (short videos replay best under 20 s), with a few other lengths to choose from, and keyframes that play back and forth get two loops, so the app's replay never jumps. A preview shows the design in that exact shape, and *Edit the design in this shape* switches the canvas to it for fine-tuning. It uses the same free limits and watermark rules as the rest of Export.
 - **Shape.** Export horizontally (16:9), vertically (9:16), square, 4:5 or at a custom width and height, whatever shape you designed in. The design is laid out again for the new shape, and a preview shows the result before you download.
-- **Image.** PNG, JPG or WebP (with a quality slider for JPG and WebP) at 1×, 2×, 3× or 4× the canvas (or chosen shape) size, up to your GPU's limit (usually 8K or more).
+- **Image.** PNG, JPG or WebP (with a quality slider for JPG and WebP) at 1×, 2×, 3× or 4× the canvas (or chosen shape) size, up to your GPU's limit (usually 8K or more). **Copy** (or `Ctrl` `Shift` `C` anywhere in the studio) puts a PNG on the clipboard instead, to paste into Figma, Slack, Docs or a chat.
+- **SVG for Figma.** An image format that Figma, Illustrator and other editors open as separate named layers: **Design** (the picture, rendered without the text), **Text** (the text layer as real, editable text in the same font, size, spacing and place) and, with Pro, **Gradient (editable)**, a vector version of the gradient under the picture (hide the picture to edit its colors).
+- **Palette card.** A 1600 px wide PNG to share, in light or dark: the design on top, then every color as a swatch with its name, hex code, RGB values and AA/AAA grades for white and black text.
 - **Wallpaper pack.** The same design rendered for several screens at once (desktop 4K, Full HD, ultrawide, MacBook, phone, tablet, square, video call) and downloaded as one `.zip`.
 - **Video.** MP4 (H.264) or WebM (VP9) at 720p, 1080p, 1440p or 4K, and 24, 25, 30, 50 or 60 fps, with 1 to 5 loops per file. Each frame is rendered and encoded individually with WebCodecs (not screen-recorded), so the loop is frame-exact. If WebCodecs is missing, the app falls back to real-time recording.
   - **Quality**: Standard, High or Best (about 7, 19 or 37 Mbit/s at 1080p30), with the expected file size shown. Soft gradients and film grain need much more than ordinary footage; below High the encoder smooths the grain away and flat areas turn blocky.
   - Frames are converted to video colors (BT.709) by the app with a fine dither, instead of by the browser, so dark gradients don't band and colors match in every browser.
 - **GIF.** An animated GIF (480 to 1080 px wide, 12 to 25 fps) that loops forever. It uses one palette for the whole loop plus ordered dithering, so gradients don't shimmer.
-- **Live wallpaper.** A single self-contained `.html` file (about 100 KB, plus any picture you added) that renders the animation live at any screen size. You can use it with:
+- **Live wallpaper.** A single self-contained `.html` file (about 100 KB, plus any picture you added) that renders the animation live at any screen size. Choose **Web page** to make it a landing page instead: your headline, a line of text and a button (with its link) over the moving design, with the text turned white or dark to stay readable. You can use the wallpaper with:
   - Lively Wallpaper or Wallpaper Engine on Windows
   - Plash on macOS
   - an OBS browser source or signage screen
@@ -229,6 +231,7 @@ The account button in the top bar shows your plan and the free exports left toda
 | `R` / `Shift+R` | Next cinematic palette / random scene |
 | `C` | Edit the X/Y curves on the canvas |
 | `E` | Export |
+| `Ctrl` `Shift` `C` | Copy the image |
 | `P` | Make a post (sized for Instagram, TikTok, YouTube…) |
 | `F` | Fullscreen preview |
 | `H` | Show / hide handles |

@@ -7,6 +7,34 @@
 
 export const RELEASES = [
   {
+    id: '2026-09-28f',
+    date: '2026-09-28',
+    title: 'Copy, Figma layers, palette cards and web pages',
+    summary: 'New ways to take a design with you: paste it, open it in Figma as layers, share its palette, or publish it as a page.',
+    items: [
+      {
+        icon: 'copy', tone: 'blue', title: 'Copy image',
+        text: 'Copy in the Image export (or Ctrl+Shift+C anywhere in the studio) puts a PNG of the design on your clipboard, ready to paste into Figma, Slack, Docs or a chat.',
+        try: { type: 'export', tab: 'image', label: 'Open Image export' },
+      },
+      {
+        icon: 'shapes', tone: 'violet', title: 'SVG for Figma',
+        text: 'A new image format that opens in Figma, Illustrator and other editors as separate named layers: the picture, your text as real, editable text on top, and with Pro an editable vector gradient under the picture.',
+        try: { type: 'export', tab: 'image', label: 'Export for Figma' },
+      },
+      {
+        icon: 'palette', tone: 'pink', title: 'Palette cards',
+        text: 'Download a card with your design and every color in it: its name, hex code, RGB values and how white and black text read on it. In light or dark.',
+        try: { type: 'export', tab: 'image', label: 'Make a palette card' },
+      },
+      {
+        icon: 'globe', tone: 'mint', title: 'Web page',
+        text: 'The live wallpaper can now be a whole web page: your headline, a line of text and a button over the moving design, in one HTML file. The text turns white or dark to stay readable.',
+        try: { type: 'export', tab: 'wallpaper', label: 'Make a web page' },
+      },
+    ],
+  },
+  {
     id: '2026-09-28e',
     date: '2026-09-28',
     title: 'Color names, contrast and style surprises',

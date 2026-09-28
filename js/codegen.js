@@ -396,7 +396,8 @@ export function toTailwind(m) {
 
 // ------------------------------------------------------------------ SVG
 
-export function toSVG(m) {
+/** The SVG version of a design model: its <defs> entries and its drawing, as lines of markup. */
+export function svgParts(m) {
   const W = m.width;
   const H = m.height;
   const stops = (list, scale = 1) => list.map((q) => `      <stop offset="${r3(clamp01(q.pos / scale))}" stop-color="${q.color}"/>`).join('\n');
@@ -445,6 +446,13 @@ export function toSVG(m) {
     defs.push('    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>');
     body.push(`  <rect width="${W}" height="${H}" filter="url(#grain)" opacity="${r2(m.grain * 0.6)}" style="mix-blend-mode:overlay"/>`);
   }
+  return { defs, body };
+}
+
+export function toSVG(m) {
+  const W = m.width;
+  const H = m.height;
+  const { defs, body } = svgParts(m);
   return `${header(m, 'html')}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice">\n  <defs>\n${defs.join('\n')}\n  </defs>\n${body.join('\n')}\n</svg>\n`;
 }
 
