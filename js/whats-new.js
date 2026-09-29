@@ -9,7 +9,7 @@ export const RELEASES = [
   {
     id: '2026-09-29',
     date: '2026-09-29',
-    title: '3D symbols, 12 new presets and calmer color changes',
+    title: '3D symbols, 12 new presets and palette previews',
     summary: 'Everything that arrived on September 29, in one place.',
     items: [
       {
@@ -35,9 +35,14 @@ export const RELEASES = [
         try: { type: 'preset', id: 'dot-horizon', label: 'Try Dot Horizon' },
       },
       {
-        icon: 'palette', tone: 'amber', title: 'Colors change smoothly',
-        text: 'Picking a palette, a color variation or a new color now fades the design to its new colors instead of switching at once, and the glow behind the panels follows slowly. Exports are not affected.',
+        icon: 'palette', tone: 'amber', title: 'A calmer studio glow',
+        text: 'When you pick a palette, a color variation or another preset, the glow behind the panels drifts to the new colors instead of flashing. The design itself changes at once, and playback stays smooth.',
         try: { type: 'section', id: 'colors', label: 'Open Colors' },
+      },
+      {
+        icon: 'image', tone: 'blue', title: 'See each palette before you pick it',
+        text: 'The palettes of Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk and Skyline show as small previews of your design in those colors, drawn with your current settings. The one in use has a check.',
+        try: { type: 'preset', id: 'garden-wash', label: 'Try Garden Wash' },
       },
       {
         icon: 'film', tone: 'mono', title: 'Smoother loops',

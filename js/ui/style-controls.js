@@ -1,31 +1,104 @@
 // Controls for the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): the
-// style's own palettes as round swatches, and a few plain sliders for how it looks and moves.
+// style's own palettes as small live previews, and a few plain sliders for how it looks and moves.
 
 import { h, icon, toast } from './dom.js';
 import { slider, segmented, note, custom } from './controls.js';
 import { STYLE_MODES, STYLE_INFO, STYLE_PALETTES, applyStylePalette, surpriseStyle } from '../styles.js';
+import { clone } from '../state.js';
+import { renderThumbnail } from '../export.js';
 
 const is = (...modes) => (s) => modes.includes(s.shape.mode);
 const motion = (s) => s.output === 'motion';
 
-/** A round swatch split into the palette's colors, like a small pie. */
+/** Until its preview is drawn, a palette shows as a soft blend of its colors. */
 export function swatchCss(colors) {
-  const n = colors.length;
-  return `conic-gradient(from -45deg, ${colors.map((c, i) => `${c} ${(i / n) * 100}% ${((i + 1) / n) * 100}%`).join(', ')})`;
+  return `linear-gradient(135deg, ${colors.map((c, i) => `${c} ${Math.round((i / Math.max(1, colors.length - 1)) * 100)}%`).join(', ')})`;
 }
 
+const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 30));
+const cancelIdle = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : clearTimeout(id));
+// Previews kept while the page is open, by style, palette and the style's settings.
+const previewCache = new Map();
+
+/**
+ * The style's palettes, each as a small preview of the design in those colors (what a click
+ * gives). Previews are drawn one at a time when the browser is idle, only while they are on
+ * screen, and again a moment after the style's settings change.
+ */
 function paletteChips(store, mode) {
   const list = STYLE_PALETTES[mode];
-  const btns = list.map((p) => h('button', {
-    type: 'button', class: 'style-chip', title: `${p.name}: use these colors`,
-    onclick: () => store.update((s) => applyStylePalette(s, mode, p), { path: 'gradient.stops' }),
-  }, h('span', { class: 'style-swatch', style: { background: swatchCss(p.colors) } }), h('span', { class: 'style-chip-name' }, p.name)));
+  const imgs = [];
+  const btns = list.map((p) => {
+    const img = h('img', { alt: '', decoding: 'async', draggable: 'false' });
+    img.addEventListener('load', () => img.classList.add('ready'));
+    imgs.push(img);
+    return h('button', {
+      type: 'button', class: 'style-chip', title: `${p.name}: use these colors`,
+      onclick: () => store.update((s) => applyStylePalette(s, mode, p), { path: 'gradient.stops' }),
+    }, h('span', { class: 'style-thumb', style: { background: swatchCss(p.colors) } }, img, h('span', { class: 'style-check' }, icon('check', 11))),
+    h('span', { class: 'style-chip-name' }, p.name));
+  });
   const el = h('div', { class: 'ctl style-chips' }, btns);
+
+  let drawnKey = '';
+  let queue = [];
+  let job = 0;
+  let wait = 0;
+  // What the previews depend on besides the colors: the style's settings, the color spots and seed.
+  const lookKey = (st) => JSON.stringify([st.style?.[mode], st.gradient.stops.map((x) => [x.pos, x.x, x.y]), st.distort.seed, st.canvas.width / st.canvas.height > 1]);
+  const onScreen = () => el.isConnected && el.offsetParent !== null;
+
+  function drawNext() {
+    job = 0;
+    const next = queue.shift();
+    if (!next || !onScreen()) return;
+    const { i, key, base } = next;
+    let url = previewCache.get(key);
+    if (!url) {
+      try {
+        const st = clone(base);
+        applyStylePalette(st, mode, list[i]);
+        url = renderThumbnail(st, 160, 100);
+        previewCache.set(key, url);
+      } catch {
+        url = '';
+      }
+    }
+    if (url && imgs[i].getAttribute('src') !== url) imgs[i].src = url;
+    if (queue.length) job = idle(drawNext);
+  }
+  function refresh() {
+    wait = 0;
+    const state = store.state;
+    if (!onScreen() || state.shape.mode !== mode) return;
+    const look = lookKey(state);
+    if (look === drawnKey) return;
+    drawnKey = look;
+    // A light copy: just the style and its colors, without objects, marks, text or pictures.
+    const base = clone(state);
+    base.elements = [];
+    base.shapes = [];
+    base.tracks = [];
+    base.text.on = false;
+    base.image.on = false;
+    base.canvas.width = 1600;
+    base.canvas.height = 1000;
+    queue = list.map((p, i) => ({ i, key: `${mode}:${p.name}:${look}`, base }));
+    if (job) cancelIdle(job);
+    job = idle(drawNext);
+  }
+  const later = (ms) => {
+    clearTimeout(wait);
+    wait = setTimeout(refresh, ms);
+  };
+  if (window.IntersectionObserver) new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && later(120)).observe(el);
+
   return custom(el, {
     when: is(mode),
     sync(state) {
       const now = state.gradient.stops.map((st) => st.color.toLowerCase()).join();
       btns.forEach((b, i) => b.classList.toggle('active', list[i].colors.map((c) => c.toLowerCase()).join() === now));
+      if (lookKey(store.state) !== drawnKey) later(drawnKey ? 700 : 150);
     },
   });
 }
