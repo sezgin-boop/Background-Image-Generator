@@ -33,6 +33,11 @@ export class Renderer {
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
   static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
   static MAX_EL = 6;
+  // Every #define the shaders know (see _features), sorted.
+  static ALL_FEATURES = {
+    scene: ['ELEMENTS', 'GLASS', 'SHAPES', 'SPRITES_BEHIND', 'STYLE_MODES', ...Array.from({ length: 13 }, (_, i) => `EL_${i + 1}`)].sort(),
+    post: ['BLUR', 'DITHER', 'DOTS', 'EL_1', 'EL_DISP', 'GLASS', 'GLITTER', 'PATTERNS', 'SPRITES_OVER', 'STIPPLE'].sort(),
+  };
   static LINE_SEGS = 48;
   static DOT_LAYOUTS = { grid: 0, hex: 1, scatter: 2, radial: 3 };
   static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5 };
@@ -572,6 +577,7 @@ vec2 lensField(vec2 p, bool forDispersion) {
     vec4 B = u_elB[i];
     vec2 d = p - A.xy;
     float R = max(A.z, 0.003);
+#ifdef EL_1
     if (t == 1) {
       float x = length(vec2(d.x, d.y / max(B.z, 0.05))) / R;
       if (x < 1.0) {
@@ -580,9 +586,13 @@ vec2 lensField(vec2 p, bool forDispersion) {
         vec2 v = (-d * B.x * (1.0 + B.y) * sqrt(max(1.0 - x * x, 0.0)) - d * u_elD[i].x * pow(x, 4.0)) * A.w;
         acc += forDispersion ? v * B.w : v;
       }
-    } else if (t == 3 && !forDispersion) {
+    }
+#endif
+#ifdef EL_3
+    if (t == 3 && !forDispersion) {
       acc -= d * B.x * R * R / max(dot(d, d), R * R) * A.w;
     }
+#endif
   }
   return acc;
 }
@@ -2245,19 +2255,45 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
   for (int i = 0; i < 6; i++) {
     if (i >= u_elCount) break;
     int t = int(u_elM[i].x + 0.5);
+#ifdef EL_1
     if (t == 1) col = orbEl(col, lp, u_elA[i], u_elB[i], u_elC[i], u_elC1[i], u_elC2[i]);
-    else if (t == 2) col = sunEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 3) col = holeEl(col, pe, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 4) col = bubbleEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 5) col = lineEl(col, pe, int(u_elM[i].y + 0.5), u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 6) col = haloEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 7) col = particlesEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 8) col = beamsEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 9) col = blobEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 10) col = planetEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 11) col = sparksEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 12) col = streaksEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 13) col = obj3dEl(col, i, lp);
+#endif
+#ifdef EL_2
+    if (t == 2) col = sunEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_3
+    if (t == 3) col = holeEl(col, pe, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_4
+    if (t == 4) col = bubbleEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_5
+    if (t == 5) col = lineEl(col, pe, int(u_elM[i].y + 0.5), u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_6
+    if (t == 6) col = haloEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_7
+    if (t == 7) col = particlesEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_8
+    if (t == 8) col = beamsEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_9
+    if (t == 9) col = blobEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_10
+    if (t == 10) col = planetEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_11
+    if (t == 11) col = sparksEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_12
+    if (t == 12) col = streaksEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_13
+    if (t == 13) col = obj3dEl(col, i, lp);
+#endif
   }
   return col;
 }
@@ -2273,6 +2309,7 @@ void main() {
   G.inside = 0.0;
   G.edge = 0.0;
   G.local = vec2(0.0);
+#ifdef GLASS
   if (u_glassStyle > 0) {
     vec2 gm = glassMask(p);
     G = glassAt(p);
@@ -2281,10 +2318,16 @@ void main() {
     vec2 bevel = maskBevel(p, gm.y);
     p += G.disp + bevel;
   }
+#endif
 
   // Lens objects sit in front of the scene; everything behind them is refracted.
   vec2 lp = p;
-  if (u_elCount > 0) p += lensField(lp, false) + obj3dField(lp, 1.0 / u_res.y);
+#if defined(EL_1) || defined(EL_3)
+  p += lensField(lp, false);
+#endif
+#ifdef EL_13
+  p += obj3dField(lp, 1.0 / u_res.y);
+#endif
   vec2 po = p;
   if (u_mirror.x > 0.5) p = mirrorP(p);
 
@@ -2464,18 +2507,25 @@ void main() {
   }
 
   // Layers placed behind the glass: refracted by glass and lenses, optionally warped too.
+#ifdef SPRITES_BEHIND
   for (int i = 0; i < 2; i++) {
     if (abs(u_sprB[i].w - 1.0) > 0.5) continue;
     vec4 sc = spriteSample(i, u_sprC[i].y > 0.5 ? p : po);
     if (sc.a * u_sprB[i].z <= 0.0) continue;
     col = srgbToLin(spriteOver(i, linToSrgb(clamp(col, 0.0, 1.0)), sc));
   }
+#endif
 
   // Drawn shapes sit on the background, behind the objects (and refracted by glass and lenses).
+#ifdef SHAPES
   if (u_shapeCount > 0) col = drawShapes(col, po, 1.0 / u_res.y);
+#endif
 
+#ifdef ELEMENTS
   if (u_elCount > 0) col = drawElements(col, pe, lp);
+#endif
 
+#ifdef GLASS
   if (u_glassStyle > 0 && u_glassStyle != 10 && G.inside > 0.0) {
     bool oneD = u_glassStyle <= 3;
     float directional = oneD ? G.local.x * 0.9 : dot(G.local, vec2(-0.75, -0.75));
@@ -2488,6 +2538,7 @@ void main() {
     }
     col = mix(col, gc, clamp(G.inside, 0.0, 1.0));
   }
+#endif
 
   outColor = vec4(max(col, 0.0), tv);
 }`;
@@ -2795,17 +2846,22 @@ void main() {
   float tval = sc.a;
 
   float brad = u_blur.x;
+#ifdef BLUR
   if (brad > 0.0 && u_blur.y > 0.0) {
     vec2 fo = (uv - u_centerUv) * vec2(u_aspect, 1.0);
     brad *= mix(1.0, smoothstep(0.04, 0.75, length(fo)), u_blur.y);
   }
   bool blurred = brad > 0.5;
   if (blurred) col = blurHQ(tuv, brad);
+#else
+  bool blurred = false;
+#endif
 
   vec2 split = vec2(0.0);
   if (u_chroma > 0.0) split += (tuv - 0.5) * u_chroma;
   vec2 sp0 = (uv - 0.5) * vec2(u_aspect, 1.0);
   vec2 gmask = vec2(0.0, 1.0);
+#ifdef GLASS
   if (u_glassStyle > 0) {
     gmask = glassMask(sp0);
     if (u_glassC.z > 0.0) {
@@ -2814,16 +2870,20 @@ void main() {
       split += vec2(dd.x / u_aspect, -dd.y) * u_glassC.z * 1.6;
     }
   }
+#endif
+#ifdef EL_DISP
   if (u_elDisp > 0.0) {
     vec2 ld = lensField(sp0, true);
     split += vec2(ld.x / u_aspect, -ld.y) * 1.6;
   }
+#endif
   if (split != vec2(0.0)) {
     col.r = blurred ? blurHQ(tuv + split, brad).r : textureLod(u_scene, tuv + split, 0.0).r;
     col.b = blurred ? blurHQ(tuv - split, brad).b : textureLod(u_scene, tuv - split, 0.0).b;
   }
 
   // Glass pane: frosted blur and tint inside the mask, a lit rim along its edge, a soft shadow below.
+#ifdef GLASS
   if (u_glassStyle > 0) {
     float m = gmask.x;
     if (u_maskD.x > 0.5 && m > 0.001) col = mix(col, blurHQ(tuv, max(u_maskD.x, brad)), m);
@@ -2844,6 +2904,7 @@ void main() {
       }
     }
   }
+#endif
 
   if (u_soft > 0.0) {
     float lod = u_soft * 5.0;
@@ -2873,13 +2934,16 @@ void main() {
   g = clamp((g - 0.5) * u_adj.y + 0.5 + u_adj.z, 0.0, 1.0);
 
   // Pattern layers, bottom to top.
+#ifdef PATTERNS
   for (int i = 0; i < 4; i++) {
     if (i >= u_patCount) break;
     float m = clamp(patLayer(u_patType[i], warpPP(pp, u_patE[i]), tval, g, u_patA[i], u_patB[i], u_patC[i], u_patD[i]), 0.0, 1.0);
     g = mix(g, blendMode(g, u_patColor[i], u_patBlend[i]), m * u_patA[i].w);
   }
+#endif
 
   // Dots layer.
+#ifdef DOTS
   if (u_dotsOn == 1) {
     float sp = max(u_dotsA.x, 2.0);
     float cov = 0.0;
@@ -2930,6 +2994,7 @@ void main() {
     if (u_dotsE.y > 0.0) g *= 1.0 - u_dotsE.y * (1.0 - cov);
     g = mix(g, blendMode(g, dcol, u_dotsBlend), clamp(cov, 0.0, 1.0) * u_dotsC.x);
   }
+#endif
 
   if (u_vignette.x > 0.0) {
     vec2 vv = (uv - 0.5) * vec2(u_aspect, 1.0) / (0.5 * length(vec2(u_aspect, 1.0)));
@@ -2937,6 +3002,7 @@ void main() {
     g *= 1.0 - smoothstep(inner, 1.3, length(vv)) * u_vignette.x;
   }
 
+#ifdef GLITTER
   if (u_glitter.x > 0.0) {
     float cell = max(u_glitter.y, 2.0);
     vec2 gp = pp / cell;
@@ -2989,14 +3055,18 @@ void main() {
     vec3 tint = mix(u_glitterColor, clamp(g * 1.5 + 0.1, 0.0, 1.0), u_glitter2.x);
     g = 1.0 - (1.0 - g) * (1.0 - clamp(acc * u_glitter2.z * tint, 0.0, 1.0));
   }
+#endif
 
   // Layers placed on top of everything (before grain, so they sit in the same film).
+#ifdef SPRITES_OVER
   for (int i = 0; i < 2; i++) {
     if (abs(u_sprB[i].w - 2.0) > 0.5) continue;
     g = spriteOver(i, g, spriteSample(i, sp0));
   }
+#endif
 
   // Stipple: the picture redrawn as random specks, dense in the light and sparse in the dark.
+#ifdef STIPPLE
   if (u_stipple.x > 0.0) {
     float cell = max(1.0, u_stipple.y * u_unit);
     vec4 h = hash4(ivec2(floor(gl_FragCoord.xy / cell)), uint(u_frame) * 104729u + 29u);
@@ -3005,6 +3075,7 @@ void main() {
     vec3 ink = min(g / max(lum, 0.04), vec3(1.0)) * mix(0.75, 1.0, h.y);
     g = mix(g, ink * on, u_stipple.x);
   }
+#endif
 
   if (u_grain.x > 0.0) {
     float cell = max(1.0, u_grain.y * u_unit);
@@ -3013,11 +3084,13 @@ void main() {
     g = mix(g, blendMode(g, n, u_grainBlend), u_grain.x);
   }
 
+#ifdef DITHER
   if (u_dither.x >= 2.0) {
     float levels = u_dither.x - 1.0;
     vec2 dp = floor(gl_FragCoord.xy / max(1.0, u_dither.y * u_unit));
     g = floor(g * levels + bayer8(dp)) / levels;
   }
+#endif
 
   vec4 dn = hash4(ivec2(gl_FragCoord.xy), 3u + uint(u_frame));
   g += (dn.x + dn.y - 1.0) / 255.0;
@@ -3043,13 +3116,15 @@ void main() {
       gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
       ...gl.getParameter(gl.MAX_VIEWPORT_DIMS),
     );
-    // The style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline) live in a second
-    // version of the scene shader, built the first time one is shown, so every other design keeps a
-    // smaller, faster shader.
-    this.sceneProg = this._program(Renderer.VERT, Renderer.SCENE);
-    this.styleProg = null;
-    this.postProg = this._program(Renderer.VERT, Renderer.POST);
-    this.globeProg = this._program(Renderer.GLOBE_VERT, Renderer.GLOBE_FRAG);
+    // Shader variants: the scene and post shaders are built for each design with only the features
+    // it uses (see _features): the style modes, each kind of object, drawn shapes, glass, pictures
+    // and text, patterns, dots, glitter... A GPU sets aside what the heaviest code in a shader needs
+    // for every pixel, even code that a design never runs, so one shader with everything in it made
+    // simple designs several times slower. Built variants are kept; a new one is compiled in the
+    // background where the browser allows it (see _variant).
+    this.variants = { scene: new Map(), post: new Map() };
+    this.parallel = gl.getExtension('KHR_parallel_shader_compile');
+    this.globeProg = null;
     this.globes = [];
     this.pointMax = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)?.[1] || 64;
     this.vao = gl.createVertexArray();
@@ -3381,6 +3456,148 @@ void main() {
     return tex;
   }
 
+  /** Start building a program without waiting for it (see _programReady / _finishProgram). */
+  _startProgram(vs, fs) {
+    const gl = this.gl;
+    const make = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      return sh;
+    };
+    const prog = gl.createProgram();
+    const v = make(gl.VERTEX_SHADER, vs);
+    const f = make(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(prog, v);
+    gl.attachShader(prog, f);
+    gl.linkProgram(prog);
+    return { prog, shaders: [v, f], locs: new Map(), done: false };
+  }
+
+  /** True once a program started by _startProgram can be used without waiting. */
+  _programReady(p) {
+    if (p.done) return true;
+    if (!this.parallel) return false;
+    if (!this.gl.getProgramParameter(p.prog, this.parallel.COMPLETION_STATUS_KHR)) return false;
+    this._finishProgram(p);
+    return true;
+  }
+
+  /** Wait for a program (if it's still being built) and check it. */
+  _finishProgram(p) {
+    if (p.done) return p;
+    const gl = this.gl;
+    if (!gl.getProgramParameter(p.prog, gl.LINK_STATUS)) {
+      const log = p.shaders.map((sh) => gl.getShaderInfoLog(sh)).filter(Boolean).join('\n');
+      throw new Error('Shader build failed: ' + (log || gl.getProgramInfoLog(p.prog)));
+    }
+    p.shaders.forEach((sh) => {
+      gl.detachShader(p.prog, sh);
+      gl.deleteShader(sh);
+    });
+    p.shaders = [];
+    p.done = true;
+    return p;
+  }
+
+  /** The scene or post shader built with these features (sorted #define names). */
+  _variant(kind, defs) {
+    const map = this.variants[kind];
+    const key = defs.join(' ');
+    let v = map.get(key);
+    if (!v) {
+      const src = (kind === 'scene' ? Renderer.SCENE : Renderer.POST)
+        .replace('#version 300 es\n', `#version 300 es\n${defs.map((d) => `#define ${d}\n`).join('')}`);
+      v = this._startProgram(Renderer.VERT, src);
+      v.defs = defs;
+      map.set(key, v);
+    }
+    if (this._programReady(v)) return v;
+    if (this.parallel) {
+      // Still being built in the background: meanwhile use a built one that has every feature this
+      // design needs (the extra ones stay off). It takes over once it's ready, a frame or so later.
+      let best = null;
+      for (const o of map.values()) {
+        if (o.done && defs.every((d) => o.defs.includes(d)) && (!best || o.defs.length < best.defs.length)) best = o;
+      }
+      if (best) return best;
+    }
+    return this._finishProgram(v);
+  }
+
+  /**
+   * Build, in the background, the versions of the shaders with every feature, so any design can be
+   * shown at once while its own smaller version is built. Only where the browser can build shaders
+   * without making the page wait.
+   */
+  prewarm() {
+    if (!this.parallel) return;
+    for (const kind of ['scene', 'post']) {
+      const defs = Renderer.ALL_FEATURES[kind];
+      const key = defs.join(' ');
+      if (this.variants[kind].has(key)) continue;
+      const src = (kind === 'scene' ? Renderer.SCENE : Renderer.POST)
+        .replace('#version 300 es\n', `#version 300 es\n${defs.map((d) => `#define ${d}\n`).join('')}`);
+      const v = this._startProgram(Renderer.VERT, src);
+      v.defs = defs;
+      this.variants[kind].set(key, v);
+    }
+  }
+
+  /**
+   * With `preferAll` on, designs are drawn with the versions of the shaders that have every feature
+   * once those are built in the background: one build then serves every design, which suits small
+   * pictures such as thumbnails of many presets. Until then (and in browsers that can't build shaders
+   * in the background) each design uses its own, smaller version.
+   */
+  allReady() {
+    if (!this.parallel) return false;
+    this.prewarm();
+    return ['scene', 'post'].every((kind) => {
+      const v = this.variants[kind].get(Renderer.ALL_FEATURES[kind].join(' '));
+      return !v || this._programReady(v);
+    });
+  }
+
+  /** Which shader features this frame uses (after the objects, pictures and shapes are packed). */
+  _features(state) {
+    const R = Renderer;
+    if (this.preferAll && this.allReady()) return R.ALL_FEATURES;
+    const scene = [];
+    const post = [];
+    if ((R.MODES[state.shape.mode] ?? 0) >= 8) scene.push('STYLE_MODES');
+    const E = this.el;
+    if (E.count) {
+      scene.push('ELEMENTS');
+      const types = new Set();
+      for (let i = 0; i < E.count; i++) types.add(Math.round(E.M[i * 4]));
+      types.forEach((t) => scene.push(`EL_${t}`));
+      if (E.disp > 0) post.push('EL_DISP', 'EL_1');
+    }
+    if (this.shapeCount > 0) scene.push('SHAPES');
+    const S = this.spr.B;
+    if (S[3] === 1 || S[7] === 1) scene.push('SPRITES_BEHIND');
+    if (S[3] === 2 || S[7] === 2) post.push('SPRITES_OVER');
+    if (R.glassStyle(state.glass) > 0) {
+      scene.push('GLASS');
+      post.push('GLASS');
+    }
+    const e = state.effects;
+    if ((state.distort.blur || 0) > 0) post.push('BLUR');
+    if ((state.patterns || []).some((l) => l.on && l.type !== 'none' && R.PATTERNS[l.type])) post.push('PATTERNS');
+    if (state.dots?.on) post.push('DOTS');
+    if ((state.glitter?.amount || 0) > 0) post.push('GLITTER');
+    if ((e.stipple || 0) > 0) post.push('STIPPLE');
+    if ((e.dither || 0) >= 2) post.push('DITHER');
+    return { scene: scene.sort(), post: [...new Set(post)].sort() };
+  }
+
+  /** The glass style number the shaders use (0 when there is no glass). */
+  static glassStyle(G) {
+    const style = Renderer.GLASS[G.style] ?? 0;
+    return G.strength > 0 || G.style === 'frosted' || G.style === 'clear' ? style : 0;
+  }
+
   _program(vs, fs) {
     const gl = this.gl;
     const compile = (type, src) => {
@@ -3495,24 +3712,30 @@ void main() {
       const sw = Math.max(1, w >> lvl);
       const sh = Math.max(1, h >> lvl);
       const float = this.floatTargets;
-      const bytes = sw * sh * 4 * (float ? 4 : 1);
       if (!this.smallFbo) {
         this.smallFbo = gl.createFramebuffer();
         this.smallPbo = gl.createBuffer();
       }
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.smallFbo);
       gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, lvl);
+      if (float && this.smallType === undefined) {
+        // Read half floats as they are stored when the GPU offers that (no conversion on the way).
+        const half = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) === gl.RGBA && gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.HALF_FLOAT;
+        this.smallType = half ? gl.HALF_FLOAT : gl.FLOAT;
+      }
+      const type = float ? this.smallType : gl.UNSIGNED_BYTE;
+      const bytes = sw * sh * 4 * (type === gl.FLOAT ? 4 : type === gl.HALF_FLOAT ? 2 : 1);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.smallPbo);
       if (this.smallBytes !== bytes) {
         gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
         this.smallBytes = bytes;
       }
-      gl.readPixels(0, 0, sw, sh, gl.RGBA, float ? gl.FLOAT : gl.UNSIGNED_BYTE, 0);
+      gl.readPixels(0, 0, sw, sh, gl.RGBA, type, 0);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
-      this.small = { sync, w: sw, h: sh, float };
+      this.small = { sync, w: sw, h: sh, type };
       return true;
     } catch {
       this.smallOff = true;
@@ -3531,22 +3754,26 @@ void main() {
     this.small = null;
     if (st === gl.WAIT_FAILED) return null;
     const n = s.w * s.h * 4;
-    const raw = s.float ? new Float32Array(n) : new Uint8Array(n);
+    const raw = s.type === gl.FLOAT ? new Float32Array(n) : s.type === gl.HALF_FLOAT ? new Uint16Array(n) : new Uint8Array(n);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.smallPbo);
     gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    let data = raw;
-    if (s.float) {
-      // The scene is kept in linear light: encode it as sRGB like the screen shows it.
-      data = new Uint8ClampedArray(n);
-      for (let i = 0; i < n; i++) {
-        if ((i & 3) === 3) {
-          data[i] = 255;
-          continue;
-        }
-        const v = Math.min(1, Math.max(0, raw[i]));
-        data[i] = 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+    if (s.type === gl.UNSIGNED_BYTE) return { w: s.w, h: s.h, data: raw };
+    // The scene is kept in linear light: encode it as sRGB like the screen shows it.
+    const half = (hv) => {
+      const e = (hv >> 10) & 31;
+      const f = hv & 1023;
+      const v = e === 0 ? f / 16777216 : e === 31 ? 65504 : 2 ** (e - 15) * (1 + f / 1024);
+      return hv & 32768 ? -v : v;
+    };
+    const data = new Uint8ClampedArray(n);
+    for (let i = 0; i < n; i++) {
+      if ((i & 3) === 3) {
+        data[i] = 255;
+        continue;
       }
+      const v = Math.min(1, Math.max(0, s.type === gl.HALF_FLOAT ? half(raw[i]) : raw[i]));
+      data[i] = 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
     }
     return { w: s.w, h: s.h, data };
   }
@@ -3659,9 +3886,8 @@ void main() {
   _setGlass(p, state, loopT, center, aspect, height) {
     const R = Renderer;
     const G = state.glass;
-    const style = R.GLASS[G.style] ?? 0;
     const phase = loopT * Math.PI * 2;
-    this._int(p, 'u_glassStyle', G.strength > 0 || G.style === 'frosted' || G.style === 'clear' ? style : 0);
+    this._int(p, 'u_glassStyle', R.glassStyle(G));
     this._set(p, 'u_glassA', G.strength, Math.max(1, G.count), (G.angle * Math.PI) / 180, G.curve);
     this._set(p, 'u_glassB', G.light, G.shadow, G.frost, G.irregular);
     this._set(p, 'u_glassC', G.wave, (G.drift || 0) * loopT, G.dispersion, (G.drift || 0) * phase);
@@ -3881,8 +4107,14 @@ void main() {
       offset += s.wrap === 'clamp' ? Math.sin(phase * a.cycle) * 0.25 : a.cycle * (s.wrap === 'mirror' ? 2 : 1) * loopT;
     }
 
+    // Objects, pictures and shapes first: the shaders are chosen by what the design uses.
+    this._packElements(state, loopT, aspect);
+    this._packSprites(state, aspect);
+    this._packShapes(state, loopT, aspect);
+    const feat = this._features(state);
+
     // ---- Scene pass
-    const sp = (R.MODES[s.mode] ?? 0) >= 8 ? this._styleProgram() : this.sceneProg;
+    const sp = this._variant('scene', feat.scene);
     this.curScene = sp;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fbo);
     gl.viewport(0, 0, width, height);
@@ -3966,12 +4198,9 @@ void main() {
     this._set(sp, 'u_mirror', mode, mline, d.mirrorStretch || 1);
     this._set(sp, 'u_mirrorAngle', ((d.mirrorAngle || 0) * Math.PI) / 180);
 
-    this._packElements(state, loopT, aspect);
     this._setElements(sp, true);
     this._setGlass(sp, state, loopT, center, aspect, height);
-    this._packSprites(state, aspect);
     this._setSprites(sp);
-    this._packShapes(state, loopT, aspect);
     this._setShapes(sp);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (this.globes.length) this._drawGlobes(aspect, unit);
@@ -3981,7 +4210,7 @@ void main() {
     gl.generateMipmap(gl.TEXTURE_2D);
 
     // ---- Post pass
-    const pp = this.postProg;
+    const pp = this._variant('post', feat.post);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, width, height);
     gl.useProgram(pp.prog);
@@ -4073,6 +4302,7 @@ void main() {
   /** Globe particles: points added over the scene (before glow and grain). */
   _drawGlobes(aspect, unit) {
     const gl = this.gl;
+    this.globeProg ||= this._program(Renderer.GLOBE_VERT, Renderer.GLOBE_FRAG);
     const gp = this.globeProg;
     const rad = Math.PI / 180;
     gl.useProgram(gp.prog);
@@ -4098,13 +4328,7 @@ void main() {
       gl.drawArrays(gl.POINTS, 0, rows * rows * 2);
     }
     gl.disable(gl.BLEND);
-    gl.useProgram((this.curScene || this.sceneProg).prog);
-  }
-
-  /** The scene shader with the style modes, built on first use. */
-  _styleProgram() {
-    this.styleProg ||= this._program(Renderer.VERT, Renderer.SCENE.replace('#version 300 es\n', '#version 300 es\n#define STYLE_MODES\n'));
-    return this.styleProg;
+    gl.useProgram(this.curScene.prog);
   }
 
   dispose() {
@@ -4117,10 +4341,8 @@ void main() {
     gl.deleteTexture(this.curveTex);
     gl.deleteTexture(this.lineTex);
     gl.deleteTexture(this.shapeTex);
-    gl.deleteProgram(this.sceneProg.prog);
-    if (this.styleProg) gl.deleteProgram(this.styleProg.prog);
-    gl.deleteProgram(this.postProg.prog);
-    gl.deleteProgram(this.globeProg.prog);
+    for (const map of Object.values(this.variants)) for (const v of map.values()) gl.deleteProgram(v.prog);
+    if (this.globeProg) gl.deleteProgram(this.globeProg.prog);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }

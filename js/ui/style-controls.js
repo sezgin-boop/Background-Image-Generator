@@ -22,11 +22,7 @@ const cancelIdle = (id) => (window.cancelIdleCallback ? window.cancelIdleCallbac
 const previewCache = new Map();
 function cachePreview(key, url) {
   previewCache.set(key, url);
-  if (previewCache.size > 240) {
-    const [oldKey, oldUrl] = previewCache.entries().next().value;
-    previewCache.delete(oldKey);
-    URL.revokeObjectURL(oldUrl);
-  }
+  if (previewCache.size > 240) previewCache.delete(previewCache.keys().next().value);
 }
 
 /**

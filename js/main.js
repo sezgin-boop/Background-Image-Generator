@@ -12,6 +12,7 @@ import { createDesignsUi } from './ui/designs-ui.js';
 import { randomScene } from './random.js';
 import { CYCLE, PALETTES, applyPalette } from './palettes.js';
 import { renderThumbnailAsync } from './export.js';
+import { staticThumb } from './preset-thumbs.js';
 import { h, icon, toast } from './ui/dom.js';
 import { buildPanels } from './ui/panels.js';
 import { createStage } from './ui/stage.js';
@@ -631,7 +632,8 @@ async function main() {
     name: (id) => presetById(id)?.name || id,
     thumb: (id) => {
       const p = presetById(id);
-      return p ? renderThumbnailAsync(presetState(p), 192, 120).catch(() => '') : '';
+      if (!p) return '';
+      return staticThumb(p) || renderThumbnailAsync(presetState(p), 192, 120).catch(() => '');
     },
     run: (a) => {
       if (a.type === 'preset' && presetById(a.id)) {
@@ -936,6 +938,7 @@ async function main() {
     tctx.putImageData(glowImg, 0, 0);
     return sum / (AW * AH) / 255;
   }
+  let prewarmed = false;
   let ambientAt = -1e9;
   let ambientStale = false;
   let ambientFirst = true;
@@ -1001,9 +1004,8 @@ async function main() {
       frames++;
       if (frames >= 30) {
         const avg = acc / frames;
-        // Keep playback smooth: draw the preview a little smaller while frames take too long.
-        if (avg > 0.024 && quality > 0.4) quality = Math.max(0.4, quality * 0.85);
-        else if (avg < 0.018 && quality < 1) quality = Math.min(1, quality * 1.08);
+        if (avg > 0.028 && quality > 0.4) quality = Math.max(0.4, quality * 0.85);
+        else if (avg < 0.019 && quality < 1) quality = Math.min(1, quality * 1.08);
         acc = 0;
         frames = 0;
       }
@@ -1034,6 +1036,12 @@ async function main() {
     const f = prepareFrame(renderer, s, ui.loopT, size.height, ui.loopPass);
     ui.motionT = f.t;
     renderer.render(f.state, f.t, size);
+    if (!prewarmed) {
+      // Build, in the background, the shaders with every feature, so switching to any preset shows
+      // at once while its own faster shaders are built (see Renderer.prewarm).
+      prewarmed = true;
+      setTimeout(() => renderer.prewarm(), 2000);
+    }
     paintAmbient(now);
     stage.updateHandles(f.state, f.t);
     if (curveOverlay.active) curveOverlay.draw();

@@ -12,6 +12,10 @@
   Cache-Control: public, max-age=0, must-revalidate
 /studio.html
   Cache-Control: public, max-age=0, must-revalidate
+# Ready-made preset thumbnails: their links carry the preset's fingerprint (?v=...), so they can
+# be kept for a long time.
+/thumbs/*
+  Cache-Control: public, max-age=2592000
 # Every page: no framing by other sites (so Hueloop can't be wrapped and passed off elsewhere), and
 # a request that AI systems don't train on or reuse the content.
 /*

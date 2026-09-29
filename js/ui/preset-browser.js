@@ -6,6 +6,7 @@ import { h, icon, toast, newBadge } from './dom.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES } from '../presets.js';
 import { PRO_PRESETS } from '../pro.js';
 import { renderThumbnailAsync } from '../export.js';
+import { staticThumb } from '../preset-thumbs.js';
 import { fontsReady } from '../layers.js';
 
 const THUMB_W = 240;
@@ -136,15 +137,33 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   function thumbImg(id) {
     const img = h('img', { alt: '', width: THUMB_W / 2, height: THUMB_H / 2, decoding: 'async' });
     img.dataset.pid = id;
-    if (thumbs.get(id)) img.src = thumbs.get(id);
     if (!imgs.has(id)) imgs.set(id, new Set());
     imgs.get(id).add(img);
     // Thumbnails are drawn when their card comes near the screen, not all at once on load.
-    if (io) io.observe(img);
-    else if (!queued.has(id)) {
-      queued.add(id);
-      queue.push(id);
+    const draw = () => {
+      if (io) io.observe(img);
+      else if (!queued.has(id)) {
+        queued.add(id);
+        queue.push(id);
+      }
+    };
+    if (thumbs.get(id)) {
+      img.src = thumbs.get(id);
+      return img;
     }
+    // Most presets have a ready-made picture (loaded like any image, nothing to draw); the rest,
+    // or one that fails to load, are drawn here.
+    const ready = staticThumb(SCENE_PRESETS.find((x) => x.id === id));
+    if (ready) {
+      img.loading = 'lazy';
+      img.src = ready;
+      img.addEventListener('error', () => {
+        img.removeAttribute('src');
+        draw();
+      }, { once: true });
+      return img;
+    }
+    draw();
     return img;
   }
   function dropImgs(root) {
