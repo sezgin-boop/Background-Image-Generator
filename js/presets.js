@@ -316,7 +316,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aurora-night',
     name: 'Aurora Night',
-    tags: ['everyday', 'space'],
+    tags: ['space'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#020611'], [0.44, '#03101f'], [0.51, '#0e6656'], [0.555, '#40f0aa'], [0.6, '#1a8a86'], [0.66, '#35287a'], [0.72, '#050b1a'], [1, '#020611']]) },
       shape: { mode: 'noise', zoom: 1, noiseScale: 0.55, noiseDetail: 2, wrap: 'clamp' },
@@ -344,7 +344,7 @@ export const SCENE_PRESETS = [
   {
     id: 'sparko',
     name: 'Sparko',
-    tags: ['everyday', 'sparkle'],
+    tags: ['sparkle'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#1d130b'], [0.4, '#0b0806'], [1, '#000000']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 1.08, zoom: 2.2, wrap: 'clamp' },
@@ -364,7 +364,7 @@ export const SCENE_PRESETS = [
   {
     id: 'studio-backdrop',
     name: 'Studio Backdrop',
-    tags: ['everyday', 'gradient', 'clean'],
+    tags: ['everyday', 'gradient'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#9a9ea2'], [0.35, '#74787d'], [0.7, '#43464a'], [1, '#26282b']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.4, zoom: 2, wrap: 'clamp' },
@@ -432,7 +432,7 @@ export const SCENE_PRESETS = [
   {
     id: 'holiday-lights',
     name: 'Holiday Lights',
-    tags: ['everyday', 'dots'],
+    tags: ['dots', 'sparkle'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#d6283a', 0.18, 0.3], [0.33, '#f2b544', 0.7, 0.2], [0.66, '#1f8a52', 0.3, 0.78], [1, '#f06a3a', 0.82, 0.75]]) },
       shape: { mode: 'mesh', meshSoftness: 1.2 },
@@ -457,7 +457,7 @@ export const SCENE_PRESETS = [
   {
     id: 'dusk-lens',
     name: 'Dusk Lens',
-    tags: ['new', 'clean', 'glass'],
+    tags: ['new', 'glass'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#283050'], [0.28, '#2f3a5e'], [0.43, '#3f5075'], [0.49, '#62759a'], [0.518, '#aeb3bf'], [0.53, '#d9987a'], [0.536, '#1c1a25'], [0.6, '#16151d'], [1, '#111015']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -659,7 +659,7 @@ export const SCENE_PRESETS = [
   {
     id: 'blue-signal',
     name: 'Blue Signal',
-    tags: ['new', 'clean', 'space'],
+    tags: ['new', 'space'],
     state: {
       gradient: { space: 'oklab', stops: stops([
         [0, '#000000', 0.53, 0.64], [0.07, '#000000', 0.53, 0.98], [0.13, '#000000', 0.3, 0.84], [0.2, '#000000', 0.74, 0.8],
@@ -2168,7 +2168,7 @@ export const SCENE_PRESETS = [
   {
     id: 'soap-bubbles',
     name: 'Soap Bubbles',
-    tags: ['bubbles', 'sparkle'],
+    tags: ['bubbles'],
     state: {
       gradient: { stops: stops([[0, '#12203a'], [0.5, '#0a1224'], [1, '#04070f']]) },
       shape: { mode: 'radial', cx: 0.4, cy: 0.35, zoom: 1.3, wrap: 'clamp' },
@@ -2322,7 +2322,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-arctic',
     name: 'Arctic Frost',
-    tags: ['aura'],
+    tags: ['aura', 'clean', 'everyday'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#f7fbff'], [0.35, '#d4ecff'], [0.62, '#96c8ff'], [0.85, '#5a82d8'], [1, '#3f64b8']]) },
       shape: { mode: 'linear', angle: 100, zoom: 1.05, wrap: 'clamp' },
@@ -2459,7 +2459,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-neon-rain',
     name: 'Neon Rain',
-    tags: ['aura', 'neon'],
+    tags: ['aura'],
     state: {
       gradient: { stops: stops([[0, '#07050c', 0.04, 0.04], [0.16, '#b0105e', 0.28, 0.32], [0.32, '#0a8a8f', 0.78, 0.26], [0.48, '#07050c', 0.96, 0.96], [0.64, '#8a168f', 0.68, 0.74], [0.8, '#8a8a12', 0.24, 0.84], [1, '#07050c', 0.52, 0.55]]) },
       shape: { mode: 'mesh', meshSoftness: 1.4 },
@@ -2613,7 +2613,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-neon-refraction',
     name: 'Neon Refraction',
-    tags: ['aura', 'glass', 'neon'],
+    tags: ['aura', 'glass'],
     state: {
       gradient: { stops: stops([[0, '#0c1122', 0.05, 0.05], [0.2, '#0e6a86', 0.26, 0.3], [0.4, '#0c1122', 0.95, 0.06], [0.55, '#4b2a8a', 0.72, 0.42], [0.75, '#7a2070', 0.4, 0.82], [1, '#0c1122', 0.92, 0.95]]) },
       shape: { mode: 'mesh', meshSoftness: 1.5 },
@@ -2655,7 +2655,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-neon-grid',
     name: 'Neon Grid',
-    tags: ['aura', 'grid', 'neon'],
+    tags: ['grid', 'neon'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#5b2a9e'], [0.25, '#2a1450'], [0.6, '#0e0a18'], [1, '#0a0810']]) },
       shape: { mode: 'radial', cx: 0.45, cy: 0.62, zoom: 1.5, wrap: 'clamp' },
@@ -2670,7 +2670,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-radar',
     name: 'Radar',
-    tags: ['aura', 'grid'],
+    tags: ['grid'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#1f6b50'], [0.2, '#0f3d2e'], [0.55, '#06140f'], [1, '#040806']]) },
       shape: { mode: 'radial', cx: 0.62, cy: 0.35, zoom: 1.6, wrap: 'clamp' },
@@ -2737,7 +2737,7 @@ export const SCENE_PRESETS = [
   {
     id: 'peach-mesh',
     name: 'Peach Mesh',
-    tags: ['gradient'],
+    tags: ['gradient', 'clean', 'everyday'],
     state: {
       gradient: { stops: stops([[0, '#ffcfb3', 0.1, 0.15], [0.3, '#ff9eaa', 0.85, 0.2], [0.55, '#c9b6ff', 0.6, 0.55], [0.8, '#ffe8c2', 0.15, 0.85], [1, '#ff8f7a', 0.9, 0.9]]) },
       shape: { mode: 'mesh', meshSoftness: 1.4 },
@@ -2789,7 +2789,7 @@ export const SCENE_PRESETS = [
   {
     id: 'mint-fog',
     name: 'Mint Fog',
-    tags: ['gradient'],
+    tags: ['gradient', 'clean', 'everyday'],
     state: {
       gradient: { stops: stops([[0, '#e8fff5', 0.2, 0.25], [0.35, '#9ee6cf', 0.8, 0.3], [0.7, '#c9e4ff', 0.35, 0.75], [1, '#f6f3ff', 0.85, 0.85]]) },
       shape: { mode: 'mesh', meshSoftness: 1.2 },
