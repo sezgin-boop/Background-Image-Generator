@@ -41,8 +41,8 @@ export const RELEASES = [
       },
       {
         icon: 'grid', tone: 'mint', title: 'Tidier preset categories',
-        text: 'Clean now holds only calm, minimal designs. Two new categories: 3D, every design built around a 3D object, and Neon, glowing lines and light on dark. Galaxies moved to Sun & space and Sparkle, and every preset sits where it looks like it belongs.',
-        try: { type: 'filter', id: '3d', label: 'See the 3D presets' },
+        text: 'Clean now holds only light, calm, minimal designs; darker ones like Dusk Lens and Blue Signal moved to Glass and Sun & space. Two new categories: 3D, every design built around a 3D object, and Neon, glowing lines and light on dark. Every tab was checked, so each preset sits where it looks like it belongs.',
+        try: { type: 'filter', id: 'clean', label: 'See Clean presets' },
       },
       {
         icon: 'image', tone: 'blue', title: 'See each palette before you pick it',
