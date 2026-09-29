@@ -76,6 +76,12 @@ function serve() {
 
 const card = (name) => async (page) => box(page, `#panel-left .preset-card:has-text("${name}")`);
 const chip = (sel, name) => async (page) => box(page, `${sel}:has-text("${name}")`);
+/** A spot relative to a text label (e.g. the middle of the card a name sits on). */
+const near = (within, text, dx, dy) => async (page) => {
+  const b = await page.locator(within).getByText(text, { exact: true }).first().boundingBox();
+  if (!b) throw new Error(`Not on screen: ${text}`);
+  return [b.x + dx, b.y + dy];
+};
 async function box(page, sel) {
   const b = await page.locator(sel).first().boundingBox();
   if (!b) throw new Error(`Not on screen: ${sel}`);
@@ -95,7 +101,7 @@ const SHOTS = [
   },
   {
     id: '02-home-templates',
-    note: 'Templates section: pick the "Everyday" filter, scroll a little, hover a preset so it moves',
+    note: 'Templates section: pick the "Everyday" filter, scroll a little, hover Cloud Dancer so it moves',
     url: '/index.html',
     scrollTo: '#templates',
     scrollOffset: -40,
@@ -104,9 +110,9 @@ const SHOTS = [
     steps: [
       { at: 6, move: chip('#templates button', 'Everyday'), dur: 38 },
       { at: 48, click: true },
-      { at: 64, scroll: 230, dur: 60 },
-      { at: 70, move: [560, 520], dur: 50 },
-      { at: 124, move: [600, 500], dur: 40 },
+      { at: 58, scroll: 230, dur: 48 },
+      { at: 106, move: near('#templates', 'Cloud Dancer', 120, -60), dur: 36 },
+      { at: 145, move: near('#templates', 'Cloud Dancer', 140, -70), dur: 18 },
     ],
   },
   {
