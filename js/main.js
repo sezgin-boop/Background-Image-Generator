@@ -843,8 +843,10 @@ async function main() {
   const qualityEl = $('quality');
 
   // Ambient light: a tiny copy of the preview, blurred behind the glass panels. Bright designs
-  // glow more softly so text on the panels stays easy to read. It drifts toward each new copy
-  // over about a second and a half, so a new palette doesn't flash the whole studio.
+  // glow more softly so text on the panels stays easy to read. The glow drifts toward each new
+  // copy instead of jumping to it, so a new palette or preset doesn't flash the whole studio.
+  // Every redraw makes the panels blur it again, so it is redrawn no more often than before: at
+  // each copy while playing (5 a second), and a few times a second for a moment after a change.
   const ambient = $('ambient');
   const actx = ambient.getContext('2d');
   const target = document.createElement('canvas');
@@ -852,17 +854,18 @@ async function main() {
   target.height = ambient.height;
   const tctx = target.getContext('2d', { willReadFrequently: true });
   const calm = window.matchMedia('(prefers-reduced-transparency: reduce)');
-  const AMBIENT_EASE = 0.55; // seconds for most of the way to the new colors
+  const AMBIENT_EASE = 0.7; // seconds: time constant of the drift toward new colors
+  const AMBIENT_STEP = 150; // ms between drift steps while paused
   let ambientAt = -1e9;
   let ambientLumAt = -1e9;
   let ambientStale = false;
   let ambientFirst = true;
+  let ambientBlendAt = 0;
   let ambientEaseUntil = 0;
-  let ambientStep = 0;
-  function easeAmbient(now) {
-    if (now > ambientEaseUntil || !actx) return;
-    const dt = Math.min(0.1, (now - ambientStep) / 1000);
-    ambientStep = now;
+  let ambientO = -1;
+  function blendAmbient(now) {
+    const dt = Math.min(0.3, Math.max(0.016, (now - ambientBlendAt) / 1000));
+    ambientBlendAt = now;
     actx.globalAlpha = 1 - Math.exp(-dt / AMBIENT_EASE);
     actx.drawImage(target, 0, 0);
     actx.globalAlpha = 1;
@@ -880,20 +883,32 @@ async function main() {
       if (ambientFirst) {
         ambientFirst = false;
         actx.drawImage(target, 0, 0);
+      } else {
+        if (now > ambientEaseUntil) ambientBlendAt = now - AMBIENT_STEP;
+        blendAmbient(now);
       }
-      if (ambientEaseUntil < now) ambientStep = now;
-      ambientEaseUntil = now + AMBIENT_EASE * 5000;
+      ambientEaseUntil = now + AMBIENT_EASE * 4000;
       if (now - ambientLumAt > 900) {
         ambientLumAt = now;
         const d = tctx.getImageData(0, 0, target.width, target.height).data;
         let sum = 0;
         for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
         const lum = sum / (d.length / 4) / 255;
-        document.documentElement.style.setProperty('--amb-o', Math.max(0.24, Math.min(0.66, 0.74 - 0.56 * lum)).toFixed(2));
+        // Only a real change restarts the fade (each fade makes the panels blur the glow again).
+        const o = Math.max(0.24, Math.min(0.66, 0.74 - 0.56 * lum));
+        if (Math.abs(o - ambientO) >= 0.03) {
+          ambientO = o;
+          document.documentElement.style.setProperty('--amb-o', o.toFixed(2));
+        }
       }
     } catch {
       /* the canvas can't be read (lost context): keep the last glow */
     }
+  }
+  /** While paused, keep drifting toward the last copy for a moment, a few steps a second. */
+  function driftAmbient(now) {
+    if (playing || !actx || now > ambientEaseUntil || now - ambientBlendAt < AMBIENT_STEP) return;
+    blendAmbient(now);
   }
 
   function frame(now) {
@@ -917,7 +932,7 @@ async function main() {
       }
     }
     if (ambientStale && !playing && now - ambientAt > 60) dirty = true;
-    easeAmbient(now);
+    driftAmbient(now);
     if (!dirty || document.hidden) return;
     dirty = false;
     const prevT = ui.loopT;
@@ -940,8 +955,7 @@ async function main() {
       hgt /= over;
     }
     const size = { width: Math.max(2, Math.round(w)), height: Math.max(2, Math.round(hgt)) };
-    const f = prepareFrame(renderer, s, ui.loopT, size.height, ui.loopPass, { smooth: true });
-    if (f.fading) dirty = true;
+    const f = prepareFrame(renderer, s, ui.loopT, size.height, ui.loopPass);
     ui.motionT = f.t;
     renderer.render(f.state, f.t, size);
     paintAmbient(now);
