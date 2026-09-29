@@ -22,7 +22,7 @@ export class Renderer {
   static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
   static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12, shape3d: 13 };
-  static SOLIDS = { sphere: 0, torus: 1, cube: 2, pill: 3, cylinder: 4, gem: 5, cone: 6, blob: 7 };
+  static SOLIDS = { sphere: 0, torus: 1, cube: 2, pill: 3, cylinder: 4, gem: 5, cone: 6, blob: 7, plus: 8, asterisk: 9, hash: 10, star: 11 };
   static MATERIALS = { glass: 0, chrome: 1, clay: 2, iridescent: 3 };
   static SHAPES = { line: 1, arrow: 2, rect: 3, circle: 4, corners: 5, cross: 6, polygon: 7, star: 8, squiggle: 9, arc: 10 };
   static MAX_SHAPES = 16;
@@ -1868,6 +1868,51 @@ mat3 rot3(vec3 a) {
   return Rx * Ry * Rz;
 }
 
+// Symbols (plus, asterisk, hash, star) are built from rounded bars, blended where they meet.
+float sdBar(vec3 q, vec3 b, float r) {
+  vec3 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r;
+}
+float smin3(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+float sdStar2(vec2 p, float r, float rf) {
+  const vec2 k1 = vec2(0.809016994375, -0.587785252292);
+  const vec2 k2 = vec2(-0.809016994375, -0.587785252292);
+  p.x = abs(p.x);
+  p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+  p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+  p.x = abs(p.x);
+  p.y -= r;
+  vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+  float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+}
+float sdSymbol(vec3 q, int shp, float th) {
+  float w = 0.13 + th * 0.12;
+  float r = w * 0.85;
+  if (shp == 8) return smin3(sdBar(q, vec3(0.92, w, w), r), sdBar(q, vec3(w, 0.92, w), r), 0.06);
+  if (shp == 9) {
+    float d = sdBar(q, vec3(w * 0.9, 0.95, w * 0.9), r * 0.9);
+    vec3 a = q; a.xy = rot(1.0472) * a.xy;
+    d = smin3(d, sdBar(a, vec3(w * 0.9, 0.95, w * 0.9), r * 0.9), 0.06);
+    a = q; a.xy = rot(-1.0472) * a.xy;
+    return smin3(d, sdBar(a, vec3(w * 0.9, 0.95, w * 0.9), r * 0.9), 0.06);
+  }
+  if (shp == 10) {
+    float v = w * 0.8;
+    vec3 s = q; s.x -= q.y * 0.14;
+    float d = sdBar(s - vec3(0.3, 0.0, 0.0), vec3(v, 0.95, v), v * 0.85);
+    d = smin3(d, sdBar(s + vec3(0.3, 0.0, 0.0), vec3(v, 0.95, v), v * 0.85), 0.05);
+    d = smin3(d, sdBar(q - vec3(0.0, 0.3, 0.0), vec3(0.9, v, v), v * 0.85), 0.05);
+    return smin3(d, sdBar(q + vec3(0.0, 0.3, 0.0), vec3(0.9, v, v), v * 0.85), 0.05);
+  }
+  float rr = 0.06 + th * 0.08;
+  vec2 e = vec2(sdStar2(q.xy + vec2(0.0, 0.08), 0.98, 0.46) + rr, abs(q.z) - (0.12 + th * 0.14));
+  return min(max(e.x, e.y), 0.0) + length(max(e, 0.0)) - rr;
+}
+
 float sd3(vec3 q, int shp, vec4 E, float seed) {
   if (E.y != 0.0) q.xz = rot(E.y * q.y * 1.6) * q.xz;
   float th = clamp(E.x, 0.02, 1.0);
@@ -1896,7 +1941,8 @@ float sd3(vec3 q, int shp, vec4 E, float seed) {
     vec2 cb = k - k1 + k2 * clamp(dot(k1 - k, k2) / dot(k2, k2), 0.0, 1.0);
     float s = (cb.x < 0.0 && ca.y < 0.0) ? -1.0 : 1.0;
     d = s * sqrt(min(dot(ca, ca), dot(cb, cb))) - th * 0.05;
-  } else d = length(q) - (shp == 7 ? 0.86 : 0.95);
+  } else if (shp >= 8) d = sdSymbol(q, shp, th);
+  else d = length(q) - (shp == 7 ? 0.86 : 0.95);
   float bz = E.z * 0.09 + (shp == 7 ? 0.07 : 0.0);
   if (bz > 0.0) d += bz * sin(q.x * 4.3 + seed) * sin(q.y * 4.7 + seed * 1.7) * sin(q.z * 4.1 + seed * 2.3);
   return d;
@@ -1925,7 +1971,7 @@ void trace3(int i, vec2 p, float px) {
   mat3 R = rot3(B.xyz);
   int shp = int(u_elM[i].y + 0.5);
   float seed = u_elM[i].z;
-  float k = (E.y != 0.0 || E.z > 0.0 || shp == 7 || shp == 6) ? 0.6 : 0.92;
+  float k = (E.y != 0.0 || E.z > 0.0 || shp == 7 || shp == 6 || shp >= 8) ? 0.6 : 0.92;
   float minD = 1e9;
   float tMin = t;
   bool hit = false;
@@ -2489,6 +2535,8 @@ uniform vec4 u_dotsD;     // flicker, flicker speed, wave, wave phase
 uniform vec4 u_dotsE;     // density, matte, wave frequency, invert halftone
 uniform vec2 u_dotsScroll;
 uniform vec4 u_dotsW;     // warp amount, warp size, warp phase, _
+uniform vec4 u_dotsF;     // wave edge: side (0 off, 1 dots below, 2 above), level, height, detail
+uniform vec2 u_dotsG;     // wave edge: phase (whole turns per loop), softness
 uniform vec3 u_dotsColor;
 uniform vec2 u_vignette;  // amount, softness
 uniform vec2 u_dither;    // levels, scale
@@ -2694,6 +2742,18 @@ float dotSD(vec2 d, float r, int shape) {
   return length(d) - r;
 }
 
+// Wave edge: 1 where a dot is on the dots' side of a wavy line that moves like a quiet sound wave,
+// 0 beyond it, shrinking the dots near it. cpp: dot center (design px).
+float dotEdge(vec2 cpp) {
+  vec2 c = cpp * u_unit / u_res;
+  float x = c.x * u_aspect * u_dotsF.w;
+  float ph = u_dotsG.x;
+  float w = 0.5 * sin(x * 2.1 + ph) + 0.3 * sin(x * 4.7 - 2.0 * ph + 1.7) + 0.2 * sin(x * 9.3 + 3.0 * ph + 4.2);
+  w *= 0.55 + 0.45 * sin(c.x * u_aspect * 1.7 - ph + 0.6);
+  float d = (c.y - (u_dotsF.y - u_dotsF.z * w)) * (u_dotsF.x > 1.5 ? -1.0 : 1.0);
+  return smoothstep(0.0, max(u_dotsG.y * 0.08, 0.002), d);
+}
+
 // Evaluate one dot. dd: offset from the dot center (design px); cpp: dot center (design px).
 vec4 dotEval(vec2 dd, vec2 cpp, vec4 h, float baseR, vec2 focus) {
   vec2 tc = vec2(cpp.x * u_unit / u_res.x, 1.0 - cpp.y * u_unit / u_res.y);
@@ -2708,11 +2768,13 @@ vec4 dotEval(vec2 dd, vec2 cpp, vec4 h, float baseR, vec2 focus) {
     float wv = 0.5 + 0.5 * sin(length(cpp - focus) / 1080.0 * u_dotsE.z * TAU - u_dotsD.w);
     r *= mix(1.0, wv, u_dotsD.z);
   }
-  float bright = 1.0;
+  float ef = u_dotsF.x > 0.5 ? dotEdge(cpp) : 1.0;
+  r *= ef;
+  float bright = smoothstep(0.0, 0.35, ef);
   if (u_dotsD.x > 0.0) {
     float k = floor(h.x * 3.0) + 1.0;
     float fl = 0.5 + 0.5 * sin(u_phase * u_dotsD.y * k + h.y * TAU);
-    bright = mix(1.0, fl * fl, u_dotsD.x);
+    bright *= mix(1.0, fl * fl, u_dotsD.x);
   }
   float sd = dotSD(dd, r, u_dotsShape);
   float aa = 0.75 / u_unit + u_dotsC.y * r;
@@ -3763,7 +3825,8 @@ void main() {
     this._set(sp, 'u_warpStretch', d.warpStretch || 0, (d.warpStretchAngle ?? 90) * rad);
     this._set(sp, 'u_burst', d.burst || 0, d.burstSpikes ?? 12, d.burstSharp ?? 0.5);
     this._set(sp, 'u_flow', d.flow);
-    this._set(sp, 'u_evolve', (a.evolve || 0) * phase);
+    // Whole noise-flow cycles per loop, so the last frame leads back into the first.
+    this._set(sp, 'u_evolve', Math.max(0, Math.round(a.evolve || 0)) * phase);
     const drift = (a.drift || 0) * 1.5;
     this._set(sp, 'u_drift', Math.cos(phase) * drift, Math.sin(phase) * drift);
     this._set(sp, 'u_swirl', d.swirl * Math.PI * 2, d.swirlRadius);
@@ -3881,6 +3944,8 @@ void main() {
       this._set(pp, 'u_dotsScroll', (dt.scrollX || 0) * loopT, (dt.scrollY || 0) * loopT * (dt.layout === 'hex' ? 2 : 1));
       this._set(pp, 'u_dotsColor', ...R.hex(dt.color));
       this._set(pp, 'u_dotsW', dt.warp || 0, dt.warpScale || 1, Math.round(dt.warpSpeed || 0) * phase, 0);
+      this._set(pp, 'u_dotsF', dt.edge === 'below' ? 1 : dt.edge === 'above' ? 2 : 0, dt.edgeLevel ?? 0.5, dt.edgeHeight ?? 0.08, dt.edgeDetail ?? 3);
+      this._set(pp, 'u_dotsG', Math.round(dt.edgeSpeed || 0) * phase, dt.edgeSoft ?? 0.2);
     }
 
     this._set(pp, 'u_vignette', e.vignette, e.vignetteSoft);

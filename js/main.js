@@ -843,13 +843,30 @@ async function main() {
   const qualityEl = $('quality');
 
   // Ambient light: a tiny copy of the preview, blurred behind the glass panels. Bright designs
-  // glow more softly so text on the panels stays easy to read.
+  // glow more softly so text on the panels stays easy to read. It drifts toward each new copy
+  // over about a second and a half, so a new palette doesn't flash the whole studio.
   const ambient = $('ambient');
   const actx = ambient.getContext('2d');
+  const target = document.createElement('canvas');
+  target.width = ambient.width;
+  target.height = ambient.height;
+  const tctx = target.getContext('2d', { willReadFrequently: true });
   const calm = window.matchMedia('(prefers-reduced-transparency: reduce)');
+  const AMBIENT_EASE = 0.55; // seconds for most of the way to the new colors
   let ambientAt = -1e9;
   let ambientLumAt = -1e9;
   let ambientStale = false;
+  let ambientFirst = true;
+  let ambientEaseUntil = 0;
+  let ambientStep = 0;
+  function easeAmbient(now) {
+    if (now > ambientEaseUntil || !actx) return;
+    const dt = Math.min(0.1, (now - ambientStep) / 1000);
+    ambientStep = now;
+    actx.globalAlpha = 1 - Math.exp(-dt / AMBIENT_EASE);
+    actx.drawImage(target, 0, 0);
+    actx.globalAlpha = 1;
+  }
   function paintAmbient(now) {
     if (calm.matches || !actx) return;
     if (now - ambientAt < (playing ? 200 : 50)) {
@@ -859,10 +876,16 @@ async function main() {
     ambientAt = now;
     ambientStale = false;
     try {
-      actx.drawImage(view, 0, 0, ambient.width, ambient.height);
+      tctx.drawImage(view, 0, 0, target.width, target.height);
+      if (ambientFirst) {
+        ambientFirst = false;
+        actx.drawImage(target, 0, 0);
+      }
+      if (ambientEaseUntil < now) ambientStep = now;
+      ambientEaseUntil = now + AMBIENT_EASE * 5000;
       if (now - ambientLumAt > 900) {
         ambientLumAt = now;
-        const d = actx.getImageData(0, 0, ambient.width, ambient.height).data;
+        const d = tctx.getImageData(0, 0, target.width, target.height).data;
         let sum = 0;
         for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
         const lum = sum / (d.length / 4) / 255;
@@ -894,6 +917,7 @@ async function main() {
       }
     }
     if (ambientStale && !playing && now - ambientAt > 60) dirty = true;
+    easeAmbient(now);
     if (!dirty || document.hidden) return;
     dirty = false;
     const prevT = ui.loopT;
@@ -916,7 +940,8 @@ async function main() {
       hgt /= over;
     }
     const size = { width: Math.max(2, Math.round(w)), height: Math.max(2, Math.round(hgt)) };
-    const f = prepareFrame(renderer, s, ui.loopT, size.height, ui.loopPass);
+    const f = prepareFrame(renderer, s, ui.loopT, size.height, ui.loopPass, { smooth: true });
+    if (f.fading) dirty = true;
     ui.motionT = f.t;
     renderer.render(f.state, f.t, size);
     paintAmbient(now);

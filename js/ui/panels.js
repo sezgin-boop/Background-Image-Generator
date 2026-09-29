@@ -445,7 +445,7 @@ export function buildPanels({ store, ui, getLut, left, right }) {
   const dotsOn = (s) => s.dots.on;
   const motion = (s) => s.output === 'motion';
   addR(section({
-    id: 'dots', title: 'Dots', badge: (s) => (s.dots.on ? DOT_LAYOUTS.find((d) => d.value === s.dots.layout)?.label : 'Off'), items: [
+    id: 'dots', title: 'Dots', fresh: isNew('dot-wave'), badge: (s) => (s.dots.on ? DOT_LAYOUTS.find((d) => d.value === s.dots.layout)?.label : 'Off'), items: [
       toggle(store, { path: 'dots.on', label: 'Show dots' }),
       choices(store, { path: 'dots.layout', label: 'Layout', columns: 4, options: DOT_LAYOUTS, when: dotsOn }),
       choices(store, { path: 'dots.shape', label: 'Shape', columns: 3, options: DOT_SHAPES, when: dotsOn }),
@@ -469,6 +469,15 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       toggle(store, { path: 'dots.invert', label: 'Bigger dots in light areas', when: (s) => dotsOn(s) && s.dots.halftone > 0 }),
       slider(store, { path: 'dots.matte', label: 'Background dim', min: 0, max: 1, step: 0.01, when: dotsOn, hint: 'Darkens the space between dots. With “From background” it makes an LED-screen look' }),
       slider(store, { path: 'dots.fade', label: 'Edge fade', min: 0, max: 1, step: 0.01, when: dotsOn }),
+      subhead('Wave edge', { when: dotsOn }),
+      segmented(store, { path: 'dots.edge', label: 'Edge', when: dotsOn, hint: 'Dots only below (or above) a wavy line that moves like a sound wave', options: [
+        { value: 'none', label: 'Off' }, { value: 'below', label: 'Dots below' }, { value: 'above', label: 'Dots above' },
+      ] }),
+      slider(store, { path: 'dots.edgeLevel', label: 'Line height', min: 0, max: 1, step: 0.005, when: (s) => dotsOn(s) && s.dots.edge !== 'none', hint: 'Where the line sits: 0 is the top of the canvas, 1 the bottom' }),
+      slider(store, { path: 'dots.edgeHeight', label: 'Wave height', min: 0, max: 0.4, step: 0.001, when: (s) => dotsOn(s) && s.dots.edge !== 'none' }),
+      slider(store, { path: 'dots.edgeDetail', label: 'Wave detail', min: 0.3, max: 12, step: 0.1, when: (s) => dotsOn(s) && s.dots.edge !== 'none', hint: 'Few long swells or many small ripples' }),
+      slider(store, { path: 'dots.edgeSoft', label: 'Edge softness', min: 0, max: 1, step: 0.01, when: (s) => dotsOn(s) && s.dots.edge !== 'none', hint: 'Dots grow smaller toward the line' }),
+      slider(store, { path: 'dots.edgeSpeed', label: 'Wave motion', min: 0, max: 4, step: 1, integer: true, format: (v) => (v > 0 ? `${v}×` : 'Still'), when: (s) => dotsOn(s) && s.dots.edge !== 'none' && motion(s), hint: 'How many times the wave rolls per loop (loops seamlessly)' }),
       subhead('Warp', { when: dotsOn }),
       slider(store, { path: 'dots.warp', label: 'Warp', min: 0, max: 2, step: 0.01, when: dotsOn, hint: 'Bends the rows of dots into smooth, flowing waves' }),
       slider(store, { path: 'dots.warpScale', label: 'Warp size', min: 0.15, max: 4, step: 0.01, when: (s) => dotsOn(s) && s.dots.warp > 0, hint: 'Small values give tight ripples, large values slow, wide bends' }),
@@ -483,7 +492,7 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'dots.scrollX', label: 'Orbit', min: -8, max: 8, step: 1, integer: true, when: (s) => dotsOn(s) && motion(s) && s.dots.layout === 'radial' }),
       slider(store, { path: 'dots.scrollY', label: 'Scroll Y', min: -8, max: 8, step: 1, integer: true, unit: 'cells', when: (s) => dotsOn(s) && motion(s) && s.dots.layout !== 'radial' }),
     ],
-  }), { label: 'Dots', active: dotsOn });
+  }), { label: 'Dots', active: dotsOn, fresh: isNew('dot-wave') });
 
   // ---- Glitter
   const glitterOn = (s) => s.glitter.amount > 0;

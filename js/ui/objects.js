@@ -33,6 +33,10 @@ const SOLID_CHOICES = [
   { value: 'gem', label: 'Gem', char: '◆' },
   { value: 'cone', label: 'Cone', char: '▲' },
   { value: 'blob', label: 'Blob', char: '☁' },
+  { value: 'plus', label: 'Plus', char: '+' },
+  { value: 'asterisk', label: 'Asterisk', char: '*' },
+  { value: 'hash', label: 'Hash', char: '#' },
+  { value: 'star', label: 'Star', char: '★' },
 ];
 export const TYPE_LABEL = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.label]));
 export const TYPE_CHAR = Object.fromEntries(OBJECT_TYPES.map((t) => [t.value, t.char]));
@@ -376,7 +380,7 @@ export function objectControls(store, ui) {
     R('frost', { label: 'Roughness', min: 0, max: 1, step: 0.01, when: (s) => is('shape3d')(s) && ['chrome', 'clay'].includes(cur(s).material) }),
     R('iridescence', { label: 'Rainbow film', min: 0, max: 1, step: 0.01, when: (s) => is('shape3d')(s) && ['glass', 'iridescent'].includes(cur(s).material) }),
     R('thickness', { label: 'Thickness', min: 0.05, max: 1, step: 0.01, when: (s) => is('shape3d')(s) && ['torus', 'pill'].includes(cur(s).shape), hint: 'How thick the ring or the pill is' }),
-    R('thickness', { label: 'Roundness', min: 0, max: 1, step: 0.01, when: (s) => is('shape3d')(s) && ['cube', 'cylinder', 'gem', 'cone'].includes(cur(s).shape), hint: 'How rounded the edges are' }),
+    R('thickness', { label: 'Roundness', min: 0, max: 1, step: 0.01, when: (s) => is('shape3d')(s) && ['cube', 'cylinder', 'gem', 'cone', 'plus', 'asterisk', 'hash', 'star'].includes(cur(s).shape), hint: 'How rounded the edges are (for symbols: how thick they are)' }),
     R('twist', { label: 'Twist', min: -2, max: 2, step: 0.01, when: (s) => is('shape3d')(s) && cur(s).shape !== 'sphere' }),
     R('bumps', { label: 'Bumps', min: 0, max: 1.5, step: 0.01, when: is('shape3d'), hint: 'Ripples the surface into a softer, organic shape' }),
     subhead('Angle & light', { when: is('shape3d') }),

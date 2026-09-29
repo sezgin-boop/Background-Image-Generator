@@ -7,6 +7,45 @@
 
 export const RELEASES = [
   {
+    id: '2026-09-29',
+    date: '2026-09-29',
+    title: '3D symbols, 12 new presets and calmer color changes',
+    summary: 'Everything that arrived on September 29, in one place.',
+    items: [
+      {
+        icon: 'grid', tone: 'mint', title: '8 new clean presets with background marks',
+        text: 'In the spirit of Blue Signal, each with its own drawn marks and objects: Radar Sweep, Plus Field, Asterisk Pop, Hash Night, Star Drift, Swiss Grid, Orbit Lines and HUD Frame.',
+        presets: ['radar-sweep', 'plus-field', 'asterisk-pop', 'hash-night', 'swiss-grid', 'orbit-lines'],
+        try: { type: 'filter', id: 'clean', label: 'See Clean presets' },
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Four presets from your references',
+        text: 'Ember Ribbon, a flowing ribbon of fine lines with drifting dust; Green Glow, a soft grainy glow; Glass Beam, a beam of light bent by a glass disc; and Dot Horizon, a quiet field of dots under a moving wave line.',
+        presets: ['ember-ribbon', 'green-glow', 'glass-beam', 'dot-horizon'],
+        try: { type: 'filter', id: 'new', label: 'See the New presets' },
+      },
+      {
+        icon: 'cube', tone: 'blue', title: '3D + * # and ★',
+        text: 'Plus, asterisk, hash and star join the 3D shapes, in glass, chrome, clay or pearl. Roundness makes their arms thicker and softer.',
+        try: { type: 'section', id: 'objects', add: 'shape3d', label: 'Add a 3D shape' },
+      },
+      {
+        icon: 'curve', tone: 'pink', title: 'Dots with a wave edge',
+        text: 'In Dots, Wave edge keeps the dots below (or above) a wavy line that moves like a sound wave. Set its height, how tall and detailed the waves are, how soft the edge is and how many times it rolls per loop.',
+        try: { type: 'preset', id: 'dot-horizon', label: 'Try Dot Horizon' },
+      },
+      {
+        icon: 'palette', tone: 'amber', title: 'Colors change smoothly',
+        text: 'Picking a palette, a color variation or a new color now fades the design to its new colors instead of switching at once, and the glow behind the panels follows slowly. Exports are not affected.',
+        try: { type: 'section', id: 'colors', label: 'Open Colors' },
+      },
+      {
+        icon: 'film', tone: 'mono', title: 'Smoother loops',
+        text: 'A few presets whose colors flowed a fraction of a cycle per loop now flow whole cycles, so the end of the loop leads straight back into the start.',
+      },
+    ],
+  },
+  {
     id: '2026-09-28',
     date: '2026-09-28',
     title: 'A big update: 3D shapes, eight new styles and color tools',
@@ -171,6 +210,7 @@ const FEATURES = {
   styles2: '2026-09-28',
   'color-check': '2026-09-28',
   'more-text': '2026-09-28',
+  'dot-wave': '2026-09-29',
 };
 const NEW_DAYS = 42;
 
