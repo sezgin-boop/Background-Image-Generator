@@ -63,9 +63,12 @@ export function createWhatsNew({ run, thumb, name, buttons = [] }) {
   function drawThumbs() {
     const next = pending.shift();
     if (!next || backdrop.hidden) return;
-    const src = thumb(next.id);
-    if (src) next.img.src = src;
-    idle(drawThumbs);
+    Promise.resolve(thumb(next.id))
+      .then((src) => {
+        if (src) next.img.src = src;
+      })
+      .catch(() => {})
+      .finally(() => idle(drawThumbs));
   }
 
   function syncDots() {

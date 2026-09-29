@@ -6,7 +6,7 @@ import { slider, segmented, toggle, color, colorInput, subhead, note, custom, sp
 import { getPath, setPath, hydrate, clone } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { presetVariations } from '../variations.js';
-import { renderThumbnail } from '../export.js';
+import { renderThumbnailAsync } from '../export.js';
 import { designControls } from '../design-controls.js';
 import { variationMaker } from './variation-maker.js';
 
@@ -56,28 +56,40 @@ function variationRow(store) {
   let queue = [];
   let timer = 0;
 
+  // Each thumbnail is read back in the background (see renderThumbnailAsync), one after another.
+  let gen = 0;
   function drawNext() {
+    timer = 0;
     const job = queue.shift();
     if (!job) return;
     if (!job.img.isConnected) {
       queue = [];
       return;
     }
+    const mine = gen;
+    let pending;
     try {
       const s = clone(job.base);
       job.v.apply(s);
-      const url = renderThumbnail(s, 144, 90);
-      thumbCache.set(job.key, url);
-      job.img.src = url;
-    } catch {
-      /* no WebGL: the name alone still works */
+      pending = renderThumbnailAsync(s, 144, 90);
+    } catch (e) {
+      pending = Promise.reject(e);
     }
-    timer = (window.requestIdleCallback || ((fn) => setTimeout(fn, 16)))(drawNext);
+    pending
+      .then((url) => {
+        thumbCache.set(job.key, url);
+        job.img.src = url;
+      })
+      .catch(() => { /* no WebGL: the name alone still works */ })
+      .finally(() => {
+        if (mine === gen) timer = (window.requestIdleCallback || ((fn) => setTimeout(fn, 16)))(drawNext);
+      });
   }
 
   function rebuild(state) {
     builtFor = state.preset || '';
     queue = [];
+    gen++;
     (window.cancelIdleCallback || clearTimeout)(timer);
     const preset = SCENE_PRESETS.find((p) => p.id === state.preset);
     if (!preset) {

@@ -5,7 +5,7 @@
 import { h, icon, toast, newBadge } from './dom.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES } from '../presets.js';
 import { PRO_PRESETS } from '../pro.js';
-import { renderThumbnail } from '../export.js';
+import { renderThumbnailAsync } from '../export.js';
 import { fontsReady } from '../layers.js';
 
 const THUMB_W = 240;
@@ -116,18 +116,19 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     if (!thumbs.has(id)) {
       const p = SCENE_PRESETS.find((x) => x.id === id);
       const st = presetState(p);
-      // Typography needs its web fonts before it is drawn.
-      fontsReady(st).then(() => {
-        try {
-          const src = renderThumbnail(st, THUMB_W, THUMB_H);
+      // Typography needs its web fonts before it is drawn. The picture is read back in the
+      // background, so drawing thumbnails never makes the playing preview stutter.
+      fontsReady(st)
+        .then(() => renderThumbnailAsync(st, THUMB_W, THUMB_H))
+        .then((src) => {
           thumbs.set(id, src);
           imgs.get(id)?.forEach((im) => (im.src = src));
-        } catch (e) {
+        })
+        .catch((e) => {
           console.warn('Thumbnail failed', e);
           thumbs.set(id, '');
-        }
-        idle(drawNext);
-      });
+        })
+        .finally(() => idle(drawNext));
       return;
     }
     idle(drawNext);
