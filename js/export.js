@@ -161,27 +161,36 @@ function frameI420(r, watermark, { width: w, height: hh }, bufs) {
 /** Small preview image for preset cards. */
 export function renderThumbnail(state, width, height, loopT = 0.12) {
   const r = prepare(state);
-  renderFrame(r, state, loopT, { width, height });
+  r.preferAll = true; // one shader build for every thumbnail once it's ready (see Renderer.allReady)
+  try {
+    renderFrame(r, state, loopT, { width, height });
+  } finally {
+    r.preferAll = false;
+  }
   return r.canvas.toDataURL('image/jpeg', 0.86);
 }
 
 /**
- * Like renderThumbnail, but without making the page wait: the pixels are read back once the GPU is
- * done and the picture is encoded off the main thread. Resolves to an object URL. Use this for
- * thumbnails drawn while the preview plays (preset cards, variations, palettes).
+ * Like renderThumbnail, but without making the page wait for the GPU: the pixels are read back once
+ * it is done, then encoded from memory. Resolves to a data URL. Use this for thumbnails drawn while
+ * the preview plays (variations, palettes, saved designs).
  */
 export async function renderThumbnailAsync(state, width, height, loopT = 0.12) {
   const r = prepare(state);
-  renderFrame(r, state, loopT, { width, height });
+  r.preferAll = true; // one shader build for every thumbnail once it's ready (see Renderer.allReady)
+  try {
+    renderFrame(r, state, loopT, { width, height });
+  } finally {
+    r.preferAll = false;
+  }
   const px = await r.readPixelsAsync(width, height);
   const c = document.createElement('canvas');
   c.width = width;
   c.height = height;
-  // A canvas kept in memory (not on the GPU), so encoding it never waits for the GPU either.
-  c.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(px, width, height), 0, 0);
-  const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.86));
-  if (!blob) throw new Error('The thumbnail could not be encoded.');
-  return URL.createObjectURL(blob);
+  // A canvas kept in memory (not on the GPU): encoding this small picture takes about a millisecond.
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.putImageData(new ImageData(px, width, height), 0, 0);
+  return c.toDataURL('image/jpeg', 0.86);
 }
 
 /** Render a small frame and return its pixels, top row first (for code export color sampling). */

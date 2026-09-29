@@ -7,6 +7,7 @@ import { SCENE_PRESETS } from '../presets.js';
 import { createLiveHero } from './live-hero.js';
 import { hydrate, clone } from '../state.js';
 import { renderThumbnail } from '../export.js';
+import { staticThumb } from '../preset-thumbs.js';
 import { FREE_EXPORTS_DAY } from '../pro.js';
 
 // Pro presets shown fanned out on the "Every Pro preset" tile.
@@ -126,7 +127,7 @@ export function createProDialog({ pro }) {
       const p = SCENE_PRESETS.find((x) => x.id === id);
       if (!p) return;
       try {
-        presetThumbs[i].src = renderThumbnail(hydrate(clone(p.state)), 192, 120);
+        presetThumbs[i].src = staticThumb(p) || renderThumbnail(hydrate(clone(p.state)), 192, 120);
       } catch {
         /* no WebGL: the tile keeps its colors */
       }

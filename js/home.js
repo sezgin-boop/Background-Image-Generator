@@ -12,6 +12,7 @@ import { PRO } from './config.js';
 import { PRO_PRESETS } from './pro.js';
 import { RELEASES, formatDate } from './whats-new.js';
 import { icon } from './ui/dom.js';
+import { staticThumb } from './preset-thumbs.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -68,6 +69,9 @@ function tileRenderer() {
   if (shared === undefined) {
     try {
       shared = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+      // Small tiles of many different presets: one build of the shaders with every feature serves
+      // them all once it's ready (the hero and the big sections use smaller, faster ones).
+      shared.preferAll = true;
     } catch {
       shared = null;
       document.documentElement.classList.add('no-gl');
@@ -130,6 +134,22 @@ function nextThumb() {
 
 /** Paint a thumbnail (or, without WebGL, the preset's colors) onto a canvas. */
 function paintThumb(canvas, id) {
+  // Most presets have a ready-made picture: nothing to draw.
+  const ready = !thumbs.has(id) && staticThumb(byId.get(id));
+  if (ready) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (!thumbs.has(id)) thumbs.set(id, img);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.onerror = () => paintDrawn(canvas, id);
+    img.src = ready;
+    return;
+  }
+  paintDrawn(canvas, id);
+}
+function paintDrawn(canvas, id) {
   if (!tileRenderer()) {
     const stops = byId.get(id).state.gradient?.stops || [];
     canvas.style.background = `linear-gradient(135deg, ${stops.map((s) => s.color).join(', ') || '#222, #111'})`;
@@ -246,6 +266,12 @@ function drawHero(now) {
     return;
   }
   heroBg.classList.add('live');
+  if (!hero.drawn) {
+    // Build the all-features shaders in the background (where the browser can), so the next
+    // backgrounds show at once while their own faster ones are built.
+    const r = hero.r;
+    setTimeout(() => r?.prewarm(), 1500);
+  }
   hero.drawn = true;
   hero.last = now;
   heroReady();

@@ -298,6 +298,10 @@ js/state.js             Default document, store with undo/redo, share-link encod
 js/color.js             sRGB / linear / OKLab / OKLCH math, gradient baking, harmonies
 js/curves.js            Monotone cubic curves and curve presets
 js/presets.js           Canvas sizes, scene presets and their Customize controls
+js/preset-thumbs.js     Ready-made preset thumbnails: each preset's fingerprint, and the picture to use while it matches
+js/thumb-hashes.js      Made by tools/make-thumbs.mjs: each preset's fingerprint when its thumbnail was made
+thumbs/                 Ready-made preset thumbnails (240 × 150 WebP), one per preset
+tools/make-thumbs.mjs   Makes thumbs/ and js/thumb-hashes.js (run it after adding or changing presets)
 js/whats-new.js         Release notes (studio What's New window and home page) and the NEW badges' dates
 js/palettes.js          Cinematic palettes and lightness-preserving recoloring
 js/color-names.js       Color names (nearest named color in OKLab) and WCAG text contrast grades
@@ -328,6 +332,10 @@ functions/api/account/  Cloudflare Pages Function: accounts (sign-in codes, sess
 robots.txt, _headers    Crawler rules (AI crawlers blocked) and security and caching headers
 terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
 ```
+
+**Shader variants.** The scene and post shaders are built for each design with only the features it uses (the style modes, each kind of object, drawn shapes, glass, pictures and text behind or on top, pattern layers, dots, glitter, blur, stipple, dithering), chosen from the design every frame and kept once built. A GPU sets aside what the heaviest code in a shader needs for every pixel, even code a design never runs, so one shader holding everything made simple designs several times slower (a plain gradient drew about 4.5 times slower than it does now). Where the browser can build shaders in the background (KHR_parallel_shader_compile), a version with every feature is built after the first frame, and a design whose own version is still being built borrows it for a moment, so switching presets never waits. Thumbnails of many presets (the home page tiles, variations) use that all-features version once it's ready, so one build serves them all. Every preset renders exactly as before.
+
+**Preset thumbnails** come from `thumbs/`, made ahead of time, so the preset list appears at once without drawing anything. A picture is used only while its preset still has the fingerprint stored in `js/thumb-hashes.js`; a changed or new preset is drawn in the studio instead until `tools/make-thumbs.mjs` is run again (it needs Playwright with Chromium and a local server: `python3 -m http.server 8123 &` then `node tools/make-thumbs.mjs`).
 
 Each frame first applies the keyframe tracks to the document (only the branches they touch are copied), and re-bakes the gradient and curve lookup tables if an animated color, stop or curve changed them. Rendering then happens in two passes:
 1. **Scene pass.** Applies the distortions (pixelate → glass refraction → lens objects → mirror → kaleidoscope → swirl → waves → ripple → warp), evaluates the shape field, looks up the baked gradient, then places the picture and text that sit behind the glass and draws the objects (suns, black holes, bubbles, halos, light lines, particles, light beams, chrome blobs, planets, sparks, light streaks, raymarched 3D shapes and lens shading) and the drawn shapes (read from a small settings texture). A 3D shape also bends the design behind it, like the lens orb. It writes to a half-float texture, storing the field value in alpha so contour lines can follow it.
