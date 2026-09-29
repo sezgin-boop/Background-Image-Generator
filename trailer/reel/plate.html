@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>plate</title>
+  <style>html, body { margin: 0; background: #000; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// One preset as a moving plate for editing: ?preset=aura-arctic&w=1080&h=1920&hue=300&k=0.5
+// hue turns the design to that OKLCH hue (the app's color variations); k is the render scale
+// (soft gradients upscale cleanly). window.plate.seek(f) draws frame f of a seamless 6 s loop.
+import { Renderer } from '../../js/renderer.js';
+import { renderFrame } from '../../js/frame.js';
+import { SCENE_PRESETS } from '../../js/presets.js';
+import { hydrate, clone } from '../../js/state.js';
+import { hueShifter } from '../../js/variations.js';
+
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 1080;
+const H = +q.get('h') || 1920;
+const K = +q.get('k') || 0.5;
+const FRAMES = +q.get('frames') || 180;
+const T0 = +(q.get('t') ?? 0.3);
+const base = SCENE_PRESETS.find((p) => p.id === q.get('preset')).state;
+const s = hydrate(clone(base));
+if (q.has('hue')) {
+  const hs = hueShifter(base);
+  hs.apply(s, +q.get('hue') - hs.hue);
+}
+s.canvas.width = Math.round(W * K);
+s.canvas.height = Math.round(H * K);
+const r = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+const c = document.getElementById('c');
+c.width = W;
+c.height = H;
+const ctx = c.getContext('2d');
+ctx.imageSmoothingQuality = 'high';
+function seek(f) {
+  renderFrame(r, s, (T0 + f / FRAMES) % 1, { width: s.canvas.width, height: s.canvas.height });
+  ctx.drawImage(r.canvas, 0, 0, W, H);
+}
+seek(0);
+window.plate = { seek };
+document.title = 'ready';
+</script>
+</body>
+</html>
