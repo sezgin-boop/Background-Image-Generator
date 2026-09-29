@@ -83,7 +83,7 @@ const near = (within, text, dx, dy) => async (page) => {
   return [b.x + dx, b.y + dy];
 };
 async function box(page, sel) {
-  const b = await page.locator(sel).first().boundingBox();
+  const b = await page.locator(sel).filter({ visible: true }).first().boundingBox();
   if (!b) throw new Error(`Not on screen: ${sel}`);
   return [b.x + b.width / 2, b.y + b.height / 2];
 }
@@ -162,6 +162,9 @@ const SHOTS = [
   {
     id: '06-studio-export',
     note: 'Export: open the dialog, switch to Video, rest on 4K',
+    // Starts on its own page, set up like the end of the colors shot (Arctic Frost in Teal).
+    url: '/studio.html?preset=aura-arctic&motion',
+    setup: [chip('.var-chip', 'Teal')],
     frames: 135,
     steps: [
       { at: 4, move: chip('#export', 'Export'), dur: 28 },
@@ -272,12 +275,12 @@ async function settle(ms) {
 let cur = [W / 2, H / 2];
 const started = Date.now();
 const isWanted = (shot) => !ONLY || ONLY.split(',').some((s) => shot.id.startsWith(s));
-const lastWanted = SHOTS.findLastIndex(isWanted);
-for (const shot of SHOTS.slice(0, lastWanted + 1)) {
+// A shot is needed if it is wanted, or if a needed shot continues from it (same page, no url).
+const needed = SHOTS.map(isWanted);
+for (let i = SHOTS.length - 2; i >= 0; i--) needed[i] ||= !SHOTS[i + 1].url && needed[i + 1];
+for (const [i, shot] of SHOTS.entries()) {
   const wanted = isWanted(shot);
-  // Shots before a wanted one only matter if it continues from them (same page, no url).
-  const next = SHOTS[SHOTS.indexOf(shot) + 1];
-  if (!wanted && next && next.url) continue;
+  if (!needed[i]) continue;
   if (shot.url) {
     await page.goto(site + shot.url, { waitUntil: 'load' });
     await settle(2500);
@@ -287,6 +290,14 @@ for (const shot of SHOTS.slice(0, lastWanted + 1)) {
       await settle(3000);
     }
     await page.evaluate(() => document.fonts.ready);
+    // Clicks made before recording starts (not in the video); the cursor starts where they end.
+    for (const target of shot.setup || []) {
+      cur = await target(page);
+      await page.mouse.move(cur[0], cur[1]);
+      await page.mouse.down();
+      await page.mouse.up();
+      await settle(800);
+    }
   }
   if (shot.cursor) cur = shot.cursor;
   await page.mouse.move(cur[0], cur[1]);
