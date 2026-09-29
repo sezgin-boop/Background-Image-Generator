@@ -14,7 +14,9 @@ const ACCT_KEY = 'backdrop:license:account';
 const RECHECK_MS = 24 * 3600 * 1000; // ask the license server again after a day
 
 /** Presets that are part of Pro (free users can open and edit them; exports carry a watermark). */
-export const PRO_PRESETS = new Set(SCENE_PRESETS.filter((p) => (p.tags || []).some((t) => ['moodboard', 'chromatic', 'light', 'type'].includes(t))).map((p) => p.id));
+// Pro presets carry `pro: true` (not a category), so moving a preset to another tab never changes
+// whether it is free.
+export const PRO_PRESETS = new Set(SCENE_PRESETS.filter((p) => p.pro).map((p) => p.id));
 
 /** Free images: up to 2× the canvas size, and no side longer than 4K. */
 export const FREE_IMAGE_SCALE = 2;

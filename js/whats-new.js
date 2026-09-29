@@ -13,10 +13,10 @@ export const RELEASES = [
     summary: 'Everything that arrived on September 29, in one place.',
     items: [
       {
-        icon: 'grid', tone: 'mint', title: '8 new clean presets with background marks',
+        icon: 'grid', tone: 'mint', title: '8 new presets with background marks',
         text: 'In the spirit of Blue Signal, each with its own drawn marks and objects: Radar Sweep, Plus Field, Asterisk Pop, Hash Night, Star Drift, Swiss Grid, Orbit Lines and HUD Frame.',
         presets: ['radar-sweep', 'plus-field', 'asterisk-pop', 'hash-night', 'swiss-grid', 'orbit-lines'],
-        try: { type: 'filter', id: 'clean', label: 'See Clean presets' },
+        try: { type: 'filter', id: 'new', label: 'See the New presets' },
       },
       {
         icon: 'sparkles', tone: 'violet', title: 'Four presets from your references',
@@ -38,6 +38,11 @@ export const RELEASES = [
         icon: 'film', tone: 'amber', title: 'A faster, smoother studio',
         text: 'Designs now draw several times faster, so motion stays smooth and sharp: each design is drawn with only the features it uses. The studio opens about twice as fast, the preset list appears at once, and the glow behind the panels, the thumbnails and the glass panels no longer make the page wait for the graphics card while the preview plays. When you pick a palette, a color variation or another preset, the glow drifts to the new colors instead of flashing, and the design itself changes at once.',
         try: { type: 'section', id: 'colors', label: 'Open Colors' },
+      },
+      {
+        icon: 'grid', tone: 'mint', title: 'Tidier preset categories',
+        text: 'Clean now holds only calm, minimal designs. Two new categories: 3D, every design built around a 3D object, and Neon, glowing lines and light on dark. Galaxies moved to Sun & space and Sparkle, and every preset sits where it looks like it belongs.',
+        try: { type: 'filter', id: '3d', label: 'See the 3D presets' },
       },
       {
         icon: 'image', tone: 'blue', title: 'See each palette before you pick it',
