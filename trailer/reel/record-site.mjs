@@ -172,10 +172,10 @@ const SHOTS = [
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
 const CURSOR_CSS = `
-#rec-cursor{position:fixed;left:0;top:0;width:30px;height:30px;z-index:2147483647;pointer-events:none;transform-origin:3px 2px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-#rec-ring{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;z-index:2147483646;pointer-events:none;border:2px solid rgba(255,255,255,.9);background:rgba(255,255,255,.18);opacity:0}
+#rec-cursor{position:fixed;left:0;top:0;width:40px;height:40px;z-index:2147483647;pointer-events:none;transform-origin:5px 3px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+#rec-ring{position:fixed;left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;z-index:2147483646;pointer-events:none;border:2px solid rgba(255,255,255,.9);background:rgba(255,255,255,.18);opacity:0}
 `;
-const CURSOR_SVG = '<svg viewBox="0 0 24 24" width="30" height="30"><path d="M3.5 2.2l15.3 8.6-6.6 1.6-3.3 6.3z" fill="#fff" stroke="#0b0b10" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+const CURSOR_SVG = '<svg viewBox="0 0 24 24" width="40" height="40"><path d="M3.5 2.2l15.3 8.6-6.6 1.6-3.3 6.3z" fill="#fff" stroke="#0b0b10" stroke-width="1.3" stroke-linejoin="round"/></svg>';
 // Studio UI text uses the system font on a Mac (SF); Inter is the closest one we can bundle.
 const FONT_CSS = `
 @font-face{font-family:Outfit;src:url(/trailer/fonts/Outfit.woff2) format("woff2");font-weight:100 900}
@@ -250,6 +250,8 @@ const page = await context.newPage();
 page.setDefaultTimeout(0);
 page.on('pageerror', (e) => console.error('page error:', e.message));
 const cdp = await context.newCDPSession(page);
+// Captures through this session reset the device scale unless it is set here too.
+await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: DPR, mobile: false });
 const step = (ms) => page.evaluate((ms) => window.__rec.step(ms), ms);
 const capture = async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
 
@@ -322,7 +324,7 @@ for (const shot of SHOTS) {
       const c = document.getElementById('rec-cursor');
       const r = document.getElementById('rec-ring');
       if (!c) return;
-      c.style.transform = `translate(${x - 3}px, ${y - 2}px) scale(${rk >= 0 && rk < 0.4 ? 0.9 : 1})`;
+      c.style.transform = `translate(${x - 5}px, ${y - 3}px) scale(${rk >= 0 && rk < 0.4 ? 0.9 : 1})`;
       const on = rk >= 0 && rk <= 1;
       r.style.opacity = on ? String(1 - rk) : '0';
       r.style.transform = `translate(${x}px, ${y}px) scale(${on ? 0.4 + rk * 0.8 : 1})`;
