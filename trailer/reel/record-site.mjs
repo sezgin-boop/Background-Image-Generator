@@ -90,7 +90,7 @@ const SHOTS = [
     frames: 105,
     cursor: [1180, 830],
     steps: [
-      { at: 8, move: [610, 704], dur: 60 },
+      { at: 8, move: chip('.hero a', 'Start creating'), dur: 60 },
     ],
   },
   {
@@ -265,8 +265,13 @@ async function settle(ms) {
 
 let cur = [W / 2, H / 2];
 const started = Date.now();
-for (const shot of SHOTS) {
-  const wanted = !ONLY || ONLY.split(',').some((s) => shot.id.startsWith(s));
+const isWanted = (shot) => !ONLY || ONLY.split(',').some((s) => shot.id.startsWith(s));
+const lastWanted = SHOTS.findLastIndex(isWanted);
+for (const shot of SHOTS.slice(0, lastWanted + 1)) {
+  const wanted = isWanted(shot);
+  // Shots before a wanted one only matter if it continues from them (same page, no url).
+  const next = SHOTS[SHOTS.indexOf(shot) + 1];
+  if (!wanted && next && next.url) continue;
   if (shot.url) {
     await page.goto(site + shot.url, { waitUntil: 'load' });
     await settle(2500);
