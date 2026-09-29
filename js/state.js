@@ -446,6 +446,13 @@ export function defaultState() {
       warp: 0,
       warpScale: 1,
       warpSpeed: 1,
+      // Wave edge: dots only below (or above) a moving wavy line, like a sound wave.
+      edge: 'none',
+      edgeLevel: 0.5,
+      edgeHeight: 0.08,
+      edgeDetail: 3,
+      edgeSpeed: 1,
+      edgeSoft: 0.2,
     },
     adjust: {
       exposure: 0,

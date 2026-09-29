@@ -190,6 +190,12 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     root.querySelectorAll('.preset-item[data-id]').forEach((it) => cardSets.get(it.dataset.id)?.delete(it));
   }
   /** Favorites first (newest first), then the rest in their usual order. */
+  // New: the latest additions first (presets carry the day they were added), then the rest as listed.
+  const newestFirst = (list) => list.map((p, i) => [p, i]).sort((x, y) => (y[0].added || '').localeCompare(x[0].added || '') || x[1] - y[1]).map(([p]) => p);
+  const inCatSorted = (id) => {
+    const list = SCENE_PRESETS.filter((p) => inCat(p, id));
+    return id === 'new' ? newestFirst(list) : list;
+  };
   const ordered = (list) => {
     const favs = favorites.list.filter((id) => list.some((p) => p.id === id));
     const first = favs.map((id) => list.find((p) => p.id === id));
@@ -265,7 +271,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     const favList = favorites.list.map((id) => SCENE_PRESETS.find((p) => p.id === id)).filter(Boolean);
     shelves.replaceChildren(
       ...(favList.length ? [shelf('Favorites', favList, 'favorites', { icon: 'heart', cls: 'fav-shelf' })] : []),
-      ...CATS.map((c) => shelf(c.label, ordered(SCENE_PRESETS.filter((p) => inCat(p, c.id))), c.id, c.id === 'new' ? { icon: 'sparkles', cls: 'new-shelf' } : {})),
+      ...CATS.map((c) => shelf(c.label, ordered(inCatSorted(c.id)), c.id, c.id === 'new' ? { icon: 'sparkles', cls: 'new-shelf' } : {})),
     );
   }
   let shelvesBuilt = false;
@@ -275,7 +281,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     const q = norm(search.value.trim());
     let list = SCENE_PRESETS;
     if (filter === 'favorites') list = favorites.list.map((id) => SCENE_PRESETS.find((p) => p.id === id)).filter(Boolean);
-    else if (filter !== 'all') list = ordered(list.filter((p) => inCat(p, filter)));
+    else if (filter !== 'all') list = ordered(inCatSorted(filter));
     else list = ordered(list);
     if (q) {
       const terms = q.split(/\s+/);
