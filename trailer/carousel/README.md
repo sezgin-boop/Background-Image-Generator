@@ -18,3 +18,13 @@ node trailer/carousel/render-carousel.mjs --preset molten-silk --drop 1 --styles
 ```
 
 Writes `trailer/carousel/out/drop-001-molten-silk/ui/`. Add the hook line and slide-3 title for the preset to `DROPS` in `carousel.js` (otherwise generic lines are used). Preview a slide at `carousel.html?preset=molten-silk&slide=2&style=glass` (served from the repository root). Needs Playwright and ffmpeg, like the other renderers here.
+
+## Collection posts (moving inner slides)
+
+A collection post shows a group of presets (for example "Clean") instead of a single drop. Its inner slides are numbered bands, three presets per slide, on a background that turns to a new color on every slide (Arctic Frost, recolored with the app's own color variations). Each band and the background move, so every slide is a seamless 6 s MP4.
+
+```sh
+node trailer/carousel/render-collection.mjs --c clean --slides 2,3,4
+```
+
+Writes `trailer/carousel/out/collection-clean/` with `2-slide.mp4` and a `2-slide.png` poster for each slide. Titles, background hues and the presets on each slide live in `COLLECTIONS` in `collection.js`. Preview a slide at `collection.html?c=clean&slide=3`.
