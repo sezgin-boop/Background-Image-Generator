@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>still</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+// One preset as a still: ?preset=cloud-dancer&w=1080&h=1350&t=0.3 (rendered at 1.5× and scaled down).
+import { Renderer } from '../../js/renderer.js';
+import { renderFrame } from '../../js/frame.js';
+import { SCENE_PRESETS } from '../../js/presets.js';
+import { hydrate, clone } from '../../js/state.js';
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 1080, H = +q.get('h') || 1350, t = +(q.get('t') ?? 0.3), SS = 1.5;
+const s = hydrate(clone(SCENE_PRESETS.find((p) => p.id === q.get('preset')).state));
+s.canvas.width = Math.round(W * SS); s.canvas.height = Math.round(H * SS);
+const r = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+renderFrame(r, s, t, { width: s.canvas.width, height: s.canvas.height });
+const c = document.getElementById('c'); c.width = W; c.height = H;
+const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(r.canvas, 0, 0, W, H);
+document.title = 'ready';
+</script></body></html>
