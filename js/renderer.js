@@ -3478,6 +3478,122 @@ void main() {
     this.target = { w, h, tex, fbo, levels };
   }
 
+  /**
+   * Start reading a tiny copy of the last frame (one of the scene's mip levels, about 64 pixels
+   * wide) without waiting for the GPU: the pixels land in a buffer and pollSmall() hands them over
+   * a frame or two later. Copying the canvas itself into a 2D canvas would read back the whole
+   * full-size frame and stall until the GPU is done, many times a second.
+   * Returns false when a read is still on its way or reading isn't possible.
+   */
+  grabSmall() {
+    const gl = this.gl;
+    if (this.small?.sync || !this.target || this.smallOff) return false;
+    try {
+      const { w, h, tex, levels } = this.target;
+      let lvl = 0;
+      while (lvl < levels - 1 && (w >> (lvl + 1)) >= 48 && (h >> (lvl + 1)) >= 16) lvl++;
+      const sw = Math.max(1, w >> lvl);
+      const sh = Math.max(1, h >> lvl);
+      const float = this.floatTargets;
+      const bytes = sw * sh * 4 * (float ? 4 : 1);
+      if (!this.smallFbo) {
+        this.smallFbo = gl.createFramebuffer();
+        this.smallPbo = gl.createBuffer();
+      }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.smallFbo);
+      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, lvl);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.smallPbo);
+      if (this.smallBytes !== bytes) {
+        gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
+        this.smallBytes = bytes;
+      }
+      gl.readPixels(0, 0, sw, sh, gl.RGBA, float ? gl.FLOAT : gl.UNSIGNED_BYTE, 0);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      this.small = { sync, w: sw, h: sh, float };
+      return true;
+    } catch {
+      this.smallOff = true;
+      return false;
+    }
+  }
+
+  /** The tiny frame started by grabSmall once the GPU has it ({ w, h, data } as sRGB bytes), else null. */
+  pollSmall() {
+    const gl = this.gl;
+    const s = this.small;
+    if (!s?.sync) return null;
+    const st = gl.clientWaitSync(s.sync, 0, 0);
+    if (st === gl.TIMEOUT_EXPIRED) return null;
+    gl.deleteSync(s.sync);
+    this.small = null;
+    if (st === gl.WAIT_FAILED) return null;
+    const n = s.w * s.h * 4;
+    const raw = s.float ? new Float32Array(n) : new Uint8Array(n);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.smallPbo);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    let data = raw;
+    if (s.float) {
+      // The scene is kept in linear light: encode it as sRGB like the screen shows it.
+      data = new Uint8ClampedArray(n);
+      for (let i = 0; i < n; i++) {
+        if ((i & 3) === 3) {
+          data[i] = 255;
+          continue;
+        }
+        const v = Math.min(1, Math.max(0, raw[i]));
+        data[i] = 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+      }
+    }
+    return { w: s.w, h: s.h, data };
+  }
+
+  /**
+   * The pixels of the frame just drawn (top row first, RGBA bytes), read in the background: the
+   * promise settles a frame or so later, once the GPU is done, instead of making the page wait.
+   */
+  readPixelsAsync(width, height) {
+    const gl = this.gl;
+    const buf = gl.createBuffer();
+    const bytes = width * height * 4;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return new Promise((resolve, reject) => {
+      const poll = () => {
+        const st = gl.clientWaitSync(sync, 0, 0);
+        if (st === gl.TIMEOUT_EXPIRED) {
+          setTimeout(poll, 8);
+          return;
+        }
+        gl.deleteSync(sync);
+        if (st === gl.WAIT_FAILED) {
+          gl.deleteBuffer(buf);
+          reject(new Error('The GPU did not finish the frame.'));
+          return;
+        }
+        const raw = new Uint8Array(bytes);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        gl.deleteBuffer(buf);
+        // WebGL rows start at the bottom.
+        const out = new Uint8ClampedArray(bytes);
+        const row = width * 4;
+        for (let y = 0; y < height; y++) out.set(raw.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+        resolve(out);
+      };
+      setTimeout(poll, 0);
+    });
+  }
+
   /** Mesh point positions (canvas uv, animated) — also used by the editor overlay. */
   static meshPoints(state, loopT) {
     const phase = loopT * Math.PI * 2;

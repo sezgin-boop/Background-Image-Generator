@@ -54,15 +54,15 @@ button:disabled { cursor: default; opacity: 0.4; }
 .icon { display: inline-flex; line-height: 0; }
 
 /* ------------------------------------------------------------------ layout */
-/* The design's own colors, heavily blurred, light the whole studio from behind. */
+/* The design's own colors, heavily blurred, light the whole studio from behind. The blur is done on the
+   tiny glow picture in main.js (no CSS filter), and the panels don't blur what is behind them: the glow
+   is already soft, and blurring the screen again each time it changes made the studio lag. */
 .ambient { position: fixed; inset: -14%; z-index: 0; overflow: hidden; pointer-events: none; }
-.ambient canvas { display: block; width: 100%; height: 100%; filter: blur(64px) saturate(1.4); opacity: var(--amb-o, 0.45); transition: opacity 0.9s ease; }
+.ambient canvas { display: block; width: 100%; height: 100%; opacity: var(--amb-o, 0.45); transition: opacity 0.9s ease; }
 .ambient::after { content: ""; position: absolute; inset: 0; background: radial-gradient(100% 80% at 50% 42%, rgba(7, 7, 10, 0.05) 20%, rgba(7, 7, 10, 0.7) 100%); }
 
 .glass {
   background: var(--glass-sheen), var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-lg);
   box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px rgba(255, 255, 255, 0.015), 0 24px 60px -18px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.18);
@@ -239,7 +239,7 @@ body[data-lview="design"] #view-design { display: block; }
 .cc-tags { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 12px; pointer-events: none; }
 .cc-tags[hidden], .cc-heat[hidden], .cc-legend[hidden] { display: none; }
 .cc-tags.spots { inset: 0; display: block; padding: 0; }
-.cc-tag { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px 5px 5px; border: 0; border-radius: 12px; background: rgba(14, 14, 20, 0.74); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.1); color: #fff; font: inherit; text-align: left; white-space: nowrap; cursor: copy; }
+.cc-tag { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px 5px 5px; border: 0; border-radius: 12px; background: rgba(14, 14, 20, 0.86); box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.1); color: #fff; font: inherit; text-align: left; white-space: nowrap; cursor: copy; }
 .cc-tag:hover { background: rgba(24, 24, 32, 0.86); }
 .cc-tags.spots .cc-tag { position: absolute; transform: translate(20px, -50%); }
 .cc-tags.spots .cc-tag.flip { transform: translate(calc(-100% - 20px), -50%); }
@@ -371,7 +371,7 @@ body[data-output="still"] .key-nav { display: none; }
 .icon-btn.play:hover:not(:disabled) { background: #fff; color: #000; transform: scale(1.05); }
 .time, .quality { font: 500 11.5px var(--mono); color: var(--muted); white-space: nowrap; }
 .time { min-width: 88px; color: var(--text-2); text-align: center; }
-.quality { position: absolute; bottom: 6px; left: 50%; z-index: 2; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: rgba(10, 10, 14, 0.45); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); color: var(--text-2); font-size: 10.5px; pointer-events: none; }
+.quality { position: absolute; bottom: 6px; left: 50%; z-index: 2; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: rgba(10, 10, 14, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); color: var(--text-2); font-size: 10.5px; pointer-events: none; }
 .dock { container-type: inline-size; }
 @container (max-width: 1080px) {
   .labels-toggle .label, .contrast-toggle .label { display: none; }
@@ -1046,7 +1046,8 @@ kbd {
   body { height: auto; overflow: visible; }
   .app { display: flex; flex-direction: column; height: auto; min-height: 100%; padding: 0; gap: 0; }
   /* Pinned bars: frosted, edge to edge. */
-  .topbar, .stage, .mobile-tabs { background: rgba(10, 10, 14, 0.8); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
+  /* Solid: the controls scroll underneath (a live blur there made scrolling lag on phones). */
+  .topbar, .stage, .mobile-tabs { background: #0a0a0e; }
   .topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 12; height: 52px; flex: none; order: 0; border-radius: 0; border-width: 0 0 1px; box-shadow: none; }
   .stage { position: sticky; top: var(--m-top); z-index: 11; flex: none; order: 1; height: 40vh; height: var(--m-stage); gap: 0; border-bottom: 1px solid var(--line); }
   .dock { border-radius: 0; border-width: 0 0 1px; background: rgba(255, 255, 255, 0.03); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
@@ -1162,9 +1163,7 @@ kbd {
   flex-wrap: wrap;
   gap: 5px;
   padding: 12px 12px 10px;
-  background: linear-gradient(180deg, rgba(22, 22, 30, 0.92), rgba(22, 22, 30, 0.78));
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+  background: #17161f; /* solid: the controls scroll underneath it */
   border-bottom: 1px solid var(--line);
 }
 .nav-chip {
@@ -1333,11 +1332,10 @@ body[data-output="still"] #play { display: none; }
   padding: 3px 9px;
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 999px;
-  background: rgba(10, 10, 14, 0.6);
+  background: rgba(10, 10, 14, 0.72);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
-  backdrop-filter: blur(6px);
 }
 .curve-legend button.off { opacity: 0.45; }
 
@@ -1980,7 +1978,7 @@ body.is-pro .frame:fullscreen .fs-mark { display: none; }
 .preset-item { position: relative; min-width: 0; }
 .preset-item > .preset-card { width: 100%; }
 .preset-item[hidden] { display: none; }
-.fav-btn { position: absolute; top: 4px; left: 4px; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 8, 12, 0.55); color: #fff; opacity: 0; transition: opacity 0.15s ease, transform 0.15s ease; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.fav-btn { position: absolute; top: 4px; left: 4px; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 8, 12, 0.7); color: #fff; opacity: 0; transition: opacity 0.15s ease, transform 0.15s ease; }
 .fav-btn .icon { display: inline-flex; }
 .preset-item:hover .fav-btn, .fav-btn:focus-visible, .preset-item.is-fav .fav-btn { opacity: 1; }
 .fav-btn:hover { transform: scale(1.1); }

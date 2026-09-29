@@ -35,8 +35,8 @@ export const RELEASES = [
         try: { type: 'preset', id: 'dot-horizon', label: 'Try Dot Horizon' },
       },
       {
-        icon: 'palette', tone: 'amber', title: 'A calmer studio glow',
-        text: 'When you pick a palette, a color variation or another preset, the glow behind the panels drifts to the new colors instead of flashing. The design itself changes at once, and playback stays smooth.',
+        icon: 'film', tone: 'amber', title: 'A smoother studio',
+        text: 'Playback no longer stutters: the glow behind the panels, the preset thumbnails and the glass panels no longer make the page wait for the graphics card while the preview plays, which also makes scrolling smoother on phones. When you pick a palette, a color variation or another preset, the glow drifts to the new colors instead of flashing, and the design itself changes at once.',
         try: { type: 'section', id: 'colors', label: 'Open Colors' },
       },
       {

@@ -3,7 +3,7 @@
 // open design again (or asks for a name the first time).
 
 import { h, icon, toast } from './dom.js';
-import { renderThumbnail } from '../export.js';
+import { renderThumbnail, renderThumbnailAsync } from '../export.js';
 import { restoreAssets, usedAssets } from '../layers.js';
 
 const CURRENT_KEY = 'hueloop:designs:current';
@@ -189,8 +189,7 @@ export function createDesignsUi({ store, designs, account, button, showDesigns, 
       return;
     }
     drawing = true;
-    designs.read(d).then((s) => {
-      const src = renderThumbnail(s, 192, 120);
+    designs.read(d).then((s) => renderThumbnailAsync(s, 192, 120)).then((src) => {
       thumbs.set(d.id, { updated: d.updated, src });
       const img = grid.querySelector(`[data-id="${d.id}"] img`);
       if (img) img.src = src;

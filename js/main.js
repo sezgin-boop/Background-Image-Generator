@@ -11,7 +11,7 @@ import { createDesigns } from './designs.js';
 import { createDesignsUi } from './ui/designs-ui.js';
 import { randomScene } from './random.js';
 import { CYCLE, PALETTES, applyPalette } from './palettes.js';
-import { renderThumbnail } from './export.js';
+import { renderThumbnailAsync } from './export.js';
 import { h, icon, toast } from './ui/dom.js';
 import { buildPanels } from './ui/panels.js';
 import { createStage } from './ui/stage.js';
@@ -631,11 +631,7 @@ async function main() {
     name: (id) => presetById(id)?.name || id,
     thumb: (id) => {
       const p = presetById(id);
-      try {
-        return p ? renderThumbnail(presetState(p), 192, 120) : '';
-      } catch {
-        return '';
-      }
+      return p ? renderThumbnailAsync(presetState(p), 192, 120).catch(() => '') : '';
     },
     run: (a) => {
       if (a.type === 'preset' && presetById(a.id)) {
@@ -845,70 +841,150 @@ async function main() {
   // Ambient light: a tiny copy of the preview, blurred behind the glass panels. Bright designs
   // glow more softly so text on the panels stays easy to read. The glow drifts toward each new
   // copy instead of jumping to it, so a new palette or preset doesn't flash the whole studio.
-  // Every redraw makes the panels blur it again, so it is redrawn no more often than before: at
-  // each copy while playing (5 a second), and a few times a second for a moment after a change.
+  // Everything here is cheap on purpose, because it runs while the preview plays:
+  // - the copy comes from the renderer as a tiny image read in the background (grabSmall), never
+  //   by drawing the WebGL canvas into a 2D canvas (that reads back the whole full-size frame and
+  //   makes the page wait for the GPU);
+  // - the blur and the extra color are applied to that 64 × 40 image here, not with CSS filters,
+  //   and the panels don't blur what is behind them, so updating the glow only uploads a tiny
+  //   picture instead of blurring the whole screen again.
   const ambient = $('ambient');
   const actx = ambient.getContext('2d');
+  const AW = ambient.width;
+  const AH = ambient.height;
   const target = document.createElement('canvas');
-  target.width = ambient.width;
-  target.height = ambient.height;
+  target.width = AW;
+  target.height = AH;
   const tctx = target.getContext('2d', { willReadFrequently: true });
+  const glowImg = tctx.createImageData(AW, AH);
   const calm = window.matchMedia('(prefers-reduced-transparency: reduce)');
-  const AMBIENT_EASE = 0.7; // seconds: time constant of the drift toward new colors
-  const AMBIENT_STEP = 150; // ms between drift steps while paused
+  const AMBIENT_EASE = 0.5; // seconds: time constant of the drift toward new colors
+  const AMBIENT_SAT = 1.6; // extra color, like the frosted glass used to add
+  // Gaussian weights for the blur (sigma of about 2.3 of the 64 × 40 pixels, like a 64 px CSS blur).
+  const KERNEL = (() => {
+    const r = 7;
+    const k = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * 2.3 * 2.3)));
+    const sum = k.reduce((a, b) => a + b, 0);
+    return k.map((v) => v / sum);
+  })();
+  const blurA = new Float32Array(AW * AH * 3);
+  const blurB = new Float32Array(AW * AH * 3);
+  /**
+   * The tiny frame (w × h, bottom row first) resized to the glow's 64 × 40, blurred and given
+   * extra color, into the target canvas. Plain arrays only: reading pixels back from a canvas can
+   * make the page wait for the GPU. Returns the design's average brightness (0..1).
+   */
+  function softenAmbient(src, w, h) {
+    for (let y = 0; y < AH; y++) {
+      // Bilinear sample, flipping rows (WebGL's rows start at the bottom).
+      const fy = Math.min(h - 1, Math.max(0, (1 - (y + 0.5) / AH) * h - 0.5));
+      const y0 = Math.floor(fy);
+      const y1 = Math.min(h - 1, y0 + 1);
+      const ty = fy - y0;
+      for (let x = 0; x < AW; x++) {
+        const fx = Math.min(w - 1, Math.max(0, ((x + 0.5) / AW) * w - 0.5));
+        const x0 = Math.floor(fx);
+        const x1 = Math.min(w - 1, x0 + 1);
+        const tx = fx - x0;
+        const a = (y0 * w + x0) * 4;
+        const b = (y0 * w + x1) * 4;
+        const c = (y1 * w + x0) * 4;
+        const e = (y1 * w + x1) * 4;
+        const o = (y * AW + x) * 3;
+        for (let ch = 0; ch < 3; ch++) {
+          const top = src[a + ch] + (src[b + ch] - src[a + ch]) * tx;
+          const bot = src[c + ch] + (src[e + ch] - src[c + ch]) * tx;
+          blurA[o + ch] = top + (bot - top) * ty;
+        }
+      }
+    }
+    const r = (KERNEL.length - 1) / 2;
+    const pass = (src, dst, horizontal) => {
+      for (let y = 0; y < AH; y++) {
+        for (let x = 0; x < AW; x++) {
+          let a = 0;
+          let b = 0;
+          let c = 0;
+          for (let k = -r; k <= r; k++) {
+            const xx = horizontal ? Math.min(AW - 1, Math.max(0, x + k)) : x;
+            const yy = horizontal ? y : Math.min(AH - 1, Math.max(0, y + k));
+            const o = (yy * AW + xx) * 3;
+            const w = KERNEL[k + r];
+            a += src[o] * w;
+            b += src[o + 1] * w;
+            c += src[o + 2] * w;
+          }
+          const o = (y * AW + x) * 3;
+          dst[o] = a;
+          dst[o + 1] = b;
+          dst[o + 2] = c;
+        }
+      }
+    };
+    pass(blurA, blurB, true);
+    pass(blurB, blurA, false);
+    let sum = 0;
+    const d = glowImg.data;
+    for (let i = 0, j = 0; i < d.length; i += 4, j += 3) {
+      const l = 0.2126 * blurA[j] + 0.7152 * blurA[j + 1] + 0.0722 * blurA[j + 2];
+      sum += l;
+      d[i] = l + (blurA[j] - l) * AMBIENT_SAT;
+      d[i + 1] = l + (blurA[j + 1] - l) * AMBIENT_SAT;
+      d[i + 2] = l + (blurA[j + 2] - l) * AMBIENT_SAT;
+      d[i + 3] = 255;
+    }
+    tctx.putImageData(glowImg, 0, 0);
+    return sum / (AW * AH) / 255;
+  }
   let ambientAt = -1e9;
-  let ambientLumAt = -1e9;
   let ambientStale = false;
   let ambientFirst = true;
   let ambientBlendAt = 0;
   let ambientEaseUntil = 0;
   let ambientO = -1;
-  function blendAmbient(now) {
-    const dt = Math.min(0.3, Math.max(0.016, (now - ambientBlendAt) / 1000));
-    ambientBlendAt = now;
-    actx.globalAlpha = 1 - Math.exp(-dt / AMBIENT_EASE);
-    actx.drawImage(target, 0, 0);
-    actx.globalAlpha = 1;
-  }
+  /** After a frame is drawn: ask the renderer for a tiny copy (every 100 ms while playing). */
   function paintAmbient(now) {
     if (calm.matches || !actx) return;
-    if (now - ambientAt < (playing ? 200 : 50)) {
+    if (now - ambientAt < (playing ? 100 : 50)) {
       ambientStale = true;
       return;
     }
-    ambientAt = now;
-    ambientStale = false;
-    try {
-      tctx.drawImage(view, 0, 0, target.width, target.height);
+    if (renderer.grabSmall()) {
+      ambientAt = now;
+      ambientStale = false;
+    } else ambientStale = true;
+  }
+  /** Each animation frame: take the tiny copy once it has arrived, and drift the glow toward it. */
+  function tickAmbient(now) {
+    if (!actx) return;
+    // A copy that had to wait (one was still on its way): the last frame is still there to read.
+    if (ambientStale && now - ambientAt >= (playing ? 100 : 50)) paintAmbient(now);
+    const px = renderer.pollSmall();
+    if (px) {
+      const lum = softenAmbient(px.data, px.w, px.h);
       if (ambientFirst) {
         ambientFirst = false;
         actx.drawImage(target, 0, 0);
-      } else {
-        if (now > ambientEaseUntil) ambientBlendAt = now - AMBIENT_STEP;
-        blendAmbient(now);
       }
-      ambientEaseUntil = now + AMBIENT_EASE * 4000;
-      if (now - ambientLumAt > 900) {
-        ambientLumAt = now;
-        const d = tctx.getImageData(0, 0, target.width, target.height).data;
-        let sum = 0;
-        for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-        const lum = sum / (d.length / 4) / 255;
-        // Only a real change restarts the fade (each fade makes the panels blur the glow again).
-        const o = Math.max(0.24, Math.min(0.66, 0.74 - 0.56 * lum));
-        if (Math.abs(o - ambientO) >= 0.03) {
-          ambientO = o;
-          document.documentElement.style.setProperty('--amb-o', o.toFixed(2));
-        }
+      if (now > ambientEaseUntil) ambientBlendAt = now;
+      ambientEaseUntil = now + AMBIENT_EASE * 5000;
+      // Bright designs glow more softly. Only a real change restarts the fade.
+      const o = Math.max(0.24, Math.min(0.66, 0.74 - 0.56 * lum));
+      if (Math.abs(o - ambientO) >= 0.03) {
+        ambientO = o;
+        ambient.style.setProperty('--amb-o', o.toFixed(2));
       }
-    } catch {
-      /* the canvas can't be read (lost context): keep the last glow */
     }
-  }
-  /** While paused, keep drifting toward the last copy for a moment, a few steps a second. */
-  function driftAmbient(now) {
-    if (playing || !actx || now > ambientEaseUntil || now - ambientBlendAt < AMBIENT_STEP) return;
-    blendAmbient(now);
+    // Drift toward the latest copy, a little every frame, until it has arrived.
+    if (now <= ambientEaseUntil && !ambientFirst) {
+      const dt = Math.min(0.1, Math.max(0, (now - ambientBlendAt) / 1000));
+      ambientBlendAt = now;
+      if (dt > 0) {
+        actx.globalAlpha = 1 - Math.exp(-dt / AMBIENT_EASE);
+        actx.drawImage(target, 0, 0);
+        actx.globalAlpha = 1;
+      }
+    }
   }
 
   function frame(now) {
@@ -925,14 +1001,14 @@ async function main() {
       frames++;
       if (frames >= 30) {
         const avg = acc / frames;
-        if (avg > 0.028 && quality > 0.4) quality = Math.max(0.4, quality * 0.85);
-        else if (avg < 0.019 && quality < 1) quality = Math.min(1, quality * 1.08);
+        // Keep playback smooth: draw the preview a little smaller while frames take too long.
+        if (avg > 0.024 && quality > 0.4) quality = Math.max(0.4, quality * 0.85);
+        else if (avg < 0.018 && quality < 1) quality = Math.min(1, quality * 1.08);
         acc = 0;
         frames = 0;
       }
     }
-    if (ambientStale && !playing && now - ambientAt > 60) dirty = true;
-    driftAmbient(now);
+    tickAmbient(now);
     if (!dirty || document.hidden) return;
     dirty = false;
     const prevT = ui.loopT;

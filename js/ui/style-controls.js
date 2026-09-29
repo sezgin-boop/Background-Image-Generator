@@ -5,7 +5,7 @@ import { h, icon, toast } from './dom.js';
 import { slider, segmented, note, custom } from './controls.js';
 import { STYLE_MODES, STYLE_INFO, STYLE_PALETTES, applyStylePalette, surpriseStyle } from '../styles.js';
 import { clone } from '../state.js';
-import { renderThumbnail } from '../export.js';
+import { renderThumbnailAsync } from '../export.js';
 
 const is = (...modes) => (s) => modes.includes(s.shape.mode);
 const motion = (s) => s.output === 'motion';
@@ -17,8 +17,17 @@ export function swatchCss(colors) {
 
 const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 30));
 const cancelIdle = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : clearTimeout(id));
-// Previews kept while the page is open, by style, palette and the style's settings.
+// Previews kept while the page is open, by style, palette and the style's settings (the newest
+// few hundred; older ones are let go).
 const previewCache = new Map();
+function cachePreview(key, url) {
+  previewCache.set(key, url);
+  if (previewCache.size > 240) {
+    const [oldKey, oldUrl] = previewCache.entries().next().value;
+    previewCache.delete(oldKey);
+    URL.revokeObjectURL(oldUrl);
+  }
+}
 
 /**
  * The style's palettes, each as a small preview of the design in those colors (what a click
@@ -48,24 +57,35 @@ function paletteChips(store, mode) {
   const lookKey = (st) => JSON.stringify([st.style?.[mode], st.gradient.stops.map((x) => [x.pos, x.x, x.y]), st.distort.seed, st.canvas.width / st.canvas.height > 1]);
   const onScreen = () => el.isConnected && el.offsetParent !== null;
 
+  let gen = 0;
   function drawNext() {
     job = 0;
     const next = queue.shift();
     if (!next || !onScreen()) return;
     const { i, key, base } = next;
-    let url = previewCache.get(key);
-    if (!url) {
-      try {
-        const st = clone(base);
-        applyStylePalette(st, mode, list[i]);
-        url = renderThumbnail(st, 160, 100);
-        previewCache.set(key, url);
-      } catch {
-        url = '';
-      }
+    const mine = gen;
+    const show = (url) => {
+      if (url && mine === gen && imgs[i].getAttribute('src') !== url) imgs[i].src = url;
+      if (mine === gen && queue.length) job = idle(drawNext);
+    };
+    if (previewCache.has(key)) {
+      show(previewCache.get(key));
+      return;
     }
-    if (url && imgs[i].getAttribute('src') !== url) imgs[i].src = url;
-    if (queue.length) job = idle(drawNext);
+    let pending;
+    try {
+      const st = clone(base);
+      applyStylePalette(st, mode, list[i]);
+      pending = renderThumbnailAsync(st, 160, 100);
+    } catch (e) {
+      pending = Promise.reject(e);
+    }
+    pending
+      .then((url) => {
+        cachePreview(key, url);
+        show(url);
+      })
+      .catch(() => show(''));
   }
   function refresh() {
     wait = 0;
@@ -84,6 +104,7 @@ function paletteChips(store, mode) {
     base.canvas.width = 1600;
     base.canvas.height = 1000;
     queue = list.map((p, i) => ({ i, key: `${mode}:${p.name}:${look}`, base }));
+    gen++;
     if (job) cancelIdle(job);
     job = idle(drawNext);
   }
