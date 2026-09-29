@@ -1,0 +1,23 @@
+# Hueloop Reel kit
+
+The raw material for a vertical Instagram Reel (1080×1920, 30 fps, about 26 s): real screen recordings of hueloop.app and the studio, moving background plates made with Hueloop's own engine, the logo, UI sounds, a voiceover script, and a full brief for an After Effects agent that builds the editable project.
+
+| File | What it is |
+| --- | --- |
+| `AE-AGENT-PROMPT.md` | The brief to paste into the After Effects agent: comp settings, brand, footage, VO timings, and all 9 shots. |
+| `VO-SCRIPT.txt` | The voiceover lines with start times and delivery notes. |
+| `record-site.mjs` | Records the six site and studio shots (`out/site/*.mp4` + `*.cursor.json`). |
+| `render-plates.mjs` + `plate.html` | Renders the moving backgrounds (`out/plates/*.mp4`, seamless 6 s loops). |
+| `assets/` | Wordmark PNGs (dark and white, transparent), `ui-click.wav`, `soft-whoosh.wav`. |
+
+## Recordings
+
+`record-site.mjs` serves this repository, opens a 1440×900 browser at 2× scale (2880×1800 video) and plays a scripted cursor through each shot. Animation runs on a virtual clock (the page's `requestAnimationFrame` and `performance.now` are stepped 1/30 s per frame), so every frame is exact even when rendering is slow. The cursor is drawn into the video, and its path is saved per frame so an editor can follow it with zooms.
+
+```sh
+node trailer/reel/record-site.mjs            # all shots
+node trailer/reel/record-site.mjs --shots 04 # one shot (the studio shots continue from each other, so earlier ones still play)
+node trailer/reel/render-plates.mjs          # all plates
+```
+
+Shots and cursor moves are listed in `SHOTS` at the top of `record-site.mjs`; plates in `PLATES` in `render-plates.mjs`. Both need Playwright and ffmpeg, like the other renderers here; set `GL=swiftshader` on a machine without a GPU (on a Mac it uses Metal and runs much faster).

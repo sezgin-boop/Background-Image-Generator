@@ -39,7 +39,7 @@ All video is 30 fps and loops or plays cleanly.
 
 | File | Size | What it is |
 |---|---|---|
-| `site/01-home-hero.mp4` | 1440×900 (or 2880×1800) | hueloop.app hero. The cursor glides to **Start creating — free** and rests on it (3.5 s). |
+| `site/01-home-hero.mp4` | 2880×1800 (a 1440×900 browser at 2×) | hueloop.app hero. The cursor glides to **Start creating — free** and rests on it (3.5 s). |
 | `site/02-home-templates.mp4` | same | Templates section. Clicks the **Everyday** filter, scrolls a little, hovers a preset so it plays (5.5 s). **Optional B-roll.** |
 | `site/03-studio-presets.mp4` | same | The studio. Clicks **Soft Pastel**, then the **Aura** filter, then **Arctic Frost** (5 s). |
 | `site/04-studio-curves.mp4` | same | Turns on **Curves** and drags a point; the light bends live. Turns Curves off at the end (6.3 s). |
@@ -188,5 +188,5 @@ Put the matching position expression on the layer so that the anchor point stays
 - Scrub the whole Reel and check that no text overlaps the safe zones.
 - Check that the loop from the end card back to S01 is smooth.
 - Check that the text is legible on a phone: smallest text 34 px, and contrast is fine on every background.
-- Check that the recordings are not upscaled above 150% if they are 1440×900 (they can go to 300% if they are 2880×1800).
+- Check that the recordings are never shown above 100% of their own pixels. They are 2880×1800, so a 980 px window can zoom to about 290% and stay sharp.
 - Render, then write `EDIT-NOTES.txt`.
