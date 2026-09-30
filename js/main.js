@@ -30,6 +30,7 @@ import { createDevicePreview } from './ui/device-preview.js';
 import { createColorCheck } from './ui/color-check.js';
 import { createPresetBrowser } from './ui/preset-browser.js';
 import { createWhatsNew } from './ui/whats-new-dialog.js';
+import { createLayoutsWidget } from './ui/layouts-widget.js';
 
 const AUTOSAVE_KEY = 'backdrop:autosave:v1';
 const $ = (id) => document.getElementById(id);
@@ -265,6 +266,21 @@ async function main() {
     savedEmpty.hidden = n > 0;
   }
   syncSaved();
+  // Layouts: this design behind posts, stories and carousels with your photos and text. A card
+  // under the top bar's button and a panel in the rail, both with real templates on this design.
+  const layoutsWidget = createLayoutsWidget({
+    store,
+    open: (pick) => {
+      try {
+        localStorage.setItem(LAYOUT_FROM, JSON.stringify({ state: store.state, ...pick }));
+      } catch {
+        /* storage full: Layouts opens with its own background */
+      }
+      location.href = '/layouts?from=studio';
+    },
+    onPost: () => exportDialog.open('post'),
+  });
+  layoutsWidget.mountPanel($('view-layouts'));
   const read = (k) => {
     try {
       return localStorage.getItem(k);
@@ -279,8 +295,8 @@ async function main() {
       /* storage unavailable */
     }
   };
-  const VIEWS = ['presets', 'design', 'saved'];
-  const RAIL_ICONS = { presets: 'grid', design: 'sliders', saved: 'folder' };
+  const VIEWS = ['presets', 'design', 'saved', 'layouts'];
+  const RAIL_ICONS = { presets: 'grid', design: 'sliders', saved: 'folder', layouts: 'layout' };
   const railBtns = [...document.querySelectorAll('#rail [data-view]')];
   railBtns.forEach((b) => b.prepend(icon(RAIL_ICONS[b.dataset.view], 20)));
   const collapseBtn = $('collapse');
@@ -302,6 +318,7 @@ async function main() {
       b.setAttribute('aria-current', on ? 'page' : 'false');
     });
     write('backdrop:leftView', leftView);
+    if (leftView === 'layouts') layoutsWidget.panelShown();
     if (reveal) {
       setCollapsed(false);
       if (window.matchMedia('(max-width: 1000px)').matches) setMobileTab(leftView === 'design' ? 'design' : 'presets', true);
@@ -631,14 +648,8 @@ async function main() {
   }
   // ---- Layouts: this design behind posts, stories and carousels with your photos and text.
   $('to-layouts').prepend(icon('layout', 16));
-  $('to-layouts').addEventListener('click', () => {
-    try {
-      localStorage.setItem(LAYOUT_FROM, JSON.stringify({ state: store.state }));
-    } catch {
-      /* storage full: Layouts opens with its own background */
-    }
-    location.href = '/layouts?from=studio';
-  });
+  $('to-layouts').append(icon('chevron', 12));
+  $('to-layouts').addEventListener('click', (e) => layoutsWidget.openPop(e.currentTarget));
   if (layoutEdit) {
     const back = (done) => {
       try {
@@ -682,6 +693,7 @@ async function main() {
         setLeftView('presets', true);
         presetBrowser.setFilter(a.id);
       } else if (a.type === 'tool') {
+        if (a.id === 'layouts') setLeftView('layouts', true);
         if (a.id === 'labels' && !ui.colorCheck.labels) ui.colorCheck.setLabels(true);
         if (a.id === 'contrast' && !ui.colorCheck.contrast) ui.colorCheck.setContrast(true);
       } else if (a.type === 'section') {
@@ -716,6 +728,7 @@ async function main() {
   let saveTimer = null;
   store.subscribe((s, info) => {
     const p = info.path;
+    if (leftView === 'layouts' && !document.body.classList.contains('left-collapsed')) layoutsWidget.panelShown(900);
     // An edit keys the timeline going forward, so show it going forward too.
     ui.loopPass = 0;
     // Outside Curves mode a curve only acts through its Bend: switch it on at the first edit.

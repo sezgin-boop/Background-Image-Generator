@@ -149,14 +149,21 @@ export function fitText(el, ctx) {
   return true;
 }
 
+/** How text is painted: filled, outlined, or both (the outline around the letters, under the fill). */
+let paintMode = 1;
+function paintText(ctx, s, x, y) {
+  if (paintMode & 2) ctx.strokeText(s, x, y);
+  if (paintMode & 1) ctx.fillText(s, x, y);
+}
+
 function drawTextLine(ctx, s, x, y, spacing) {
   if (!spacing || HAS_SPACING) {
-    ctx.fillText(s, x, y);
+    paintText(ctx, s, x, y);
     return;
   }
   let cx = x;
   for (const ch of s) {
-    ctx.fillText(ch, cx, y);
+    paintText(ctx, ch, cx, y);
     cx += ctx.measureText(ch).width + spacing;
   }
 }
@@ -171,6 +178,11 @@ function drawText(ctx, el, tctx, A = null) {
   const innerW = el.w - pad.x * 2;
   const lineX = (w) => pad.x + (el.align === 'left' ? 0 : el.align === 'right' ? innerW - w : (innerW - w) / 2);
   const radius = (el.bgRadius || 0) * el.size;
+  // A slant leans the letters (like italic, for any font) and their box, around the box's middle.
+  if (el.slant) {
+    const t = Math.tan((Math.max(-30, Math.min(30, el.slant)) * Math.PI) / 180);
+    ctx.transform(1, 0, -t, 1, (t * L.height) / 2, 0);
+  }
   if (el.bgMode === 'box') {
     ctx.save();
     ctx.globalAlpha *= el.bgOpacity ?? 1;
@@ -227,6 +239,16 @@ function drawText(ctx, el, tctx, A = null) {
     };
   }
   ctx.fillStyle = el.color;
+  // An outline (a share of the size): around filled letters it sits outside them; hollow letters
+  // are the outline alone, in the text color.
+  const ol = Math.max(el.outline || 0, el.hollow ? 0.02 : 0) * el.size;
+  paintMode = el.hollow ? 2 : ol > 0 ? 3 : 1;
+  if (ol > 0) {
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+    ctx.lineWidth = el.hollow ? ol : ol * 2;
+    ctx.strokeStyle = el.hollow ? el.color : el.outlineColor || '#000000';
+  }
   if (el.glow > 0) {
     ctx.save();
     ctx.shadowColor = el.glowColor || el.color;
@@ -244,6 +266,7 @@ function drawText(ctx, el, tctx, A = null) {
     pass();
     ctx.restore();
   } else if (!(el.glow > 0)) pass();
+  paintMode = 1;
   if (HAS_SPACING) ctx.letterSpacing = '0px';
 }
 
@@ -329,6 +352,37 @@ function tracePath(ctx, el) {
     case 'film':
       traceFilm(ctx, w, h, el.radius || 0);
       break;
+    case 'stamp': {
+      // A postage stamp: little round bites all along the edges.
+      const r = Math.max(2, Math.min(w, h) * 0.022);
+      const nx = Math.max(3, Math.round(w / (r * 3.4)));
+      const ny = Math.max(3, Math.round(h / (r * 3.4)));
+      const sx = w / nx;
+      const sy = h / ny;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let i = 0; i < nx; i++) {
+        ctx.lineTo((i + 0.5) * sx - r, 0);
+        ctx.arc((i + 0.5) * sx, 0, r, Math.PI, 0, true);
+      }
+      ctx.lineTo(w, 0);
+      for (let j = 0; j < ny; j++) {
+        ctx.lineTo(w, (j + 0.5) * sy - r);
+        ctx.arc(w, (j + 0.5) * sy, r, -Math.PI / 2, Math.PI / 2, true);
+      }
+      ctx.lineTo(w, h);
+      for (let i = 0; i < nx; i++) {
+        ctx.lineTo(w - (i + 0.5) * sx + r, h);
+        ctx.arc(w - (i + 0.5) * sx, h, r, 0, Math.PI, true);
+      }
+      ctx.lineTo(0, h);
+      for (let j = 0; j < ny; j++) {
+        ctx.lineTo(0, h - (j + 0.5) * sy + r);
+        ctx.arc(0, h - (j + 0.5) * sy, r, Math.PI / 2, -Math.PI / 2, true);
+      }
+      ctx.closePath();
+      break;
+    }
     case 'poly':
       // A frame of any outline (diagonal splits): points as shares of the box.
       if (Array.isArray(el.pts) && el.pts.length > 2) polygon(ctx, el.pts.map(([x, y]) => [x * w, y * h]));

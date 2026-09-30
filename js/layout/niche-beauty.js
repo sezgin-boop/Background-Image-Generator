@@ -6,6 +6,7 @@
 import { txt, pic, box, ico, stack, handleLine, counter, swipe } from './tpl-kit.js';
 import { gridRects } from './collages.js';
 import { fitText } from './draw.js';
+import { kitStyle, wordBehind } from './niche-kit.js';
 
 /** The kit's own sample pictures (Hueloop renders: pearls, a cream jar, a serum drop…). */
 export const BEAUTY_SAMPLES = ['beauty-pearls', 'beauty-jar', 'beauty-serum', 'beauty-bubbles', 'beauty-nude', 'beauty-gold', 'beauty-blush', 'beauty-oil'];
@@ -79,7 +80,16 @@ const kit = { niche: 'beauty', cat: 'niche', fonts: BEAUTY_FONTS, samples: BEAUT
 
 // ---------------------------------------------------------------- single pages
 
+// The kit's type as a style for the shared blueprints.
+const KS = kitStyle({ display: DIDONE, italic: ITALIC, script: SCRIPT, label: CAPS, text: TEXT, strong: { font: 'montserrat', weight: 600 }, num: SERIF, frame: 'pill', radius: 30, card: CARD, cardInk: CARD_INK });
+
 export const BEAUTY_TEMPLATES = [
+  {
+    id: 'b-glow', name: 'Word behind', tag: 'launch', bgs: ['peach-mesh', 'aura-cotton-candy', 'champagne-drape', 'aura-sakura'],
+    build(T) {
+      return wordBehind(T, KS, { label: 'New in · vitamin C', word: 'Glow', script: 'from within', body: 'Serum · 30 ml · for every skin type', cta: 'Shop now', k: 2 });
+    },
+  },
   {
     id: 'b-launch', name: 'New in', tag: 'launch', bgs: ['aura-cotton-candy', 'peach-mesh', 'quiet-gold', 'velvet-dusk'],
     build(T) {

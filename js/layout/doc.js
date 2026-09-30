@@ -71,6 +71,8 @@ export const DEFAULTS = {
     align: 'center', spacing: 0, lineHeight: 1.15, upper: false,
     bgMode: 'none', bg: '#000000', bgOpacity: 1, bgRadius: 0.3, bgPad: 0.35,
     shadow: 0, glow: 0, glowColor: '#ffffff', anchor: 'top', hug: false,
+    // An outline (share of the size) in its own color, hollow letters (the outline alone), a slant (degrees).
+    outline: 0, outlineColor: '#000000', hollow: false, slant: 0,
   },
   shape: {
     kind: 'rect', fill: '#ffffff', fill2: '', alpha1: 1, alpha2: 1, angle: 180, radius: 0, stroke: 0, strokeColor: '#ffffff', shadow: 0, blur: 0,
@@ -112,6 +114,9 @@ function cleanElement(raw) {
   if (el.type === 'text') {
     el.text = String(el.text ?? '').slice(0, 2000);
     el.size = Math.min(1200, Math.max(4, num(el.size, 64)));
+    el.outline = Math.min(0.2, Math.max(0, num(el.outline, 0)));
+    el.slant = Math.min(30, Math.max(-30, num(el.slant, 0)));
+    el.hollow = !!el.hollow;
   }
   if (el.type === 'photo' && typeof el.src !== 'string') el.src = '';
   if (el.pts && !(Array.isArray(el.pts) && el.pts.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) delete el.pts;

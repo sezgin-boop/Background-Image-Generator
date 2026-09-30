@@ -1,6 +1,7 @@
 // Layouts: the Fashion & boutique kit, for clothing brands, boutiques and resellers.
 
-import { kitStyle, makeKit, hero, offer, review, tip, list, gallery, event, schedule, announce, thisOrThat, tipsCarousel, showcaseCarousel } from './niche-kit.js';
+import { kitStyle, makeKit, hero, offer, review, tip, list, gallery, event, schedule, announce, thisOrThat, tipsCarousel, showcaseCarousel, label, fillSize, scrim } from './niche-kit.js';
+import { txt, pic, box, stack } from './tpl-kit.js';
 
 export const FASHION = {
   id: 'fashion', name: 'Fashion & boutique', icon: 'tag',
@@ -10,7 +11,7 @@ export const FASHION = {
   fonts: [['bodoni', 500], ['bodoni', 400, true], ['parisienne', 400], ['jakarta', 400], ['jakarta', 600], ['jakarta', 700]],
   samples: ['fashion-chrome', 'fashion-noir', 'fashion-satin', 'beauty-gold', 'champagne-drape', 'beauty-serum', 'chrome-pill'],
   accent: { light: '#1f1f23', dark: '#f5e6c8' },
-  start: { single: 'fs-drop', wide: 'fs-drop', carousel: 'fsc-lookbook', bg: 'studio-backdrop' },
+  start: { single: 'fs-cover', wide: 'fs-cover', carousel: 'fsc-lookbook', bg: 'studio-backdrop' },
 };
 
 const S = kitStyle({
@@ -25,7 +26,58 @@ const S = kitStyle({
   card: '#f7f5f1', cardInk: '#141414', cardMuted: '#6b6760',
 });
 
+// ---------------------------------------------------------------- the kit's own posters
+// Editorial, like a magazine more than an ad: a masthead across the cover, cover lines down the
+// side, oversized serif words and photos cropped where you don't expect.
+
+const WHITE = '#ffffff';
+
+/** A magazine cover: the masthead across the top of the photo, the issue, the cover lines, a barcode. */
+function cover(T, S, C) {
+  const { W, H, u, m } = T;
+  const ph = pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: C.k ?? 0 });
+  const shadeTop = scrim(T, 'shade-top', { x: 0, y: 0, w: W, h: H * 0.34 }, { from: 0.5, alpha: 0 });
+  const shade = scrim(T, 'shade', { x: 0, y: H * 0.45, w: W, h: H * 0.55 }, { alpha: 0.7 });
+  const mw = T.wide ? W * 0.62 : W - 2 * m;
+  const name = String(C.masthead).toUpperCase();
+  const mast = txt(T, 'title', name, { ...S.display, size: Math.min(fillSize(T, { ...S.display, spacing: 0.02 }, name, mw), T.wide ? 200 : 300), lh: 0.86, spacing: 0.02, color: WHITE, align: T.wide ? 'left' : 'center', x: m, w: mw, top: T.top - 6 * u });
+  const issue = txt(T, 'issue', C.issue, { ...S.label, size: 18, spacing: 0.3, color: WHITE, align: T.wide ? 'left' : 'right', x: m, w: mw, top: mast.y + mast.h + 8 * u });
+  const colW = T.wide ? W * 0.42 : W * 0.62;
+  const lead = txt(T, 'lead', C.lead, { ...S.italic, size: T.wide ? 72 : 88, lh: 0.98, color: WHITE, x: m, w: colW });
+  const lines = C.lines.map((l, i) => txt(T, `line${i + 1}`, l, { ...S.label, size: 20, spacing: 0.2, lh: 1.3, color: WHITE, x: m, w: colW }));
+  stack([lead, ...lines], { bottom: T.bottom, gaps: [26 * u, ...lines.map(() => 12 * u)] });
+  return [ph, shadeTop, shade, mast, issue, lead, ...lines];
+}
+
+/** An editorial page: a photo cropped off center, a small column beside it, a huge italic word across its foot. */
+function editorial(T, S, C) {
+  const { W, H, u, m } = T;
+  const brand = label(T, S, 'brand', C.brand, { size: 20, spacing: 0.4, color: T.ink, hug: true, x: m, top: T.top });
+  const no = txt(T, 'num', C.num, { ...S.num, size: 64, color: T.ink, hug: true, align: 'right', right: T.right, top: T.top - 12 * u });
+  const word = txt(T, 'title', C.word, { ...S.italic, size: Math.min(fillSize(T, S.italic, C.word, W - 2 * m), T.wide ? 220 : 300), lh: 0.9, color: T.ink, x: m, w: W - 2 * m });
+  const shop = label(T, S, 'cta', C.cta, { size: 20, spacing: 0.28, color: T.ink, hug: true, x: m });
+  const line = box(T, 'underline', { kind: 'line', fill: T.ink, x: m, y: 0, w: 10, h: Math.max(2, 2 * u) });
+  shop.y = T.bottom - shop.h - 10 * u;
+  line.w = shop.w;
+  line.y = shop.y + shop.h + 6 * u;
+  word.y = shop.y - 30 * u - word.h;
+  const top = brand.y + brand.h + 50 * u;
+  let r;
+  if (T.wide) r = { x: W * 0.46, y: T.top - 20 * u, w: W * 0.3, h: word.y + word.h * 0.45 - (T.top - 20 * u) };
+  else r = { x: W * 0.36, y: top, w: W - m - W * 0.36, h: word.y + word.h * 0.42 - top };
+  const ph = pic(T, 'photo', { ...r, k: C.k ?? 1, fx: 0.6 });
+  const colX = m;
+  const colW = r.x - m - 30 * u;
+  const kick = label(T, S, 'label', C.label, { size: 18, spacing: 0.3, color: T.muted, x: colX, w: colW });
+  const note = txt(T, 'body', C.note, { ...S.text, size: T.wide ? 22 : 24, lh: 1.5, color: T.muted, x: colX, w: colW });
+  stack([kick, note], { top: r.y + (T.wide ? r.h * 0.2 : 20 * u), gaps: [16 * u] });
+  return [brand, no, ph, kick, note, word, shop, line];
+}
+
 const kit = makeKit(FASHION, S, [
+  ['fs-cover', 'Magazine cover', 'launch', cover, { masthead: 'Maison', issue: 'No. 04 · Autumn 2026', lead: 'The linen edit', lines: ['Eight pieces, made in Portugal', 'How to wear it all week', 'The drop: Friday, 6 pm'], k: 0 }, { bgs: ['studio-backdrop', 'true-black', 'champagne-drape', 'silk'] }],
+  ['fs-editorial', 'Editorial', 'looks', editorial, { brand: 'Maison', num: '04', label: 'Autumn / winter', note: 'Eight pieces in washed linen and soft wool, cut loose, made to be worn every day.', word: 'the linen edit', cta: 'Shop the drop', k: 1 }, { bgs: ['studio-backdrop', 'cloud-dancer', 'champagne-drape', 'studio-gray'] }],
+
   ['fs-drop', 'New drop', 'launch', hero, { label: 'Drop 04 · Friday 6 pm', title: 'The linen edit', sub: 'Eight pieces · made in Portugal', cta: 'Shop the drop', k: 0 }],
   ['fs-ootd', 'Outfit of the day', 'looks', list, { head: ['Outfit', 'of the day'], items: [['Linen shirt', 'oversized, sand · $89'], ['Wide trousers', 'high waist, ecru · $110'], ['Leather mules', 'caramel · $140'], ['Gold hoops', '18k plated · $45']], k: 1 }],
   ['fs-sale', 'Sale', 'launch', offer, { label: 'End of season', big: '40', unit: '% off', body: 'everything in store and online', code: 'Code  SEASON40', k: 2 }, { pro: true }],

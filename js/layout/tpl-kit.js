@@ -18,12 +18,14 @@ export function txt(T, role, text, o = {}) {
     bgMode: o.bgMode || 'none', bg: o.bg || T.accent, bgOpacity: o.bgOpacity ?? 1, bgRadius: o.bgRadius ?? 0.3, bgPad: o.bgPad ?? 0.4,
     shadow: o.shadow || 0, glow: o.glow || 0, glowColor: o.glowColor || o.color || T.ink,
     opacity: o.opacity ?? 1, rot: o.rot || 0, hug: !!o.hug,
+    outline: o.outline || 0, outlineColor: o.outlineColor || '#000000', hollow: !!o.hollow, slant: o.slant || 0,
     x: o.x ?? T.m, w: o.w ?? T.W - 2 * T.m, y: 0, h: 10,
   });
   // Remember which theme colors it uses, so a new background can recolor it the same way.
   const col = o.color || T.ink;
   el.auto = col === T.ink ? 'ink' : col === T.muted ? 'muted' : col === T.accent ? 'accent' : col === T.onAccent && el.bg === T.accent && el.bgMode !== 'none' ? 'onAccent' : '';
   if (el.bgMode !== 'none' && el.bg === T.accent) el.autoBg = 'accent';
+  if (el.outline && (o.outlineColor === T.ink || o.outlineColor === T.accent)) el.autoOutline = o.outlineColor === T.ink ? 'ink' : 'accent';
   // A word longer than the box would be broken in two: make the text smaller until it fits.
   if (!el.hug) {
     const L = layoutText({ ...el, w: 1e5, text: String(text).replace(/\s+/g, '\n') }, T.tokens);

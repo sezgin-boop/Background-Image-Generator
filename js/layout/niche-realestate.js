@@ -1,6 +1,7 @@
 // Layouts: the Real estate kit, for agents, brokers and property managers.
 
-import { kitStyle, makeKit, hero, offer, review, tip, list, gallery, meet, event, facts, announce, steps, tipsCarousel, showcaseCarousel } from './niche-kit.js';
+import { kitStyle, makeKit, hero, offer, review, tip, list, gallery, meet, event, facts, announce, steps, tipsCarousel, showcaseCarousel, label, body, button, fillSize, hair, scrim } from './niche-kit.js';
+import { txt, pic, box, stack, handleLine } from './tpl-kit.js';
 
 export const REALESTATE = {
   id: 'realestate', name: 'Real estate', icon: 'city',
@@ -10,7 +11,7 @@ export const REALESTATE = {
   fonts: [['manrope', 400], ['manrope', 600], ['manrope', 700], ['manrope', 800], ['playfair', 400, true], ['playfair', 500]],
   samples: ['home-house', 'home-blocks', 'city-dusk', 'misty-mountains', 'ocean-calm', 'olive-grove', 'blue-ridge'],
   accent: { light: '#1d4ed8', dark: '#bfd3ff' },
-  start: { single: 're-listed', wide: 're-listed', carousel: 'rec-tour', bg: 'cloud-dancer' },
+  start: { single: 're-luxe', wide: 're-luxe', carousel: 'rec-tour', bg: 'cloud-dancer' },
 };
 
 const S = kitStyle({
@@ -25,7 +26,79 @@ const S = kitStyle({
   card: '#ffffff', cardInk: '#101828', cardMuted: '#5b6474',
 });
 
+// ---------------------------------------------------------------- the kit's own posters
+// Quiet luxury, as agents post it now: a big photo with a fine inner frame, spaced small capitals,
+// the address in an italic serif, the facts in a ruled row; and a "Sold" that fills the photo.
+
+/** A luxury listing: the photo with a hairline frame inside it, the address, a ruled row of facts, the price. */
+function luxe(T, S, C) {
+  const { W, H, u, m } = T;
+  const wide = T.wide;
+  const r = wide ? { x: 0, y: 0, w: W * 0.56, h: H } : { x: 0, y: 0, w: W, h: H * (T.tall ? 0.52 : T.square ? 0.5 : 0.56) };
+  const ph = pic(T, 'photo', { ...r, k: C.k ?? 0 });
+  const inset = 26 * u;
+  const frame = box(T, 'frame', { x: r.x + inset, y: r.y + inset, w: r.w - 2 * inset, h: r.h - 2 * inset, fill: 'none', stroke: 2, strokeColor: '#ffffff', opacity: 0.85 });
+  const x = wide ? r.w + m : m;
+  const w = wide ? W - x - m : W - 2 * m;
+  const lab = label(T, S, 'label', C.label, { size: 20, spacing: 0.42, color: T.muted, x, w });
+  const addr = txt(T, 'title', C.address, { ...S.italic, size: wide ? 66 : 80, lh: 1.04, color: T.ink, x, w });
+  const area = label(T, S, 'area', C.area, { size: 20, spacing: 0.3, color: T.muted, x, w });
+  const r1 = hair(T, 'rule1', x, 0, w, { opacity: 0.35 });
+  const n = C.facts.length;
+  const cw = w / n;
+  const facts = [];
+  C.facts.forEach(([v, k], i) => {
+    facts.push(txt(T, `fact${i + 1}`, v, { ...S.display, size: wide ? 40 : 48, color: T.ink, align: 'center', x: x + i * cw, w: cw }));
+    facts.push(txt(T, `factl${i + 1}`, k, { ...S.label, size: 16, spacing: 0.26, color: T.muted, align: 'center', x: x + i * cw, w: cw }));
+  });
+  const seps = Array.from({ length: n - 1 }, (_, i) => box(T, `sep${i + 1}`, { x: x + (i + 1) * cw - 1, y: 0, w: Math.max(2, 2 * u), h: 10, fill: T.ink, opacity: 0.25, auto: 'ink' }));
+  const r2 = hair(T, 'rule2', x, 0, w, { opacity: 0.35 });
+  const price = txt(T, 'price', C.price, { ...S.italic, size: wide ? 58 : 70, color: T.ink, x, w: w * 0.6 });
+  const hd = handleLine(T, { ...S.label, size: 18, spacing: 0.24, color: T.muted, align: 'right', x: x + w * 0.62, w: w * 0.38 });
+  const rowH = Math.max(...facts.map((f) => f.h)) * 2 + 20 * u;
+  const row = { h: rowH + 40 * u, set y(v) {
+    for (let i = 0; i < n; i++) {
+      facts[i * 2].y = v + 20 * u;
+      facts[i * 2 + 1].y = facts[i * 2].y + facts[i * 2].h + 6 * u;
+    }
+    seps.forEach((sp) => { sp.y = v + 24 * u; sp.h = rowH - 8 * u; });
+  } };
+  const line = (el) => ({ h: el.h, set y(v) { el.y = v; } });
+  const priceRow = { h: price.h, set y(v) { price.y = v; hd.y = v + price.h - hd.h - 10 * u; } };
+  const top = wide ? T.top : r.y + r.h + 44 * u;
+  stack([lab, addr, area, line(r1), row, line(r2), priceRow], wide ? { middle: (T.top + T.bottom) / 2, gaps: [16 * u, 12 * u, 30 * u, 0, 0, 26 * u] } : { middle: (top + T.bottom) / 2, gaps: [14 * u, 10 * u, 26 * u, 0, 0, 22 * u] });
+  return [ph, frame, lab, addr, area, r1, ...facts, ...seps, r2, price, hd];
+}
+
+/** Sold: the photo, shaded, with SOLD across it in spaced capitals, a corner sash and the story. */
+function sold(T, S, C) {
+  const { W, H, u, m } = T;
+  const ph = pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: C.k ?? 1 });
+  const shadeTop = scrim(T, 'shade-top', { x: 0, y: 0, w: W, h: H * 0.22 }, { from: 0.5, alpha: 0 });
+  const shade = scrim(T, 'shade', { x: 0, y: H * 0.25, w: W, h: H * 0.75 }, { alpha: 0.82 });
+  const colW = T.wide ? W * 0.6 : W - 2 * m;
+  const word = String(C.word).toUpperCase();
+  const big = txt(T, 'title', word, { ...S.display, size: Math.min(fillSize(T, { ...S.display, spacing: 0.08 }, word, colW), T.wide ? 260 : 320), spacing: 0.08, lh: 0.9, color: '#ffffff', x: m, w: colW });
+  const lab = label(T, S, 'label', C.label, { size: 22, spacing: 0.34, color: '#ffffff', x: m, w: colW });
+  const bd = txt(T, 'body', C.body, { ...S.text, size: T.wide ? 28 : 32, color: '#ffffff', opacity: 0.88, x: m, w: Math.min(colW, 820 * u) });
+  const cta = button(T, S, 'cta', C.cta, { x: m });
+  stack([lab, big, bd, cta], { bottom: T.bottom, gaps: [10 * u, 20 * u, 40 * u] });
+  // A sash across the top right corner.
+  const len = 520 * u;
+  const th = 64 * u;
+  const cx = W - 118 * u;
+  const cy = 118 * u;
+  const sash = box(T, 'sash', { x: cx - len / 2, y: cy - th / 2, w: len, h: th, fill: T.accent, rot: 45 });
+  const st = txt(T, 'sash-text', C.sash, { ...S.label, size: 20, spacing: 0.22, color: T.onAccent, align: 'center', rot: 45, x: cx - len / 2, w: len });
+  st.y = cy - st.h / 2;
+  const hd = handleLine(T, { ...S.label, size: 20, color: '#ffffff', hug: true, x: m, top: T.top });
+  return [ph, shadeTop, shade, lab, big, bd, cta, sash, st, hd];
+}
+
 const kit = makeKit(REALESTATE, S, [
+  ['re-luxe', 'Luxury listing', 'listings', luxe, { label: 'Just listed', address: 'Seven Cedar Lane', area: 'Hillcrest · private garden · south-facing', facts: [['4', 'Bedrooms'], ['3', 'Bathrooms'], ['2,400', 'Sq ft']], price: '$1,250,000', k: 0 }, { bgs: ['cloud-dancer', 'quiet-gold', 'studio-gray', 'midnight-blue'] }],
+  ['re-sold-big', 'Sold poster', 'news', sold, { label: 'Another one', word: 'Sold', body: 'Over the asking price in nine days, with twelve offers. Thinking of selling? Let’s talk.', cta: 'Free valuation', sash: 'Over asking', k: 1 }, { bgs: ['midnight-blue', 'cloud-dancer', 'studio-gray', 'quiet-gold'] }],
+
   ['re-listed', 'Just listed', 'listings', facts, { label: 'Just listed', title: '14 Linden Avenue', sub: 'A light-filled family home with a garden, close to schools and the park.', facts: [['$685k', 'Price', 'tag'], ['4', 'Bedrooms', 'check'], ['2', 'Bathrooms', 'check'], ['180 m²', 'Living space', 'plus']], k: 0 }],
   ['re-open', 'Open house', 'events', event, { label: 'Open house', day: '16', month: 'Sunday · March', title: '14 Linden Avenue', rows: [['clock', '11 am – 1 pm'], ['pin', 'Northside, near the park'], ['check', 'No appointment needed']], cta: 'Get directions', k: 0 }],
   ['re-sold', 'Sold', 'news', announce, { small: 'Another one', big: 'Sold', body: 'Over the asking price in 9 days. Thinking of selling? Let’s talk.', cta: 'Free valuation', k: 1 }],

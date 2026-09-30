@@ -42,29 +42,29 @@ export function place(T, els, x, w) {
     fitText(el, T.tokens);
   }
 }
-const title = (T, S, role, text, o = {}) => txt(T, role, S.upper ? String(text).toUpperCase() : text, { ...S.display, ...o, size: (o.size || 100) * S.titleScale });
-const label = (T, S, role, text, o = {}) => txt(T, role, text, { ...S.label, color: T.accent, ...o });
-const body = (T, S, role, text, o = {}) => txt(T, role, text, { ...S.text, color: T.muted, ...o });
+export const title = (T, S, role, text, o = {}) => txt(T, role, S.upper ? String(text).toUpperCase() : text, { ...S.display, ...o, size: (o.size || 100) * S.titleScale });
+export const label = (T, S, role, text, o = {}) => txt(T, role, text, { ...S.label, color: T.accent, ...o });
+export const body = (T, S, role, text, o = {}) => txt(T, role, text, { ...S.text, color: T.muted, ...o });
 /** A rounded button (Book now, Shop now). */
 export const button = (T, S, role, text, o = {}) => txt(T, role, text, { ...S.label, size: 24, spacing: 0.16, color: T.onAccent, bgMode: 'box', bg: T.accent, bgRadius: 1, bgPad: 0.95, hug: true, ...o });
 /** A small label on a photo. */
-const tag = (T, S, role, text, r, o = {}) => txt(T, role, text, { ...S.label, size: 20, spacing: 0.18, color: S.cardInk, bgMode: 'box', bg: S.card, bgRadius: 1, bgPad: 0.7, hug: true, x: r.x + 22 * T.u, top: r.y + 22 * T.u, ...o });
-const hair = (T, role, x, y, w, o = {}) => box(T, role, { kind: 'line', fill: o.color || T.ink, opacity: o.opacity ?? 0.25, x, y, w, h: Math.max(2, 2 * T.u) });
-function stars(T, { cx, x, cy, size = 40, color = T.accent }) {
+export const tag = (T, S, role, text, r, o = {}) => txt(T, role, text, { ...S.label, size: 20, spacing: 0.18, color: S.cardInk, bgMode: 'box', bg: S.card, bgRadius: 1, bgPad: 0.7, hug: true, x: r.x + 22 * T.u, top: r.y + 22 * T.u, ...o });
+export const hair = (T, role, x, y, w, o = {}) => box(T, role, { kind: 'line', fill: o.color || T.ink, opacity: o.opacity ?? 0.25, x, y, w, h: Math.max(2, 2 * T.u) });
+export function stars(T, { cx, x, cy, size = 40, color = T.accent }) {
   const s = size * T.u;
   const gap = s * 0.25;
   const x0 = cx != null ? cx - (5 * s + 4 * gap) / 2 : x;
   return Array.from({ length: 5 }, (_, i) => ico(T, `star${i + 1}`, 'star', { size, filled: true, color, x: x0 + i * (s + gap), cy }));
 }
 /** The kit's main photo frame in a rectangle. */
-const photo = (T, S, role, r, o = {}) => pic(T, role, { ...r, shape: o.shape || S.frame, radius: (o.shape || S.frame) === 'rect' ? S.radius : 0, k: o.k ?? 0, ...o });
+export const photo = (T, S, role, r, o = {}) => pic(T, role, { ...r, shape: o.shape || S.frame, radius: (o.shape || S.frame) === 'rect' ? S.radius : 0, k: o.k ?? 0, ...o });
 /** A block for stack() that places several elements (y set moves them all). */
-const group = (els, h) => ({ h, set y(v) { const y0 = els[0].y; els.forEach((e) => (e.y += v - y0)); }, get y() { return els[0].y; } });
+export const group = (els, h) => ({ h, set y(v) { const y0 = els[0].y; els.forEach((e) => (e.y += v - y0)); }, get y() { return els[0].y; } });
 /**
  * Title in two voices ("Get the" + script "look"): on one line, or where the column (w) is too
  * narrow, the script word on a line of its own under the first, smaller only if it must be.
  */
-function duo(T, S, [a, b], { x = T.m, w = T.W - 2 * T.m, size = 88, size2 = 128, align = 'left', cx } = {}) {
+export function duo(T, S, [a, b], { x = T.m, w = T.W - 2 * T.m, size = 88, size2 = 128, align = 'left', cx } = {}) {
   const make = (k) => [title(T, S, 'title', a, { size: size * k, hug: true, x: 0 }), txt(T, 'title2', b, { ...S.script, size: size2 * S.titleScale * k, color: T.accent, hug: true, x: 0 })];
   let [t1, t2] = make(1);
   const gap = 14 * T.u;
@@ -85,7 +85,7 @@ function duo(T, S, [a, b], { x = T.m, w = T.W - 2 * T.m, size = 88, size2 = 128,
   return { els: [t1, t2], blk };
 }
 /** Photo on one side and a text column on the other (wide, square and portrait pages). */
-function split(T, share, { side = 'right', gap = 56 } = {}) {
+export function split(T, share, { side = 'right', gap = 56 } = {}) {
   const { W, m, u } = T;
   const pw = W * share;
   const px = side === 'right' ? W - m - pw : m;
@@ -93,7 +93,77 @@ function split(T, share, { side = 'right', gap = 56 } = {}) {
   return { photo: { x: px, y: T.top, w: pw, h: T.bottom - T.top }, x, w: W - 2 * m - pw - gap * u };
 }
 
+// ---------------------------------------------------------------- bold parts (posters)
+
+/**
+ * The size (in 1080-units) at which one line of text in a style fills a width (page px), leaving
+ * room for a slant (degrees). Never bigger than `max`.
+ */
+export function fillSize(T, style, text, w, { max = 640, slant = 0 } = {}) {
+  const probe = txt(T, 'probe', text, { ...style, size: 100, hug: true, x: 0 });
+  const lean = slant ? Math.tan((Math.abs(slant) * Math.PI) / 180) * probe.h : 0;
+  return Math.min(max, ((100 * w) / (probe.w + lean)) * 0.985);
+}
+
+/**
+ * A word said again and again: n lines of it, one under another. The line at `solidAt` (the
+ * last, unless set) is solid (role 'title'); the others are hollow outlines (roles echo1…) that
+ * fade the farther they are from it. Returns the elements and a block for stack().
+ */
+export function echo(T, style, word, { n = 4, x = T.m, w = T.W - 2 * T.m, size, slant = 0, color = T.ink, solid = T.accent, align = 'left', lh = 0.86, outline = 0.016, solidAt = n - 1, fade = [0.16, 0.62] } = {}) {
+  const s = size || fillSize(T, style, word, w, { slant });
+  let e = 0;
+  const els = Array.from({ length: n }, (_, i) => {
+    const far = Math.abs(i - solidAt);
+    const most = Math.max(solidAt, n - 1 - solidAt) || 1;
+    const on = i === solidAt;
+    return txt(T, on ? 'title' : `echo${++e}`, word, {
+      ...style, size: s, lh, align, x, w, slant,
+      color: on ? solid : color, hollow: !on, outline: on ? 0 : outline,
+      opacity: on ? 1 : fade[1] - ((far - 1) / Math.max(1, most - 1)) * (fade[1] - fade[0]),
+    });
+  });
+  const h = els.reduce((sum, el) => sum + el.h, 0);
+  const blk = { h, set y(v) { let y = v; els.forEach((el) => { el.y = y; el.anchor = 'top'; y += el.h; }); }, get y() { return els[0].y; } };
+  return { els, blk };
+}
+
+/** A slanted label box (a sports broadcast's lower third): TUE · 6:30 PM. */
+export const chip = (T, S, role, text, o = {}) => txt(T, role, text, { ...S.label, size: 24, spacing: 0.14, color: T.onAccent, bgMode: 'box', bg: T.accent, bgRadius: 0.06, bgPad: 0.62, hug: true, slant: 10, ...o });
+
+/** A shade over a photo so text reads on it: from clear to `alpha` black, down (or across). */
+export const scrim = (T, role, r, { alpha = 0.86, from = 0, angle = 180 } = {}) => box(T, role, { ...r, fill: '#000000', fill2: '#000000', alpha1: from, alpha2: alpha, angle });
+
 // ---------------------------------------------------------------- blueprints (single pages)
+
+/**
+ * A word as big as the page behind a photo in the kit's frame (the photo covers its middle, the
+ * ends show on both sides), a hand-written line over the photo's foot, a line and a button.
+ * C: { label, word, script, body, cta, hollow, frame, k }.
+ */
+export function wordBehind(T, S, C) {
+  const { W, H, u, m } = T;
+  const word = String(C.word).toUpperCase();
+  const lab = label(T, S, 'label', C.label, { size: 22, align: 'center', x: m, w: W - 2 * m, top: T.top });
+  const bd = body(T, S, 'body', C.body, { ...S.label, size: 20, color: T.muted, align: 'center', x: m, w: W - 2 * m });
+  const cta = button(T, S, 'cta', C.cta, { cx: W / 2 });
+  const low = stack([bd, cta], { bottom: T.bottom, gaps: [26 * u] });
+  const y0 = lab.y + lab.h + 40 * u;
+  const room = low.top - 50 * u - y0;
+  const size = Math.min(fillSize(T, S.display, word, W - 2 * m), T.wide ? 300 : 380);
+  const big = txt(T, 'title', word, { ...S.display, size, lh: 0.86, spacing: 0, color: T.ink, align: 'center', x: m, w: W - 2 * m, hollow: !!C.hollow, outline: C.hollow ? 0.012 : 0 });
+  const frame = C.frame || S.frame;
+  const ph0 = Math.min(room, T.wide ? room : W * (T.tall ? 1.05 : 0.78));
+  const pw = Math.min(ph0 * (frame === 'circle' ? 1 : 0.7), W * (T.wide ? 0.3 : 0.46));
+  const phH = frame === 'circle' ? pw : Math.min(ph0, room - big.h * 0.45);
+  const py = y0 + big.h * 0.45 + (room - big.h * 0.45 - phH) / 2;
+  const ph = pic(T, 'photo', { shape: frame, x: (W - pw) / 2, y: py, w: pw, h: phH, radius: frame === 'rect' ? S.radius : 0, k: C.k ?? 0, shadow: 0.3 });
+  // The word's upper half shows above the photo's top; the photo covers the middle of its foot.
+  big.y = py - big.h * 0.45;
+  const sc = txt(T, 'script', C.script, { ...S.script, size: T.wide ? 84 : 104, color: T.accent, align: 'center', rot: -6, x: m, w: W - 2 * m });
+  sc.y = py + phH - sc.h * 0.6;
+  return [lab, big, ph, sc, bd, cta];
+}
 
 /** A launch: label, big title, a line, a button, and the photo (tall: under the title). */
 export function hero(T, S, C) {
@@ -663,7 +733,7 @@ export function booking(T, S, C) {
 
 // ---------------------------------------------------------------- carousels
 
-const scrim = (T) => box(T, 'scrim', { x: 0, y: T.H * 0.4, w: T.W, h: T.H * 0.6, fill: '#000000', fill2: '#000000', alpha1: 0, alpha2: 0.7 });
+const coverShade = (T) => box(T, 'scrim', { x: 0, y: T.H * 0.4, w: T.W, h: T.H * 0.6, fill: '#000000', fill2: '#000000', alpha1: 0, alpha2: 0.7 });
 
 /**
  * A how-to or tips carousel: a cover over a full photo, a page per point (photo, number, title,
@@ -682,7 +752,7 @@ export function tipsCarousel(S, C) {
       const [s1, s2] = swipe(T);
       s1.color = white;
       s2.color = white;
-      return [ph, scrim(T), lab, ti, s1, s2];
+      return [ph, coverShade(T), lab, ti, s1, s2];
     },
     content(T, k) {
       const { W, u, m } = T;
