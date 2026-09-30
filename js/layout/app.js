@@ -11,7 +11,7 @@ import { h, icon, toast } from '../ui/dom.js';
 import { restoreAssets, addAsset, persistAsset, fileToDataUrl, onLayersChange, getAsset } from '../layers.js';
 import { isVideo, addVideoFile, restoreVideos, playerStates, syncPlayers, tickPlayers, hasVideos, videoCount, VIDEO_LIMITS, VIDEO_TYPES } from './media.js';
 import { hydrate } from '../state.js';
-import { newDoc, hydrateDoc, docAssets, docVideos, loadBrand, saveBrand, pageBg, formatById, presetBg } from './doc.js';
+import { newDoc, hydrateDoc, docAssets, docVideos, loadBrand, saveBrand, pageBg, formatById, presetBg, timelineLength } from './doc.js';
 import { LayoutStore } from './store.js';
 import { createBoard } from './board.js';
 import { createActions, templateFonts } from './actions.js';
@@ -20,6 +20,8 @@ import { createInspector } from './inspector.js';
 import { drawPage, fitText } from './draw.js';
 import { pageStill, bgKey } from './bg.js';
 import { createFormatDialog } from './formats.js';
+import { createTimeline } from './timeline.js';
+import { docAnimated } from './anim.js';
 import { nicheById } from './niches.js';
 import { templateById, carouselById } from './templates.js';
 import { createLayoutExport } from './export.js';
@@ -248,10 +250,46 @@ async function main() {
     },
     onCollages: () => panels.showCollages(),
     onAddPhotos: () => panels.pickPhotos(),
+    animation: { time: () => clock.time, open: () => setTimelineOpen(true) },
   });
 
   // ---- Pages bar under the board
-  const pagesBar = createPagesBar({ store, actions, board, getBrand, panels });
+  // ---- The timeline under the board: element animation and keyframes.
+  let atime = 0; // the playhead, in seconds on the page's timeline
+  const clock = {
+    get time() {
+      return atime;
+    },
+    set time(t) {
+      atime = Math.max(0, Math.min(t, timelineLength(store.doc, store.page)));
+      // A moving background goes to the same moment.
+      if (store.doc.motion) {
+        time = atime;
+        board.liveDirty = true;
+      }
+      board.setAnimTime(timeline.open ? atime : null);
+      timeline.tick();
+      if (store.sel.length) inspector.sync();
+    },
+    get playing() {
+      return playing;
+    },
+    toggle() {
+      setPlaying(!playing);
+    },
+  };
+  const animBtn = h('button', { type: 'button', class: 'btn small lp-anim-btn', title: 'Animate: how things come in and move, on a timeline', onclick: () => setTimelineOpen(!timeline.open) }, icon('motion', 14), h('span', { class: 'label' }, 'Animate'));
+  const timeline = createTimeline({ store, actions, board, clock, onClose: () => setTimelineOpen(false) });
+  $('main').insertBefore(timeline.el, $('pagesbar'));
+  function setTimelineOpen(v) {
+    timeline.show(v);
+    animBtn.classList.toggle('active', v);
+    board.setAnimTime(v ? atime : null);
+    requestAnimationFrame(() => board.layout());
+    if (v && !playing && docAnimated(store.doc)) setPlaying(true);
+  }
+
+  const pagesBar = createPagesBar({ store, actions, board, getBrand, panels, extra: animBtn });
 
   // ---- Dialogs
   const formats = createFormatDialog({
@@ -398,6 +436,7 @@ async function main() {
   let videoPages = [];
   store.subscribe((kind, info = {}) => {
     const live = info.live;
+    timeline.sync();
     if (!live) {
       videoPages = store.doc.pages.map((p, i) => (p.elements.some((el) => el.type === 'photo' && isVideo(el.src)) ? i : -1)).filter((i) => i >= 0);
       syncPlayers(store.doc, playing && !exporting);
@@ -641,7 +680,7 @@ async function main() {
       case ' ':
         if (t instanceof HTMLButtonElement) return;
         e.preventDefault();
-        if (store.doc.motion || hasVideos(store.doc)) setPlaying(!playing);
+        if (store.doc.motion || hasVideos(store.doc) || timeline.open || docAnimated(store.doc)) setPlaying(!playing);
         break;
       case '+':
       case '=':
@@ -705,6 +744,13 @@ async function main() {
     if (videoPages.length && playing && !exporting && !document.hidden) {
       tickPlayers();
       board.redraw(videoPages);
+    }
+    // The timeline's playhead: with a moving background it keeps its time, else its own.
+    if (timeline.open && playing && !exporting && !document.hidden && !board.dragging) {
+      const tl = timelineLength(d, store.page);
+      atime = d.motion ? Math.min(time, tl) : (atime + dt) % tl;
+      board.setAnimTime(atime);
+      timeline.tick();
     }
     if (!board.liveDirty || document.hidden || exporting) return;
     board.renderLive(d.motion ? time / dur : d.bgTime, d.motion ? pass : 0, animate ? quality : 1);
@@ -796,7 +842,7 @@ async function main() {
 
 // ---------------------------------------------------------------- pages bar
 
-function createPagesBar({ store, actions, board, getBrand, panels }) {
+function createPagesBar({ store, actions, board, getBrand, panels, extra }) {
   const host = document.getElementById('pagesbar');
   const count = h('span', { class: 'lp-count-n' });
   const minus = h('button', { type: 'button', class: 'icon-btn', title: 'One page fewer', 'aria-label': 'One page fewer', onclick: () => actions.setPageCount(store.doc.pages.length - 1) }, icon('minus', 14));
@@ -808,7 +854,7 @@ function createPagesBar({ store, actions, board, getBrand, panels }) {
   seamIn.addEventListener('change', () => actions.setSeamless(seamIn.checked));
   const seam = h('label', { class: 'lp-switch small', title: 'One background runs across every page' }, seamIn, h('span', { class: 'lp-switch-ui' }), h('span', null, 'Seamless'));
   const carBtn = h('button', { type: 'button', class: 'btn small', title: 'Carousel templates', onclick: () => panels.showCarousels() }, icon('pages', 14), h('span', { class: 'label' }, 'Carousel templates'));
-  host.append(stepper, h('div', { class: 'lp-thumbs-wrap' }, thumbs, addBtn), seam, carBtn);
+  host.append(stepper, h('div', { class: 'lp-thumbs-wrap' }, thumbs, addBtn), seam, ...(extra ? [extra] : []), carBtn);
 
   let items = [];
   let dragFrom = -1;

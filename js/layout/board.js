@@ -4,8 +4,9 @@
 
 import { h, icon } from '../ui/dom.js';
 import { renderFrame } from '../frame.js';
-import { formatById } from './doc.js';
-import { drawPage, hitTest, toLocal, bounds, fitText, layoutText, fontCss, textPad, photoImage } from './draw.js';
+import { formatById, timelineLength } from './doc.js';
+import { animAt, keysAt, setKey } from './anim.js';
+import { drawPage, hitTest, toLocal, bounds, fitText, layoutText, fontCss, textPad, photoImage, uploadPill } from './draw.js';
 import { bgState, bgKey, pageStill } from './bg.js';
 import { isVideo, clipOf } from './media.js';
 
@@ -220,7 +221,43 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
     const ctx = p.ov.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, p.ov.width, p.ov.height);
-    drawPage(ctx, store.doc, i, { scale: p.ov.width / store.doc.w, editor: true, brand: getBrand(), skip: editing?.id || '' });
+    const d = store.doc;
+    drawPage(ctx, d, i, { scale: p.ov.width / d.w, editor: true, hints: true, brand: getBrand(), skip: editing?.id || '', time: animTime, dur: timelineLength(d, i) });
+  }
+
+  // ---------------------------------------------------------------- animation
+
+  // With the timeline open, elements are shown as they are at its playhead (seconds), and are
+  // selected where they show.
+  let animTime = null;
+  /** An element as it shows at the playhead: moved, turned and sized by its animation. */
+  function shown(el, pageI = store.page) {
+    if (animTime == null || !el.anim) return el;
+    const d = store.doc;
+    const A = animAt(el, animTime, timelineLength(d, pageI), Math.min(d.w, d.h) / 1080);
+    const w = el.w * A.s;
+    const hh = el.h * A.s;
+    return { ...el, x: el.x + el.w / 2 + A.dx - w / 2, y: el.y + el.h / 2 + A.dy - hh / 2, w, h: hh, rot: (el.rot || 0) + A.r, faded: A.o < 0.05 || A.wipe <= 0 };
+  }
+  /**
+   * An element with keyframes that was moved, sized or turned at the playhead: it goes back to its
+   * own place and the change becomes a keyframe there.
+   */
+  function keyframeEdits(dr) {
+    if (animTime == null) return;
+    const list = dr.kind === 'move' ? dr.orig.map((o) => ({ el: o.el, b: { x: o.x, y: o.y, w: o.el.w, h: o.el.h, rot: o.el.rot || 0 } }))
+      : dr.kind === 'resize' || dr.kind === 'rotate' ? [{ el: dr.el, b: { x: dr.o.x, y: dr.o.y, w: dr.o.w, h: dr.o.h, rot: dr.o.rot, size: dr.o.size } }] : [];
+    for (const { el, b } of list) {
+      if (!el.anim?.keys?.length) continue;
+      const cur = keysAt(el.anim.keys, animTime);
+      const k = el.w / Math.max(1e-6, b.w);
+      const dx = el.x + el.w / 2 - (b.x + b.w / 2);
+      const dy = el.y + el.h / 2 - (b.y + b.h / 2);
+      const dRot = (el.rot || 0) - b.rot;
+      Object.assign(el, { x: b.x, y: b.y, w: b.w, h: b.h, rot: b.rot });
+      if (b.size != null && el.type === 'text') el.size = b.size;
+      setKey(el.anim, animTime, { dx: cur.dx + dx, dy: cur.dy + dy, r: cur.r + dRot, s: cur.s * k, o: cur.o });
+    }
   }
 
   let raf = 0;
@@ -249,7 +286,8 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   // ---------------------------------------------------------------- selection
 
   const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
-  function boxStyle(el, pageI) {
+  function boxStyle(elIn, pageI) {
+    const el = shown(elIn, pageI);
     const z = geo.z;
     return {
       left: `${pageLeft(pageI) + el.x * z}px`, top: `${pageTop() + el.y * z}px`,
@@ -295,12 +333,19 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   function hitAt(i, x, y) {
     const d = store.doc;
     const tol = 4 / geo.z;
-    const el = hitTest(d.pages[i].elements, x, y, tol);
+    // At the playhead, where things show (and not what has not come in yet).
+    const test = (j, px) => {
+      const els = d.pages[j].elements;
+      if (animTime == null) return hitTest(els, px, y, tol);
+      const hit = hitTest(els.map((el) => shown(el, j)).filter((el) => !el.faded), px, y, tol);
+      return hit ? els.find((el) => el.id === hit.id) : null;
+    };
+    const el = test(i, x);
     if (el) return { el, page: i };
     if (d.seamless) {
       for (const j of [i - 1, i + 1]) {
         if (j < 0 || j >= d.pages.length) continue;
-        const e2 = hitTest(d.pages[j].elements, x + (i - j) * d.w, y, tol);
+        const e2 = test(j, x + (i - j) * d.w);
         if (e2) return { el: e2, page: j };
       }
     }
@@ -403,6 +448,17 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
       store.select([]);
       return;
     }
+    // "Upload photo" on a frame with a sample picture: a click there (not a drag) chooses a photo.
+    let onPill = '';
+    if (found.el.type === 'photo' && !found.el.locked && !e.shiftKey) {
+      const k = (pages[pt.i]?.ov.width || 1) / store.doc.w;
+      const at = shown(found.el, found.page);
+      const pill = uploadPill(at, k);
+      if (pill) {
+        const [lx, ly] = toLocal(at, pt.x + (pt.i - found.page) * store.doc.w, pt.y);
+        if (lx >= pill.x && ly >= pill.y && lx <= pill.x + pill.w && ly <= pill.y + pill.h) onPill = found.el.id;
+      }
+    }
     if (e.shiftKey) {
       store.select([found.el.id], { add: true });
       return;
@@ -411,6 +467,7 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
     const els = store.selected().filter((el) => !el.locked);
     if (!els.length) return;
     startMove(e, els, pt);
+    if (drag && onPill) drag.pill = onPill;
   }
 
   function capture(e) {
@@ -632,8 +689,12 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
       redraw();
       return;
     }
-    if (d.kind === 'move' && d.moved) handOver(d.orig.map((o) => o.el), d.pageI);
-    if (d.kind === 'move' && !d.moved) return;
+    if (d.kind === 'move' && !d.moved) {
+      if (d.pill) onContext?.({ type: 'replace-photo', id: d.pill });
+      return;
+    }
+    keyframeEdits(d);
+    if (d.kind === 'move') handOver(d.orig.map((o) => o.el).filter((el) => !(animTime != null && el.anim?.keys?.length)), d.pageI);
     store.update(() => {}, { commit: true });
     store.commit();
     redraw();
@@ -854,6 +915,18 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
     reveal,
     renderLive,
     requestStills,
+    /** Show elements as they are at t seconds of the timeline (null: where they rest). */
+    setAnimTime(t) {
+      const was = animTime;
+      animTime = t == null ? null : Math.max(0, t);
+      if (was === animTime) return;
+      const d = store.doc;
+      redraw(d.seamless ? null : [store.page]);
+      if (was == null || animTime == null) redraw();
+    },
+    get animTime() {
+      return animTime;
+    },
     drawSelection,
     startEditing,
     stopEditing,

@@ -10,6 +10,7 @@ import { makeTheme, bgLook, buildPage, carouselRoles, carouselById, templateById
 import { pagePixels, objectCount } from './bg.js';
 import { isVideo, clipOf, VIDEO_LIMITS } from './media.js';
 import { LayoutStore } from './store.js';
+import { scaleAnim, animOf, isAnimated, keysAt, setKey, stylePage } from './anim.js';
 
 const fontSets = new Map();
 /**
@@ -351,6 +352,8 @@ export function createActions({ store, board, getBrand }) {
           return out;
         }
         const out = { ...contentOf(el), id: el.id, x: t.x, y: t.y, w: t.w, h: t.h, radius: t.radius, rot: t.rot };
+        // Keyframes move it by page pixels: as far, for the page's new size.
+        if (el.anim) out.anim = scaleAnim(el.anim, Math.min(doc.w / W0, doc.h / H0));
         if (el.type === 'text') out.size = t.size;
         // A slanted frame's outline follows the layout too.
         if (t.pts && el.shape === 'poly') out.pts = t.pts;
@@ -566,6 +569,70 @@ export function createActions({ store, board, getBrand }) {
     store.commit();
   }
 
+  /**
+   * A day on a booking page open (filled with the accent) or booked (outlined and faded): its tile
+   * `day-bg<n>`, its name `day<n>` and its date `date<n>`.
+   */
+  function setDayOpen(n, on) {
+    const i = store.page;
+    const page = store.doc.pages[i];
+    const kit = page.template ? templateById(page.template) : store.doc.carousel && page.role ? carouselById(store.doc.carousel) : null;
+    const T = kitTheme(themeFor(i), kit);
+    store.update((doc) => {
+      for (const el of doc.pages[i].elements) {
+        if (el.role === `day-bg${n}`) {
+          Object.assign(el, on ? { fill: T.accent, stroke: 0, opacity: 1, auto: 'accent', autoStroke: '' } : { fill: 'none', stroke: 2 * T.u, strokeColor: T.ink, opacity: 0.4, auto: '', autoStroke: 'ink' });
+        } else if (el.role === `day${n}` || el.role === `date${n}`) {
+          Object.assign(el, on ? { color: T.onAccent, opacity: 1, auto: 'onAccent' } : { color: T.ink, opacity: 0.55, auto: 'ink' });
+        }
+      }
+    });
+    store.commit();
+  }
+
+  // ---------------------------------------------------------------- animation
+
+  /** Change the animation of the selected elements (or those listed): { in: 'rise', inFor: 1 }… */
+  function setAnim(patch, { ids = store.sel, live = false } = {}) {
+    store.update((doc) => {
+      for (const id of ids) {
+        const el = doc.pages.flatMap((p) => p.elements).find((e) => e.id === id);
+        if (!el) continue;
+        el.anim = { ...animOf(el), ...patch };
+        if (!isAnimated(el)) delete el.anim;
+      }
+    }, { commit: false, info: { live } });
+    if (!live) store.commit();
+  }
+  /** Every element on the page comes in one way, one after another (a style of PAGE_STYLES). */
+  function animatePage(styleId) {
+    const i = store.page;
+    store.update((doc) => stylePage(doc.pages[i], doc.w, doc.h, styleId), { commit: false });
+    store.commit();
+  }
+  /** A keyframe at t for the selected elements, where they are then. */
+  function addKeyframe(t) {
+    store.update((doc) => {
+      for (const id of store.sel) {
+        const el = doc.pages.flatMap((p) => p.elements).find((e) => e.id === id);
+        if (!el || el.type === 'solid') continue;
+        el.anim = animOf(el);
+        setKey(el.anim, t, keysAt(el.anim.keys, t));
+      }
+    }, { commit: false });
+    store.commit();
+  }
+  /** Remove an element's keyframe (by index), or all of them. */
+  function removeKeyframe(id, index = -1) {
+    store.update((doc) => {
+      const el = doc.pages.flatMap((p) => p.elements).find((e) => e.id === id);
+      if (!el?.anim) return;
+      el.anim.keys = index < 0 ? [] : el.anim.keys.filter((_, k) => k !== index);
+      if (!isAnimated(el)) delete el.anim;
+    }, { commit: false });
+    store.commit();
+  }
+
   /** Template colors follow the background: text stays readable on the new one. */
   function recolorPages(list = null) {
     store.update((doc) => doc.pages.forEach((p, i) => {
@@ -584,6 +651,7 @@ export function createActions({ store, board, getBrand }) {
   return {
     themeFor, add, addText, addPhoto, addShape, addIcon, addSolid, remove, duplicate, copy, paste, arrange, align, distribute, nudge, toggle,
     applyTemplate, applyCarousel, addPage, duplicatePage, deletePage, movePage, setPageCount, setFormat, setBackground, setSeamless, recolorPages,
-    fitAll, collageOf, setCollage, swapPhotos, shufflePhotos, fillFrames,
+    fitAll, collageOf, setCollage, swapPhotos, shufflePhotos, fillFrames, setDayOpen,
+    setAnim, animatePage, addKeyframe, removeKeyframe,
   };
 }

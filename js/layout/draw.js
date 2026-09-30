@@ -4,6 +4,7 @@
 import { FONTS, addAsset, getAsset, loadFont } from '../layers.js';
 import { resolveTokens } from './doc.js';
 import { isVideo, videoFrame, videosReady } from './media.js';
+import { animAt } from './anim.js';
 
 const DEG = Math.PI / 180;
 /** Device pixels per page pixel (shadows and filters are measured on the screen, not the page). */
@@ -160,7 +161,7 @@ function drawTextLine(ctx, s, x, y, spacing) {
   }
 }
 
-function drawText(ctx, el, tctx) {
+function drawText(ctx, el, tctx, A = null) {
   const L = layoutText(el, tctx);
   const { pad, lineH, spacing } = L;
   ctx.font = fontCss(el);
@@ -190,10 +191,41 @@ function drawText(ctx, el, tctx) {
     });
     ctx.restore();
   }
-  const pass = () => L.lines.forEach((ln, i) => {
-    const top = pad.y + i * lineH;
-    drawTextLine(ctx, ln.text, lineX(ln.w), top + lineH / 2 + (L.asc - L.desc) / 2, spacing);
-  });
+  const base = (i) => pad.y + i * lineH + lineH / 2 + (L.asc - L.desc) / 2;
+  const reveal = A ? A.reveal : 1;
+  let pass = () => L.lines.forEach((ln, i) => drawTextLine(ctx, ln.text, lineX(ln.w), base(i), spacing));
+  if (reveal < 1 && A.words) {
+    // Word by word: each word rises in and fades up, in reading order.
+    const words = [];
+    L.lines.forEach((ln, i) => {
+      let at = 0;
+      for (const w of ln.text.split(' ')) {
+        if (w) words.push({ i, pre: ln.text.slice(0, at), w, lw: ln.w });
+        at += w.length + 1;
+      }
+    });
+    const n = reveal * words.length;
+    pass = () => words.forEach((wd, j) => {
+      const p = Math.max(0, Math.min(1, n - j));
+      if (p <= 0) return;
+      ctx.save();
+      ctx.globalAlpha *= p;
+      drawTextLine(ctx, wd.w, lineX(wd.lw) + (wd.pre ? ctx.measureText(wd.pre).width + (HAS_SPACING ? 0 : spacing * wd.pre.length) : 0), base(wd.i) + (1 - p) ** 3 * el.size * 0.35, spacing);
+      ctx.restore();
+    });
+  } else if (reveal < 1) {
+    // Typewriter: letters appear in order; the lines keep their places.
+    const total = L.lines.reduce((sum, ln) => sum + ln.text.length, 0);
+    const shown = Math.floor(total * reveal);
+    pass = () => {
+      let left = shown;
+      L.lines.forEach((ln, i) => {
+        if (left <= 0) return;
+        drawTextLine(ctx, ln.text.slice(0, left), lineX(ln.w), base(i), spacing);
+        left -= ln.text.length;
+      });
+    };
+  }
   ctx.fillStyle = el.color;
   if (el.glow > 0) {
     ctx.save();
@@ -400,13 +432,13 @@ function drawShape(ctx, el) {
 
 // ---------------------------------------------------------------- photos
 
-function photoFilter(el, k) {
+function photoFilter(el, k, extraBlur = 0) {
   const f = [];
   if (el.bright) f.push(`brightness(${1 + el.bright})`);
   if (el.contrast) f.push(`contrast(${1 + el.contrast})`);
   if (el.sat) f.push(`saturate(${Math.max(0, 1 + el.sat)})`);
   if (el.bw) f.push('grayscale(1)');
-  if (el.blur > 0) f.push(`blur(${el.blur * k}px)`);
+  if (el.blur > 0 || extraBlur > 0) f.push(`blur(${(el.blur || 0) * k + extraBlur}px)`);
   return f.join(' ') || 'none';
 }
 
@@ -447,6 +479,67 @@ function drawPlaceholder(ctx, el, editor) {
   ctx.restore();
 }
 
+const isSample = (src) => typeof src === 'string' && src.startsWith('sample:');
+const PILL_FONT = (fs) => `600 ${fs}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+
+/**
+ * Where a sample picture's "Upload photo" label sits, in the frame's own coordinates, sized for the
+ * screen (k: device pixels per page pixel). Just an icon where the frame is small; null where even
+ * that would not fit.
+ */
+export function uploadPill(el, k) {
+  if (!isSample(el.src)) return null;
+  const dpr = (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1;
+  const fs = (12.5 * dpr) / k;
+  const h = fs * 2.3;
+  const m = mctx();
+  m.font = PILL_FONT(fs);
+  const w = h * 0.95 + m.measureText('Upload photo').width + h * 0.5;
+  if (w <= el.w * 0.9 && h <= el.h * 0.5) return { x: (el.w - w) / 2, y: (el.h - h) / 2, w, h, fs, text: true };
+  if (h <= el.w * 0.7 && h <= el.h * 0.7) return { x: (el.w - h) / 2, y: (el.h - h) / 2, w: h, h, fs, text: false };
+  return null;
+}
+
+/** The "Upload photo" label on a frame that still holds a sample picture (on the board only). */
+function drawUploadPill(ctx, el) {
+  const p = uploadPill(el, pxScale(ctx));
+  if (!p) return;
+  ctx.save();
+  roundRect(ctx, p.x, p.y, p.w, p.h, p.h / 2);
+  ctx.fillStyle = 'rgba(16, 16, 22, 0.68)';
+  ctx.fill();
+  ctx.lineWidth = p.fs * 0.08;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.stroke();
+  // An arrow up out of a tray.
+  const s = p.fs * 0.5;
+  const cx = p.text ? p.x + p.h * 0.62 : p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = p.fs * 0.14;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + s * 0.55);
+  ctx.lineTo(cx, cy - s * 0.85);
+  ctx.moveTo(cx - s * 0.55, cy - s * 0.3);
+  ctx.lineTo(cx, cy - s * 0.85);
+  ctx.lineTo(cx + s * 0.55, cy - s * 0.3);
+  ctx.moveTo(cx - s * 0.95, cy + s * 0.35);
+  ctx.lineTo(cx - s * 0.95, cy + s * 0.95);
+  ctx.lineTo(cx + s * 0.95, cy + s * 0.95);
+  ctx.lineTo(cx + s * 0.95, cy + s * 0.35);
+  ctx.stroke();
+  if (p.text) {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = PILL_FONT(p.fs);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Upload photo', p.x + p.h * 0.95, cy + p.fs * 0.04);
+  }
+  ctx.restore();
+}
+
 function drawPhoto(ctx, el, opts) {
   const img = isVideo(el.src) ? videoFrame(el) : photoImage(el.src);
   const k = pxScale(ctx);
@@ -471,7 +564,7 @@ function drawPhoto(ctx, el, opts) {
     const dx = cover ? (el.w - dw) * (el.fx ?? 0.5) : (el.w - dw) / 2;
     const dy = cover ? (el.h - dh) * (el.fy ?? 0.5) : (el.h - dh) / 2;
     ctx.save();
-    if (HAS_FILTER) ctx.filter = photoFilter(el, k);
+    if (HAS_FILTER) ctx.filter = photoFilter(el, k, opts.animBlur);
     if (el.flipX) {
       ctx.translate(el.w, 0);
       ctx.scale(-1, 1);
@@ -501,6 +594,7 @@ function drawPhoto(ctx, el, opts) {
     ctx.strokeStyle = el.borderColor;
     ctx.stroke();
   }
+  if (opts.hints && isSample(el.src)) drawUploadPill(ctx, el);
   ctx.restore();
 }
 
@@ -561,15 +655,36 @@ function drawIcon(ctx, el) {
 // ---------------------------------------------------------------- elements and pages
 
 /** Draw one element (the context is in page pixels). */
+/**
+ * Draw one element. With `opts.time` (seconds on a timeline `opts.dur` long, page unit `opts.u`)
+ * it is drawn as its animation has it then: moved, turned, sized, faded, blurred or partly shown.
+ */
 export function drawElement(ctx, el, opts = {}) {
   if (el.hidden || el.opacity <= 0) return;
+  const A = opts.time != null && el.anim ? animAt(el, opts.time, opts.dur, opts.u) : null;
+  if (A && (A.o <= 0.002 || A.s <= 0.002 || A.wipe <= 0)) return;
   ctx.save();
-  ctx.globalAlpha *= el.opacity;
-  ctx.translate(el.x + el.w / 2, el.y + el.h / 2);
-  if (el.rot) ctx.rotate(el.rot * DEG);
+  ctx.globalAlpha *= el.opacity * (A ? Math.min(1, A.o) : 1);
+  ctx.translate(el.x + el.w / 2 + (A ? A.dx : 0), el.y + el.h / 2 + (A ? A.dy : 0));
+  const rot = (el.rot || 0) + (A ? A.r : 0);
+  if (rot) ctx.rotate(rot * DEG);
+  if (A && A.s !== 1) ctx.scale(A.s, A.s);
   ctx.translate(-el.w / 2, -el.h / 2);
-  if (el.type === 'photo') drawPhoto(ctx, el, opts);
-  else if (el.type === 'text') drawText(ctx, el, opts.tokens);
+  let o = opts;
+  if (A) {
+    if (A.wipe < 1) {
+      ctx.beginPath();
+      ctx.rect(-el.w, -el.h, el.w * (1 + A.wipe), el.h * 3);
+      ctx.clip();
+    }
+    if (A.blur > 0.1 && HAS_FILTER) {
+      const px = A.blur * pxScale(ctx);
+      if (el.type === 'photo') o = { ...opts, animBlur: px };
+      else ctx.filter = `blur(${px}px)`;
+    }
+  }
+  if (el.type === 'photo') drawPhoto(ctx, el, o);
+  else if (el.type === 'text') drawText(ctx, el, opts.tokens, A);
   else if (el.type === 'shape') drawShape(ctx, el);
   else if (el.type === 'icon') drawIcon(ctx, el);
   ctx.restore();
@@ -578,9 +693,12 @@ export function drawElement(ctx, el, opts = {}) {
 /**
  * Draw page i's elements onto ctx, scaled by `scale` (ctx is W·scale × H·scale). In a seamless
  * carousel the neighbours' elements that run over the edge are drawn too, so a photo can sit
- * across two pages. `skip` leaves out an element (the one being typed into).
+ * across two pages. `skip` leaves out an element (the one being typed into); `hints` (the board)
+ * labels frames that still hold a sample picture "Upload photo". With `time` (seconds on a
+ * timeline `dur` long) elements are drawn as their animations have them then.
  */
-export function drawPage(ctx, doc, i, { scale = 1, editor = false, brand, skip = '' } = {}) {
+export function drawPage(ctx, doc, i, { scale = 1, editor = false, hints = false, brand, skip = '', time = null, dur = 12 } = {}) {
+  const u = Math.min(doc.w, doc.h) / 1080;
   const pages = doc.pages;
   ctx.save();
   ctx.scale(scale, scale);
@@ -592,7 +710,7 @@ export function drawPage(ctx, doc, i, { scale = 1, editor = false, brand, skip =
     ctx.translate((j - i) * doc.w, 0);
     for (const el of pages[j].elements) {
       if (el.id === skip) continue;
-      drawElement(ctx, el, { editor, tokens });
+      drawElement(ctx, el, { editor, hints, tokens, time, dur, u });
     }
     ctx.restore();
   }

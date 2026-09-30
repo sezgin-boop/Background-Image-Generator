@@ -12,12 +12,13 @@ import { fontPicker, nearestWeight } from './font-picker.js';
 import { COLLAGE_LOOK, LOOK_RANGES } from './collages.js';
 import { clipOf, clipRange, clock, showAt, VIDEO_LIMITS } from './media.js';
 import { formatById, pageBg, SOLID_SHAPES } from './doc.js';
+import { IN_EFFECTS, OUT_EFFECTS, LOOP_EFFECTS, TEXT_ONLY, animOf } from './anim.js';
 
 const TEXT_FIT = new Set(['text', 'font', 'weight', 'italic', 'size', 'spacing', 'lineHeight', 'upper', 'bgMode', 'bgPad', 'hug']);
 const WEIGHTS = [[300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']];
 const WEIGHT_NAMES = { 100: 'Thin', 200: 'Extra light', ...Object.fromEntries(WEIGHTS) };
 
-export function createInspector({ host, store, actions, board, getBrand, onFormat, onBackground, onReplacePhoto, onCollages, onAddPhotos }) {
+export function createInspector({ host, store, actions, board, getBrand, onFormat, onBackground, onReplacePhoto, onCollages, onAddPhotos, animation }) {
   const title = h('h2', { class: 'lp-insp-title' });
   const quick = h('div', { class: 'lp-quick' });
   const body = h('div', { class: 'lp-insp-body' });
@@ -27,7 +28,9 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
   const tokens = () => ({ brand: getBrand(), page: store.page + 1, pages: store.doc.pages.length });
   const elStore = {
     get state() {
-      return store.selected()[0] || {};
+      // Its animation filled in with the defaults, so the animation controls read it too.
+      const el = store.selected()[0];
+      return el ? { ...el, anim: animOf(el) } : {};
     },
     view() {
       return this.state;
@@ -195,6 +198,96 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     };
   }
 
+  // A day on a booking page (Now booking): open or booked, with one switch. Any part of the day
+  // (its tile, its name or its date) shows it.
+  const DAY = /^(day-bg|day|date)(\d+)$/;
+  function dayOf() {
+    const el = store.sel.length === 1 ? store.selected()[0] : null;
+    const m = el?.role?.match(DAY);
+    const page = store.doc.pages[store.page];
+    const tile = m && page?.elements.find((e) => e.role === `day-bg${m[2]}`);
+    return tile ? { n: m[2], tile, name: page.elements.find((e) => e.role === `day${m[2]}`)?.text || '', date: page.elements.find((e) => e.role === `date${m[2]}`)?.text || '' } : null;
+  }
+  const dayIn = h('input', { type: 'checkbox' });
+  dayIn.addEventListener('change', () => {
+    const d = dayOf();
+    if (d) actions.setDayOpen(d.n, dayIn.checked);
+  });
+  const dayName = h('b');
+  const dayBox = {
+    el: h('div', { class: 'lp-collage lp-day' },
+      h('div', { class: 'lp-collage-head' }, icon('calendar', 15), dayName),
+      h('label', { class: 'lp-switch' }, dayIn, h('span', { class: 'lp-switch-ui' }), h('span', null, h('b', null, 'Open for booking'), h('small', null, 'Open days are filled with your accent color; booked days are faded. Click the date to change it.')))),
+    sync() {
+      const d = dayOf();
+      dayBox.el.hidden = !d;
+      if (dayBox.el.parentElement) dayBox.el.parentElement.hidden = !d;
+      if (!d) return;
+      dayName.textContent = `${d.name} ${d.date}`.trim() || 'Day';
+      dayIn.checked = d.tile.fill !== 'none';
+    },
+  };
+
+  // Animation: how it comes in, goes out, moves while the page plays, and its keyframes.
+  const animCtls = [];
+  const animSet = {
+    get state() {
+      return elStore.state;
+    },
+    view() {
+      return this.state;
+    },
+    set(path, value, { commit = true } = {}) {
+      actions.setAnim({ [path.replace(/^anim\./, '')]: value }, { live: !commit });
+      if (!commit) board.redraw();
+      // Live changes don't refresh the inspector: keep these controls in step.
+      const st = elStore.state;
+      for (const c of animCtls) if (!c.el.hidden) c.sync(st);
+    },
+    commit() {
+      store.commit();
+    },
+    keys: null,
+  };
+  function animGroup(isText) {
+    const ins = IN_EFFECTS.filter(([id]) => isText || !TEXT_ONLY.has(id)).map(([value, label]) => ({ value, label }));
+    const opts = (list) => list.map(([value, label]) => ({ value, label }));
+    const secs = (v) => `${Number(v).toFixed(2)} s`;
+    const keyInfo = h('span', { class: 'lp-keys-n' });
+    const addKey = h('button', { type: 'button', class: 'btn small', onclick: () => {
+      actions.addKeyframe(animation?.time() ?? 0);
+      animation?.open();
+    } }, h('span', { class: 'lp-diamond' }), 'Add keyframe');
+    const clearKeys = h('button', { type: 'button', class: 'icon-btn', title: 'Remove its keyframes', 'aria-label': 'Remove its keyframes', onclick: () => {
+      const el = store.selected()[0];
+      if (el) actions.removeKeyframe(el.id, -1);
+    } }, icon('trash', 14));
+    const tlBtn = h('button', { type: 'button', class: 'btn small', onclick: () => animation?.open() }, icon('motion', 14), 'Timeline');
+    const keysBox = {
+      el: h('div', { class: 'lp-keys' }, h('div', { class: 'lp-keys-row' }, keyInfo, clearKeys), h('div', { class: 'btn-row' }, addKey, tlBtn),
+        h('p', { class: 'note' }, 'To move it over time: add a keyframe, move the timeline’s playhead, then move, turn or size it on the page. Each change adds a keyframe.')),
+      sync(st) {
+        const n = st.anim?.keys?.length || 0;
+        keyInfo.textContent = n ? `${n} keyframe${n > 1 ? 's' : ''}` : 'No keyframes';
+        clearKeys.hidden = !n;
+        const t = animation?.time() ?? 0;
+        addKey.lastChild.textContent = `Add keyframe at ${t.toFixed(1)} s`;
+      },
+    };
+    const items = [
+      select(animSet, { path: 'anim.in', label: 'Comes in', options: ins }),
+      slider(animSet, { path: 'anim.inAt', label: 'Starts at', min: 0, max: 20, step: 0.05, format: secs, def: 0, when: (s) => s.anim?.in !== 'none' }),
+      slider(animSet, { path: 'anim.inFor', label: 'Takes', min: 0.1, max: 4, step: 0.05, format: secs, def: 0.8, when: (s) => s.anim?.in !== 'none' }),
+      select(animSet, { path: 'anim.out', label: 'Goes out', options: opts(OUT_EFFECTS) }),
+      slider(animSet, { path: 'anim.outFor', label: 'Takes', min: 0.1, max: 4, step: 0.05, format: secs, def: 0.6, when: (s) => s.anim?.out !== 'none' }),
+      select(animSet, { path: 'anim.loop', label: 'While it plays', options: opts(LOOP_EFFECTS) }),
+      slider(animSet, { path: 'anim.amount', label: 'Strength', min: 0, max: 3, step: 0.05, def: 1, when: (s) => s.anim?.loop !== 'none' && s.anim?.loop !== 'spin' }),
+      keysBox,
+    ];
+    animCtls.push(...items.filter((c) => c.sync));
+    return group('Animation', items);
+  }
+
   function group(label, items) {
     const el = h('div', { class: 'lp-group' }, label ? h('div', { class: 'subhead' }, label) : null, ...items.map((c) => c.el || c));
     return { el, items: items.filter((c) => c.sync) };
@@ -271,6 +364,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       slider(elStore, { path: 'glow', label: 'Glow', min: 0, max: 2, step: 0.01, def: 0 }),
       color(elStore, { path: 'glowColor', label: 'Glow color', when: (s) => s.glow > 0 }),
     ]),
+    animGroup(true),
   ];
 
   // Photo
@@ -336,7 +430,11 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
   const photoCollage = collageBox();
   const FRAME_SHAPES = [{ value: 'rect', label: 'Box' }, { value: 'circle', label: 'Circle' }, { value: 'arch', label: 'Arch' }, { value: 'pill', label: 'Pill' }, { value: 'heart', label: 'Heart' }];
   const photoPane = [
-    group('', [h('div', { class: 'btn-row lp-photo-btns' }, replaceBtn, cropBtn, clearBtn)]),
+    group('', [{
+      el: h('div', { class: 'btn-row lp-photo-btns' }, replaceBtn, cropBtn, clearBtn),
+      // A frame with a sample picture (or none) asks for your photo.
+      sync: (st) => (replaceBtn.lastChild.textContent = !st.src || st.src.startsWith('sample:') ? 'Upload photo' : 'Replace'),
+    }]),
     group('', [videoBox]),
     group('', [photoCollage]),
     group('Frame', [
@@ -361,6 +459,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       slider(elStore, { path: 'tintAmount', label: 'Color wash', min: 0, max: 1, step: 0.01, def: 0 }),
       color(elStore, { path: 'tint', label: 'Wash color', when: (s) => s.tintAmount > 0 }),
     ]),
+    animGroup(false),
   ];
 
   // Shape
@@ -384,6 +483,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       slider(elStore, { path: 'shadow', label: 'Shadow', min: 0, max: 1, step: 0.01, def: 0 }),
       slider(elStore, { path: 'blur', label: 'Soften', min: 0, max: 200, step: 1, unit: 'px', def: 0 }),
     ]),
+    animGroup(false),
   ];
   // "Gradient" is a switch over whether there is a second color.
   const gradCtl = shapePane[1].items.find((c) => c.el.textContent.includes('Gradient'));
@@ -410,6 +510,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       slider(elStore, { path: 'weight', label: 'Line width', min: 0.5, max: 4, step: 0.1, def: 2, when: (s) => !s.filled }),
       toggle(elStore, { path: 'filled', label: 'Filled', when: (s) => !!GLYPHS[s.glyph]?.fill }),
     ]),
+    animGroup(false),
   ];
 
   // 3D shape
@@ -495,8 +596,10 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     const pane = paneFor(kind);
     const withPlace = ['text', 'photo', 'shape', 'icon', 'solid'].includes(kind);
     const place = withPlace ? placeGroup() : null;
-    body.replaceChildren(...pane.map((g) => g.el), ...(place ? [place.el] : []));
-    active = [...pane.flatMap((g) => g.items), ...(place ? place.items : [])];
+    // A booking day's switch comes first, on its tile and on its texts.
+    const day = kind === 'text' || kind === 'shape' ? group('', [dayBox]) : null;
+    body.replaceChildren(...(day ? [day.el] : []), ...pane.map((g) => g.el), ...(place ? [place.el] : []));
+    active = [...(day ? day.items : []), ...pane.flatMap((g) => g.items), ...(place ? place.items : [])];
   }
 
   const TITLES = { text: 'Text', photo: 'Photo', shape: 'Shape', icon: 'Icon', solid: '3D shape' };
