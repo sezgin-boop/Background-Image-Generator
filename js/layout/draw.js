@@ -1,0 +1,601 @@
+// Layouts: drawing a page's elements (photos, text, shapes and icons) with the 2D canvas. The same
+// code draws the editor's overlay, the thumbnails and every export, so what you see is what you get.
+
+import { FONTS, addAsset, getAsset, loadFont } from '../layers.js';
+import { resolveTokens } from './doc.js';
+
+const DEG = Math.PI / 180;
+/** Device pixels per page pixel (shadows and filters are measured on the screen, not the page). */
+const pxScale = (ctx) => {
+  const t = ctx.getTransform();
+  return Math.hypot(t.a, t.b) || 1;
+};
+let measureCtx = null;
+const mctx = () => (measureCtx ||= document.createElement('canvas').getContext('2d'));
+const HAS_SPACING = typeof CanvasRenderingContext2D !== 'undefined' && 'letterSpacing' in CanvasRenderingContext2D.prototype;
+const HAS_FILTER = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
+
+// ---------------------------------------------------------------- pictures
+
+/** Sample pictures (made from Hueloop presets) that templates start with. */
+export const SAMPLES = ['blue-ridge', 'sunset-glow', 'city-dusk', 'blue-sky', 'garden-wash', 'champagne-drape', 'clay-pair', 'chrome-pill', 'ocean-calm', 'misty-mountains', 'olive-grove', 'soft-pastel'];
+export const sampleUrl = (name) => `/samples/${name}.webp`;
+
+/** The picture for a photo element's src (an uploaded asset id or sample:<name>), once it has loaded. */
+export function photoImage(src) {
+  if (!src) return null;
+  let a = getAsset(src);
+  if (!a && src.startsWith('sample:')) {
+    addAsset(sampleUrl(src.slice(7)), src);
+    a = getAsset(src);
+  }
+  return a && a.ready ? a.img : null;
+}
+
+/** Resolves when every picture on these pages has loaded (or failed). */
+export function picturesReady(pages) {
+  const ps = [];
+  for (const p of pages) {
+    for (const el of p.elements) {
+      if (el.type !== 'photo' || !el.src) continue;
+      photoImage(el.src);
+      const a = getAsset(el.src);
+      if (a && !a.ready) ps.push(a.promise);
+    }
+  }
+  return Promise.all(ps);
+}
+
+/** Resolves when the fonts every text on these pages uses have loaded. */
+export function fontsReadyFor(pages) {
+  const ps = [];
+  for (const p of pages) for (const el of p.elements) if (el.type === 'text') ps.push(loadFont(el.font, el.weight, el.italic));
+  return Promise.all(ps);
+}
+
+// ---------------------------------------------------------------- text
+
+export const fontOf = (id) => FONTS.find((f) => f.id === id) || FONTS[0];
+
+export function fontCss(el, px = el.size) {
+  return `${el.italic ? 'italic ' : ''}${Math.round(el.weight || 400)} ${px}px ${fontOf(el.font).css}`;
+}
+
+/** Width of a line of text with letter spacing (without the spacing after the last letter). */
+function lineWidth(ctx, s, spacing) {
+  if (!s) return 0;
+  if (HAS_SPACING) {
+    ctx.letterSpacing = `${spacing}px`;
+    return ctx.measureText(s).width - (spacing ? spacing : 0);
+  }
+  return ctx.measureText(s).width + spacing * Math.max(0, [...s].length - 1);
+}
+
+/** Padding around text: a box or line highlight adds some, plain text none. */
+export function textPad(el) {
+  if (el.bgMode === 'box') return { x: el.bgPad * el.size, y: el.bgPad * el.size * 0.75 };
+  if (el.bgMode === 'line') return { x: el.bgPad * el.size, y: el.bgPad * el.size * 0.3 };
+  return { x: 0, y: 0 };
+}
+
+/**
+ * Break a text element into lines that fit its width. Returns the lines (with their widths), the
+ * line height, the height of the whole element and the font's ascent and descent.
+ */
+export function layoutText(el, ctx = {}) {
+  const m = mctx();
+  m.font = fontCss(el);
+  const spacing = (el.spacing || 0) * el.size;
+  const pad = textPad(el);
+  const maxW = Math.max(el.size * 0.6, el.w - pad.x * 2);
+  let text = resolveTokens(el.text, ctx);
+  if (el.upper) text = text.toUpperCase();
+  const lines = [];
+  for (const para of text.split('\n')) {
+    const words = para.split(/(\s+)/);
+    let cur = '';
+    for (const w of words) {
+      if (!w) continue;
+      const next = cur + w;
+      if (!cur || lineWidth(m, next.trimEnd(), spacing) <= maxW) {
+        cur = next;
+        continue;
+      }
+      lines.push(cur.trimEnd());
+      cur = /^\s+$/.test(w) ? '' : w;
+      // A word too long for the line on its own is broken into pieces.
+      while (lineWidth(m, cur, spacing) > maxW && cur.length > 1) {
+        let i = cur.length - 1;
+        while (i > 1 && lineWidth(m, cur.slice(0, i), spacing) > maxW) i--;
+        lines.push(cur.slice(0, i));
+        cur = cur.slice(i);
+      }
+    }
+    lines.push(cur.trimEnd());
+  }
+  const metrics = m.measureText('Hg');
+  const asc = metrics.fontBoundingBoxAscent ?? el.size * 0.8;
+  const desc = metrics.fontBoundingBoxDescent ?? el.size * 0.22;
+  const lineH = el.size * (el.lineHeight || 1.15);
+  const out = lines.map((s) => ({ text: s, w: lineWidth(m, s, spacing) }));
+  if (HAS_SPACING) m.letterSpacing = '0px';
+  return { lines: out, lineH, asc, desc, pad, spacing, height: out.length * lineH + pad.y * 2 };
+}
+
+/**
+ * Fit a text element to its text: its height always (keeping its top, middle or bottom in place),
+ * and its width too for labels that hug their text (keeping the side it is aligned to in place).
+ * Returns true when the box changed.
+ */
+export function fitText(el, ctx) {
+  let changed = false;
+  if (el.hug) {
+    const L = layoutText({ ...el, w: 1e5 }, ctx);
+    const wNew = Math.max(el.size * 0.5, Math.max(...L.lines.map((l) => l.w)) + L.pad.x * 2 + 1);
+    if (Math.abs(wNew - el.w) > 0.5) {
+      if (el.align === 'right') el.x += el.w - wNew;
+      else if (el.align !== 'left') el.x += (el.w - wNew) / 2;
+      el.w = wNew;
+      changed = true;
+    }
+  }
+  const hNew = Math.max(1, layoutText(el, ctx).height);
+  if (Math.abs(hNew - el.h) < 0.01) return changed;
+  if (el.anchor === 'bottom') el.y += el.h - hNew;
+  else if (el.anchor === 'middle') el.y += (el.h - hNew) / 2;
+  el.h = hNew;
+  return true;
+}
+
+function drawTextLine(ctx, s, x, y, spacing) {
+  if (!spacing || HAS_SPACING) {
+    ctx.fillText(s, x, y);
+    return;
+  }
+  let cx = x;
+  for (const ch of s) {
+    ctx.fillText(ch, cx, y);
+    cx += ctx.measureText(ch).width + spacing;
+  }
+}
+
+function drawText(ctx, el, tctx) {
+  const L = layoutText(el, tctx);
+  const { pad, lineH, spacing } = L;
+  ctx.font = fontCss(el);
+  if (HAS_SPACING) ctx.letterSpacing = `${spacing}px`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  const innerW = el.w - pad.x * 2;
+  const lineX = (w) => pad.x + (el.align === 'left' ? 0 : el.align === 'right' ? innerW - w : (innerW - w) / 2);
+  const radius = (el.bgRadius || 0) * el.size;
+  if (el.bgMode === 'box') {
+    ctx.save();
+    ctx.globalAlpha *= el.bgOpacity ?? 1;
+    ctx.fillStyle = el.bg;
+    roundRect(ctx, 0, 0, el.w, L.height, radius);
+    ctx.fill();
+    ctx.restore();
+  } else if (el.bgMode === 'line') {
+    ctx.save();
+    ctx.globalAlpha *= el.bgOpacity ?? 1;
+    ctx.fillStyle = el.bg;
+    L.lines.forEach((ln, i) => {
+      if (!ln.text) return;
+      const x = lineX(ln.w) - pad.x;
+      const y = pad.y + i * lineH - pad.y;
+      roundRect(ctx, x, y, ln.w + pad.x * 2, lineH + pad.y * 2, Math.min(radius, (lineH + pad.y * 2) / 2));
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+  const pass = () => L.lines.forEach((ln, i) => {
+    const top = pad.y + i * lineH;
+    drawTextLine(ctx, ln.text, lineX(ln.w), top + lineH / 2 + (L.asc - L.desc) / 2, spacing);
+  });
+  ctx.fillStyle = el.color;
+  if (el.glow > 0) {
+    ctx.save();
+    ctx.shadowColor = el.glowColor || el.color;
+    ctx.shadowBlur = el.glow * el.size * 0.6 * pxScale(ctx);
+    pass();
+    pass();
+    ctx.restore();
+  }
+  if (el.shadow > 0) {
+    const k = pxScale(ctx);
+    ctx.save();
+    ctx.shadowColor = `rgba(0, 0, 0, ${0.2 + 0.4 * el.shadow})`;
+    ctx.shadowBlur = el.size * 0.35 * el.shadow * k;
+    ctx.shadowOffsetY = el.size * 0.06 * el.shadow * k;
+    pass();
+    ctx.restore();
+  } else if (!(el.glow > 0)) pass();
+  if (HAS_SPACING) ctx.letterSpacing = '0px';
+}
+
+// ---------------------------------------------------------------- shapes and frames
+
+export function roundRect(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r || 0, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function polygon(ctx, pts) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
+
+function starPts(w, h, n, inner) {
+  const pts = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 ? inner : 1;
+    pts.push([w / 2 + Math.cos(a) * r * w / 2, h / 2 + Math.sin(a) * r * h / 2]);
+  }
+  return pts;
+}
+
+/** Trace the outline of a photo frame or a shape in the element's own box (0, 0, w, h). */
+function tracePath(ctx, el) {
+  const { w, h } = el;
+  const kind = el.type === 'photo' ? el.shape : el.kind;
+  switch (kind) {
+    case 'circle':
+    case 'ellipse':
+      ctx.beginPath();
+      ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+      break;
+    case 'pill':
+      roundRect(ctx, 0, 0, w, h, Math.min(w, h) / 2);
+      break;
+    case 'arch': {
+      const r = Math.min(w / 2, h);
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, r);
+      ctx.arc(w / 2, r, w / 2, Math.PI, 0);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      break;
+    }
+    case 'triangle':
+      polygon(ctx, [[w / 2, 0], [w, h], [0, h]]);
+      break;
+    case 'star':
+      polygon(ctx, starPts(w, h, 5, 0.45));
+      break;
+    case 'burst':
+      polygon(ctx, starPts(w, h, 16, 0.82));
+      break;
+    case 'heart':
+      ctx.beginPath();
+      ctx.moveTo(w / 2, h * 0.28);
+      ctx.bezierCurveTo(w * 0.5, h * 0.05, 0, h * 0.02, 0, h * 0.36);
+      ctx.bezierCurveTo(0, h * 0.62, w * 0.3, h * 0.78, w / 2, h);
+      ctx.bezierCurveTo(w * 0.7, h * 0.78, w, h * 0.62, w, h * 0.36);
+      ctx.bezierCurveTo(w, h * 0.02, w * 0.5, h * 0.05, w / 2, h * 0.28);
+      ctx.closePath();
+      break;
+    case 'arrow': {
+      const t = h * 0.26;
+      const head = Math.min(w * 0.45, h * 0.9);
+      polygon(ctx, [[0, h / 2 - t / 2], [w - head, h / 2 - t / 2], [w - head, 0], [w, h / 2], [w - head, h], [w - head, h / 2 + t / 2], [0, h / 2 + t / 2]]);
+      break;
+    }
+    case 'line':
+      roundRect(ctx, 0, 0, w, h, h / 2);
+      break;
+    default:
+      roundRect(ctx, 0, 0, w, h, el.radius || 0);
+  }
+}
+
+/** A color with an alpha, as rgba() (hex colors only; anything else is used as it is). */
+export function withAlpha(hex, a = 1) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m || a >= 1) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, a)})`;
+}
+
+/** Solid or two-color linear fill. angle 180 runs top to bottom, 90 left to right. */
+function fillStyleFor(ctx, el) {
+  if (!el.fill2) return withAlpha(el.fill, el.alpha1 ?? 1);
+  const a = ((el.angle ?? 180) - 90) * DEG;
+  const cx = el.w / 2;
+  const cy = el.h / 2;
+  const len = (Math.abs(Math.cos(a)) * el.w + Math.abs(Math.sin(a)) * el.h) / 2;
+  const g = ctx.createLinearGradient(cx - Math.cos(a) * len, cy - Math.sin(a) * len, cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+  g.addColorStop(0, withAlpha(el.fill, el.alpha1 ?? 1));
+  g.addColorStop(1, withAlpha(el.fill2, el.alpha2 ?? 1));
+  return g;
+}
+
+function shadowOn(ctx, amount, color = '0, 0, 0') {
+  const k = pxScale(ctx);
+  ctx.shadowColor = `rgba(${color}, ${0.16 + 0.3 * amount})`;
+  ctx.shadowBlur = 70 * amount * k;
+  ctx.shadowOffsetY = 26 * amount * k;
+}
+
+function drawShape(ctx, el) {
+  ctx.save();
+  if (el.blur > 0 && HAS_FILTER) ctx.filter = `blur(${el.blur * pxScale(ctx)}px)`;
+  if (el.shadow > 0) shadowOn(ctx, el.shadow);
+  tracePath(ctx, el);
+  if (el.fill && el.fill !== 'none') {
+    ctx.fillStyle = fillStyleFor(ctx, el);
+    ctx.fill();
+  }
+  if (el.stroke > 0) {
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = el.stroke;
+    ctx.strokeStyle = el.strokeColor;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- photos
+
+function photoFilter(el, k) {
+  const f = [];
+  if (el.bright) f.push(`brightness(${1 + el.bright})`);
+  if (el.contrast) f.push(`contrast(${1 + el.contrast})`);
+  if (el.sat) f.push(`saturate(${Math.max(0, 1 + el.sat)})`);
+  if (el.bw) f.push('grayscale(1)');
+  if (el.blur > 0) f.push(`blur(${el.blur * k}px)`);
+  return f.join(' ') || 'none';
+}
+
+function drawPlaceholder(ctx, el, editor) {
+  const { w, h } = el;
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, editor ? 'rgba(255, 255, 255, 0.34)' : 'rgba(200, 200, 208, 0.9)');
+  g.addColorStop(1, editor ? 'rgba(255, 255, 255, 0.18)' : 'rgba(160, 160, 170, 0.9)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  if (!editor) return;
+  // An image icon and "Add photo" in the middle.
+  const s = Math.min(w, h) * 0.16;
+  if (s < 10) return;
+  ctx.save();
+  ctx.translate(w / 2, h / 2 - (Math.min(w, h) > 180 ? s * 0.35 : 0));
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  ctx.lineJoin = 'round';
+  roundRect(ctx, -s, -s * 0.78, s * 2, s * 1.56, s * 0.22);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(-s * 0.42, -s * 0.28, s * 0.17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.85, s * 0.58);
+  ctx.lineTo(-s * 0.2, -s * 0.02);
+  ctx.lineTo(s * 0.2, s * 0.32);
+  ctx.lineTo(s * 0.48, s * 0.08);
+  ctx.lineTo(s * 0.85, s * 0.58);
+  ctx.stroke();
+  if (Math.min(w, h) > 180) {
+    ctx.font = `600 ${Math.max(14, s * 0.42)}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('Add photo', 0, s * 1.55);
+  }
+  ctx.restore();
+}
+
+function drawPhoto(ctx, el, opts) {
+  const img = photoImage(el.src);
+  const k = pxScale(ctx);
+  ctx.save();
+  if (el.shadow > 0 && (img || el.src)) {
+    ctx.save();
+    shadowOn(ctx, el.shadow);
+    tracePath(ctx, el);
+    ctx.fillStyle = '#202024';
+    ctx.fill();
+    ctx.restore();
+  }
+  tracePath(ctx, el);
+  ctx.clip();
+  if (img) {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const cover = el.fit !== 'contain';
+    const sc = (cover ? Math.max(el.w / iw, el.h / ih) : Math.min(el.w / iw, el.h / ih)) * Math.max(0.2, el.zoom || 1);
+    const dw = iw * sc;
+    const dh = ih * sc;
+    const dx = cover ? (el.w - dw) * (el.fx ?? 0.5) : (el.w - dw) / 2;
+    const dy = cover ? (el.h - dh) * (el.fy ?? 0.5) : (el.h - dh) / 2;
+    ctx.save();
+    if (HAS_FILTER) ctx.filter = photoFilter(el, k);
+    if (el.flipX) {
+      ctx.translate(el.w, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(img, el.flipX ? el.w - dx - dw : dx, dy, dw, dh);
+    ctx.restore();
+    if (el.warmth) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'soft-light';
+      ctx.globalAlpha *= Math.min(1, Math.abs(el.warmth)) * 0.6;
+      ctx.fillStyle = el.warmth > 0 ? '#ff8a2a' : '#2a7dff';
+      ctx.fillRect(0, 0, el.w, el.h);
+      ctx.restore();
+    }
+    if (el.tintAmount > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'color';
+      ctx.globalAlpha *= el.tintAmount;
+      ctx.fillStyle = el.tint;
+      ctx.fillRect(0, 0, el.w, el.h);
+      ctx.restore();
+    }
+  } else drawPlaceholder(ctx, el, opts.editor);
+  if (el.border > 0) {
+    tracePath(ctx, el);
+    ctx.lineWidth = el.border * 2; // inside the frame: the outer half is clipped away
+    ctx.strokeStyle = el.borderColor;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- icons
+
+/** Icons as SVG path data on a 24 × 24 grid, stroked (or filled, where it makes sense). */
+export const GLYPHS = {
+  arrowRight: { label: 'Arrow', d: 'M4 12h15M13 6l6 6-6 6' },
+  swipe: { label: 'Swipe', d: 'M3 12h13M11 7l5 5-5 5M18 7l5 5-5 5' },
+  chevrons: { label: 'Next', d: 'M6 6l6 6-6 6M13 6l6 6-6 6' },
+  heart: { label: 'Heart', d: 'M12 20.3s-7.6-4.6-9.4-9.3C1.3 7.7 3.4 4.3 6.9 4.3c2.1 0 3.7 1.2 5.1 3 1.4-1.8 3-3 5.1-3 3.5 0 5.6 3.4 4.3 6.7-1.8 4.7-9.4 9.3-9.4 9.3Z', fill: true },
+  star: { label: 'Star', d: 'M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8Z', fill: true },
+  sparkle: { label: 'Sparkle', d: 'M12 2.5c.8 4.9 2.6 6.7 7.5 7.5-4.9.8-6.7 2.6-7.5 7.5-.8-4.9-2.6-6.7-7.5-7.5 4.9-.8 6.7-2.6 7.5-7.5Z', fill: true },
+  bookmark: { label: 'Save', d: 'M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1Z' },
+  comment: { label: 'Comment', d: 'M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.6A8.5 8.5 0 1 1 20.5 11.5Z' },
+  send: { label: 'Share', d: 'M21 3 10 14M21 3l-6.5 18-4.5-7-7-4.5Z' },
+  check: { label: 'Check', d: 'M4.5 12.5l5 5L19.5 7' },
+  checkCircle: { label: 'Done', d: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM7.8 12.3l3 3 5.4-6' },
+  close: { label: 'Cross', d: 'M6 6l12 12M18 6 6 18' },
+  plus: { label: 'Plus', d: 'M12 4.5v15M4.5 12h15' },
+  pin: { label: 'Place', d: 'M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21ZM14.5 9.8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z' },
+  calendar: { label: 'Date', d: 'M5.5 5h13a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM3.5 10h17M8 3v4M16 3v4' },
+  clock: { label: 'Time', d: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3.5 2' },
+  link: { label: 'Link', d: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7' },
+  play: { label: 'Play', d: 'M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z', fill: true },
+  music: { label: 'Music', d: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' },
+  camera: { label: 'Camera', d: 'M4 7.5h3.2L9 5h6l1.8 2.5H20a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5ZM15.5 13a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z' },
+  bolt: { label: 'Bolt', d: 'M13 2.5 4.5 13.5H12l-1 8 8.5-11H12Z', fill: true },
+  gift: { label: 'Gift', d: 'M3.5 8h17v4h-17ZM5 12v8.5h14V12M12 8v12.5M12 8C10.5 4.5 7 4.5 7 6.5S10 8 12 8Zm0 0c1.5-3.5 5-3.5 5-1.5S14 8 12 8Z' },
+  cart: { label: 'Shop', d: 'M3 4h2.5l2.2 11h10.6l2-8H7M10 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM18 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z' },
+  tag: { label: 'Price', d: 'M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9ZM9 7.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z' },
+  mail: { label: 'Mail', d: 'M4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11A1.5 1.5 0 0 1 4.5 5ZM3.5 6.5 12 13l8.5-6.5' },
+  globe: { label: 'Web', d: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18' },
+  quote: { label: 'Quote', d: 'M10 7H6.5A2.5 2.5 0 0 0 4 9.5V12a2 2 0 0 0 2 2h2.5v1.5A2.5 2.5 0 0 1 6 18M20 7h-3.5A2.5 2.5 0 0 0 14 9.5V12a2 2 0 0 0 2 2h2.5v1.5A2.5 2.5 0 0 1 16 18' },
+  smile: { label: 'Smile', d: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 14.5s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01' },
+};
+
+function drawIcon(ctx, el) {
+  const g = GLYPHS[el.glyph] || GLYPHS.arrowRight;
+  const p = new Path2D(g.d);
+  const s = Math.min(el.w, el.h) / 24;
+  ctx.save();
+  ctx.translate((el.w - 24 * s) / 2, (el.h - 24 * s) / 2);
+  ctx.scale(s, s);
+  if (el.filled && g.fill) {
+    ctx.fillStyle = el.color;
+    ctx.fill(p);
+  } else {
+    ctx.strokeStyle = el.color;
+    ctx.lineWidth = el.weight || 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke(p);
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- elements and pages
+
+/** Draw one element (the context is in page pixels). */
+export function drawElement(ctx, el, opts = {}) {
+  if (el.hidden || el.opacity <= 0) return;
+  ctx.save();
+  ctx.globalAlpha *= el.opacity;
+  ctx.translate(el.x + el.w / 2, el.y + el.h / 2);
+  if (el.rot) ctx.rotate(el.rot * DEG);
+  ctx.translate(-el.w / 2, -el.h / 2);
+  if (el.type === 'photo') drawPhoto(ctx, el, opts);
+  else if (el.type === 'text') drawText(ctx, el, opts.tokens);
+  else if (el.type === 'shape') drawShape(ctx, el);
+  else if (el.type === 'icon') drawIcon(ctx, el);
+  ctx.restore();
+}
+
+/**
+ * Draw page i's elements onto ctx, scaled by `scale` (ctx is W·scale × H·scale). In a seamless
+ * carousel the neighbours' elements that run over the edge are drawn too, so a photo can sit
+ * across two pages. `skip` leaves out an element (the one being typed into).
+ */
+export function drawPage(ctx, doc, i, { scale = 1, editor = false, brand, skip = '' } = {}) {
+  const pages = doc.pages;
+  ctx.save();
+  ctx.scale(scale, scale);
+  const from = doc.seamless ? Math.max(0, i - 1) : i;
+  const to = doc.seamless ? Math.min(pages.length - 1, i + 1) : i;
+  for (let j = from; j <= to; j++) {
+    const tokens = { page: j + 1, pages: pages.length, brand };
+    ctx.save();
+    ctx.translate((j - i) * doc.w, 0);
+    for (const el of pages[j].elements) {
+      if (el.id === skip) continue;
+      drawElement(ctx, el, { editor, tokens });
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- geometry
+
+/** The element's corners on the page (rotation included). */
+export function corners(el) {
+  const cx = el.x + el.w / 2;
+  const cy = el.y + el.h / 2;
+  const c = Math.cos((el.rot || 0) * DEG);
+  const s = Math.sin((el.rot || 0) * DEG);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => {
+    const x = (u * el.w) / 2;
+    const y = (v * el.h) / 2;
+    return [cx + x * c - y * s, cy + x * s + y * c];
+  });
+}
+
+/** Axis-aligned box around an element (or several). */
+export function bounds(els) {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const el of els) {
+    for (const [x, y] of corners(el)) {
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** A page point in the element's own box (0..w, 0..h). */
+export function toLocal(el, x, y) {
+  const cx = el.x + el.w / 2;
+  const cy = el.y + el.h / 2;
+  const c = Math.cos(-(el.rot || 0) * DEG);
+  const s = Math.sin(-(el.rot || 0) * DEG);
+  const dx = x - cx;
+  const dy = y - cy;
+  return [dx * c - dy * s + el.w / 2, dx * s + dy * c + el.h / 2];
+}
+
+/** The top element under a page point (hidden ones are skipped). `tol` widens thin elements. */
+export function hitTest(elements, x, y, tol = 0) {
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const el = elements[i];
+    if (el.hidden) continue;
+    const [lx, ly] = toLocal(el, x, y);
+    const t = Math.max(tol, el.h < 24 ? 12 : 0);
+    if (lx >= -tol && lx <= el.w + tol && ly >= -t && ly <= el.h + t) return el;
+  }
+  return null;
+}

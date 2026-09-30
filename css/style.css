@@ -2556,3 +2556,31 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
   .wn-hero h2 { font-size: 22px; }
   .wn-body { padding: 4px 14px 18px 8px; }
 }
+
+/* ------------------------------------------------------------------ layouts */
+/* The studio's way into Layouts, and the bar shown while a layout's background is edited here. */
+.layouts-btn .icon { color: #9fd8ff; }
+@media (max-width: 1320px) {
+  #to-layouts .label { display: none; }
+}
+.layout-edit-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 8px 8px 8px 14px;
+  border-radius: 14px;
+  transform: translateX(-50%);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.layout-edit-bar > span:not(.icon) { overflow: hidden; text-overflow: ellipsis; }
+body.layout-edit #to-layouts { display: none; }
+@media (max-width: 1000px) {
+  .layout-edit-bar { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 40; }
+}
+body.layout-edit .toast { bottom: 96px; }

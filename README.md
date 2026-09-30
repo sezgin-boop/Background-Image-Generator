@@ -1,6 +1,6 @@
 # Hueloop: animated background studio
 
-Hueloop is a browser app for designing detailed gradient backgrounds and exporting them as high-resolution images, seamlessly looping videos or live wallpapers. The idea comes from [Colir](https://colir.space/), a curve-driven gradient editor. Hueloop covers the same ground and adds animation, video export and many more effects.
+Hueloop is a browser app for designing detailed gradient backgrounds and exporting them as high-resolution images, seamlessly looping videos or live wallpapers. **Layouts** (hueloop.app/layouts) puts those backgrounds behind social media posts, stories and carousels, with your own photos and text. The idea comes from [Colir](https://colir.space/), a curve-driven gradient editor. Hueloop covers the same ground and adds animation, video export and many more effects.
 
 Everything renders on the GPU with WebGL 2. The app is plain HTML, CSS and ES modules. There is no build step. The only server code is the Pro license check and optional email accounts; designs stay in the browser unless someone signs in and saves them to their account.
 
@@ -195,6 +195,21 @@ The Export window lists every kind of export on the left (Make a post, Image, Vi
 - The preview automatically lowers its resolution to keep editing smooth.
 - **On phones** the top bar and the live preview stay pinned at the top while you scroll the controls, so every change shows in real time. Tabs switch between Presets, Design and Effects, and the preview grows when the keyframe editor is open.
 
+### Layouts
+**hueloop.app/layouts** makes posts, stories and carousels for social media on Hueloop backgrounds, which can keep moving.
+- **Formats.** A start screen asks where it will be posted: Instagram (post 4:5, carousel, square post, story, reel), TikTok (video, photo carousel), LinkedIn (post, carousel as a PDF), Facebook (post, story), X, Pinterest, YouTube thumbnails, or a custom size. Stories, reels and TikTok show the areas the app covers with its own buttons (hatched, toggle with **Show app areas**), snapping stops at their edges, and export warns about text inside them. The format can be changed at any time: pages made from a template are laid out again for the new shape, keeping your text, photos and colors; anything you added keeps its place and proportions.
+- **Templates.** 26 page templates (photo card, full bleed, polaroid, arch window, portrait, split, big quote, announcement, sale, event, magazine cover, two and three photos, photo grid, minimal title, glass card, review, before/after, product, big number, checklist, links, new post, ask me anything, bold headline, countdown) in Photo, Text, Promo, Event, Quote, Collage and Story tabs, and 7 carousels (tips, how-to, seamless panorama, quotes, product launch, photo dump, LinkedIn insights) that build a cover, content pages and an end page. Each template is a small layout program: it arranges itself for 9:16, 4:5, square and 16:9 pages, loads its fonts first so text is measured right, shrinks a word that would not fit, and picks text colors from the background under each line (a sampled read of the page), so a title stays readable where a gradient turns from light to dark; an accent color comes from the background's own palette. Template thumbnails are drawn on your current background. Changing the background recolors template text the same way (never colors you picked). Templates start with sample pictures made from Hueloop presets (`samples/`); your uploaded photos move into the new template's frames when you switch.
+- **Editing.** Every element can be selected, moved (with snapping to the page, its margins, the app areas and other elements; Alt turns snapping off), resized with eight handles (corners keep proportions for photos, text and icons; Shift for shapes; Alt from the middle) and rotated (15° steps with Shift). Text is typed right on the page (double-click or Enter) with wrapping, and its box grows with it; corners scale the letters. Photos: double-click (or **Move in frame**) to drag the picture inside its frame and scroll to zoom. Elements can be dragged onto another page. Undo/redo, copy/paste, duplicate, lock, hide, arrange, align and space evenly, a right-click menu, arrow-key nudges, and a Layers panel (drag to reorder).
+- **Inspector.** Text: font (18, including Inter, Poppins, Montserrat, DM Serif Display, Fraunces, Playfair, Instrument Serif, Unbounded, Anton, Archivo Black and Caveat), weight, size, alignment, italic, uppercase, letter spacing, line height, color (with swatches from the background), a box or per-line highlight behind it, shadow and glow. Photos: box, circle, arch or pill frames, corners, zoom, fill or fit, mirror, border, shadow, brightness, contrast, saturation, warmth, blur, black and white and a color wash. Shapes: rectangle, ellipse, triangle, star, badge, heart, line and arrow, with solid or two-color fills (each with its own opacity, for fades behind text), outline, shadow and softness. Icons: 28, stroked or filled.
+- **Photos, text, elements.** Upload photos (or drop them anywhere, or paste), kept in the browser and listed under Your photos; a click fills the selected frame or adds the photo. Text styles (bold sans, serif, editorial, display, condensed, handwritten, label, highlight, pill, glow, body). **Your details** (name, handle, website) fill `{name}`, `{handle}` and `{site}` in any text, and `{page}/{pages}` is the page number. Shapes, photo frames, stickers (New, Swipe →, page number, handle, Link in bio, Sale…) and icons.
+- **Backgrounds.** The studio's preset browser, applied to all pages or one page; each preset's color variations and its own Customize controls; motion speed; **Animated** on or off; the moment used for pictures; and **Edit in the studio**, which opens the background in the studio with a **Use in layout** bar that brings it back (your own studio design is left alone). From the studio, the **Layouts** button starts a layout with the design you're working on.
+- **Carousels.** Set the number of pages (up to 20) below the board; carousel templates add content pages before their end page. Pages can be added, duplicated, deleted and reordered (drag the thumbnails). **Seamless** runs one background across every page: the board shows them side by side without gaps and the background is drawn once as a wide strip; elements can cross from one page onto the next and are cut at the seam on export.
+- **Board.** Pages sit side by side; the page you work on plays its background live (at an adaptive resolution, like the studio's preview) and the others show stills drawn in the background, so the editor stays smooth. Zoom with Ctrl+wheel or the zoom buttons; scrolling a page to the middle makes it the one you work on.
+- **Preview.** The layout on a phone, as a feed post you can swipe through (with dots) or a story with its progress bars.
+- **Export.** PNG or JPG at 1× or 2× (a picture per page, numbered in a ZIP for carousels), a PDF with a page per slide for LinkedIn, or MP4 with the background moving (one or more loops, 30 fps, 60 with Pro; all pages are encoded side by side from one strip when seamless, so they line up). Phones get a **Share** button that hands the files to the share sheet. A whole carousel counts as one free export. Free exports that use a Pro background or a Pro template carry the small "Made with Hueloop" mark.
+- **Your layouts.** Everything is saved in the browser as you work (IndexedDB, with a thumbnail), so **New** never loses the last one; **Your layouts** reopens or deletes them.
+- **On phones** the board fills the screen, the panels open as sheets from a tab bar at the bottom, and the inspector slides up when something is selected.
+
 ### Hueloop Pro
 Hueloop is free to use, with a paid **Pro** plan: **€5.99 a month** (tagged as a launch price) or **€34.99 once** (lifetime).
 
@@ -207,6 +222,7 @@ Hueloop is free to use, with a paid **Pro** plan: **€5.99 a month** (tagged as
 | A preview of the code export (the first lines of code, or the opening words of an AI prompt; the rest is blurred) | Code and AI prompt export: copy and download |
 | Most presets (Pro presets can be opened, edited and exported with a small "Made with Hueloop" mark) | Every preset (the Moodboard, Chromatic, Light & chrome and Type designs, marked PRO wherever they appear), with no mark |
 | Image and text layers in the editor (exports with them carry the mark) | Live wallpapers |
+| Layouts: every format, template, photo and text tool, pictures, PDF and 1080p video at 30 fps (Pro templates and Pro backgrounds export with the mark) | Layout videos at 60 fps, and Pro templates and backgrounds without the mark |
 
 Buyers get a license key by email and paste it into **Go Pro → Already bought Pro?**. Members see their membership in the same window: the plan (Monthly or Lifetime) on a membership card with its status and masked license key (with a copy button), what's included, where it's activated and when it was last verified, **Manage subscription** (Monthly) or **Orders & invoices** (Lifetime) on Lemon Squeezy, a contact link, and **Deactivate on this device** (or **Unlink from account**) behind a confirmation. When they're signed in, the key is kept with their account, so every device they sign in on has Pro; buyers who sign in with the email they bought with get Pro by themselves (with `LS_API_KEY` set). Without an account the key stays in that browser. The app re-checks it about once a day. Links into the studio can open things directly: `/studio?upgrade` opens the Pro screen, `/studio?login` the sign-in window, and `/studio?preset=<id>&motion` opens a preset and plays it (Undo brings back what was open before). Old links to the home page with a shared design, a sign-in token or `?upgrade` are forwarded to the studio.
 
@@ -245,6 +261,8 @@ The account button in the top bar shows your plan and the free exports left toda
 | `Del` | Remove the selected color stop |
 | `Ctrl/⌘+Z`, `Ctrl/⌘+Shift+Z` | Undo / redo |
 | `?` | Show all shortcuts |
+
+In **Layouts**: `Enter` types into the selected text (or moves the selected photo in its frame), `Esc` finishes or deselects, arrows nudge (Shift ×10) or switch pages when nothing is selected, `Del` deletes, `Ctrl/⌘+D` duplicates, `Ctrl/⌘+C`/`V` copy and paste (a pasted picture becomes a photo), `Ctrl/⌘+A` selects the page, `[` `]` send backward / bring forward, `T` adds a heading, `Space` plays or pauses the background, `+` `-` `0` zoom, `P` previews and `E` exports.
 
 ## Run locally
 
@@ -327,6 +345,26 @@ js/codegen.js           Code export: CSS, Tailwind, SVG, React, SwiftUI, Flutter
 js/gif.js               Animated GIF encoder (median-cut palette, ordered dither, LZW)
 js/zip.js               Minimal ZIP writer for the wallpaper pack
 js/ui/*.js              Controls, panels, preset browser, gradient editor, curve editor, stage, keyframe editor, export dialog, Pro and sign-in windows, Save and My designs
+layouts.html            Layouts (hueloop.app/layouts): posts, stories and carousels on Hueloop backgrounds
+css/layouts.css         Layouts styles (on top of style.css)
+js/layout/doc.js        Layout documents: formats, pages, elements, your details and {tokens}, moving to another format
+js/layout/draw.js       Drawing elements with the 2D canvas (photos in frames, wrapped text, shapes, icons), hit testing
+js/layout/templates.js  Page and carousel templates, themes, and text colors picked from the background under them
+js/layout/bg.js         Backgrounds behind pages: stills, pixel reads, seamless strips, whole pages as pictures
+js/layout/board.js      The board: pages side by side, live background, selection, snapping, typing, moving photos in frames
+js/layout/store.js      The open layout, page, selection and undo/redo
+js/layout/actions.js    Adding, arranging and aligning elements; templates, pages, formats and backgrounds
+js/layout/panels.js     Side panels: Templates, Photos, Text, Elements, Background and Layers
+js/layout/inspector.js  The inspector for what is selected, or the page
+js/layout/export.js     Pictures, ZIP, PDF and MP4 export, Pro marks and free export counts
+js/layout/pdf.js        Minimal PDF writer (a JPEG per page)
+js/layout/preview.js    Phone preview: a swipeable feed post or a story
+js/layout/formats.js    Format picker and the start screen
+js/layout/library.js    Your layouts, saved in the browser (IndexedDB)
+js/layout/open-dialog.js  Your layouts window
+js/layout/app.js        Layouts bootstrap: live background loop, top bar, pages bar, drops and pastes, shortcuts, saving, studio hand-offs
+samples/                Sample pictures for templates and the home page's Layouts pictures (made by tools/make-samples.mjs)
+tools/make-samples.mjs  Makes samples/ from Hueloop presets and real layouts
 vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
 functions/api/license.js  Cloudflare Pages Function: checks Pro license keys with Lemon Squeezy and signs license tokens
 functions/api/ai.js     AI variations: asks Claude for a new version of a design and checks its answer

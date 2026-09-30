@@ -12,6 +12,13 @@
   Cache-Control: public, max-age=0, must-revalidate
 /studio.html
   Cache-Control: public, max-age=0, must-revalidate
+/layouts
+  Cache-Control: public, max-age=0, must-revalidate
+/layouts.html
+  Cache-Control: public, max-age=0, must-revalidate
+# Sample pictures for layout templates and the home page (remade rarely): kept for a day.
+/samples/*
+  Cache-Control: public, max-age=86400
 # Ready-made preset thumbnails: their links carry the preset's fingerprint (?v=...), so they can
 # be kept for a long time.
 /thumbs/*

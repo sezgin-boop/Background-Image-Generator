@@ -42,7 +42,20 @@ function presetState(p, keepCanvas) {
   return s;
 }
 
+// Layouts hand a background over to be edited here (see js/layout/app.js), and take it back.
+const LAYOUT_EDIT = 'hueloop:layout:bg-edit';
+const LAYOUT_DONE = 'hueloop:layout:bg-done';
+const LAYOUT_FROM = 'hueloop:layout:from-studio';
+
 async function initialState() {
+  if (new URLSearchParams(location.search).has('layoutbg')) {
+    try {
+      const edit = JSON.parse(localStorage.getItem(LAYOUT_EDIT) || 'null');
+      if (edit?.state) return { state: hydrate(edit.state), from: 'layout', layoutEdit: edit };
+    } catch {
+      /* nothing to edit: open as usual */
+    }
+  }
   if (location.hash.length > 3) {
     try {
       const shared = await decodeShare(location.hash);
@@ -73,7 +86,7 @@ function showFatal(message) {
 }
 
 async function main() {
-  const { state, from } = await initialState();
+  const { state, from, layoutEdit } = await initialState();
   const store = new Store(state);
   // Pictures used by the image layer live in IndexedDB; bring them back for this document.
   restoreAssets(usedAssets(state));
@@ -616,6 +629,33 @@ async function main() {
     ['preset', 'motion', 'login'].forEach((k) => params.delete(k));
     history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}${location.hash}`);
   }
+  // ---- Layouts: this design behind posts, stories and carousels with your photos and text.
+  $('to-layouts').prepend(icon('layout', 16));
+  $('to-layouts').addEventListener('click', () => {
+    try {
+      localStorage.setItem(LAYOUT_FROM, JSON.stringify({ state: store.state }));
+    } catch {
+      /* storage full: Layouts opens with its own background */
+    }
+    location.href = '/layouts?from=studio';
+  });
+  if (layoutEdit) {
+    const back = (done) => {
+      try {
+        if (done) localStorage.setItem(LAYOUT_DONE, JSON.stringify({ doc: layoutEdit.doc, target: layoutEdit.target, state: store.state }));
+        localStorage.removeItem(LAYOUT_EDIT);
+      } catch {
+        /* storage unavailable */
+      }
+      location.href = '/layouts';
+    };
+    document.body.classList.add('layout-edit');
+    $('stage').append(h('div', { class: 'layout-edit-bar glass' },
+      icon('layout', 16),
+      h('span', null, 'Editing the background of ', h('b', null, `“${layoutEdit.name || 'your layout'}”`)),
+      h('button', { type: 'button', class: 'btn small', onclick: () => back(false) }, 'Cancel'),
+      h('button', { type: 'button', class: 'btn small primary', onclick: () => back(true) }, icon('check', 14), 'Use in layout')));
+  }
   $('post').prepend(icon('send', 16));
   $('post').addEventListener('click', () => exportDialog.open('post'));
   $('export').prepend(icon('download', 16));
@@ -652,6 +692,8 @@ async function main() {
         ui.setPaletteGroup?.(a.group);
       } else if (a.type === 'export') {
         exportDialog.open(a.tab);
+      } else if (a.type === 'link') {
+        location.href = a.href;
       }
     },
   });
@@ -705,6 +747,8 @@ async function main() {
     if (document.activeElement !== nameEl) nameEl.value = s.name;
     requestRender();
     clearTimeout(saveTimer);
+    // Editing a layout's background leaves your own studio design where it was.
+    if (layoutEdit) return;
     saveTimer = setTimeout(() => {
       try {
         localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(store.state));
@@ -1070,7 +1114,8 @@ async function main() {
   redoBtn.disabled = true;
   requestAnimationFrame(frame);
   document.body.classList.add('ready');
-  if (from === 'link') toast('Loaded shared design');
+  if (from === 'layout') toast('Change anything, then press “Use in layout” to take it back', { ms: 5000 });
+  else if (from === 'link') toast('Loaded shared design');
   else if (from === 'autosave') toast('Restored your last session');
 
   // Expose for debugging and automated checks, on a local copy only (not on the live site).

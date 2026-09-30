@@ -15,7 +15,7 @@ import { rgbaToI420, I420_COLOR_SPACE } from './yuv.js';
 
 let shared = null;
 
-function exportRenderer() {
+export function exportRenderer() {
   if (!shared) shared = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
   return shared;
 }
@@ -77,7 +77,7 @@ export function sizeForShortSide(state, short, { even = true, max = 4096 } = {})
 
 // ---- Watermark for free exports: "Made with Hueloop" in the bottom-right corner.
 
-function drawWatermark(ctx, w, h) {
+export function drawWatermark(ctx, w, h) {
   const px = Math.max(11, Math.round(Math.min(w, h) * 0.024));
   const pad = Math.round(px * 1.1);
   ctx.save();
@@ -240,7 +240,7 @@ export function videoSupport() {
   };
 }
 
-async function pickEncoderConfig(container, width, height, fps, bitrate) {
+export async function pickEncoderConfig(container, width, height, fps, bitrate) {
   const list = container === 'mp4'
     ? [...AVC.map((c) => ({ codec: c, mux: 'avc' })), ...VP9.map((c) => ({ codec: c, mux: 'vp9' }))]
     : [...VP9.map((c) => ({ codec: c, mux: 'V_VP9' })), { codec: 'vp8', mux: 'V_VP8' }];
