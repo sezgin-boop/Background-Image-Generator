@@ -297,6 +297,11 @@ function tracePath(ctx, el) {
     case 'film':
       traceFilm(ctx, w, h, el.radius || 0);
       break;
+    case 'poly':
+      // A frame of any outline (diagonal splits): points as shares of the box.
+      if (Array.isArray(el.pts) && el.pts.length > 2) polygon(ctx, el.pts.map(([x, y]) => [x * w, y * h]));
+      else roundRect(ctx, 0, 0, w, h, 0);
+      break;
     case 'tape': {
       // Washi tape: torn, zigzag ends on the short sides.
       const across = w >= h;

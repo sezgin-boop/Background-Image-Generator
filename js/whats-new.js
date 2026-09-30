@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-09-30',
     date: '2026-09-30',
     title: 'Layouts: posts, stories and carousels',
-    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, photo collages, videos, 3D shapes and 99 fonts.',
+    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, a Beauty & makeup kit, photo collages, videos, 3D shapes and 99 fonts.',
     items: [
       {
         icon: 'layout', tone: 'violet', title: 'Layouts',
@@ -26,6 +26,16 @@ export const RELEASES = [
         icon: 'grid', tone: 'violet', title: 'Photo collages',
         text: 'Collages for 2 to 12 photos: grids, mosaics, strips, masonry, a film strip, a polaroid pile, a scrapbook and a mood board in your background’s colors. Add several photos at once and they fill the frames in order, drag one photo onto another to swap them, and set the spacing, corners and margin with a slider. Or start a new layout as a collage.',
         try: { type: 'link', href: '/layouts', label: 'Make a collage' },
+      },
+      {
+        icon: 'grid', tone: 'pink', title: 'Collages made for stories',
+        text: 'Ten more collages designed for 9:16 first: diagonal and slanted splits, a photo booth strip, My week with a label for each day, a magazine cover, a title band, a gallery wall, Top three, a checkerboard of photos and words, and a scattered photo dump. Pick “For stories” to see them, and on a story they come first.',
+        try: { type: 'link', href: '/layouts', label: 'Make a story' },
+      },
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Beauty & makeup kit',
+        text: 'Templates for makeup artists, skincare brands, salons, lash and brow studios and nail techs: new launches, before and after, get the look, AM and PM routines, price lists, open booking days, offers, client reviews, tips, shade ranges, key ingredients, this or that, giveaways, meet the artist and a lookbook, plus tutorial, routine, review and services carousels. They come with soft serif and script type, pastel, peach, gold and velvet backgrounds, and sample pictures made for the kit. Pick it when you start a new layout, or at the top of Templates.',
+        try: { type: 'link', href: '/layouts', label: 'Open the kit' },
       },
       {
         icon: 'image', tone: 'blue', title: 'Your photos and videos in any frame',

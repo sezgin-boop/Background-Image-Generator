@@ -4,6 +4,7 @@
 import { h, icon } from '../ui/dom.js';
 import { brandMark, BRAND_BG, ratioLabel } from '../social.js';
 import { FORMATS } from './doc.js';
+import { NICHES } from './niches.js';
 
 export function createFormatDialog({ onPick }) {
   const titleEl = h('h2', { id: 'lp-fmt-title' });
@@ -26,11 +27,22 @@ export function createFormatDialog({ onPick }) {
       syncModes();
     } }, icon(ic, 14), l)));
   const modeRow = h('div', { class: 'lp-fmt-mode' }, h('span', { class: 'lp-fmt-mode-label' }, 'Start with'), modes);
-  const syncModes = () => modes.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === mode));
+  // Who it is for: everyone, or a niche kit (its templates, backgrounds and fonts).
+  let niche = '';
+  const niches = h('div', { class: 'segmented lp-fmt-modes lp-fmt-niches' }, [['', 'layout', 'Everyone'], ...NICHES.map((n) => [n.id, n.icon, n.name])].map(([v, ic, l]) =>
+    h('button', { type: 'button', class: 'seg-btn', 'data-v': v, onclick: () => {
+      niche = v;
+      syncModes();
+    } }, icon(ic, 14), l)));
+  const nicheRow = h('div', { class: 'lp-fmt-mode' }, h('span', { class: 'lp-fmt-mode-label' }, 'Made for'), niches);
+  const syncModes = () => {
+    modes.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === mode));
+    niches.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === niche));
+  };
   syncModes();
   const modal = h('div', { class: 'modal lp-fmt-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lp-fmt-title' },
     h('header', { class: 'modal-head' }, titleEl, closeBtn),
-    h('div', { class: 'lp-fmt-body' }, sub, modeRow, grid, custom));
+    h('div', { class: 'lp-fmt-body' }, sub, modeRow, nicheRow, grid, custom));
   const backdrop = h('div', { class: 'modal-backdrop', hidden: true }, modal);
   document.body.append(backdrop);
   backdrop.addEventListener('pointerdown', (e) => e.target === backdrop && !start && close());
@@ -62,13 +74,14 @@ export function createFormatDialog({ onPick }) {
   function pick(f, size) {
     const s = start;
     close();
-    onPick(f, size, { start: s, mode });
+    onPick(f, size, { start: s, mode, niche });
   }
   function open({ start: isStart = false, mode: m } = {}) {
     start = isStart;
     if (m) mode = m;
     syncModes();
     modeRow.hidden = !start;
+    nicheRow.hidden = !start;
     titleEl.textContent = start ? 'What are you making?' : 'Format';
     sub.textContent = start
       ? 'Pick where it will be posted. You get a template made for it, on a Hueloop background you can change, and you can switch formats any time.'

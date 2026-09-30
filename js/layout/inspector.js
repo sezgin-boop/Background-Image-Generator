@@ -334,12 +334,15 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     },
   };
   const photoCollage = collageBox();
+  const FRAME_SHAPES = [{ value: 'rect', label: 'Box' }, { value: 'circle', label: 'Circle' }, { value: 'arch', label: 'Arch' }, { value: 'pill', label: 'Pill' }, { value: 'heart', label: 'Heart' }];
   const photoPane = [
     group('', [h('div', { class: 'btn-row lp-photo-btns' }, replaceBtn, cropBtn, clearBtn)]),
     group('', [videoBox]),
     group('', [photoCollage]),
     group('Frame', [
-      segmented(elStore, { path: 'shape', label: 'Shape', options: [{ value: 'rect', label: 'Box' }, { value: 'circle', label: 'Circle' }, { value: 'arch', label: 'Arch' }, { value: 'pill', label: 'Pill' }, { value: 'heart', label: 'Heart' }] }),
+      segmented(elStore, { path: 'shape', label: 'Shape', options: FRAME_SHAPES, when: (s) => !s.pts }),
+      // A slanted frame (from a collage) can go back to its slant after trying another shape.
+      segmented(elStore, { path: 'shape', label: 'Shape', options: [...FRAME_SHAPES, { value: 'poly', label: 'Slant' }], when: (s) => !!s.pts }),
       slider(elStore, { path: 'radius', label: 'Corners', min: 0, max: 400, step: 1, unit: 'px', def: 0, when: (s) => s.shape === 'rect' }),
       slider(elStore, { path: 'zoom', label: 'Zoom', min: 1, max: 5, step: 0.01, def: 1 }),
       segmented(elStore, { path: 'fit', label: 'Fit', options: [{ value: 'cover', label: 'Fill the frame' }, { value: 'contain', label: 'Whole photo' }] }),
