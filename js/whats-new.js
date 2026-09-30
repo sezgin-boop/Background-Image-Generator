@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-09-30',
     date: '2026-09-30',
     title: 'Layouts: posts, stories and carousels',
-    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, a Beauty & makeup kit, photo collages, animation with keyframes, videos, 3D shapes and 99 fonts.',
+    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, kits for nine lines of work, photo collages, animation with keyframes, videos, 3D shapes and 99 fonts.',
     items: [
       {
         icon: 'layout', tone: 'violet', title: 'Layouts',
@@ -36,6 +36,11 @@ export const RELEASES = [
         icon: 'sparkles', tone: 'pink', title: 'Beauty & makeup kit',
         text: 'Templates for makeup artists, skincare brands, salons, lash and brow studios and nail techs: new launches, before and after, get the look, AM and PM routines, price lists, open booking days, offers, client reviews, tips, shade ranges, key ingredients, this or that, giveaways, meet the artist and a lookbook, plus tutorial, routine, review and services carousels. They come with soft serif and script type, pastel, peach, gold and velvet backgrounds, and sample pictures made for the kit. Pick it when you start a new layout, or at the top of Templates.',
         try: { type: 'link', href: '/layouts', label: 'Open the kit' },
+      },
+      {
+        icon: 'layout', tone: 'amber', title: 'Kits for eight more lines of work',
+        text: 'Hair & nails, Food & café, Fitness & coaching, Real estate, Fashion & boutique, Weddings & events, Small business & coaches, and Travel: about a dozen page templates and two carousels each, in their own type, colors, backgrounds and sample pictures. Menus and price lists, opening hours, class schedules, itineraries and wedding timelines, open houses and save-the-dates, key facts for a listing or a trip budget, offers, reviews, tips, lookbooks, polls and open booking days. Pick one under Kits in Templates, or with Made for when you start a layout.',
+        try: { type: 'link', href: '/layouts', label: 'Browse the kits' },
       },
       {
         icon: 'motion', tone: 'violet', title: 'Animation and keyframes',

@@ -7,7 +7,7 @@ import { aspectClass, BRAND_DEFAULTS } from './doc.js';
 import { SAMPLES, fitText } from './draw.js';
 import { txt, pic, box, ico, stack, LABEL, BODY, TITLE, SERIF, handleLine, counter, swipe, footer } from './tpl-kit.js';
 import { COLLAGES, COLLAGE_CAROUSELS, collageLook } from './collages.js';
-import { BEAUTY_TEMPLATES, BEAUTY_CAROUSELS } from './niche-beauty.js';
+import { KIT_TEMPLATES, KIT_CAROUSELS } from './niches.js';
 import { hexToOklch, oklchToHex } from '../color.js';
 
 export const TEMPLATE_CATS = [
@@ -931,8 +931,8 @@ export const CAROUSELS = [
 // The collages are single-page templates too (they have their own tab in the panel), and the
 // collage carousel is one more carousel. The niche kits' templates and carousels (marked with
 // `niche`) are shown when their niche is picked.
-TEMPLATES.push(...COLLAGES.map((c) => Object.assign(c, { cat: 'collage' })), ...BEAUTY_TEMPLATES);
-CAROUSELS.push(...COLLAGE_CAROUSELS, ...BEAUTY_CAROUSELS);
+TEMPLATES.push(...COLLAGES.map((c) => Object.assign(c, { cat: 'collage' })), ...KIT_TEMPLATES);
+CAROUSELS.push(...COLLAGE_CAROUSELS, ...KIT_CAROUSELS);
 
 export const templateById = (id) => TEMPLATES.find((t) => t.id === id) || null;
 export const carouselById = (id) => CAROUSELS.find((c) => c.id === id) || null;
@@ -1045,11 +1045,22 @@ export function adaptInk(els, T) {
     if (el.type !== 'text' && el.type !== 'icon') return;
     if (el.type === 'text' && el.bgMode === 'box') return;
     const muted = el.auto === 'muted';
-    if (!muted && el.auto !== 'ink') return;
+    const accent = el.auto === 'accent';
+    if (!muted && !accent && el.auto !== 'ink') return;
     const cx = el.x + el.w / 2;
     const cy = el.y + el.h / 2;
     if (els.slice(0, i).some((o) => inside(o, cx, cy) && covers(o, cx, cy))) return;
     const { lum, spread } = regionLum(T.bgPx, el.x, el.y, el.x + el.w, el.y + el.h, T.W, T.H);
+    if (accent) {
+      // An accent word keeps its hue, made lighter or deeper where it would not stand out.
+      const la = luminance(el.color);
+      const ratio = (Math.max(la, lum) + 0.05) / (Math.min(la, lum) + 0.05);
+      if (ratio < 2.6) {
+        const [, C, hh] = hexToOklch(el.color);
+        el.color = oklchToHex(lum < 0.3 ? 0.88 : 0.42, Math.min(0.2, Math.max(0.08, C)), hh);
+      }
+      return;
+    }
     const dark = lum < 0.3;
     if (dark && !isLight(el.color)) el.color = muted ? '#dcdce6' : '#ffffff';
     else if (!dark && isLight(el.color)) el.color = muted ? '#4b4b57' : '#15151a';

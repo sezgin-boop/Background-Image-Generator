@@ -2,7 +2,7 @@
 // still of a Hueloop preset (so they are ours to use), square so they crop well into any frame.
 //
 //   python3 -m http.server 8123 &          (from the repository root)
-//   node tools/make-samples.mjs [http://127.0.0.1:8123] [--only=samples|beauty|showcase]
+//   node tools/make-samples.mjs [http://127.0.0.1:8123] [--only=samples|kits|showcase] [--names=a,b]
 //
 // Needs Playwright with Chromium. The list of samples is SAMPLES in js/layout/draw.js; the niche
 // kits' own pictures (a preset with 3D shapes on it) are listed below.
@@ -44,10 +44,10 @@ for (const name of names) {
 }
 console.log(`samples: ${names.length} made in samples`);
 
-// The Beauty & makeup kit's pictures: pearls, a cream jar, a serum drop… as 3D shapes on presets.
-// Shapes are placed in shares of the picture (x, y, w).
+// The niche kits' pictures (pearls, a cream jar, a donut, a kettlebell, a little house, wedding
+// rings…): 3D shapes on presets. Shapes are placed in shares of the picture (x, y, w).
 const clay = (color, o) => ({ material: 'clay', color, ...o });
-const BEAUTY = {
+const KITS = {
   'beauty-pearls': { bg: 'aura-sakura', solids: [clay('#f7e8ec', { shape: 'sphere', x: 0.1, y: 0.3, w: 0.42 }), clay('#f7e8ec', { shape: 'sphere', x: 0.5, y: 0.46, w: 0.3 }), clay('#f7e8ec', { shape: 'sphere', x: 0.62, y: 0.2, w: 0.2 })] },
   'beauty-jar': { bg: 'peach-mesh', solids: [clay('#f6ece4', { shape: 'cylinder', x: 0.22, y: 0.26, w: 0.56, tilt: 20, yaw: 0, thickness: 0.7 })] },
   'beauty-serum': { bg: 'champagne-drape', solids: [{ shape: 'blob', material: 'glass', color: '#ffe2c4', x: 0.2, y: 0.2, w: 0.6 }] },
@@ -56,9 +56,30 @@ const BEAUTY = {
   'beauty-gold': { bg: 'champagne-drape', solids: [{ shape: 'torus', material: 'chrome', color: '#e2b872', x: 0.2, y: 0.2, w: 0.6, tilt: 55 }] },
   'beauty-blush': { bg: 'soft-pastel', solids: [clay('#f3c9cf', { shape: 'sphere', x: 0.16, y: 0.34, w: 0.4 }), clay('#e9b3a2', { shape: 'cylinder', x: 0.52, y: 0.36, w: 0.32, tilt: 14, yaw: 0 })] },
   'beauty-oil': { bg: 'quiet-gold', solids: [{ shape: 'sphere', material: 'glass', color: '#ffd9a0', x: 0.24, y: 0.24, w: 0.52 }] },
+  'salon-drops': { bg: 'aura-sakura', solids: [{ shape: 'blob', material: 'glass', color: '#ff7fa8', x: 0.2, y: 0.2, w: 0.6 }] },
+  'food-donut': { bg: 'peach-mesh', solids: [clay('#f29bb2', { shape: 'torus', x: 0.18, y: 0.2, w: 0.64, tilt: 38, thickness: 0.62 })] },
+  'food-citrus': { bg: 'aura-golden-hour', solids: [clay('#f39a3b', { shape: 'sphere', x: 0.12, y: 0.34, w: 0.44 }), clay('#f4d24a', { shape: 'sphere', x: 0.5, y: 0.44, w: 0.34 })] },
+  'food-berry': { bg: 'soft-pastel', solids: [clay('#c8243f', { shape: 'sphere', x: 0.2, y: 0.34, w: 0.3 }), clay('#b01d38', { shape: 'sphere', x: 0.44, y: 0.42, w: 0.26 }), clay('#d9334f', { shape: 'sphere', x: 0.36, y: 0.18, w: 0.24 })] },
+  'food-bagel': { bg: 'cloud-dancer', solids: [clay('#d79a5a', { shape: 'torus', x: 0.18, y: 0.2, w: 0.64, tilt: 50, thickness: 0.7 })] },
+  'fit-kettle': { bg: 'aura-crimson-veil', solids: [clay('#1d1d22', { shape: 'sphere', x: 0.24, y: 0.34, w: 0.52 }), { shape: 'torus', material: 'chrome', color: '#bfc4cc', x: 0.33, y: 0.14, w: 0.34, tilt: 0, yaw: 0, thickness: 0.3 }] },
+  'fit-chrome': { bg: 'midnight-mesh', solids: [{ shape: 'blob', material: 'chrome', color: '#c7d3ff', x: 0.18, y: 0.18, w: 0.64 }] },
+  'fit-neon': { bg: 'aura-neon-rain', keep: true, solids: [] },
+  'home-house': { bg: 'soft-horizon', solids: [clay('#f5f2ec', { shape: 'cube', x: 0.28, y: 0.4, w: 0.44, yaw: 30, tilt: 15 }), clay('#c8694a', { shape: 'cone', x: 0.26, y: 0.12, w: 0.48, yaw: 30, tilt: 15 })] },
+  'home-blocks': { bg: 'cloud-dancer', solids: [clay('#e9e4dc', { shape: 'cube', x: 0.14, y: 0.4, w: 0.3, yaw: 25 }), clay('#d7cfc4', { shape: 'cube', x: 0.4, y: 0.3, w: 0.36, yaw: 25 }), clay('#f2eee8', { shape: 'cube', x: 0.62, y: 0.46, w: 0.26, yaw: 25 })] },
+  'fashion-chrome': { bg: 'studio-backdrop', solids: [{ shape: 'blob', material: 'chrome', color: '#e8e3dc', x: 0.2, y: 0.2, w: 0.6 }] },
+  'fashion-noir': { bg: 'true-black', solids: [{ shape: 'gem', material: 'glass', color: '#ffffff', x: 0.24, y: 0.22, w: 0.52 }] },
+  'fashion-satin': { bg: 'blue-satin', keep: true, solids: [] },
+  'wedding-rings': { bg: 'champagne-drape', solids: [{ shape: 'torus', material: 'chrome', color: '#e6c07c', x: 0.12, y: 0.26, w: 0.5, tilt: 55, yaw: -20, thickness: 0.28 }, { shape: 'torus', material: 'chrome', color: '#e6c07c', x: 0.38, y: 0.24, w: 0.5, tilt: 55, yaw: 35, thickness: 0.28 }] },
+  'wedding-pearl': { bg: 'cloud-dancer', solids: [{ shape: 'sphere', material: 'iridescent', color: '#fff6f0', x: 0.24, y: 0.24, w: 0.52 }] },
+  'wedding-bubbles': { bg: 'glossy-bubbles', keep: true, solids: [] },
+  'biz-desk': { bg: 'cloud-dancer', solids: [clay('#3050ff', { shape: 'cube', x: 0.2, y: 0.36, w: 0.3, yaw: 20 }), clay('#ffd66b', { shape: 'sphere', x: 0.52, y: 0.42, w: 0.26 })] },
+  'biz-sphere': { bg: 'studio-gray', solids: [{ shape: 'sphere', material: 'glass', color: '#e6ecff', x: 0.24, y: 0.24, w: 0.52 }] },
+  'biz-steps': { bg: 'aura-sapphire', solids: [0, 1, 2].map((i) => ({ shape: 'cube', material: 'glass', color: '#d6e4ff', x: 0.1 + i * 0.27, y: 0.5 - i * 0.12, w: 0.26 })) },
+  'travel-globe': { bg: 'ocean-calm', solids: [{ shape: 'sphere', material: 'glass', color: '#e8f4ff', x: 0.24, y: 0.2, w: 0.52 }] },
 };
-const beauty = wants('beauty') ? Object.entries(BEAUTY) : [];
-for (const [name, spec] of beauty) {
+const onlyNames = args.find((a) => a.startsWith('--names='))?.slice(8).split(',') || null;
+const kits = wants('kits') || wants('beauty') ? Object.entries(KITS).filter(([n]) => !onlyNames || onlyNames.includes(n)) : [];
+for (const [name, spec] of kits) {
   const url = await page.evaluate(async ({ spec, SIZE }) => {
     const D = await import('/js/layout/doc.js');
     const { solidObject } = await import('/js/layout/bg.js');
@@ -77,7 +98,7 @@ for (const [name, spec] of beauty) {
   }, { spec, SIZE });
   fs.writeFileSync(path.join(out, `${name}.webp`), Buffer.from(url.split(',')[1], 'base64'));
 }
-console.log(`beauty samples: ${beauty.length} made in samples`);
+console.log(`kit samples: ${kits.length} made in samples`);
 
 // Showcase pictures for the home page: real layouts, drawn by the layout code itself.
 const SHOWCASE = [
