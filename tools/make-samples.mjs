@@ -61,11 +61,12 @@ const KITS = {
   'food-citrus': { bg: 'aura-golden-hour', solids: [clay('#f39a3b', { shape: 'sphere', x: 0.12, y: 0.34, w: 0.44 }), clay('#f4d24a', { shape: 'sphere', x: 0.5, y: 0.44, w: 0.34 })] },
   'food-berry': { bg: 'soft-pastel', solids: [clay('#c8243f', { shape: 'sphere', x: 0.2, y: 0.34, w: 0.3 }), clay('#b01d38', { shape: 'sphere', x: 0.44, y: 0.42, w: 0.26 }), clay('#d9334f', { shape: 'sphere', x: 0.36, y: 0.18, w: 0.24 })] },
   'food-bagel': { bg: 'cloud-dancer', solids: [clay('#d79a5a', { shape: 'torus', x: 0.18, y: 0.2, w: 0.64, tilt: 50, thickness: 0.7 })] },
-  'fit-kettle': { bg: 'stage-lights', keep: true, solids: [clay('#16161b', { shape: 'sphere', x: 0.22, y: 0.4, w: 0.56 }), clay('#16161b', { shape: 'torus', x: 0.32, y: 0.18, w: 0.36, tilt: 0, yaw: 0, thickness: 0.34 })] },
+  'fit-bell': { bg: 'stage-lights', keep: true, solids: [clay('#16161b', { shape: 'sphere', x: 0.22, y: 0.4, w: 0.56 }), clay('#16161b', { shape: 'torus', x: 0.32, y: 0.18, w: 0.36, tilt: 0, yaw: 0, thickness: 0.34 })] },
   'fit-plate': { bg: 'red-lens', solids: [clay('#18181c', { shape: 'torus', x: 0.14, y: 0.14, w: 0.72, tilt: 0, yaw: -22, thickness: 0.78 })] },
   'fit-crimson': { bg: 'crimson-wave', keep: true, solids: [] },
   'fit-ring': { bg: 'ring-of-fire', keep: true, solids: [] },
-  // Older fitness pictures, kept for layouts made with them.
+  // Older fitness pictures, kept for layouts made with them (fit-kettle is now the same as fit-bell).
+  'fit-kettle': { bg: 'stage-lights', keep: true, solids: [clay('#16161b', { shape: 'sphere', x: 0.22, y: 0.4, w: 0.56 }), clay('#16161b', { shape: 'torus', x: 0.32, y: 0.18, w: 0.36, tilt: 0, yaw: 0, thickness: 0.34 })] },
   'fit-chrome': { bg: 'midnight-mesh', solids: [{ shape: 'blob', material: 'chrome', color: '#c7d3ff', x: 0.18, y: 0.18, w: 0.64 }] },
   'fit-neon': { bg: 'aura-neon-rain', keep: true, solids: [] },
   'home-house': { bg: 'soft-horizon', solids: [clay('#f5f2ec', { shape: 'cube', x: 0.28, y: 0.4, w: 0.44, yaw: 30, tilt: 15 }), clay('#c8694a', { shape: 'cone', x: 0.26, y: 0.12, w: 0.48, yaw: 30, tilt: 15 })] },

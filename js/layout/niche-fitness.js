@@ -10,7 +10,7 @@ export const FITNESS = {
   tags: [{ id: 'all', label: 'All' }, { id: 'workouts', label: 'Workouts' }, { id: 'classes', label: 'Classes & schedule' }, { id: 'results', label: 'Results' }, { id: 'launch', label: 'Offers & challenges' }, { id: 'social', label: 'Tips & team' }],
   bgs: ['true-black', 'crimson-wave', 'ring-of-fire', 'red-lens', 'stage-lights', 'black-ribbons', 'led-waves', 'aura-crimson-veil'],
   fonts: [['anton', 400], ['barlow', 400], ['barlow', 600], ['barlow', 700], ['barlow', 700, true], ['kaushan', 400]],
-  samples: ['fit-kettle', 'fit-plate', 'fit-crimson', 'fit-ring', 'city-dusk', 'chrome-pill'],
+  samples: ['fit-bell', 'fit-plate', 'fit-crimson', 'fit-ring', 'city-dusk', 'chrome-pill'],
   accent: { light: '#e11d48', dark: '#d4ff3a' },
   start: { single: 'ft-poster', wide: 'ft-poster', carousel: 'ftc-split', bg: 'true-black' },
 };
