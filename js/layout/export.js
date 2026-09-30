@@ -10,12 +10,13 @@ import { fontsReady } from '../layers.js';
 import { proContent, PRO_PRESETS, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, FREE_MAX_FPS } from '../pro.js';
 import { rgbaToI420, I420_COLOR_SPACE } from '../yuv.js';
 import { zipStore } from '../zip.js';
-import { formatById, pageBg } from './doc.js';
+import { formatById, pageBg, timelineLength } from './doc.js';
 import { drawPage, picturesReady, fontsReadyFor, bounds } from './draw.js';
 import { bgState } from './bg.js';
 import { templateById, carouselById } from './templates.js';
 import { jpegPdf } from './pdf.js';
 import { beginExport as startVideos, exportAt, endExport as endVideos, videoLength, videoCount, pageSound, hasVideos, isVideo } from './media.js';
+import { pageAnimated, docAnimated } from './anim.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIME = { png: 'image/png', jpg: 'image/jpeg' };
@@ -178,7 +179,7 @@ async function pageVideos(doc, idx, { fps = 30, loops = 1, watermark, brand, onP
   await ready(doc);
   const W = doc.w - (doc.w % 2);
   const H = doc.h - (doc.h % 2);
-  const dur = pageBg(doc, doc.pages[idx[0]]).anim?.duration || 12;
+  const dur = timelineLength(doc, idx[0]);
   const pages = idx.map((i) => doc.pages[i]);
   const vlen = videoLength(pages);
   const seconds = loops === 'video' && vlen ? vlen : dur * (Number(loops) || 1);
@@ -202,9 +203,11 @@ async function pageVideos(doc, idx, { fps = 30, loops = 1, watermark, brand, onP
     o.encoder.configure(picked.config);
     return o;
   });
-  // Pages with a video on them are drawn again every frame; the others' elements once.
+  // Pages with a video or animations on them are drawn again every frame; the others' elements once.
   const hasVid = (i) => [i - 1, i, i + 1].some((j) => (j === i || doc.seamless) && doc.pages[j]?.elements.some((el) => el.type === 'photo' && isVideo(el.src)));
-  const moving = idx.map(hasVid);
+  const animated = (i) => [i - 1, i, i + 1].some((j) => (j === i || doc.seamless) && pageAnimated(doc.pages[j]));
+  const moving = idx.map((i) => hasVid(i) || animated(i));
+  const lens = idx.map((i) => timelineLength(doc, i));
   const vids = moving.some(Boolean) ? await startVideos(doc.seamless ? doc.pages : pages) : [];
   const ovs = overlays(doc, idx, W, H, brand);
   const bg = bgRenderer(doc, W, H);
@@ -246,7 +249,7 @@ async function pageVideos(doc, idx, { fps = 30, loops = 1, watermark, brand, onP
           }
           bg.draw(ctx, idx[k], tt, pp);
         }
-        if (moving[k]) drawPage(ctx, doc, idx[k], { scale: W / doc.w, brand });
+        if (moving[k]) drawPage(ctx, doc, idx[k], { scale: W / doc.w, brand, time: (f / fps) % lens[k], dur: lens[k] });
         else ctx.drawImage(ovs[k], 0, 0);
         if (watermark) drawWatermark(ctx, W, H);
         yuv = rgbaToI420(ctx.getImageData(0, 0, W, H).data, W, H, { out: yuv });
@@ -337,27 +340,28 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     const f = formatById(d.format);
     const n = d.pages.length;
     const withVideos = hasVideos(d);
-    const canVideo = d.motion || withVideos;
+    const withAnims = docAnimated(d);
+    const canVideo = d.motion || withVideos || withAnims;
     if (!canVideo && prefs.kind === 'mp4') prefs.kind = 'png';
     if (n < 2 && prefs.kind === 'pdf') prefs.kind = 'png';
     seg(kindSeg, [
       { value: 'png', label: 'PNG', icon: 'image', title: 'Pictures, best quality' },
       { value: 'jpg', label: 'JPG', icon: 'image', title: 'Pictures, smaller files' },
-      { value: 'mp4', label: 'Video', icon: 'film', title: canVideo ? 'MP4 with the background and your videos moving' : 'Turn on Animated in Background (or add a video) to export video', disabled: !canVideo },
+      { value: 'mp4', label: 'Video', icon: 'film', title: canVideo ? 'MP4 with the background, your animations and your videos moving' : 'Turn on Animated in Background, animate something, or add a video to export video', disabled: !canVideo },
       { value: 'pdf', label: 'PDF', icon: 'file', title: n > 1 ? 'One PDF, a page per slide (LinkedIn carousels)' : 'For layouts with several pages', disabled: n < 2 },
     ], 'kind');
     seg(pagesSeg, [{ value: 'all', label: n > 1 ? `All ${n} pages` : 'This page' }, ...(n > 1 ? [{ value: 'one', label: `Page ${store.page + 1}` }] : [])], 'pages');
     if (n < 2) prefs.pages = 'all';
     seg(scaleSeg, [{ value: 1, label: `${d.w} × ${d.h}` }, { value: 2, label: `${d.w * 2} × ${d.h * 2}`, title: 'Twice as sharp' }], 'scale');
-    const dur = pageBg(d, d.pages[store.page]).anim?.duration || 12;
+    const dur = timelineLength(d, store.page);
     const maxLoops = Math.max(1, Math.floor(60 / dur));
     // With videos, a video export can last as long as they do (the longest, 60 s at most).
     const expPages = prefs.pages === 'all' ? d.pages : [d.pages[store.page]];
     const vlen = videoLength(expPages);
     loopsSel.replaceChildren(
       ...(vlen ? [h('option', { value: 'video' }, `${Math.round(vlen * 10) / 10} s (as long as your video${videoCount(d) > 1 ? 's' : ''})`)] : []),
-      ...(d.motion ? Array.from({ length: Math.min(6, maxLoops) }, (_, i) => h('option', { value: String(i + 1) }, `${Math.round(dur * (i + 1) * 10) / 10} s${i ? ` (${i + 1} loops)` : ' (one loop)'}`)) : []));
-    if (vlen && (prefs.loops === 'video' || !prefs.loopsChosen || !d.motion)) prefs.loops = 'video';
+      ...(d.motion || withAnims ? Array.from({ length: Math.min(6, maxLoops) }, (_, i) => h('option', { value: String(i + 1) }, `${Math.round(dur * (i + 1) * 10) / 10} s${i ? ` (${i + 1} loops)` : ' (one loop)'}`)) : []));
+    if (vlen && (prefs.loops === 'video' || !prefs.loopsChosen || !(d.motion || withAnims))) prefs.loops = 'video';
     else if (prefs.loops === 'video') prefs.loops = 1;
     if (prefs.loops !== 'video') prefs.loops = Math.min(prefs.loops, maxLoops);
     loopsSel.value = String(prefs.loops);
@@ -371,7 +375,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     const many = prefs.kind === 'pdf' || (n > 1 && prefs.pages === 'all');
     how.textContent = prefs.kind === 'pdf'
       ? `One PDF with ${n} pages. On LinkedIn, add it as a document: every page becomes a slide.`
-      : video ? `${many ? `${n} MP4 videos in a ZIP, numbered in order` : 'An MP4 video'}, ${d.w} × ${d.h}${withVideos ? ', with your videos playing and their sound' : ', looping seamlessly'}. ${f.app === 'Instagram' && many ? 'Instagram takes videos in carousels too.' : ''}`
+      : video ? `${many ? `${n} MP4 videos in a ZIP, numbered in order` : 'An MP4 video'}, ${d.w} × ${d.h}${withVideos ? ', with your videos playing and their sound' : ''}${withAnims ? `${withVideos ? ' and' : ','} with your animations` : ''}${withVideos ? '' : ', looping seamlessly'}. ${f.app === 'Instagram' && many ? 'Instagram takes videos in carousels too.' : ''}`
         : many ? `${n} ${prefs.kind.toUpperCase()} pictures in a ZIP, numbered in order. ${f.app === 'Instagram' || f.app === 'TikTok' ? `Pick them in that order when you post the carousel on ${f.app}.` : ''}`
           : `A ${prefs.kind.toUpperCase()} picture, ${d.w * prefs.scale} × ${d.h * prefs.scale}.`;
     goBtn.replaceChildren(icon('download', 16), many ? (prefs.kind === 'pdf' ? 'Download PDF' : 'Download ZIP') : 'Download');

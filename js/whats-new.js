@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-09-30',
     date: '2026-09-30',
     title: 'Layouts: posts, stories and carousels',
-    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, a Beauty & makeup kit, photo collages, videos, 3D shapes and 99 fonts.',
+    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, a Beauty & makeup kit, photo collages, animation with keyframes, videos, 3D shapes and 99 fonts.',
     items: [
       {
         icon: 'layout', tone: 'violet', title: 'Layouts',
@@ -38,8 +38,13 @@ export const RELEASES = [
         try: { type: 'link', href: '/layouts', label: 'Open the kit' },
       },
       {
+        icon: 'motion', tone: 'violet', title: 'Animation and keyframes',
+        text: 'Make text, photos, shapes and icons come in (fade, rise, slide, zoom, pop, blur, wipe, typewriter or word by word), go out, or float, pulse, sway and spin while the page plays. Open Animate for a timeline: drag the bars to change when and how fast, animate a whole page in one click, or add keyframes and move things at other moments to give them a path. Preview plays it, and video exports carry it, even on a still background.',
+        try: { type: 'link', href: '/layouts', label: 'Animate a layout' },
+      },
+      {
         icon: 'image', tone: 'blue', title: 'Your photos and videos in any frame',
-        text: 'Upload or drop photos and videos, put them in boxes, circles, arches, pills or hearts, move and zoom them inside their frames, and adjust brightness, contrast, warmth, black and white and more.',
+        text: 'Frames that still hold a sample picture say “Upload photo”: click it to put yours in. Upload or drop photos and videos, put them in boxes, circles, arches, pills or hearts, move and zoom them inside their frames, and adjust brightness, contrast, warmth, black and white and more.',
       },
       {
         icon: 'video', tone: 'pink', title: 'Videos',

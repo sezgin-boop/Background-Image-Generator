@@ -288,6 +288,8 @@ export const BEAUTY_TEMPLATES = [
         const dn = txt(T, `day${i + 1}`, dname, { font: 'montserrat', weight: 600, size: 18, upper: true, spacing: 0.12, color: col, align: 'center', x: r.x, w: r.w, opacity: on ? 1 : 0.55 });
         const dt = txt(T, `date${i + 1}`, String(12 + i), { ...SERIF, size: Math.min(46, (tw / u) * 0.42), color: col, align: 'center', x: r.x, w: r.w, opacity: on ? 1 : 0.55 });
         stack([dn, dt], { middle: r.y + r.h / 2, gaps: [8 * u] });
+        // An open day's text follows the accent when the background changes (see setDayOpen).
+        if (on) dn.auto = dt.auto = 'onAccent';
         out.push(dn, dt);
       });
       return [photo, ...head, note, ...out, cta];

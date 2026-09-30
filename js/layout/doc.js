@@ -4,6 +4,7 @@
 
 import { hydrate, clone } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
+import { cleanAnim, scaleAnim } from './anim.js';
 
 export const DOC_VERSION = 1;
 export const MAX_PAGES = 20;
@@ -115,6 +116,10 @@ function cleanElement(raw) {
   if (el.type === 'photo' && typeof el.src !== 'string') el.src = '';
   if (el.pts && !(Array.isArray(el.pts) && el.pts.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) delete el.pts;
   if (el.shape === 'poly' && !el.pts) el.shape = 'rect';
+  if ('anim' in el) {
+    el.anim = cleanAnim(el.anim);
+    if (!el.anim) delete el.anim;
+  }
   return el;
 }
 
@@ -169,6 +174,7 @@ export function hydrateDoc(raw) {
   d.motion = raw.motion !== false;
   d.bgTime = Math.min(0.999, Math.max(0, num(raw.bgTime, 0.12)));
   d.carousel = typeof raw.carousel === 'string' ? raw.carousel : '';
+  if (Number.isFinite(raw.animLength)) d.animLength = Math.min(60, Math.max(2, raw.animLength));
   d.pages = raw.pages.filter(isObj).slice(0, MAX_PAGES).map((p) => newPage({
     id: typeof p.id === 'string' ? p.id : uid(),
     elements: (Array.isArray(p.elements) ? p.elements : []).map(cleanElement).filter(Boolean).slice(0, MAX_ELEMENTS),
@@ -185,6 +191,15 @@ export function hydrateDoc(raw) {
 /** The background a page shows: the shared one, unless the page has its own (not in seamless mode). */
 export function pageBg(doc, page) {
   return !doc.seamless && page?.bg ? page.bg : doc.bg;
+}
+
+/**
+ * How long a page's timeline is (seconds): its background's loop, so a video loops seamlessly; on
+ * a still background, the length chosen for the layout (animLength), else that loop.
+ */
+export function timelineLength(doc, i = 0) {
+  const loop = pageBg(doc, doc.pages[doc.seamless ? 0 : i])?.anim?.duration || 12;
+  return doc.motion ? loop : doc.animLength || loop;
 }
 
 /** Asset ids (uploaded photos) a document uses. */
@@ -257,6 +272,7 @@ export function remapElement(el, W0, H0, W, H) {
   if (el.type === 'photo' || el.type === 'shape') out.radius = (el.radius || 0) * s;
   if (el.type === 'photo') out.border = (el.border || 0) * s;
   if (el.type === 'shape') out.stroke = (el.stroke || 0) * s;
+  if (el.anim) out.anim = scaleAnim(el.anim, s);
   return out;
 }
 

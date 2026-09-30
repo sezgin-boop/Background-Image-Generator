@@ -2,8 +2,10 @@
 // through (with the dots under it), or a story with its progress bars and buttons.
 
 import { h, icon } from '../ui/dom.js';
-import { formatById } from './doc.js';
-import { composePage } from './bg.js';
+import { formatById, timelineLength } from './doc.js';
+import { composePage, pageStill } from './bg.js';
+import { drawPage, picturesReady } from './draw.js';
+import { pageAnimated } from './anim.js';
 
 export function createPreview({ store, getBrand }) {
   const screen = h('div', { class: 'lp-phone-screen' });
@@ -24,6 +26,8 @@ export function createPreview({ store, getBrand }) {
   });
 
   let pics = [];
+  let anims = [];
+  let raf = 0;
   let at = 0;
   let track = null;
   let dots = null;
@@ -56,7 +60,36 @@ export function createPreview({ store, getBrand }) {
     const W = 540;
     const H = Math.round((W * d.h) / d.w);
     pics = [];
-    for (let i = 0; i < d.pages.length; i++) pics.push(await composePage(d, i, W, H, { brand: b }));
+    anims = [];
+    // Pages with animations play them, from the start each time you come to one.
+    const moving = (i) => [i - 1, i, i + 1].some((j) => (j === i || d.seamless) && pageAnimated(d.pages[j]));
+    for (let i = 0; i < d.pages.length; i++) {
+      if (moving(i)) {
+        await picturesReady(d.seamless ? d.pages : [d.pages[i]]);
+        const c = h('canvas', { width: W, height: H });
+        anims.push({ i, c, bg: await pageStill(d, i, W, H) });
+        pics.push(c);
+      } else pics.push(await composePage(d, i, W, H, { brand: b }));
+    }
+    cancelAnimationFrame(raf);
+    let t0 = performance.now();
+    let showing = -1;
+    const play = (now) => {
+      if (backdrop.hidden) return;
+      raf = requestAnimationFrame(play);
+      if (showing !== at) {
+        showing = at;
+        t0 = now;
+      }
+      const a = anims.find((x) => x.i === at);
+      if (!a) return;
+      const dur = timelineLength(d, at);
+      const ctx = a.c.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(a.bg, 0, 0, W, H);
+      drawPage(ctx, d, at, { scale: W / d.w, brand: b, time: ((now - t0) / 1000) % dur, dur });
+    };
+    if (anims.length) raf = requestAnimationFrame(play);
     at = Math.min(start, pics.length - 1);
     track = h('div', { class: 'lp-pv-track' }, pics.map((c) => h('div', { class: 'lp-pv-slide' }, c)));
     const media = h('div', { class: `lp-pv-media${story ? ' story' : ''}`, style: { aspectRatio: `${d.w} / ${d.h}` } }, track);
@@ -96,6 +129,7 @@ export function createPreview({ store, getBrand }) {
     show();
   }
   function close() {
+    cancelAnimationFrame(raf);
     backdrop.classList.remove('show');
     backdrop.hidden = true;
     screen.replaceChildren();
