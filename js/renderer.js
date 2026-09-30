@@ -36,10 +36,13 @@ export class Renderer {
   // Every #define the shaders know (see _features), sorted.
   static ALL_FEATURES = {
     scene: ['ELEMENTS', 'GLASS', 'SHAPES', 'SPRITES_BEHIND', 'STYLE_MODES', ...Array.from({ length: 13 }, (_, i) => `EL_${i + 1}`)].sort(),
-    post: ['BLUR', 'DITHER', 'DOTS', 'EL_1', 'EL_DISP', 'GLASS', 'GLITTER', 'PATTERNS', 'SPRITES_OVER', 'STIPPLE'].sort(),
+    post: ['BLUR', 'DITHER', 'DOTS', 'EL_1', 'EL_DISP', 'GLASS', 'GLITTER', 'PATTERNS', 'SHADOWS', 'SPRITES_OVER', 'STIPPLE'].sort(),
   };
   static LINE_SEGS = 48;
   static DOT_LAYOUTS = { grid: 0, hex: 1, scatter: 2, radial: 3 };
+  static SHADOWS = { palm: 1, branch: 2, monstera: 3, window: 4, blinds: 5, shape: 6 };
+  static SHADOW_SHAPES = { hash: 0, plus: 1, circle: 2, ring: 3, star: 4, bar: 5 };
+  static MAX_SHADOWS = 6;
   static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5 };
   static GLITTER_SHAPES = { star: 0, star6: 1, cross: 2, dot: 3, diamond: 4, bokeh: 5 };
 
@@ -2574,6 +2577,16 @@ uniform vec4 u_patC[4];   // subdivisions, minor opacity, dash, glow
 uniform vec4 u_patD[4];   // horizon, scrollX, scrollY, _
 uniform vec4 u_patE[4];   // warp amount, warp size, warp phase, _
 uniform vec3 u_patColor[4];
+#ifdef SHADOWS
+uniform int u_shCount;
+uniform int u_shType[6];
+uniform vec4 u_shA[6];    // x, y (0-1, down), size (share of the height), rotation
+uniform vec4 u_shB[6];    // blur (share of the height), darkness, sway (radians), wind phase
+uniform vec4 u_shC[6];    // seed, count, spread, skew
+uniform vec4 u_shD[6];    // shape kind, leaf width, _, _
+uniform vec3 u_shColor;   // the color of full shadow (the picture is multiplied toward it)
+uniform vec4 u_shLight;   // lit areas: tint, amount
+#endif
 uniform int u_dotsOn;
 uniform int u_dotsLayout;
 uniform int u_dotsShape;
@@ -2806,6 +2819,224 @@ float dotEdge(vec2 cpp) {
 }
 
 // Evaluate one dot. dd: offset from the dot center (design px); cpp: dot center (design px).
+#ifdef SHADOWS
+// ---- Shadows: palm fronds, branches, leaves, window light, blinds and shapes, cast soft on the
+// picture. Each is a signed distance (negative inside what casts the shadow), so blur is only the
+// width of its soft edge, and it stays sharp at any size.
+
+float shBox(vec2 p, vec2 b) {
+  vec2 d = abs(p) - b;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+// A leaf blade from a to b, widest mid of the way along, pointed at both ends.
+float shBlade(vec2 p, vec2 a, vec2 b, float w, float mid) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  float prof = h < mid ? sqrt(h / mid) : sqrt((1.0 - h) / (1.0 - mid));
+  return length(pa - ba * h) - w * prof;
+}
+float shHash(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
+
+// One frond (or branch) in its own space: base at the origin, reaching up (-y) to length 1.
+// n leaves on both sides (alt: taking turns), at ang to the stem, fluttering with wind.
+float shLeafLen(float si, float leafLen) {
+  return leafLen * pow(sin(3.14159 * (0.06 + 0.94 * min(si * 1.05, 1.0))), 0.55) * (1.0 - 0.3 * si);
+}
+float shFrond(vec2 q, float seed, float n, float leafLen, float leafW, float ang, float bend, float wind, float flutter, bool alt) {
+  float s = clamp(-q.y, 0.0, 1.0);
+  vec2 r = vec2(q.x - bend * s * s, q.y);
+  float d = q.y > 0.0 ? length(q) : q.y < -1.0 ? length(q - vec2(bend, -1.0)) : abs(r.x);
+  d -= 0.007 * (1.15 - s);
+  float side = r.x < 0.0 ? -1.0 : 1.0;
+  float s0 = alt ? 0.12 : 0.1;
+  float ds = (1.0 - s0) / max(n - 1.0, 1.0);
+  // Which leaves can reach this point: the one whose line runs through here, and its neighbours.
+  // Estimated three times over, as the stem bends and leaves lean and droop less toward the tip
+  // (a leaf droops, so its line runs at slope (cos a - 0.22 L) / sin a from where it grows).
+  float est = s;
+  for (int it = 0; it < 3; it++) {
+    float se = clamp(est, 0.0, 1.0);
+    float ae = ang * (1.0 - 0.28 * se);
+    float Le = shLeafLen(se, leafLen);
+    float D = abs(q.x - bend * se * se);
+    est = -q.y - D * (cos(ae) - 0.22 * Le) / max(sin(ae), 0.2);
+  }
+  float i0 = clamp(floor((est - s0) / ds + 0.5), 0.0, n - 1.0);
+  for (int k = -5; k <= 5; k++) {
+    float i = i0 + float(k);
+    if (i < 0.0 || i > n - 1.0) continue;
+    if (alt && ((mod(i, 2.0) < 0.5 ? 1.0 : -1.0) != side)) continue;
+    float si = s0 + i * ds;
+    float a = ang * (1.0 - 0.28 * si) + flutter * sin(wind * 1.7 + i * 0.9 + seed * 3.0);
+    float L = shLeafLen(si, leafLen) * (0.85 + 0.3 * shHash(i + seed * 7.0));
+    vec2 A = vec2(bend * si * si, -si);
+    vec2 dir = vec2(side * sin(a), -cos(a));
+    // The leaf droops a little: its tip bends back.
+    vec2 B = A + dir * L + vec2(0.0, 0.22 * L * L);
+    d = min(d, shBlade(q, A, B, leafW * L, alt ? 0.45 : 0.3));
+  }
+  return d;
+}
+
+// A monstera leaf: heart shaped, with deep slits from the edge toward the middle and long holes
+// beside the midrib; its stem at the origin, the leaf reaching up.
+float shMonstera(vec2 q, float seed) {
+  vec2 c = q - vec2(0.0, -0.58);
+  float wx = 0.43 * (1.0 + 0.16 * clamp(c.y / 0.46, -1.0, 1.0));
+  float e = (length(vec2(c.x / wx, c.y / 0.47)) - 1.0) * 0.42;
+  e = max(e, -(length(c - vec2(0.0, 0.48)) - 0.075));
+  float cut = 1e3;
+  for (int k = 0; k < 5; k++) {
+    float y0 = -0.32 + float(k) * 0.15 + 0.02 * (shHash(float(k) + seed) - 0.5);
+    for (int sd = 0; sd < 2; sd++) {
+      float side = sd == 0 ? -1.0 : 1.0;
+      vec2 a = vec2(side * 0.075, y0 + 0.03);
+      vec2 b = vec2(side * 0.62, y0 - 0.2);
+      vec2 pa = c - a, ba = b - a;
+      float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+      cut = min(cut, length(pa - ba * h) - (0.008 + 0.03 * h));
+      // A long hole between the slits, near the midrib.
+      if (k < 4) {
+        vec2 d = c - vec2(side * 0.22, y0 + 0.05);
+        vec2 dir = normalize(vec2(side * 0.545, -0.23));
+        vec2 e2 = vec2(dot(d, dir), dot(d, vec2(-dir.y, dir.x)));
+        cut = min(cut, (length(e2 / vec2(0.06, 0.017)) - 1.0) * 0.017);
+      }
+    }
+  }
+  e = max(e, -cut);
+  vec2 st = q - vec2(0.0, clamp(q.y, -0.12, 0.25));
+  return min(e, length(st) - 0.012);
+}
+
+// Light through a window (panes), or blinds: negative inside the light.
+float shWindow(vec2 q, float cols, float gap, bool blinds, float slats) {
+  vec2 hw = vec2(0.5, 0.62);
+  float d = shBox(q, hw);
+  if (blinds) {
+    float f = fract((q.y + hw.y) * slats) - 0.5;
+    d = max(d, (abs(f) - 0.28) / slats);
+  } else {
+    float cw = 2.0 * hw.x / max(cols, 1.0);
+    float fx = (q.x + hw.x) / cw;
+    float bx = abs(fx - floor(fx + 0.5)) * cw - gap * 0.5;
+    if (fx > 0.5 && fx < cols - 0.5) d = max(d, -bx);
+    d = max(d, -(abs(q.y) - gap * 0.5));
+  }
+  return d;
+}
+
+float shShape(vec2 q, float kind) {
+  if (kind < 0.5) {
+    q.x += 0.16 * q.y;
+    float v = min(shBox(q - vec2(-0.17, 0.0), vec2(0.075, 0.5)), shBox(q - vec2(0.17, 0.0), vec2(0.075, 0.5)));
+    float hz = min(shBox(q - vec2(0.0, -0.17), vec2(0.5, 0.075)), shBox(q - vec2(0.0, 0.17), vec2(0.5, 0.075)));
+    return min(v, hz);
+  }
+  if (kind < 1.5) return min(shBox(q, vec2(0.5, 0.14)), shBox(q, vec2(0.14, 0.5)));
+  if (kind < 2.5) return length(q) - 0.5;
+  if (kind < 3.5) return abs(length(q) - 0.4) - 0.1;
+  if (kind < 4.5) {
+    // A five-pointed star, point up.
+    vec2 p = vec2(abs(q.x), -q.y);
+    const vec2 k1 = vec2(0.809016994, -0.587785252);
+    const vec2 k2 = vec2(-0.809016994, -0.587785252);
+    p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+    p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+    p.x = abs(p.x);
+    p.y -= 0.5;
+    vec2 ba = 0.45 * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+    float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, 0.5);
+    return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+  }
+  return shBox(q, vec2(0.08, 0.7));
+}
+
+// Distance to a monstera, window, blinds or shape shadow (the quick kinds).
+float shCheap(int t, vec2 qk, vec4 B, vec4 C, vec4 D) {
+  if (t == 3) {
+    float dk = 1e3;
+    float n = max(C.y, 1.0);
+    for (int j = 0; j < 3; j++) {
+      if (float(j) >= n) break;
+      float fj = n > 1.0 ? float(j) / (n - 1.0) - 0.5 : 0.0;
+      vec2 fq = rot(fj * C.z * 2.0 + B.z * 0.5 * sin(B.w + float(j) * 2.1)) * qk;
+      float sc = 1.0 - 0.25 * float(j);
+      dk = min(dk, shMonstera((fq - vec2(fj * 0.2, 0.0)) / sc, C.x + float(j)) * sc);
+    }
+    return dk;
+  }
+  if (t == 4 || t == 5) {
+    vec2 w = vec2(qk.x + C.w * qk.y, qk.y);
+    return shWindow(w, max(C.y, 1.0), 0.03 + C.z * 0.08, t == 5, 6.0 + C.y * 2.0);
+  }
+  return shShape(qk, D.x);
+}
+
+/** How much of the light is blocked at p (height units, centred, y down): 0 lit, 1 in full shadow. */
+float shadowAt(vec2 p) {
+  float lit = 1.0;
+  for (int i = 0; i < 6; i++) {
+    if (i >= u_shCount) break;
+    vec4 A = u_shA[i], B = u_shB[i], C = u_shC[i], D = u_shD[i];
+    int t = u_shType[i];
+    vec2 c = (A.xy - 0.5) * vec2(u_aspect, 1.0);
+    float size = max(A.z, 0.02);
+    vec2 q = rot(-(A.w + B.z * sin(B.w + C.x))) * (p - c) / size;
+    float soft = max(B.x, 1.5 / u_res.y);
+    float d;
+    bool light = false;
+    if (t == 1 || t == 2) {
+      // A palm (fronds fanned out from one base) or a leafy branch.
+      bool palm = t == 1;
+      float n = max(C.y, 1.0);
+      d = 1e3;
+      for (int j = 0; j < 5; j++) {
+        if (float(j) >= n) break;
+        float fj = n > 1.0 ? float(j) / (n - 1.0) - 0.5 : 0.0;
+        float h = shHash(float(j) + C.x * 13.0);
+        float ang = fj * C.z * 2.2 + (h - 0.5) * 0.25 + B.z * 0.6 * sin(B.w * 1.3 + float(j) * 1.7);
+        float len = 1.0 - 0.22 * abs(fj) * 2.0 - 0.1 * h;
+        vec2 fq = rot(ang) * q / len;
+        if (dot(fq + vec2(0.0, 0.5), fq + vec2(0.0, 0.5)) > 2.6) continue;
+        float bend = (h - 0.5) * 0.5 + fj * 0.35;
+        float dd = palm
+          ? shFrond(fq, C.x + float(j), 21.0, 0.5, 0.04 * D.y, 0.82, bend, B.w + float(j), B.z * 0.9, false)
+          : shFrond(fq, C.x + float(j), 12.0, 0.26, 0.34 * D.y, 0.7, bend * 0.6, B.w + float(j), B.z * 0.7, true);
+        d = min(d, dd * len);
+      }
+    } else {
+      // Leaves, windows, blinds and shapes are quick to draw: twelve samples over the blur make a
+      // true soft shadow (a wide blur on a thin bar fades it, rather than showing its corners).
+      // Away from an edge every sample agrees, so one sample decides (a slant stretches distances).
+      light = t == 4 || t == 5;
+      float d0 = shCheap(t, q, B, C, D) * size;
+      float cov;
+      if (abs(d0) > soft * 1.7 * (1.0 + abs(C.w))) {
+        cov = d0 < 0.0 ? 1.0 : 0.0;
+      } else {
+        cov = 0.0;
+        float st = soft / size;
+        for (int k = 0; k < 12; k++) {
+          // Samples on a spiral over a disc as wide as the blur.
+          float fk = float(k);
+          vec2 o = sqrt((fk + 0.5) / 12.0) * vec2(cos(fk * 2.39996), sin(fk * 2.39996)) * st * 1.1;
+          cov += 1.0 - smoothstep(-soft * 0.45, soft * 0.45, shCheap(t, q + o, B, C, D) * size);
+        }
+        cov /= 12.0;
+      }
+      if (light) cov = 1.0 - cov;
+      lit *= 1.0 - clamp(clamp(cov, 0.0, 1.0) * B.y, 0.0, 1.0);
+      continue;
+    }
+    float cov = 1.0 - smoothstep(-soft, soft, d * size);
+    if (light) cov = 1.0 - cov;
+    lit *= 1.0 - clamp(clamp(cov, 0.0, 1.0) * B.y, 0.0, 1.0);
+  }
+  return 1.0 - lit;
+}
+#endif
+
 vec4 dotEval(vec2 dd, vec2 cpp, vec4 h, float baseR, vec2 focus) {
   vec2 tc = vec2(cpp.x * u_unit / u_res.x, 1.0 - cpp.y * u_unit / u_res.y);
   vec3 scol = linToSrgb(clamp(textureLod(u_scene, clamp(tc, 0.0, 1.0), 0.0).rgb, 0.0, 1.0));
@@ -2996,6 +3227,15 @@ void main() {
   }
 #endif
 
+  // Shadows (leaves, window light, shapes) fall over everything drawn so far.
+#ifdef SHADOWS
+  if (u_shCount > 0) {
+    float occ = shadowAt(sp0);
+    g *= mix(vec3(1.0), u_shColor, occ);
+    if (u_shLight.w > 0.0) g = min(g * mix(vec3(1.0), u_shLight.rgb, (1.0 - occ) * u_shLight.w), 1.0);
+  }
+#endif
+
   if (u_vignette.x > 0.0) {
     vec2 vv = (uv - 0.5) * vec2(u_aspect, 1.0) / (0.5 * length(vec2(u_aspect, 1.0)));
     float inner = mix(0.85, 0.05, u_vignette.y);
@@ -3171,6 +3411,7 @@ void main() {
     });
     this.sprInfo = [null, null];
     this.spr = { A: new Float32Array(8), B: new Float32Array(8), C: new Float32Array(8), tint: new Float32Array(6) };
+    this.sh = { type: new Int32Array(6), A: new Float32Array(24), B: new Float32Array(24), C: new Float32Array(24), D: new Float32Array(24) };
     this.pat = {
       type: new Int32Array(4),
       blend: new Int32Array(4),
@@ -3586,10 +3827,18 @@ void main() {
     if ((state.distort.blur || 0) > 0) post.push('BLUR');
     if ((state.patterns || []).some((l) => l.on && l.type !== 'none' && R.PATTERNS[l.type])) post.push('PATTERNS');
     if (state.dots?.on) post.push('DOTS');
+    if (R.shadowItems(state).length) post.push('SHADOWS');
     if ((state.glitter?.amount || 0) > 0) post.push('GLITTER');
     if ((e.stipple || 0) > 0) post.push('STIPPLE');
     if ((e.dither || 0) >= 2) post.push('DITHER');
     return { scene: scene.sort(), post: [...new Set(post)].sort() };
+  }
+
+  /** The shadows a design casts (none when the layer is off). */
+  static shadowItems(state) {
+    const S = state.shadows;
+    if (!S?.on || !Array.isArray(S.items)) return [];
+    return S.items.filter((it) => it && it.on !== false && Renderer.SHADOWS[it.type] && (it.opacity ?? 1) > 0).slice(0, Renderer.MAX_SHADOWS);
   }
 
   /** The glass style number the shaders use (0 when there is no glass). */
@@ -4291,6 +4540,31 @@ void main() {
       this._set(pp, 'u_dotsW', dt.warp || 0, dt.warpScale || 1, Math.round(dt.warpSpeed || 0) * phase, 0);
       this._set(pp, 'u_dotsF', dt.edge === 'below' ? 1 : dt.edge === 'above' ? 2 : 0, dt.edgeLevel ?? 0.5, dt.edgeHeight ?? 0.08, dt.edgeDetail ?? 3);
       this._set(pp, 'u_dotsG', Math.round(dt.edgeSpeed || 0) * phase, dt.edgeSoft ?? 0.2);
+    }
+
+    const shItems = R.shadowItems(state);
+    if (shItems.length) {
+      const H = this.sh;
+      const S = state.shadows;
+      const k = Math.min(1, Math.max(0, S.strength ?? 0.6));
+      shItems.forEach((it, i) => {
+        H.type[i] = R.SHADOWS[it.type];
+        H.A.set([it.x ?? 0.5, it.y ?? 0.5, it.size ?? 0.8, (it.rotation || 0) * rad], i * 4);
+        // Sway loops with the design: a whole number of gusts per loop.
+        // Darkness: the layer's strength, times each one's opacity (up to 1.5, for something
+        // close to the wall that is darker than the rest).
+        H.B.set([it.blur ?? 0.02, Math.min(1.5, it.opacity ?? 1) * k, (it.sway || 0) * 0.14, Math.round(it.speed ?? 1) * phase + (it.seed || 0) * 2.1], i * 4);
+        H.C.set([it.seed || 0, it.count ?? 3, it.spread ?? 0.5, it.skew || 0], i * 4);
+        H.D.set([R.SHADOW_SHAPES[it.shape] ?? 0, it.leaf ?? 1, 0, 0], i * 4);
+      });
+      this._int(pp, 'u_shCount', shItems.length);
+      this._arr(pp, 'u_shType', H.type, 0);
+      this._arr(pp, 'u_shA', H.A, 4);
+      this._arr(pp, 'u_shB', H.B, 4);
+      this._arr(pp, 'u_shC', H.C, 4);
+      this._arr(pp, 'u_shD', H.D, 4);
+      this._set(pp, 'u_shColor', ...R.hex(S.color || '#1e222b'));
+      this._set(pp, 'u_shLight', ...R.hex(S.light || '#ffffff'), S.glow || 0);
     }
 
     this._set(pp, 'u_vignette', e.vignette, e.vignetteSoft);

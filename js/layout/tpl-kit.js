@@ -23,6 +23,7 @@ export function txt(T, role, text, o = {}) {
     shadow: o.shadow || 0, glow: o.glow || 0, glowColor: o.glowColor || o.color || T.ink,
     opacity: o.opacity ?? 1, rot: o.rot || 0, hug: !!o.hug,
     outline: o.outline || 0, outlineColor: o.outlineColor || '#000000', hollow: !!o.hollow, slant: o.slant || 0,
+    depth: o.depth || 0, depthColor: o.depthColor || '', cast: o.cast || 0, castDist: o.castDist ?? 0.5, castColor: o.castColor || '#000000', shadowAngle: o.shadowAngle ?? 50,
     x: o.x ?? T.m, w: o.w ?? T.W - 2 * T.m, y: 0, h: 10,
   });
   // Remember which theme colors it uses, so a new background can recolor it the same way.

@@ -10,6 +10,7 @@ import { curveEditor } from './curve-editor.js';
 import { SIZE_PRESETS, ALL_SIZES } from '../presets.js';
 import { objectControls } from './objects.js';
 import { shapeControls } from './shapes-panel.js';
+import { shadowControls } from './shadows-panel.js';
 import { customizeControls } from './customize.js';
 import { styleControls } from './style-controls.js';
 import { palettePicker, picturePalettes } from './palette-picker.js';
@@ -259,6 +260,13 @@ export function buildPanels({ store, ui, getLut, left, right }) {
     badge: (s) => (s.shapes.length ? `${s.shapes.length}` : 'None'),
     items: shapeControls(store, ui),
   }), { label: 'Shapes', active: (s) => s.shapes.some((sh) => sh.on), fresh: isNew('shapes') });
+
+  addR(section({
+    id: 'shadows', title: 'Shadows', fresh: isNew('shadows'),
+    hint: 'Soft shadows of leaves, a window or a shape, falling over the design',
+    badge: (s) => (s.shadows.on && s.shadows.items.length ? `${s.shadows.items.length}` : 'Off'),
+    items: shadowControls(store, ui),
+  }), { label: 'Shadows', active: (s) => s.shadows.on && s.shadows.items.some((it) => it.on), fresh: isNew('shadows') });
 
   addR(section({
     id: 'image', title: 'Image',

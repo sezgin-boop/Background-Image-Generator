@@ -431,7 +431,7 @@ function countUp(el) {
   requestAnimationFrame(step);
 }
 
-// ---- How it works: four steps. On large screens the section is pinned and scrolling moves
+// ---- How it works: five steps. On large screens the section is pinned and scrolling moves
 // through the steps; on small screens each step has its own box.
 
 const steps = $$('.step');
@@ -484,7 +484,7 @@ function setupHow() {
     how.sceneVisible[i] = v;
     syncScenes();
   }, '0px', 0.6));
-  how.controllers = [pickScene(), tuneScene(), playScene(), exportScene()];
+  how.controllers = [pickScene(), tuneScene(), playScene(), postScene(), exportScene()];
   const onLayout = () => {
     if (pinned.matches) howScroll();
     else {
@@ -801,7 +801,181 @@ function playScene() {
   return { on: false, start: () => { tile.active = true; wake(); }, stop: () => { tile.active = false; } };
 }
 
-// Scene 4: a cinematic eclipse on a laptop that opens and a phone that rises, while the exports
+// Scene 4: a post in Layouts. 3D letters on a sunlit wall get deeper, other templates are picked,
+// and the page turns into a story and a square. The walls are stills of shadow presets and the
+// words are the page's own, so this scene costs no rendering at all.
+const el = (tag, cls = '', text = '') => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+const POST_LOOKS = [
+  { wall: 'palm-grid', cls: 'pw-wall-letters', words: ['Because'], depth: 0.1, side: '#141519' },
+  { wall: 'window-light', cls: 'pw-paper', label: 'Sunday notes', words: ['Slow', 'mornings'], depth: 0.35, side: '#d6d0c6' },
+  { wall: 'golden-palms', cls: 'pw-floating', words: ['Hello', 'summer'], depth: 0 },
+];
+/**
+ * Letters standing off the wall: their sides stacked away from the light, then their shadow.
+ * Always the same number of layers, so a change of depth is a smooth CSS transition.
+ */
+function letters3d(look, depth) {
+  const at = (x, y) => `${x.toFixed(4)}em ${y.toFixed(4)}em`;
+  const d = depth * 0.1;
+  const layers = [];
+  for (let i = 1; i <= 8; i++) layers.push(`${at((d * i * 0.84) / 8, (d * i) / 8)} 0 ${look.side || 'transparent'}`);
+  if (look.side) layers.push(`${at(d * 0.84 + 0.012, d + 0.015)} 0.03em rgba(0, 0, 0, 0.34)`, `${at(d * 0.84 + 0.05, d + 0.06)} 0.1em rgba(0, 0, 0, 0.2)`);
+  else layers.push(`${at(0.02, 0.025)} 0.02em rgba(60, 20, 0, 0.28)`, `${at(0.12, 0.15)} 0.14em rgba(60, 20, 0, 0.22)`);
+  return layers.join(', ');
+}
+function postWords(look) {
+  const w = el('div', `pw-words ${look.cls}`);
+  if (look.label) w.append(el('small', '', look.label));
+  const b = el('b');
+  look.words.forEach((t, i) => b.append(...(i ? [el('br'), t] : [t])));
+  b.style.textShadow = letters3d(look, look.depth);
+  w.append(b);
+  return w;
+}
+function postScene() {
+  const scene = $('.scene-post');
+  const rail = $('#post-rail');
+  const board = $('#post-board');
+  const page = $('#post-page');
+  const cursor = $('#post-cursor');
+  const fmts = $$('#post-fmts span');
+  const knob = $('#post-depth');
+  const RATIO = { post: 4 / 5, story: 9 / 16, square: 1 };
+  const walls = POST_LOOKS.map(() => el('img', 'pw-wall'));
+  const blocks = POST_LOOKS.map(postWords);
+  page.append(...walls, ...blocks);
+  const minis = POST_LOOKS.map((look) => {
+    const m = el('div', 'post-mini');
+    const img = el('img', 'pw-wall on');
+    const w = postWords(look);
+    w.classList.add('on');
+    m.append(img, w);
+    rail.append(m);
+    return m;
+  });
+  const run = { gen: 0 };
+  let look = 0;
+  let fmt = 'post';
+  let loaded = false;
+  if (reduced) cursor.style.display = 'none';
+
+  function load() {
+    loaded = true;
+    POST_LOOKS.forEach((l, i) => {
+      walls[i].src = `/samples/wall-${l.wall}.webp`;
+      $('img', minis[i]).src = walls[i].src;
+    });
+    // Only the letters these words need, from the fonts of the Layouts text styles.
+    const text = [...new Set(POST_LOOKS.flatMap((l) => l.words).join(''))].join('');
+    const link = el('link');
+    link.rel = 'stylesheet';
+    link.href = `https://fonts.googleapis.com/css2?family=Nunito:wght@900&family=Fraunces:wght@800&family=DM+Serif+Display&display=swap&text=${encodeURIComponent(text)}`;
+    document.head.append(link);
+  }
+  function setLook(i) {
+    look = i;
+    walls.forEach((w, j) => w.classList.toggle('on', j === i));
+    blocks.forEach((b, j) => b.classList.toggle('on', j === i));
+    minis.forEach((m, j) => m.classList.toggle('picked', j === i));
+    setDepth(POST_LOOKS[i].depth);
+  }
+  function setDepth(v) {
+    knob.style.setProperty('--v', v);
+    $('b', blocks[look]).style.textShadow = letters3d(POST_LOOKS[look], v);
+  }
+  function setFormat(f) {
+    fmt = f;
+    const r = board.getBoundingClientRect();
+    let hh = r.height * 0.96;
+    let w = hh * RATIO[f];
+    if (w > r.width * 0.96) {
+      w = r.width * 0.96;
+      hh = w / RATIO[f];
+    }
+    page.style.width = `${Math.round(w)}px`;
+    page.style.height = `${Math.round(hh)}px`;
+    fmts.forEach((s) => s.classList.toggle('on', s.dataset.f === f));
+  }
+  addEventListener('resize', () => loaded && setFormat(fmt));
+
+  const shown = (e) => e.offsetParent !== null;
+  const rectIn = (e) => {
+    const a = e.getBoundingClientRect();
+    const b = scene.getBoundingClientRect();
+    return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
+  };
+  const moveCursor = (x, y) => (cursor.style.transform = `translate(${x}px, ${y}px)`);
+  // Point at something and click it (things hidden on small screens are clicked unseen).
+  async function tap(gen, target) {
+    if (shown(target)) {
+      const r = rectIn(target);
+      moveCursor(r.x + r.w * 0.6, r.y + r.h * 0.55);
+      if (!(await pause(run, gen, 950))) return false;
+      target.classList.add('hot');
+      cursor.classList.remove('tap');
+      void cursor.offsetWidth;
+      cursor.classList.add('tap');
+      setTimeout(() => target.classList.remove('hot'), 380);
+    }
+    return pause(run, gen, 250);
+  }
+  // Drag the 3D depth slider: the letters come off the wall. The cursor, the slider and the
+  // letters' sides all move by CSS transitions of the same length.
+  async function deepen(gen, from, to) {
+    const r = rectIn(knob.parentElement);
+    const at = (v) => shown(knob) && moveCursor(r.x + r.w * v - 4, r.y + r.h / 2 - 4);
+    at(from);
+    if (!(await pause(run, gen, 950))) return false;
+    scene.classList.add('deepen');
+    at(to);
+    setDepth(to);
+    const ok = await pause(run, gen, 1400);
+    scene.classList.remove('deepen');
+    return ok;
+  }
+  async function play(gen) {
+    for (;;) {
+      setLook(0);
+      setFormat('post');
+      if (!(await pause(run, gen, 1100))) return;
+      if (!(await deepen(gen, 0.1, 0.6))) return;
+      if (!(await pause(run, gen, 900))) return;
+      const steps = [[minis[1], () => setLook(1)], [fmts[1], () => setFormat('story')], [minis[2], () => setLook(2)], [fmts[2], () => setFormat('square')]];
+      for (const [target, act] of steps) {
+        if (!(await tap(gen, target))) return;
+        act();
+        if (!(await pause(run, gen, 1700))) return;
+      }
+      if (!(await tap(gen, minis[0]))) return;
+    }
+  }
+  return {
+    on: false,
+    start() {
+      if (!loaded) load();
+      run.gen++;
+      if (reduced) {
+        setLook(0);
+        setFormat('post');
+        setDepth(0.6);
+        return;
+      }
+      const r = rectIn(board);
+      moveCursor(r.x + r.w * 0.7, r.y + r.h * 0.8);
+      play(run.gen);
+    },
+    stop() {
+      run.gen++;
+    },
+  };
+}
+
+// Scene 5: a cinematic eclipse on a laptop that opens and a phone that rises, while the exports
 // finish one by one.
 function exportScene() {
   const scene = $('.scene-export');
@@ -869,8 +1043,49 @@ function exportScene() {
 
 // ---- Features: a live tile, and code that types itself
 
+// Layouts: a story, a post and a thumbnail (pictures of real templates) on a sunlit wall that
+// moves, trading their templates every few seconds.
+function setupPostsTile() {
+  const fan = $('#posts-fan');
+  if (!fan) return;
+  if (byId.has('window-light')) live($('#feature-posts'), 'window-light', { paint: cover($('#feature-posts')), speed: 0.6 });
+  const SETS = [
+    ['ig-story-shadow-word', 'ig-post-paper-letters', 'yt-thumb-big-number'],
+    ['ig-story-announce', 'ig-post-big-quote', 'yt-thumb-wd-big-date'],
+    ['ig-story-paper-letters', 'ig-post-shadow-word', 'yt-thumb-minimal'],
+  ];
+  const cards = ['pf-story', 'pf-post', 'pf-wide'].map((cls, j) => {
+    const f = el('figure', `pf ${cls}`);
+    const imgs = SETS.map((set) => {
+      const img = el('img');
+      img.alt = '';
+      img.decoding = 'async';
+      img.dataset.src = `/templates/img/${set[j]}.webp`;
+      f.append(img);
+      return img;
+    });
+    fan.append(f);
+    return imgs;
+  });
+  let k = 0;
+  let timer = 0;
+  let loaded = false;
+  const show = (n) => cards.forEach((imgs, j) => setTimeout(() => imgs.forEach((img, q) => img.classList.toggle('on', q === n)), j * 380));
+  watch(fan, (v) => {
+    clearInterval(timer);
+    if (!v) return;
+    if (!loaded) {
+      loaded = true;
+      cards.flat().forEach((img) => (img.src = img.dataset.src));
+      show(k);
+    }
+    if (!reduced) timer = setInterval(() => show((k = (k + 1) % SETS.length)), 3800);
+  }, '100px');
+}
+
 function setupFeatures() {
   live($('#feature-canvas'), 'liquid-prism', { paint: cover($('#feature-canvas')), speed: 0.3 });
+  setupPostsTile();
   // The 3D tile keeps its object to the right of the words.
   if (byId.has('gem-light')) {
     live($('#feature-3d'), 'gem-light', {

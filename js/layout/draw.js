@@ -5,6 +5,7 @@ import { FONTS, getAsset, loadFont } from '../layers.js';
 import { resolveTokens } from './doc.js';
 import { isVideo, videoFrame, videosReady } from './media.js';
 import { animAt } from './anim.js';
+import { hexToRgb, rgbToHex } from '../color.js';
 
 const DEG = Math.PI / 180;
 /** Device pixels per page pixel (shadows and filters are measured on the screen, not the page). */
@@ -250,6 +251,7 @@ function drawText(ctx, el, tctx, A = null) {
     ctx.lineWidth = el.hollow ? ol : ol * 2;
     ctx.strokeStyle = el.hollow ? el.color : el.outlineColor || '#000000';
   }
+  if (el.depth > 0 || el.cast > 0) drawDepth(ctx, el, pass);
   if (el.glow > 0) {
     ctx.save();
     ctx.shadowColor = el.glowColor || el.color;
@@ -269,6 +271,65 @@ function drawText(ctx, el, tctx, A = null) {
   } else if (!(el.glow > 0)) pass();
   paintMode = 1;
   if (HAS_SPACING) ctx.letterSpacing = '0px';
+}
+
+/** The sides of 3D letters when they have no color of their own: the text color in shade. */
+export function sideColor(color) {
+  return rgbToHex(hexToRgb(color || '#ffffff').map((v) => v * 0.5));
+}
+
+/**
+ * 3D letters standing off the page, like letters mounted on a wall: their shadow on it (close and
+ * crisp where they meet it, long and soft farther out), then their sides, stacked away from the
+ * light. The shadows fall the same way on the page however the text is turned.
+ */
+function drawDepth(ctx, el, pass) {
+  const k = pxScale(ctx);
+  const m = ctx.getTransform();
+  const inv = m.inverse();
+  // A shift on the screen as a shift in the text's own (turned, slanted) space.
+  const local = (x, y) => [inv.a * x + inv.c * y, inv.b * x + inv.d * y];
+  const a = (el.shadowAngle ?? 50) * DEG;
+  const dx = Math.cos(a) * k;
+  const dy = Math.sin(a) * k;
+  const depth = Math.min(1, el.depth || 0) * 0.12 * el.size;
+  if (el.cast > 0) {
+    const cast = Math.min(1, el.cast);
+    const dist = Math.min(1, Math.max(0, el.castDist ?? 0.5));
+    const rgb = hexToRgb(el.castColor || '#000000').map((v) => Math.round(v * 255)).join(', ');
+    // The letters go far off the canvas and only their shadow lands (shadows ignore the transform).
+    const far = (ctx.canvas.width + ctx.canvas.height) * 2 + (el.w + el.h) * k;
+    const [ox, oy] = local(-far, 0);
+    const layers = [
+      [depth + el.size * 0.012, el.size * 0.02 + depth * 0.6, 0.5],
+      [depth + el.size * (0.03 + 0.3 * dist), el.size * (0.04 + 0.22 * dist), 0.32],
+    ];
+    for (const [off, blur, alpha] of layers) {
+      ctx.save();
+      ctx.fillStyle = ctx.strokeStyle = '#000000';
+      ctx.shadowColor = `rgba(${rgb}, ${alpha * cast})`;
+      ctx.shadowBlur = blur * k;
+      ctx.shadowOffsetX = far + dx * off;
+      ctx.shadowOffsetY = dy * off;
+      ctx.translate(ox, oy);
+      pass();
+      ctx.restore();
+    }
+  }
+  if (depth > 0) {
+    // One layer per screen pixel of depth, darker the deeper it is.
+    const n = Math.max(1, Math.min(64, Math.ceil(depth * k)));
+    const side = hexToRgb(el.depthColor || sideColor(el.color));
+    for (let i = n; i >= 1; i--) {
+      const f = i / n;
+      const [lx, ly] = local(dx * depth * f, dy * depth * f);
+      ctx.save();
+      ctx.fillStyle = ctx.strokeStyle = rgbToHex(side.map((v) => v * (1 - 0.35 * f)));
+      ctx.translate(lx, ly);
+      pass();
+      ctx.restore();
+    }
+  }
 }
 
 // ---------------------------------------------------------------- shapes and frames
