@@ -6,7 +6,7 @@
 import { aspectClass, BRAND_DEFAULTS } from './doc.js';
 import { SAMPLES, fitText } from './draw.js';
 import { txt, pic, box, ico, stack, LABEL, BODY, TITLE, SERIF, handleLine, counter, swipe, footer } from './tpl-kit.js';
-import { COLLAGES, COLLAGE_CAROUSELS } from './collages.js';
+import { COLLAGES, COLLAGE_CAROUSELS, collageLook } from './collages.js';
 import { hexToOklch, oklchToHex } from '../color.js';
 
 export const TEMPLATE_CATS = [
@@ -351,10 +351,11 @@ export const TEMPLATES = [
     },
   },
   {
-    id: 'collage-2', name: 'Then and now', cat: 'collage', photos: 2, bgs: ['cloud-dancer', 'studio-gray', 'olive-grove', 'soft-horizon'],
+    id: 'collage-2', name: 'Then and now', cat: 'collage', photos: 2, look: { gap: 18, radius: 24 }, adjust: ['gap', 'radius'], bgs: ['cloud-dancer', 'studio-gray', 'olive-grove', 'soft-horizon'],
     build(T) {
       const { W, H, m, u } = T;
-      const g = 18 * u;
+      const L = collageLook(T, this.look);
+      const g = L.g;
       const title = txt(T, 'title', 'Then & now', { ...SERIF, size: T.wide ? 84 : 96, align: 'center', top: T.top });
       const handle = handleLine(T, { align: 'center', bottom: T.bottom });
       const top = title.y + title.h + 44 * u;
@@ -363,21 +364,22 @@ export const TEMPLATES = [
       let a;
       let b;
       if (T.tall) {
-        a = pic(T, 'photo', { x: m, y: top, w: W - 2 * m, h: (hh - g) / 2, radius: 24, k: 0 });
-        b = pic(T, 'photo2', { x: m, y: top + (hh + g) / 2, w: W - 2 * m, h: (hh - g) / 2, radius: 24, k: 1 });
+        a = pic(T, 'photo', { x: m, y: top, w: W - 2 * m, h: (hh - g) / 2, radius: L.r, k: 0 });
+        b = pic(T, 'photo2', { x: m, y: top + (hh + g) / 2, w: W - 2 * m, h: (hh - g) / 2, radius: L.r, k: 1 });
       } else {
         const w = (W - 2 * m - g) / 2;
-        a = pic(T, 'photo', { x: m, y: top, w, h: hh, radius: 24, k: 0 });
-        b = pic(T, 'photo2', { x: m + w + g, y: top, w, h: hh, radius: 24, k: 1 });
+        a = pic(T, 'photo', { x: m, y: top, w, h: hh, radius: L.r, k: 0 });
+        b = pic(T, 'photo2', { x: m + w + g, y: top, w, h: hh, radius: L.r, k: 1 });
       }
       return [title, a, b, handle];
     },
   },
   {
-    id: 'collage-3', name: 'Travel diary', cat: 'collage', photos: 3, bgs: ['champagne-drape', 'cloud-dancer', 'quiet-gold', 'peach-mesh'],
+    id: 'collage-3', name: 'Travel diary', cat: 'collage', photos: 3, look: { gap: 16, radius: 20 }, adjust: ['gap', 'radius'], bgs: ['champagne-drape', 'cloud-dancer', 'quiet-gold', 'peach-mesh'],
     build(T) {
       const { W, H, m, u } = T;
-      const g = 16 * u;
+      const L = collageLook(T, this.look);
+      const g = L.g;
       const title = txt(T, 'title', 'Weekend in Lisbon', { ...SERIF, size: T.wide ? 72 : 84, align: T.wide ? 'left' : 'center', ...(T.wide ? { x: m, w: W * 0.3 } : {}) });
       let ph = [];
       if (T.wide) {
@@ -386,9 +388,9 @@ export const TEMPLATES = [
         const big = (w - g) * 0.6;
         const small = w - g - big;
         ph = [
-          pic(T, 'photo', { x, y: m, w: big, h: H - 2 * m, radius: 20, k: 3 }),
-          pic(T, 'photo2', { x: x + big + g, y: m, w: small, h: (H - 2 * m - g) / 2, radius: 20, k: 0 }),
-          pic(T, 'photo3', { x: x + big + g, y: m + (H - 2 * m + g) / 2, w: small, h: (H - 2 * m - g) / 2, radius: 20, k: 8 }),
+          pic(T, 'photo', { x, y: m, w: big, h: H - 2 * m, radius: L.r, k: 3 }),
+          pic(T, 'photo2', { x: x + big + g, y: m, w: small, h: (H - 2 * m - g) / 2, radius: L.r, k: 0 }),
+          pic(T, 'photo3', { x: x + big + g, y: m + (H - 2 * m + g) / 2, w: small, h: (H - 2 * m - g) / 2, radius: L.r, k: 8 }),
         ];
         const sub = txt(T, 'body', 'Three days of light, tiles and pastéis.', { ...BODY, size: 28, x: m, w: W * 0.28, color: T.muted });
         stack([title, sub], { middle: H / 2, gaps: [20 * u] });
@@ -402,23 +404,24 @@ export const TEMPLATES = [
       const bigH = (hh - g) * 0.6;
       const sw = (w - g) / 2;
       ph = [
-        pic(T, 'photo', { x: m, y: top, w, h: bigH, radius: 20, k: 3 }),
-        pic(T, 'photo2', { x: m, y: top + bigH + g, w: sw, h: hh - bigH - g, radius: 20, k: 0 }),
-        pic(T, 'photo3', { x: m + sw + g, y: top + bigH + g, w: sw, h: hh - bigH - g, radius: 20, k: 8 }),
+        pic(T, 'photo', { x: m, y: top, w, h: bigH, radius: L.r, k: 3 }),
+        pic(T, 'photo2', { x: m, y: top + bigH + g, w: sw, h: hh - bigH - g, radius: L.r, k: 0 }),
+        pic(T, 'photo3', { x: m + sw + g, y: top + bigH + g, w: sw, h: hh - bigH - g, radius: L.r, k: 8 }),
       ];
       return [title, ...ph];
     },
   },
   {
-    id: 'grid-4', name: 'Photo dump', cat: 'collage', photos: 4, bgs: ['true-black', 'studio-backdrop', 'cloud-dancer'],
+    id: 'grid-4', name: 'Photo dump', cat: 'collage', photos: 4, look: { gap: 10 }, bgs: ['true-black', 'studio-backdrop', 'cloud-dancer'],
     build(T) {
-      const { W, H, u } = T;
-      const g = 10 * u;
-      const top = 0;
-      const bottom = H;
-      const w = (W - g) / 2;
+      const { W, H } = T;
+      const L = collageLook(T, this.look);
+      const g = L.g;
+      const top = L.p;
+      const bottom = H - L.p;
+      const w = (W - 2 * L.p - g) / 2;
       const hh = (bottom - top - g) / 2;
-      const ph = [0, 1, 2, 3].map((i) => pic(T, i ? `photo${i + 1}` : 'photo', { x: (i % 2) * (w + g), y: top + Math.floor(i / 2) * (hh + g), w, h: hh, k: i * 3 }));
+      const ph = [0, 1, 2, 3].map((i) => pic(T, i ? `photo${i + 1}` : 'photo', { x: L.p + (i % 2) * (w + g), y: top + Math.floor(i / 2) * (hh + g), w, h: hh, radius: L.r, k: i * 3 }));
       const label = txt(T, 'title', 'Photo dump', { font: 'caveat', weight: 700, size: 76, bgMode: 'box', bg: '#ffffff', color: '#15151a', bgRadius: 0.5, bgPad: 0.45, hug: true, align: 'center', cx: W / 2, middle: (top + bottom) / 2, rot: -4 });
       return [...ph, label];
     },
@@ -477,13 +480,15 @@ export const TEMPLATES = [
     },
   },
   {
-    id: 'before-after', name: 'Before / after', cat: 'collage', photos: 2, pro: true, bgs: ['studio-backdrop', 'true-black', 'studio-gray'],
+    id: 'before-after', name: 'Before / after', cat: 'collage', photos: 2, pro: true, look: { gap: 8 }, bgs: ['studio-backdrop', 'true-black', 'studio-gray'],
     build(T) {
-      const { W, H, u } = T;
-      const g = 8 * u;
+      const { W, H } = T;
+      const L = collageLook(T, this.look);
+      const g = L.g;
+      const p = L.p;
       const vertical = T.tall;
-      const a = pic(T, 'photo', vertical ? { x: 0, y: 0, w: W, h: (H - g) / 2, k: 9 } : { x: 0, y: 0, w: (W - g) / 2, h: H, k: 9 });
-      const b = pic(T, 'photo2', vertical ? { x: 0, y: (H + g) / 2, w: W, h: (H - g) / 2, k: 1 } : { x: (W + g) / 2, y: 0, w: (W - g) / 2, h: H, k: 1 });
+      const a = pic(T, 'photo', vertical ? { x: p, y: p, w: W - 2 * p, h: (H - 2 * p - g) / 2, radius: L.r, k: 9 } : { x: p, y: p, w: (W - 2 * p - g) / 2, h: H - 2 * p, radius: L.r, k: 9 });
+      const b = pic(T, 'photo2', vertical ? { x: p, y: (H + g) / 2, w: W - 2 * p, h: (H - 2 * p - g) / 2, radius: L.r, k: 1 } : { x: (W + g) / 2, y: p, w: (W - 2 * p - g) / 2, h: H - 2 * p, radius: L.r, k: 1 });
       a.bw = true;
       const pill = (role, text, x, y) => txt(T, role, text, { ...LABEL, size: 26, bgMode: 'box', bg: '#ffffff', color: '#15151a', bgRadius: 1, bgPad: 0.7, hug: true, x, top: y });
       const m = T.m;
