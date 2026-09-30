@@ -148,13 +148,17 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     },
     set(path, value, { commit = true } = {}) {
       actions.setCollage({ [path]: value }, { live: !commit });
+      // Live changes don't refresh the inspector: keep the sliders' fill and numbers in step.
+      syncCollageBoxes();
     },
     commit() {
       store.commit();
       store.emit('collage');
+      syncCollageBoxes();
     },
     keys: null,
   };
+  const syncCollageBoxes = () => [pageCollage, photoCollage].forEach((b) => b && !b.el.hidden && b.sync());
   const LOOK_LABELS = { gap: ['Spacing', 'Room between the photos'], radius: ['Corners', 'How round the photos’ corners are'], pad: ['Margin', 'Room around the whole collage'] };
 
   /** A page made from a collage: its spacing, corners and margin, and ways to fill and change it. */
