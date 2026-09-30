@@ -72,11 +72,13 @@ export function pageStill(doc, i, w, h, t = doc.bgTime) {
   return strip.then((im) => toCanvas(im, col * w, w, h));
 }
 
+// Kept in memory, not on the GPU: stills are drawn into thumbnails that are then encoded, and
+// reading a GPU canvas back would wait for the live background's frames.
 function toCanvas(im, sx, w, h) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  c.getContext('2d').drawImage(im, sx, 0, w, h, 0, 0, w, h);
+  c.getContext('2d', { willReadFrequently: true }).drawImage(im, sx, 0, w, h, 0, 0, w, h);
   return c;
 }
 
@@ -105,14 +107,15 @@ export function pagePixels(doc, i, w = 48) {
 
 /**
  * Page i as a finished picture, W × H: its background (a still at time t, or a canvas already
- * drawn, `bgCanvas`) and its elements. For exports and previews.
+ * drawn, `bgCanvas`) and its elements. For exports and previews. `cpu` keeps a small picture that
+ * will be encoded in memory, so encoding it doesn't wait for the GPU.
  */
-export async function composePage(doc, i, W, H, { t = doc.bgTime, brand, bgCanvas = null, editor = false } = {}) {
+export async function composePage(doc, i, W, H, { t = doc.bgTime, brand, bgCanvas = null, editor = false, cpu = false } = {}) {
   await Promise.all([picturesReady(doc.pages), fontsReadyFor(doc.pages)]);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', cpu ? { willReadFrequently: true } : undefined);
   ctx.drawImage(bgCanvas || (await pageStill(doc, i, W, H, t)), 0, 0, W, H);
   drawPage(ctx, doc, i, { scale: W / doc.w, brand, editor });
   return c;

@@ -140,10 +140,9 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     const { head } = view('templates', 'Templates', body);
     head.append(tabs, chips);
 
-    const cache = new Map(); // key -> data URL
+    const cache = new Map(); // key -> object URL of the thumbnail
     let queue = [];
     let busy = false;
-    let gen = 0;
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) if (e.isIntersecting) enqueue(e.target);
     }, { root: body, rootMargin: '200px' });
@@ -167,7 +166,6 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
       return [t.id, tab, d.w, d.h, bgKey(pageBg(d, d.pages[i])), d.seamless, JSON.stringify(getBrand())].join('|');
     }
     function render() {
-      gen++;
       queue = [];
       tabs.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === tab));
       chips.hidden = tab !== 'single';
@@ -206,11 +204,9 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
         return;
       }
       busy = true;
-      const my = gen;
-      draw(img).catch((e) => console.warn('Template thumbnail', e)).finally(() => {
-        if (my === gen) idle(pump);
-        else busy = false;
-      });
+      // Always go on to the next one: the queue only holds tiles of the current list (render()
+      // empties it), and tiles queued while an old one was drawing are waiting for this.
+      draw(img).catch((e) => console.warn('Template thumbnail', e)).finally(() => idle(pump));
     }
     async function draw(img) {
       const id = img.dataset.tid;
@@ -229,7 +225,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
         await picturesReady(tmp.pages);
         c.width = w * 2 * s;
         c.height = th * s;
-        const ctx = c.getContext('2d');
+        const ctx = c.getContext('2d', { willReadFrequently: true });
         for (let i = 0; i < 2; i++) {
           ctx.save();
           ctx.translate(i * w * s, 0);
@@ -244,13 +240,21 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
         await picturesReady(tmp.pages);
         c.width = w * s;
         c.height = th * s;
-        const ctx = c.getContext('2d');
+        const ctx = c.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(await pageStill(d, i, w * s, th * s), 0, 0);
         drawPage(ctx, tmp, 0, { scale: (w * s) / d.w, brand: getBrand() });
       }
-      const url = c.toDataURL('image/jpeg', 0.85);
+      // The canvas is kept in memory (not on the GPU), so encoding it doesn't wait for the live
+      // background's frames, and toBlob encodes off the main thread.
+      const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.85));
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
       cache.set(k, url);
-      if (cache.size > 300) cache.delete(cache.keys().next().value);
+      if (cache.size > 300) {
+        const old = cache.keys().next().value;
+        URL.revokeObjectURL(cache.get(old));
+        cache.delete(old);
+      }
       img.src = url;
     }
     let refreshTimer = 0;

@@ -324,7 +324,7 @@ async function main() {
     let thumb = '';
     try {
       const w = 180;
-      const c = await composePage(d, 0, w, Math.round((w * d.h) / d.w), { brand });
+      const c = await composePage(d, 0, w, Math.round((w * d.h) / d.w), { brand, cpu: true });
       thumb = c.toDataURL('image/jpeg', 0.8);
     } catch {
       /* no picture: the list shows an icon */
