@@ -11,9 +11,13 @@ import { fitText, layoutText, SAMPLES } from './draw.js';
  * (its height follows its text), and x/w, cx (center) or right; `hug` makes the box fit the text.
  */
 export function txt(T, role, text, o = {}) {
+  // A kit's sample business name is yours once you've written it in your brand kit.
+  if (role === 'brand' && T.ownName) text = '{name}';
+  // With a brand kit on, in your fonts (measured in them, so the layout fits them).
+  const [font, weight] = T.mapFont ? T.mapFont(role, o.font || 'inter', o.weight ?? 600, o.size || 44) : [o.font || 'inter', o.weight ?? 600];
   const el = makeElement('text', {
     role, text,
-    font: o.font || 'inter', weight: o.weight ?? 600, italic: !!o.italic, size: (o.size || 44) * T.u,
+    font, weight, italic: !!o.italic, size: (o.size || 44) * T.u,
     color: o.color || T.ink, align: o.align || 'left', spacing: o.spacing ?? 0, lineHeight: o.lh ?? 1.15, upper: !!o.upper,
     bgMode: o.bgMode || 'none', bg: o.bg || T.accent, bgOpacity: o.bgOpacity ?? 1, bgRadius: o.bgRadius ?? 0.3, bgPad: o.bgPad ?? 0.4,
     shadow: o.shadow || 0, glow: o.glow || 0, glowColor: o.glowColor || o.color || T.ink,

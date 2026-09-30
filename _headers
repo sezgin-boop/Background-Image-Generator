@@ -19,6 +19,12 @@
 # Sample pictures for layout templates and the home page (remade rarely): kept for a day.
 /samples/*
   Cache-Control: public, max-age=86400
+# Pictures of templates on the template pages (/templates/…; remade by tools/make-template-pages.mjs
+# when templates change): kept for a day.
+/templates/img/*
+  Cache-Control: public, max-age=86400
+/templates/og/*
+  Cache-Control: public, max-age=86400
 # Ready-made preset thumbnails: their links carry the preset's fingerprint (?v=...), so they can
 # be kept for a long time.
 /thumbs/*

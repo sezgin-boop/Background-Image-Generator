@@ -9,6 +9,7 @@ import { txt, pic, box, ico, stack, LABEL, BODY, TITLE, SERIF, handleLine, count
 import { COLLAGES, COLLAGE_CAROUSELS, collageLook } from './collages.js';
 import { KIT_TEMPLATES, KIT_CAROUSELS } from './niches.js';
 import { hexToOklch, oklchToHex } from '../color.js';
+import { brandLook, placeLogo, fitLogo } from './brand.js';
 
 export const TEMPLATE_CATS = [
   { id: 'all', label: 'All' },
@@ -79,9 +80,12 @@ export function makeTheme(W, H, { dark = false, accent = '', safe = null, seed =
   const cls = aspectClass(W, H);
   const u = Math.min(W, H) / 1080;
   const m = Math.round(Math.min(W, H) * 0.08);
-  const acc = accent || (dark ? '#ffd66b' : '#3050ff');
+  // Your brand kit (when it is on): your main color first, your fonts, your logo.
+  const kit = brandLook(brand);
+  const acc = kit.accent || accent || (dark ? '#ffd66b' : '#3050ff');
   return {
-    W, H, cls, u, m, dark, seed, bgPx, collage, palette, ownAccent: !!accent,
+    W, H, cls, u, m, dark, seed, bgPx, collage, palette, ownAccent: !!(kit.accent || accent),
+    mapFont: kit.mapFont, logo: kit.logo, ownName: kit.ownName,
     tall: cls === 'tall', wide: cls === 'wide', square: cls === 'square', portrait: cls === 'portrait',
     ink: dark ? '#ffffff' : '#15151a',
     muted: dark ? '#dcdce6' : '#4b4b57',
@@ -975,7 +979,7 @@ export function buildPage(T, { template, carousel, role, k = 1 }) {
   // Blocks used only to measure a group (rows of icons) have no type.
   els = els.filter((el) => el && el.type);
   adaptInk(els, T);
-  return els;
+  return T.logo ? placeLogo(els, T) : els;
 }
 
 const LIN = Array.from({ length: 256 }, (_, v) => {
@@ -1018,7 +1022,8 @@ export function recolor(els, T) {
   els.forEach((el, i) => {
     // Words on a photo keep their colors: the photo is under them, not the background.
     if ((el.type === 'text' || el.type === 'icon') && onPhoto(els, i)) return;
-    if (el.type === 'shape') {
+    if (el.role === 'logo') fitLogo(el, T, els);
+    else if (el.type === 'shape') {
       if (el.auto && col[el.auto]) el.fill = col[el.auto];
       if (el.autoStroke) el.strokeColor = col[el.autoStroke];
     } else if (el.type === 'icon' || el.type === 'text') {

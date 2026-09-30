@@ -10,12 +10,22 @@ export const RELEASES = [
     id: '2026-09-30',
     date: '2026-09-30',
     title: 'Layouts: posts, stories and carousels',
-    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, kits for nine lines of work with bold signature designs, photo collages, animation with keyframes, videos, 3D shapes and 99 fonts.',
+    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, kits for nine lines of work with bold signature designs, your own brand kit, photo collages, animation with keyframes, videos, 3D shapes and 99 fonts.',
     items: [
       {
         icon: 'layout', tone: 'violet', title: 'Layouts',
         text: 'Pick where you are posting (Instagram, TikTok, LinkedIn, Facebook, X, Pinterest or YouTube), start from a template, add your photos and your words, and export. Every part can be changed, and the background can move.',
         try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'brand', tone: 'mint', title: 'Your brand kit',
+        text: 'Add your logo, colors and fonts once in the new Brand panel in Layouts. Every template you pick is then built in your fonts and your main color, with your logo in a free corner (in white or black where its own colors wouldn’t show) and your name and handle filled in. Put your brand on a layout you already made in one click, keeping your words and photos. Signed in, your kit is the same on every device.',
+        try: { type: 'link', href: '/layouts', label: 'Set up your brand' },
+      },
+      {
+        icon: 'globe', tone: 'violet', title: 'Template pages',
+        text: 'Browse every template by line of work (fitness, beauty, salons, restaurants, real estate and more) and by format (Instagram posts, stories and carousels, TikTok, YouTube thumbnails, LinkedIn carousels, Pinterest pins and photo collages). One click opens a template in Layouts, ready for your photos.',
+        try: { type: 'link', href: '/templates/', label: 'Browse templates' },
       },
       {
         icon: 'comment', tone: 'mint', title: 'Contact us',

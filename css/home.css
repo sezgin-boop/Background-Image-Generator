@@ -1305,7 +1305,7 @@ section { position: relative; }
 .lay-points b { color: #fff; font-weight: 650; }
 @media (max-width: 900px) { .lay-points { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .lay-points { grid-template-columns: 1fr; } }
-.lay-cta { display: flex; justify-content: center; margin-top: 40px; }
+.lay-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 26px; margin-top: 40px; }
 @media (max-width: 900px) {
   .lay-show { grid-template-columns: repeat(3, 1fr); }
   .lay-car { grid-column: 1 / -1; }

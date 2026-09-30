@@ -46,6 +46,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
           if (path === 'bg') el.autoBg = '';
           if (path === 'strokeColor') el.autoStroke = '';
           if (path === 'outlineColor') el.autoOutline = '';
+          if (path === 'mono') el.autoMono = false;
           if (el.type === 'text' && TEXT_FIT.has(path)) {
             if (path === 'font' || path === 'weight' || path === 'italic') loadFont(el.font, el.weight, el.italic);
             fitText(el, tokens());
@@ -120,7 +121,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     return h('div', { class: 'lp-iconrow' }, items.map(([ic, tip, fn]) => h('button', { type: 'button', class: 'icon-btn', title: tip, 'aria-label': tip, onclick: fn }, icon(ic, 16))));
   }
 
-  /** Colors from the background (and white, black and the accent), one click each. */
+  /** Your brand's colors, then the background's (and white, black and the accent), one click each. */
   function swatches(path) {
     const row = h('div', { class: 'lp-swatches' });
     return {
@@ -129,11 +130,12 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
         const d = store.doc;
         const bg = pageBg(d, d.pages[store.page]);
         const T = actions.themeFor(store.page);
-        const list = [...new Set(['#ffffff', '#15151a', T.accent, ...bg.gradient.stops.map((s) => s.color.toLowerCase())])].slice(0, 9);
+        const mine = getBrand()?.colors || [];
+        const list = [...new Set([...mine, '#ffffff', '#15151a', T.accent, ...bg.gradient.stops.map((s) => s.color.toLowerCase())])].slice(0, 9 + mine.length);
         const key = list.join();
         if (row.dataset.key === key) return;
         row.dataset.key = key;
-        row.replaceChildren(...list.map((c) => h('button', { type: 'button', class: 'lp-sw', title: c, style: { background: c }, onclick: () => {
+        row.replaceChildren(...list.map((c) => h('button', { type: 'button', class: `lp-sw${mine.includes(c) ? ' brand' : ''}`, title: mine.includes(c) ? `${c} · your brand` : c, style: { background: c }, onclick: () => {
           elStore.set(path, c);
           store.commit();
         } })));
@@ -444,6 +446,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     }]),
     group('', [videoBox]),
     group('', [photoCollage]),
+    group('', [segmented(elStore, { path: 'mono', label: 'Logo color', options: [{ value: '', label: 'Its own' }, { value: '#ffffff', label: 'White' }, { value: '#15151a', label: 'Black' }], when: (s) => s.role === 'logo' })]),
     group('Frame', [
       segmented(elStore, { path: 'shape', label: 'Shape', options: FRAME_SHAPES, when: (s) => !s.pts }),
       // A slanted frame (from a collage) can go back to its slant after trying another shape.

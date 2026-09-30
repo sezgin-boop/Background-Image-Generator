@@ -55,10 +55,18 @@ function stars(T, { cx, x, cy, size = 40, n = 5, color = T.accent }) {
 }
 /** Two words on one line in two faces ("Get the" + script "look"); returns both, laid from x. */
 function duo(T, [a, b], { x, size = 88, size2 = 130, color2 = T.accent, align = 'left', cx, face = SERIF } = {}) {
-  const t1 = txt(T, 'title', a, { ...face, size, hug: true, x: x ?? 0 });
-  const t2 = txt(T, 'title2', b, { ...SCRIPT, size: size2, color: color2, hug: true, x: 0 });
+  let t1 = txt(T, 'title', a, { ...face, size, hug: true, x: x ?? 0 });
+  let t2 = txt(T, 'title2', b, { ...SCRIPT, size: size2, color: color2, hug: true, x: 0 });
   const gap = 14 * T.u;
-  const w = t1.w + gap + t2.w;
+  let w = t1.w + gap + t2.w;
+  // Smaller where the line would run past the page's margin (a wide font of your brand's).
+  const room = align === 'center' ? T.W - 2 * T.m : T.right - (x ?? T.m);
+  if (w > room) {
+    const k = (room / w) * 0.98;
+    t1 = txt(T, 'title', a, { ...face, size: size * k, hug: true, x: x ?? 0 });
+    t2 = txt(T, 'title2', b, { ...SCRIPT, size: size2 * k, color: color2, hug: true, x: 0 });
+    w = t1.w + gap + t2.w;
+  }
   const x0 = align === 'center' ? cx - w / 2 : x;
   t1.x = x0;
   t2.x = x0 + t1.w + gap;

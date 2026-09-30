@@ -14,18 +14,20 @@ import { setPath } from '../state.js';
 import { createPresetBrowser } from '../ui/preset-browser.js';
 import { TEMPLATES, CAROUSELS, TEMPLATE_CATS, buildPage, carouselRoles, carouselById, templateById } from './templates.js';
 import { GLYPHS, drawElement, drawPage, picturesReady } from './draw.js';
-import { makeElement, pageBg, presetBg, SOLID_SHAPES } from './doc.js';
+import { makeElement, pageBg, presetBg, SOLID_SHAPES, brandKey } from './doc.js';
 import { pageStill, bgKey, solidObject } from './bg.js';
 import { renderThumbnailAsync } from '../export.js';
 import { isVideo, clipOf, clock, VIDEO_LIMITS } from './media.js';
 import { fontsFor } from './actions.js';
 import { NICHES, nicheById } from './niches.js';
+import { createBrandPanel } from './brand-panel.js';
 
 const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 250 }) : setTimeout(fn, 16));
 const dpr = () => Math.min(2, window.devicePixelRatio || 1);
 
 export const VIEWS = [
   { id: 'templates', label: 'Templates', icon: 'layout' },
+  { id: 'brand', label: 'Brand', icon: 'brand' },
   { id: 'photos', label: 'Photos', icon: 'image' },
   { id: 'text', label: 'Text', icon: 'text' },
   { id: 'elements', label: 'Elements', icon: 'shapes' },
@@ -96,7 +98,7 @@ const STICKERS = [
   { name: 'Quote', props: { text: '“', font: 'dmserif', size: 240, lineHeight: 0.8, hug: true, accent: 'color' } },
 ];
 
-export function createPanels({ host, rail, store, actions, board, getBrand, setBrand, favorites, onUpload, getUploads, removeUpload, onEditStudio, onChange }) {
+export function createPanels({ host, rail, store, actions, board, getBrand, brandKit, account, favorites, onUpload, getUploads, removeUpload, onEditStudio, onChange }) {
   const views = new Map();
   let current = '';
   let lastKind = '';
@@ -133,6 +135,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     if (id === 'elements') elementsUi.show();
     if (id === 'background') bgUi.show();
     if (id === 'layers') layersUi.sync();
+    if (id === 'brand') brandUi.sync();
     try {
       localStorage.setItem('hueloop:layout:view', id);
     } catch {
@@ -241,7 +244,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
       const d = store.doc;
       const i = store.page;
       const bg = onOwn(t) ? `own:${t.bgs[0]}` : bgKey(pageBg(d, d.pages[i]));
-      return [t.id, tab, d.w, d.h, bg, d.seamless, JSON.stringify(getBrand()), JSON.stringify(d.pages[i].collage)].join('|');
+      return [t.id, tab, d.w, d.h, bg, d.seamless, brandKey(getBrand()), JSON.stringify(d.pages[i].collage)].join('|');
     }
     /** Collages that pass the filter; on a story, the ones made for stories come first. */
     function collageList(fits) {
@@ -470,19 +473,13 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
       if (p.glow) prev.style.textShadow = `0 0 10px ${p.glowColor}`;
       return h('button', { type: 'button', class: 'lp-style', title: s.name, onclick: () => addStyled(s) }, prev, h('span', { class: 'lp-style-name' }, s.name));
     }));
-    const fields = ['name', 'handle', 'site'].map((k) => {
-      const inp = h('input', { type: 'text', class: 'lp-input', maxlength: 60, spellcheck: 'false', 'data-k': k });
-      inp.addEventListener('change', () => setBrand({ ...getBrand(), [k]: inp.value.trim() }));
-      return inp;
-    });
+    const who = h('b');
     const brandBox = h('div', { class: 'lp-brand' },
-      h('label', null, h('span', null, 'Name'), fields[0]),
-      h('label', null, h('span', null, 'Handle'), fields[1]),
-      h('label', null, h('span', null, 'Website'), fields[2]),
-      h('p', { class: 'note' }, 'Templates fill these in for you. In any text, {name}, {handle} and {site} become your details, and {page}/{pages} the page number.'),
+      h('p', { class: 'note' }, 'Templates fill in your details from your brand kit. In any text, {name}, {handle} and {site} become them, and {page}/{pages} the page number.'),
       h('div', { class: 'lp-token-row' },
         ...[['{handle}', 'Handle'], ['{name}', 'Name'], ['{site}', 'Website'], ['{page}/{pages}', 'Page number']].map(([t, l]) =>
-          h('button', { type: 'button', class: 'filter-chip', onclick: () => actions.addText({ text: t, size: 30, weight: 600, hug: true }) }, `+ ${l}`))));
+          h('button', { type: 'button', class: 'filter-chip', onclick: () => actions.addText({ text: t, size: 30, weight: 600, hug: true }) }, `+ ${l}`))),
+      h('button', { type: 'button', class: 'btn small lp-brand-edit', onclick: () => setView('brand') }, icon('brand', 14), h('span', null, 'Brand kit: '), who));
     const body = h('div', { class: 'view-body lp-pad' },
       h('div', { class: 'lp-addtexts' }, quick),
       h('div', { class: 'subhead' }, 'Text styles'),
@@ -503,7 +500,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     }
     function sync() {
       const b = getBrand();
-      fields.forEach((f) => document.activeElement !== f && (f.value = b[f.dataset.k] || ''));
+      who.textContent = [b.name, b.handle].filter(Boolean).join(' · ') || 'add your details';
     }
     sync();
     let fontsAsked = false;
@@ -898,6 +895,14 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     return { sync };
   })();
 
+  // ================================================================ brand
+
+  const brandUi = (() => {
+    const ui = createBrandPanel({ getBrand, brandKit, actions, store, account, setView });
+    view('brand', 'Brand kit', ui.body);
+    return ui;
+  })();
+
   // ================================================================ sync
 
   return {
@@ -913,6 +918,8 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
       if (['bg', 'format', 'doc', 'pages', 'brand', 'moment', 'collage'].includes(kind) || (kind === 'page' && current === 'templates')) templatesUi.refresh();
       if (kind === 'uploads') photosUi.sync();
       if (kind === 'brand') textUi.sync();
+      if (kind === 'brand' || (current === 'brand' && ['doc', 'pages'].includes(kind))) brandUi.sync();
+      if (kind === 'brand-status') brandUi.syncStatus();
     },
     pickPhotos: () => photosUi.pick(),
     showCarousels() {

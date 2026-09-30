@@ -65,6 +65,8 @@ export const DEFAULTS = {
     // A video in the frame (src vid-…): the part of the clip it plays (seconds; 0 = to the end),
     // and its sound in video exports.
     trimStart: 0, trimEnd: 0, sound: true, volume: 1,
+    // In one color ('' as it is): a logo in white or black.
+    mono: '',
   },
   text: {
     text: 'Your text', font: 'inter', weight: 600, italic: false, size: 64, color: '#ffffff',
@@ -119,6 +121,7 @@ function cleanElement(raw) {
     el.hollow = !!el.hollow;
   }
   if (el.type === 'photo' && typeof el.src !== 'string') el.src = '';
+  if (el.type === 'photo' && !(typeof el.mono === 'string' && /^(#[0-9a-f]{6})?$/i.test(el.mono))) el.mono = '';
   if (el.pts && !(Array.isArray(el.pts) && el.pts.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) delete el.pts;
   if (el.shape === 'poly' && !el.pts) el.shape = 'rect';
   if ('anim' in el) {
@@ -224,35 +227,72 @@ export function docVideos(doc) {
 
 // ---------------------------------------------------------------- brand details and tokens
 
+// Your brand kit: your details (filled in wherever a text says {name}, {handle} or {site}), and the
+// look templates take when it is on: your logo, your colors (the first is your main color, used
+// for buttons, highlights and accents) and your fonts (one for headings, one for the rest).
+
 const BRAND_KEY = 'hueloop:brand';
 export const BRAND_DEFAULTS = { name: 'Your Name', handle: '@yourhandle', site: 'yourwebsite.com' };
+export const KIT_DEFAULTS = { logo: '', colors: [], heading: '', body: '', useLogo: true, useColors: true, useFonts: true, updated: 0 };
+export const MAX_BRAND_COLORS = 6;
+/** A logo is kept as a picture up to this many pixels on its long side (and this many characters). */
+export const LOGO_SIDE = 512;
+export const MAX_LOGO_CHARS = 400000;
+const HEX = /^#[0-9a-f]{6}$/;
+const FONT_ID = /^[a-z0-9]{2,20}$/;
+
+/** A complete, valid brand kit from anything saved (this browser's or the account's). */
+export function cleanBrand(v) {
+  const b = { ...BRAND_DEFAULTS, ...KIT_DEFAULTS };
+  if (!isObj(v)) return b;
+  for (const k of Object.keys(BRAND_DEFAULTS)) if (typeof v[k] === 'string') b[k] = v[k].slice(0, 60);
+  if (typeof v.logo === 'string' && v.logo.length <= MAX_LOGO_CHARS && /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v.logo)) b.logo = v.logo;
+  if (Array.isArray(v.colors)) b.colors = [...new Set(v.colors.filter((c) => typeof c === 'string').map((c) => c.toLowerCase()).filter((c) => HEX.test(c)))].slice(0, MAX_BRAND_COLORS);
+  for (const k of ['heading', 'body']) if (typeof v[k] === 'string' && (v[k] === '' || FONT_ID.test(v[k]))) b[k] = v[k];
+  for (const k of ['useLogo', 'useColors', 'useFonts']) if (typeof v[k] === 'boolean') b[k] = v[k];
+  if (Number.isFinite(v.updated)) b.updated = v.updated;
+  return b;
+}
+
+/** What is saved of a brand kit (not the picture's place in memory). */
+export const savedBrand = (b) => Object.fromEntries(Object.keys({ ...BRAND_DEFAULTS, ...KIT_DEFAULTS }).map((k) => [k, b[k]]));
+
+/** Has the kit anything of its own to give templates (a logo, colors or fonts)? */
+export const hasKit = (b) => !!(b && (b.logo || b.colors?.length || b.heading || b.body));
+
+/** A short fingerprint of how a brand kit makes templates look (for thumbnail caches). */
+export function brandKey(b) {
+  if (!b) return '';
+  return [b.name, b.handle, b.site, b.useColors && b.colors?.join(','), b.useFonts && `${b.heading}/${b.body}`, b.useLogo && b.logoId].join('|');
+}
 
 export function loadBrand() {
   try {
-    const v = JSON.parse(localStorage.getItem(BRAND_KEY) || 'null');
-    if (isObj(v)) return { ...BRAND_DEFAULTS, ...Object.fromEntries(Object.entries(v).filter(([k, x]) => k in BRAND_DEFAULTS && typeof x === 'string')) };
+    return cleanBrand(JSON.parse(localStorage.getItem(BRAND_KEY) || 'null'));
   } catch {
-    /* storage unavailable */
+    return cleanBrand(null);
   }
-  return { ...BRAND_DEFAULTS };
 }
 
+/** Keep the kit in this browser. False when it doesn't fit (a very large logo). */
 export function saveBrand(b) {
   try {
-    localStorage.setItem(BRAND_KEY, JSON.stringify(b));
+    localStorage.setItem(BRAND_KEY, JSON.stringify(savedBrand(b)));
+    return true;
   } catch {
-    /* storage unavailable */
+    return false;
   }
 }
 
 /** {page}, {pages}, {handle}, {name} and {site} in a text, filled in for a page. */
 export function resolveTokens(text, { page = 1, pages = 1, brand = BRAND_DEFAULTS } = {}) {
+  const b = brand || BRAND_DEFAULTS;
   return String(text ?? '')
     .replace(/\{page\}/g, String(page))
     .replace(/\{pages\}/g, String(pages))
-    .replace(/\{handle\}/g, brand.handle || '')
-    .replace(/\{name\}/g, brand.name || '')
-    .replace(/\{site\}/g, brand.site || '');
+    .replace(/\{handle\}/g, b.handle || '')
+    .replace(/\{name\}/g, b.name || '')
+    .replace(/\{site\}/g, b.site || '');
 }
 
 // ---------------------------------------------------------------- resizing to another format

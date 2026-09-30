@@ -38,7 +38,7 @@ export function nearestWeight(fontId, w) {
  * A "Font" row whose button opens the picker. `get()` is the current font id, `set(id)` applies
  * one. Returns a control like the studio's ({ el, sync }).
  */
-export function fontPicker({ label = 'Font', get, set }) {
+export function fontPicker({ label = 'Font', get, set, empty = '' }) {
   const name = h('span', { class: 'lp-font-name' });
   const btn = h('button', { type: 'button', class: 'lp-font-btn', 'aria-haspopup': 'listbox', onclick: () => (pop.isConnected ? close() : open()) },
     name, icon('chevron', 14));
@@ -81,6 +81,11 @@ export function fontPicker({ label = 'Font', get, set }) {
     }, l)));
     const match = (f) => (cat === 'all' || f.cat === cat) && (!q || f.label.toLowerCase().includes(q));
     const parts = [];
+    // "None of mine" (a brand kit's font left to each template).
+    if (empty && !q && cat === 'all') {
+      const b = h('button', { type: 'button', class: `lp-font-row lp-font-empty${get() ? '' : ' current'}`, role: 'option', 'data-font': '', onclick: () => pick('') }, h('span', { class: 'lp-font-sample' }, empty));
+      parts.push(b);
+    }
     if (!q && cat === 'all') {
       const recent = readRecent().map((id) => FONTS.find((f) => f.id === id));
       if (recent.length) parts.push(h('div', { class: 'lp-font-group' }, 'Recently used'), ...recent.map(row));
@@ -131,7 +136,7 @@ export function fontPicker({ label = 'Font', get, set }) {
     if (!pop.contains(e.target) && !btn.contains(e.target)) close();
   }
   function pick(id) {
-    remember(id);
+    if (id) remember(id);
     set(id);
     close();
     btn.focus();
@@ -163,6 +168,13 @@ export function fontPicker({ label = 'Font', get, set }) {
     el,
     close,
     sync() {
+      if (empty && !get()) {
+        if (name.dataset.font === '') return;
+        name.dataset.font = '';
+        name.textContent = empty;
+        name.style.fontFamily = '';
+        return;
+      }
       const f = FONTS.find((x) => x.id === get()) || FONTS[0];
       if (name.dataset.font === f.id) return;
       name.dataset.font = f.id;
