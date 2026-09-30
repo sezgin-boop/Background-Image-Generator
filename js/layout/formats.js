@@ -18,9 +18,19 @@ export function createFormatDialog({ onPick }) {
   } }, 'Use this size');
   const custom = h('div', { class: 'lp-fmt-custom' }, h('b', null, 'Custom size'), cw, h('span', null, '×'), ch, h('span', { class: 'note' }, 'px'), customGo);
   const closeBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => close() }, icon('close', 16));
+  // How a new layout starts: a template made for the format, a photo collage, or a blank page.
+  let mode = 'template';
+  const modes = h('div', { class: 'segmented lp-fmt-modes' }, [['template', 'layout', 'Template'], ['collage', 'grid', 'Photo collage'], ['blank', 'plus', 'Blank page']].map(([v, ic, l]) =>
+    h('button', { type: 'button', class: 'seg-btn', 'data-v': v, onclick: () => {
+      mode = v;
+      syncModes();
+    } }, icon(ic, 14), l)));
+  const modeRow = h('div', { class: 'lp-fmt-mode' }, h('span', { class: 'lp-fmt-mode-label' }, 'Start with'), modes);
+  const syncModes = () => modes.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === mode));
+  syncModes();
   const modal = h('div', { class: 'modal lp-fmt-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lp-fmt-title' },
     h('header', { class: 'modal-head' }, titleEl, closeBtn),
-    h('div', { class: 'lp-fmt-body' }, sub, grid, custom));
+    h('div', { class: 'lp-fmt-body' }, sub, modeRow, grid, custom));
   const backdrop = h('div', { class: 'modal-backdrop', hidden: true }, modal);
   document.body.append(backdrop);
   backdrop.addEventListener('pointerdown', (e) => e.target === backdrop && !start && close());
@@ -52,10 +62,13 @@ export function createFormatDialog({ onPick }) {
   function pick(f, size) {
     const s = start;
     close();
-    onPick(f, size, { start: s });
+    onPick(f, size, { start: s, mode });
   }
-  function open({ start: isStart = false } = {}) {
+  function open({ start: isStart = false, mode: m } = {}) {
     start = isStart;
+    if (m) mode = m;
+    syncModes();
+    modeRow.hidden = !start;
     titleEl.textContent = start ? 'What are you making?' : 'Format';
     sub.textContent = start
       ? 'Pick where it will be posted. You get a template made for it, on a Hueloop background you can change, and you can switch formats any time.'

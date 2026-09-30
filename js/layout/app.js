@@ -9,8 +9,9 @@ import { createAccountDialog } from '../ui/account-dialog.js';
 import { createFavorites } from '../favorites.js';
 import { h, icon, toast } from '../ui/dom.js';
 import { restoreAssets, addAsset, persistAsset, fileToDataUrl, onLayersChange, getAsset } from '../layers.js';
+import { isVideo, addVideoFile, restoreVideos, playerStates, syncPlayers, tickPlayers, hasVideos, videoCount, VIDEO_LIMITS, VIDEO_TYPES } from './media.js';
 import { hydrate } from '../state.js';
-import { newDoc, hydrateDoc, docAssets, loadBrand, saveBrand, pageBg, formatById, presetBg } from './doc.js';
+import { newDoc, hydrateDoc, docAssets, docVideos, loadBrand, saveBrand, pageBg, formatById, presetBg } from './doc.js';
 import { LayoutStore } from './store.js';
 import { createBoard } from './board.js';
 import { createActions, templateFonts } from './actions.js';
@@ -26,6 +27,10 @@ import { saveLayout, loadLayout } from './library.js';
 import { composePage } from './bg.js';
 
 const DOC_KEY = 'hueloop:layout:v1';
+/** Photos: up to this many at a time, each up to this big, kept at up to this many pixels wide or high. */
+const MAX_UPLOAD = 30;
+const MAX_PHOTO_BYTES = 50 * 1024 * 1024;
+const PHOTO_MAX_SIDE = 3840;
 const UPLOADS_KEY = 'hueloop:layout:uploads';
 export const HANDOFF = { fromStudio: 'hueloop:layout:from-studio', editBg: 'hueloop:layout:bg-edit', bgDone: 'hueloop:layout:bg-done' };
 const $ = (id) => document.getElementById(id);
@@ -116,7 +121,13 @@ async function main() {
     toast('Graphics context lost: reload the page if the background stays blank.', { error: true, ms: 6000 });
   });
 
-  restoreAssets([...docAssets(store.doc), ...uploads]).then(() => panels?.sync('uploads'));
+  restoreAssets([...docAssets(store.doc), ...uploads.filter((id) => !isVideo(id))]).then(() => panels?.sync('uploads'));
+  // Videos come back from this browser's storage; frames showing one are drawn again once it's in.
+  const videosBack = () => restoreVideos([...docVideos(store.doc), ...uploads.filter(isVideo)]).then(() => {
+    board?.redraw();
+    panels?.sync('uploads');
+    syncTop?.();
+  });
 
   // ---- Board, actions, panels, inspector
   let inspector = null;
@@ -140,6 +151,7 @@ async function main() {
     },
   });
   const actions = createActions({ store, board, getBrand });
+  board.setCanSwap((i) => !!actions.collageOf(store.doc, i));
 
   const setBrand = (b) => {
     brand = { ...brand, ...b };
@@ -151,34 +163,60 @@ async function main() {
 
   // Files: uploads, drops and pastes all come here.
   async function importFiles(files, { at = null, into = null, pageI = null } = {}) {
-    const imgs = [...files].filter((f) => /^image\//.test(f.type) || /\.(heic|heif|avif|webp|png|jpe?g|gif)$/i.test(f.name));
-    if (!imgs.length) {
-      if (files.length) toast('That file is not a picture', { error: true });
+    const isImg = (f) => /^image\//.test(f.type) || /\.(heic|heif|avif|webp|png|jpe?g|gif)$/i.test(f.name);
+    const isVid = (f) => VIDEO_TYPES.test(f.type) || VIDEO_TYPES.test(f.name);
+    const media = [...files].filter((f) => isImg(f) || isVid(f));
+    if (!media.length) {
+      if (files.length) toast('That file is not a photo or a video', { error: true });
       return;
     }
-    let first = null;
-    for (const f of imgs.slice(0, 20)) {
+    const ids = [];
+    if (media.length > MAX_UPLOAD) toast(`${MAX_UPLOAD} files at a time: the first ${MAX_UPLOAD} are added`);
+    let busyToast = media.some(isVid);
+    for (const f of media.slice(0, MAX_UPLOAD)) {
       try {
-        const url = await fileToDataUrl(f, 2560);
-        const id = addAsset(url);
-        await getAsset(id).promise;
-        persistAsset(id);
+        let id;
+        if (isVid(f)) {
+          if (busyToast) toast('Adding your video…', { ms: 2500 });
+          busyToast = false;
+          id = await addVideoFile(f);
+        } else {
+          if (f.size > MAX_PHOTO_BYTES) throw new Error(`${f.name} is over ${MAX_PHOTO_BYTES / 1024 / 1024} MB`);
+          // Kept up to 3840 px on the long side: sharp in any export, even a story at 2×.
+          const url = await fileToDataUrl(f, PHOTO_MAX_SIDE);
+          id = addAsset(url);
+          await getAsset(id).promise;
+          persistAsset(id);
+        }
         uploads = [id, ...uploads.filter((x) => x !== id)].slice(0, 80);
         write(UPLOADS_KEY, JSON.stringify(uploads));
-        if (!first) first = id;
+        ids.push(id);
       } catch (e) {
-        toast(e.message || 'That picture could not be opened', { error: true });
+        toast(e.message || 'That file could not be opened', { error: true, ms: 5000 });
       }
     }
     panels.sync('uploads');
-    if (!first) return;
+    if (!ids.length) return;
     if (pageI != null && pageI !== store.page) store.setPage(pageI);
-    if (into || at) actions.addPhoto(first, { at, into });
-    else if (imgs.length === 1 || store.selected().some((el) => el.type === 'photo')) actions.addPhoto(first);
-    toast(imgs.length > 1 ? `${imgs.length} photos added to Your photos` : 'Photo added');
+    // A layout plays up to four videos: more stay in Your photos.
+    let room = VIDEO_LIMITS.perLayout - videoCount(store.doc) + (into && isVideo(store.find(into)?.el?.src) ? 1 : 0);
+    const place = ids.filter((id) => !isVideo(id) || room-- > 0);
+    if (place.length < ids.length) toast(`A layout plays up to ${VIDEO_LIMITS.perLayout} videos: the others are in Your photos`, { ms: 5000 });
+    if (!place.length) return;
+    const one = place.length === 1;
+    const what = (n) => (place.every(isVideo) ? (n === 1 ? 'Video' : 'videos') : place.some(isVideo) ? (n === 1 ? 'File' : 'photos and videos') : n === 1 ? 'Photo' : 'photos');
+    if (into || at) actions.addPhoto(place[0], { at, into });
+    else if (one && store.selected().some((el) => el.type === 'photo')) actions.addPhoto(place[0]);
+    else {
+      // They fill the empty (or sample) frames in order, from the page you are on: a collage in one go.
+      const placed = actions.fillFrames(place);
+      if (placed) toast(placed === place.length ? (one ? `${what(1)} placed in the frame` : `${placed} ${what(2)} placed in the frames`) : `${placed} placed in the frames, the rest are in Your photos`);
+      else if (one) actions.addPhoto(place[0]);
+      else toast(`${place.length} ${what(2)} added to Your photos`);
+    }
   }
   let replaceTarget = '';
-  const filePick = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  const filePick = h('input', { type: 'file', accept: 'image/*,video/mp4,video/quicktime,video/webm,.mov,.m4v', multiple: true, hidden: true });
   document.body.append(filePick);
   filePick.addEventListener('change', () => {
     importFiles([...filePick.files], { into: replaceTarget || null });
@@ -206,6 +244,8 @@ async function main() {
       replaceTarget = store.sel[0] || '';
       filePick.click();
     },
+    onCollages: () => panels.showCollages(),
+    onAddPhotos: () => panels.pickPhotos(),
   });
 
   // ---- Pages bar under the board
@@ -213,8 +253,8 @@ async function main() {
 
   // ---- Dialogs
   const formats = createFormatDialog({
-    onPick: async (f, size, { start }) => {
-      if (start) await startNew(f, size);
+    onPick: async (f, size, { start, mode }) => {
+      if (start) await startNew(f, size, mode);
       else await actions.setFormat(f.id, size.w, size.h);
       board.zoomFit();
     },
@@ -224,25 +264,36 @@ async function main() {
     store, pro, account, getBrand, renderer,
     setBusy: (v) => {
       exporting = v;
+      syncPlayers(store.doc, playing && !v);
     },
   });
   const preview = createPreview({ store, getBrand });
 
-  /** A new layout in a format, started from a template made for it. */
-  async function startNew(f, size) {
+  /**
+   * A new layout in a format, started from a template made for it, or (`mode` 'collage') from a
+   * photo collage made for it, or blank.
+   */
+  async function startNew(f, size, mode = 'template') {
     await saveNow();
     const d = newDoc({ format: f.id, bg: pendingBg || store.doc.bg, name: f.app === 'Custom' ? 'Custom layout' : `${f.app} ${f.name.toLowerCase()}` });
     pendingBg = null;
     d.w = size.w;
     d.h = size.h;
-    if (f.pages) d.pages = d.pages.slice(0, 1);
+    if (f.pages && mode !== 'blank') d.pages = d.pages.slice(0, 1);
     store.replace(d);
     await templateFonts();
-    if (f.pages) await actions.applyCarousel(f.id === 'li-carousel' ? 'linkedin' : f.id === 'tiktok-carousel' ? 'photo-dump' : 'tips', f.pages);
-    else if (f.id !== 'custom') await actions.applyTemplate(f.id === 'yt-thumb' ? 'thumbnail' : ['ig-story', 'fb-story', 'ig-reel', 'tiktok'].includes(f.id) ? 'new-post' : 'photo-card');
+    const tall = size.h / size.w >= 1.6;
+    if (mode === 'collage') {
+      if (f.pages) await actions.applyCarousel('collage-dump', f.pages);
+      else await actions.applyTemplate(tall ? 'c-story-stack' : size.w > size.h * 1.3 ? 'c-trio-left' : 'c-quad');
+    } else if (mode === 'template') {
+      if (f.pages) await actions.applyCarousel(f.id === 'li-carousel' ? 'linkedin' : f.id === 'tiktok-carousel' ? 'photo-dump' : 'tips', f.pages);
+      else if (f.id !== 'custom') await actions.applyTemplate(f.id === 'yt-thumb' ? 'thumbnail' : tall ? 'new-post' : 'photo-card');
+    }
     store.commit();
     panels.setView('templates');
-    if (f.pages) panels.showCarousels();
+    if (mode === 'collage' && !f.pages) panels.showCollages();
+    else if (f.pages) panels.showCarousels();
   }
 
   // ---- Top bar
@@ -275,8 +326,9 @@ async function main() {
   const setPlaying = (v) => {
     playing = v;
     playBtn.replaceChildren(icon(playing ? 'pause' : 'play', 15));
-    playBtn.title = playing ? 'Pause the background (Space)' : 'Play the background (Space)';
+    playBtn.title = playing ? 'Pause (Space)' : 'Play the background and videos (Space)';
     board.liveDirty = true;
+    syncPlayers(store.doc, playing && !exporting);
   };
   setPlaying(playing);
   playBtn.addEventListener('click', () => setPlaying(!playing));
@@ -295,6 +347,7 @@ async function main() {
       if (!d) return toast('That layout could not be opened', { error: true });
       store.replace(hydrateDoc(d));
       await restoreAssets(docAssets(store.doc));
+      await videosBack();
       board.zoomFit();
       toast(`Opened “${store.doc.name}”`);
     },
@@ -309,7 +362,7 @@ async function main() {
     undoBtn.disabled = !store.canUndo;
     redoBtn.disabled = !store.canRedo;
     if (document.activeElement !== nameEl) nameEl.value = d.name;
-    playBtn.hidden = !d.motion;
+    playBtn.hidden = !d.motion && !hasVideos(d);
   }
 
   // ---- Changes: saved in this browser as you work (the layout, and a copy in Your layouts).
@@ -331,10 +384,21 @@ async function main() {
     }
     await saveLayout(d, thumb);
   }
+  // Pages with videos on them (drawn again every frame while they play).
+  let videoPages = [];
   store.subscribe((kind, info = {}) => {
     const live = info.live;
+    if (!live) {
+      videoPages = store.doc.pages.map((p, i) => (p.elements.some((el) => el.type === 'photo' && isVideo(el.src)) ? i : -1)).filter((i) => i >= 0);
+      syncPlayers(store.doc, playing && !exporting);
+    }
     switch (kind) {
       case 'elements':
+        // 3D shapes are drawn with the background: it is drawn again when they change.
+        if (store.doc.pages.some((p) => p.elements.some((el) => el.type === 'solid'))) {
+          board.liveDirty = true;
+          if (!live) board.requestStills();
+        }
         if (!live) board.redraw();
         inspector.syncLive();
         if (!live) inspector.sync();
@@ -365,6 +429,9 @@ async function main() {
       case 'motion':
         board.liveDirty = true;
         panels.sync('motion');
+        break;
+      case 'collage':
+        panels.sync('collage');
         break;
       case 'pages':
       case 'format':
@@ -434,7 +501,9 @@ async function main() {
       actions.addPhoto(src, { at, into });
       return;
     }
-    importFiles([...(e.dataTransfer?.files || [])], { at, into, pageI: pt.inside ? pt.i : null });
+    // One file lands where it is dropped (or in the frame under it); several fill the frames.
+    const files = [...(e.dataTransfer?.files || [])];
+    importFiles(files, files.length > 1 ? { pageI: pt.inside ? pt.i : null } : { at, into, pageI: pt.inside ? pt.i : null });
   });
   document.addEventListener('paste', (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -562,7 +631,7 @@ async function main() {
       case ' ':
         if (t instanceof HTMLButtonElement) return;
         e.preventDefault();
-        if (store.doc.motion) setPlaying(!playing);
+        if (store.doc.motion || hasVideos(store.doc)) setPlaying(!playing);
         break;
       case '+':
       case '=':
@@ -621,6 +690,11 @@ async function main() {
         acc = 0;
         frames = 0;
       }
+    }
+    // Videos in frames: each loops in its part, and the pages showing one are drawn again.
+    if (videoPages.length && playing && !exporting && !document.hidden) {
+      tickPlayers();
+      board.redraw(videoPages);
     }
     if (!board.liveDirty || document.hidden || exporting) return;
     board.renderLive(d.motion ? time / dur : d.bgTime, d.motion ? pass : 0, animate ? quality : 1);
@@ -682,6 +756,7 @@ async function main() {
   }
 
   // ---- Go
+  videosBack().then(() => store.emit('videos'));
   const view = read('hueloop:layout:view');
   panels.setView(VIEWS.some((v) => v.id === view) ? view : 'templates');
   if (narrow.matches) panels.setView('');
@@ -706,7 +781,7 @@ async function main() {
   void pageStill;
 
   // For automated checks on a local copy.
-  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.layouts = { store, board, actions, panels, renderer, exporter, preview, formats };
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.layouts = { store, board, actions, panels, renderer, exporter, preview, formats, playerStates };
 }
 
 // ---------------------------------------------------------------- pages bar

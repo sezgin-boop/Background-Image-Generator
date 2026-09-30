@@ -15,8 +15,10 @@ import { setPath } from '../state.js';
 import { createPresetBrowser } from '../ui/preset-browser.js';
 import { TEMPLATES, CAROUSELS, TEMPLATE_CATS, buildPage, carouselRoles, carouselById, templateById } from './templates.js';
 import { SAMPLES, sampleUrl, GLYPHS, drawElement, drawPage, picturesReady } from './draw.js';
-import { makeElement, pageBg, presetBg } from './doc.js';
-import { pageStill, bgKey } from './bg.js';
+import { makeElement, pageBg, presetBg, SOLID_SHAPES } from './doc.js';
+import { pageStill, bgKey, solidObject } from './bg.js';
+import { renderThumbnailAsync } from '../export.js';
+import { isVideo, clipOf, clock, VIDEO_LIMITS } from './media.js';
 import { templateFonts } from './actions.js';
 
 const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 250 }) : setTimeout(fn, 16));
@@ -44,6 +46,16 @@ export const TEXT_STYLES = [
   { name: 'Pill', sample: 'Link in bio', props: { font: 'inter', weight: 700, size: 34, bgMode: 'box', bg: '#ffffff', color: '#15151a', bgRadius: 1, bgPad: 0.8, hug: true } },
   { name: 'Glow', sample: 'Neon nights', props: { font: 'poppins', weight: 700, size: 84, glow: 0.8, color: '#ffffff', glowColor: '#ff5ec8' } },
   { name: 'Body', sample: 'A short paragraph that tells the story.', props: { font: 'inter', weight: 400, size: 36, lineHeight: 1.42 } },
+  { name: 'Modern', sample: 'Fresh start', props: { font: 'jakarta', weight: 800, size: 92, spacing: -0.03, lineHeight: 1.0 } },
+  { name: 'Classic', sample: 'The Journal', props: { font: 'playfair', weight: 700, size: 92, lineHeight: 1.02 } },
+  { name: 'Luxury', sample: 'Maison', props: { font: 'cinzel', weight: 500, upper: true, spacing: 0.2, size: 72 } },
+  { name: 'Script', sample: 'with love', props: { font: 'greatvibes', weight: 400, size: 128, lineHeight: 1.1 } },
+  { name: 'Signature', sample: 'Anna Lee', props: { font: 'delafield', weight: 400, size: 150, lineHeight: 1.1 } },
+  { name: 'Marker', sample: 'Must see!', props: { font: 'marker', weight: 400, size: 84 } },
+  { name: 'Retro', sample: 'Good vibes', props: { font: 'shrikhand', weight: 400, size: 96, lineHeight: 1.05 } },
+  { name: 'Thumbnail', sample: 'I tried it', props: { font: 'luckiest', weight: 400, upper: true, size: 116, lineHeight: 1.0, shadow: 0.7 } },
+  { name: 'Bubble', sample: 'Yay!', props: { font: 'fredoka', weight: 700, size: 104 } },
+  { name: 'Typewriter', sample: 'Dear diary,', props: { font: 'courier', weight: 400, size: 48, lineHeight: 1.3 } },
 ];
 
 const SHAPES = [
@@ -70,6 +82,7 @@ const FRAMES = [
   { name: 'Arch', props: { shape: 'arch' } },
   { name: 'Pill', props: { shape: 'pill' } },
   { name: 'Polaroid', props: { shape: 'rect', border: 26, borderColor: '#ffffff', shadow: 0.5 } },
+  { name: 'Heart', props: { shape: 'heart' } },
 ];
 
 const STICKERS = [
@@ -116,6 +129,8 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     railBtns.forEach((b) => b.classList.toggle('active', b.dataset.view === id));
     for (const [k, v] of views) v.el.classList.toggle('active', k === id);
     if (id === 'templates') templatesUi.show();
+    if (id === 'text') textUi.show();
+    if (id === 'elements') elementsUi.show();
     if (id === 'background') bgUi.show();
     if (id === 'layers') layersUi.sync();
     try {
@@ -131,14 +146,22 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
   const templatesUi = (() => {
     let tab = 'single';
     let cat = 'all';
+    let count = 'all';
     const tabs = h('div', { class: 'segmented lp-tabs' },
-      ...[['single', 'Single page'], ['carousel', 'Carousels']].map(([v, l]) => h('button', { type: 'button', class: 'seg-btn', 'data-v': v, onclick: () => setTab(v) }, l)));
+      ...[['single', 'Single page'], ['collage', 'Collages'], ['carousel', 'Carousels']].map(([v, l]) => h('button', { type: 'button', class: 'seg-btn', 'data-v': v, onclick: () => setTab(v) }, l)));
     const chips = h('div', { class: 'cat-strip lp-cats' }, TEMPLATE_CATS.map((c) => h('button', { type: 'button', class: 'filter-chip', 'data-cat': c.id, onclick: () => setCat(c.id) }, c.label)));
+    // Collages by how many photos they hold.
+    const COUNTS = [['all', 'All', () => true], ['2', '2 photos', (n) => n === 2], ['3', '3', (n) => n === 3], ['4', '4', (n) => n === 4], ['5', '5–6', (n) => n === 5 || n === 6], ['7', '7+', (n) => n >= 7]];
+    const counts = h('div', { class: 'cat-strip lp-cats' }, COUNTS.map(([id, label]) => h('button', { type: 'button', class: 'filter-chip', 'data-count': id, onclick: () => {
+      count = id;
+      render();
+    } }, label)));
+    const fillBtn = h('button', { type: 'button', class: 'btn small lp-fill', onclick: () => photosUi.pick() }, icon('upload', 14), 'Add photos to fill the frames');
     const hint = h('p', { class: 'note lp-hint' });
     const grid = h('div', { class: 'lp-tpl-grid' });
-    const body = h('div', { class: 'view-body lp-pad' }, hint, grid);
+    const body = h('div', { class: 'view-body lp-pad' }, hint, fillBtn, grid);
     const { head } = view('templates', 'Templates', body);
-    head.append(tabs, chips);
+    head.append(tabs, chips, counts);
 
     const cache = new Map(); // key -> object URL of the thumbnail
     let queue = [];
@@ -163,17 +186,24 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     function keyFor(t) {
       const d = store.doc;
       const i = store.page;
-      return [t.id, tab, d.w, d.h, bgKey(pageBg(d, d.pages[i])), d.seamless, JSON.stringify(getBrand())].join('|');
+      return [t.id, tab, d.w, d.h, bgKey(pageBg(d, d.pages[i])), d.seamless, JSON.stringify(getBrand()), JSON.stringify(d.pages[i].collage)].join('|');
     }
     function render() {
       queue = [];
       tabs.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === tab));
       chips.hidden = tab !== 'single';
+      counts.hidden = tab !== 'collage';
+      fillBtn.hidden = tab !== 'collage';
       chips.querySelectorAll('.filter-chip').forEach((b) => b.classList.toggle('active', b.dataset.cat === cat));
-      const list = tab === 'single' ? TEMPLATES.filter((t) => cat === 'all' || t.cat === cat) : CAROUSELS;
+      counts.querySelectorAll('.filter-chip').forEach((b) => b.classList.toggle('active', b.dataset.count === count));
+      const fits = COUNTS.find((c) => c[0] === count)?.[2] || (() => true);
+      const list = tab === 'single' ? TEMPLATES.filter((t) => t.cat !== 'collage' && (cat === 'all' || t.cat === cat))
+        : tab === 'collage' ? TEMPLATES.filter((t) => t.cat === 'collage' && fits(t.photos || 0)) : CAROUSELS;
       hint.textContent = tab === 'single'
         ? 'Templates are drawn on your background and pick readable text colors for it. Click one to use it on this page.'
-        : 'A whole carousel: a cover, content pages and an end page. Set how many pages below the board.';
+        : tab === 'collage'
+          ? 'Photo collages on your background. Add several photos at once and they fill the frames in order; drag one photo onto another to swap them. Spacing and corners are on the right.'
+          : 'A whole carousel: a cover, content pages and an end page. Set how many pages below the board.';
       const { w, h: th } = tileSize();
       grid.classList.toggle('carousel', tab === 'carousel');
       grid.classList.toggle('tall', store.doc.h / store.doc.w > 1.6);
@@ -184,12 +214,13 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
         if (cache.has(k)) img.src = cache.get(k);
         else io.observe(img);
         const n = tab === 'carousel' ? (store.doc.pages.length > 1 ? store.doc.pages.length : t.count) : 0;
+        const note = n ? `${n} pages` : tab === 'collage' && t.photos ? `${t.photos} photos` : '';
         return h('button', {
           type: 'button', class: 'lp-tpl', title: t.pro ? `${t.name} · Pro template (free exports carry a watermark)` : t.name,
           onclick: () => (tab === 'carousel' ? actions.applyCarousel(t.id) : actions.applyTemplate(t.id)),
         },
         h('span', { class: 'lp-tpl-img' }, img, t.pro ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null, t.seamless ? h('span', { class: 'lp-chip-seam' }, 'Seamless') : null),
-        h('span', { class: 'lp-tpl-name' }, t.name, n ? h('span', { class: 'lp-tpl-n' }, `${n} pages`) : null));
+        h('span', { class: 'lp-tpl-name' }, t.name, note ? h('span', { class: 'lp-tpl-n' }, note) : null));
       }));
     }
     function enqueue(img) {
@@ -260,7 +291,10 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     let refreshTimer = 0;
     return {
       show() {
-        if (store.doc.pages.length > 1 && !grid.childElementCount) tab = 'carousel';
+        if (!grid.childElementCount) {
+          if (store.doc.pages.length > 1) tab = 'carousel';
+          else if (actions.collageOf(store.doc, store.page)) tab = 'collage';
+        }
         render();
       },
       /** The background, format or your details changed: draw the thumbnails again. */
@@ -275,19 +309,25 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
   // ================================================================ photos
 
   const photosUi = (() => {
-    const input = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+    const input = h('input', { type: 'file', accept: 'image/*,video/mp4,video/quicktime,video/webm,.mov,.m4v', multiple: true, hidden: true });
     input.addEventListener('change', () => {
       onUpload([...input.files]);
       input.value = '';
     });
     const drop = h('button', { type: 'button', class: 'lp-drop', onclick: () => input.click() },
-      icon('upload', 22), h('b', null, 'Upload photos'), h('span', null, 'or drop them anywhere on the page'));
+      icon('upload', 22), h('b', null, 'Upload photos or videos'), h('span', null, 'or drop them anywhere on the page'));
+    const limits = h('details', { class: 'lp-limits' },
+      h('summary', null, 'What you can upload'),
+      h('ul', null,
+        h('li', null, h('b', null, 'Photos: '), 'JPG, PNG, WebP, AVIF, GIF or HEIC (where your browser opens it), up to 50 MB each, 30 at a time. Big ones are kept at 3840 px on the long side, sharp enough for any export.'),
+        h('li', null, h('b', null, 'Videos: '), `MP4, MOV or WebM, up to ${VIDEO_LIMITS.bytes / 1024 / 1024} MB and ${VIDEO_LIMITS.seconds / 60} minutes each. A frame plays up to ${VIDEO_LIMITS.use} seconds of a clip (you choose which part), and a layout up to ${VIDEO_LIMITS.perLayout} videos.`),
+        h('li', null, 'Everything stays in this browser: nothing is uploaded to a server.')));
     const mine = h('div', { class: 'lp-photo-grid' });
-    const mineHead = h('div', { class: 'subhead' }, 'Your photos');
+    const mineHead = h('div', { class: 'subhead' }, 'Your photos and videos');
     const samples = h('div', { class: 'lp-photo-grid' }, SAMPLES.map((n) => photoTile(`sample:${n}`, sampleUrl(n), false)));
     const body = h('div', { class: 'view-body lp-pad' },
-      input, drop,
-      h('p', { class: 'note' }, 'Click a photo to add it, or to put it in the frame you selected. Drag one onto a frame to fill it. Double-click a photo on the page to move it inside its frame.'),
+      input, drop, limits,
+      h('p', { class: 'note' }, 'Click a photo or video to add it, or to put it in the frame you selected. Drag one onto a frame to fill it. Double-click one on the page to move it inside its frame.'),
       mineHead, mine,
       h('div', { class: 'subhead' }, 'Sample pictures'),
       h('p', { class: 'note' }, 'Made from Hueloop presets, free to use.'),
@@ -296,7 +336,9 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
 
     function photoTile(src, url, removable) {
       const img = h('img', { src: url, alt: '', loading: 'lazy', draggable: 'false' });
-      const b = h('button', { type: 'button', class: 'lp-photo', draggable: 'true', title: 'Add this photo', onclick: () => actions.addPhoto(src) }, img);
+      const clip = isVideo(src) ? clipOf(src) : null;
+      const b = h('button', { type: 'button', class: 'lp-photo', draggable: 'true', title: clip ? `Add this video (${clip.name})` : 'Add this photo', onclick: () => actions.addPhoto(src) },
+        img, clip ? h('span', { class: 'lp-vid-badge' }, icon('play', 10), clock(clip.duration)) : null);
       b.addEventListener('dragstart', (e) => {
         e.dataTransfer.setData('text/x-hueloop-src', src);
         e.dataTransfer.effectAllowed = 'copy';
@@ -308,8 +350,8 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
       return wrap;
     }
     function sync() {
-      const ids = getUploads().filter((id) => getAsset(id));
-      mine.replaceChildren(...ids.map((id) => photoTile(id, getAsset(id).url, true)));
+      const ids = getUploads().filter((id) => (isVideo(id) ? clipOf(id) : getAsset(id)));
+      mine.replaceChildren(...ids.map((id) => photoTile(id, isVideo(id) ? clipOf(id).poster : getAsset(id).url, true)));
       mineHead.hidden = !ids.length;
       mine.hidden = !ids.length;
     }
@@ -328,7 +370,6 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     ].map(([label, props], i) => h('button', { type: 'button', class: `lp-addtext t${i}`, onclick: () => actions.addText(props) }, label));
     const styles = h('div', { class: 'lp-styles' }, TEXT_STYLES.map((s) => {
       const f = FONTS.find((x) => x.id === s.props.font);
-      loadFont(s.props.font, s.props.weight, s.props.italic);
       const p = s.props;
       const prev = h('span', { class: 'lp-style-prev' }, p.upper ? s.sample.toUpperCase() : s.sample);
       Object.assign(prev.style, {
@@ -375,7 +416,17 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
       fields.forEach((f) => document.activeElement !== f && (f.value = b[f.dataset.k] || ''));
     }
     sync();
-    return { sync, addStyled };
+    let fontsAsked = false;
+    return {
+      sync,
+      addStyled,
+      /** The styles' fonts are loaded the first time the Text panel is opened. */
+      show() {
+        if (fontsAsked) return;
+        fontsAsked = true;
+        TEXT_STYLES.forEach((st) => loadFont(st.props.font, st.props.weight, st.props.italic));
+      },
+    };
   })();
 
   // ================================================================ elements
@@ -399,20 +450,57 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
       if (p.full) Object.assign(el, { x: 8, y: 8, w: 48, h: 48, fill: '#ffffff', fill2: '#ffffff' });
       drawElement(ctx, el);
     }, () => addShape(s.props)));
-    const frameTiles = FRAMES.map((f) => tile(f, (ctx) => {
+    const drawFrame = (f) => (ctx) => {
       const el = makeElement('photo', { ...f.props, src: 'sample:sunset-glow', x: 12, y: 10, w: 40, h: 44, radius: f.props.radius ? 9 : 0, border: f.props.border ? 4 : 0 });
-      if (f.props.shape === 'circle') Object.assign(el, { y: 12, h: 40 });
+      if (f.props.shape === 'circle' || f.props.shape === 'heart') Object.assign(el, { y: 12, h: 40 });
       drawElement(ctx, el, { editor: true });
-    }, () => addFrame(f.props), 'frame'));
+    };
+    const frameTiles = FRAMES.map((f) => tile(f, drawFrame(f), () => addFrame(f.props), 'lp-el-frame'));
+    // The sample picture loads after the tiles are first drawn: draw them again once it's in.
+    getAsset('sample:sunset-glow')?.promise.then(() => frameTiles.forEach((t, i) => {
+      const c = t.querySelector('canvas');
+      const ctx = c.getContext('2d');
+      ctx.setTransform(dpr(), 0, 0, dpr(), 0, 0);
+      ctx.clearRect(0, 0, 64, 64);
+      drawFrame(FRAMES[i])(ctx);
+    }));
     const iconTiles = Object.entries(GLYPHS).map(([k, g]) => tile({ name: g.label }, (ctx) => {
       drawElement(ctx, makeElement('icon', { glyph: k, x: 14, y: 14, w: 36, h: 36, color: '#ffffff', weight: 1.8, filled: !!g.fill }));
-    }, () => actions.addIcon(k, { filled: !!g.fill }), 'icon'));
+    }, () => actions.addIcon(k, { filled: !!g.fill }), 'lp-el-icon'));
     const stickerTiles = STICKERS.map((s) => {
       const b = h('button', { type: 'button', class: 'lp-sticker', onclick: () => textUi.addStyled({ sample: s.props.text, props: { ...s.props } }) }, s.name);
       return b;
     });
+    // 3D shapes: real renders of each, made the first time the panel is opened.
+    const solidTiles = SOLID_SHAPES.map(([shape, label, ch]) => {
+      const img = h('img', { alt: '', width: 64, height: 64, hidden: true });
+      const b = h('button', { type: 'button', class: 'lp-el lp-el-solid', title: `3D ${label.toLowerCase()}: bends and reflects the background`, onclick: () => actions.addSolid(shape) },
+        h('span', { class: 'lp-solid-img' }, h('span', { class: 'lp-solid-ch' }, ch), img), h('span', null, label));
+      return { b, img, shape };
+    });
+    let solidsAsked = false;
+    async function drawSolids() {
+      if (solidsAsked) return;
+      solidsAsked = true;
+      const base = presetBg('aura-cotton-candy');
+      for (const t of solidTiles) {
+        try {
+          const S = 128;
+          const s = { ...base, elements: [solidObject(makeElement('solid', { shape: t.shape, material: t.shape === 'cube' || t.shape === 'star' ? 'chrome' : 'glass', x: 10, y: 10, w: S - 20, h: S - 20 }), 0, S, S)] };
+          s.canvas = { ...s.canvas, width: S, height: S };
+          t.img.src = await renderThumbnailAsync(s, S, S, 0.12);
+          t.img.hidden = false;
+        } catch (e) {
+          console.warn('3D shape tile', e);
+        }
+        await new Promise((r) => idle(r));
+      }
+    }
     const body = h('div', { class: 'view-body lp-pad' },
       h('div', { class: 'subhead' }, 'Shapes'), h('div', { class: 'lp-el-grid' }, shapeTiles),
+      h('div', { class: 'subhead' }, '3D shapes'),
+      h('p', { class: 'note' }, 'Glass, chrome, clay or rainbow: they bend and mirror your background, and turn when it plays. They sit in the background, behind photos and text.'),
+      h('div', { class: 'lp-el-grid' }, solidTiles.map((t) => t.b)),
       h('div', { class: 'subhead' }, 'Photo frames'), h('div', { class: 'lp-el-grid' }, frameTiles),
       h('div', { class: 'subhead' }, 'Stickers'), h('div', { class: 'lp-sticker-grid' }, stickerTiles),
       h('div', { class: 'subhead' }, 'Icons'), h('div', { class: 'lp-el-grid icons' }, iconTiles));
@@ -436,11 +524,12 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     function addFrame(p) {
       const d = store.doc;
       const u = Math.min(d.w, d.h) / 1080;
-      const w = Math.round(d.w * (p.shape === 'circle' ? 0.46 : 0.6));
-      const hh = p.shape === 'circle' ? w : Math.round(w * 1.2);
+      const round = p.shape === 'circle' || p.shape === 'heart';
+      const w = Math.round(d.w * (round ? 0.46 : 0.6));
+      const hh = round ? w : Math.round(w * 1.2);
       actions.add('photo', { ...p, src: '', w, h: hh, radius: (p.radius || 0) * u, border: (p.border || 0) * u });
     }
-    return {};
+    return { show: drawSolids };
   })();
   void elementsUi;
 
@@ -664,8 +753,9 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     view('layers', 'Layers', body);
     let dragId = '';
     const labelOf = (el) => el.name || (el.type === 'text' ? el.text.replace(/\s+/g, ' ').slice(0, 40) || 'Text'
-      : el.type === 'photo' ? (el.src ? 'Photo' : 'Photo frame') : el.type === 'icon' ? `Icon · ${GLYPHS[el.glyph]?.label || ''}` : `${(el.kind || 'shape').replace(/^\w/, (c) => c.toUpperCase())}`);
-    const iconOf = (el) => (el.type === 'text' ? 'text' : el.type === 'photo' ? 'image' : el.type === 'icon' ? 'sparkles' : 'shapes');
+      : el.type === 'photo' ? (el.src ? 'Photo' : 'Photo frame') : el.type === 'icon' ? `Icon · ${GLYPHS[el.glyph]?.label || ''}`
+        : el.type === 'solid' ? `3D ${(SOLID_SHAPES.find((x) => x[0] === el.shape)?.[1] || 'shape').toLowerCase()} · in the background` : `${(el.kind || 'shape').replace(/^\w/, (c) => c.toUpperCase())}`);
+    const iconOf = (el) => (el.type === 'text' ? 'text' : el.type === 'photo' ? 'image' : el.type === 'icon' ? 'sparkles' : el.type === 'solid' ? 'cube' : 'shapes');
     function sync() {
       const page = store.activePage;
       if (!page) return;
@@ -730,7 +820,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
       lastKind = kind;
       if (current === 'layers' && ['elements', 'sel', 'page', 'doc', 'pages'].includes(kind)) layersUi.sync();
       if (current === 'background' && ['bg', 'page', 'doc', 'pages', 'motion', 'moment'].includes(kind)) bgUi.sync();
-      if (['bg', 'format', 'doc', 'pages', 'brand', 'moment'].includes(kind) || (kind === 'page' && current === 'templates')) templatesUi.refresh();
+      if (['bg', 'format', 'doc', 'pages', 'brand', 'moment', 'collage'].includes(kind) || (kind === 'page' && current === 'templates')) templatesUi.refresh();
       if (kind === 'uploads') photosUi.sync();
       if (kind === 'brand') textUi.sync();
     },
@@ -738,6 +828,10 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     showCarousels() {
       setView('templates');
       templatesUi.setTab('carousel');
+    },
+    showCollages() {
+      setView('templates');
+      templatesUi.setTab('collage');
     },
     showBackgroundAdjust() {
       setView('background');

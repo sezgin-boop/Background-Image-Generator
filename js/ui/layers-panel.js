@@ -3,7 +3,14 @@
 
 import { h, icon, toast } from './dom.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, textField } from './controls.js';
-import { FONTS, addAsset, getAsset, persistAsset, fileToDataUrl, onLayersChange } from '../layers.js';
+import { FONTS, FONT_CATS, addAsset, getAsset, persistAsset, fileToDataUrl, onLayersChange } from '../layers.js';
+
+// Fonts grouped the way people look for them: the system ones, then each kind, A to Z.
+const byLabel = (a, b) => a.label.localeCompare(b.label);
+const FONT_OPTIONS = [
+  { group: 'System', items: FONTS.filter((f) => !f.google) },
+  ...FONT_CATS.map(([cat, label]) => ({ group: label, items: FONTS.filter((f) => f.google && f.cat === cat).sort(byLabel) })),
+];
 import { defaultTextBlock } from '../state.js';
 import { remapTracks } from '../keyframes.js';
 import { BLEND_OPTIONS } from './panels.js';
@@ -134,10 +141,7 @@ export function textLayerControls(store) {
     toggle(store, { path: 'text.on', label: 'Show text' }),
     content,
     select(store, {
-      path: 'text.font', label: 'Font', when: on, options: [
-        { group: 'System', items: FONTS.filter((f) => !f.google) },
-        { group: 'Web fonts', items: FONTS.filter((f) => f.google) },
-      ],
+      path: 'text.font', label: 'Font', when: on, options: FONT_OPTIONS,
     }),
     slider(store, { path: 'text.size', label: 'Size', min: 0.02, max: 0.6, step: 0.001, when: on, hint: 'Letter height relative to the canvas height' }),
     slider(store, { path: 'text.weight', label: 'Weight', min: 100, max: 900, step: 100, integer: true, when: on }),
@@ -168,10 +172,6 @@ export function textLayerControls(store) {
 }
 
 const MAX_BLOCKS = 12;
-const FONT_OPTIONS = [
-  { group: 'System', items: FONTS.filter((f) => !f.google) },
-  { group: 'Web fonts', items: FONTS.filter((f) => f.google) },
-];
 
 /**
  * More text: extra blocks with their own words, font, size, color and place (a headline, a name,

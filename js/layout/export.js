@@ -15,6 +15,7 @@ import { drawPage, picturesReady, fontsReadyFor, bounds } from './draw.js';
 import { bgState } from './bg.js';
 import { templateById, carouselById } from './templates.js';
 import { jpegPdf } from './pdf.js';
+import { beginExport as startVideos, exportAt, endExport as endVideos, videoLength, videoCount, pageSound, hasVideos, isVideo } from './media.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIME = { png: 'image/png', jpg: 'image/jpeg' };
@@ -104,27 +105,72 @@ async function pagePictures(doc, idx, { scale = 1, format = 'png', watermark, br
   const H = Math.round(doc.h * scale);
   const bg = bgRenderer(doc, W, H);
   const out = [];
-  for (let k = 0; k < idx.length; k++) {
-    if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
-    const i = idx[k];
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    const ctx = c.getContext('2d');
-    bg.draw(ctx, i, doc.bgTime);
-    drawPage(ctx, doc, i, { scale: W / doc.w, brand });
-    if (watermark) drawWatermark(ctx, W, H);
-    const blob = await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this picture.'))), MIME[format], 0.94));
-    out.push({ blob, i, W, H });
-    onProgress?.((k + 1) / idx.length);
-    await wait(0);
+  // Videos show the first frame of the part they play.
+  await startVideos(doc.seamless ? doc.pages : idx.map((i) => doc.pages[i]));
+  try {
+    for (let k = 0; k < idx.length; k++) {
+      if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+      const i = idx[k];
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const ctx = c.getContext('2d');
+      bg.draw(ctx, i, doc.bgTime);
+      drawPage(ctx, doc, i, { scale: W / doc.w, brand });
+      if (watermark) drawWatermark(ctx, W, H);
+      const blob = await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this picture.'))), MIME[format], 0.94));
+      out.push({ blob, i, W, H });
+      onProgress?.((k + 1) / idx.length);
+      await wait(0);
+    }
+  } finally {
+    endVideos();
   }
   return out;
 }
 
+/** An audio codec this browser can encode for MP4 (AAC where it can, else Opus), or null. */
+async function pickAudio() {
+  if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') return null;
+  for (const [codec, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+    try {
+      if ((await AudioEncoder.isConfigSupported({ codec, sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 })).supported) return { codec, mux };
+    } catch {
+      /* not this one */
+    }
+  }
+  return null;
+}
+
+/** Encode a sound (an AudioBuffer) into a muxer's audio track. */
+async function encodeSound(muxer, buf, codec) {
+  let err = null;
+  const enc = new AudioEncoder({ output: (chunk, meta) => muxer.addAudioChunk(chunk, meta), error: (e) => (err = e) });
+  enc.configure({ codec, sampleRate: buf.sampleRate, numberOfChannels: 2, bitrate: 192000 });
+  const L = buf.getChannelData(0);
+  const R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  const n = 4800;
+  for (let i = 0; i < buf.length; i += n) {
+    if (err) throw err;
+    const len = Math.min(n, buf.length - i);
+    const data = new Float32Array(len * 2);
+    data.set(L.subarray(i, i + len), 0);
+    data.set(R.subarray(i, i + len), len);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: buf.sampleRate, numberOfFrames: len, numberOfChannels: 2, timestamp: Math.round((i / buf.sampleRate) * 1e6), data });
+    enc.encode(ad);
+    ad.close();
+    while (enc.encodeQueueSize > 8) await wait(1);
+  }
+  await enc.flush();
+  enc.close();
+  if (err) throw err;
+}
+
 /**
- * MP4 (or WebM) videos, one per page, `loops` loops of the background long. All pages are encoded
- * together, frame by frame, so a seamless strip is drawn only once per frame.
+ * MP4 videos, one per page: `loops` loops of the background long, or (`loops` 'video') as long as
+ * the longest video on them (60 s at most). All pages are encoded together, frame by frame, so a
+ * seamless strip is drawn only once per frame. Videos in frames step along with the export, and
+ * their sound (each page's own, mixed) goes into its file.
  */
 async function pageVideos(doc, idx, { fps = 30, loops = 1, watermark, brand, onProgress, signal }) {
   const support = videoSupport();
@@ -133,21 +179,43 @@ async function pageVideos(doc, idx, { fps = 30, loops = 1, watermark, brand, onP
   const W = doc.w - (doc.w % 2);
   const H = doc.h - (doc.h % 2);
   const dur = pageBg(doc, doc.pages[idx[0]]).anim?.duration || 12;
-  const total = Math.max(1, Math.round(dur * loops * fps));
+  const pages = idx.map((i) => doc.pages[i]);
+  const vlen = videoLength(pages);
+  const seconds = loops === 'video' && vlen ? vlen : dur * (Number(loops) || 1);
+  const total = Math.max(1, Math.round(seconds * fps));
   const bitrate = videoBitrate(W, H, fps, 'high');
   const picked = await pickEncoderConfig('mp4', W, H, fps, bitrate);
   if (!picked) throw new Error('This browser cannot encode MP4 at this size.');
   const mod = await import('../../vendor/mp4-muxer.mjs');
-  const ovs = overlays(doc, idx, W, H, brand);
-  const outs = idx.map(() => {
+  // Each page's sound (its videos', mixed), where it has any and the browser can encode it.
+  const sounds = await Promise.all(pages.map((p) => pageSound([p], total / fps).catch(() => null)));
+  const audio = sounds.some(Boolean) ? await pickAudio() : null;
+  const outs = idx.map((_, k) => {
     const target = new mod.ArrayBufferTarget();
-    const muxer = new mod.Muxer({ target, video: { codec: picked.mux, width: W, height: H, frameRate: fps }, firstTimestampBehavior: 'offset', fastStart: 'in-memory' });
-    const o = { target, muxer, error: null };
+    const withSound = audio && sounds[k];
+    const muxer = new mod.Muxer({
+      target, video: { codec: picked.mux, width: W, height: H, frameRate: fps }, firstTimestampBehavior: 'offset', fastStart: 'in-memory',
+      ...(withSound ? { audio: { codec: audio.mux, numberOfChannels: 2, sampleRate: sounds[k].sampleRate } } : {}),
+    });
+    const o = { target, muxer, error: null, sound: withSound ? sounds[k] : null };
     o.encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => (o.error = e) });
     o.encoder.configure(picked.config);
     return o;
   });
+  // Pages with a video on them are drawn again every frame; the others' elements once.
+  const hasVid = (i) => [i - 1, i, i + 1].some((j) => (j === i || doc.seamless) && doc.pages[j]?.elements.some((el) => el.type === 'photo' && isVideo(el.src)));
+  const moving = idx.map(hasVid);
+  const vids = moving.some(Boolean) ? await startVideos(doc.seamless ? doc.pages : pages) : [];
+  const ovs = overlays(doc, idx, W, H, brand);
   const bg = bgRenderer(doc, W, H);
+  // A still background is drawn once.
+  const stills = doc.motion ? null : idx.map((i) => {
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    bg.draw(c.getContext('2d'), i, doc.bgTime);
+    return c;
+  });
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -158,23 +226,28 @@ async function pageVideos(doc, idx, { fps = 30, loops = 1, watermark, brand, onP
   try {
     for (let f = 0; f < total; f++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+      if (vids.length) await exportAt(vids, f / fps);
       const x = f / fps / dur;
       const pass = Math.floor(x + 1e-9);
       const t = Math.max(0, x - pass);
       for (let k = 0; k < idx.length; k++) {
         const o = outs[k];
         if (o.error) throw o.error;
-        // Pages with their own backgrounds are drawn at their own loop length.
-        const own = !doc.seamless && pageBg(doc, doc.pages[idx[k]]).anim?.duration;
-        let tt = t;
-        let pp = pass;
-        if (own && own !== dur) {
-          const xx = f / fps / own;
-          pp = Math.floor(xx + 1e-9);
-          tt = Math.max(0, xx - pp);
+        if (stills) ctx.drawImage(stills[k], 0, 0);
+        else {
+          // Pages with their own backgrounds are drawn at their own loop length.
+          const own = !doc.seamless && pageBg(doc, doc.pages[idx[k]]).anim?.duration;
+          let tt = t;
+          let pp = pass;
+          if (own && own !== dur) {
+            const xx = f / fps / own;
+            pp = Math.floor(xx + 1e-9);
+            tt = Math.max(0, xx - pp);
+          }
+          bg.draw(ctx, idx[k], tt, pp);
         }
-        bg.draw(ctx, idx[k], tt, pp);
-        ctx.drawImage(ovs[k], 0, 0);
+        if (moving[k]) drawPage(ctx, doc, idx[k], { scale: W / doc.w, brand });
+        else ctx.drawImage(ovs[k], 0, 0);
         if (watermark) drawWatermark(ctx, W, H);
         yuv = rgbaToI420(ctx.getImageData(0, 0, W, H).data, W, H, { out: yuv });
         const frame = new VideoFrame(yuv, { format: 'I420', codedWidth: W, codedHeight: H, colorSpace: I420_COLOR_SPACE, timestamp: Math.round(f * frameDur), duration: Math.round(frameDur) });
@@ -183,20 +256,22 @@ async function pageVideos(doc, idx, { fps = 30, loops = 1, watermark, brand, onP
         while (o.encoder.encodeQueueSize > 4) await wait(2);
       }
       if (f % 2 === 0) {
-        onProgress?.((f + 1) / total);
+        onProgress?.(((f + 1) / total) * (audio ? 0.95 : 1));
         await wait(0);
       }
     }
     for (const o of outs) {
       await o.encoder.flush();
       if (o.error) throw o.error;
+      if (o.sound) await encodeSound(o.muxer, o.sound, audio.codec);
     }
   } finally {
     for (const o of outs) if (o.encoder.state !== 'closed') o.encoder.close();
+    if (vids.length) endVideos();
   }
   return outs.map((o, k) => {
     o.muxer.finalize();
-    return { blob: new Blob([o.target.buffer], { type: 'video/mp4' }), i: idx[k], W, H, codec: picked.config.codec, seconds: total / fps };
+    return { blob: new Blob([o.target.buffer], { type: 'video/mp4' }), i: idx[k], W, H, codec: picked.config.codec, seconds: total / fps, sound: !!o.sound };
   });
 }
 
@@ -261,12 +336,14 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     const d = store.doc;
     const f = formatById(d.format);
     const n = d.pages.length;
-    if (!d.motion && prefs.kind === 'mp4') prefs.kind = 'png';
+    const withVideos = hasVideos(d);
+    const canVideo = d.motion || withVideos;
+    if (!canVideo && prefs.kind === 'mp4') prefs.kind = 'png';
     if (n < 2 && prefs.kind === 'pdf') prefs.kind = 'png';
     seg(kindSeg, [
       { value: 'png', label: 'PNG', icon: 'image', title: 'Pictures, best quality' },
       { value: 'jpg', label: 'JPG', icon: 'image', title: 'Pictures, smaller files' },
-      { value: 'mp4', label: 'Video', icon: 'film', title: d.motion ? 'MP4 with the background moving' : 'Turn on Animated in Background to export video', disabled: !d.motion },
+      { value: 'mp4', label: 'Video', icon: 'film', title: canVideo ? 'MP4 with the background and your videos moving' : 'Turn on Animated in Background (or add a video) to export video', disabled: !canVideo },
       { value: 'pdf', label: 'PDF', icon: 'file', title: n > 1 ? 'One PDF, a page per slide (LinkedIn carousels)' : 'For layouts with several pages', disabled: n < 2 },
     ], 'kind');
     seg(pagesSeg, [{ value: 'all', label: n > 1 ? `All ${n} pages` : 'This page' }, ...(n > 1 ? [{ value: 'one', label: `Page ${store.page + 1}` }] : [])], 'pages');
@@ -274,8 +351,15 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     seg(scaleSeg, [{ value: 1, label: `${d.w} × ${d.h}` }, { value: 2, label: `${d.w * 2} × ${d.h * 2}`, title: 'Twice as sharp' }], 'scale');
     const dur = pageBg(d, d.pages[store.page]).anim?.duration || 12;
     const maxLoops = Math.max(1, Math.floor(60 / dur));
-    loopsSel.replaceChildren(...Array.from({ length: Math.min(6, maxLoops) }, (_, i) => h('option', { value: String(i + 1) }, `${Math.round(dur * (i + 1) * 10) / 10} s${i ? ` (${i + 1} loops)` : ' (one loop)'}`)));
-    prefs.loops = Math.min(prefs.loops, maxLoops);
+    // With videos, a video export can last as long as they do (the longest, 60 s at most).
+    const expPages = prefs.pages === 'all' ? d.pages : [d.pages[store.page]];
+    const vlen = videoLength(expPages);
+    loopsSel.replaceChildren(
+      ...(vlen ? [h('option', { value: 'video' }, `${Math.round(vlen * 10) / 10} s (as long as your video${videoCount(d) > 1 ? 's' : ''})`)] : []),
+      ...(d.motion ? Array.from({ length: Math.min(6, maxLoops) }, (_, i) => h('option', { value: String(i + 1) }, `${Math.round(dur * (i + 1) * 10) / 10} s${i ? ` (${i + 1} loops)` : ' (one loop)'}`)) : []));
+    if (vlen && (prefs.loops === 'video' || !prefs.loopsChosen || !d.motion)) prefs.loops = 'video';
+    else if (prefs.loops === 'video') prefs.loops = 1;
+    if (prefs.loops !== 'video') prefs.loops = Math.min(prefs.loops, maxLoops);
     loopsSel.value = String(prefs.loops);
     seg(fpsSeg, [{ value: 30, label: '30 fps' }, { value: 60, label: '60 fps', pro: `Free videos are up to ${FREE_MAX_FPS} fps. Pro exports 60 fps.` }], 'fps');
     if (!isPro() && prefs.fps > FREE_MAX_FPS) prefs.fps = 30;
@@ -287,7 +371,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     const many = prefs.kind === 'pdf' || (n > 1 && prefs.pages === 'all');
     how.textContent = prefs.kind === 'pdf'
       ? `One PDF with ${n} pages. On LinkedIn, add it as a document: every page becomes a slide.`
-      : video ? `${many ? `${n} MP4 videos in a ZIP, numbered in order` : 'An MP4 video'} that loops seamlessly, ${d.w} × ${d.h}. ${f.app === 'Instagram' && many ? 'Instagram takes videos in carousels too.' : ''}`
+      : video ? `${many ? `${n} MP4 videos in a ZIP, numbered in order` : 'An MP4 video'}, ${d.w} × ${d.h}${withVideos ? ', with your videos playing and their sound' : ', looping seamlessly'}. ${f.app === 'Instagram' && many ? 'Instagram takes videos in carousels too.' : ''}`
         : many ? `${n} ${prefs.kind.toUpperCase()} pictures in a ZIP, numbered in order. ${f.app === 'Instagram' || f.app === 'TikTok' ? `Pick them in that order when you post the carousel on ${f.app}.` : ''}`
           : `A ${prefs.kind.toUpperCase()} picture, ${d.w * prefs.scale} × ${d.h * prefs.scale}.`;
     goBtn.replaceChildren(icon('download', 16), many ? (prefs.kind === 'pdf' ? 'Download PDF' : 'Download ZIP') : 'Download');
@@ -310,7 +394,11 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     quotaNote.hidden = !q;
     paintStrip();
   }
-  loopsSel.addEventListener('change', () => (prefs.loops = Number(loopsSel.value) || 1));
+  loopsSel.addEventListener('change', () => {
+    prefs.loops = loopsSel.value === 'video' ? 'video' : Number(loopsSel.value) || 1;
+    prefs.loopsChosen = true;
+    render();
+  });
 
   let stripKey = '';
   async function paintStrip() {

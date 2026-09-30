@@ -6,14 +6,18 @@ import { getPath, setPath } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { FONTS, loadFont } from '../layers.js';
 import { staticThumb } from '../preset-thumbs.js';
-import { slider, select, segmented, toggle, color, textField } from '../ui/controls.js';
+import { slider, select, segmented, toggle, color, textField, choices } from '../ui/controls.js';
 import { fitText, GLYPHS } from './draw.js';
-import { formatById, pageBg } from './doc.js';
+import { fontPicker, nearestWeight } from './font-picker.js';
+import { COLLAGE_LOOK, LOOK_RANGES } from './collages.js';
+import { clipOf, clipRange, clock, showAt, VIDEO_LIMITS } from './media.js';
+import { formatById, pageBg, SOLID_SHAPES } from './doc.js';
 
 const TEXT_FIT = new Set(['text', 'font', 'weight', 'italic', 'size', 'spacing', 'lineHeight', 'upper', 'bgMode', 'bgPad', 'hug']);
 const WEIGHTS = [[300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']];
+const WEIGHT_NAMES = { 100: 'Thin', 200: 'Extra light', ...Object.fromEntries(WEIGHTS) };
 
-export function createInspector({ host, store, actions, board, getBrand, onFormat, onBackground, onReplacePhoto }) {
+export function createInspector({ host, store, actions, board, getBrand, onFormat, onBackground, onReplacePhoto, onCollages, onAddPhotos }) {
   const title = h('h2', { class: 'lp-insp-title' });
   const quick = h('div', { class: 'lp-quick' });
   const body = h('div', { class: 'lp-insp-body' });
@@ -133,6 +137,60 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     };
   }
 
+  // The collage look of the page you are on, as a store the sliders can edit.
+  const lookStore = {
+    get state() {
+      const t = actions.collageOf(store.doc, store.page);
+      return { ...COLLAGE_LOOK, ...(t?.look || {}), ...(store.doc.pages[store.page]?.collage || {}) };
+    },
+    view() {
+      return this.state;
+    },
+    set(path, value, { commit = true } = {}) {
+      actions.setCollage({ [path]: value }, { live: !commit });
+    },
+    commit() {
+      store.commit();
+      store.emit('collage');
+    },
+    keys: null,
+  };
+  const LOOK_LABELS = { gap: ['Spacing', 'Room between the photos'], radius: ['Corners', 'How round the photos’ corners are'], pad: ['Margin', 'Room around the whole collage'] };
+
+  /** A page made from a collage: its spacing, corners and margin, and ways to fill and change it. */
+  function collageBox() {
+    const name = h('b');
+    const sliders = Object.entries(LOOK_LABELS).map(([key, [label, hint]]) => ({
+      key,
+      ctl: slider(lookStore, { path: key, label, hint, min: LOOK_RANGES[key][0], max: LOOK_RANGES[key][1], step: 1, unit: 'px' }),
+    }));
+    const btn = (ic, label, title, fn) => h('button', { type: 'button', class: 'btn small', title, onclick: fn }, icon(ic, 14), label);
+    const el = h('div', { class: 'lp-collage' },
+      h('div', { class: 'lp-collage-head' }, icon('grid', 15), name),
+      ...sliders.map((s) => s.ctl.el),
+      h('div', { class: 'lp-collage-btns' },
+        btn('upload', 'Add photos', 'Add several photos: they fill the frames in order', () => onAddPhotos?.()),
+        btn('dice', 'Shuffle', 'Move the photos around the frames', () => actions.shufflePhotos()),
+        btn('layout', 'Other layouts', 'Collages for the same photos', () => onCollages?.())),
+      h('p', { class: 'note' }, 'Drag a photo onto another to swap them.'));
+    return {
+      el,
+      sync() {
+        const t = actions.collageOf(store.doc, store.page);
+        el.hidden = !t;
+        if (el.parentElement) el.parentElement.hidden = !t;
+        if (!t) return;
+        name.textContent = `Collage · ${t.name}`;
+        const adjust = t.adjust ?? ['gap', 'radius', 'pad'];
+        const st = lookStore.state;
+        for (const s of sliders) {
+          s.ctl.el.hidden = !adjust.includes(s.key);
+          if (!s.ctl.el.hidden) s.ctl.sync(st);
+        }
+      },
+    };
+  }
+
   function group(label, items) {
     const el = h('div', { class: 'lp-group' }, label ? h('div', { class: 'subhead' }, label) : null, ...items.map((c) => c.el || c));
     return { el, items: items.filter((c) => c.sync) };
@@ -157,15 +215,32 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
   const placeGroup = () => group('Position', [pos, h('div', { class: 'lp-row-label' }, 'Align'), alignRow, h('div', { class: 'lp-row-label' }, 'Order'), arrangeRow, opacity]);
 
   // Text
-  const fontSel = select(elStore, { path: 'font', label: 'Font', options: FONTS.map((f) => ({ value: f.id, label: f.label })) });
+  const fontSel = fontPicker({
+    get: () => elStore.state.font,
+    set: (id) => {
+      // A font keeps the weight you chose where it has it, else the nearest one it has.
+      elStore.update((el) => {
+        if (el.type !== 'text') return;
+        el.font = id;
+        el.weight = nearestWeight(id, el.weight || 400);
+        loadFont(el.font, el.weight, el.italic);
+        fitText(el, tokens());
+      }, { commit: false });
+      store.commit();
+    },
+  });
   const weightSel = select(elStore, { path: 'weight', label: 'Weight', options: WEIGHTS.map(([v, l]) => ({ value: String(v), label: l })), onChange: (v) => elStore.set('weight', Number(v)) });
-  const weightSync = weightSel.sync;
   weightSel.sync = (st) => {
-    if (document.activeElement !== weightSel.select) {
-      const w = Math.round((st.weight || 400) / 100) * 100;
-      weightSel.select.value = String(Math.min(900, Math.max(300, w)));
+    // Only the weights the font has.
+    const f = FONTS.find((x) => x.id === st.font);
+    const ws = (f?.weights || [400, 700]).filter((w) => w >= 100);
+    const key = ws.join();
+    if (weightSel.select.dataset.key !== key) {
+      weightSel.select.dataset.key = key;
+      weightSel.select.replaceChildren(...ws.map((w) => h('option', { value: String(w) }, WEIGHT_NAMES[w] || String(w))));
     }
-    void weightSync;
+    weightSel.el.hidden = ws.length < 2;
+    if (document.activeElement !== weightSel.select) weightSel.select.value = String(nearestWeight(st.font, st.weight || 400));
   };
   const textPane = [
     group('', [textField(elStore, { path: 'text', label: 'Text', rows: 3, max: 2000 })]),
@@ -205,10 +280,62 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     elStore.set('src', '');
     store.commit();
   } }, icon('trash', 15));
+  // A video in the frame: which part plays, and its sound.
+  const vidStore = {
+    get state() {
+      return elStore.state;
+    },
+    view() {
+      return this.state;
+    },
+    set(path, value, opts) {
+      const el = store.selected()[0];
+      const dur = clipOf(el?.src)?.duration || 0;
+      if (!el || !dur) return;
+      let v = value;
+      if (path === 'trimStart') v = Math.max(0, Math.min(v, dur - 0.5));
+      if (path === 'trimEnd') v = Math.min(dur, Math.max(v, (el.trimStart || 0) + 0.5));
+      elStore.set(path, v, opts);
+      const r = clipRange(el);
+      if (path === 'trimStart' && r.end - v > VIDEO_LIMITS.use) elStore.set('trimEnd', v + VIDEO_LIMITS.use, opts);
+      if (path === 'trimEnd' && v - (el.trimStart || 0) > VIDEO_LIMITS.use) elStore.set('trimStart', v - VIDEO_LIMITS.use, opts);
+      if (path === 'trimStart' || path === 'trimEnd') showAt(el, path === 'trimStart' ? el.trimStart : Math.max(0, el.trimEnd - 0.05));
+    },
+    commit: () => elStore.commit(),
+    keys: null,
+  };
+  const secs = (v) => `${clock(v)}.${Math.floor((v % 1) * 10)}`;
+  const startCtl = slider(vidStore, { path: 'trimStart', label: 'Starts at', min: 0, max: VIDEO_LIMITS.seconds, step: 0.1, format: secs });
+  const endCtl = slider(vidStore, { path: 'trimEnd', label: 'Ends at', min: 0, max: VIDEO_LIMITS.seconds, step: 0.1, format: secs });
+  const soundCtl = toggle(vidStore, { path: 'sound', label: 'Sound in video exports' });
+  const volumeCtl = slider(vidStore, { path: 'volume', label: 'Volume', min: 0, max: 1, step: 0.01, format: (v) => `${Math.round(v * 100)}%`, def: 1 });
+  const vidInfo = h('p', { class: 'note' });
+  const vidTitle = h('div', { class: 'lp-collage-head' });
+  const videoBox = {
+    el: h('div', { class: 'lp-collage lp-video' }, vidTitle, startCtl.el, endCtl.el, vidInfo, soundCtl.el, volumeCtl.el),
+    sync(st) {
+      const clip = clipOf(st.src);
+      videoBox.el.hidden = !clip;
+      videoBox.el.parentElement.hidden = !clip;
+      if (!clip) return;
+      vidTitle.replaceChildren(icon('video', 15), h('b', null, `Video · ${clock(clip.duration)}`), h('small', null, clip.name));
+      for (const c of [startCtl, endCtl]) c.el.querySelector('input[type=range]').max = String(clip.duration);
+      const r = clipRange(st);
+      startCtl.sync({ trimStart: r.start });
+      endCtl.sync({ trimEnd: r.end });
+      vidInfo.textContent = `Plays ${clock(r.start)} to ${clock(r.end)} (${Math.round(r.length * 10) / 10} s), again and again. Pictures and PDFs show its first frame; video exports play it${st.sound !== false ? ', with its sound' : ''}. Up to ${VIDEO_LIMITS.use} s of a clip.`;
+      soundCtl.sync(st);
+      volumeCtl.sync(st);
+      volumeCtl.el.hidden = st.sound === false;
+    },
+  };
+  const photoCollage = collageBox();
   const photoPane = [
     group('', [h('div', { class: 'btn-row lp-photo-btns' }, replaceBtn, cropBtn, clearBtn)]),
+    group('', [videoBox]),
+    group('', [photoCollage]),
     group('Frame', [
-      segmented(elStore, { path: 'shape', label: 'Shape', options: [{ value: 'rect', label: 'Box' }, { value: 'circle', label: 'Circle' }, { value: 'arch', label: 'Arch' }, { value: 'pill', label: 'Pill' }] }),
+      segmented(elStore, { path: 'shape', label: 'Shape', options: [{ value: 'rect', label: 'Box' }, { value: 'circle', label: 'Circle' }, { value: 'arch', label: 'Arch' }, { value: 'pill', label: 'Pill' }, { value: 'heart', label: 'Heart' }] }),
       slider(elStore, { path: 'radius', label: 'Corners', min: 0, max: 400, step: 1, unit: 'px', def: 0, when: (s) => s.shape === 'rect' }),
       slider(elStore, { path: 'zoom', label: 'Zoom', min: 1, max: 5, step: 0.01, def: 1 }),
       segmented(elStore, { path: 'fit', label: 'Fit', options: [{ value: 'cover', label: 'Fill the frame' }, { value: 'contain', label: 'Whole photo' }] }),
@@ -278,6 +405,50 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     ]),
   ];
 
+  // 3D shape
+  const S3 = (keys) => (s) => keys.includes(s.material);
+  const solidPane = [
+    group('3D shape', [
+      choices(elStore, { path: 'shape', label: '', options: SOLID_SHAPES.map(([value, label, char]) => ({ value, label, char })), columns: 4 }),
+      segmented(elStore, { path: 'material', label: 'Material', options: [
+        { value: 'glass', label: 'Glass', title: 'Clear glass: bends the background behind it' },
+        { value: 'chrome', label: 'Chrome', title: 'Polished metal: mirrors the background around it' },
+        { value: 'clay', label: 'Clay', title: 'Matte, softly lit in the background’s colors' },
+        { value: 'iridescent', label: 'Rainbow', title: 'Glass with a rainbow film, like a soap bubble' },
+      ] }),
+      color(elStore, { path: 'color', label: 'Tint' }),
+      swatches('color'),
+      color(elStore, { path: 'rimColor', label: 'Highlight' }),
+      color(elStore, { path: 'accent', label: 'Rim light' }),
+    ]),
+    group('Surface', [
+      slider(elStore, { path: 'refraction', label: 'Refraction', min: 0, max: 2, step: 0.01, def: 0.85, when: S3(['glass', 'iridescent']), hint: 'How strongly the glass bends what is behind it' }),
+      slider(elStore, { path: 'reflection', label: 'Reflection', min: 0, max: 1.5, step: 0.01, def: 0.6, when: (s) => s.material !== 'clay' }),
+      slider(elStore, { path: 'absorb', label: 'Tint depth', min: 0, max: 2, step: 0.01, def: 0.25, when: S3(['glass', 'iridescent']) }),
+      slider(elStore, { path: 'frost', label: 'Frost', min: 0, max: 1, step: 0.01, def: 0.04, when: S3(['glass', 'iridescent']) }),
+      slider(elStore, { path: 'frost', label: 'Roughness', min: 0, max: 1, step: 0.01, def: 0.04, when: S3(['chrome', 'clay']) }),
+      slider(elStore, { path: 'iridescence', label: 'Rainbow film', min: 0, max: 1, step: 0.01, def: 0, when: S3(['glass', 'iridescent']) }),
+      slider(elStore, { path: 'thickness', label: 'Thickness', min: 0.05, max: 1, step: 0.01, def: 0.42, when: (s) => ['torus', 'pill'].includes(s.shape) }),
+      slider(elStore, { path: 'thickness', label: 'Roundness', min: 0, max: 1, step: 0.01, def: 0.42, when: (s) => ['cube', 'cylinder', 'gem', 'cone', 'plus', 'asterisk', 'hash', 'star'].includes(s.shape) }),
+      slider(elStore, { path: 'twist', label: 'Twist', min: -2, max: 2, step: 0.01, def: 0, when: (s) => s.shape !== 'sphere' }),
+      slider(elStore, { path: 'bumps', label: 'Bumps', min: 0, max: 1.5, step: 0.01, def: 0 }),
+    ]),
+    group('Angle & light', [
+      slider(elStore, { path: 'yaw', label: 'Turn', min: -180, max: 180, step: 0.5, unit: '°', def: 25 }),
+      slider(elStore, { path: 'tilt', label: 'Tilt', min: -90, max: 90, step: 0.5, unit: '°', def: 18, hint: 'Tips the top toward you' }),
+      slider(elStore, { path: 'perspective', label: 'Depth', min: 0, max: 1, step: 0.01, def: 0.45, hint: '0: flat, like a far-away lens. 1: close to the camera' }),
+      slider(elStore, { path: 'lightAngle', label: 'Light from', min: -180, max: 180, step: 1, unit: '°', def: 135 }),
+      slider(elStore, { path: 'specular', label: 'Shine', min: 0, max: 3, step: 0.01, def: 1.2 }),
+      slider(elStore, { path: 'rim', label: 'Rim light', min: 0, max: 3, step: 0.01, def: 0.5 }),
+      slider(elStore, { path: 'shadow', label: 'Shadow', min: 0, max: 1, step: 0.01, def: 0.3, hint: 'A soft shadow on the background under it' }),
+    ]),
+    group('Motion', [
+      slider(elStore, { path: 'spin', label: 'Spin', min: -6, max: 6, step: 1, integer: true, unit: 'turns', def: 1, hint: 'Turns around itself each time the background loops' }),
+      slider(elStore, { path: 'tumble', label: 'Tumble', min: -4, max: 4, step: 1, integer: true, unit: 'turns', def: 0, hint: 'Rolls over, face over face, each loop' }),
+      h('p', { class: 'note' }, 'It is drawn with the background, so it stays behind photos and text. The round handle rolls it; Turn and Tilt turn it in 3D.'),
+    ]),
+  ];
+
   // Several selected
   const multiPane = [group('Align', [alignRow.cloneNode(true)]), group('Space evenly', [distRow]), group('Order', [arrangeRow.cloneNode(true)]), group('', [opacity])];
   // The clones need their own click handlers.
@@ -291,8 +462,10 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
   safeIn.addEventListener('change', () => (board.showSafe = safeIn.checked));
   const safeRow = h('label', { class: 'lp-switch' }, safeIn, h('span', { class: 'lp-switch-ui' }), h('span', null, h('b', null, 'Show app areas'), h('small', null, 'Where the app’s own buttons and captions sit. Keep text out of them.')));
   const bgCard = h('button', { type: 'button', class: 'lp-bg-mini', onclick: () => onBackground() });
+  const pageCollage = collageBox();
   const pagePane = [
     group('', [pageInfo]),
+    group('', [pageCollage]),
     group('Background', [bgCard]),
     group('', [safeRow]),
     group('Tips', [h('ul', { class: 'lp-tips' },
@@ -307,22 +480,23 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
   let shown = '';
   let active = [];
   function paneFor(kind) {
-    return { text: textPane, photo: photoPane, shape: shapePane, icon: iconPane, multi: multiPane, page: pagePane }[kind];
+    return { text: textPane, photo: photoPane, shape: shapePane, icon: iconPane, solid: solidPane, multi: multiPane, page: pagePane }[kind];
   }
   function show(kind) {
     if (shown === kind) return;
     shown = kind;
     const pane = paneFor(kind);
-    const withPlace = ['text', 'photo', 'shape', 'icon'].includes(kind);
+    const withPlace = ['text', 'photo', 'shape', 'icon', 'solid'].includes(kind);
     const place = withPlace ? placeGroup() : null;
     body.replaceChildren(...pane.map((g) => g.el), ...(place ? [place.el] : []));
     active = [...pane.flatMap((g) => g.items), ...(place ? place.items : [])];
   }
 
-  const TITLES = { text: 'Text', photo: 'Photo', shape: 'Shape', icon: 'Icon' };
+  const TITLES = { text: 'Text', photo: 'Photo', shape: 'Shape', icon: 'Icon', solid: '3D shape' };
   function sync() {
     const els = store.selected();
     const kind = !els.length ? 'page' : els.length > 1 ? 'multi' : els[0].type;
+    if (kind !== 'text') fontSel.close();
     show(kind);
     if (kind === 'page') {
       const d = store.doc;
@@ -339,6 +513,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       bgCard.replaceChildren(h('img', { src: (p && staticThumb(p)) || '', alt: '' }), h('span', null, h('b', null, p ? p.name : bg.name || 'Your design'), h('small', null, d.seamless ? 'Seamless across all pages' : d.pages[store.page].bg ? 'This page only' : d.pages.length > 1 ? 'All pages' : 'Change or adjust')));
       safeIn.checked = board.showSafe;
       safeRow.hidden = !(f.safe && f.w === d.w && f.h === d.h);
+      pageCollage.sync();
     } else {
       title.textContent = kind === 'multi' ? `${els.length} selected` : TITLES[kind];
       const locked = els.every((el) => el.locked);

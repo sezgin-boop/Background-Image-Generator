@@ -20,13 +20,44 @@ export function bgKey(state) {
 
 /**
  * The design to render behind page i, sized to the page, or to the whole strip of pages when the
- * carousel is seamless (then `strip` is true and the page is one slice of it).
+ * carousel is seamless (then the page is one slice of it). The pages' 3D shapes are part of it
+ * (they are drawn by the renderer, with the background); `solids: false` leaves them out.
  */
-export function bgState(doc, i) {
+export function bgState(doc, i, { solids = true } = {}) {
   const s = { ...pageBg(doc, doc.pages[i]) };
   const n = doc.seamless ? doc.pages.length : 1;
   s.canvas = { ...s.canvas, width: doc.w * n, height: doc.h };
+  if (solids) {
+    const list = [];
+    const pages = doc.seamless ? doc.pages.map((p, j) => [p, j]) : [[doc.pages[i], 0]];
+    for (const [p, j] of pages) for (const el of p?.elements || []) if (el.type === 'solid' && !el.hidden) list.push(solidObject(el, j * doc.w, doc.w * n, doc.h));
+    if (list.length) s.elements = [...(s.elements || []), ...list];
+  }
   return s;
+}
+
+/**
+ * A 3D shape element as the renderer's 3D object: its middle in the canvas (0..1), its size as a
+ * share of the canvas height (the shape reaches about that far from its middle).
+ */
+export function solidObject(el, offsetX, W, H) {
+  const { type, x, y, w, h, rot, id, name, role, locked, hidden, ...look } = el;
+  void type; void id; void name; void role; void locked; void hidden;
+  return {
+    ...look,
+    type: 'shape3d', on: true,
+    x: (offsetX + x + w / 2) / W, y: (y + h / 2) / H, size: Math.min(w, h) / 2 / H / 1.04,
+    roll: -(rot || 0), floatX: 0, floatY: 0, floatSpeed: 1, pulse: 0, pulseSpeed: 1, rock: 0, rockSpeed: 1,
+  };
+}
+
+/** How many of the renderer's objects the page's background uses, and how many its 3D shapes. */
+export function objectCount(doc, i) {
+  const bg = pageBg(doc, doc.pages[i]);
+  const own = (bg.elements || []).filter((e) => e.on !== false).length;
+  const pages = doc.seamless ? doc.pages : [doc.pages[i]];
+  const solids = pages.reduce((n, p) => n + p.elements.filter((e) => e.type === 'solid' && !e.hidden).length, 0);
+  return { own, solids };
 }
 
 const cache = new Map(); // key -> Promise of an ImageBitmap-like canvas
@@ -89,7 +120,8 @@ const pxCache = new Map();
  * colors that read on it. Cached per background.
  */
 export function pagePixels(doc, i, w = 48) {
-  const st = bgState(doc, i);
+  // Text colors follow the background itself, not the 3D shapes on it.
+  const st = bgState(doc, i, { solids: false });
   const n = doc.seamless ? doc.pages.length : 1;
   const h = Math.max(8, Math.round((w * doc.h) / doc.w));
   const key = `${bgKey(st)}|${w}|${n}|${doc.bgTime}`;
