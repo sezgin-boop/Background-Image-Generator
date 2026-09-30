@@ -54,9 +54,17 @@ export function whenAssetsReady(ids) {
   return Promise.all(ids.filter((id) => assets.has(id)).map((id) => assets.get(id).promise));
 }
 
+/** Your pictures that cast shadows (their asset ids). */
+export function shadowPictures(state) {
+  const items = state.shadows && state.shadows.on && Array.isArray(state.shadows.items) ? state.shadows.items : [];
+  return items.filter((it) => it && it.type === 'picture' && it.asset && it.on !== false).map((it) => it.asset);
+}
+
 /** Asset ids a document uses. */
 export function usedAssets(state) {
-  return state.image && state.image.asset ? [state.image.asset] : [];
+  const ids = state.image && state.image.asset ? [state.image.asset] : [];
+  for (const id of shadowPictures(state)) if (!ids.includes(id)) ids.push(id);
+  return ids;
 }
 
 // ---------------------------------------------------------------- fonts
@@ -382,6 +390,11 @@ export function renderTextPage(t, W, H) {
 
 /** Make the renderer's layer textures match the document (called once per frame). */
 export function syncLayers(renderer, state, renderH) {
+  // Pictures that cast shadows go into the renderer's picture layers once they have loaded.
+  for (const id of shadowPictures(state)) {
+    const a = assets.get(id);
+    if (a && a.ready && !renderer.hasShadowPicture(id)) renderer.setShadowPicture(id, a.img);
+  }
   const im = state.image;
   const wantImg = im && im.on && im.asset ? im.asset : '';
   if (renderer.layerImage !== wantImg) {

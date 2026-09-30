@@ -604,12 +604,18 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       type: 'button', class: 'nav-chip',
       onclick: () => {
         sec.open();
-        sec.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        requestAnimationFrame(() => sec.el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
       },
     }, h('span', { class: 'chip-dot' }), chip.label, chip.fresh ? newBadge('mini') : null);
     return { b, chip, sec };
   });
-  right.prepend(h('nav', { class: 'panel-nav', 'aria-label': 'Effect sections' }, chips.map((c) => c.b)));
+  const nav = h('nav', { class: 'panel-nav', 'aria-label': 'Effect sections' }, chips.map((c) => c.b));
+  right.prepend(nav);
+  // A section brought into view stops just below the chips (they stay on top as it scrolls), not
+  // under them.
+  const navHeight = () => right.style.setProperty('--nav-h', `${nav.offsetHeight}px`);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(navHeight).observe(nav);
+  navHeight();
 
   /** Open a section by id and bring it into view (the side it lives on is shown first). */
   ui.openSection = (id) => {

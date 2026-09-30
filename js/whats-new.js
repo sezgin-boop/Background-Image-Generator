@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-09-30',
     date: '2026-09-30',
     title: 'Layouts: posts, stories and carousels',
-    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, kits for nine lines of work with bold signature designs, your own brand kit, photo collages, animation with keyframes, videos, 3D shapes, 3D letters and 99 fonts. And in the studio: shadows of leaves and windows.',
+    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, kits for nine lines of work with bold signature designs, your own brand kit, photo collages, animation with keyframes, videos, 3D shapes, 3D letters and 99 fonts. And in the studio: shadows of leaves, windows, detailed plants and objects, or your own picture.',
     items: [
       {
         icon: 'layout', tone: 'violet', title: 'Layouts',
@@ -20,15 +20,15 @@ export const RELEASES = [
       },
       {
         icon: 'contrast', tone: 'amber', title: 'Shadows',
-        short: 'Soft shadows of palms, leaves, windows, arches and shapes that sway in a seamless loop.',
-        text: 'A new Shadows layer in the studio casts soft shadows over any design, as if the light came through palm fronds, a leafy branch, monstera leaves, a window, blinds, an arched window or a whole arcade, or a garden trellis, or past a shape like a #, a star, an asterisk or a triangle. Move, turn and size each one, make it softer (as if it were farther from the wall) or darker, and watch it sway in the breeze in a seamless loop. Mix soft and sharp ones for depth.',
+        short: 'Shadows of leaves, windows, detailed plants and objects, or your own picture.',
+        text: 'A new Shadows layer in the studio casts soft shadows over any design, as if the light came through palm fronds, a leafy branch, monstera leaves, a window, blinds, an arched window or a whole arcade, or a garden trellis, or past a shape like a #, a star, an asterisk or a triangle. Sixteen detailed silhouettes cast true-to-life shadows: a fern, pampas, eucalyptus, olive, banana and fan palm leaves, monstera, a trailing vine, grass, ginkgo, tulips in a vase, dried flowers, a window grille, lace, a pendant lamp and a wine glass. Or use your own picture: a PNG cut-out, or a photo of something on a plain background, casts its outline. Move, turn and size each one, make it softer (as if it were farther from the wall) or darker, and watch it sway in the breeze in a seamless loop. Mix soft and sharp ones for depth.',
         try: { type: 'section', id: 'shadows', label: 'Open Shadows' },
       },
       {
         icon: 'image', tone: 'mint', title: 'Shadow play presets',
-        short: 'Thirteen clean backgrounds of light and shadow, with room for your words.',
-        text: 'Thirteen clean backgrounds of light and shadow, with room for your words: Palm Grid (a white wall with a dotted grid, palm shadows and a big soft #), Arch Light, Sun Arcade, Moon Arch, Garden Trellis, Blush Shapes, Depth Marks, Blueprint Palms, Window Light, Monstera Blinds, Noir Blinds, Golden Palms and Shadow Geometry. Every leaf, window and shape in them can be moved and changed.',
-        presets: ['palm-grid', 'arch-light', 'blush-shapes', 'moon-arch', 'depth-marks'],
+        short: 'Twenty-three light-and-shadow backgrounds, from ferns to floating 3D shapes.',
+        text: 'Twenty-three backgrounds of light and shadow, with room for your words: Palm Grid (a white wall with a dotted grid, palm shadows and a big soft #), Depth Marks, Fern Depth (ferns at three depths over graph paper), Floating Plus and Glass Ring (a 3D object hovering over grid paper with its shadow below), Eucalyptus, Pampas Hour, Tulip Still Life, Vine Wall, Meadow Dusk, Fan Palm Noon, Wine Hour, Arch Light, Sun Arcade, Moon Arch, Garden Trellis, Blush Shapes, Blueprint Palms, Window Light, Monstera Blinds, Noir Blinds, Golden Palms and Shadow Geometry. Every leaf, window, object and shape in them can be moved and changed.',
+        presets: ['palm-grid', 'fern-depth', 'floating-plus', 'pampas-hour', 'depth-marks'],
         try: { type: 'preset', id: 'palm-grid', label: 'Try Palm Grid' },
       },
       {

@@ -964,6 +964,250 @@ export const SCENE_PRESETS = [
       C.num('shadows.items.1.blur', 'Far palm softness', 0, 0.12, 0.001), C.num('shadows.items.0.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
     ],
   },
+  // Detailed silhouettes (ferns, pampas, tulips, a wine glass…) and objects floating over grid paper.
+  {
+    id: 'fern-depth',
+    name: 'Fern Depth',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#fbfbf7'], [0.55, '#eef0e8'], [1, '#d3d8c8']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      patterns: [{ type: 'grid', color: '#9aa38d', blend: 'multiply', opacity: 0.4, scale: 120, weight: 0.03, subdiv: 4, minor: 0.35, fade: 0.9 }],
+      shadows: { on: true, color: '#1c2418', strength: 0.6, items: [
+        { type: 'stamp', stamp: 'fern', x: 0.78, y: 0.42, size: 1.25, rotation: -14, blur: 0.075, opacity: 0.55, sway: 0.3 },
+        { type: 'stamp', stamp: 'fern', x: 0.3, y: 0.66, size: 0.85, rotation: 16, blur: 0.03, opacity: 0.8, sway: 0.4 },
+        { type: 'stamp', stamp: 'fern', x: 0.62, y: 0.86, size: 0.5, rotation: -6, blur: 0.006, opacity: 1.1, sway: 0.5 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Paper'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.seg('shadows.items.2.stamp', 'Near plant', [['fern', 'Fern'], ['eucalyptus', 'Eucalyptus'], ['olive', 'Olive'], ['grass', 'Grass']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.0.blur', 'Far softness', 0, 0.15, 0.001), C.color('patterns.0.color', 'Grid'), C.num('patterns.0.opacity', 'Grid strength', 0, 1),
+      C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'floating-plus',
+    name: 'Floating Plus',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'grid', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ffffff'], [0.55, '#f2f2f0'], [1, '#d8d8d6']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      patterns: [{ type: 'grid', color: '#a8a8a8', blend: 'multiply', opacity: 0.45, scale: 60, weight: 0.04, fade: 0.9 }],
+      elements: [
+        { type: 'shape3d', shape: 'plus', material: 'clay', x: 0.44, y: 0.44, size: 0.17, yaw: 18, tilt: 16, roll: 10, spin: 0, rock: 8, rockSpeed: 1, floatY: 0.012, floatSpeed: 1, perspective: 0.45, lightAngle: 135, specular: 0.6, rim: 0.3, shadow: 0.5, thickness: 0.5, color: '#3456f5', rimColor: '#eef2ff', accent: '#9fb2ff' },
+      ],
+      // Its own shadow on the paper, and two more plus marks farther off: bigger and softer.
+      shadows: { on: true, color: '#141a33', strength: 0.55, items: [
+        { type: 'shape', shape: 'plus', x: 0.52, y: 0.555, size: 0.3, rotation: 10, blur: 0.035, opacity: 0.8, sway: 0.1, seed: 1 },
+        { type: 'shape', shape: 'plus', x: 0.84, y: 0.14, size: 0.46, rotation: -14, blur: 0.055, opacity: 0.45, sway: 0.2, seed: 3 },
+        { type: 'shape', shape: 'plus', x: 0.14, y: 0.88, size: 0.66, rotation: 22, blur: 0.075, opacity: 0.4, sway: 0.15, seed: 5 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Object'), C.seg('elements.0.material', 'Material', MATERIAL_OPTIONS), C.stops([0, 1, 2], 'Paper'),
+      C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.color('patterns.0.color', 'Grid'), C.num('patterns.0.opacity', 'Grid strength', 0, 1), ctl.grain,
+    ],
+  },
+  {
+    id: 'glass-ring',
+    name: 'Glass Ring',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'grid', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f7f9fc'], [0.55, '#eaeef4'], [1, '#c9d2de']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      patterns: [{ type: 'grid', color: '#8fa0b8', blend: 'multiply', opacity: 0.4, scale: 96, weight: 0.03, subdiv: 4, minor: 0.35, fade: 0.9 }],
+      elements: [
+        { type: 'shape3d', shape: 'torus', material: 'glass', x: 0.46, y: 0.43, size: 0.24, yaw: 0, tilt: 10, roll: 0, spin: 0, rock: 5, rockSpeed: 1, perspective: 0.5, refraction: 0.95, reflection: 0.55, frost: 0.03, absorb: 0.18, thickness: 0.4, iridescence: 0.25, specular: 1.2, rim: 0.5, shadow: 0.2, color: '#eef2ff', rimColor: '#ffffff', accent: '#9fc4ff' },
+      ],
+      // Glass lets some light through, so its shadow on the paper is a light one.
+      shadows: { on: true, color: '#1a2440', strength: 0.5, items: [
+        { type: 'shape', shape: 'ring', x: 0.555, y: 0.57, size: 0.44, rotation: 0, blur: 0.045, opacity: 0.42, sway: 0, seed: 1 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.el(0, 'iridescence', 'Rainbow', 0, 1), C.elColor(0, 'accent', 'Glass tint'), C.stops([0, 1, 2], 'Paper'),
+      C.color('shadows.color', 'Shadow'), C.num('shadows.items.0.opacity', 'Shadow', 0, 1.5),
+      C.color('patterns.0.color', 'Grid'), C.num('patterns.0.opacity', 'Grid strength', 0, 1), ctl.grain,
+    ],
+  },
+  {
+    id: 'eucalyptus-calm',
+    name: 'Eucalyptus',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f1f4ef'], [0.55, '#dde5dc'], [1, '#b3c1b2']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      dots: { on: true, layout: 'grid', color: '#9aab99', blend: 'normal', opacity: 0.8, spacing: 34, size: 0.1, fade: 0.8 },
+      shadows: { on: true, color: '#18241c', strength: 0.55, light: '#fbfff4', glow: 0.2, items: [
+        { type: 'stamp', stamp: 'eucalyptus', x: 0.1, y: 0.2, size: 0.85, rotation: 150, blur: 0.008, opacity: 1, sway: 0.5 },
+        { type: 'stamp', stamp: 'eucalyptus', x: 0.62, y: 0.5, size: 1.3, rotation: -160, blur: 0.08, opacity: 0.45, sway: 0.3 },
+        { type: 'stamp', stamp: 'eucalyptus', x: 0.9, y: 0.86, size: 0.9, rotation: -30, blur: 0.03, opacity: 0.75, sway: 0.45 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.seg('shadows.items.0.stamp', 'Near sprig', [['eucalyptus', 'Eucalyptus'], ['olive', 'Olive'], ['ginkgo', 'Ginkgo'], ['fern', 'Fern']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.1.blur', 'Far softness', 0, 0.15, 0.001), C.color('dots.color', 'Dots'), C.num('dots.opacity', 'Dots strength', 0, 1),
+      C.num('shadows.items.0.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'pampas-hour',
+    name: 'Pampas Hour',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'warm', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ffe9d2'], [0.5, '#f7c9a2'], [1, '#d99470']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      // Low golden-hour sun through blinds, pampas plumes in a vase near the wall.
+      shadows: { on: true, color: '#5a2c16', strength: 0.55, light: '#ffd9a8', glow: 0.4, items: [
+        { type: 'blinds', x: 0.55, y: 0.42, size: 1.7, rotation: -24, blur: 0.04, opacity: 0.6, count: 7, spread: 0.45, skew: 0.35, sway: 0 },
+        { type: 'stamp', stamp: 'pampas', x: 0.3, y: 0.62, size: 1.0, rotation: 8, blur: 0.012, opacity: 0.9, sway: 0.5 },
+        { type: 'stamp', stamp: 'pampas', x: 0.82, y: 0.7, size: 0.9, rotation: -12, blur: 0.06, opacity: 0.55, sway: 0.4 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.color('shadows.light', 'Sunlight'), C.num('shadows.glow', 'Warm light', 0, 1), C.num('shadows.items.0.opacity', 'Blinds', 0, 1.5),
+      C.seg('shadows.items.1.stamp', 'Near plant', [['pampas', 'Pampas'], ['grass', 'Grass'], ['bouquet', 'Bouquet'], ['fern', 'Fern']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'tulip-still',
+    name: 'Tulip Still Life',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#fdeeee'], [0.55, '#f5d9d8'], [1, '#dcb2b0']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      shadows: { on: true, color: '#4a1e24', strength: 0.5, light: '#fff1e8', glow: 0.25, items: [
+        { type: 'window', x: 0.6, y: 0.4, size: 1.9, rotation: -14, blur: 0.1, opacity: 0.35, count: 2, spread: 0.35, skew: 0.4, sway: 0 },
+        { type: 'stamp', stamp: 'tulips', x: 0.42, y: 0.66, size: 0.7, rotation: 4, blur: 0.01, opacity: 0.9, sway: 0.3 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.seg('shadows.items.1.stamp', 'Vase', [['tulips', 'Tulips'], ['bouquet', 'Bouquet'], ['pampas', 'Pampas']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.1.blur', 'Softness', 0, 0.1, 0.001), C.num('shadows.items.0.opacity', 'Window', 0, 1.5), C.color('shadows.light', 'Sunlight'), ctl.grain,
+    ],
+  },
+  {
+    id: 'vine-wall',
+    name: 'Vine Wall',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f2f5ec'], [0.55, '#dfe7d4'], [1, '#b9c7a8']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      // Trailing vines hang from the top at three depths.
+      shadows: { on: true, color: '#1c2a16', strength: 0.55, light: '#f6ffe0', glow: 0.2, items: [
+        { type: 'stamp', stamp: 'pothos', x: 0.18, y: 0.3, size: 0.7, rotation: 0, blur: 0.008, opacity: 1, sway: 0.4 },
+        { type: 'stamp', stamp: 'pothos', x: 0.55, y: 0.38, size: 0.9, rotation: 4, blur: 0.035, opacity: 0.75, sway: 0.35 },
+        { type: 'stamp', stamp: 'pothos', x: 0.88, y: 0.3, size: 1.2, rotation: -5, blur: 0.08, opacity: 0.5, sway: 0.3 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.num('shadows.items.2.blur', 'Far softness', 0, 0.15, 0.001), C.color('shadows.light', 'Light'), C.num('shadows.glow', 'Tint the light', 0, 1),
+      C.num('shadows.items.0.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'meadow-dusk',
+    name: 'Meadow Dusk',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'warm'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ffd9b8', 0.5, 0.1], [0.5, '#f6a88e'], [1, '#b8648a', 0.5, 0.95]]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      shadows: { on: true, color: '#3a1030', strength: 0.6, light: '#ffe6c0', glow: 0.3, items: [
+        { type: 'stamp', stamp: 'grass', x: 0.7, y: 0.74, size: 1.1, rotation: -4, blur: 0.06, opacity: 0.55, sway: 0.5 },
+        { type: 'stamp', stamp: 'grass', x: 0.26, y: 0.84, size: 0.8, rotation: 6, blur: 0.01, opacity: 0.95, sway: 0.7 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stop(0, 'Sky'), C.stop(1, 'Glow'), C.stop(2, 'Ground'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.num('shadows.items.0.blur', 'Far softness', 0, 0.15, 0.001), C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'fan-palm-noon',
+    name: 'Fan Palm Noon',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'warm'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f6c7a8'], [0.5, '#e7a07a'], [1, '#b8674a']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      // Noon sun on terracotta: a sharp fan palm close to the wall and a soft one behind it.
+      shadows: { on: true, color: '#3e150a', strength: 0.55, light: '#ffe0b8', glow: 0.3, items: [
+        { type: 'stamp', stamp: 'fanpalm', x: 0.78, y: 0.34, size: 1.3, rotation: -20, blur: 0.07, opacity: 0.55, sway: 0.3 },
+        { type: 'stamp', stamp: 'fanpalm', x: 0.26, y: 0.62, size: 0.9, rotation: 18, blur: 0.008, opacity: 0.95, sway: 0.45 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1), C.color('shadows.light', 'Sunlight'),
+      C.seg('shadows.items.1.stamp', 'Near leaf', [['fanpalm', 'Fan palm'], ['banana', 'Banana'], ['monstera', 'Monstera']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.0.blur', 'Far softness', 0, 0.15, 0.001), C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'wine-hour',
+    name: 'Wine Hour',
+    added: '2026-09-30',
+    tags: ['new', 'shadow'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ecdfec'], [0.55, '#cfb9d3'], [1, '#8d7398']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      // Evening light through a window: one glass close to the wall, one farther off.
+      shadows: { on: true, color: '#26122e', strength: 0.55, light: '#ffe2c4', glow: 0.4, items: [
+        { type: 'window', x: 0.66, y: 0.36, size: 2.2, rotation: -18, blur: 0.09, opacity: 0.45, count: 2, spread: 0.3, skew: 0.5, sway: 0 },
+        { type: 'stamp', stamp: 'glass', x: 0.38, y: 0.62, size: 0.62, rotation: 4, blur: 0.006, opacity: 0.95, sway: 0.08 },
+        { type: 'stamp', stamp: 'glass', x: 0.66, y: 0.58, size: 0.8, rotation: -10, blur: 0.05, opacity: 0.55, sway: 0.08 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.color('shadows.light', 'Evening light'), C.num('shadows.glow', 'Warm light', 0, 1), C.num('shadows.items.0.opacity', 'Window', 0, 1.5),
+      C.num('shadows.items.2.blur', 'Far glass softness', 0, 0.15, 0.001), ctl.grain,
+    ],
+  },
   // ---- Clean: calm backgrounds with drawn lines and marks, and 3D objects that catch the light
   {
     id: 'blue-signal',
