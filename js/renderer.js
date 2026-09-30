@@ -40,7 +40,28 @@ export class Renderer {
   };
   static LINE_SEGS = 48;
   static DOT_LAYOUTS = { grid: 0, hex: 1, scatter: 2, radial: 3 };
-  static SHADOWS = { palm: 1, branch: 2, monstera: 3, window: 4, blinds: 5, shape: 6, arch: 7, lattice: 8 };
+  static SHADOWS = { palm: 1, branch: 2, monstera: 3, window: 4, blinds: 5, shape: 6, arch: 7, lattice: 8, stamp: 9, picture: 10 };
+  // Detailed silhouettes for shadows, drawn once into a texture array (see drawStamp). The pivot is
+  // what they sway from: 1 their foot (plants, vases), -1 their top (a hanging lamp), 0 their middle.
+  static STAMPS = [
+    { id: 'fern', label: 'Fern', group: 'plant', pivot: 1 },
+    { id: 'pampas', label: 'Pampas', group: 'plant', pivot: 1 },
+    { id: 'eucalyptus', label: 'Eucalyptus', group: 'plant', pivot: 1 },
+    { id: 'olive', label: 'Olive', group: 'plant', pivot: 1 },
+    { id: 'banana', label: 'Banana', group: 'plant', pivot: 1 },
+    { id: 'fanpalm', label: 'Fan palm', group: 'plant', pivot: 1 },
+    { id: 'monstera', label: 'Monstera', group: 'plant', pivot: 1 },
+    { id: 'pothos', label: 'Vine', group: 'plant', pivot: -1 },
+    { id: 'grass', label: 'Grass', group: 'plant', pivot: 1 },
+    { id: 'ginkgo', label: 'Ginkgo', group: 'plant', pivot: 1 },
+    { id: 'tulips', label: 'Tulips', group: 'object', pivot: 1 },
+    { id: 'bouquet', label: 'Bouquet', group: 'object', pivot: 1 },
+    { id: 'grille', label: 'Grille', group: 'object', pivot: 0 },
+    { id: 'lace', label: 'Lace', group: 'object', pivot: -1 },
+    { id: 'lamp', label: 'Lamp', group: 'object', pivot: -1 },
+    { id: 'glass', label: 'Wineglass', group: 'object', pivot: 1 },
+  ];
+  static STAMP_PICS = 4; // layers after the stamps, for your own pictures as shadows
   static SHADOW_SHAPES = { hash: 0, plus: 1, circle: 2, ring: 3, star: 4, bar: 5, asterisk: 6, triangle: 7, pill: 8, arch: 9 };
   static MAX_SHADOWS = 6;
   static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5 };
@@ -2583,7 +2604,8 @@ uniform int u_shType[6];
 uniform vec4 u_shA[6];    // x, y (0-1, down), size (share of the height), rotation
 uniform vec4 u_shB[6];    // blur (share of the height), darkness, sway (radians), wind phase
 uniform vec4 u_shC[6];    // seed, count, spread, skew
-uniform vec4 u_shD[6];    // shape kind, leaf width, _, _
+uniform vec4 u_shD[6];    // shape kind (a stamp's layer), leaf width (a stamp's pivot), _, _
+uniform mediump sampler2DArray u_shStamps; // detailed silhouettes and your pictures (red: coverage)
 uniform vec3 u_shColor;   // the color of full shadow (the picture is multiplied toward it)
 uniform vec4 u_shLight;   // lit areas: tint, amount
 #endif
@@ -3034,6 +3056,23 @@ float shCheap(int t, vec2 qk, vec4 B, vec4 C, vec4 D) {
   return shShape(qk, D.x);
 }
 
+// A detailed silhouette (a layer of the stamp array) at q (-0.5..0.5 across it), blurred over su
+// (a share of its size): mip levels for the wide blur, five taps to round it.
+float shStamp(vec2 q, float layer, float su) {
+  vec2 uv = q + 0.5;
+  float reach = su * 0.6 + 0.003;
+  if (uv.x < -reach || uv.y < -reach || uv.x > 1.0 + reach || uv.y > 1.0 + reach) return 0.0;
+  float lod = clamp(log2(max(su * 256.0, 1.0)), 0.0, 6.0);
+  float c = textureLod(u_shStamps, vec3(uv, layer), lod).r * 2.0;
+  for (int k = 0; k < 4; k++) {
+    float a = float(k) * 1.5707963 + 0.785398;
+    c += textureLod(u_shStamps, vec3(uv + vec2(cos(a), sin(a)) * su * 0.5, layer), lod).r;
+  }
+  // What reaches its square's edge (a stem, a frame) fades out there, as softly as the rest.
+  vec2 e = smoothstep(vec2(-su * 0.6 - 0.002), vec2(su * 0.6 + 0.002), min(uv, 1.0 - uv));
+  return c / 6.0 * e.x * e.y;
+}
+
 /** How much of the light is blocked at p (height units, centred, y down): 0 lit, 1 in full shadow. */
 float shadowAt(vec2 p) {
   float lit = 1.0;
@@ -3047,6 +3086,13 @@ float shadowAt(vec2 p) {
     float soft = max(B.x, 1.5 / u_res.y);
     float d;
     bool light = false;
+    if (t >= 9) {
+      // A detailed silhouette or your picture: it sways from its foot, its top or its middle.
+      vec2 piv = vec2(0.0, 0.5 * D.y);
+      vec2 qs = rot(-B.z * sin(B.w + C.x)) * (rot(-A.w) * (p - c) / size - piv) + piv;
+      lit *= 1.0 - clamp(shStamp(qs, D.x, soft / size) * B.y, 0.0, 1.0);
+      continue;
+    }
     if (t == 1 || t == 2) {
       // A palm (fronds fanned out from one base) or a leafy branch.
       bool palm = t == 1;
@@ -3483,6 +3529,647 @@ void main() {
       E: new Float32Array(16),
       color: new Float32Array(12),
     };
+  }
+
+  /**
+   * Draw a detailed silhouette (see STAMPS) into a square canvas of side S, in white on
+   * transparent: where it is opaque, it casts a shadow. Also used for the pickers' previews.
+   */
+  static drawStamp(ctx, id, S = 512) {
+    let seed = 0;
+    for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => {
+      seed = (seed + 0x6d2b79f5) >>> 0;
+      let t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const k = S / 512;
+    ctx.save();
+    ctx.scale(k, k);
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#fff';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // A leaf from (x, y) pointing at angle a (0 = up), length l, half width w; bulge: where it is widest (0..1).
+    const leaf = (x, y, a, l, w, bulge = 0.45, tipRound = 0) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(w * 1.3, -l * bulge * 0.6, w * (1 + tipRound), -l * (bulge + 0.35), 0, -l);
+      ctx.bezierCurveTo(-w * (1 + tipRound), -l * (bulge + 0.35), -w * 1.3, -l * bulge * 0.6, 0, 0);
+      ctx.fill();
+      ctx.restore();
+    };
+    const stem = (pts, w0, w1 = w0) => {
+      // A tapering stem along a polyline.
+      for (let i = 0; i < pts.length - 1; i++) {
+        ctx.lineWidth = w0 + (w1 - w0) * (i / (pts.length - 1));
+        ctx.beginPath();
+        ctx.moveTo(pts[i][0], pts[i][1]);
+        ctx.lineTo(pts[i + 1][0], pts[i + 1][1]);
+        ctx.stroke();
+      }
+    };
+    // Points along a quadratic curve.
+    const curve = (x0, y0, cx, cy, x1, y1, n = 40) => Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n;
+      return [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y1];
+    });
+    const dir = (pts, i) => {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      return Math.atan2(b[0] - a[0], -(b[1] - a[1]));
+    };
+    switch (id) {
+      case 'fern': {
+        // A fern frond: pinnae along a gently curved rachis, with gaps between them, each a narrow
+        // blade with a scalloped edge.
+        const rach = curve(256, 508, 236, 260, 276, 14, 80);
+        stem(rach, 6, 1.5);
+        const n = 17;
+        for (let i = 1; i < n; i++) {
+          const t = i / n;
+          const idx = Math.round(t * 80);
+          const p = rach[idx];
+          const a = dir(rach, idx);
+          const len = (t < 0.22 ? 70 + t * 450 : 190 * (1 - t) + 14) * (0.92 + rnd() * 0.12);
+          for (const side of [-1, 1]) {
+            const pa = a + side * (1.3 - t * 0.45);
+            leaf(p[0], p[1], pa, len, len * 0.045 + 1.5, 0.4);
+            const m = Math.max(2, Math.round(len / 7.5));
+            for (let j = 0; j < m; j++) {
+              const u = (j + 0.5) / m;
+              const qx = p[0] + Math.sin(pa) * len * u;
+              const qy = p[1] - Math.cos(pa) * len * u;
+              const ll = (1 - u * 0.7) * 9.5 + 2.5;
+              leaf(qx, qy, pa - 1.05, ll, ll * 0.5, 0.45, 0.6);
+              leaf(qx, qy, pa + 1.05, ll, ll * 0.5, 0.45, 0.6);
+            }
+          }
+        }
+        break;
+      }
+      case 'pampas': {
+        for (let s = 0; s < 3; s++) {
+          const x1 = 170 + s * 90 + (rnd() - 0.5) * 30;
+          const y1 = 40 + s * 30 * (s === 1 ? -0.3 : 1);
+          const pts = curve(256 + (s - 1) * 8, 505, 250 + (s - 1) * 30, 300, x1, y1, 60);
+          stem(pts, 4, 2.5);
+          // The plume: fine strands over the top 45% of the stem.
+          ctx.globalAlpha = 0.55;
+          for (let i = 0; i < 700; i++) {
+            const t = 0.55 + rnd() * 0.45;
+            const idx = Math.round(t * 60);
+            const p = pts[idx];
+            const a = dir(pts, idx);
+            const env = Math.sin(Math.PI * (t - 0.55) / 0.45) ** 0.6;
+            const side = rnd() < 0.5 ? -1 : 1;
+            const sa = a + side * (0.25 + rnd() * 0.5);
+            const l = (18 + rnd() * 42) * env + 4;
+            ctx.lineWidth = 1.2 + rnd() * 1.4;
+            ctx.beginPath();
+            ctx.moveTo(p[0], p[1]);
+            ctx.quadraticCurveTo(p[0] + Math.sin(sa) * l * 0.6, p[1] - Math.cos(sa) * l * 0.6, p[0] + Math.sin(sa + side * 0.2) * l, p[1] - Math.cos(sa + side * 0.2) * l);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+        break;
+      }
+      case 'eucalyptus': {
+        const pts = curve(250, 505, 200, 260, 290, 30, 60);
+        stem(pts, 5, 2);
+        for (let i = 0; i < 13; i++) {
+          const t = 0.08 + i * 0.07;
+          const idx = Math.round(t * 60);
+          const p = pts[idx];
+          const a = dir(pts, idx);
+          const side = i % 2 ? 1 : -1;
+          const r = 30 - t * 14 + rnd() * 6;
+          const px = p[0] + Math.sin(a + side * 1.25) * (r * 0.95 + 6);
+          const py = p[1] - Math.cos(a + side * 1.25) * (r * 0.95 + 6);
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(p[0], p[1]);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(px, py, r, r * 0.92, a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'olive': {
+        const pts = curve(90, 470, 250, 330, 440, 70, 60);
+        stem(pts, 5, 2);
+        for (let i = 0; i < 16; i++) {
+          const t = 0.06 + i * 0.058;
+          const idx = Math.round(t * 60);
+          const p = pts[idx];
+          const a = dir(pts, idx);
+          for (const side of [-1, 1]) {
+            if (rnd() < 0.15) continue;
+            leaf(p[0], p[1], a + side * (0.55 + rnd() * 0.3), 70 + rnd() * 25 - t * 20, 8 + rnd() * 2, 0.5);
+          }
+        }
+        leaf(pts[60][0], pts[60][1], dir(pts, 59), 60, 8, 0.5);
+        break;
+      }
+      case 'banana': {
+        ctx.save();
+        ctx.translate(256, 500);
+        ctx.rotate(0.12);
+        stem([[0, 0], [0, -70]], 12, 10);
+        ctx.beginPath();
+        ctx.moveTo(0, -60);
+        ctx.bezierCurveTo(120, -110, 125, -380, 8, -480);
+        ctx.bezierCurveTo(-110, -390, -125, -120, 0, -60);
+        ctx.fill();
+        // Tears from the edge towards the midrib.
+        ctx.globalCompositeOperation = 'destination-out';
+        for (let i = 0; i < 16; i++) {
+          const y = -100 - i * 22 - rnd() * 10;
+          const side = rnd() < 0.5 ? -1 : 1;
+          const g = 1.5 + rnd() * 3;
+          ctx.lineWidth = g;
+          ctx.beginPath();
+          ctx.moveTo(side * 4, y + 6);
+          ctx.lineTo(side * 140, y - 30 - rnd() * 20);
+          ctx.stroke();
+        }
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, -70);
+        ctx.quadraticCurveTo(4, -280, 8, -470);
+        ctx.stroke();
+        ctx.restore();
+        break;
+      }
+      case 'fanpalm': {
+        // A fan palm leaf: stiff segments radiating from the top of the stalk, their tips drooping.
+        stem([[256, 510], [256, 300]], 9, 7);
+        const cx = 256;
+        const cy = 300;
+        const n = 34;
+        for (let i = 0; i < n; i++) {
+          const a = -1.75 + (3.5 * i) / (n - 1);
+          const l = 150 + Math.cos(a * 0.8) * 70 + rnd() * 16;
+          const droop = Math.sign(a) * (0.15 + Math.abs(a) * 0.12);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(a);
+          ctx.beginPath();
+          ctx.moveTo(-3, 0);
+          ctx.lineTo(-9, -l * 0.62);
+          ctx.quadraticCurveTo(-6 + droop * 40, -l * 0.9, droop * 60, -l);
+          ctx.quadraticCurveTo(6 + droop * 40, -l * 0.88, 9, -l * 0.62);
+          ctx.lineTo(3, 0);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'monstera': {
+        ctx.save();
+        ctx.translate(256, 488);
+        ctx.rotate(-0.12);
+        stem([[0, 30], [0, -70]], 11, 9);
+        // A heart-shaped blade, notched where the stalk meets it and pointed at the tip.
+        ctx.beginPath();
+        ctx.moveTo(0, -60);
+        ctx.bezierCurveTo(-40, -20, -205, -40, -210, -210);
+        ctx.bezierCurveTo(-212, -360, -100, -455, 30, -462);
+        ctx.bezierCurveTo(150, -440, 214, -340, 206, -210);
+        ctx.bezierCurveTo(200, -50, 40, -20, 0, -60);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'destination-out';
+        // Splits open at the edge and narrow towards the midrib, with holes by the midrib.
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 7; i++) {
+            const t = i / 6;
+            const y = -95 - t * 330;
+            const tilt = -24 - t * 30;
+            const r = 250;
+            ctx.beginPath();
+            ctx.moveTo(side * 44, y);
+            ctx.quadraticCurveTo(side * 130, y + tilt * 0.5, side * r, y + tilt - 26);
+            ctx.lineTo(side * r, y + tilt + 12);
+            ctx.quadraticCurveTo(side * 130, y + tilt * 0.5 + 16, side * 44, y + 6);
+            ctx.closePath();
+            ctx.fill();
+            if (i > 0 && i < 6) {
+              ctx.beginPath();
+              ctx.ellipse(side * 30, y + 24, 6, 13, side * 0.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        ctx.restore();
+        break;
+      }
+      case 'pothos': {
+        for (let v = 0; v < 3; v++) {
+          const x0 = 140 + v * 120;
+          const pts = Array.from({ length: 41 }, (_, i) => [x0 + Math.sin(i * 0.35 + v) * 26, 6 + i * (11 + v * 1.2)]);
+          stem(pts, 2.5, 2);
+          for (let i = 3; i < 40; i += 4) {
+            const p = pts[i];
+            const side = (i / 4) % 2 ? 1 : -1;
+            const size = 34 + rnd() * 10 - i * 0.2;
+            ctx.save();
+            ctx.translate(p[0], p[1]);
+            ctx.rotate(side * (1.9 + rnd() * 0.4));
+            // A heart-shaped leaf on a short petiole.
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, -10);
+            ctx.stroke();
+            ctx.translate(0, -10);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(-size * 0.7, size * 0.1, -size * 0.6, -size * 0.8, 0, -size);
+            ctx.bezierCurveTo(size * 0.6, -size * 0.8, size * 0.7, size * 0.1, 0, 0);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        break;
+      }
+      case 'grass': {
+        for (let i = 0; i < 38; i++) {
+          const x = 256 + (rnd() - 0.5) * 110;
+          const h = 220 + rnd() * 270;
+          const bend = (rnd() - 0.5) * 260;
+          const w = 5 + rnd() * 5;
+          ctx.beginPath();
+          ctx.moveTo(x - w, 510);
+          ctx.quadraticCurveTo(x + bend * 0.3, 510 - h * 0.6, x + bend, 510 - h);
+          ctx.quadraticCurveTo(x + bend * 0.3 + w * 0.6, 510 - h * 0.6, x + w, 510);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'ginkgo': {
+        const pts = curve(120, 490, 230, 300, 400, 60, 60);
+        stem(pts, 5, 2);
+        for (let i = 0; i < 11; i++) {
+          const t = 0.1 + i * 0.085;
+          const idx = Math.round(t * 60);
+          const p = pts[idx];
+          const a = dir(pts, idx) + (i % 2 ? 1 : -1) * (0.8 + rnd() * 0.4);
+          const l = 70 + rnd() * 20;
+          ctx.save();
+          ctx.translate(p[0], p[1]);
+          ctx.rotate(a);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -l * 0.45);
+          ctx.stroke();
+          // A fan with a notch in the middle.
+          ctx.translate(0, -l * 0.45);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-l * 0.5, -l * 0.5);
+          ctx.quadraticCurveTo(-l * 0.25, -l * 0.72, -4, -l * 0.62);
+          ctx.lineTo(0, -l * 0.5);
+          ctx.lineTo(4, -l * 0.62);
+          ctx.quadraticCurveTo(l * 0.25, -l * 0.72, l * 0.5, -l * 0.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        break;
+      }
+      case 'tulips': {
+        // Vase.
+        ctx.beginPath();
+        ctx.moveTo(220, 505);
+        ctx.bezierCurveTo(170, 500, 175, 400, 215, 370);
+        ctx.lineTo(225, 330);
+        ctx.lineTo(287, 330);
+        ctx.lineTo(297, 370);
+        ctx.bezierCurveTo(337, 400, 342, 500, 292, 505);
+        ctx.closePath();
+        ctx.fill();
+        const heads = [[150, 90], [215, 55], [285, 45], [350, 85], [395, 150], [110, 160]];
+        heads.forEach(([hx, hy], i) => {
+          const pts = curve(236 + i * 8, 340, (236 + hx) / 2 + (rnd() - 0.5) * 60, 220, hx, hy + 40, 30);
+          stem(pts, 5, 4);
+          const a = dir(pts, 29);
+          ctx.save();
+          ctx.translate(hx, hy + 40);
+          ctx.rotate(a);
+          // A tulip cup: three petals.
+          ctx.beginPath();
+          ctx.moveTo(-22, -4);
+          ctx.bezierCurveTo(-30, -40, -20, -58, -12, -62);
+          ctx.lineTo(-4, -44);
+          ctx.lineTo(0, -66);
+          ctx.lineTo(4, -44);
+          ctx.lineTo(12, -62);
+          ctx.bezierCurveTo(20, -58, 30, -40, 22, -4);
+          ctx.quadraticCurveTo(0, 8, -22, -4);
+          ctx.fill();
+          ctx.restore();
+        });
+        leaf(230, 335, -0.45, 170, 18, 0.35);
+        leaf(282, 335, 0.5, 150, 16, 0.35);
+        break;
+      }
+      case 'bouquet': {
+        // A slim bottle with dried grasses and little flowers.
+        ctx.beginPath();
+        ctx.moveTo(232, 505);
+        ctx.bezierCurveTo(205, 505, 205, 440, 222, 400);
+        ctx.lineTo(236, 330);
+        ctx.lineTo(276, 330);
+        ctx.lineTo(290, 400);
+        ctx.bezierCurveTo(307, 440, 307, 505, 280, 505);
+        ctx.closePath();
+        ctx.fill();
+        for (let i = 0; i < 14; i++) {
+          const a = -0.9 + (1.8 * i) / 13 + (rnd() - 0.5) * 0.15;
+          const len = 230 + rnd() * 90;
+          const x1 = 256 + Math.sin(a) * len;
+          const y1 = 335 - Math.cos(a) * len;
+          const pts = curve(256, 340, 256 + Math.sin(a) * len * 0.4, 335 - Math.cos(a) * len * 0.6, x1, y1, 24);
+          stem(pts, 2.5, 1.5);
+          if (i % 3 === 0) {
+            // A wheat ear.
+            for (let j = 0; j < 9; j++) {
+              const p = pts[24 - j];
+              const d = dir(pts, 24 - j);
+              leaf(p[0], p[1], d - 0.5, 16, 5, 0.5, 0.4);
+              leaf(p[0], p[1], d + 0.5, 16, 5, 0.5, 0.4);
+            }
+          } else {
+            // A spray of tiny flowers.
+            for (let j = 0; j < 7; j++) {
+              const p = pts[16 + (j % 8)];
+              const r = 4 + rnd() * 5;
+              const ox = (rnd() - 0.5) * 34;
+              const oy = (rnd() - 0.5) * 34;
+              ctx.lineWidth = 1.3;
+              ctx.beginPath();
+              ctx.moveTo(p[0], p[1]);
+              ctx.lineTo(p[0] + ox, p[1] + oy);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(p[0] + ox, p[1] + oy, r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        break;
+      }
+      case 'grille': {
+        // A Moroccan grille: interlocking quatrefoils in a frame.
+        ctx.lineWidth = 11;
+        const c = 64;
+        for (let y = 0; y <= 512; y += c) {
+          for (let x = 0; x <= 512; x += c) {
+            ctx.beginPath();
+            ctx.arc(x, y + c / 2, c / 2, -Math.PI / 2, Math.PI / 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x + c, y + c / 2, c / 2, Math.PI / 2, (Math.PI * 3) / 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x + c / 2, y, c / 2, 0, Math.PI);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x + c / 2, y + c, c / 2, Math.PI, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillRect(20, 20, 472, 472);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.lineWidth = 16;
+        ctx.strokeRect(20, 20, 472, 472);
+        break;
+      }
+      case 'lace': {
+        // A lace panel: a fine net with flowers.
+        ctx.globalAlpha = 0.5;
+        ctx.lineWidth = 1.6;
+        for (let i = -512; i < 1024; i += 14) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i + 512, 512);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(i + 512, 0);
+          ctx.lineTo(i, 512);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        const flower = (x, y, r) => {
+          for (let p = 0; p < 6; p++) {
+            const a = (p / 6) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.ellipse(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.42, r * 0.26, a, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.beginPath();
+          ctx.arc(x, y, r * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(x, y, r * 1.12, 0, Math.PI * 2);
+          ctx.stroke();
+        };
+        for (let y = 64; y < 512; y += 128) for (let x = (y / 128) % 2 ? 128 : 64; x < 512; x += 128) flower(x, y, 38);
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillRect(12, 12, 488, 488);
+        ctx.globalCompositeOperation = 'source-over';
+        // A scalloped hem at the bottom.
+        for (let x = 12; x < 500; x += 40) {
+          ctx.beginPath();
+          ctx.arc(x + 20, 488, 20, 0, Math.PI);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'lamp': {
+        stem([[256, 0], [256, 250]], 4, 4);
+        ctx.beginPath();
+        ctx.moveTo(240, 250);
+        ctx.lineTo(272, 250);
+        ctx.lineTo(272, 268);
+        ctx.bezierCurveTo(360, 280, 420, 330, 430, 400);
+        ctx.lineTo(82, 400);
+        ctx.bezierCurveTo(92, 330, 152, 280, 240, 268);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'glass': {
+        // A wine glass: light passes through the bowl, the rim and stem are darker.
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(170, 60);
+        ctx.bezierCurveTo(160, 200, 190, 280, 256, 290);
+        ctx.bezierCurveTo(322, 280, 352, 200, 342, 60);
+        ctx.closePath();
+        ctx.globalAlpha = 0.45;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 9;
+        ctx.stroke();
+        ctx.restore();
+        // A bright caustic where the bowl focuses the light.
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.ellipse(256, 238, 40, 18, 0, 0, Math.PI * 2);
+        ctx.globalAlpha = 0.8;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        stem([[256, 288], [256, 450]], 9, 7);
+        ctx.beginPath();
+        ctx.ellipse(256, 455, 80, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+    }
+    ctx.restore();
+}
+
+  /** The texture array of silhouettes (drawn the first time a shadow needs one), with picture layers after them. */
+  _stampTex() {
+    if (this.stampTex) return this.stampTex;
+    const R = Renderer;
+    const gl = this.gl;
+    const S = 512;
+    const t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.R8, S, S, R.STAMPS.length + R.STAMP_PICS);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const mask = new Uint8Array(S * S);
+    R.STAMPS.forEach((st, i) => {
+      ctx.clearRect(0, 0, S, S);
+      R.drawStamp(ctx, st.id, S);
+      const d = ctx.getImageData(0, 0, S, S).data;
+      for (let j = 0; j < mask.length; j++) mask[j] = d[j * 4 + 3];
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, S, S, 1, gl.RED, gl.UNSIGNED_BYTE, mask);
+    });
+    mask.fill(0);
+    for (let i = 0; i < R.STAMP_PICS; i++) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, R.STAMPS.length + i, S, S, 1, gl.RED, gl.UNSIGNED_BYTE, mask);
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.activeTexture(gl.TEXTURE0);
+    this.stampTex = t;
+    this.shPics = [];
+    return t;
+  }
+
+  hasShadowPicture(id) {
+    return !!this.shPics && this.shPics.includes(id);
+  }
+
+  /**
+   * Make a picture cast a shadow: it goes into a picture layer (the oldest is reused when all are
+   * taken). A picture with a transparent background casts the shape of what is in it; on a plain
+   * background, what stands out from the background does.
+   */
+  setShadowPicture(id, source) {
+    const R = Renderer;
+    const gl = this.gl;
+    this._stampTex();
+    let slot = this.shPics.indexOf(id);
+    if (slot < 0) {
+      if (this.shPics.length >= R.STAMP_PICS) this.shPics.shift();
+      this.shPics.push(id);
+      slot = this.shPics.length - 1;
+    }
+    // Layers follow the list's order, so all of them are written again (at most four).
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.stampTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    this.shPicSrc = this.shPicSrc || new Map();
+    this.shPicSrc.set(id, source);
+    this.shPics.forEach((pid, i) => {
+      const src = this.shPicSrc.get(pid);
+      if (src) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, R.STAMPS.length + i, S, S, 1, gl.RED, gl.UNSIGNED_BYTE, R.pictureMask(ctx, src, S));
+    });
+    for (const k of [...this.shPicSrc.keys()]) if (!this.shPics.includes(k)) this.shPicSrc.delete(k);
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  /** A picture as a shadow mask of side S (fitted, centred), from its transparency or its contrast with its background. */
+  static pictureMask(ctx, src, S) {
+    const w = src.naturalWidth || src.width;
+    const h = src.naturalHeight || src.height;
+    const k = (S * 0.96) / Math.max(w, h, 1);
+    ctx.clearRect(0, 0, S, S);
+    ctx.drawImage(src, (S - w * k) / 2, (S - h * k) / 2, w * k, h * k);
+    const d = ctx.getImageData(0, 0, S, S).data;
+    const n = S * S;
+    const out = new Uint8Array(n);
+    // Inside the picture's own box, how many pixels are see-through?
+    const x0 = Math.ceil((S - w * k) / 2) + 1;
+    const y0 = Math.ceil((S - h * k) / 2) + 1;
+    const x1 = Math.floor((S + w * k) / 2) - 2;
+    const y1 = Math.floor((S + h * k) / 2) - 2;
+    let clear = 0;
+    let all = 0;
+    for (let y = y0; y <= y1; y += 4) {
+      for (let x = x0; x <= x1; x += 4) {
+        all++;
+        if (d[(y * S + x) * 4 + 3] < 200) clear++;
+      }
+    }
+    if (clear > all * 0.03) {
+      for (let i = 0; i < n; i++) out[i] = d[i * 4 + 3];
+      return out;
+    }
+    // A plain background: its brightness from the picture's edge, and each pixel's difference from it.
+    const lum = (i) => (d[i * 4] * 0.2126 + d[i * 4 + 1] * 0.7152 + d[i * 4 + 2] * 0.0722) / 255;
+    let bg = 0;
+    let m = 0;
+    for (let x = x0; x <= x1; x += 2) {
+      bg += lum(y0 * S + x) + lum(y1 * S + x);
+      m += 2;
+    }
+    for (let y = y0; y <= y1; y += 2) {
+      bg += lum(y * S + x0) + lum(y * S + x1);
+      m += 2;
+    }
+    bg /= Math.max(1, m);
+    let far = 0.05;
+    for (let i = 0; i < n; i += 3) if (d[i * 4 + 3] > 200) far = Math.max(far, Math.abs(lum(i) - bg));
+    for (let i = 0; i < n; i++) {
+      if (d[i * 4 + 3] < 128) continue;
+      const v = Math.min(1, Math.max(0, (Math.abs(lum(i) - bg) / far - 0.12) / 0.6));
+      out[i] = Math.round(v * v * (3 - 2 * v) * 255);
+    }
+    return out;
   }
 
   /**
@@ -4617,7 +5304,22 @@ void main() {
         H.B.set([it.blur ?? 0.02, Math.min(1.5, it.opacity ?? 1) * k, (it.sway || 0) * 0.14, Math.round(it.speed ?? 1) * phase + (it.seed || 0) * 2.1], i * 4);
         H.C.set([it.seed || 0, it.count ?? 3, it.spread ?? 0.5, it.skew || 0], i * 4);
         H.D.set([R.SHADOW_SHAPES[it.shape] ?? 0, it.leaf ?? 1, 0, 0], i * 4);
+        if (it.type === 'stamp') {
+          const si = Math.max(0, R.STAMPS.findIndex((st) => st.id === it.stamp));
+          H.D.set([si, R.STAMPS[si].pivot, 0, 0], i * 4);
+        } else if (it.type === 'picture') {
+          // Your picture, once it is in a layer (until then it casts nothing).
+          const layer = this.shPics ? this.shPics.indexOf(it.asset) : -1;
+          H.D.set([R.STAMPS.length + Math.max(0, layer), 0, 0, 0], i * 4);
+          if (layer < 0) H.B[i * 4 + 1] = 0;
+        }
       });
+      if (shItems.some((it) => it.type === 'stamp' || it.type === 'picture')) {
+        gl.activeTexture(gl.TEXTURE6);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, this._stampTex());
+        gl.activeTexture(gl.TEXTURE0);
+      }
+      this._int(pp, 'u_shStamps', 6);
       this._int(pp, 'u_shCount', shItems.length);
       this._arr(pp, 'u_shType', H.type, 0);
       this._arr(pp, 'u_shA', H.A, 4);

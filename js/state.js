@@ -61,14 +61,17 @@ export function defaultShape(kind = 'rect') {
   }
 }
 
-export const SHADOW_TYPES = ['palm', 'branch', 'monstera', 'window', 'blinds', 'shape', 'arch', 'lattice'];
+export const SHADOW_TYPES = ['palm', 'branch', 'monstera', 'window', 'blinds', 'shape', 'arch', 'lattice', 'stamp', 'picture'];
+/** The detailed silhouettes a 'stamp' shadow can be (Renderer.STAMPS draws them). */
+export const SHADOW_STAMPS = ['fern', 'pampas', 'eucalyptus', 'olive', 'banana', 'fanpalm', 'monstera', 'pothos', 'grass', 'ginkgo', 'tulips', 'bouquet', 'grille', 'lace', 'lamp', 'glass'];
 export const SHADOW_SHAPES = ['hash', 'plus', 'circle', 'ring', 'star', 'bar', 'asterisk', 'triangle', 'pill', 'arch'];
 export const MAX_SHADOWS = 6;
 
 /**
  * Something casting a shadow over the design, as if the light came through leaves or a window:
  * a palm (fronds fanned from one base), a leafy branch, monstera leaves, window panes, blinds, an
- * arched window (or an arcade of arches), a garden trellis or a shape. x, y: where it grows from (its base; a window's middle), 0-1 of the canvas. size: its
+ * arched window (or an arcade of arches), a garden trellis, a shape, a detailed silhouette (stamp:
+ * a fern, pampas grass, tulips in a vase, a lamp…) or your own picture (asset). x, y: where it grows from (its base; a window's middle), 0-1 of the canvas. size: its
  * length as a share of the canvas height. blur: how soft its edge is (far from the wall: softer).
  * opacity: how dark it is. sway: how much it moves in the breeze, speed: gusts per loop. count:
  * fronds, leaves, panes, arches or a trellis's slats; spread: how far fronds fan out (a window or
@@ -92,6 +95,10 @@ export function defaultShadow(type = 'palm') {
       return { ...base, x: 0.55, y: 0.45, size: 1.1, rotation: -10, blur: 0.04, opacity: 0.7, sway: 0, count: 1, spread: 0.3, skew: 0.3 };
     case 'lattice':
       return { ...base, x: 0.3, y: 0.7, size: 0.9, rotation: 0, blur: 0.03, opacity: 0.8, sway: 0.1, count: 5, spread: 0.4 };
+    case 'stamp':
+      return { ...base, x: 0.22, y: 0.6, size: 0.8, rotation: 12, blur: 0.02, opacity: 0.8, sway: 0.4, stamp: 'fern' };
+    case 'picture':
+      return { ...base, x: 0.5, y: 0.5, size: 0.8, rotation: 0, blur: 0.02, opacity: 0.8, sway: 0, asset: '' };
     default:
       return base;
   }
@@ -640,6 +647,8 @@ export function hydrate(partial) {
     .map((it) => {
       const o = mergeInto(defaultShadow(it.type), it);
       if (!SHADOW_SHAPES.includes(o.shape)) o.shape = 'hash';
+      if (o.type === 'stamp' && !SHADOW_STAMPS.includes(o.stamp)) o.stamp = 'fern';
+      if (o.type === 'picture' && !(typeof o.asset === 'string' && /^[\w-]{0,64}$/.test(o.asset))) o.asset = '';
       return o;
     });
   s.shapes = (Array.isArray(s.shapes) ? s.shapes : [])

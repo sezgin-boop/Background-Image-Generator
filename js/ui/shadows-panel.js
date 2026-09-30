@@ -1,13 +1,16 @@
 // Shadows panel: shadows cast over the design as if the light came through leaves or a window: palm
 // fronds, a leafy branch, monstera leaves, window panes, blinds, an arched window or an arcade, a
-// garden trellis or a shape. Each can be moved,
-// turned, made softer (as if it were farther from the wall) or darker, and sways in the breeze.
+// garden trellis, a shape, a detailed silhouette (a fern, pampas, tulips, a lamp…) or your own
+// picture. Each can be moved, turned, made softer (as if it were farther from the wall) or darker,
+// and sways in the breeze.
 
-import { h, icon } from './dom.js';
+import { h, icon, toast } from './dom.js';
 import { slider, toggle, color, subhead, note, custom, choices } from './controls.js';
 import { defaultShadow, MAX_SHADOWS } from '../state.js';
+import { addAsset, getAsset, persistAsset, fileToDataUrl, onLayersChange } from '../layers.js';
+import { Renderer } from '../renderer.js';
 
-export const SHADOW_TYPES = [
+const SIMPLE = [
   { value: 'palm', label: 'Palm', char: '✺' },
   { value: 'branch', label: 'Branch', char: '❦' },
   { value: 'monstera', label: 'Monstera', char: '❧' },
@@ -17,8 +20,27 @@ export const SHADOW_TYPES = [
   { value: 'lattice', label: 'Trellis', char: '⋄' },
   { value: 'shape', label: 'Shape', char: '#' },
 ];
-const LABEL = Object.fromEntries(SHADOW_TYPES.map((t) => [t.value, t.label]));
-const CHAR = Object.fromEntries(SHADOW_TYPES.map((t) => [t.value, t.char]));
+// Detailed silhouettes start as one of these; the picker below switches to any other.
+const DETAILED = [
+  { value: 'stamp', stamp: 'fern', label: 'Plant' },
+  { value: 'stamp', stamp: 'tulips', label: 'Flowers' },
+  { value: 'stamp', stamp: 'grille', label: 'Object' },
+  { value: 'picture', label: 'Picture', char: '▣' },
+];
+const LABEL = { ...Object.fromEntries(SIMPLE.map((t) => [t.value, t.label])), picture: 'Picture' };
+const CHAR = { ...Object.fromEntries(SIMPLE.map((t) => [t.value, t.char])), stamp: '❀', picture: '▣' };
+const STAMP = Object.fromEntries(Renderer.STAMPS.map((st) => [st.id, st]));
+
+/** A silhouette drawn on a small canvas (white on transparent), for buttons and the picker. */
+function stampCanvas(id, w, hgt) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const c = h('canvas', { class: 'stamp-thumb', width: Math.round(w * dpr), height: Math.round(hgt * dpr), style: { width: `${w}px`, height: `${hgt}px` } });
+  const ctx = c.getContext('2d');
+  const S = Math.min(c.width, c.height);
+  ctx.translate((c.width - S) / 2, (c.height - S) / 2);
+  Renderer.drawStamp(ctx, id, S);
+  return c;
+}
 const SHAPES = [
   { value: 'hash', label: 'Hash', char: '#' },
   { value: 'plus', label: 'Plus', char: '+' },
@@ -46,20 +68,50 @@ export function shadowControls(store, ui) {
   };
   const R = (k, o) => slider(store, { path: P(k), def: () => def(k), ...o });
 
-  function add(type) {
+  function add(type, extra) {
     const s = store.state;
     if (s.shadows.items.length >= MAX_SHADOWS) return;
     store.update((st) => {
       st.shadows.on = true;
-      st.shadows.items.push(defaultShadow(type));
+      st.shadows.items.push({ ...defaultShadow(type), ...extra });
     }, { path: 'shadows' });
     ui.shadow = store.state.shadows.items.length - 1;
     store.emit({ path: 'shadows' });
+    // A picture shadow starts by asking for the picture.
+    if (type === 'picture') input.click();
   }
-  const addBtns = SHADOW_TYPES.map((t) => h('button', {
-    type: 'button', class: 'choice-btn', title: `Add ${t.label.toLowerCase()} shadow`, onclick: () => add(t.value),
-  }, h('span', { class: 'choice-glyph' }, t.char), h('span', { class: 'choice-label' }, t.label)));
+  const addBtn = (t) => h('button', {
+    type: 'button', class: 'choice-btn', title: t.value === 'picture' ? 'Add a shadow cast by your own picture' : `Add ${t.label.toLowerCase()} shadow`,
+    onclick: () => add(t.value, t.stamp ? { stamp: t.stamp } : undefined),
+  }, t.stamp ? h('span', { class: 'choice-glyph' }, stampCanvas(t.stamp, 22, 18)) : h('span', { class: 'choice-glyph' }, t.char), h('span', { class: 'choice-label' }, t.label));
+  const addBtns = [...SIMPLE, ...DETAILED].map(addBtn);
   const addGrid = h('div', { class: 'add-grid add-grid-4' }, addBtns);
+
+  // Your own picture as the shadow: a PNG cut-out or a photo on a plain background.
+  const input = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    input.value = '';
+    const i = ui.shadow;
+    const it = store.state.shadows.items[i];
+    if (!file || !it || it.type !== 'picture') return;
+    if (!/^image\//.test(file.type)) {
+      toast('Pick an image file (PNG, JPEG, WebP, GIF or SVG).', { error: true });
+      return;
+    }
+    try {
+      const url = await fileToDataUrl(file);
+      const id = addAsset(url);
+      await getAsset(id).promise;
+      persistAsset(id);
+      store.update((st) => {
+        const cur = st.shadows.items[i];
+        if (cur && cur.type === 'picture') cur.asset = id;
+      }, { path: 'shadows' });
+    } catch (e) {
+      toast(e.message || 'That picture could not be opened.', { error: true });
+    }
+  });
 
   const tabs = h('div', { class: 'layer-tabs', role: 'tablist' });
   const act = (fn) => () => {
@@ -100,7 +152,7 @@ export function shadowControls(store, ui) {
             ui.shadow = i;
             store.emit({ path: 'shadows' });
           },
-        }, h('span', { class: 'layer-num' }, CHAR[it.type] || '•'), `${LABEL[it.type] || it.type} ${i + 1}`));
+        }, h('span', { class: 'layer-num' }, CHAR[it.type] || '•'), `${(it.type === 'stamp' ? STAMP[it.stamp]?.label : LABEL[it.type]) || it.type} ${i + 1}`));
       });
       tools.hidden = !items.length;
       dupBtn.disabled = items.length >= MAX_SHADOWS;
@@ -108,9 +160,50 @@ export function shadowControls(store, ui) {
     },
   });
 
+  // Which silhouette a detailed shadow is: plants first, then objects.
+  const stampBtns = Renderer.STAMPS.map((st) => h('button', {
+    type: 'button', class: 'choice-btn stamp-btn', title: st.label,
+    onclick: () => {
+      if (cur(store.state)?.type === 'stamp') store.set(P('stamp')(), st.id);
+    },
+  }, stampCanvas(st.id, 40, 40), h('span', { class: 'choice-label' }, st.label)));
+  const stampPicker = custom(h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Silhouette'), h('div', { class: 'choice-grid stamp-grid' }, stampBtns)), {
+    when: (s) => on(s) && is('stamp')(s),
+    sync(state) {
+      const v = cur(state)?.stamp;
+      stampBtns.forEach((b, i) => b.classList.toggle('active', Renderer.STAMPS[i].id === v));
+    },
+  });
+
+  const thumb = h('img', { class: 'layer-thumb', alt: '' });
+  const thumbBox = h('div', { class: 'layer-thumb-box' }, thumb);
+  const picName = h('span', { class: 'layer-name' });
+  const picStatus = h('span', { class: 'layer-status' });
+  const pick = h('button', { type: 'button', class: 'btn small grow', onclick: () => input.click() }, icon('upload', 14), h('span', { class: 'pick-label' }, 'Choose picture…'));
+  let lastState = null;
+  onLayersChange(() => lastState && picturePicker.sync(lastState));
+  const picturePicker = custom(h('div', { class: 'ctl layer-pick' },
+    h('div', { class: 'layer-row' }, thumbBox, h('div', { class: 'layer-meta' }, picName, picStatus)),
+    h('div', { class: 'palette-tools' }, pick, input)), {
+    when: (s) => on(s) && is('picture')(s),
+    sync(state) {
+      lastState = state;
+      const id = cur(state)?.asset;
+      const a = id ? getAsset(id) : null;
+      thumbBox.hidden = !a;
+      if (a && thumb.src !== a.url) thumb.src = a.url;
+      picName.textContent = id ? 'Your picture' : 'No picture yet';
+      picStatus.textContent = !id
+        ? 'Its outline casts the shadow.'
+        : !a ? 'This picture isn’t stored on this device. Choose it again.'
+          : a.ready ? `${a.img.naturalWidth} × ${a.img.naturalHeight}` : 'Loading…';
+      pick.querySelector('.pick-label').textContent = id ? 'Replace…' : 'Choose picture…';
+    },
+  });
+
   return [
     toggle(store, { path: 'shadows.on', label: 'Cast shadows' }),
-    note('Soft shadows over your design, as if the light came through leaves or a window: palm fronds, a branch, monstera leaves, window panes, blinds, an arched window, a trellis or a shape. They sway in the breeze and loop seamlessly.', { when: (s) => !s.shadows.items.length }),
+    note('Soft shadows over your design, as if the light came through leaves or a window: palm fronds, a branch, window panes, blinds, an arch, a trellis, a shape, a detailed plant or object, or your own picture. They sway in the breeze and loop seamlessly.', { when: (s) => !s.shadows.items.length }),
     custom(addGrid),
     header,
     color(store, { path: 'shadows.color', label: 'Shadow color', when: on }),
@@ -120,7 +213,10 @@ export function shadowControls(store, ui) {
     subhead('Selected', { when: (s) => on(s) && has(s) }),
     toggle(store, { path: P('on'), label: 'Visible', when: (s) => on(s) && has(s) }),
     choices(store, { path: P('shape'), label: 'Shape', columns: 5, options: SHAPES, when: (s) => on(s) && is('shape')(s) }),
-    R('x', { label: 'Position X', min: -0.4, max: 1.4, step: 0.001, when: (s) => on(s) && has(s), hint: 'Leaves: where they grow from. Windows and shapes: their middle' }),
+    stampPicker,
+    picturePicker,
+    note('A PNG with a transparent background works best. On a photo, whatever stands out from the plain background around it casts the shadow.', { when: (s) => on(s) && is('picture')(s) }),
+    R('x', { label: 'Position X', min: -0.4, max: 1.4, step: 0.001, when: (s) => on(s) && has(s), hint: 'Leaves: where they grow from. Windows, shapes and silhouettes: their middle' }),
     R('y', { label: 'Position Y', min: -0.4, max: 1.4, step: 0.001, when: (s) => on(s) && has(s) }),
     R('size', { label: 'Size', min: 0.1, max: 3, step: 0.01, when: (s) => on(s) && has(s) }),
     R('rotation', { label: 'Rotation', min: -180, max: 180, step: 0.5, unit: '°', when: (s) => on(s) && has(s) }),
