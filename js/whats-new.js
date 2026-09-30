@@ -18,6 +18,11 @@ export const RELEASES = [
         try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
       },
       {
+        icon: 'comment', tone: 'mint', title: 'Contact us',
+        text: 'Share an idea, report a bug or ask a question from the new Contact button at the bottom of the side rail, in the studio and in Layouts (on phones: in this window, below). Bug reports can include the technical details that help us fix things fast, and if you leave your email we’ll write back.',
+        try: { type: 'tool', id: 'contact', label: 'Contact us' },
+      },
+      {
         icon: 'gift', tone: 'mint', title: 'Layouts is free',
         text: 'Every template, kit, background and export option in Layouts is free to use, with no mark on your posts. Free accounts get 2 exports a day (a whole carousel counts as one); Pro exports are unlimited.',
         try: { type: 'link', href: '/layouts', label: 'Make a post' },

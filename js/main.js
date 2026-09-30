@@ -31,6 +31,7 @@ import { createColorCheck } from './ui/color-check.js';
 import { createPresetBrowser } from './ui/preset-browser.js';
 import { createWhatsNew } from './ui/whats-new-dialog.js';
 import { createLayoutsWidget } from './ui/layouts-widget.js';
+import { createFeedback } from './ui/feedback.js';
 
 const AUTOSAVE_KEY = 'backdrop:autosave:v1';
 const $ = (id) => document.getElementById(id);
@@ -671,6 +672,15 @@ async function main() {
   $('post').addEventListener('click', () => exportDialog.open('post'));
   $('export').prepend(icon('download', 16));
   $('export').addEventListener('click', () => exportDialog.open(store.state.output === 'still' ? 'image' : null));
+  // Contact us: an idea, a bug report or a question, from the bottom of the rail.
+  const feedback = createFeedback({
+    app: 'studio',
+    account,
+    context: () => `${store.state.name || 'Untitled'}${store.state.preset ? ` (preset ${store.state.preset})` : ''}, ${store.state.output === 'still' ? 'still' : 'motion'}, ${store.state.canvas?.width || '?'} × ${store.state.canvas?.height || '?'}`,
+  });
+  ui.feedback = feedback;
+  $('contact').prepend(icon('comment', 20));
+  $('contact').addEventListener('click', () => feedback.open());
   $('help').append(icon('keyboard', 17));
   $('help').addEventListener('click', () => toggleHelp());
 
@@ -680,6 +690,7 @@ async function main() {
   const presetById = (id) => SCENE_PRESETS.find((p) => p.id === id);
   const whatsNew = createWhatsNew({
     buttons: [$('whatsnew'), $('whatsnew-m')],
+    onContact: () => ui.feedback?.open(),
     name: (id) => presetById(id)?.name || id,
     thumb: (id) => {
       const p = presetById(id);
@@ -694,6 +705,7 @@ async function main() {
         presetBrowser.setFilter(a.id);
       } else if (a.type === 'tool') {
         if (a.id === 'layouts') setLeftView('layouts', true);
+        if (a.id === 'contact') ui.feedback?.open();
         if (a.id === 'labels' && !ui.colorCheck.labels) ui.colorCheck.setLabels(true);
         if (a.id === 'contrast' && !ui.colorCheck.contrast) ui.colorCheck.setContrast(true);
       } else if (a.type === 'section') {

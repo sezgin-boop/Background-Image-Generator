@@ -10,7 +10,7 @@ const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn
  * run(action) performs an item's "try" action. thumb(presetId) returns a data URL (or '') and
  * name(presetId) its display name. buttons: the elements that open the window (they get the dot).
  */
-export function createWhatsNew({ run, thumb, name, buttons = [] }) {
+export function createWhatsNew({ run, thumb, name, buttons = [], onContact = null }) {
   const closeBtn = h('button', { type: 'button', class: 'icon-btn wn-close', 'aria-label': 'Close' }, icon('close', 16));
   const body = h('div', { class: 'wn-body' });
   const dialog = h('div', { class: 'modal wn-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'wn-title' },
@@ -21,7 +21,13 @@ export function createWhatsNew({ run, thumb, name, buttons = [] }) {
         h('h2', { id: 'wn-title' }, 'What’s new'),
         h('p', null, 'Everything we’ve added to Hueloop, newest first. Try any of it in one click.')),
       closeBtn),
-    body);
+    body,
+    // Ideas and bug reports: the way to tell us, on phones too (they have no side rail).
+    onContact ? h('footer', { class: 'wn-foot' }, icon('comment', 15), h('span', null, 'Have an idea, or found a bug? Tell us.'),
+      h('button', { type: 'button', class: 'btn small', onclick: () => {
+        close();
+        onContact();
+      } }, 'Contact us')) : null);
   const backdrop = h('div', { class: 'modal-backdrop wn-backdrop', hidden: true }, dialog);
   document.body.append(backdrop);
 

@@ -127,6 +127,8 @@ const ICON_PATHS = {
   swipe: '<path d="M3 12h13M11 7l5 5-5 5M18 7l4 5-4 5"/>',
   comment: '<path d="M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.6A8.5 8.5 0 1 1 20.5 11.5Z"/>',
   bookmark: '<path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1Z"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3Z"/>',
+  bug: '<rect x="7" y="7" width="10" height="13" rx="5"/><path d="M9.5 7.5a2.5 2.5 0 0 1 5 0M12 11v9M3.5 12H7M17 12h3.5M4.5 7.5l3 2M19.5 7.5l-3 2M4.5 18.5l3-2M19.5 18.5l-3-2"/>',
 };
 
 export function icon(name, size = 16) {
