@@ -154,9 +154,23 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     let niche = '';
     let tag = 'all';
     let ownBg = true;
+    // "All" and a button that opens a grid of every kit (with how many templates each has).
+    const kitCount = (id) => TEMPLATES.filter((t) => t.niche === id).length + CAROUSELS.filter((c) => c.niche === id).length;
+    const kitName = h('span', null, 'Kits for your business');
+    const kitBtn = h('button', { type: 'button', class: 'lp-niche lp-kit-btn', 'aria-expanded': 'false', onclick: () => toggleKits() }, icon('sparkles', 14), kitName, h('span', { class: 'lp-niche-new' }, 'New'), icon('chevron', 12));
+    const kitMenu = h('div', { class: 'lp-kit-menu', hidden: true, role: 'menu' }, NICHES.map((n) => h('button', { type: 'button', class: 'lp-kit', role: 'menuitem', 'data-niche': n.id, onclick: () => {
+      toggleKits(false);
+      setNiche(n.id);
+    } }, h('span', { class: 'lp-kit-ic' }, icon(n.icon, 16)), h('span', { class: 'lp-kit-t' }, h('b', null, n.name), h('small', null, `${kitCount(n.id)} templates`)))));
+    function toggleKits(v = kitMenu.hidden) {
+      kitMenu.hidden = !v;
+      kitBtn.setAttribute('aria-expanded', String(v));
+    }
     const nicheRow = h('div', { class: 'lp-niches', role: 'group', 'aria-label': 'Templates for' },
-      h('button', { type: 'button', class: 'lp-niche', 'data-niche': '', onclick: () => setNiche(''), title: 'All templates' }, icon('layout', 14), 'All'),
-      ...NICHES.map((n) => h('button', { type: 'button', class: 'lp-niche', 'data-niche': n.id, onclick: () => setNiche(n.id) }, icon(n.icon, 14), n.name, h('span', { class: 'lp-niche-new' }, 'New'))));
+      h('button', { type: 'button', class: 'lp-niche', 'data-niche': '', onclick: () => {
+        toggleKits(false);
+        setNiche('');
+      }, title: 'All templates' }, icon('layout', 14), 'All'), kitBtn);
     const tagChips = h('div', { class: 'cat-strip lp-cats' });
     const ownIn = h('input', { type: 'checkbox', role: 'switch', checked: true });
     ownIn.addEventListener('change', () => {
@@ -182,7 +196,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     const grid = h('div', { class: 'lp-tpl-grid' });
     const body = h('div', { class: 'view-body lp-pad' }, hint, nicheBox, fillBtn, grid);
     const { head } = view('templates', 'Templates', body);
-    head.append(nicheRow, tabs, chips, tagChips, counts);
+    head.append(nicheRow, kitMenu, tabs, chips, tagChips, counts);
 
     const cache = new Map(); // key -> object URL of the thumbnail
     let queue = [];
@@ -243,7 +257,10 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
         b.classList.toggle('active', b.dataset.v === tab);
         b.hidden = !!n && b.dataset.v === 'collage';
       });
-      nicheRow.querySelectorAll('.lp-niche').forEach((b) => b.classList.toggle('active', b.dataset.niche === niche));
+      nicheRow.querySelector('.lp-niche[data-niche=""]').classList.toggle('active', !niche);
+      kitBtn.classList.toggle('active', !!niche);
+      kitName.textContent = n ? n.name : 'Kits for your business';
+      kitMenu.querySelectorAll('.lp-kit').forEach((b) => b.classList.toggle('active', b.dataset.niche === niche));
       chips.hidden = tab !== 'single' || !!n;
       tagChips.hidden = !n;
       nicheBox.hidden = !n;

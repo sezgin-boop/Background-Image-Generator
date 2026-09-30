@@ -29,15 +29,15 @@ export function createFormatDialog({ onPick }) {
   const modeRow = h('div', { class: 'lp-fmt-mode' }, h('span', { class: 'lp-fmt-mode-label' }, 'Start with'), modes);
   // Who it is for: everyone, or a niche kit (its templates, backgrounds and fonts).
   let niche = '';
-  const niches = h('div', { class: 'segmented lp-fmt-modes lp-fmt-niches' }, [['', 'layout', 'Everyone'], ...NICHES.map((n) => [n.id, n.icon, n.name])].map(([v, ic, l]) =>
-    h('button', { type: 'button', class: 'seg-btn', 'data-v': v, onclick: () => {
+  const niches = h('div', { class: 'lp-fmt-niches' }, [['', 'layout', 'Everyone'], ...NICHES.map((n) => [n.id, n.icon, n.name])].map(([v, ic, l]) =>
+    h('button', { type: 'button', class: 'lp-fmt-niche', 'data-v': v, onclick: () => {
       niche = v;
       syncModes();
     } }, icon(ic, 14), l)));
   const nicheRow = h('div', { class: 'lp-fmt-mode' }, h('span', { class: 'lp-fmt-mode-label' }, 'Made for'), niches);
   const syncModes = () => {
     modes.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === mode));
-    niches.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === niche));
+    niches.querySelectorAll('.lp-fmt-niche').forEach((b) => b.classList.toggle('active', b.dataset.v === niche));
   };
   syncModes();
   const modal = h('div', { class: 'modal lp-fmt-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lp-fmt-title' },
