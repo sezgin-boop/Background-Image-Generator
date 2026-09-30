@@ -29,7 +29,8 @@
     (function () {
       document.documentElement.classList.add('js');
       var q = new URLSearchParams(location.search);
-      if (location.hash.length > 3 || ['signin', 'upgrade', 'preset'].some(function (k) { return q.has(k); })) {
+      // Shared designs are #s=… or #j=…; other anchors (#pricing, #layouts…) are sections of this page.
+      if (/^#[sj]=/.test(location.hash) || ['signin', 'upgrade', 'preset'].some(function (k) { return q.has(k); })) {
         location.replace('/studio' + location.search + location.hash);
       }
     })();
@@ -59,6 +60,7 @@
     <nav class="nav-links" id="nav-links" aria-label="Sections">
       <a href="#how">How it works</a>
       <a href="#features">Features</a>
+      <a href="#layouts">Layouts</a>
       <a class="nav-news" href="#whats-new">What’s new <span class="nav-new">NEW</span></a>
       <a href="#templates">Templates</a>
       <a href="#pricing">Pricing</a>
@@ -321,6 +323,29 @@
           <a class="link-arrow" href="/studio">Try it all in the studio <span aria-hidden="true">→</span></a>
         </div>
       </div>
+    </section>
+
+    <!-- Layouts -->
+    <section class="layouts-sec" id="layouts">
+      <header class="section-head">
+        <p class="eyebrow">Layouts · New</p>
+        <h2 class="reveal">Posts, stories and carousels on moving backgrounds</h2>
+        <p class="section-lede reveal">Pick where you are posting, start from a template, drop in your photos and write your own words. Every part is yours to change, and the background can move.</p>
+      </header>
+      <div class="lay-show reveal">
+        <figure class="lay-fig lay-story"><img src="/samples/showcase-story.webp" alt="An Instagram story announcing a new post, with a tilted photo on a starry background" width="540" height="960" loading="lazy" decoding="async"><figcaption>Story</figcaption></figure>
+        <figure class="lay-fig lay-post"><img src="/samples/showcase-post.webp" alt="An Instagram post with a rounded photo and a title on a soft pastel background" width="540" height="675" loading="lazy" decoding="async"><figcaption>Post</figcaption></figure>
+        <figure class="lay-fig lay-quote"><img src="/samples/showcase-quote.webp" alt="A LinkedIn post with a big statistic on a deep blue background" width="540" height="675" loading="lazy" decoding="async"><figcaption>LinkedIn</figcaption></figure>
+        <figure class="lay-fig lay-car"><img src="/samples/showcase-carousel.webp" alt="Three pages of a seamless carousel: one background and photos that run across the pages" width="1296" height="540" loading="lazy" decoding="async"><figcaption>Seamless carousel</figcaption></figure>
+      </div>
+      <ul class="lay-points reveal">
+        <li><b>Every format.</b> Instagram posts, stories, reels and carousels, TikTok, LinkedIn, Facebook, X, Pinterest and YouTube thumbnails, with the app’s own buttons marked so your text stays clear of them.</li>
+        <li><b>Templates that fit.</b> Page layouts and whole carousels that arrange themselves for each shape and pick text colors that read on your background.</li>
+        <li><b>Your photos, your words.</b> Upload photos, move and zoom them in their frames, and change every font, color, size and shape.</li>
+        <li><b>Carousels your way.</b> Choose how many pages, give each its own background, or let one background run across them all.</li>
+        <li><b>Ready to post.</b> A picture per page, a ZIP for carousels, a PDF for LinkedIn, or MP4 video with the background moving. On phones, share straight to the app.</li>
+      </ul>
+      <div class="lay-cta"><a class="btn btn-light btn-lg" href="/layouts">Make a layout — it’s free <span class="arrow" aria-hidden="true">→</span></a></div>
     </section>
 
     <!-- Templates -->
@@ -586,7 +611,7 @@
       <p>Animated backgrounds, made in your browser.</p>
     </div>
     <nav class="foot-cols" aria-label="Footer">
-      <div><h4>Product</h4><a href="/studio">Studio</a><a href="#whats-new">What’s new</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div>
+      <div><h4>Product</h4><a href="/studio">Studio</a><a href="/layouts">Layouts</a><a href="#whats-new">What’s new</a><a href="#templates">Templates</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div>
       <div><h4>Account</h4><a href="/studio?login">Sign in</a><a href="https://app.lemonsqueezy.com/my-orders" rel="noopener">Manage plan</a></div>
       <div><h4>Legal</h4><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><a href="mailto:sezginkyazim@gmail.com">Contact</a></div>
     </nav>

@@ -7,6 +7,40 @@
 
 export const RELEASES = [
   {
+    id: '2026-09-30',
+    date: '2026-09-30',
+    title: 'Layouts: posts, stories and carousels',
+    summary: 'A new part of Hueloop for social media, on your moving backgrounds.',
+    items: [
+      {
+        icon: 'layout', tone: 'violet', title: 'Layouts',
+        text: 'Pick where you are posting (Instagram, TikTok, LinkedIn, Facebook, X, Pinterest or YouTube), start from a template, add your photos and your words, and export. Every part can be changed, and the background can move.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'pages', tone: 'pink', title: 'Carousels',
+        text: 'Choose how many pages. Carousel templates build a cover, content pages and an end page, with page numbers that update themselves. Turn on Seamless and one background runs across every page, with photos that cross from one page to the next.',
+        try: { type: 'link', href: '/layouts', label: 'Make a carousel' },
+      },
+      {
+        icon: 'image', tone: 'blue', title: 'Your photos in any frame',
+        text: 'Upload or drop photos, put them in boxes, circles, arches or pills, move and zoom them inside their frames, and adjust brightness, contrast, warmth, black and white and more.',
+      },
+      {
+        icon: 'text', tone: 'mint', title: 'Templates that stay readable',
+        text: 'Page templates lay themselves out for each shape and pick dark or light text for the part of the background each line sits on. Change the background and the text colors follow. Your name, handle and website fill themselves in.',
+      },
+      {
+        icon: 'download', tone: 'amber', title: 'Ready for every app',
+        text: 'A PNG or JPG per page, a numbered ZIP for carousels, a PDF for LinkedIn document posts, or MP4 video with the background moving. The app areas of stories and reels are marked, and on phones files go straight to the share sheet.',
+      },
+      {
+        icon: 'sliders', tone: 'mono', title: 'Backgrounds from the studio',
+        text: 'Every preset is a background, with its colors and controls in Layouts. For more, open a background in the studio and bring it back with one click, or send any studio design to Layouts with the new Layouts button.',
+      },
+    ],
+  },
+  {
     id: '2026-09-29',
     date: '2026-09-29',
     title: '3D symbols, 12 new presets and palette previews',
@@ -221,6 +255,7 @@ const FEATURES = {
   'color-check': '2026-09-28',
   'more-text': '2026-09-28',
   'dot-wave': '2026-09-29',
+  layouts: '2026-09-30',
 };
 const NEW_DAYS = 42;
 

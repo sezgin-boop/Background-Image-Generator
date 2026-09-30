@@ -72,6 +72,14 @@ export const FONTS = [
   { id: 'playfair', label: 'Playfair Display', css: '"Playfair Display", serif', google: 'Playfair+Display:ital,wght@0,400..900;1,400..900' },
   { id: 'instrument', label: 'Instrument Serif', css: '"Instrument Serif", serif', google: 'Instrument+Serif:ital@0;1' },
   { id: 'unbounded', label: 'Unbounded', css: '"Unbounded", sans-serif', google: 'Unbounded:wght@300..800' },
+  { id: 'inter', label: 'Inter', css: '"Inter", ui-sans-serif, system-ui, sans-serif', google: 'Inter:ital,wght@0,300..900;1,300..900' },
+  { id: 'poppins', label: 'Poppins', css: '"Poppins", sans-serif', google: 'Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600;1,800' },
+  { id: 'montserrat', label: 'Montserrat', css: '"Montserrat", sans-serif', google: 'Montserrat:ital,wght@0,300..900;1,300..900' },
+  { id: 'dmserif', label: 'DM Serif Display', css: '"DM Serif Display", serif', google: 'DM+Serif+Display:ital@0;1' },
+  { id: 'fraunces', label: 'Fraunces', css: '"Fraunces", serif', google: 'Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900' },
+  { id: 'archivo', label: 'Archivo Black', css: '"Archivo Black", sans-serif', google: 'Archivo+Black' },
+  { id: 'anton', label: 'Anton', css: '"Anton", sans-serif', google: 'Anton' },
+  { id: 'caveat', label: 'Caveat', css: '"Caveat", cursive', google: 'Caveat:wght@400..700' },
 ];
 
 /** Stylesheet URL for the web fonts a document uses (for the live wallpaper). */
@@ -118,6 +126,12 @@ function ensureFont(font, weight, italic) {
       .catch(() => {}));
   }
   return loading.get(key);
+}
+
+/** Load one of FONTS (by id) at a weight; listeners hear about it once it can be drawn. */
+export function loadFont(id, weight = 400, italic = false) {
+  const font = FONTS.find((f) => f.id === id);
+  return font ? ensureFont(font, Math.round(weight), !!italic) : Promise.resolve();
 }
 
 /** Resolves when every web font a design's text uses has loaded (for thumbnails and exports). */

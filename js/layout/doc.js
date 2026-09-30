@@ -1,0 +1,227 @@
+// Layouts: the document. A layout is one or more pages (a carousel) in a social media format,
+// each a Hueloop background with photos, text, shapes and icons on top. Positions and sizes are in
+// the format's own pixels (a 1080 × 1350 post is 1080 wide), so the numbers match what gets posted.
+
+import { hydrate, clone } from '../state.js';
+import { SCENE_PRESETS } from '../presets.js';
+
+export const DOC_VERSION = 1;
+export const MAX_PAGES = 20;
+export const MAX_ELEMENTS = 60;
+
+/**
+ * Formats, grouped by app. `pages` is how many a new layout in that format starts with (carousels),
+ * `safe` the areas the app covers with its own buttons (stories and reels), `pdf` a document post.
+ */
+export const FORMATS = [
+  { id: 'ig-post', app: 'Instagram', brand: 'instagram', name: 'Post', w: 1080, h: 1350 },
+  { id: 'ig-carousel', app: 'Instagram', brand: 'instagram', name: 'Carousel', w: 1080, h: 1350, pages: 5 },
+  { id: 'ig-square', app: 'Instagram', brand: 'instagram', name: 'Square post', w: 1080, h: 1080 },
+  { id: 'ig-story', app: 'Instagram', brand: 'instagram', name: 'Story', w: 1080, h: 1920, safe: { top: 250, bottom: 340 } },
+  { id: 'ig-reel', app: 'Instagram', brand: 'instagram', name: 'Reel', w: 1080, h: 1920, safe: { top: 220, bottom: 420, right: 130 } },
+  { id: 'tiktok', app: 'TikTok', brand: 'tiktok', name: 'Video', w: 1080, h: 1920, safe: { top: 160, bottom: 480, right: 140 } },
+  { id: 'tiktok-carousel', app: 'TikTok', brand: 'tiktok', name: 'Photo carousel', w: 1080, h: 1920, pages: 5, safe: { top: 160, bottom: 480, right: 140 } },
+  { id: 'li-post', app: 'LinkedIn', brand: 'linkedin', name: 'Post', w: 1080, h: 1350 },
+  { id: 'li-carousel', app: 'LinkedIn', brand: 'linkedin', name: 'Carousel (PDF)', w: 1080, h: 1350, pages: 6, pdf: true },
+  { id: 'fb-post', app: 'Facebook', brand: 'facebook', name: 'Post', w: 1080, h: 1350 },
+  { id: 'fb-story', app: 'Facebook', brand: 'facebook', name: 'Story', w: 1080, h: 1920, safe: { top: 250, bottom: 340 } },
+  { id: 'x-post', app: 'X', brand: 'x', name: 'Post', w: 1600, h: 900 },
+  { id: 'pin', app: 'Pinterest', brand: 'pinterest', name: 'Pin', w: 1000, h: 1500 },
+  { id: 'yt-thumb', app: 'YouTube', brand: 'youtube', name: 'Thumbnail', w: 1280, h: 720 },
+  { id: 'custom', app: 'Custom', name: 'Custom size', w: 1080, h: 1080 },
+];
+
+export const formatById = (id) => FORMATS.find((f) => f.id === id) || FORMATS[0];
+
+/** 'tall' (9:16), 'portrait' (4:5, 2:3), 'square' or 'wide' (16:9): templates lay out per class. */
+export function aspectClass(w, h) {
+  const r = h / w;
+  if (r >= 1.6) return 'tall';
+  if (r >= 1.15) return 'portrait';
+  if (r >= 0.85) return 'square';
+  return 'wide';
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10);
+
+/** A preset as a background (the studio's document for it). */
+export function presetBg(id) {
+  const p = SCENE_PRESETS.find((x) => x.id === id) || SCENE_PRESETS[0];
+  const s = hydrate(clone(p.state));
+  s.name = p.name;
+  s.preset = p.id;
+  return s;
+}
+
+// ---------------------------------------------------------------- elements
+
+/** What each element type starts with. Everything is in page pixels. */
+export const DEFAULTS = {
+  photo: {
+    src: '', shape: 'rect', radius: 0, fit: 'cover', zoom: 1, fx: 0.5, fy: 0.5, flipX: false,
+    border: 0, borderColor: '#ffffff', shadow: 0,
+    bright: 0, contrast: 0, sat: 0, warmth: 0, blur: 0, bw: false, tint: '#000000', tintAmount: 0,
+  },
+  text: {
+    text: 'Your text', font: 'inter', weight: 600, italic: false, size: 64, color: '#ffffff',
+    align: 'center', spacing: 0, lineHeight: 1.15, upper: false,
+    bgMode: 'none', bg: '#000000', bgOpacity: 1, bgRadius: 0.3, bgPad: 0.35,
+    shadow: 0, glow: 0, glowColor: '#ffffff', anchor: 'top', hug: false,
+  },
+  shape: {
+    kind: 'rect', fill: '#ffffff', fill2: '', alpha1: 1, alpha2: 1, angle: 180, radius: 0, stroke: 0, strokeColor: '#ffffff', shadow: 0, blur: 0,
+  },
+  icon: { glyph: 'arrowRight', color: '#ffffff', weight: 2, filled: false },
+};
+
+const BASE = { x: 0, y: 0, w: 200, h: 200, rot: 0, opacity: 1, locked: false, hidden: false, role: '', name: '' };
+
+export function makeElement(type, props = {}) {
+  return { ...BASE, ...clone(DEFAULTS[type] || {}), ...props, id: props.id || uid(), type };
+}
+
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const num = (v, d) => (Number.isFinite(v) ? v : d);
+
+function cleanElement(raw) {
+  if (!isObj(raw) || !DEFAULTS[raw.type]) return null;
+  const el = makeElement(raw.type, raw);
+  for (const k of ['x', 'y', 'w', 'h', 'rot', 'opacity']) el[k] = num(el[k], BASE[k]);
+  el.w = Math.max(1, el.w);
+  el.h = Math.max(1, el.h);
+  el.opacity = Math.min(1, Math.max(0, el.opacity));
+  if (el.type === 'text') {
+    el.text = String(el.text ?? '').slice(0, 2000);
+    el.size = Math.min(1200, Math.max(4, num(el.size, 64)));
+  }
+  if (el.type === 'photo' && typeof el.src !== 'string') el.src = '';
+  return el;
+}
+
+// ---------------------------------------------------------------- pages and documents
+
+export function newPage(props = {}) {
+  return { id: uid(), elements: [], bg: null, template: '', role: '', k: 0, ...props };
+}
+
+/** A new layout in a format, with a background (a design state) and optional starting pages. */
+export function newDoc({ format = 'ig-post', bg = null, pages = null, name = 'Untitled layout' } = {}) {
+  const f = formatById(format);
+  const n = pages || f.pages || 1;
+  return {
+    v: DOC_VERSION,
+    id: uid(),
+    name,
+    format: f.id,
+    w: f.w,
+    h: f.h,
+    bg: bg || presetBg('cloud-dancer'),
+    pages: Array.from({ length: n }, () => newPage()),
+    seamless: false,
+    motion: true,
+    bgTime: 0.12,
+    carousel: '',
+  };
+}
+
+/** A complete, valid document from anything saved (older versions, a damaged autosave). */
+export function hydrateDoc(raw) {
+  if (!isObj(raw) || !Array.isArray(raw.pages)) return newDoc();
+  const f = formatById(raw.format);
+  const d = newDoc({ format: f.id, bg: raw.bg ? hydrate(raw.bg) : null, pages: 1 });
+  d.id = typeof raw.id === 'string' ? raw.id : d.id;
+  d.name = String(raw.name || d.name).slice(0, 80);
+  d.w = Math.round(Math.min(4096, Math.max(200, num(raw.w, f.w))));
+  d.h = Math.round(Math.min(4096, Math.max(200, num(raw.h, f.h))));
+  d.seamless = !!raw.seamless;
+  d.motion = raw.motion !== false;
+  d.bgTime = Math.min(0.999, Math.max(0, num(raw.bgTime, 0.12)));
+  d.carousel = typeof raw.carousel === 'string' ? raw.carousel : '';
+  d.pages = raw.pages.filter(isObj).slice(0, MAX_PAGES).map((p) => newPage({
+    id: typeof p.id === 'string' ? p.id : uid(),
+    elements: (Array.isArray(p.elements) ? p.elements : []).map(cleanElement).filter(Boolean).slice(0, MAX_ELEMENTS),
+    bg: p.bg ? hydrate(p.bg) : null,
+    template: typeof p.template === 'string' ? p.template : '',
+    role: typeof p.role === 'string' ? p.role : '',
+    k: Number.isFinite(p.k) ? p.k : 0,
+  }));
+  if (!d.pages.length) d.pages = [newPage()];
+  return d;
+}
+
+/** The background a page shows: the shared one, unless the page has its own (not in seamless mode). */
+export function pageBg(doc, page) {
+  return !doc.seamless && page?.bg ? page.bg : doc.bg;
+}
+
+/** Asset ids (uploaded photos) a document uses. */
+export function docAssets(doc) {
+  const out = new Set();
+  for (const p of doc.pages) for (const el of p.elements) if (el.type === 'photo' && el.src && !el.src.startsWith('sample:')) out.add(el.src);
+  for (const s of [doc.bg, ...doc.pages.map((p) => p.bg)]) if (s?.image?.asset) out.add(s.image.asset);
+  return [...out];
+}
+
+// ---------------------------------------------------------------- brand details and tokens
+
+const BRAND_KEY = 'hueloop:brand';
+export const BRAND_DEFAULTS = { name: 'Your Name', handle: '@yourhandle', site: 'yourwebsite.com' };
+
+export function loadBrand() {
+  try {
+    const v = JSON.parse(localStorage.getItem(BRAND_KEY) || 'null');
+    if (isObj(v)) return { ...BRAND_DEFAULTS, ...Object.fromEntries(Object.entries(v).filter(([k, x]) => k in BRAND_DEFAULTS && typeof x === 'string')) };
+  } catch {
+    /* storage unavailable */
+  }
+  return { ...BRAND_DEFAULTS };
+}
+
+export function saveBrand(b) {
+  try {
+    localStorage.setItem(BRAND_KEY, JSON.stringify(b));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** {page}, {pages}, {handle}, {name} and {site} in a text, filled in for a page. */
+export function resolveTokens(text, { page = 1, pages = 1, brand = BRAND_DEFAULTS } = {}) {
+  return String(text ?? '')
+    .replace(/\{page\}/g, String(page))
+    .replace(/\{pages\}/g, String(pages))
+    .replace(/\{handle\}/g, brand.handle || '')
+    .replace(/\{name\}/g, brand.name || '')
+    .replace(/\{site\}/g, brand.site || '');
+}
+
+// ---------------------------------------------------------------- resizing to another format
+
+/**
+ * Move elements from a W0 × H0 page to a W × H one: each keeps its place (its center moves with the
+ * page) and its proportions (sizes scale by the smaller change), and anything that filled the page's
+ * width or height still does.
+ */
+export function remapElement(el, W0, H0, W, H) {
+  const s = Math.min(W / W0, H / H0);
+  const out = { ...el };
+  const fullW = el.x <= W0 * 0.01 && el.x + el.w >= W0 * 0.99;
+  const fullH = el.y <= H0 * 0.01 && el.y + el.h >= H0 * 0.99;
+  const cx = ((el.x + el.w / 2) / W0) * W;
+  const cy = ((el.y + el.h / 2) / H0) * H;
+  out.w = fullW ? W : el.w * s;
+  out.h = fullH ? H : el.h * s;
+  out.x = fullW ? 0 : cx - out.w / 2;
+  out.y = fullH ? 0 : cy - out.h / 2;
+  if (el.type === 'text') out.size = el.size * s;
+  if (el.type === 'photo' || el.type === 'shape') out.radius = (el.radius || 0) * s;
+  if (el.type === 'photo') out.border = (el.border || 0) * s;
+  if (el.type === 'shape') out.stroke = (el.stroke || 0) * s;
+  return out;
+}
+
+/** Everything about an element except where it is and how big (kept when a template re-lays out). */
+export function contentOf(el) {
+  const { x, y, w, h, size, radius, id, ...rest } = el;
+  return rest;
+}
