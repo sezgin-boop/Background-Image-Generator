@@ -4,10 +4,11 @@
 import { clone } from '../state.js';
 import { loadFont } from '../layers.js';
 import { toast } from '../ui/dom.js';
-import { makeElement, newPage, formatById, remapElement, contentOf, pageBg, MAX_PAGES, MAX_ELEMENTS, uid } from './doc.js';
+import { makeElement, newPage, formatById, remapElement, contentOf, pageBg, MAX_PAGES, MAX_ELEMENTS, MAX_OBJECTS, uid } from './doc.js';
 import { fitText, bounds, photoImage } from './draw.js';
 import { makeTheme, bgLook, buildPage, carouselRoles, carouselById, templateById, recolor, TEMPLATE_FONTS } from './templates.js';
-import { pagePixels } from './bg.js';
+import { pagePixels, objectCount } from './bg.js';
+import { isVideo, clipOf, VIDEO_LIMITS } from './media.js';
 import { LayoutStore } from './store.js';
 
 let fontsPromise = null;
@@ -37,8 +38,13 @@ export function createActions({ store, board, getBrand }) {
     } catch {
       /* no pixels: fall back to the theme's defaults */
     }
-    const look = bgLook(pageBg(doc, doc.pages[i]), px?.data);
-    return makeTheme(doc.w, doc.h, { dark: look.dark, accent: look.accent, safe: safeOf(doc), seed: i * 3, brand: getBrand(), page: i + 1, pages: doc.pages.length, bgPx: px });
+    const bg = pageBg(doc, doc.pages[i]);
+    const look = bgLook(bg, px?.data);
+    const palette = [...new Set((bg.gradient?.stops || []).map((s) => s.color.toLowerCase()))].slice(0, 5);
+    return makeTheme(doc.w, doc.h, {
+      dark: look.dark, accent: look.accent, safe: safeOf(doc), seed: i * 3, brand: getBrand(), page: i + 1, pages: doc.pages.length, bgPx: px,
+      collage: doc.pages[i]?.collage || null, palette,
+    });
   }
 
   const fitAll = (doc = store.doc) => doc.pages.forEach((p, i) => p.elements.forEach((el) => el.type === 'text' && fitText(el, { ...tokens(i), pages: doc.pages.length })));
@@ -70,29 +76,28 @@ export function createActions({ store, board, getBrand }) {
     return add('text', { w, text: 'Add a heading', size: 72 * u, weight: 700, color: themeFor(store.page).ink, ...style, ...(style.size ? { size: style.size * u } : {}) });
   }
 
-  /** A photo: into the selected (or given) frame, or as a new element sized to its picture. */
+  /** What a frame starts with for a picture: a video plays its first minute at most. */
+  const mediaStart = (src) => (isVideo(src) ? { trimStart: 0, trimEnd: Math.min(clipOf(src)?.duration || 0, VIDEO_LIMITS.use) } : {});
+
+  /** A photo (or video): into the selected (or given) frame, or as a new element sized to it. */
   function addPhoto(src, { at = null, into = null } = {}) {
     const target = into ? store.find(into)?.el : store.selected().length === 1 && store.selected()[0].type === 'photo' ? store.selected()[0] : null;
     if (target) {
-      store.update(() => {
-        target.src = src;
-        target.fx = 0.5;
-        target.fy = 0.5;
-        target.zoom = 1;
-      });
+      store.update(() => Object.assign(target, { src, fx: 0.5, fy: 0.5, zoom: 1, ...mediaStart(src) }));
       store.select([target.id]);
       return target;
     }
     const d = store.doc;
-    const img = photoImage(src);
-    const ar = img ? img.naturalWidth / img.naturalHeight : 4 / 5;
+    const clip = isVideo(src) ? clipOf(src) : null;
+    const img = clip ? null : photoImage(src);
+    const ar = clip ? clip.w / clip.h : img ? img.naturalWidth / img.naturalHeight : 4 / 5;
     let w = d.w * 0.62;
     let hh = w / ar;
     if (hh > d.h * 0.7) {
       hh = d.h * 0.7;
       w = hh * ar;
     }
-    return add('photo', { src, w: Math.round(w), h: Math.round(hh), radius: Math.round(Math.min(d.w, d.h) * 0.02) }, { at });
+    return add('photo', { src, w: Math.round(w), h: Math.round(hh), radius: Math.round(Math.min(d.w, d.h) * 0.02), ...mediaStart(src) }, { at });
   }
 
   function addShape(props) {
@@ -102,6 +107,25 @@ export function createActions({ store, board, getBrand }) {
     const kind = props.kind || 'rect';
     const size = kind === 'line' ? { w: Math.round(d.w * 0.5), h: Math.max(2, Math.round(6 * u)) } : kind === 'arrow' ? { w: Math.round(420 * u), h: Math.round(120 * u) } : { w: s, h: s };
     return add('shape', { ...size, fill: themeFor(store.page).ink, ...props });
+  }
+
+  /**
+   * A 3D shape (drawn with the background, behind photos and text). The renderer has room for six
+   * objects in all, the background's own included.
+   */
+  function addSolid(shape, props = {}) {
+    const d = store.doc;
+    const { own, solids } = objectCount(d, store.page);
+    if (own + solids >= MAX_OBJECTS) {
+      toast(own ? `This background already uses ${own} of the ${MAX_OBJECTS} objects it can show: remove a 3D shape, or pick a simpler background` : `Up to ${MAX_OBJECTS} 3D shapes on a page`, { error: true, ms: 5000 });
+      return null;
+    }
+    const s = Math.round(Math.min(d.w, d.h) * 0.46);
+    // Clear glass reads on dark backgrounds; on light ones it gets the background's accent and a
+    // touch of rainbow, so it doesn't vanish.
+    const T = themeFor(store.page);
+    const look = T.dark ? {} : { color: T.accent, absorb: 0.9, iridescence: 0.45, rim: 1.2 };
+    return add('solid', { shape, w: s, h: s, seed: 1 + Math.floor(Math.random() * 90), ...look, ...props });
   }
 
   function addIcon(glyph, props = {}) {
@@ -226,7 +250,7 @@ export function createActions({ store, board, getBrand }) {
     for (const els of pagesEls) {
       for (const el of els) {
         if (k >= srcs.length) return;
-        if (el.type === 'photo' && el.role !== 'avatar') el.src = srcs[k++];
+        if (el.type === 'photo' && el.role !== 'avatar') Object.assign(el, { src: srcs[k], ...mediaStart(srcs[k++]) });
       }
     }
   }
@@ -238,6 +262,8 @@ export function createActions({ store, board, getBrand }) {
     const i = store.page;
     const els = buildPage(themeFor(i), { template: id });
     carryPhotos([els], ownPhotos([store.doc.pages[i]]));
+    // Your 3D shapes stay (templates don't have any).
+    els.unshift(...store.doc.pages[i].elements.filter((el) => el.type === 'solid'));
     store.update((doc) => {
       doc.pages[i].elements = els;
       doc.pages[i].template = id;
@@ -264,9 +290,114 @@ export function createActions({ store, board, getBrand }) {
       p.elements = buildPage(themeFor(i, next), { carousel: id, role: p.role, k: p.k });
     });
     carryPhotos(next.pages.map((p) => p.elements), ownPhotos(d.pages));
+    next.pages.forEach((p, i) => p.elements.unshift(...(d.pages[i]?.elements || []).filter((el) => el.type === 'solid')));
     store.replace(next, { page: 0 });
     board?.reveal(0);
     toast(`Carousel · ${c.name} · ${count} pages`, { action: { label: 'Undo', run: () => store.undo() } });
+  }
+
+  /**
+   * Lay page i out again from its template (or carousel page) on doc, keeping what is in each
+   * element; elements the template doesn't have keep their place (moved from a W0 × H0 page).
+   * `keepText` keeps the size of text you may have changed and only moves it.
+   */
+  function relayoutPage(doc, i, { W0 = doc.w, H0 = doc.h, keepText = false } = {}) {
+    const p = doc.pages[i];
+    const fresh = p.template ? buildPage(themeFor(i, doc), { template: p.template })
+      : doc.carousel && p.role ? buildPage(themeFor(i, doc), { carousel: doc.carousel, role: p.role, k: p.k }) : [];
+    const byRole = new Map(fresh.map((el) => [el.role, el]));
+    p.elements = p.elements.map((el) => {
+      const t = el.role && byRole.get(el.role);
+      if (t && t.type === el.type) {
+        if (keepText && el.type === 'text') {
+          const out = { ...el, x: t.x, y: t.y, w: t.w, rot: t.rot };
+          fitText(out, tokens(i));
+          return out;
+        }
+        const out = { ...contentOf(el), id: el.id, x: t.x, y: t.y, w: t.w, h: t.h, radius: t.radius, rot: t.rot };
+        if (el.type === 'text') out.size = t.size;
+        return out;
+      }
+      return W0 === doc.w && H0 === doc.h ? el : remapElement(el, W0, H0, doc.w, doc.h);
+    });
+  }
+
+  // ---------------------------------------------------------------- collages
+
+  /** Is page i a collage (a collage template, or a page of the collage carousel)? */
+  const collageOf = (doc, i) => {
+    const p = doc.pages[i];
+    if (!p) return null;
+    if (p.template) return templateById(p.template)?.cat === 'collage' ? templateById(p.template) : null;
+    return doc.carousel && carouselById(doc.carousel)?.collage ? carouselById(doc.carousel) : null;
+  };
+
+  /**
+   * Change the collage look of the page you are on (spacing, corners, margin: `patch`); the
+   * photos are laid out again and keep their pictures. `live` while a slider is dragged.
+   */
+  function setCollage(patch, { live = false } = {}) {
+    const i = store.page;
+    if (!collageOf(store.doc, i)) return;
+    store.update((doc) => {
+      const p = doc.pages[i];
+      p.collage = { ...(p.collage || {}), ...patch };
+      relayoutPage(doc, i, { keepText: true });
+    }, { kind: 'elements', commit: false, info: { live } });
+    if (live) store.scheduleCommit();
+    else {
+      store.commit();
+      store.emit('collage');
+    }
+  }
+
+  /** The photo frames of page i in order (your own layout's frames, not avatars). */
+  const framesOf = (doc, i) => doc.pages[i].elements.filter((el) => el.type === 'photo' && el.role !== 'avatar' && !el.locked);
+  const MEDIA = ['src', 'fx', 'fy', 'zoom', 'flipX', 'trimStart', 'trimEnd', 'sound', 'volume'];
+
+  /** Swap two photos between their frames (each keeps its frame). */
+  function swapPhotos(aId, bId) {
+    const a = store.find(aId)?.el;
+    const b = store.find(bId)?.el;
+    if (!a || !b || a === b) return;
+    store.update(() => {
+      for (const k of MEDIA) [a[k], b[k]] = [b[k], a[k]];
+    });
+    store.commit();
+  }
+
+  /** Shuffle the photos of the page you are on between its frames. */
+  function shufflePhotos() {
+    const frames = framesOf(store.doc, store.page).filter((el) => el.src);
+    if (frames.length < 2) return;
+    const media = frames.map((el) => Object.fromEntries(MEDIA.map((k) => [k, el[k]])));
+    // A shuffle that moves every photo (rotate by a random step).
+    const step = 1 + Math.floor(Math.random() * (frames.length - 1));
+    store.update(() => frames.forEach((el, j) => Object.assign(el, media[(j + step) % frames.length])));
+    store.commit();
+  }
+
+  /**
+   * Put photos into the empty (or sample) frames, from the page you are on onwards: how several
+   * photos fill a collage at once. Returns how many were placed.
+   */
+  function fillFrames(srcs) {
+    let k = 0;
+    const d = store.doc;
+    const targets = [];
+    for (let i = store.page; i < d.pages.length && targets.length < srcs.length; i++) {
+      for (const el of framesOf(d, i)) if (!el.src || el.src.startsWith('sample:')) targets.push(el);
+    }
+    if (!targets.length) return 0;
+    store.update(() => {
+      for (const el of targets) {
+        if (k >= srcs.length) break;
+        const src = srcs[k++];
+        Object.assign(el, { src, fx: 0.5, fy: 0.5, zoom: 1, ...mediaStart(src) });
+      }
+    });
+    store.commit();
+    return k;
   }
 
   // ---------------------------------------------------------------- pages
@@ -375,21 +506,7 @@ export function createActions({ store, board, getBrand }) {
     next.format = f.id;
     next.w = W;
     next.h = H;
-    next.pages.forEach((p, i) => {
-      const old = p.elements;
-      const fresh = p.template ? buildPage(themeFor(i, next), { template: p.template })
-        : next.carousel && p.role ? buildPage(themeFor(i, next), { carousel: next.carousel, role: p.role, k: p.k }) : [];
-      const byRole = new Map(fresh.map((el) => [el.role, el]));
-      p.elements = old.map((el) => {
-        const t = el.role && byRole.get(el.role);
-        if (t && t.type === el.type) {
-          const out = { ...contentOf(el), id: el.id, x: t.x, y: t.y, w: t.w, h: t.h, radius: t.radius, rot: t.rot };
-          if (el.type === 'text') out.size = t.size;
-          return out;
-        }
-        return remapElement(el, W0, H0, W, H);
-      });
-    });
+    next.pages.forEach((p, i) => relayoutPage(next, i, { W0, H0 }));
     fitAll(next);
     store.replace(next, { page: store.page });
     toast(`${f.app === 'Custom' ? 'Custom size' : `${f.app} ${f.name.toLowerCase()}`} · ${W} × ${H}`, { action: { label: 'Undo', run: () => store.undo() } });
@@ -425,8 +542,8 @@ export function createActions({ store, board, getBrand }) {
   }
 
   return {
-    themeFor, add, addText, addPhoto, addShape, addIcon, remove, duplicate, copy, paste, arrange, align, distribute, nudge, toggle,
+    themeFor, add, addText, addPhoto, addShape, addIcon, addSolid, remove, duplicate, copy, paste, arrange, align, distribute, nudge, toggle,
     applyTemplate, applyCarousel, addPage, duplicatePage, deletePage, movePage, setPageCount, setFormat, setBackground, setSeamless, recolorPages,
-    fitAll,
+    fitAll, collageOf, setCollage, swapPhotos, shufflePhotos, fillFrames,
   };
 }

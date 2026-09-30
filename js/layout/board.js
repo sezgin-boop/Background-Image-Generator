@@ -7,6 +7,7 @@ import { renderFrame } from '../frame.js';
 import { formatById } from './doc.js';
 import { drawPage, hitTest, toLocal, bounds, fitText, layoutText, fontCss, textPad, photoImage } from './draw.js';
 import { bgState, bgKey, pageStill } from './bg.js';
+import { isVideo, clipOf } from './media.js';
 
 const DEG = Math.PI / 180;
 const HEAD = 30; // room for the page label above each page
@@ -347,6 +348,25 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   // ---------------------------------------------------------------- pointer
 
   let drag = null;
+  /** Whether page i is a collage (a photo dropped on another photo there swaps the two). */
+  let canSwap = () => false;
+
+  /** The other photo a dragged photo's middle is over, on a collage page. */
+  function swapTarget(d) {
+    if (d.orig.length !== 1 || !canSwap(d.pageI)) return null;
+    const el = d.orig[0].el;
+    if (el.type !== 'photo') return null;
+    const cx = el.x + el.w / 2;
+    const cy = el.y + el.h / 2;
+    const els = store.doc.pages[d.pageI].elements;
+    for (let i = els.length - 1; i >= 0; i--) {
+      const o = els[i];
+      if (o === el || o.type !== 'photo' || o.locked || o.hidden) continue;
+      const [lx, ly] = toLocal(o, cx, cy);
+      if (lx >= 0 && ly >= 0 && lx <= o.w && ly <= o.h) return o;
+    }
+    return null;
+  }
 
   function onDown(e) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -461,6 +481,16 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
         o.el.y = Math.round((o.y + ddy) * 10) / 10;
       }
       showGuides(drag.pageI, gx, gy);
+      // On a collage, show which photo it would swap with.
+      const target = swapTarget(drag);
+      if (target) {
+        hover.hidden = false;
+        hover.classList.add('swap');
+        Object.assign(hover.style, boxStyle(target, drag.pageI));
+      } else if (hover.classList.contains('swap')) {
+        hover.classList.remove('swap');
+        hover.hidden = true;
+      }
       store.update(() => {}, { commit: false, info: { live: true } });
       redraw([drag.pageI]);
     } else if (drag.kind === 'resize') {
@@ -481,10 +511,11 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
       redraw([drag.pageI]);
     } else if (drag.kind === 'crop') {
       const el = drag.el;
-      const img = photoImage(el.src);
-      if (!img) return;
-      const iw = img.naturalWidth;
-      const ih = img.naturalHeight;
+      const clip = isVideo(el.src) ? clipOf(el.src) : null;
+      const img = clip ? null : photoImage(el.src);
+      if (!img && !clip) return;
+      const iw = clip ? clip.w : img.naturalWidth;
+      const ih = clip ? clip.h : img.naturalHeight;
       const sc = Math.max(el.w / iw, el.h / ih) * (el.zoom || 1);
       const ow = el.w - iw * sc;
       const oh = el.h - ih * sc;
@@ -587,6 +618,20 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
     const d = drag;
     drag = null;
     guideLayer.replaceChildren();
+    hover.classList.remove('swap');
+    const target = d.kind === 'move' && d.moved ? swapTarget(d) : null;
+    if (target) {
+      // Dropped on another photo of the collage: the two swap pictures, each frame stays.
+      const o = d.orig[0];
+      o.el.x = o.x;
+      o.el.y = o.y;
+      for (const k of ['src', 'fx', 'fy', 'zoom', 'flipX', 'trimStart', 'trimEnd', 'sound', 'volume']) [o.el[k], target[k]] = [target[k], o.el[k]];
+      hover.hidden = true;
+      store.update(() => {}, { commit: true });
+      store.commit();
+      redraw();
+      return;
+    }
     if (d.kind === 'move' && d.moved) handOver(d.orig.map((o) => o.el), d.pageI);
     if (d.kind === 'move' && !d.moved) return;
     store.update(() => {}, { commit: true });
@@ -800,6 +845,10 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   return {
     el: board,
     live,
+    /** fn(pageI): whether dropping a photo on another photo swaps them there (collages). */
+    setCanSwap(fn) {
+      canSwap = fn;
+    },
     layout,
     redraw,
     reveal,

@@ -3,6 +3,7 @@
 
 import { FONTS, addAsset, getAsset, loadFont } from '../layers.js';
 import { resolveTokens } from './doc.js';
+import { isVideo, videoFrame, videosReady } from './media.js';
 
 const DEG = Math.PI / 180;
 /** Device pixels per page pixel (shadows and filters are measured on the screen, not the page). */
@@ -32,12 +33,12 @@ export function photoImage(src) {
   return a && a.ready ? a.img : null;
 }
 
-/** Resolves when every picture on these pages has loaded (or failed). */
+/** Resolves when every picture (and video) on these pages has loaded (or failed). */
 export function picturesReady(pages) {
-  const ps = [];
+  const ps = [videosReady(pages)];
   for (const p of pages) {
     for (const el of p.elements) {
-      if (el.type !== 'photo' || !el.src) continue;
+      if (el.type !== 'photo' || !el.src || isVideo(el.src)) continue;
       photoImage(el.src);
       const a = getAsset(el.src);
       if (a && !a.ready) ps.push(a.promise);
@@ -293,8 +294,56 @@ function tracePath(ctx, el) {
     case 'line':
       roundRect(ctx, 0, 0, w, h, h / 2);
       break;
+    case 'film':
+      traceFilm(ctx, w, h, el.radius || 0);
+      break;
+    case 'tape': {
+      // Washi tape: torn, zigzag ends on the short sides.
+      const across = w >= h;
+      const L = across ? w : h;
+      const S = across ? h : w;
+      const n = Math.max(3, Math.round(S / (S * 0.18)));
+      const d = Math.min(L * 0.08, S * 0.12);
+      const pts = [];
+      for (let i = 0; i <= n; i++) pts.push([i % 2 ? d : 0, (i / n) * S]);
+      for (let i = n; i >= 0; i--) pts.push([L - (i % 2 ? d : 0), (i / n) * S]);
+      polygon(ctx, across ? pts : pts.map(([a, b]) => [b, a]));
+      break;
+    }
     default:
       roundRect(ctx, 0, 0, w, h, el.radius || 0);
+  }
+}
+
+/**
+ * A strip of film: the strip, with sprocket holes along both long edges (traced the other way
+ * round, so filling leaves them open and the background shows through).
+ */
+function traceFilm(ctx, w, h, radius) {
+  roundRect(ctx, 0, 0, w, h, radius);
+  const across = w >= h;
+  const L = across ? w : h;
+  const S = across ? h : w;
+  const hs = S * 0.075; // hole size across the strip
+  const hl = S * 0.1; // hole size along it
+  const step = S * 0.19;
+  const n = Math.max(1, Math.floor((L - step * 0.5) / step));
+  const start = (L - (n - 1) * step - hl) / 2;
+  const edge = S * 0.045;
+  const hole = (a, b, la, lb) => {
+    const [x, y, ww, hh] = across ? [a, b, la, lb] : [b, a, lb, la];
+    const r = Math.min(ww, hh) * 0.28;
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x, y, x, y + r, r);
+    ctx.arcTo(x, y + hh, x + r, y + hh, r);
+    ctx.arcTo(x + ww, y + hh, x + ww, y + hh - r, r);
+    ctx.arcTo(x + ww, y, x + ww - r, y, r);
+    ctx.closePath();
+  };
+  for (let i = 0; i < n; i++) {
+    const a = start + i * step;
+    hole(a, edge, hl, hs);
+    hole(a, S - edge - hs, hl, hs);
   }
 }
 
@@ -394,7 +443,7 @@ function drawPlaceholder(ctx, el, editor) {
 }
 
 function drawPhoto(ctx, el, opts) {
-  const img = photoImage(el.src);
+  const img = isVideo(el.src) ? videoFrame(el) : photoImage(el.src);
   const k = pxScale(ctx);
   ctx.save();
   if (el.shadow > 0 && (img || el.src)) {
@@ -408,8 +457,8 @@ function drawPhoto(ctx, el, opts) {
   tracePath(ctx, el);
   ctx.clip();
   if (img) {
-    const iw = img.naturalWidth || img.width;
-    const ih = img.naturalHeight || img.height;
+    const iw = img.naturalWidth || img.videoWidth || img.width;
+    const ih = img.naturalHeight || img.videoHeight || img.height;
     const cover = el.fit !== 'contain';
     const sc = (cover ? Math.max(el.w / iw, el.h / ih) : Math.min(el.w / iw, el.h / ih)) * Math.max(0.2, el.zoom || 1);
     const dw = iw * sc;
@@ -440,7 +489,7 @@ function drawPhoto(ctx, el, opts) {
       ctx.fillRect(0, 0, el.w, el.h);
       ctx.restore();
     }
-  } else drawPlaceholder(ctx, el, opts.editor);
+  } else drawPlaceholder(ctx, el, opts.editor && !el.src); // a picture on its way: no "Add photo"
   if (el.border > 0) {
     tracePath(ctx, el);
     ctx.lineWidth = el.border * 2; // inside the frame: the outer half is clipped away

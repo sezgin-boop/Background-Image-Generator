@@ -61,6 +61,9 @@ export const DEFAULTS = {
     src: '', shape: 'rect', radius: 0, fit: 'cover', zoom: 1, fx: 0.5, fy: 0.5, flipX: false,
     border: 0, borderColor: '#ffffff', shadow: 0,
     bright: 0, contrast: 0, sat: 0, warmth: 0, blur: 0, bw: false, tint: '#000000', tintAmount: 0,
+    // A video in the frame (src vid-…): the part of the clip it plays (seconds; 0 = to the end),
+    // and its sound in video exports.
+    trimStart: 0, trimEnd: 0, sound: true, volume: 1,
   },
   text: {
     text: 'Your text', font: 'inter', weight: 600, italic: false, size: 64, color: '#ffffff',
@@ -72,7 +75,22 @@ export const DEFAULTS = {
     kind: 'rect', fill: '#ffffff', fill2: '', alpha1: 1, alpha2: 1, angle: 180, radius: 0, stroke: 0, strokeColor: '#ffffff', shadow: 0, blur: 0,
   },
   icon: { glyph: 'arrowRight', color: '#ffffff', weight: 2, filled: false },
+  // A 3D shape: the studio's raymarched solid, drawn with the background (so glass bends it and
+  // chrome mirrors it), always behind photos and text. Its box is square; `rot` rolls it.
+  solid: {
+    shape: 'torus', material: 'glass', color: '#dfe9ff', rimColor: '#ffffff', accent: '#9fc4ff',
+    yaw: -18, tilt: 18, perspective: 0.45, refraction: 0.85, reflection: 0.6, frost: 0.04, absorb: 0.25, iridescence: 0,
+    thickness: 0.42, twist: 0, bumps: 0, lightAngle: 135, specular: 1.2, rim: 0.5, shadow: 0.3, spin: 1, tumble: 0, seed: 3,
+  },
 };
+
+/** The 3D shapes, with a character for each in menus. */
+export const SOLID_SHAPES = [
+  ['sphere', 'Sphere', '●'], ['torus', 'Ring', '◎'], ['cube', 'Cube', '■'], ['pill', 'Pill', '⬮'], ['cylinder', 'Cylinder', '▮'], ['gem', 'Gem', '◆'],
+  ['cone', 'Cone', '▲'], ['blob', 'Blob', '☁'], ['plus', 'Plus', '+'], ['asterisk', 'Asterisk', '*'], ['hash', 'Hash', '#'], ['star', 'Star', '★'],
+];
+/** 3D shapes and the background's own objects share the renderer's room for six objects. */
+export const MAX_OBJECTS = 6;
 
 const BASE = { x: 0, y: 0, w: 200, h: 200, rot: 0, opacity: 1, locked: false, hidden: false, role: '', name: '' };
 
@@ -100,8 +118,20 @@ function cleanElement(raw) {
 
 // ---------------------------------------------------------------- pages and documents
 
+/**
+ * A page. `collage` is its collage look when you changed it ({ gap, radius, pad } in 1080-units,
+ * see collages.js); null keeps the template's own.
+ */
 export function newPage(props = {}) {
-  return { id: uid(), elements: [], bg: null, template: '', role: '', k: 0, ...props };
+  return { id: uid(), elements: [], bg: null, template: '', role: '', k: 0, collage: null, ...props };
+}
+
+/** A collage look from anything saved: numbers in range, or null. */
+export function cleanLook(v) {
+  if (!isObj(v)) return null;
+  const out = {};
+  for (const [k, max] of [['gap', 80], ['radius', 120], ['pad', 160]]) if (Number.isFinite(v[k])) out[k] = Math.min(max, Math.max(0, v[k]));
+  return Object.keys(out).length ? out : null;
 }
 
 /** A new layout in a format, with a background (a design state) and optional starting pages. */
@@ -144,6 +174,7 @@ export function hydrateDoc(raw) {
     template: typeof p.template === 'string' ? p.template : '',
     role: typeof p.role === 'string' ? p.role : '',
     k: Number.isFinite(p.k) ? p.k : 0,
+    collage: cleanLook(p.collage),
   }));
   if (!d.pages.length) d.pages = [newPage()];
   return d;
@@ -157,8 +188,15 @@ export function pageBg(doc, page) {
 /** Asset ids (uploaded photos) a document uses. */
 export function docAssets(doc) {
   const out = new Set();
-  for (const p of doc.pages) for (const el of p.elements) if (el.type === 'photo' && el.src && !el.src.startsWith('sample:')) out.add(el.src);
+  for (const p of doc.pages) for (const el of p.elements) if (el.type === 'photo' && el.src && !el.src.startsWith('sample:') && !el.src.startsWith('vid-')) out.add(el.src);
   for (const s of [doc.bg, ...doc.pages.map((p) => p.bg)]) if (s?.image?.asset) out.add(s.image.asset);
+  return [...out];
+}
+
+/** Ids of the videos a document uses. */
+export function docVideos(doc) {
+  const out = new Set();
+  for (const p of doc.pages) for (const el of p.elements) if (el.type === 'photo' && el.src?.startsWith('vid-')) out.add(el.src);
   return [...out];
 }
 

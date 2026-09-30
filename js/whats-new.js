@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-09-30',
     date: '2026-09-30',
     title: 'Layouts: posts, stories and carousels',
-    summary: 'A new part of Hueloop for social media, on your moving backgrounds.',
+    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, photo collages, videos, 3D shapes and 99 fonts.',
     items: [
       {
         icon: 'layout', tone: 'violet', title: 'Layouts',
@@ -23,8 +23,25 @@ export const RELEASES = [
         try: { type: 'link', href: '/layouts', label: 'Make a carousel' },
       },
       {
-        icon: 'image', tone: 'blue', title: 'Your photos in any frame',
-        text: 'Upload or drop photos, put them in boxes, circles, arches or pills, move and zoom them inside their frames, and adjust brightness, contrast, warmth, black and white and more.',
+        icon: 'grid', tone: 'violet', title: 'Photo collages',
+        text: 'Collages for 2 to 12 photos: grids, mosaics, strips, masonry, a film strip, a polaroid pile, a scrapbook and a mood board in your background’s colors. Add several photos at once and they fill the frames in order, drag one photo onto another to swap them, and set the spacing, corners and margin with a slider. Or start a new layout as a collage.',
+        try: { type: 'link', href: '/layouts', label: 'Make a collage' },
+      },
+      {
+        icon: 'image', tone: 'blue', title: 'Your photos and videos in any frame',
+        text: 'Upload or drop photos and videos, put them in boxes, circles, arches, pills or hearts, move and zoom them inside their frames, and adjust brightness, contrast, warmth, black and white and more.',
+      },
+      {
+        icon: 'video', tone: 'pink', title: 'Videos',
+        text: 'MP4, MOV or WebM clips up to 250 MB and 3 minutes play right in their frames. Pick the part to play (up to 60 seconds), and video exports carry it frame by frame, with its sound. Everything stays in your browser.',
+      },
+      {
+        icon: 'cube', tone: 'blue', title: '3D shapes',
+        text: 'Twelve 3D shapes in glass, chrome, clay or rainbow film: they bend and mirror your background, and turn as it plays. Move, size and roll them on the page like anything else.',
+      },
+      {
+        icon: 'text', tone: 'amber', title: '99 fonts',
+        text: 'Popular fonts from Inter, Poppins and Playfair to Bebas Neue, Pacifico and Permanent Marker, with a picker that shows each in its own letters, grouped by kind and searchable. Twenty ready-made text styles use them.',
       },
       {
         icon: 'text', tone: 'mint', title: 'Templates that stay readable',
