@@ -142,13 +142,13 @@ export function pagePixels(doc, i, w = 48) {
  * drawn, `bgCanvas`) and its elements. For exports and previews. `cpu` keeps a small picture that
  * will be encoded in memory, so encoding it doesn't wait for the GPU.
  */
-export async function composePage(doc, i, W, H, { t = doc.bgTime, brand, bgCanvas = null, editor = false, frames = false, cpu = false } = {}) {
+export async function composePage(doc, i, W, H, { t = doc.bgTime, brand, bgCanvas = null, editor = false, frames = false, mock = false, cpu = false } = {}) {
   await Promise.all([picturesReady(doc.pages), fontsReadyFor(doc.pages)]);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d', cpu ? { willReadFrequently: true } : undefined);
   ctx.drawImage(bgCanvas || (await pageStill(doc, i, W, H, t)), 0, 0, W, H);
-  drawPage(ctx, doc, i, { scale: W / doc.w, brand, editor, frames });
+  drawPage(ctx, doc, i, { scale: W / doc.w, brand, editor, frames, mock });
   return c;
 }

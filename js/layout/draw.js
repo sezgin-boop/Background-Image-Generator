@@ -500,26 +500,42 @@ function photoFilter(el, k, extraBlur = 0) {
 /** Where a photo goes: plain black (a photo on its way, a template's placeholder or an empty frame). */
 export const PLACEHOLDER = '#000000';
 
-function drawPlaceholder(ctx, el, { outline = false, editor = false } = {}) {
+function drawPlaceholder(ctx, el, { outline = false, editor = false, mock = false } = {}) {
   const { w, h } = el;
-  ctx.fillStyle = PLACEHOLDER;
-  ctx.fillRect(0, 0, w, h);
+  if (mock) {
+    // Template pages on the site: a soft grey with a glow, and "Your photo", so a picture of a
+    // template reads as one waiting for your photos.
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#565664');
+    g.addColorStop(1, '#25252e');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    const r = ctx.createRadialGradient(w * 0.28, h * 0.22, 0, w * 0.28, h * 0.22, Math.max(w, h) * 0.75);
+    r.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+    r.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = r;
+    ctx.fillRect(0, 0, w, h);
+  } else {
+    ctx.fillStyle = PLACEHOLDER;
+    ctx.fillRect(0, 0, w, h);
+  }
   // On screen (the board, template tiles, previews) a faint edge, so a frame shows on a dark background.
-  if (outline) {
+  if (outline && !mock) {
     ctx.save();
     ctx.lineWidth = 3 / pxScale(ctx); // half of it inside the frame
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
     ctx.stroke();
     ctx.restore();
   }
-  if (!editor) return;
-  // An image icon and "Add photo" in the middle.
-  const s = Math.min(w, h) * 0.16;
+  if (!editor && !mock) return;
+  // An image icon and "Add photo" (or "Your photo") in the middle.
+  const s = Math.min(w, h) * (mock ? 0.13 : 0.16);
   if (s < 10) return;
+  const ink = mock ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.92)';
   ctx.save();
   ctx.translate(w / 2, h / 2 - (Math.min(w, h) > 180 ? s * 0.35 : 0));
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
   ctx.lineWidth = Math.max(2, s * 0.08);
   ctx.lineJoin = 'round';
   roundRect(ctx, -s, -s * 0.78, s * 2, s * 1.56, s * 0.22);
@@ -537,7 +553,7 @@ function drawPlaceholder(ctx, el, { outline = false, editor = false } = {}) {
   if (Math.min(w, h) > 180) {
     ctx.font = `600 ${Math.max(14, s * 0.42)}px ui-sans-serif, system-ui, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText('Add photo', 0, s * 1.55);
+    ctx.fillText(mock ? 'Your photo' : 'Add photo', 0, s * 1.55);
   }
   ctx.restore();
 }
@@ -603,8 +619,28 @@ function drawUploadPill(ctx, el) {
   ctx.restore();
 }
 
+// A picture in one color (a logo in white or black): made once per picture and color.
+const monos = new WeakMap();
+function monoImage(img, color) {
+  let m = monos.get(img);
+  if (!m) monos.set(img, (m = new Map()));
+  if (!m.has(color)) {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width;
+    c.height = img.naturalHeight || img.height;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = color;
+    x.fillRect(0, 0, c.width, c.height);
+    m.set(color, c);
+  }
+  return m.get(color);
+}
+
 function drawPhoto(ctx, el, opts) {
-  const img = isVideo(el.src) ? videoFrame(el) : photoImage(el.src);
+  let img = isVideo(el.src) ? videoFrame(el) : photoImage(el.src);
+  if (img && el.mono && !isVideo(el.src)) img = monoImage(img, el.mono);
   const k = pxScale(ctx);
   ctx.save();
   if (el.shadow > 0 && (img || el.src)) {
@@ -650,7 +686,7 @@ function drawPhoto(ctx, el, opts) {
       ctx.fillRect(0, 0, el.w, el.h);
       ctx.restore();
     }
-  } else drawPlaceholder(ctx, el, { outline: opts.editor || opts.frames, editor: opts.editor && !el.src }); // a picture on its way: no "Add photo"
+  } else drawPlaceholder(ctx, el, { outline: opts.editor || opts.frames, editor: opts.editor && !el.src, mock: opts.mock }); // a picture on its way: no "Add photo"
   if (el.border > 0) {
     tracePath(ctx, el);
     ctx.lineWidth = el.border * 2; // inside the frame: the outer half is clipped away
@@ -760,7 +796,7 @@ export function drawElement(ctx, el, opts = {}) {
  * labels frames that still hold a placeholder "Upload photo". With `time` (seconds on a
  * timeline `dur` long) elements are drawn as their animations have them then.
  */
-export function drawPage(ctx, doc, i, { scale = 1, editor = false, hints = false, frames = false, brand, skip = '', time = null, dur = 12 } = {}) {
+export function drawPage(ctx, doc, i, { scale = 1, editor = false, hints = false, frames = false, mock = false, brand, skip = '', time = null, dur = 12 } = {}) {
   const u = Math.min(doc.w, doc.h) / 1080;
   const pages = doc.pages;
   ctx.save();
@@ -773,7 +809,7 @@ export function drawPage(ctx, doc, i, { scale = 1, editor = false, hints = false
     ctx.translate((j - i) * doc.w, 0);
     for (const el of pages[j].elements) {
       if (el.id === skip) continue;
-      drawElement(ctx, el, { editor, hints, frames, tokens, time, dur, u });
+      drawElement(ctx, el, { editor, hints, frames, mock, tokens, time, dur, u });
     }
     ctx.restore();
   }

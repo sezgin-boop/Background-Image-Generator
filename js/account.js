@@ -1,6 +1,6 @@
 // Hueloop accounts: sign in with your email (a code or a link, no password). The account keeps your
-// favorite presets, your saved designs, your free export count and your Pro license on every device
-// you sign in on.
+// favorite presets, your saved designs, your Layouts brand kit, your free export count and your Pro
+// license on every device you sign in on.
 // The server side is functions/api/account. If accounts aren't set up on the server, the app works
 // without them and counts free exports in this browser instead.
 
@@ -258,6 +258,9 @@ export function createAccount({ pro, favorites }) {
   const listDesigns = async () => (await designCall('designs', {}, 'Couldn’t load your saved designs.')).designs || [];
   const putDesign = async (d) => (await designCall(`designs/${d.id}`, { method: 'PUT', body: { name: d.name, data: d.data } }, 'Couldn’t save the design.')).design;
   const deleteDesign = (id) => designCall(`designs/${id}`, { method: 'DELETE', body: {} }, 'Couldn’t delete the design.');
+  // The Layouts brand kit kept with the account (js/layout/app.js decides which copy wins).
+  const getBrandKit = async () => (await designCall('brand', {}, 'Couldn’t load your brand kit.')).brand || null;
+  const putBrandKit = async (brand) => (await designCall('brand', { method: 'PUT', body: { brand } }, 'Couldn’t save your brand kit.')).brand;
 
   /**
    * An AI variation of a design (see js/ui/variation-maker.js for what `design` holds). Resolves
@@ -308,6 +311,8 @@ export function createAccount({ pro, favorites }) {
     listDesigns,
     putDesign,
     deleteDesign,
+    getBrandKit,
+    putBrandKit,
     aiVariation,
     /** AI variations: { on } and, once signed in, { pro, left, limit } for today. */
     get ai() {

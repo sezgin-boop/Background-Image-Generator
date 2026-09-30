@@ -28,8 +28,14 @@ export function templateFonts(fonts = TEMPLATE_FONTS) {
   return fontSets.get(key);
 }
 
-/** The fonts a template or carousel needs: the templates' own, and its niche kit's. */
-export const fontsFor = (t) => (t?.fonts ? Promise.all([templateFonts(), templateFonts(t.fonts)]) : templateFonts());
+// The brand kit's fonts (when it is on), loaded with every template's.
+let brandSet = [];
+export function setBrandFonts(list = []) {
+  brandSet = list;
+}
+
+/** The fonts a template or carousel needs: the templates' own, its niche kit's and your brand's. */
+export const fontsFor = (t) => Promise.all([templateFonts(), t?.fonts ? templateFonts(t.fonts) : null, brandSet.length ? templateFonts(brandSet) : null]);
 
 /** The fonts every template on a layout needs (before it is laid out again). */
 const docFonts = (d) => Promise.all([templateFonts(), fontsFor(d.carousel ? carouselById(d.carousel) : null), ...d.pages.map((p) => (p.template ? fontsFor(templateById(p.template)) : null))]);
@@ -254,14 +260,14 @@ export function createActions({ store, board, getBrand }) {
   // ---------------------------------------------------------------- templates
 
   /** Your own photos (not the samples) on these pages, in order. */
-  const ownPhotos = (pages) => pages.flatMap((p) => p.elements.filter((el) => el.type === 'photo' && el.src && !el.src.startsWith('sample:')).map((el) => el.src));
+  const ownPhotos = (pages) => pages.flatMap((p) => p.elements.filter((el) => el.type === 'photo' && el.role !== 'logo' && el.src && !el.src.startsWith('sample:')).map((el) => el.src));
   /** Put your photos into a new layout's frames, first frame first, so changing templates keeps them. */
   function carryPhotos(pagesEls, srcs) {
     let k = 0;
     for (const els of pagesEls) {
       for (const el of els) {
         if (k >= srcs.length) return;
-        if (el.type === 'photo' && el.role !== 'avatar') Object.assign(el, { src: srcs[k], ...mediaStart(srcs[k++]) });
+        if (el.type === 'photo' && el.role !== 'avatar' && el.role !== 'logo') Object.assign(el, { src: srcs[k], ...mediaStart(srcs[k++]) });
       }
     }
   }
@@ -393,7 +399,7 @@ export function createActions({ store, board, getBrand }) {
   }
 
   /** The photo frames of page i in order (your own layout's frames, not avatars). */
-  const framesOf = (doc, i) => doc.pages[i].elements.filter((el) => el.type === 'photo' && el.role !== 'avatar' && !el.locked);
+  const framesOf = (doc, i) => doc.pages[i].elements.filter((el) => el.type === 'photo' && el.role !== 'avatar' && el.role !== 'logo' && !el.locked);
   const MEDIA = ['src', 'fx', 'fy', 'zoom', 'flipX', 'trimStart', 'trimEnd', 'sound', 'volume'];
 
   /** Swap two photos between their frames (each keeps its frame). */
@@ -650,6 +656,54 @@ export function createActions({ store, board, getBrand }) {
     }), { kind: 'elements', commit: false });
   }
 
+  /**
+   * Put your brand kit on every page made from a template: each is built again in your fonts,
+   * colors and logo, keeping what you wrote and your photos. Things you added yourself stay.
+   * Returns how many pages changed.
+   */
+  async function applyBrand() {
+    await docFonts(store.doc);
+    await fontsFor(null);
+    let n = 0;
+    const next = clone(store.doc);
+    next.pages.forEach((p, i) => {
+      const fresh = p.template ? buildPage(themeFor(i, next), { template: p.template })
+        : next.carousel && p.role ? buildPage(themeFor(i, next), { carousel: next.carousel, role: p.role, k: p.k }) : null;
+      if (!fresh) return;
+      n++;
+      const old = new Map();
+      for (const el of p.elements) if (el.role && !old.has(el.role)) old.set(el.role, el);
+      const used = new Set();
+      const out = fresh.map((el) => {
+        const o = old.get(el.role);
+        if (!o || o.type !== el.type || el.role === 'logo') return el;
+        used.add(o);
+        if (el.type === 'text') {
+          // A kit's sample business name becomes yours ({name}); other words stay as you wrote them.
+          const text = el.role === 'brand' && el.text === '{name}' ? el.text : o.text;
+          const t = { ...el, id: o.id, text, anim: o.anim, hidden: o.hidden, locked: o.locked };
+          if (!t.anim) delete t.anim;
+          fitText(t, { ...tokens(i), pages: next.pages.length });
+          return t;
+        }
+        if (el.type === 'photo') {
+          const t = { ...el, id: o.id, hidden: o.hidden, locked: o.locked };
+          for (const k of [...MEDIA, 'bright', 'contrast', 'sat', 'warmth', 'blur', 'bw', 'tint', 'tintAmount']) if (k in o) t[k] = o[k];
+          if (o.anim) t.anim = o.anim;
+          return t;
+        }
+        return { ...el, id: o.id, hidden: o.hidden, locked: o.locked, ...(o.anim ? { anim: o.anim } : {}) };
+      });
+      // Your own additions (and your 3D shapes) stay where they are; an old logo goes.
+      const fromTpl = new Set(fresh.map((el) => el.role));
+      const mine = p.elements.filter((el) => !used.has(el) && el.role !== 'logo' && (!el.role || !fromTpl.has(el.role)));
+      p.elements = [...mine.filter((el) => el.type === 'solid'), ...out, ...mine.filter((el) => el.type !== 'solid')];
+    });
+    if (!n) return 0;
+    store.replace(next, { page: store.page });
+    return n;
+  }
+
   function setSeamless(v) {
     store.update((doc) => (doc.seamless = !!v), { kind: 'pages' });
     recolorPages();
@@ -659,7 +713,7 @@ export function createActions({ store, board, getBrand }) {
   return {
     themeFor, add, addText, addPhoto, addShape, addIcon, addSolid, remove, duplicate, copy, paste, arrange, align, distribute, nudge, toggle,
     applyTemplate, applyCarousel, addPage, duplicatePage, deletePage, movePage, setPageCount, setFormat, setBackground, setSeamless, recolorPages,
-    fitAll, collageOf, setCollage, swapPhotos, shufflePhotos, fillFrames, setDayOpen,
+    fitAll, collageOf, setCollage, swapPhotos, shufflePhotos, fillFrames, setDayOpen, applyBrand,
     setAnim, animatePage, addKeyframe, removeKeyframe,
   };
 }

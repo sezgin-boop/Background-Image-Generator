@@ -12,10 +12,11 @@ import { h, icon, toast } from '../ui/dom.js';
 import { restoreAssets, addAsset, persistAsset, fileToDataUrl, onLayersChange, getAsset } from '../layers.js';
 import { isVideo, addVideoFile, restoreVideos, playerStates, syncPlayers, tickPlayers, hasVideos, videoCount, VIDEO_LIMITS, VIDEO_TYPES } from './media.js';
 import { hydrate } from '../state.js';
-import { newDoc, hydrateDoc, docAssets, docVideos, loadBrand, saveBrand, pageBg, formatById, presetBg, timelineLength } from './doc.js';
+import { newDoc, hydrateDoc, docAssets, docVideos, pageBg, formatById, presetBg, timelineLength, brandKey } from './doc.js';
 import { LayoutStore } from './store.js';
 import { createBoard } from './board.js';
 import { createActions, templateFonts } from './actions.js';
+import { createBrandKit } from './brand-kit.js';
 import { createPanels, VIEWS } from './panels.js';
 import { createInspector } from './inspector.js';
 import { drawPage, fitText } from './draw.js';
@@ -74,8 +75,6 @@ async function main() {
   }
   const fresh = !saved;
   const store = new LayoutStore(saved ? hydrateDoc(saved) : newDoc());
-  let brand = loadBrand();
-  const getBrand = () => brand;
   let uploads = (() => {
     try {
       const v = JSON.parse(read(UPLOADS_KEY) || '[]');
@@ -100,6 +99,9 @@ async function main() {
     pro.signInHint = account.enabled && !account.signedIn ? () => account.requestSignIn('Sign in with the email you used to buy Pro, and Pro turns on by itself.') : null;
   });
   account.ready = account.init().catch(() => ({}));
+  // ---- Your brand kit: details, logo, colors and fonts (kept with the account once you sign in).
+  const brandKit = createBrandKit({ account });
+  const getBrand = () => brandKit.get();
   const proBtn = $('pro');
   proBtn.prepend(icon('sparkles', 16));
   proBtn.addEventListener('click', () => pro.upgrade());
@@ -158,13 +160,22 @@ async function main() {
   const actions = createActions({ store, board, getBrand });
   board.setCanSwap((i) => !!actions.collageOf(store.doc, i));
 
-  const setBrand = (b) => {
-    brand = { ...brand, ...b };
-    saveBrand(brand);
-    store.update((doc) => doc.pages.forEach((p, i) => p.elements.forEach((el) => el.type === 'text' && fitText(el, { brand, page: i + 1, pages: doc.pages.length }))), { kind: 'elements' });
+  brandKit.onChange((what) => {
+    if (!panels) return;
+    if (what === 'status') {
+      panels.sync('brand-status');
+      return;
+    }
+    // Your details are filled in everywhere at once; a new look shows in the templates, and on
+    // this layout once you apply it.
+    if (what === 'details' || what === 'account') {
+      const brand = getBrand();
+      store.update((doc) => doc.pages.forEach((p, i) => p.elements.forEach((el) => el.type === 'text' && fitText(el, { brand, page: i + 1, pages: doc.pages.length }))), { kind: 'elements' });
+    }
     panels.sync('brand');
-    toast('Your details are updated everywhere');
-  };
+    if (what === 'details') toast('Your details are updated everywhere');
+    if (what === 'account') toast('Your brand kit is here from your account');
+  });
 
   // Files: uploads, drops and pastes all come here.
   async function importFiles(files, { at = null, into = null, pageI = null } = {}) {
@@ -230,7 +241,7 @@ async function main() {
   });
 
   panels = createPanels({
-    host: $('panel-views'), rail: $('rail'), store, actions, board, getBrand, setBrand, favorites,
+    host: $('panel-views'), rail: $('rail'), store, actions, board, getBrand, brandKit, account, favorites,
     onUpload: (files) => importFiles(files),
     getUploads: () => uploads,
     removeUpload: (id) => {
@@ -440,7 +451,7 @@ async function main() {
     let thumb = '';
     try {
       const w = 180;
-      const c = await composePage(d, 0, w, Math.round((w * d.h) / d.w), { brand, cpu: true });
+      const c = await composePage(d, 0, w, Math.round((w * d.h) / d.w), { brand: getBrand(), cpu: true });
       thumb = c.toDataURL('image/jpeg', 0.8);
     } catch {
       /* no picture: the list shows an icon */
@@ -527,7 +538,7 @@ async function main() {
     layersTimer = setTimeout(() => {
       let changed = false;
       store.doc.pages.forEach((p, i) => p.elements.forEach((el) => {
-        if (el.type === 'text' && fitText(el, { brand, page: i + 1, pages: store.doc.pages.length })) changed = true;
+        if (el.type === 'text' && fitText(el, { brand: getBrand(), page: i + 1, pages: store.doc.pages.length })) changed = true;
       }));
       board.redraw();
       pagesBar.schedule();
@@ -843,8 +854,19 @@ async function main() {
   setTimeout(() => renderer.prewarm(), 2500);
   const handoff = takeHandoffs();
   const params = new URLSearchParams(location.search);
-  if (params.has('from') || params.has('new')) history.replaceState(null, '', location.pathname);
-  if (handoff?.format) {
+  // A link from a template page (hueloop.app/templates/…): ?template=<id> or ?carousel=<id>, in
+  // ?format=<id> when it says (else an Instagram post, or carousel).
+  const linkTpl = templateById(params.get('template') || '');
+  const linkCar = linkTpl ? null : carouselById(params.get('carousel') || '');
+  if (params.has('from') || params.has('new') || linkTpl || linkCar) history.replaceState(null, '', location.pathname);
+  if (!handoff && (linkTpl || linkCar)) {
+    const t = linkTpl || linkCar;
+    const asked = formatById(params.get('format') || '');
+    const f = asked.id === params.get('format') && !!asked.pages === !!linkCar ? asked : formatById(linkCar ? 'ig-carousel' : 'ig-post');
+    pendingBg = t.bgs?.[0] ? presetBg(t.bgs[0]) : null;
+    startNew(f, { w: f.w, h: f.h }, 'template', t.niche || '', linkTpl ? { template: t.id } : { carousel: t.id })
+      .then(() => toast(`${t.name}: tap a photo to add yours, tap text to write`, { ms: 4200 }));
+  } else if (handoff?.format) {
     const f = handoff.format;
     startNew(f, { w: f.w, h: f.h }, 'template', handoff.niche, handoff).then(() => toast('Your studio design is the background. Tap a photo to add yours, tap text to write.', { ms: 4200 }));
   } else if (handoff === 'studio') {
@@ -950,7 +972,7 @@ function createPagesBar({ store, actions, board, getBrand, panels, extra }) {
       const it = items[i];
       const w = Math.round(tw * s);
       const hh = Math.round(th * s);
-      const key = JSON.stringify([d.pages[i].elements, d.w, d.h, d.seamless, d.seamless ? d.pages.length : 1, d.bgTime, getBrand(), bgKey(pageBg(d, d.pages[i]))]);
+      const key = JSON.stringify([d.pages[i].elements, d.w, d.h, d.seamless, d.seamless ? d.pages.length : 1, d.bgTime, brandKey(getBrand()), bgKey(pageBg(d, d.pages[i]))]);
       if (it.key === key && it.c.width === w) continue;
       it.key = key;
       it.c.style.width = `${tw}px`;

@@ -80,7 +80,8 @@ export function duo(T, S, [a, b], { x = T.m, w = T.W - 2 * T.m, size = 88, size2
   if (k < 1) [t1, t2] = make(k * 0.98);
   const at = (el) => (align === 'center' ? cx - el.w / 2 : x);
   t1.x = at(t1);
-  t2.x = at(t2) + (align === 'center' ? 0 : 20 * T.u);
+  // Set in a little from the first line, but never past the column's right edge.
+  t2.x = align === 'center' ? at(t2) : Math.max(x, Math.min(at(t2) + 20 * T.u, x + w - t2.w));
   const blk = { h: t1.h * 0.8 + t2.h * 0.9, set y(v) { t1.y = v; t2.y = v + t1.h * 0.8; }, get y() { return t1.y; } };
   return { els: [t1, t2], blk };
 }

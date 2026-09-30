@@ -17,6 +17,7 @@
 // · PUT favorites {ids} · POST export {kind, app} · POST export-release {app} · POST license {key} · DELETE license
 // (app 'layouts' counts against Layouts' own daily allowance)
 // · GET designs · PUT designs/<id> {name, data} · DELETE designs/<id>
+// · GET brand · PUT brand {brand} (the Layouts brand kit: details, logo, colors, fonts)
 // · POST ai-variation {name, kind, prompt, numbers, colors} (AI variations: see functions/api/ai.js)
 
 import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense, lsApi, notOurs } from '../license.js';
@@ -32,6 +33,7 @@ const LICENSE_RECHECK = 24 * 3600 * 1000;
 const COOKIE = 'hl_session';
 const MAX_DESIGNS = 100;
 const MAX_DESIGN_SIZE = 60000; // a saved design is a share-link payload, usually 2 to 6 KB
+const MAX_BRAND_SIZE = 420000; // a brand kit with its logo (a picture up to 512 px)
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -50,6 +52,7 @@ const SCHEMA = [
     PRIMARY KEY (user_id, id))`,
   'CREATE TABLE IF NOT EXISTS ai_usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
   'CREATE TABLE IF NOT EXISTS layout_usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
+  'CREATE TABLE IF NOT EXISTS brands (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)',
 ];
 let schemaReady = null;
 function ready(db) {
@@ -407,6 +410,46 @@ async function deleteDesign(db, user, id) {
   return json({ ok: true });
 }
 
+// ---------------------------------------------------------------- brand kit
+
+const HEX = /^#[0-9a-f]{6}$/;
+
+/** Only what a brand kit holds, each part checked (the app checks it again when it reads it). */
+function cleanBrand(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = {};
+  for (const k of ['name', 'handle', 'site']) if (typeof v[k] === 'string') out[k] = v[k].slice(0, 60);
+  if (typeof v.logo === 'string' && /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v.logo)) out.logo = v.logo;
+  else out.logo = '';
+  out.colors = Array.isArray(v.colors) ? v.colors.filter((c) => typeof c === 'string' && HEX.test(c.toLowerCase())).map((c) => c.toLowerCase()).slice(0, 6) : [];
+  for (const k of ['heading', 'body']) out[k] = typeof v[k] === 'string' && /^[a-z0-9]{0,20}$/.test(v[k]) ? v[k] : '';
+  for (const k of ['useLogo', 'useColors', 'useFonts']) out[k] = v[k] !== false;
+  out.updated = Number.isFinite(v.updated) ? Math.min(v.updated, now() + 60e3) : now();
+  return out;
+}
+
+async function getBrand(db, user) {
+  const row = await db.prepare('SELECT data FROM brands WHERE user_id = ?').bind(user.id).first();
+  let brand = null;
+  try {
+    brand = row ? JSON.parse(row.data) : null;
+  } catch {
+    brand = null;
+  }
+  return json({ ok: true, brand });
+}
+
+async function putBrand(db, user, body) {
+  const brand = cleanBrand(body.brand);
+  if (!brand) return json({ ok: false, error: 'Bad request.' }, 400);
+  const data = JSON.stringify(brand);
+  if (data.length > MAX_BRAND_SIZE) return json({ ok: false, error: 'This logo is too large to keep with your account.' }, 413);
+  if (await throttled(db, `brand:${user.id}`, 120, 3600e3)) return json({ ok: false, error: 'Too many saves. Please try again in a little while.' }, 429);
+  await db.prepare(`INSERT INTO brands (user_id, data, updated) VALUES (?, ?, ?)
+    ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated`).bind(user.id, data, brand.updated).run();
+  return json({ ok: true, brand });
+}
+
 export async function onRequest({ request, env, params }) {
   if (!fromOwnSite(request)) return json({ ok: false, error: 'Not allowed.' }, 403);
   const route = (Array.isArray(params.path) ? params.path : [params.path]).filter(Boolean).join('/');
@@ -459,5 +502,7 @@ export async function onRequest({ request, env, params }) {
   if (route === 'designs' && method === 'GET') return listDesigns(db, user);
   if (route.startsWith('designs/') && method === 'PUT') return putDesign(db, user, route.slice(8), body);
   if (route.startsWith('designs/') && method === 'DELETE') return deleteDesign(db, user, route.slice(8));
+  if (route === 'brand' && method === 'GET') return getBrand(db, user);
+  if (route === 'brand' && method === 'PUT') return putBrand(db, user, body);
   return json({ ok: false, error: 'Not found.' }, 404);
 }
