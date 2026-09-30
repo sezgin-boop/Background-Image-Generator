@@ -1276,14 +1276,20 @@ function setupGallery() {
 }
 
 // ---- What's new: the latest presets playing on a stage (pick one, or let them take turns), and
-// the changelog from js/whats-new.js: the two latest releases, the rest behind a button.
+// the changelog from js/whats-new.js: the latest release's highlights (its first items), the rest
+// of it and the older releases behind Show more.
+
+const NEWS_PICKS = 5; // with the "+N more" tile, three even rows of two
+const NEWS_HIGHLIGHTS = 6;
+/** The page keeps each change to a line: its short text, or its first sentence. */
+const firstSentence = (t) => (String(t).match(/^.*?[.!?](?=\s|$)/) || [t])[0];
 
 function setupNews() {
   const stage = $('#news-canvas');
   const picksEl = $('#news-picks');
   const list = $('#news-list');
   if (!stage || !list) return;
-  const ids = (RELEASES.find((r) => r.items.some((it) => it.presets?.length))?.items.find((it) => it.presets?.length)?.presets || []).filter((id) => byId.has(id));
+  const ids = (RELEASES.find((r) => r.items.some((it) => it.presets?.length))?.items.find((it) => it.presets?.length)?.presets || []).filter((id) => byId.has(id)).slice(0, NEWS_PICKS);
   const nameEl = $('#news-name');
   const openEl = $('#news-open');
   let current = 0;
@@ -1344,19 +1350,27 @@ function setupNews() {
     watch(stage, (v) => (v ? restart() : clearInterval(timer)));
   }
 
+  const extra = [];
   RELEASES.forEach((r, ri) => {
     const rel = document.createElement('article');
-    rel.className = `news-release${ri === 0 ? ' latest' : ''}${ri > 1 ? ' older' : ''}`;
-    if (ri > 1) rel.hidden = true;
+    rel.className = `news-release${ri === 0 ? ' latest' : ''}`;
+    if (ri > 0) {
+      rel.hidden = true;
+      extra.push(rel);
+    }
     const head = document.createElement('header');
     head.innerHTML = `<time datetime="${r.date}">${formatDate(r.date)}</time>${ri === 0 ? '<span class="news-latest">Latest</span>' : ''}`;
     const h3 = document.createElement('h3');
     h3.textContent = r.title;
     const grid = document.createElement('div');
     grid.className = 'news-items';
-    r.items.forEach((it) => {
+    r.items.forEach((it, k) => {
       const item = document.createElement('div');
       item.className = `news-item tone-${it.tone || 'violet'}`;
+      if (ri === 0 && k >= NEWS_HIGHLIGHTS) {
+        item.hidden = true;
+        extra.push(item);
+      }
       const ic = document.createElement('span');
       ic.className = 'news-icon';
       ic.append(icon(it.icon || 'sparkles', 18));
@@ -1364,7 +1378,7 @@ function setupNews() {
       const t = document.createElement('h4');
       t.textContent = it.title;
       const d = document.createElement('p');
-      d.textContent = it.text;
+      d.textContent = it.short || firstSentence(it.text);
       body.append(t, d);
       item.append(ic, body);
       grid.append(item);
@@ -1373,12 +1387,14 @@ function setupNews() {
     list.append(rel);
   });
   const more = $('#news-more');
-  more.hidden = RELEASES.length <= 2;
+  more.hidden = !extra.length;
   more.addEventListener('click', () => {
     const open = more.getAttribute('aria-expanded') !== 'true';
-    $$('.news-release.older', list).forEach((el) => (el.hidden = !open));
+    extra.forEach((el) => (el.hidden = !open));
     more.setAttribute('aria-expanded', String(open));
-    more.textContent = open ? 'Show less' : 'Show the full changelog';
+    more.textContent = open ? 'Show less' : 'Show more';
+    // Closing brings the section's top back into view rather than leaving you far below it.
+    if (!open) list.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
   });
 }
 

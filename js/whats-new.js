@@ -14,31 +14,38 @@ export const RELEASES = [
     items: [
       {
         icon: 'layout', tone: 'violet', title: 'Layouts',
+        short: 'Posts, stories and carousels for every app, on backgrounds that move.',
         text: 'Pick where you are posting (Instagram, TikTok, LinkedIn, Facebook, X, Pinterest or YouTube), start from a template, add your photos and your words, and export. Every part can be changed, and the background can move.',
         try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
       },
       {
         icon: 'contrast', tone: 'amber', title: 'Shadows',
-        text: 'A new Shadows layer in the studio casts soft shadows over any design, as if the light came through palm fronds, a leafy branch, monstera leaves, a window or blinds, or past a shape like a # or a star. Move, turn and size each one, make it softer (as if it were farther from the wall) or darker, and watch it sway in the breeze in a seamless loop. Mix soft and sharp ones for depth.',
+        short: 'Soft shadows of palms, leaves, windows, arches and shapes that sway in a seamless loop.',
+        text: 'A new Shadows layer in the studio casts soft shadows over any design, as if the light came through palm fronds, a leafy branch, monstera leaves, a window, blinds, an arched window or a whole arcade, or a garden trellis, or past a shape like a #, a star, an asterisk or a triangle. Move, turn and size each one, make it softer (as if it were farther from the wall) or darker, and watch it sway in the breeze in a seamless loop. Mix soft and sharp ones for depth.',
         try: { type: 'section', id: 'shadows', label: 'Open Shadows' },
       },
       {
         icon: 'image', tone: 'mint', title: 'Shadow play presets',
-        text: 'Six clean backgrounds of light and shadow, with room for your words: Palm Grid (a white wall with a dotted grid, palm shadows and a big soft #), Window Light, Monstera Blinds, Noir Blinds, Golden Palms and Shadow Geometry. Every leaf, window and shape in them can be moved and changed.',
+        short: 'Thirteen clean backgrounds of light and shadow, with room for your words.',
+        text: 'Thirteen clean backgrounds of light and shadow, with room for your words: Palm Grid (a white wall with a dotted grid, palm shadows and a big soft #), Arch Light, Sun Arcade, Moon Arch, Garden Trellis, Blush Shapes, Depth Marks, Blueprint Palms, Window Light, Monstera Blinds, Noir Blinds, Golden Palms and Shadow Geometry. Every leaf, window and shape in them can be moved and changed.',
+        presets: ['palm-grid', 'arch-light', 'blush-shapes', 'moon-arch', 'depth-marks'],
         try: { type: 'preset', id: 'palm-grid', label: 'Try Palm Grid' },
       },
       {
         icon: 'text', tone: 'violet', title: '3D letters',
+        short: 'Text that stands off the page like letters on a wall, with its own shadow.',
         text: 'Text in Layouts can now stand off the page like letters on a wall: give it depth, with its sides in a color of their own, and a shadow on the background that falls the way you choose. Four new text styles use them (Wall letters, Paper letters, Floating and Retro 3D), and two new templates, Shadow wall and Paper letters, come on the shadow backgrounds. Find them under 3D when a text is selected.',
         try: { type: 'link', href: '/templates/instagram-post', label: 'See the templates' },
       },
       {
         icon: 'brand', tone: 'mint', title: 'Your brand kit',
+        short: 'Your logo, colors and fonts in every template, on every device.',
         text: 'Add your logo, colors and fonts once in the new Brand panel in Layouts. Every template you pick is then built in your fonts and your main color, with your logo in a free corner (in white or black where its own colors wouldn’t show) and your name and handle filled in. Put your brand on a layout you already made in one click, keeping your words and photos. Signed in, your kit is the same on every device.',
         try: { type: 'link', href: '/layouts', label: 'Set up your brand' },
       },
       {
         icon: 'globe', tone: 'violet', title: 'Template pages',
+        short: 'Every template by line of work and by format, one click from Layouts.',
         text: 'Browse every template by line of work (fitness, beauty, salons, restaurants, real estate and more) and by format (Instagram posts, stories and carousels, TikTok, YouTube thumbnails, LinkedIn carousels, Pinterest pins and photo collages). One click opens a template in Layouts, ready for your photos.',
         try: { type: 'link', href: '/templates/', label: 'Browse templates' },
       },

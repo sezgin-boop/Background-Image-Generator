@@ -656,7 +656,7 @@ export const TEMPLATES = [
   // shown and used on its own background).
   {
     id: 'shadow-word', name: 'Shadow wall', cat: 'text', own: true, fonts: [['nunito', 900]],
-    bgs: ['palm-grid', 'window-light', 'golden-palms', 'monstera-blinds', 'shadow-geometry', 'noir-blinds'],
+    bgs: ['palm-grid', 'depth-marks', 'arch-light', 'garden-trellis', 'shadow-geometry', 'blush-shapes', 'window-light', 'golden-palms', 'moon-arch', 'noir-blinds'],
     build(T) {
       const { W, u } = T;
       // A face a little lighter than the ink, so its sides (the ink in shade) show.
@@ -667,7 +667,7 @@ export const TEMPLATES = [
   },
   {
     id: 'paper-letters', name: 'Paper letters', cat: 'text', own: true, fonts: [['fraunces', 800]],
-    bgs: ['window-light', 'golden-palms', 'monstera-blinds', 'palm-grid'],
+    bgs: ['window-light', 'arch-light', 'sun-arcade', 'golden-palms', 'garden-trellis', 'monstera-blinds'],
     build(T) {
       const { W, u } = T;
       const w = T.wide ? W * 0.7 : W - 2 * T.m;
