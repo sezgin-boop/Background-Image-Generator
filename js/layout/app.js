@@ -20,6 +20,8 @@ import { createInspector } from './inspector.js';
 import { drawPage, fitText } from './draw.js';
 import { pageStill, bgKey } from './bg.js';
 import { createFormatDialog } from './formats.js';
+import { nicheById } from './niches.js';
+import { templateById, carouselById } from './templates.js';
 import { createLayoutExport } from './export.js';
 import { createPreview } from './preview.js';
 import { createOpenDialog } from './open-dialog.js';
@@ -253,8 +255,8 @@ async function main() {
 
   // ---- Dialogs
   const formats = createFormatDialog({
-    onPick: async (f, size, { start, mode }) => {
-      if (start) await startNew(f, size, mode);
+    onPick: async (f, size, { start, mode, niche }) => {
+      if (start) await startNew(f, size, mode, niche);
       else await actions.setFormat(f.id, size.w, size.h);
       board.zoomFit();
     },
@@ -271,11 +273,15 @@ async function main() {
 
   /**
    * A new layout in a format, started from a template made for it, or (`mode` 'collage') from a
-   * photo collage made for it, or blank.
+   * photo collage made for it, or blank. A niche kit (`niche`) starts it from the kit's own
+   * template (or carousel) on the kit's background.
    */
-  async function startNew(f, size, mode = 'template') {
+  async function startNew(f, size, mode = 'template', niche = '') {
     await saveNow();
-    const d = newDoc({ format: f.id, bg: pendingBg || store.doc.bg, name: f.app === 'Custom' ? 'Custom layout' : `${f.app} ${f.name.toLowerCase()}` });
+    const kit = nicheById(niche);
+    const kitStart = kit && mode === 'template' ? (f.pages ? carouselById(kit.start.carousel) : templateById(size.w > size.h * 1.3 ? kit.start.wide : kit.start.single)) : null;
+    const kitBg = kit ? presetBg(kitStart?.bgs?.[0] || kit.start.bg) : null;
+    const d = newDoc({ format: f.id, bg: kitBg || pendingBg || store.doc.bg, name: f.app === 'Custom' ? 'Custom layout' : `${f.app} ${f.name.toLowerCase()}` });
     pendingBg = null;
     d.w = size.w;
     d.h = size.h;
@@ -283,7 +289,10 @@ async function main() {
     store.replace(d);
     await templateFonts();
     const tall = size.h / size.w >= 1.6;
-    if (mode === 'collage') {
+    if (kitStart) {
+      if (f.pages) await actions.applyCarousel(kitStart.id, f.pages);
+      else await actions.applyTemplate(kitStart.id);
+    } else if (mode === 'collage') {
       if (f.pages) await actions.applyCarousel('collage-dump', f.pages);
       else await actions.applyTemplate(tall ? 'c-story-stack' : size.w > size.h * 1.3 ? 'c-trio-left' : 'c-quad');
     } else if (mode === 'template') {
@@ -293,6 +302,7 @@ async function main() {
     store.commit();
     panels.setView('templates');
     if (mode === 'collage' && !f.pages) panels.showCollages();
+    else if (kit) panels.showNiche(kit.id, f.pages ? 'carousel' : 'single');
     else if (f.pages) panels.showCarousels();
   }
 

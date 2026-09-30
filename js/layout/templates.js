@@ -7,6 +7,7 @@ import { aspectClass, BRAND_DEFAULTS } from './doc.js';
 import { SAMPLES, fitText } from './draw.js';
 import { txt, pic, box, ico, stack, LABEL, BODY, TITLE, SERIF, handleLine, counter, swipe, footer } from './tpl-kit.js';
 import { COLLAGES, COLLAGE_CAROUSELS, collageLook } from './collages.js';
+import { BEAUTY_TEMPLATES, BEAUTY_CAROUSELS } from './niche-beauty.js';
 import { hexToOklch, oklchToHex } from '../color.js';
 
 export const TEMPLATE_CATS = [
@@ -80,7 +81,7 @@ export function makeTheme(W, H, { dark = false, accent = '', safe = null, seed =
   const m = Math.round(Math.min(W, H) * 0.08);
   const acc = accent || (dark ? '#ffd66b' : '#3050ff');
   return {
-    W, H, cls, u, m, dark, seed, bgPx, collage, palette,
+    W, H, cls, u, m, dark, seed, bgPx, collage, palette, ownAccent: !!accent,
     tall: cls === 'tall', wide: cls === 'wide', square: cls === 'square', portrait: cls === 'portrait',
     ink: dark ? '#ffffff' : '#15151a',
     muted: dark ? '#dcdce6' : '#4b4b57',
@@ -890,7 +891,7 @@ export const CAROUSELS = [
       const d = 110 * u;
       const avatar = pic(T, 'avatar', { shape: 'circle', x: T.m, y: T.top, w: d, h: d, k: 11, fixed: true });
       const name = txt(T, 'name', '{name}', { size: 32, weight: 700, x: T.m + d + 26 * u, w: T.W - T.m * 2 - d, top: T.top + 14 * u });
-      const handle = handleLine(T, { x: T.m + d + 26 * u, color: T.muted, top: name.y + name.h + 2 * u });
+      const handle = handleLine(T, { x: T.m + d + 26 * u, w: T.W - T.m * 2 - d - 26 * u, color: T.muted, top: name.y + name.h + 2 * u });
       const title = txt(T, 'title', '7 lessons from 10 years of building products', { ...TITLE, size: T.wide ? 88 : 104, lh: 1.0 });
       const body = txt(T, 'body', 'What I wish someone had told me on day one.', { ...BODY, size: 36, color: T.muted });
       stack([title, body], { middle: (T.top + d + T.bottom) / 2, gaps: [36 * u] });
@@ -928,16 +929,32 @@ export const CAROUSELS = [
 ];
 
 // The collages are single-page templates too (they have their own tab in the panel), and the
-// collage carousel is one more carousel.
-TEMPLATES.push(...COLLAGES.map((c) => Object.assign(c, { cat: 'collage' })));
-CAROUSELS.push(...COLLAGE_CAROUSELS);
+// collage carousel is one more carousel. The niche kits' templates and carousels (marked with
+// `niche`) are shown when their niche is picked.
+TEMPLATES.push(...COLLAGES.map((c) => Object.assign(c, { cat: 'collage' })), ...BEAUTY_TEMPLATES);
+CAROUSELS.push(...COLLAGE_CAROUSELS, ...BEAUTY_CAROUSELS);
 
 export const templateById = (id) => TEMPLATES.find((t) => t.id === id) || null;
 export const carouselById = (id) => CAROUSELS.find((c) => c.id === id) || null;
 export const isCollage = (id) => templateById(id)?.cat === 'collage';
 
 /** Fonts the templates use (loaded before a template is put on a page, so text fits). */
-export const TEMPLATE_FONTS = [['inter', 400], ['inter', 500], ['inter', 600], ['inter', 650], ['inter', 700], ['inter', 800], ['dmserif', 400], ['unbounded', 700], ['unbounded', 800], ['fraunces', 500], ['fraunces', 700], ['fraunces', 800], ['caveat', 600], ['caveat', 700], ['anton', 400], ['archivo', 400], ['instrument', 400]];
+export const TEMPLATE_FONTS = [['inter', 400], ['inter', 500], ['inter', 600], ['inter', 650], ['inter', 700], ['inter', 800], ['dmserif', 400], ['dmserif', 400, true], ['unbounded', 700], ['unbounded', 800], ['fraunces', 500], ['fraunces', 700], ['fraunces', 800], ['caveat', 600], ['caveat', 700], ['anton', 400], ['archivo', 400], ['instrument', 400]];
+
+/**
+ * A niche kit's templates start with its own sample pictures, and take its accent where the
+ * background has no color of its own to lend.
+ */
+export function kitTheme(T, t) {
+  if (!t?.samples && !t?.accent) return T;
+  const K = { ...T };
+  if (t.samples) K.sample = (k = 0) => `sample:${t.samples[((T.seed || 0) + k) % t.samples.length]}`;
+  if (t.accent && !T.ownAccent) {
+    K.accent = T.dark ? t.accent.dark : t.accent.light;
+    K.onAccent = inkOn(K.accent);
+  }
+  return K;
+}
 
 /**
  * The elements of a page from a template or a carousel page ('cover', 'content' k, 'end').
@@ -948,11 +965,12 @@ export function buildPage(T, { template, carousel, role, k = 1 }) {
   if (carousel) {
     const c = carouselById(carousel);
     if (!c) return [];
-    els = role === 'cover' ? c.cover(T) : role === 'end' ? c.end(T) : c.content(T, k);
+    const Tc = kitTheme(T, c);
+    els = role === 'cover' ? c.cover(Tc) : role === 'end' ? c.end(Tc) : c.content(Tc, k);
   } else {
     const t = templateById(template);
     if (!t) return [];
-    els = t.build(T);
+    els = t.build(kitTheme(T, t));
   }
   // Blocks used only to measure a group (rows of icons) have no type.
   els = els.filter((el) => el && el.type);

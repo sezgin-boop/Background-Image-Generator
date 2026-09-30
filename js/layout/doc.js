@@ -113,6 +113,8 @@ function cleanElement(raw) {
     el.size = Math.min(1200, Math.max(4, num(el.size, 64)));
   }
   if (el.type === 'photo' && typeof el.src !== 'string') el.src = '';
+  if (el.pts && !(Array.isArray(el.pts) && el.pts.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) delete el.pts;
+  if (el.shape === 'poly' && !el.pts) el.shape = 'rect';
   return el;
 }
 

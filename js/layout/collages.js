@@ -80,6 +80,44 @@ function turnAbout(el, cx, cy, deg) {
   return el;
 }
 
+/** A photo in a frame of any outline (points in page px); the frame is the box around them. */
+function polyPic(T, role, pts, o = {}) {
+  const xs = pts.map((q) => q[0]);
+  const ys = pts.map((q) => q[1]);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  const w = Math.max(...xs) - x;
+  const h = Math.max(...ys) - y;
+  const el = pic(T, role, { ...o, x, y, w, h, shape: 'poly' });
+  el.pts = pts.map(([px, py]) => [(px - x) / w, (py - y) / h]);
+  return el;
+}
+
+/**
+ * An area cut in `n` slanted slices: bands one under another (`rows`) or side by side, cut by
+ * parallel lines that rise `slant` of the area's width (or lean it over its height). The gap is
+ * measured square to the cuts. Returns each slice's corner points.
+ */
+function slices(a, n, { rows = true, slant = 0.15, gap = 0 }) {
+  const len = rows ? a.w : a.h;
+  const start = rows ? a.y : a.x;
+  const span = rows ? a.h : a.w;
+  const d = (slant * len) / 2;
+  const off = (gap / 2) * Math.hypot(1, slant);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const c0 = start + (i / n) * span;
+    const c1 = start + ((i + 1) / n) * span;
+    // Each slice's two edges, at the start of the cut (left or top) and at its end.
+    const [s0, s1] = i ? [c0 + d + off, c0 - d + off] : [start, start];
+    const [e0, e1] = i < n - 1 ? [c1 + d - off, c1 - d - off] : [start + span, start + span];
+    out.push(rows
+      ? [[a.x, s0], [a.x + a.w, s1], [a.x + a.w, e1], [a.x, e0]]
+      : [[s0, a.y], [e0, a.y], [e1, a.y + a.h], [s1, a.y + a.h]]);
+  }
+  return out;
+}
+
 /** A plain grid collage: cells per page shape ({ cols, rows, cells }). */
 function gridCollage(shapes) {
   return function build(T) {
@@ -91,6 +129,20 @@ function gridCollage(shapes) {
 
 const HANDWRITE = { font: 'caveat', weight: 700 };
 const GRID = ['gap', 'radius', 'pad'];
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** A small label on a photo's corner (a day, a time, a price). */
+const tag = (T, role, text, r, o = {}) => txt(T, role, text, { size: 24, weight: 700, spacing: 0.06, upper: true, color: '#15151a', bgMode: 'box', bg: '#ffffff', bgRadius: 1, bgPad: 0.6, hug: true, x: r.x + 16 * T.u, top: r.y + 16 * T.u, ...o });
+
+/**
+ * The part of the page a full-page collage uses: inside the margin, and on a story a bit past the
+ * top of the safe area, the same at the bottom (so the labels on the photos stay clear of the app's
+ * buttons and the collage stays centered).
+ */
+function storyArea(T, L, reach = 60) {
+  const top = Math.max(L.p, T.top - reach * T.u);
+  return inside(T, L, { y: top, h: T.H - 2 * top });
+}
 
 // ---------------------------------------------------------------- the collages
 
@@ -126,7 +178,7 @@ export const COLLAGES = [
     }),
   },
   {
-    id: 'c-trio-strips', name: 'Three strips', photos: 3, look: { gap: 10 }, adjust: GRID, bgs: ['true-black', 'cloud-dancer', 'midnight-blue'],
+    id: 'c-trio-strips', name: 'Three strips', photos: 3, story: 1, look: { gap: 10 }, adjust: GRID, bgs: ['true-black', 'cloud-dancer', 'midnight-blue'],
     build: gridCollage({
       tall: { cols: 1, rows: 3, cells: [[0, 0], [0, 1], [0, 2]] },
       portrait: { cols: 3, rows: 1, cells: [[0, 0], [1, 0], [2, 0]] },
@@ -224,7 +276,7 @@ export const COLLAGES = [
     },
   },
   {
-    id: 'c-story-stack', name: 'Day in my life', photos: 3, look: { gap: 14, radius: 22, pad: 48 }, adjust: GRID, bgs: ['soft-pastel', 'peach-mesh', 'cloud-dancer', 'aura-sunrise'],
+    id: 'c-story-stack', name: 'Day in my life', photos: 3, story: 1, look: { gap: 14, radius: 22, pad: 48 }, adjust: GRID, bgs: ['soft-pastel', 'peach-mesh', 'cloud-dancer', 'aura-sunrise'],
     build(T) {
       const L = collageLook(T, this.look);
       const { u } = T;
@@ -240,7 +292,7 @@ export const COLLAGES = [
     },
   },
   {
-    id: 'c-inset', name: 'Photo in photo', photos: 2, look: { radius: 18 }, adjust: ['radius'], bgs: ['true-black', 'cloud-dancer'],
+    id: 'c-inset', name: 'Photo in photo', photos: 2, story: 1, look: { radius: 18 }, adjust: ['radius'], bgs: ['true-black', 'cloud-dancer'],
     build(T) {
       const L = collageLook(T, this.look);
       const { W, H, u } = T;
@@ -289,7 +341,7 @@ export const COLLAGES = [
     },
   },
   {
-    id: 'c-film', name: 'Film strip', photos: 4, adjust: [], bgs: ['cloud-dancer', 'studio-gray', 'olive-grove', 'soft-horizon'],
+    id: 'c-film', name: 'Film strip', photos: 4, story: 1, adjust: [], bgs: ['cloud-dancer', 'studio-gray', 'olive-grove', 'soft-horizon'],
     build(T) {
       const { W, H, u } = T;
       const vertical = !(T.wide || T.square);
@@ -318,7 +370,7 @@ export const COLLAGES = [
     },
   },
   {
-    id: 'c-polaroids', name: 'Polaroid pile', photos: 3, adjust: [], bgs: ['olive-grove', 'cloud-dancer', 'terracotta-dunes', 'studio-backdrop'],
+    id: 'c-polaroids', name: 'Polaroid pile', photos: 3, story: 1, adjust: [], bgs: ['olive-grove', 'cloud-dancer', 'terracotta-dunes', 'studio-backdrop'],
     build(T) {
       const { W, H, u } = T;
       const s = Math.min(W, H);
@@ -348,7 +400,7 @@ export const COLLAGES = [
     },
   },
   {
-    id: 'c-scrapbook', name: 'Scrapbook', photos: 4, adjust: [], bgs: ['champagne-drape', 'cloud-dancer', 'peach-mesh', 'soft-pastel'],
+    id: 'c-scrapbook', name: 'Scrapbook', photos: 4, story: 1, adjust: [], bgs: ['champagne-drape', 'cloud-dancer', 'peach-mesh', 'soft-pastel'],
     build(T) {
       const { W, H, u } = T;
       const s = Math.min(W, H);
@@ -417,6 +469,252 @@ export const COLLAGES = [
       const a = { x: card.x + m, y: card.y + m, w: cw - 2 * m, h: cap.y - 24 * u - card.y - m };
       const ph = photos(T, gridRects(a, 2, 2, [[0, 0], [1, 0], [0, 1], [1, 1]], L.g), L);
       return [card, ...ph, cap];
+    },
+  },
+  // ---------------------------------------------------------------- made for stories first
+// (`story` 2: made for 9:16 first; 1: suits stories too. On a story they are listed first.)
+  {
+    id: 'c-diagonal', name: 'Diagonal', photos: 2, story: 2, look: { gap: 14 }, adjust: ['gap', 'pad'], bgs: ['true-black', 'cloud-dancer', 'studio-gray'],
+    build(T) {
+      const L = collageLook(T, this.look);
+      const rows = T.tall;
+      return slices(inside(T, L), 2, { rows, slant: rows ? 0.34 : 0.28, gap: L.g }).map((pts, i) => polyPic(T, roleN(i), pts, { k: i * 3 }));
+    },
+  },
+  {
+    id: 'c-slices', name: 'Slices', photos: 3, story: 2, look: { gap: 12 }, adjust: ['gap', 'pad'], bgs: ['cloud-dancer', 'true-black', 'olive-grove'],
+    build(T) {
+      const L = collageLook(T, this.look);
+      const rows = T.tall || T.portrait;
+      return slices(inside(T, L), 3, { rows, slant: rows ? 0.16 : 0.2, gap: L.g }).map((pts, i) => polyPic(T, roleN(i), pts, { k: i * 2 + 1 }));
+    },
+  },
+  {
+    id: 'c-booth', name: 'Photo booth', photos: 4, story: 2, adjust: [], bgs: ['peach-mesh', 'cloud-dancer', 'soft-pastel', 'olive-grove'],
+    build(T) {
+      const { W, H, u } = T;
+      const along = !T.wide; // the strip runs down the page, or across a wide one
+      const m = 26 * u;
+      const gap = 14 * u;
+      const capH = 96 * u;
+      const ratio = 1.22; // each picture's width over its height
+      const out = [];
+      let strip;
+      let title;
+      if (along) {
+        // A story's strip may reach a little under the app's buttons: it is only pictures.
+        const y = T.tall ? T.top - 40 * u : T.top;
+        const sh = (T.tall ? T.bottom + 40 * u : T.bottom) - y;
+        const ph = (sh - 2 * m - capH - 3 * gap) / 4;
+        const sw = ph * ratio + 2 * m;
+        strip = { x: W * (T.tall ? 0.31 : 0.3) - sw / 2, y, w: sw, h: sh, deg: -3 };
+        const x = W * (T.tall ? 0.58 : 0.54);
+        title = txt(T, 'title', 'saturday\nnight', { ...HANDWRITE, size: T.tall ? 110 : T.square ? 120 : 130, lh: 0.92, x, w: W - x - T.m * 0.6, middle: H * (T.tall ? 0.4 : 0.44), rot: -4 });
+      } else {
+        const sw = W - 2 * T.m;
+        const pw = (sw - 2 * m - capH - 3 * gap) / 4;
+        const sh = pw / ratio + 2 * m;
+        strip = { x: T.m, y: H * 0.56 - sh / 2, w: sw, h: sh, deg: -2 };
+        title = txt(T, 'title', 'saturday night', { ...HANDWRITE, size: 96, x: T.m, bottom: strip.y - 28 * u, rot: -2 });
+      }
+      const card = box(T, 'strip', { fill: '#fbfaf7', radius: 4, shadow: 0.55, x: strip.x, y: strip.y, w: strip.w, h: strip.h });
+      const a = along
+        ? { x: strip.x + m, y: strip.y + m, w: strip.w - 2 * m, h: strip.h - 2 * m - capH }
+        : { x: strip.x + m, y: strip.y + m, w: strip.w - 2 * m - capH, h: strip.h - 2 * m };
+      const rects = gridRects(a, along ? 1 : 4, along ? 4 : 1, [0, 1, 2, 3].map((i) => (along ? [0, i] : [i, 0])), gap);
+      const ph = photos(T, rects, { r: 0 }, { k: 2 });
+      const cap = along
+        ? txt(T, 'caption', '04.10.26', { ...HANDWRITE, size: 50, color: '#2a2a30', align: 'center', x: a.x, w: a.w, middle: a.y + a.h + capH / 2 + m / 2 })
+        : txt(T, 'caption', '04.10', { ...HANDWRITE, size: 44, color: '#2a2a30', align: 'center', x: a.x + a.w + 6 * u, w: capH + m - 12 * u, middle: strip.y + strip.h / 2 });
+      const cx = strip.x + strip.w / 2;
+      const cy = strip.y + strip.h / 2;
+      out.push(...[card, ...ph, cap].map((el) => turnAbout(el, cx, cy, strip.deg)));
+      const s = Math.min(W, H);
+      const heart = ico(T, 'doodle', 'heart', { size: 70, filled: true, color: T.accent, cx: along ? strip.x + strip.w + 0.06 * s : strip.x + strip.w - 0.04 * s, cy: along ? strip.y + strip.h * 0.3 : strip.y - 0.05 * s, rot: 14 });
+      const spark = ico(T, 'doodle2', 'sparkle', { size: 60, filled: true, color: T.accent, cx: along ? strip.x - 0.06 * s : strip.x + 0.02 * s, cy: along ? strip.y + strip.h * 0.72 : strip.y + strip.h + 0.05 * s, rot: -8 });
+      return [title, ...out, heart, spark];
+    },
+  },
+  {
+    id: 'c-week', name: 'My week', photos: 7, story: 2, look: { gap: 10, radius: 16, pad: 36 }, adjust: GRID, bgs: ['cloud-dancer', 'soft-pastel', 'olive-grove', 'true-black'],
+    build(T) {
+      const L = collageLook(T, this.look);
+      const { u } = T;
+      const g = T.tall ? { cols: 2, rows: 4 } : { cols: 4, rows: 2 };
+      const cells = Array.from({ length: 8 }, (_, i) => [i % g.cols, Math.floor(i / g.cols)]);
+      const rects = gridRects(storyArea(T, L), g.cols, g.rows, cells, L.g);
+      const [tc, ...pr] = rects;
+      const card = box(T, 'titlecard', { fill: T.accent, radius: L.r, x: tc.x, y: tc.y, w: tc.w, h: tc.h });
+      const x = tc.x + 28 * u;
+      const w = tc.w - 56 * u;
+      const title = txt(T, 'title', 'my\nweek', { ...SERIF, size: Math.min(130, (tc.h / u) * 0.3, (tc.w / u) * 0.36), lh: 0.9, color: T.onAccent, x, w });
+      const sub = txt(T, 'body', 'in pictures', { size: 24, weight: 650, upper: true, spacing: 0.16, color: T.onAccent, opacity: 0.8, x, w });
+      stack([title, sub], { bottom: tc.y + tc.h - 28 * u, gaps: [14 * u] });
+      const ph = photos(T, pr, L);
+      const days = pr.map((r, i) => tag(T, `day${i + 1}`, DAYS[i], r));
+      return [card, title, sub, ...ph, ...days];
+    },
+  },
+  {
+    id: 'c-magazine', name: 'Magazine', photos: 3, story: 2, adjust: [], bgs: ['true-black', 'studio-gray'],
+    build(T) {
+      const { W, H, u, m } = T;
+      const white = '#ffffff';
+      const big = pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: 5 });
+      const topShade = box(T, 'shade', { x: 0, y: 0, w: W, h: H * 0.34, fill: '#000000', fill2: '#000000', alpha1: 0.5, alpha2: 0 });
+      const lowShade = box(T, 'shade2', { x: 0, y: H * 0.55, w: W, h: H * 0.45, fill: '#000000', fill2: '#000000', alpha1: 0, alpha2: 0.62 });
+      const mw = T.wide ? W * 0.56 : W - 2 * m;
+      const mast = txt(T, 'title', 'MUSE', { font: 'anton', weight: 400, size: T.wide ? 230 : 300, lh: 0.9, spacing: 0.02, color: white, align: T.wide ? 'left' : 'center', x: m, w: mw, top: T.top });
+      const issue = txt(T, 'label', 'No. 07 · the autumn issue', { size: 24, weight: 650, upper: true, spacing: 0.2, color: white, align: T.wide ? 'left' : 'center', x: m, w: mw, top: mast.y + mast.h + 10 * u });
+      const lw = T.wide ? W * 0.44 : W * 0.5;
+      const line1 = txt(T, 'body', '12 looks to\ntry this month', { ...SERIF, size: T.wide ? 58 : 66, color: white, x: m, w: lw });
+      const line2 = txt(T, 'body2', 'The slow morning edit, page 24', { size: 26, weight: 600, color: white, opacity: 0.88, x: m, w: lw });
+      stack([line1, line2], { bottom: T.bottom, gaps: [18 * u] });
+      // Two pictures on top of each other, under the masthead (beside it on a wide page).
+      const room = T.bottom - (T.wide ? T.top : issue.y + issue.h + 40 * u);
+      const ih = Math.min((T.tall ? 0.34 : 0.3) * W * 1.2, room / 1.9);
+      const iw = ih / 1.2;
+      const b = 10;
+      const right = W - m;
+      const i2 = pic(T, 'photo3', { x: right - iw, y: T.bottom - ih, w: iw, h: ih, k: 9, border: b, borderColor: white, shadow: 0.5, rot: 4 });
+      const i1 = pic(T, 'photo2', { x: right - iw * 1.12, y: i2.y - ih * 0.82, w: iw, h: ih, k: 7, border: b, borderColor: white, shadow: 0.5, rot: -5 });
+      return [big, topShade, lowShade, mast, issue, i1, i2, line1, line2];
+    },
+  },
+  {
+    id: 'c-band', name: 'Title band', photos: 2, story: 2, look: { gap: 0 }, adjust: ['gap', 'pad'], bgs: ['cloud-dancer', 'soft-pastel', 'champagne-drape', 'true-black'],
+    build(T) {
+      const L = collageLook(T, this.look);
+      const { u } = T;
+      const a = inside(T, L);
+      const across = T.wide || T.square;
+      const bandShare = T.tall ? 0.4 : T.portrait ? 0.42 : T.square ? 0.68 : 0.6;
+      const g = across ? { cols: [1, bandShare, 1], rows: 1, cells: [[0, 0], [2, 0], [1, 0]] } : { cols: 1, rows: [1, bandShare, 1], cells: [[0, 0], [0, 2], [0, 1]] };
+      const [r1, r2, band] = gridRects(a, g.cols, g.rows, g.cells, L.g);
+      const fill = box(T, 'band', { fill: T.accent, x: band.x, y: band.y, w: band.w, h: band.h });
+      const pad = (across ? 26 : 60) * u;
+      const x = band.x + pad;
+      const w = band.w - 2 * pad;
+      const label = txt(T, 'label', 'the weekend', { size: across ? 21 : 26, weight: 700, upper: true, spacing: 0.24, color: T.onAccent, align: 'center', x, w });
+      const title = txt(T, 'title', 'recap', { ...SERIF, italic: true, size: across ? 104 : T.tall ? 170 : 150, lh: 0.95, color: T.onAccent, align: 'center', x, w });
+      stack([label, title], { middle: band.y + band.h / 2, gaps: [12 * u] });
+      return [...photos(T, [r1, r2], L), fill, label, title];
+    },
+  },
+  {
+    id: 'c-gallery', name: 'Gallery wall', photos: 5, story: 2, look: { gap: 46, pad: 60 }, adjust: ['gap', 'pad'], bgs: ['cloud-dancer', 'studio-backdrop', 'olive-grove', 'champagne-drape'],
+    build(T) {
+      const L = collageLook(T, this.look);
+      const { u } = T;
+      const title = txt(T, 'title', 'Collected', { ...SERIF, size: T.wide ? 72 : 88, align: 'center', top: Math.max(T.top, L.p), x: L.p, w: T.W - 2 * L.p });
+      const top = title.y + title.h + 44 * u;
+      // On a story the frames may reach a little under the app's buttons: they are only pictures.
+      const a = inside(T, L, { y: top, h: Math.min(T.H - L.p, T.bottom + (T.tall ? 110 * u : 0)) - top });
+      const cols = byShape(T, { tall: [[3, 2], [2, 3, 2]], portrait: [[3, 2], [2, 3, 2]], square: [[2, 3], [3], [3, 2]], wide: [[1, 1], [1], [1, 1]] });
+      const rects = masonryRects(a, cols, L.g);
+      const out = [title];
+      rects.forEach((r, i) => {
+        const f = 12 * u;
+        const mat = Math.min(r.w, r.h) * 0.11;
+        out.push(box(T, `frame${i + 1}`, { fill: '#1d1c20', shadow: 0.45, x: r.x, y: r.y, w: r.w, h: r.h }));
+        out.push(box(T, `mat${i + 1}`, { fill: '#fbfaf7', x: r.x + f, y: r.y + f, w: r.w - 2 * f, h: r.h - 2 * f }));
+        out.push(pic(T, roleN(i), { x: r.x + f + mat, y: r.y + f + mat, w: r.w - 2 * (f + mat), h: r.h - 2 * (f + mat), k: i * 2 }));
+      });
+      return out;
+    },
+  },
+  {
+    id: 'c-top3', name: 'Top three', photos: 3, story: 2, look: { gap: 26, radius: 22 }, adjust: ['gap', 'radius'], bgs: ['soft-pastel', 'cloud-dancer', 'peach-mesh', 'midnight-blue'],
+    build(T) {
+      const L = collageLook(T, this.look);
+      const { W, u, m } = T;
+      const across = T.wide;
+      const title = txt(T, 'title', '3 things I loved\nthis week', { size: across ? 64 : T.tall ? 86 : 66, weight: 800, lh: 1.02, spacing: -0.02, top: T.top, x: m, w: W - 2 * m, align: 'left' });
+      const top = title.y + title.h + (across ? 36 : 54) * u;
+      const a = { x: m, y: top, w: W - 2 * m, h: T.bottom - top };
+      const rows = gridRects(a, across ? 3 : 1, across ? 1 : 3, [0, 1, 2].map((i) => (across ? [i, 0] : [0, i])), L.g);
+      const items = ['The new café on the corner', 'A book I could not put down', 'Sunday walks by the water'];
+      const out = [title];
+      rows.forEach((r, i) => {
+        let pr;
+        let tx;
+        if (across) {
+          pr = { x: r.x, y: r.y, w: r.w, h: r.h * 0.66 };
+          tx = { x: r.x, w: r.w, top: pr.y + pr.h + 22 * u };
+        } else {
+          const pw = Math.min(r.h * (T.tall ? 1.05 : 1.2), r.w * 0.48);
+          pr = { x: r.x, y: r.y, w: pw, h: r.h };
+          tx = { x: r.x + pw + 36 * u, w: r.w - pw - 36 * u };
+        }
+        const photo = pic(T, roleN(i), { ...pr, radius: L.r, k: i * 3 + 1 });
+        const num = txt(T, `num${i + 1}`, `0${i + 1}`, { ...SERIF, size: across ? 64 : 88, color: T.accent, x: tx.x, w: tx.w });
+        const item = txt(T, `item${i + 1}`, items[i], { size: across ? 30 : 38, weight: 650, lh: 1.15, x: tx.x, w: tx.w });
+        if (across) stack([num, item], { top: tx.top, gaps: [6 * u] });
+        else stack([num, item], { middle: r.y + r.h / 2, gaps: [8 * u] });
+        out.push(photo, num, item);
+      });
+      return out;
+    },
+  },
+  {
+    id: 'c-checker', name: 'Checkerboard', photos: 4, story: 2, look: { gap: 0 }, adjust: ['gap', 'radius', 'pad'], bgs: ['cloud-dancer', 'soft-pastel', 'olive-grove', 'true-black'],
+    build(T) {
+      const L = collageLook(T, this.look);
+      const { u } = T;
+      const down = T.tall || T.portrait;
+      const g = down ? { cols: 2, rows: 4 } : { cols: 4, rows: 2 };
+      const cells = Array.from({ length: 8 }, (_, i) => [i % g.cols, Math.floor(i / g.cols)]);
+      const rects = gridRects(inside(T, L), g.cols, g.rows, cells, L.g);
+      // Photos and words take turns, like the squares of a board.
+      const isPhoto = (i) => (i % g.cols + Math.floor(i / g.cols)) % 2 === 0;
+      const words = ['slow', 'mornings', 'long', 'walks'];
+      const out = [];
+      let p = 0;
+      let wd = 0;
+      rects.forEach((r, i) => {
+        if (isPhoto(i)) {
+          out.push(pic(T, roleN(p), { ...r, radius: L.r, k: p * 3 }));
+          p++;
+          return;
+        }
+        const onAccent = wd % 2 === 0;
+        out.push(box(T, `tile${wd + 1}`, { fill: onAccent ? T.accent : T.card, radius: L.r, x: r.x, y: r.y, w: r.w, h: r.h }));
+        const pad = 22 * u;
+        out.push(txt(T, `word${wd + 1}`, words[wd], { ...SERIF, italic: true, size: Math.min(92, (r.w / u) * 0.2 + 30), color: onAccent ? T.onAccent : T.cardInk, align: 'center', x: r.x + pad, w: r.w - 2 * pad, middle: r.y + r.h / 2 }));
+        wd++;
+      });
+      return out;
+    },
+  },
+  {
+    id: 'c-scatter', name: 'Scattered', photos: 6, story: 2, adjust: [], bgs: ['cloud-dancer', 'peach-mesh', 'soft-pastel', 'olive-grove'],
+    build(T) {
+      const { W, H, u } = T;
+      const title = txt(T, 'title', 'photo dump', { ...HANDWRITE, size: T.wide ? 96 : 118, align: T.wide ? 'left' : 'center', top: T.top, rot: -3 });
+      const top = title.y + title.h + 44 * u;
+      const bottom = T.bottom + (T.tall ? 40 : 0) * u;
+      const grid = T.tall ? { cols: 2, rows: 3 } : { cols: 3, rows: 2 };
+      const cw = (W - 2 * T.m) / grid.cols;
+      const ch = (bottom - top) / grid.rows;
+      const tilt = [-6, 5, 4, -5, -3, 6];
+      const nudge = [[0.03, 0.02], [-0.03, 0.05], [0.04, -0.02], [-0.02, 0.01], [0.02, -0.03], [-0.04, 0.02]];
+      const out = [];
+      for (let i = 0; i < 6; i++) {
+        const c = i % grid.cols;
+        const r = Math.floor(i / grid.cols);
+        const w = cw * (T.tall ? 1.02 : 0.96);
+        const hh = Math.min(ch * (T.tall ? 0.96 : 0.9), w * 1.2);
+        const cx = T.m + (c + 0.5) * cw + nudge[i][0] * W;
+        const cy = top + (r + 0.5) * ch + nudge[i][1] * ch;
+        out.push(pic(T, roleN(i), { x: cx - w / 2, y: cy - hh / 2, w, h: hh, k: i * 2 + 1, border: 12, borderColor: '#ffffff', shadow: 0.4, rot: tilt[i] }));
+      }
+      // A round sticker over a corner of the pile.
+      const d = Math.min(W, H) * 0.19;
+      const sx = T.wide ? W - T.m - d : W * (T.tall ? 0.6 : 0.64);
+      const sy = T.wide ? T.top : top - d * 0.25;
+      const sticker = box(T, 'sticker', { kind: 'ellipse', fill: T.accent, shadow: 0.35, x: sx, y: sy, w: d, h: d });
+      const stickerText = txt(T, 'sticker-text', 'best\nbits', { ...HANDWRITE, size: (d / u) * 0.28, lh: 0.9, color: T.onAccent, align: 'center', x: sx, w: d, middle: sy + d / 2, rot: 10 });
+      return [title, ...out, sticker, stickerText];
     },
   },
 ];

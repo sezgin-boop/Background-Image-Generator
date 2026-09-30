@@ -6,22 +6,32 @@ import { loadFont } from '../layers.js';
 import { toast } from '../ui/dom.js';
 import { makeElement, newPage, formatById, remapElement, contentOf, pageBg, MAX_PAGES, MAX_ELEMENTS, MAX_OBJECTS, uid } from './doc.js';
 import { fitText, bounds, photoImage } from './draw.js';
-import { makeTheme, bgLook, buildPage, carouselRoles, carouselById, templateById, recolor, TEMPLATE_FONTS } from './templates.js';
+import { makeTheme, bgLook, buildPage, carouselRoles, carouselById, templateById, recolor, kitTheme, TEMPLATE_FONTS } from './templates.js';
 import { pagePixels, objectCount } from './bg.js';
 import { isVideo, clipOf, VIDEO_LIMITS } from './media.js';
 import { LayoutStore } from './store.js';
 
-let fontsPromise = null;
-/** The fonts templates use, loaded once (so text is measured with the right letters). */
-export function templateFonts() {
-  if (!fontsPromise) {
-    fontsPromise = Promise.race([
-      Promise.all(TEMPLATE_FONTS.map(([f, w]) => loadFont(f, w))).then(() => document.fonts?.ready),
+const fontSets = new Map();
+/**
+ * The fonts templates use, loaded once (so text is measured with the right letters); a niche kit
+ * passes its own list.
+ */
+export function templateFonts(fonts = TEMPLATE_FONTS) {
+  const key = fonts.map((f) => f.join(':')).join(',');
+  if (!fontSets.has(key)) {
+    fontSets.set(key, Promise.race([
+      Promise.all(fonts.map(([f, w, it]) => loadFont(f, w, it))).then(() => document.fonts?.ready),
       new Promise((r) => setTimeout(r, 2500)),
-    ]);
+    ]));
   }
-  return fontsPromise;
+  return fontSets.get(key);
 }
+
+/** The fonts a template or carousel needs: the templates' own, and its niche kit's. */
+export const fontsFor = (t) => (t?.fonts ? Promise.all([templateFonts(), templateFonts(t.fonts)]) : templateFonts());
+
+/** The fonts every template on a layout needs (before it is laid out again). */
+const docFonts = (d) => Promise.all([templateFonts(), fontsFor(d.carousel ? carouselById(d.carousel) : null), ...d.pages.map((p) => (p.template ? fontsFor(templateById(p.template)) : null))]);
 
 export function createActions({ store, board, getBrand }) {
   const tokens = (i) => ({ page: i + 1, pages: store.doc.pages.length, brand: getBrand() });
@@ -255,37 +265,63 @@ export function createActions({ store, board, getBrand }) {
     }
   }
 
-  async function applyTemplate(id) {
+  /**
+   * Put a template on the current page. `bg` (a niche kit's template with its own background) goes
+   * on this page, or on the whole layout when it has one page or one seamless background.
+   */
+  async function applyTemplate(id, { bg = null } = {}) {
     const t = templateById(id);
     if (!t) return;
-    await templateFonts();
+    await fontsFor(t);
     const i = store.page;
-    const els = buildPage(themeFor(i), { template: id });
+    const setBg = (doc) => {
+      if (doc.pages.length > 1 && !doc.seamless) doc.pages[i].bg = clone(bg);
+      else {
+        doc.bg = clone(bg);
+        doc.pages.forEach((p) => (p.bg = null));
+      }
+    };
+    let d = store.doc;
+    if (bg) {
+      d = clone(d);
+      setBg(d);
+    }
+    const els = buildPage(themeFor(i, d), { template: id });
     carryPhotos([els], ownPhotos([store.doc.pages[i]]));
     // Your 3D shapes stay (templates don't have any).
     els.unshift(...store.doc.pages[i].elements.filter((el) => el.type === 'solid'));
     store.update((doc) => {
+      if (bg) setBg(doc);
       doc.pages[i].elements = els;
       doc.pages[i].template = id;
       doc.pages[i].role = '';
     }, { kind: 'elements' });
+    if (bg) {
+      store.emit('bg');
+      // On a seamless layout the background is everyone's: the other pages' text follows it too.
+      if (d.seamless && d.pages.length > 1) recolorPages(d.pages.map((_, j) => j).filter((j) => j !== i));
+    }
     store.select([]);
     store.commit();
     toast(`Template · ${t.name}`, { action: { label: 'Undo', run: () => store.undo() } });
   }
 
-  /** Build every page of a carousel template (n pages: a cover, content and an end page). */
-  async function applyCarousel(id, n) {
+  /**
+   * Build every page of a carousel template (n pages: a cover, content and an end page); `bg` (a
+   * niche kit's) becomes the whole carousel's background.
+   */
+  async function applyCarousel(id, n, { bg = null } = {}) {
     const c = carouselById(id);
     if (!c) return;
-    await templateFonts();
+    await fontsFor(c);
     const d = store.doc;
     const count = Math.max(2, Math.min(MAX_PAGES, n || (d.pages.length > 1 ? d.pages.length : c.count)));
     const roles = carouselRoles(count);
     const next = clone(d);
     next.seamless = !!c.seamless;
     next.carousel = id;
-    next.pages = roles.map((r, i) => newPage({ role: r.role, k: r.k || 0, bg: d.pages[i]?.bg || null }));
+    if (bg) next.bg = clone(bg);
+    next.pages = roles.map((r, i) => newPage({ role: r.role, k: r.k || 0, bg: bg ? null : d.pages[i]?.bg || null }));
     next.pages.forEach((p, i) => {
       p.elements = buildPage(themeFor(i, next), { carousel: id, role: p.role, k: p.k });
     });
@@ -316,6 +352,8 @@ export function createActions({ store, board, getBrand }) {
         }
         const out = { ...contentOf(el), id: el.id, x: t.x, y: t.y, w: t.w, h: t.h, radius: t.radius, rot: t.rot };
         if (el.type === 'text') out.size = t.size;
+        // A slanted frame's outline follows the layout too.
+        if (t.pts && el.shape === 'poly') out.pts = t.pts;
         return out;
       }
       return W0 === doc.w && H0 === doc.h ? el : remapElement(el, W0, H0, doc.w, doc.h);
@@ -499,7 +537,7 @@ export function createActions({ store, board, getBrand }) {
     const H = Math.round(h || f.h);
     const d = store.doc;
     if (W === d.w && H === d.h && id === d.format) return;
-    await templateFonts();
+    await docFonts(d);
     const next = clone(d);
     const W0 = d.w;
     const H0 = d.h;
@@ -531,7 +569,9 @@ export function createActions({ store, board, getBrand }) {
   /** Template colors follow the background: text stays readable on the new one. */
   function recolorPages(list = null) {
     store.update((doc) => doc.pages.forEach((p, i) => {
-      if (!list || list.includes(i)) recolor(p.elements, themeFor(i, doc));
+      // A niche kit's page keeps its kit's accent where the background has none.
+      const kit = p.template ? templateById(p.template) : doc.carousel && p.role ? carouselById(doc.carousel) : null;
+      if (!list || list.includes(i)) recolor(p.elements, kitTheme(themeFor(i, doc), kit));
     }), { kind: 'elements', commit: false });
   }
 

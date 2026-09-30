@@ -19,7 +19,9 @@ import { makeElement, pageBg, presetBg, SOLID_SHAPES } from './doc.js';
 import { pageStill, bgKey, solidObject } from './bg.js';
 import { renderThumbnailAsync } from '../export.js';
 import { isVideo, clipOf, clock, VIDEO_LIMITS } from './media.js';
-import { templateFonts } from './actions.js';
+import { fontsFor } from './actions.js';
+import { NICHES, nicheById } from './niches.js';
+import { BEAUTY_SAMPLES } from './niche-beauty.js';
 
 const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 250 }) : setTimeout(fn, 16));
 const dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -147,11 +149,30 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     let tab = 'single';
     let cat = 'all';
     let count = 'all';
+    // A niche kit (Beauty & makeup…): its own templates and carousels, shown on their own
+    // backgrounds unless you'd rather see them on yours.
+    let niche = '';
+    let tag = 'all';
+    let ownBg = true;
+    const nicheRow = h('div', { class: 'lp-niches', role: 'group', 'aria-label': 'Templates for' },
+      h('button', { type: 'button', class: 'lp-niche', 'data-niche': '', onclick: () => setNiche(''), title: 'All templates' }, icon('layout', 14), 'All'),
+      ...NICHES.map((n) => h('button', { type: 'button', class: 'lp-niche', 'data-niche': n.id, onclick: () => setNiche(n.id) }, icon(n.icon, 14), n.name, h('span', { class: 'lp-niche-new' }, 'New'))));
+    const tagChips = h('div', { class: 'cat-strip lp-cats' });
+    const ownIn = h('input', { type: 'checkbox', role: 'switch', checked: true });
+    ownIn.addEventListener('change', () => {
+      ownBg = ownIn.checked;
+      render();
+    });
+    const ownRow = h('label', { class: 'ctl ctl-inline ctl-toggle lp-own-bg', title: 'Off: see and use these templates on your own background' },
+      h('span', { class: 'ctl-label' }, 'With their backgrounds'), h('span', { class: 'switch' }, ownIn, h('span', { class: 'switch-knob' })));
+    const nicheBgs = h('div', { class: 'lp-niche-bgs' });
+    const nicheBox = h('div', { class: 'lp-niche-box' }, h('div', { class: 'subhead' }, 'Backgrounds for this kit'), nicheBgs, ownRow);
     const tabs = h('div', { class: 'segmented lp-tabs' },
       ...[['single', 'Single page'], ['collage', 'Collages'], ['carousel', 'Carousels']].map(([v, l]) => h('button', { type: 'button', class: 'seg-btn', 'data-v': v, onclick: () => setTab(v) }, l)));
     const chips = h('div', { class: 'cat-strip lp-cats' }, TEMPLATE_CATS.map((c) => h('button', { type: 'button', class: 'filter-chip', 'data-cat': c.id, onclick: () => setCat(c.id) }, c.label)));
-    // Collages by how many photos they hold.
-    const COUNTS = [['all', 'All', () => true], ['2', '2 photos', (n) => n === 2], ['3', '3', (n) => n === 3], ['4', '4', (n) => n === 4], ['5', '5–6', (n) => n === 5 || n === 6], ['7', '7+', (n) => n >= 7]];
+    // Collages made for stories, and by how many photos they hold.
+    const pc = (t) => t.photos || 0;
+    const COUNTS = [['all', 'All', () => true], ['story', 'For stories', (t) => !!t.story], ['2', '2 photos', (t) => pc(t) === 2], ['3', '3', (t) => pc(t) === 3], ['4', '4', (t) => pc(t) === 4], ['5', '5–6', (t) => pc(t) === 5 || pc(t) === 6], ['7', '7+', (t) => pc(t) >= 7]];
     const counts = h('div', { class: 'cat-strip lp-cats' }, COUNTS.map(([id, label]) => h('button', { type: 'button', class: 'filter-chip', 'data-count': id, onclick: () => {
       count = id;
       render();
@@ -159,9 +180,9 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     const fillBtn = h('button', { type: 'button', class: 'btn small lp-fill', onclick: () => photosUi.pick() }, icon('upload', 14), 'Add photos to fill the frames');
     const hint = h('p', { class: 'note lp-hint' });
     const grid = h('div', { class: 'lp-tpl-grid' });
-    const body = h('div', { class: 'view-body lp-pad' }, hint, fillBtn, grid);
+    const body = h('div', { class: 'view-body lp-pad' }, hint, nicheBox, fillBtn, grid);
     const { head } = view('templates', 'Templates', body);
-    head.append(tabs, chips, counts);
+    head.append(nicheRow, tabs, chips, tagChips, counts);
 
     const cache = new Map(); // key -> object URL of the thumbnail
     let queue = [];
@@ -178,6 +199,27 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
       cat = v;
       render();
     }
+    function setNiche(id, tabV = '') {
+      niche = id;
+      tag = 'all';
+      if (tabV) tab = tabV;
+      if (niche && tab === 'collage') tab = 'single';
+      const n = nicheById(niche);
+      tagChips.replaceChildren(...(n ? n.tags : []).map((t) => h('button', { type: 'button', class: 'filter-chip', 'data-tag': t.id, onclick: () => {
+        tag = t.id;
+        render();
+      } }, t.label)));
+      nicheBgs.replaceChildren(...(n ? n.bgs : []).map((id) => {
+        const p = SCENE_PRESETS.find((x) => x.id === id);
+        if (!p) return null;
+        return h('button', { type: 'button', class: 'lp-sug', title: `Use ${p.name} on every page`, onclick: () => actions.setBackground(presetBg(p.id), 'all') },
+          h('img', { src: staticThumb(p) || '', alt: '', loading: 'lazy' }), h('span', null, p.name));
+      }).filter(Boolean));
+      render();
+    }
+    /** Is this tile shown (and used) on its own background? */
+    const onOwn = (t) => !!(niche && ownBg && t.niche && t.bgs?.length);
+    const ownDoc = (t, d, pages) => ({ ...d, bg: presetBg(t.bgs[0]), seamless: !!t.seamless, pages: pages.map((p) => ({ ...p, bg: null })) });
     function tileSize() {
       const d = store.doc;
       const w = 150;
@@ -186,24 +228,46 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     function keyFor(t) {
       const d = store.doc;
       const i = store.page;
-      return [t.id, tab, d.w, d.h, bgKey(pageBg(d, d.pages[i])), d.seamless, JSON.stringify(getBrand()), JSON.stringify(d.pages[i].collage)].join('|');
+      const bg = onOwn(t) ? `own:${t.bgs[0]}` : bgKey(pageBg(d, d.pages[i]));
+      return [t.id, tab, d.w, d.h, bg, d.seamless, JSON.stringify(getBrand()), JSON.stringify(d.pages[i].collage)].join('|');
+    }
+    /** Collages that pass the filter; on a story, the ones made for stories come first. */
+    function collageList(fits) {
+      const list = TEMPLATES.filter((t) => t.cat === 'collage' && fits(t));
+      return store.doc.h / store.doc.w > 1.6 ? [2, 1, 0].flatMap((r) => list.filter((t) => (t.story || 0) === r)) : list;
     }
     function render() {
       queue = [];
-      tabs.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === tab));
-      chips.hidden = tab !== 'single';
+      const n = nicheById(niche);
+      tabs.querySelectorAll('.seg-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.v === tab);
+        b.hidden = !!n && b.dataset.v === 'collage';
+      });
+      nicheRow.querySelectorAll('.lp-niche').forEach((b) => b.classList.toggle('active', b.dataset.niche === niche));
+      chips.hidden = tab !== 'single' || !!n;
+      tagChips.hidden = !n;
+      nicheBox.hidden = !n;
       counts.hidden = tab !== 'collage';
       fillBtn.hidden = tab !== 'collage';
       chips.querySelectorAll('.filter-chip').forEach((b) => b.classList.toggle('active', b.dataset.cat === cat));
+      tagChips.querySelectorAll('.filter-chip').forEach((b) => b.classList.toggle('active', b.dataset.tag === tag));
       counts.querySelectorAll('.filter-chip').forEach((b) => b.classList.toggle('active', b.dataset.count === count));
       const fits = COUNTS.find((c) => c[0] === count)?.[2] || (() => true);
-      const list = tab === 'single' ? TEMPLATES.filter((t) => t.cat !== 'collage' && (cat === 'all' || t.cat === cat))
-        : tab === 'collage' ? TEMPLATES.filter((t) => t.cat === 'collage' && fits(t.photos || 0)) : CAROUSELS;
-      hint.textContent = tab === 'single'
-        ? 'Templates are drawn on your background and pick readable text colors for it. Click one to use it on this page.'
-        : tab === 'collage'
-          ? 'Photo collages on your background. Add several photos at once and they fill the frames in order; drag one photo onto another to swap them. Spacing and corners are on the right.'
-          : 'A whole carousel: a cover, content pages and an end page. Set how many pages below the board.';
+      const inKit = (t) => t.niche === niche && (tag === 'all' || t.tag === tag);
+      const list = n ? (tab === 'carousel' ? CAROUSELS : TEMPLATES).filter(inKit)
+        : tab === 'single' ? TEMPLATES.filter((t) => t.cat !== 'collage' && !t.niche && (cat === 'all' || t.cat === cat))
+          : tab === 'collage' ? collageList(fits) : CAROUSELS.filter((c) => !c.niche);
+      hint.textContent = n
+        ? n.blurb
+        : tab === 'single'
+          ? 'Templates are drawn on your background and pick readable text colors for it. Click one to use it on this page.'
+          : tab === 'collage'
+            ? 'Photo collages on your background. Add several photos at once and they fill the frames in order; drag one photo onto another to swap them. Spacing and corners are on the right.'
+            : 'A whole carousel: a cover, content pages and an end page. Set how many pages below the board.';
+      if (!list.length) {
+        grid.replaceChildren(h('p', { class: 'note' }, 'Nothing here yet.'));
+        return;
+      }
       const { w, h: th } = tileSize();
       grid.classList.toggle('carousel', tab === 'carousel');
       grid.classList.toggle('tall', store.doc.h / store.doc.w > 1.6);
@@ -217,7 +281,11 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
         const note = n ? `${n} pages` : tab === 'collage' && t.photos ? `${t.photos} photos` : '';
         return h('button', {
           type: 'button', class: 'lp-tpl', title: t.pro ? `${t.name} · Pro template (free exports carry a watermark)` : t.name,
-          onclick: () => (tab === 'carousel' ? actions.applyCarousel(t.id) : actions.applyTemplate(t.id)),
+          onclick: () => {
+            const opts = onOwn(t) ? { bg: presetBg(t.bgs[0]) } : {};
+            if (tab === 'carousel') actions.applyCarousel(t.id, undefined, opts);
+            else actions.applyTemplate(t.id, opts);
+          },
         },
         h('span', { class: 'lp-tpl-img' }, img, t.pro ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null, t.seamless ? h('span', { class: 'lp-chip-seam' }, 'Seamless') : null),
         h('span', { class: 'lp-tpl-name' }, t.name, note ? h('span', { class: 'lp-tpl-n' }, note) : null));
@@ -243,15 +311,18 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
       const id = img.dataset.tid;
       const t = tab === 'carousel' ? carouselById(id) : templateById(id);
       if (!t) return;
-      await templateFonts();
-      const d = store.doc;
+      await fontsFor(t);
+      const d0 = store.doc;
+      const own = onOwn(t);
       const { w, h: th } = tileSize();
       const k = keyFor(t);
       const c = document.createElement('canvas');
       const s = dpr();
       if (tab === 'carousel') {
         // The cover and the first content page side by side.
-        const tmp = { ...d, seamless: !!t.seamless, pages: carouselRoles(Math.max(3, t.count)).slice(0, 2).map((r, i) => ({ ...d.pages[0], id: `t${i}`, bg: d.seamless ? null : d.pages[store.page].bg, role: r.role, k: r.k || 0, elements: [] })) };
+        const d = d0;
+        const pages = carouselRoles(Math.max(3, t.count)).slice(0, 2).map((r, i) => ({ ...d.pages[0], id: `t${i}`, bg: d.seamless ? null : d.pages[store.page].bg, role: r.role, k: r.k || 0, elements: [] }));
+        const tmp = own ? ownDoc(t, d, pages) : { ...d, seamless: !!t.seamless, pages };
         tmp.pages.forEach((p, i) => (p.elements = buildPage(actions.themeFor(i, tmp), { carousel: t.id, role: p.role, k: p.k })));
         await picturesReady(tmp.pages);
         c.width = w * 2 * s;
@@ -265,8 +336,9 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
           ctx.restore();
         }
       } else {
-        const i = store.page;
-        const els = buildPage(actions.themeFor(i), { template: t.id });
+        const d = own ? ownDoc(t, d0, [d0.pages[store.page]]) : d0;
+        const i = own ? 0 : store.page;
+        const els = buildPage(actions.themeFor(i, d), { template: t.id });
         const tmp = { ...d, seamless: false, pages: [{ ...d.pages[i], elements: els }] };
         await picturesReady(tmp.pages);
         c.width = w * s;
@@ -292,8 +364,14 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     return {
       show() {
         if (!grid.childElementCount) {
-          if (store.doc.pages.length > 1) tab = 'carousel';
-          else if (actions.collageOf(store.doc, store.page)) tab = 'collage';
+          const d = store.doc;
+          const kit = (d.carousel && carouselById(d.carousel)?.niche) || (d.pages[store.page]?.template && templateById(d.pages[store.page].template)?.niche) || '';
+          if (d.pages.length > 1) tab = 'carousel';
+          else if (actions.collageOf(d, store.page)) tab = 'collage';
+          if (kit) {
+            setNiche(kit);
+            return;
+          }
         }
         render();
       },
@@ -303,6 +381,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
         refreshTimer = setTimeout(() => current === 'templates' && render(), 400);
       },
       setTab,
+      setNiche,
     };
   })();
 
@@ -325,13 +404,16 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     const mine = h('div', { class: 'lp-photo-grid' });
     const mineHead = h('div', { class: 'subhead' }, 'Your photos and videos');
     const samples = h('div', { class: 'lp-photo-grid' }, SAMPLES.map((n) => photoTile(`sample:${n}`, sampleUrl(n), false)));
+    const beautySamples = h('div', { class: 'lp-photo-grid' }, BEAUTY_SAMPLES.map((n) => photoTile(`sample:${n}`, sampleUrl(n), false)));
     const body = h('div', { class: 'view-body lp-pad' },
       input, drop, limits,
       h('p', { class: 'note' }, 'Click a photo or video to add it, or to put it in the frame you selected. Drag one onto a frame to fill it. Double-click one on the page to move it inside its frame.'),
       mineHead, mine,
       h('div', { class: 'subhead' }, 'Sample pictures'),
       h('p', { class: 'note' }, 'Made from Hueloop presets, free to use.'),
-      samples);
+      samples,
+      h('div', { class: 'subhead' }, 'Beauty & makeup'),
+      beautySamples);
     view('photos', 'Photos', body);
 
     function photoTile(src, url, removable) {
@@ -832,6 +914,11 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     showCollages() {
       setView('templates');
       templatesUi.setTab('collage');
+    },
+    /** The Templates panel on a niche kit's templates (or carousels). */
+    showNiche(id, tab = 'single') {
+      setView('templates');
+      templatesUi.setNiche(id, tab);
     },
     showBackgroundAdjust() {
       setView('background');
