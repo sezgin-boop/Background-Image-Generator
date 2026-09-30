@@ -1015,7 +1015,9 @@ const isLight = (hex) => luminance(hex) > 0.4;
  */
 export function recolor(els, T) {
   const col = { ink: T.ink, muted: T.muted, accent: T.accent, onAccent: T.onAccent };
-  for (const el of els) {
+  els.forEach((el, i) => {
+    // Words on a photo keep their colors: the photo is under them, not the background.
+    if ((el.type === 'text' || el.type === 'icon') && onPhoto(els, i)) return;
     if (el.type === 'shape') {
       if (el.auto && col[el.auto]) el.fill = col[el.auto];
       if (el.autoStroke) el.strokeColor = col[el.autoStroke];
@@ -1024,9 +1026,17 @@ export function recolor(els, T) {
       if (el.type === 'text' && el.autoBg && col[el.autoBg]) el.bg = col[el.autoBg];
       if (el.type === 'text' && el.autoOutline && col[el.autoOutline]) el.outlineColor = col[el.autoOutline];
     }
-  }
+  });
   adaptInk(els, T);
   return els;
+}
+
+/** Is element i drawn over a photo (one before it in the list covers its middle)? */
+function onPhoto(els, i) {
+  const el = els[i];
+  const cx = el.x + el.w / 2;
+  const cy = el.y + el.h / 2;
+  return els.slice(0, i).some((o) => o.type === 'photo' && !o.hidden && cx >= o.x && cx <= o.x + o.w && cy >= o.y && cy <= o.y + o.h);
 }
 
 /**
