@@ -117,6 +117,8 @@ body.ready .app { opacity: 1; }
   color: transparent;
 }
 .wm-o svg { position: absolute; left: 49.2%; top: 62%; width: 0.17em; height: 0.17em; transform: translate(-50%, -50%); fill: var(--text); }
+/* The wordmark keeps its line; the design's name gives up room first on narrower screens. */
+.brand { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .doc-name {
   background: transparent;
   border: 1px solid transparent;
@@ -125,6 +127,7 @@ body.ready .app { opacity: 1; }
   padding: 4px 8px;
   width: 190px;
   min-width: 0;
+  flex: 0 1 auto;
 }
 .doc-name:hover { border-color: var(--line); }
 .doc-name:focus { border-color: var(--accent); color: var(--text); outline: none; background: var(--field); }
@@ -180,8 +183,9 @@ body.ready .app { opacity: 1; }
 .panel-view { display: none; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 body[data-lview="presets"] #view-presets,
 body[data-lview="design"] #view-design,
-body[data-lview="saved"] #view-saved { display: flex; }
-#view-presets, #view-saved { overflow: hidden; }
+body[data-lview="saved"] #view-saved,
+body[data-lview="layouts"] #view-layouts { display: flex; }
+#view-presets, #view-saved, #view-layouts { overflow: hidden; }
 #view-design { display: none; }
 body[data-lview="design"] #view-design { display: block; }
 
@@ -2460,6 +2464,7 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 .rail-btn[data-view="presets"] .icon { color: #c49bff; }
 .rail-btn[data-view="design"] .icon { color: #6fc8ff; }
 .rail-btn[data-view="saved"] .icon { color: #ffc970; }
+.rail-btn[data-view="layouts"] .icon { color: #7fd6ff; }
 #help .icon { color: #7fe3b8; }
 #collapse .icon { color: #b8c0d8; }
 #help:hover { background: rgba(127, 227, 184, 0.12); }
@@ -2559,10 +2564,91 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 
 /* ------------------------------------------------------------------ layouts */
 /* The studio's way into Layouts, and the bar shown while a layout's background is edited here. */
+.layouts-btn {
+  height: 38px;
+  padding: 0 10px 0 11px;
+  border-color: rgba(127, 214, 255, 0.42);
+  background: linear-gradient(135deg, rgba(64, 170, 255, 0.2), rgba(139, 108, 255, 0.16) 60%, rgba(255, 94, 170, 0.12));
+}
+.layouts-btn:hover:not(:disabled), .layouts-btn[aria-expanded="true"] { border-color: #7fd6ff; background: linear-gradient(135deg, rgba(64, 170, 255, 0.3), rgba(139, 108, 255, 0.24) 60%, rgba(255, 94, 170, 0.18)); }
 .layouts-btn .icon { color: #9fd8ff; }
+.layouts-btn > .icon:last-child { color: var(--text-2); transition: transform 0.18s; }
+.layouts-btn[aria-expanded="true"] > .icon:last-child { transform: rotate(180deg); }
+.layouts-btn .label { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.12; }
+.lb-main { font-weight: 650; }
+.lb-sub { color: #bfe6ff; font-size: 10px; font-weight: 550; opacity: 0.85; }
 @media (max-width: 1320px) {
+  .lb-sub { display: none; }
+  .layouts-btn { height: 34px; }
+}
+@media (max-width: 1000px) {
   #to-layouts .label { display: none; }
 }
+@media (max-width: 680px) {
+  .layouts-btn { padding: 0 9px; }
+  .layouts-btn > .icon:last-child { display: none; }
+  /* Phones: "Make a post" is in the Layouts card (and the export window), so the bar fits. */
+  #post { display: none; }
+  .top-actions { gap: 4px; }
+}
+@media (max-width: 430px) {
+  .wordmark { font-size: 20px; }
+}
+
+/* Its card (under the button) and panel (in the rail): real templates on this design, formats, kits */
+.lw-pop { width: 440px; max-width: calc(100vw - 16px); max-height: calc(100vh - 80px); overflow-y: auto; padding: 16px; border-radius: 18px; animation: save-pop-in 0.18s ease-out; scrollbar-width: thin; }
+.lw-close { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; }
+.lw-card { display: flex; flex-direction: column; gap: 12px; }
+.lw-panel { padding: 14px 14px 22px; }
+.lw-intro { display: flex; gap: 12px; align-items: flex-start; padding-right: 26px; }
+.lw-card.big .lw-intro { padding-right: 0; }
+.lw-badge { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #3aa8ff, #8b5cf6 60%, #ec4899); box-shadow: 0 6px 18px -6px rgba(88, 140, 255, 0.7); }
+.lw-title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.015em; }
+.lw-sub { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.lw-previews { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; min-height: 60px; }
+.lw-tile { position: relative; display: flex; gap: 4px; padding: 0; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 10px; background: var(--field); cursor: pointer; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.lw-tile:hover, .lw-tile:focus-visible { transform: translateY(-2px); border-color: #7fd6ff; box-shadow: 0 10px 24px -12px rgba(64, 170, 255, 0.8); }
+.lw-tile.skeleton { cursor: default; background: linear-gradient(100deg, rgba(255, 255, 255, 0.04) 30%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.04) 70%) 0 0 / 300% 100%; animation: lw-shimmer 1.3s linear infinite; }
+.lw-tile.skeleton:hover { transform: none; border-color: var(--glass-edge); box-shadow: none; }
+@keyframes lw-shimmer { to { background-position: -150% 0; } }
+.lw-page { display: block; width: 100%; height: auto; min-width: 0; }
+.lw-car { gap: 3px; padding: 3px; background: rgba(0, 0, 0, 0.3); }
+.lw-car .lw-page { flex: 1; width: 0; border-radius: 6px; }
+.lw-tile-name { position: absolute; left: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 5px; max-width: calc(100% - 12px); padding: 3px 7px; border-radius: 999px; background: rgba(10, 10, 16, 0.72); color: #fff; font-size: 10.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateY(3px); transition: opacity 0.15s, transform 0.15s; pointer-events: none; }
+.lw-tile:hover .lw-tile-name, .lw-tile:focus-visible .lw-tile-name, .lw-card.big .lw-tile-name { opacity: 1; transform: none; }
+.lw-pro { padding: 0 5px; border-radius: 4px; background: var(--grad); font-size: 9px; font-weight: 700; }
+.lw-note { margin: 0; color: var(--muted); font-size: 12px; }
+.lw-label { margin-top: 2px; color: var(--text-2); font-size: 11px; font-weight: 650; letter-spacing: 0.02em; }
+.lw-label-note { color: var(--muted); font-weight: 500; }
+.lw-formats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.lw-card.big .lw-formats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lw-fmt { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 8px 4px 7px; border: 1px solid var(--line-2); border-radius: 10px; background: transparent; color: var(--text-2); cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s; }
+.lw-fmt:hover { border-color: rgba(127, 214, 255, 0.5); color: var(--text); }
+.lw-fmt.active { border-color: #7fd6ff; background: rgba(64, 170, 255, 0.14); color: var(--text); }
+.lw-shape { position: relative; display: block; height: 22px; max-width: 34px; border: 1.5px solid currentColor; border-radius: 3px; opacity: 0.85; }
+.lw-fmt.active .lw-shape { border-color: #7fd6ff; background: rgba(127, 214, 255, 0.18); }
+.lw-shape-more { position: absolute; top: 2px; left: calc(100% + 1px); width: 5px; height: calc(100% - 4px); border: 1.5px solid currentColor; border-left: 0; border-radius: 0 2px 2px 0; opacity: 0.6; }
+.lw-fmt-name { font-size: 11px; font-weight: 650; white-space: nowrap; }
+.lw-fmt-note { color: var(--muted); font: 500 9.5px/1 var(--mono); }
+.lw-kits { display: flex; flex-wrap: wrap; gap: 6px; }
+.lw-kit { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--text-2); font-size: 11.5px; font-weight: 580; cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s; }
+.lw-kit .icon { color: #ffb4d8; }
+.lw-kit:hover { border-color: rgba(255, 180, 216, 0.5); color: var(--text); }
+.lw-kit.active { border-color: transparent; background: linear-gradient(135deg, #8b5cf6, #ec4899); color: #fff; }
+.lw-kit.active .icon { color: #fff; }
+.lw-kit-wait { color: var(--muted); font-size: 11.5px; }
+.lw-open { height: 40px; margin-top: 2px; font-size: 13px; }
+.lw-open-label { overflow: hidden; text-overflow: ellipsis; }
+.lw-post { gap: 8px; margin: -2px 0 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.lw-post > span:not(.icon) { flex: 1; min-width: 0; }
+.lw-post b { color: var(--text-2); font-weight: 600; }
+.lw-post .icon:first-child { color: #b9a6ff; }
+.lw-post:hover { color: var(--text-2); background: rgba(255, 255, 255, 0.04); }
+@media (max-width: 680px) {
+  .lw-pop { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); top: auto; width: auto; max-height: min(78vh, 640px); border-radius: 20px; }
+  .lw-formats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .lw-tile.skeleton { animation: none; } }
 .layout-edit-bar {
   position: fixed;
   left: 50%;

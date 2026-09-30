@@ -36,7 +36,7 @@
         <button id="share" class="btn" type="button" title="Copy a link to this design"><span class="label">Share</span></button>
         <button id="account" class="btn account-btn" type="button" title="Sign in with your email" hidden></button>
         <button id="pro" class="btn pro-btn" type="button" title="Hueloop Pro"><span class="label">Go Pro</span></button>
-        <button id="to-layouts" class="btn layouts-btn" type="button" title="Layouts: posts, stories and carousels with your photos and text on this design"><span class="label">Layouts</span></button>
+        <button id="to-layouts" class="btn layouts-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="Layouts: make posts, stories and carousels with this design behind your photos and text"><span class="label"><span class="lb-main">Layouts</span><span class="lb-sub">Posts · stories</span></span></button>
         <button id="post" class="btn post-btn" type="button" title="Make a post: sized for Instagram, TikTok, YouTube and more (P)"><span class="label"><span class="post-long">Make a post</span><span class="post-short">Post</span></span></button>
         <button id="export" class="btn primary" type="button" title="Export (E)"><span class="label">Export</span></button>
       </div>
@@ -47,6 +47,7 @@
         <button class="rail-btn" type="button" data-view="presets" title="Presets"><span class="rail-label">Presets</span></button>
         <button class="rail-btn" type="button" data-view="design" title="Design: canvas, colors, shape and curves"><span class="rail-label">Design</span></button>
         <button class="rail-btn" type="button" data-view="saved" title="My designs"><span class="rail-label">Saved</span></button>
+        <button class="rail-btn rail-layouts" type="button" data-view="layouts" title="Layouts: posts, stories and carousels with this design"><span class="rail-label">Layouts</span></button>
         <span class="rail-grow"></span>
         <button id="whatsnew" class="rail-btn rail-news" type="button" title="What’s new in Hueloop (N)" aria-label="What’s new"><span class="rail-label">New</span></button>
         <button id="help" class="rail-btn rail-mini" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"></button>
@@ -56,6 +57,7 @@
         <section class="panel-view" id="view-presets" data-view="presets" aria-label="Presets"></section>
         <section class="panel-view panel" id="view-design" data-view="design" aria-label="Design"></section>
         <section class="panel-view" id="view-saved" data-view="saved" aria-label="My designs"></section>
+        <section class="panel-view" id="view-layouts" data-view="layouts" aria-label="Layouts"></section>
       </div>
     </aside>
 

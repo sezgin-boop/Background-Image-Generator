@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-09-30',
     date: '2026-09-30',
     title: 'Layouts: posts, stories and carousels',
-    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, kits for nine lines of work, photo collages, animation with keyframes, videos, 3D shapes and 99 fonts.',
+    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, kits for nine lines of work with bold signature designs, photo collages, animation with keyframes, videos, 3D shapes and 99 fonts.',
     items: [
       {
         icon: 'layout', tone: 'violet', title: 'Layouts',
@@ -43,6 +43,20 @@ export const RELEASES = [
         try: { type: 'link', href: '/layouts', label: 'Browse the kits' },
       },
       {
+        icon: 'sparkles', tone: 'pink', title: 'Bold signature designs for every kit',
+        text: 'Each kit now opens with designs in the style people save for that line of work. Fitness goes bold and cinematic: huge leaning capitals, words echoed in outline, dark photos with a shade, a movie poster, a new PR, a class drop, a sale and a weekly-split carousel, on new red-lit and stage-light backgrounds with sharper sample pictures. Food gets retro sign lettering and a black and white daily paper; real estate a quiet-luxury listing and a Sold poster; fashion a magazine cover and an editorial crop; weddings an oversized date and a photo invite; business a bento grid and a big statement; travel a postcard with a stamp and a retro poster; beauty and salons a word behind the photo.',
+        try: { type: 'link', href: '/layouts', label: 'See the new designs' },
+      },
+      {
+        icon: 'text', tone: 'violet', title: 'Outlined, hollow and slanted text',
+        text: 'Give any text an outline in its own color, make the letters hollow (just the outline), or lean them forward like italic in any font, box and all. Find them under Outline and Slant when a text is selected.',
+      },
+      {
+        icon: 'layout', tone: 'blue', title: 'Layouts in the studio',
+        text: 'The studio’s Layouts button now shows what it makes: real templates drawn on the design you are working on, the format to start in (post, story, carousel, square, thumbnail or pin) and the kits. Pick one and it opens in Layouts with your design as the background. The same, bigger, is in the new Layouts panel in the side rail.',
+        try: { type: 'tool', id: 'layouts', label: 'Open the Layouts panel' },
+      },
+      {
         icon: 'motion', tone: 'violet', title: 'Animation and keyframes',
         text: 'Make text, photos, shapes and icons come in (fade, rise, slide, zoom, pop, blur, wipe, typewriter or word by word), go out, or float, pulse, sway and spin while the page plays. Open Animate for a timeline: drag the bars to change when and how fast, animate a whole page in one click, or add keyframes and move things at other moments to give them a path. Preview plays it, and video exports carry it, even on a still background.',
         try: { type: 'link', href: '/layouts', label: 'Animate a layout' },
@@ -73,7 +87,7 @@ export const RELEASES = [
       },
       {
         icon: 'sliders', tone: 'mono', title: 'Backgrounds from the studio',
-        text: 'Every preset is a background, with its colors and controls in Layouts. For more, open a background in the studio and bring it back with one click, or send any studio design to Layouts with the new Layouts button.',
+        text: 'Every preset is a background, with its colors and controls in Layouts. For more, open a background in the studio and bring it back with one click, or send any studio design to Layouts from its Layouts button or panel.',
       },
     ],
   },

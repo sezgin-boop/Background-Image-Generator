@@ -314,12 +314,14 @@ async function main() {
    * photo collage made for it, or blank. A niche kit (`niche`) starts it from the kit's own
    * template (or carousel) on the kit's background.
    */
-  async function startNew(f, size, mode = 'template', niche = '') {
+  async function startNew(f, size, mode = 'template', niche = '', { template = '', carousel = '' } = {}) {
     await saveNow();
     const kit = nicheById(niche);
-    const kitStart = kit && mode === 'template' ? (f.pages ? carouselById(kit.start.carousel) : templateById(size.w > size.h * 1.3 ? kit.start.wide : kit.start.single)) : null;
+    const picked = carousel && f.pages ? carouselById(carousel) : template && !f.pages ? templateById(template) : null;
+    const kitStart = picked || (kit && mode === 'template' ? (f.pages ? carouselById(kit.start.carousel) : templateById(size.w > size.h * 1.3 ? kit.start.wide : kit.start.single)) : null);
     const kitBg = kit ? presetBg(kitStart?.bgs?.[0] || kit.start.bg) : null;
-    const d = newDoc({ format: f.id, bg: kitBg || pendingBg || store.doc.bg, name: f.app === 'Custom' ? 'Custom layout' : `${f.app} ${f.name.toLowerCase()}` });
+    // A design sent from the studio is the background, whichever kit you start from.
+    const d = newDoc({ format: f.id, bg: pendingBg || kitBg || store.doc.bg, name: f.app === 'Custom' ? 'Custom layout' : `${f.app} ${f.name.toLowerCase()}` });
     pendingBg = null;
     d.w = size.w;
     d.h = size.h;
@@ -340,7 +342,7 @@ async function main() {
     store.commit();
     panels.setView('templates');
     if (mode === 'collage' && !f.pages) panels.showCollages();
-    else if (kit) panels.showNiche(kit.id, f.pages ? 'carousel' : 'single');
+    else if (kit || kitStart?.niche) panels.showNiche(kit?.id || kitStart.niche, f.pages ? 'carousel' : 'single');
     else if (f.pages) panels.showCarousels();
   }
 
@@ -802,7 +804,9 @@ async function main() {
         const v = JSON.parse(from);
         if (v.state) {
           pendingBg = hydrate(v.state);
-          return 'studio';
+          // The studio's Layouts card can say where to start: a format, a kit, a template.
+          const f = v.format && formatById(v.format).id === v.format ? formatById(v.format) : null;
+          return f ? { format: f, niche: String(v.niche || ''), template: String(v.template || ''), carousel: String(v.carousel || '') } : 'studio';
         }
       } catch (e) {
         console.warn(e);
@@ -827,7 +831,10 @@ async function main() {
   const handoff = takeHandoffs();
   const params = new URLSearchParams(location.search);
   if (params.has('from') || params.has('new')) history.replaceState(null, '', location.pathname);
-  if (handoff === 'studio') {
+  if (handoff?.format) {
+    const f = handoff.format;
+    startNew(f, { w: f.w, h: f.h }, 'template', handoff.niche, handoff).then(() => toast('Your studio design is the background. Tap a photo to add yours, tap text to write.', { ms: 4200 }));
+  } else if (handoff === 'studio') {
     formats.open({ start: true });
     toast('Pick a format: your studio design becomes its background');
   } else if ((fresh && handoff !== true) || params.has('new')) formats.open({ start: true });

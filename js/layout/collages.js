@@ -81,7 +81,7 @@ function turnAbout(el, cx, cy, deg) {
 }
 
 /** A photo in a frame of any outline (points in page px); the frame is the box around them. */
-function polyPic(T, role, pts, o = {}) {
+export function polyPic(T, role, pts, o = {}) {
   const xs = pts.map((q) => q[0]);
   const ys = pts.map((q) => q[1]);
   const x = Math.min(...xs);

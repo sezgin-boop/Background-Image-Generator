@@ -45,6 +45,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
           if (path === 'color' || path === 'fill') el.auto = '';
           if (path === 'bg') el.autoBg = '';
           if (path === 'strokeColor') el.autoStroke = '';
+          if (path === 'outlineColor') el.autoOutline = '';
           if (el.type === 'text' && TEXT_FIT.has(path)) {
             if (path === 'font' || path === 'weight' || path === 'italic') loadFont(el.font, el.weight, el.italic);
             fitText(el, tokens());
@@ -347,6 +348,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       segmented(elStore, { path: 'align', label: 'Align', options: [{ value: 'left', label: '', icon: 'alignL', title: 'Left' }, { value: 'center', label: '', icon: 'alignC', title: 'Center' }, { value: 'right', label: '', icon: 'alignR', title: 'Right' }] }),
       toggle(elStore, { path: 'italic', label: 'Italic' }),
       toggle(elStore, { path: 'upper', label: 'Uppercase' }),
+      slider(elStore, { path: 'slant', label: 'Slant', min: -20, max: 20, step: 0.5, def: 0, unit: '°', hint: 'Leans the letters, like italic, in any font' }),
       slider(elStore, { path: 'spacing', label: 'Letter spacing', min: -0.1, max: 0.5, step: 0.005, def: 0 }),
       slider(elStore, { path: 'lineHeight', label: 'Line height', min: 0.7, max: 2.2, step: 0.01, def: 1.15 }),
       toggle(elStore, { path: 'hug', label: 'Box fits the text' }),
@@ -358,6 +360,11 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       slider(elStore, { path: 'bgOpacity', label: 'Opacity', min: 0, max: 1, step: 0.01, def: 1, when: (s) => s.bgMode !== 'none' }),
       slider(elStore, { path: 'bgRadius', label: 'Roundness', min: 0, max: 1, step: 0.01, def: 0.3, when: (s) => s.bgMode !== 'none' }),
       slider(elStore, { path: 'bgPad', label: 'Padding', min: 0, max: 1.5, step: 0.01, def: 0.35, when: (s) => s.bgMode !== 'none' }),
+    ]),
+    group('Outline', [
+      toggle(elStore, { path: 'hollow', label: 'Hollow letters', hint: 'Only the outline, in the text color' }),
+      slider(elStore, { path: 'outline', label: 'Outline', min: 0, max: 0.12, step: 0.002, def: 0 }),
+      color(elStore, { path: 'outlineColor', label: 'Outline color', when: (s) => s.outline > 0 && !s.hollow }),
     ]),
     group('Effects', [
       slider(elStore, { path: 'shadow', label: 'Shadow', min: 0, max: 1, step: 0.01, def: 0 }),
@@ -428,7 +435,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     },
   };
   const photoCollage = collageBox();
-  const FRAME_SHAPES = [{ value: 'rect', label: 'Box' }, { value: 'circle', label: 'Circle' }, { value: 'arch', label: 'Arch' }, { value: 'pill', label: 'Pill' }, { value: 'heart', label: 'Heart' }];
+  const FRAME_SHAPES = [{ value: 'rect', label: 'Box' }, { value: 'circle', label: 'Circle' }, { value: 'arch', label: 'Arch' }, { value: 'pill', label: 'Pill' }, { value: 'heart', label: 'Heart' }, { value: 'stamp', label: 'Stamp' }];
   const photoPane = [
     group('', [{
       el: h('div', { class: 'btn-row lp-photo-btns' }, replaceBtn, cropBtn, clearBtn),

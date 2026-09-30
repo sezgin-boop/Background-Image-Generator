@@ -1022,6 +1022,7 @@ export function recolor(els, T) {
     } else if (el.type === 'icon' || el.type === 'text') {
       if (el.auto && col[el.auto]) el.color = col[el.auto];
       if (el.type === 'text' && el.autoBg && col[el.autoBg]) el.bg = col[el.autoBg];
+      if (el.type === 'text' && el.autoOutline && col[el.autoOutline]) el.outlineColor = col[el.autoOutline];
     }
   }
   adaptInk(els, T);
