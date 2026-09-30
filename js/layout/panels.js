@@ -13,7 +13,7 @@ import { slider, segmented, toggle, color, colorInput, subhead, speedSlider } fr
 import { setPath } from '../state.js';
 import { createPresetBrowser } from '../ui/preset-browser.js';
 import { TEMPLATES, CAROUSELS, TEMPLATE_CATS, buildPage, carouselRoles, carouselById, templateById } from './templates.js';
-import { GLYPHS, drawElement, drawPage, picturesReady } from './draw.js';
+import { GLYPHS, drawElement, drawPage, picturesReady, sideColor } from './draw.js';
 import { makeElement, pageBg, presetBg, SOLID_SHAPES, brandKey } from './doc.js';
 import { pageStill, bgKey, solidObject } from './bg.js';
 import { renderThumbnailAsync } from '../export.js';
@@ -58,6 +58,11 @@ export const TEXT_STYLES = [
   { name: 'Thumbnail', sample: 'I tried it', props: { font: 'luckiest', weight: 400, upper: true, size: 116, lineHeight: 1.0, shadow: 0.7 } },
   { name: 'Bubble', sample: 'Yay!', props: { font: 'fredoka', weight: 700, size: 104 } },
   { name: 'Typewriter', sample: 'Dear diary,', props: { font: 'courier', weight: 400, size: 48, lineHeight: 1.3 } },
+  // 3D letters for backgrounds with shadows (a wall in the light): `wall` is the preview's backdrop.
+  { name: 'Wall letters', sample: 'Because', wall: '#e9e8e4', ink: '#232427', props: { font: 'nunito', weight: 900, size: 132, spacing: -0.01, lineHeight: 1.0, depth: 0.35, cast: 0.85, castDist: 0.4 } },
+  { name: 'Paper letters', sample: 'Hello', wall: '#d9d1c4', props: { font: 'fraunces', weight: 800, size: 120, lineHeight: 1.0, color: '#ffffff', depth: 0.3, depthColor: '#d6d0c6', cast: 0.7, castDist: 0.7 } },
+  { name: 'Floating', sample: 'Still', wall: '#e3e4e6', ink: '#1b1c20', props: { font: 'dmserif', weight: 400, size: 128, lineHeight: 1.0, cast: 0.9, castDist: 0.9 } },
+  { name: 'Retro 3D', sample: 'Pop!', wall: '#2a1f4a', props: { font: 'titan', weight: 400, size: 120, lineHeight: 1.0, color: '#ffd84d', depth: 0.9, depthColor: '#e8467c', cast: 0.45, castDist: 0.3, shadowAngle: 45 } },
 ];
 
 const SHAPES = [
@@ -233,7 +238,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       render();
     }
     /** Is this tile shown (and used) on its own background? */
-    const onOwn = (t) => !!(niche && ownBg && t.niche && t.bgs?.length);
+    const onOwn = (t) => !!(t.bgs?.length && (t.own || (niche && ownBg && t.niche)));
     const ownDoc = (t, d, pages) => ({ ...d, bg: presetBg(t.bgs[0]), seamless: !!t.seamless, pages: pages.map((p) => ({ ...p, bg: null })) });
     function tileSize() {
       const d = store.doc;
@@ -471,6 +476,18 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       });
       if (p.bgMode === 'line' || p.bgMode === 'box') Object.assign(prev.style, { background: p.bg || '#fff', color: p.color || '#15151a', padding: '2px 8px', borderRadius: p.bgRadius >= 1 ? '99px' : '4px' });
       if (p.glow) prev.style.textShadow = `0 0 10px ${p.glowColor}`;
+      if (s.wall) {
+        // 3D letters: their sides and their shadow, drawn with text shadows on a little wall.
+        const a = ((p.shadowAngle ?? 50) * Math.PI) / 180;
+        const [dx, dy] = [Math.cos(a), Math.sin(a)];
+        const color = p.color || s.ink;
+        const side = p.depthColor || sideColor(color);
+        const n = Math.round((p.depth || 0) * 6);
+        const at = (d) => `${(dx * d).toFixed(2)}px ${(dy * d).toFixed(2)}px`;
+        const layers = Array.from({ length: n }, (_, i) => `${at((i + 1) * 0.5)} 0 ${side}`);
+        if (p.cast) layers.push(`${at(n * 0.5 + 1.5 + 4 * (p.castDist ?? 0.5))} ${(1.5 + 4 * (p.castDist ?? 0.5)).toFixed(1)}px rgba(0, 0, 0, ${(0.4 * p.cast).toFixed(2)})`);
+        Object.assign(prev.style, { color, background: s.wall, padding: '2px 12px 4px 8px', borderRadius: '6px', textShadow: layers.join(', ') });
+      }
       return h('button', { type: 'button', class: 'lp-style', title: s.name, onclick: () => addStyled(s) }, prev, h('span', { class: 'lp-style-name' }, s.name));
     }));
     const who = h('b');

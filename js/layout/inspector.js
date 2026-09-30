@@ -7,7 +7,7 @@ import { SCENE_PRESETS } from '../presets.js';
 import { FONTS, loadFont } from '../layers.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { slider, select, segmented, toggle, color, textField, choices } from '../ui/controls.js';
-import { fitText, GLYPHS } from './draw.js';
+import { fitText, GLYPHS, sideColor } from './draw.js';
 import { fontPicker, nearestWeight } from './font-picker.js';
 import { COLLAGE_LOOK, LOOK_RANGES } from './collages.js';
 import { clipOf, clipRange, clock, showAt, VIDEO_LIMITS } from './media.js';
@@ -30,7 +30,11 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     get state() {
       // Its animation filled in with the defaults, so the animation controls read it too.
       const el = store.selected()[0];
-      return el ? { ...el, anim: animOf(el) } : {};
+      if (!el) return {};
+      const v = { ...el, anim: animOf(el) };
+      // 3D letters' sides follow the text color until they get their own.
+      if (el.type === 'text' && !el.depthColor) v.depthColor = sideColor(el.color);
+      return v;
     },
     view() {
       return this.state;
@@ -372,6 +376,14 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       slider(elStore, { path: 'shadow', label: 'Shadow', min: 0, max: 1, step: 0.01, def: 0 }),
       slider(elStore, { path: 'glow', label: 'Glow', min: 0, max: 2, step: 0.01, def: 0 }),
       color(elStore, { path: 'glowColor', label: 'Glow color', when: (s) => s.glow > 0 }),
+    ]),
+    group('3D', [
+      slider(elStore, { path: 'depth', label: '3D depth', min: 0, max: 1, step: 0.01, def: 0, hint: 'Letters that stand off the page, like letters on a wall' }),
+      color(elStore, { path: 'depthColor', label: 'Side color', when: (s) => s.depth > 0 }),
+      slider(elStore, { path: 'cast', label: 'Wall shadow', min: 0, max: 1, step: 0.01, def: 0, hint: 'Their shadow on the background: close and crisp, then long and soft' }),
+      slider(elStore, { path: 'castDist', label: 'Shadow length', min: 0, max: 1, step: 0.01, def: 0.5, when: (s) => s.cast > 0 }),
+      color(elStore, { path: 'castColor', label: 'Shadow color', when: (s) => s.cast > 0 }),
+      slider(elStore, { path: 'shadowAngle', label: 'Shadow direction', min: -180, max: 180, step: 1, def: 50, unit: '°', integer: true, when: (s) => s.depth > 0 || s.cast > 0, hint: 'Which way the sides and the shadow fall (the light is on the other side)' }),
     ]),
     animGroup(true),
   ];

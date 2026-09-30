@@ -75,6 +75,10 @@ export const DEFAULTS = {
     shadow: 0, glow: 0, glowColor: '#ffffff', anchor: 'top', hug: false,
     // An outline (share of the size) in its own color, hollow letters (the outline alone), a slant (degrees).
     outline: 0, outlineColor: '#000000', hollow: false, slant: 0,
+    // 3D letters: how far they stand off the page (their sides in depthColor, '' the text color in
+    // shade), their shadow on the page (strength, how far it falls, its color) and which way the
+    // shadows fall (degrees: 0 right, 90 down).
+    depth: 0, depthColor: '', cast: 0, castDist: 0.5, castColor: '#000000', shadowAngle: 50,
   },
   shape: {
     kind: 'rect', fill: '#ffffff', fill2: '', alpha1: 1, alpha2: 1, angle: 180, radius: 0, stroke: 0, strokeColor: '#ffffff', shadow: 0, blur: 0,
@@ -119,6 +123,9 @@ function cleanElement(raw) {
     el.outline = Math.min(0.2, Math.max(0, num(el.outline, 0)));
     el.slant = Math.min(30, Math.max(-30, num(el.slant, 0)));
     el.hollow = !!el.hollow;
+    for (const k of ['depth', 'cast', 'castDist']) el[k] = Math.min(1, Math.max(0, num(el[k], DEFAULTS.text[k])));
+    el.shadowAngle = Math.min(180, Math.max(-180, num(el.shadowAngle, 50)));
+    if (!(typeof el.depthColor === 'string' && /^(#[0-9a-f]{6})?$/i.test(el.depthColor))) el.depthColor = '';
   }
   if (el.type === 'photo' && typeof el.src !== 'string') el.src = '';
   if (el.type === 'photo' && !(typeof el.mono === 'string' && /^(#[0-9a-f]{6})?$/i.test(el.mono))) el.mono = '';

@@ -652,6 +652,34 @@ export const TEMPLATES = [
       return [label, num, unit, body];
     },
   },
+  // Letters on a wall in the light: 3D words over the backgrounds with shadows (`own`: a template
+  // shown and used on its own background).
+  {
+    id: 'shadow-word', name: 'Shadow wall', cat: 'text', own: true, fonts: [['nunito', 900]],
+    bgs: ['palm-grid', 'window-light', 'golden-palms', 'monstera-blinds', 'shadow-geometry', 'noir-blinds'],
+    build(T) {
+      const { W, u } = T;
+      // A face a little lighter than the ink, so its sides (the ink in shade) show.
+      const word = txt(T, 'title', 'Because', { font: 'nunito', weight: 900, size: T.wide ? 250 : 230, lh: 1, spacing: -0.01, align: 'center', color: T.dark ? T.ink : '#2a2b30', depth: 0.35, cast: 1, castDist: 0.45, x: T.m, w: W - 2 * T.m, middle: (T.top + T.bottom) / 2 - (T.tall ? 40 * u : 0) });
+      word.auto = 'ink';
+      return [word];
+    },
+  },
+  {
+    id: 'paper-letters', name: 'Paper letters', cat: 'text', own: true, fonts: [['fraunces', 800]],
+    bgs: ['window-light', 'golden-palms', 'monstera-blinds', 'palm-grid'],
+    build(T) {
+      const { W, u } = T;
+      const w = T.wide ? W * 0.7 : W - 2 * T.m;
+      const x = (W - w) / 2;
+      const label = txt(T, 'label', 'Sunday notes', { ...LABEL, color: T.muted, align: 'center', x, w });
+      const title = txt(T, 'title', 'Slow mornings', { font: 'fraunces', weight: 800, size: T.wide ? 150 : 170, lh: 0.95, spacing: -0.02, align: 'center', color: '#ffffff', depth: 0.3, depthColor: '#d6d0c6', cast: 0.75, castDist: 0.7, x, w });
+      const body = txt(T, 'body', 'Coffee, sunlight and nowhere to be.', { ...BODY, color: T.muted, align: 'center', x, w });
+      const foot = handleLine(T, { align: 'center', bottom: T.bottom, color: T.muted });
+      stack([label, title, body], { middle: (T.top + T.bottom) / 2, gaps: [34 * u, 40 * u] });
+      return [label, title, body, foot];
+    },
+  },
 ];
 
 // Checklist: put each check mark on its row's first line.

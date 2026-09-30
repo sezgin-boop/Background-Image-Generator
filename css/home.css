@@ -521,6 +521,35 @@ section { position: relative; }
 .ex-bar i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: linear-gradient(90deg, #7c5cff, #ff5e8a); }
 .export-list li.done .ex-bar i { background: #2ee6a6; }
 
+/* Scene 4: make a post (templates on the left, the page, format and 3D depth on the right). The
+   templates are sized by the scene's height (three fit), and the page takes the room left. */
+.scene-post { container-type: size; }
+.post-rail { position: absolute; left: 16px; top: 56px; bottom: 16px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.post-mini { position: relative; flex: none; height: calc((100cqh - 92px) / 3); aspect-ratio: 4 / 5; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-2); container-type: inline-size; transition: box-shadow 0.3s, transform 0.3s var(--ease); }
+.post-mini.picked { box-shadow: 0 0 0 2px rgba(167, 139, 250, 0.9); }
+.post-mini.hot, .post-fmts span.hot { transform: scale(1.05); }
+.post-board { position: absolute; left: calc(48px + (100cqh - 92px) * 0.8 / 3); right: calc(21% + 32px); top: 56px; bottom: 16px; display: grid; place-items: center; }
+.post-page { position: relative; width: 240px; height: 300px; border-radius: 6px; overflow: hidden; background: #e9e8e4; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1); container-type: size; transition: width 0.8s var(--ease), height 0.8s var(--ease); }
+.post-side { position: absolute; right: 16px; top: 56px; bottom: 16px; width: 21%; display: flex; flex-direction: column; justify-content: center; gap: 9px; }
+.post-h { font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.post-fmts { display: grid; gap: 6px; margin-bottom: 10px; }
+.post-fmts span { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 7px 10px; border-radius: 9px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; font-weight: 600; transition: background 0.3s, box-shadow 0.3s, transform 0.3s var(--ease); }
+.post-fmts small { color: var(--muted); font-size: 10.5px; font-weight: 500; }
+.post-fmts span.on { background: rgba(139, 108, 255, 0.2); box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.75); }
+.post-depth { margin: 8px 4px 0; }
+.scene-post.deepen .cursor, .scene-post.deepen .post-depth i { transition: transform 1.3s cubic-bezier(0.45, 0, 0.55, 1), width 1.3s cubic-bezier(0.45, 0, 0.55, 1); }
+/* A page: its wall (a still of a shadow preset) and its words, in the page's own units */
+.pw-wall { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.7s ease; }
+.pw-wall.on { opacity: 1; }
+.pw-words { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4cqw; text-align: center; opacity: 0; transform: translateY(5%) scale(0.96); filter: blur(5px); transition: opacity 0.5s ease, transform 0.8s var(--ease), filter 0.5s ease; }
+.pw-words.on { opacity: 1; transform: none; filter: none; transition-delay: 0.25s; }
+.pw-words b { display: block; font-weight: 400; transition: text-shadow 1.3s cubic-bezier(0.45, 0, 0.55, 1); }
+.pw-words small { font: 700 3.6cqw/1 Inter, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; }
+.pw-wall-letters b { font: 900 19cqw/1 Nunito, Outfit, sans-serif; letter-spacing: -0.01em; color: #2a2b30; }
+.pw-paper b { font: 800 17cqw/0.95 Fraunces, Georgia, serif; letter-spacing: -0.02em; color: #fff; }
+.pw-paper small { color: #6b5e4f; }
+.pw-floating b { font: 400 18cqw/0.98 "DM Serif Display", Georgia, serif; color: #3b2419; }
+
 /* ---- Features */
 .features { padding: 150px 24px 40px; }
 .bento { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; max-width: var(--wrap); margin: 0 auto; }
@@ -1034,11 +1063,21 @@ section { position: relative; }
 
 /* ---- Pinned scrollytelling for "How it works" on large screens */
 @media (min-width: 1000px) and (min-height: 620px) {
-  .how-track { height: 420vh; }
+  .how-track { height: 500vh; }
   .how-sticky { position: sticky; top: 0; height: 100vh; padding-top: 104px; padding-bottom: 32px; align-content: center; }
   .how-head h2 { font-size: clamp(36px, 4vw, 58px); }
   .how-head { margin-bottom: 18px; }
   .how-stage { max-height: calc(100vh - 250px); width: auto; justify-self: stretch; }
+}
+/* Five steps on a short screen: a little closer together */
+@media (min-width: 1000px) and (min-height: 620px) and (max-height: 820px) {
+  .step { padding: 14px 0 16px; }
+  .step.on .step-text { font-size: 15px; }
+}
+/* Phones: the page gets the room of the format list */
+@media (max-width: 560px) {
+  .post-side { display: none; }
+  .post-board { right: 16px; }
 }
 @media (max-width: 999px), (max-height: 619px) {
   .how { padding-top: 100px; }
@@ -1058,6 +1097,8 @@ section { position: relative; }
   .scene[data-scene="2"] { order: 6; }
   .step[data-step="3"] { order: 7; }
   .scene[data-scene="3"] { order: 8; }
+  .step[data-step="4"] { order: 9; }
+  .scene[data-scene="4"] { order: 10; }
   .scene { position: relative; aspect-ratio: 16 / 10; border-radius: 22px; opacity: 1; transform: none; box-shadow: 0 0 0 1px var(--line-2), 0 30px 80px rgba(0, 0, 0, 0.45); }
 }
 
@@ -1116,6 +1157,8 @@ section { position: relative; }
   .features, .templates, .roadmap, .pricing, .faq { padding: 100px 16px 20px; }
   .section-head { margin-bottom: 36px; }
   .bento, .road { grid-template-columns: 1fr; }
+  .tile-hero.tile-posts { min-height: calc(64vw + 230px); }
+  .tile-posts .posts-fan { bottom: auto; height: 64vw; }
   .tile-hero, .tile-wide, .road-card.next { grid-column: auto; }
   .road-card.mograph { grid-template-columns: 1fr; padding: 28px 22px; min-height: 0; }
   .mg-title { white-space: normal; }
@@ -1214,6 +1257,21 @@ section { position: relative; }
 @media (prefers-reduced-motion: reduce) { .nav-new, .tile-new, .card-new, .news-tag, .news-latest { animation: none; } }
 
 .tile-live { min-height: 300px; justify-content: flex-end; padding: 0; }
+/* Layouts: posts in every format on a sunlit wall, taking turns */
+.tile-posts .tile-over a { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.posts-fan { position: absolute; left: 0; right: 0; top: 0; bottom: 34%; }
+.pf { position: absolute; margin: 0; border-radius: 8px; overflow: hidden; background: rgba(0, 0, 0, 0.2); box-shadow: 0 26px 50px rgba(40, 24, 8, 0.4), 0 6px 14px rgba(40, 24, 8, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.pf img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.9s ease; }
+.pf img.on { opacity: 1; }
+.pf-story { width: 22%; aspect-ratio: 9 / 16; left: 9%; top: 14%; rotate: -5deg; }
+.pf-post { z-index: 1; width: 28%; aspect-ratio: 4 / 5; left: 34%; top: 9%; }
+.pf-wide { width: 36%; aspect-ratio: 16 / 9; right: 4%; top: 38%; rotate: 4deg; }
+@media (prefers-reduced-motion: no-preference) {
+  .pf { animation: pf-float 7s ease-in-out infinite; }
+  .pf-post { animation-delay: -2.3s; }
+  .pf-wide { animation-delay: -4.6s; }
+}
+@keyframes pf-float { 50% { translate: 0 -8px; } }
 .tile-live .tile-over { padding: 90px 26px 26px; }
 .tile-live .tile-over h3 { font-size: clamp(22px, 2vw, 28px); }
 .doodle-art { width: 100%; height: auto; max-height: 110px; }

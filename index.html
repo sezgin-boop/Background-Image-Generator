@@ -113,13 +113,13 @@
       <div class="stat reveal"><b data-count="0">0</b><span>installs needed</span></div>
     </section>
 
-    <!-- How it works: four steps, each with its own live scene -->
+    <!-- How it works: five steps, each with its own live scene -->
     <section class="how" id="how">
       <div class="how-track">
         <div class="how-sticky">
           <header class="section-head how-head">
             <p class="eyebrow">How it works</p>
-            <h2 class="reveal">From idea to export in four steps</h2>
+            <h2 class="reveal">From idea to export in five steps</h2>
           </header>
 
           <ol class="how-list" id="how-list">
@@ -139,7 +139,12 @@
               <span class="step-bar"><i></i></span>
             </li>
             <li class="step" data-step="3">
-              <button class="step-btn" type="button"><span class="step-num">04</span><span class="step-title">Export anywhere</span></button>
+              <button class="step-btn" type="button"><span class="step-num">04</span><span class="step-title">Make a post</span></button>
+              <p class="step-text">Put it behind a post, a story or a carousel in Layouts: templates, 3D letters and your brand kit, in every format.</p>
+              <span class="step-bar"><i></i></span>
+            </li>
+            <li class="step" data-step="4">
+              <button class="step-btn" type="button"><span class="step-num">05</span><span class="step-title">Export anywhere</span></button>
               <p class="step-text">4K video, 8K images, GIFs, live wallpapers, or code for your website and app.</p>
               <span class="step-bar"><i></i></span>
             </li>
@@ -178,8 +183,22 @@
               </div>
               <p class="scene-alt">A preset plays with keyframes on its beam angle, beam color and lens size, looping seamlessly.</p>
             </div>
-            <!-- 4: export anywhere -->
-            <div class="scene scene-export" data-scene="3">
+            <!-- 4: make a post -->
+            <div class="scene scene-post" data-scene="3">
+              <div class="win-bar" aria-hidden="true"><i></i><i></i><i></i><span>Layouts</span></div>
+              <div class="post-rail" id="post-rail" aria-hidden="true"></div>
+              <div class="post-board" id="post-board" aria-hidden="true"><div class="post-page" id="post-page"></div></div>
+              <div class="post-side" aria-hidden="true">
+                <span class="post-h">Format</span>
+                <div class="post-fmts" id="post-fmts"><span data-f="post">Post <small>4:5</small></span><span data-f="story">Story <small>9:16</small></span><span data-f="square">Square <small>1:1</small></span></div>
+                <span class="post-h">3D depth</span>
+                <div class="tune-slider post-depth"><i id="post-depth"></i></div>
+              </div>
+              <svg class="cursor" id="post-cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l15 10.5-6.6 1.2 4 7.3-2.7 1.4-4-7.3L4 20z"/></svg>
+              <p class="scene-alt">In Layouts, 3D letters stand on a sunlit wall with palm shadows. The letters get deeper, other templates are picked, and the page turns from a post into a story and a square.</p>
+            </div>
+            <!-- 5: export anywhere -->
+            <div class="scene scene-export" data-scene="4">
               <div class="devices" aria-hidden="true">
                 <div class="laptop"><div class="laptop-screen"><span class="laptop-cam"></span><canvas width="720" height="450"></canvas></div><div class="laptop-base"></div></div>
                 <div class="phone"><div class="phone-frame"><canvas width="270" height="585"></canvas><span class="phone-island"></span></div></div>
@@ -210,6 +229,15 @@
           <div class="tile-over">
             <h3>Rendered live on your GPU</h3>
             <p>Every change shows up instantly, at full quality, up to 8K. No waiting, no render queue.</p>
+          </div>
+        </article>
+        <article class="tile tile-hero tile-posts reveal">
+          <canvas class="tile-canvas" id="feature-posts" width="720" height="450" aria-hidden="true"></canvas>
+          <span class="tile-new">NEW</span>
+          <div class="posts-fan" id="posts-fan" aria-hidden="true"></div>
+          <div class="tile-over">
+            <h3>Posts, stories &amp; carousels</h3>
+            <p>Layouts puts your moving design behind ready-made templates for Instagram, TikTok, LinkedIn and YouTube, with 3D letters and your brand kit. <a href="/layouts">Open Layouts</a></p>
           </div>
         </article>
         <article class="tile reveal">

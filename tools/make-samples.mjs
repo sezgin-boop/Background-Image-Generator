@@ -2,7 +2,7 @@
 // still of a Hueloop preset (so they are ours to use), square so they crop well into any frame.
 //
 //   python3 -m http.server 8123 &          (from the repository root)
-//   node tools/make-samples.mjs [http://127.0.0.1:8123] [--only=samples|kits|showcase] [--names=a,b]
+//   node tools/make-samples.mjs [http://127.0.0.1:8123] [--only=samples|kits|showcase|walls] [--names=a,b]
 //
 // Needs Playwright with Chromium. The list of samples is SAMPLES in js/layout/draw.js; the niche
 // kits' own pictures (a preset with 3D shapes on it) are listed below.
@@ -143,4 +143,26 @@ for (const sc of wants('showcase') ? SHOWCASE : []) {
   fs.writeFileSync(path.join(out, `${sc.name}.webp`), Buffer.from(url.split(',')[1], 'base64'));
 }
 console.log(`showcase: ${wants('showcase') ? SHOWCASE.length : 0} made in samples`);
+
+// The walls the home page's "Make a post" scene puts its words on: 9:16 stills of the shadow
+// presets (the scene crops them to each format).
+const WALLS = ['palm-grid', 'window-light', 'golden-palms'];
+for (const name of wants('walls') ? WALLS : []) {
+  const url = await page.evaluate(async (name) => {
+    const { presetBg } = await import('/js/layout/doc.js');
+    const { renderPixels } = await import('/js/export.js');
+    const [W, H] = [540, 960];
+    const s = presetBg(name);
+    s.canvas.width = W;
+    s.canvas.height = H;
+    const { data } = renderPixels(s, W, H, 0.2);
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), W, H), 0, 0);
+    return c.toDataURL('image/webp', 0.8);
+  }, name);
+  fs.writeFileSync(path.join(out, `wall-${name}.webp`), Buffer.from(url.split(',')[1], 'base64'));
+}
+console.log(`walls: ${wants('walls') ? WALLS.length : 0} made in samples`);
 await browser.close();

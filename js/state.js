@@ -61,6 +61,37 @@ export function defaultShape(kind = 'rect') {
   }
 }
 
+export const SHADOW_TYPES = ['palm', 'branch', 'monstera', 'window', 'blinds', 'shape'];
+export const SHADOW_SHAPES = ['hash', 'plus', 'circle', 'ring', 'star', 'bar'];
+export const MAX_SHADOWS = 6;
+
+/**
+ * Something casting a shadow over the design, as if the light came through leaves or a window:
+ * a palm (fronds fanned from one base), a leafy branch, monstera leaves, window panes, blinds or a
+ * shape. x, y: where it grows from (its base; a window's middle), 0-1 of the canvas. size: its
+ * length as a share of the canvas height. blur: how soft its edge is (far from the wall: softer).
+ * opacity: how dark it is. sway: how much it moves in the breeze, speed: gusts per loop. count:
+ * fronds, leaves or panes; spread: how far fronds fan out (a window: its bars' width); skew: a
+ * window's light falling at an angle; leaf: leaf width.
+ */
+export function defaultShadow(type = 'palm') {
+  const base = { type, on: true, x: 0.08, y: 0.02, size: 0.9, rotation: 150, blur: 0.02, opacity: 0.85, sway: 0.5, speed: 1, seed: 1, count: 3, spread: 0.5, skew: 0, leaf: 1, shape: 'hash' };
+  switch (type) {
+    case 'branch':
+      return { ...base, count: 2, size: 0.8 };
+    case 'monstera':
+      return { ...base, count: 2, size: 0.75, rotation: 200, x: 0.9, y: 0.95 };
+    case 'window':
+      return { ...base, x: 0.55, y: 0.45, size: 1.1, rotation: -12, blur: 0.05, opacity: 0.7, sway: 0, count: 2, spread: 0.4, skew: 0.35 };
+    case 'blinds':
+      return { ...base, x: 0.5, y: 0.45, size: 1.2, rotation: -18, blur: 0.02, opacity: 0.6, sway: 0, count: 4, skew: 0.3 };
+    case 'shape':
+      return { ...base, x: 0.1, y: 0.85, size: 0.7, rotation: -8, blur: 0.05, opacity: 0.9, sway: 0.2, shape: 'hash' };
+    default:
+      return base;
+  }
+}
+
 export function defaultPatternLayer(type = 'grid') {
   return {
     type,
@@ -370,6 +401,9 @@ export function defaultState() {
       flicker: 1,
     },
     patterns: [],
+    // Shadows cast over the design (leaves, a window, a shape): shadow color, how dark full shadow
+    // is (strength), a tint for the lit parts (light, glow) and up to six things casting them.
+    shadows: { on: false, color: '#1e222b', strength: 0.55, light: '#fff6ea', glow: 0, items: [] },
     elements: [],
     shapes: [],
     tracks: [],
@@ -594,6 +628,14 @@ export function hydrate(partial) {
         e.points = pts.length >= 2 ? pts.map(([x, y]) => [x, y]) : defaultElement('line').points;
       }
       return e;
+    });
+  s.shadows.items = (Array.isArray(s.shadows.items) ? s.shadows.items : [])
+    .filter((it) => isObj(it) && SHADOW_TYPES.includes(it.type))
+    .slice(0, MAX_SHADOWS)
+    .map((it) => {
+      const o = mergeInto(defaultShadow(it.type), it);
+      if (!SHADOW_SHAPES.includes(o.shape)) o.shape = 'hash';
+      return o;
     });
   s.shapes = (Array.isArray(s.shapes) ? s.shapes : [])
     .filter((sh) => isObj(sh) && SHAPE_KINDS.includes(sh.kind))
