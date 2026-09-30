@@ -1,7 +1,7 @@
 // Cloudflare Pages Function at /api/account/*: Hueloop accounts. People sign in with their email
 // (a 6-digit code or a one-click link, no password), and their account keeps their favorite presets,
-// their saved designs, their free export count (5 a day, 20 a month) and their Pro license, on every
-// device.
+// their saved designs, their free export count (5 a day, 20 a month in the studio; 2 a day in
+// Layouts) and their Pro license, on every device.
 //
 // Settings (Cloudflare → your Pages project → Settings):
 //   DB              a D1 database binding (Bindings → D1 database, variable name DB). The tables are
@@ -14,7 +14,8 @@
 // RESEND_API_KEY are both set; until then the app runs without accounts.
 //
 // Endpoints (JSON): GET me · POST start {email} · POST verify {email, code} or {token} · POST logout
-// · PUT favorites {ids} · POST export {kind} · POST export-release · POST license {key} · DELETE license
+// · PUT favorites {ids} · POST export {kind, app} · POST export-release {app} · POST license {key} · DELETE license
+// (app 'layouts' counts against Layouts' own daily allowance)
 // · GET designs · PUT designs/<id> {name, data} · DELETE designs/<id>
 // · POST ai-variation {name, kind, prompt, numbers, colors} (AI variations: see functions/api/ai.js)
 
@@ -23,6 +24,8 @@ import { aiOn, aiLimits, cleanSpec, createVariation } from '../ai.js';
 
 const FREE_DAY = 5;
 const FREE_MONTH = 20;
+// Layouts is free to use, with its own allowance of exports a day (Pro: unlimited).
+const FREE_LAYOUT_DAY = 2;
 const CODE_TTL = 15 * 60 * 1000;
 const SESSION_TTL = 60 * 24 * 3600 * 1000;
 const LICENSE_RECHECK = 24 * 3600 * 1000;
@@ -46,6 +49,7 @@ const SCHEMA = [
     user_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL,
     PRIMARY KEY (user_id, id))`,
   'CREATE TABLE IF NOT EXISTS ai_usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
+  'CREATE TABLE IF NOT EXISTS layout_usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
 ];
 let schemaReady = null;
 function ready(db) {
@@ -105,7 +109,8 @@ async function usageOf(db, user) {
   const d = today();
   const day = await db.prepare('SELECT count FROM usage WHERE user_id = ? AND day = ?').bind(user.id, d).first();
   const month = await db.prepare('SELECT COALESCE(SUM(count), 0) AS n FROM usage WHERE user_id = ? AND day LIKE ?').bind(user.id, `${d.slice(0, 7)}-%`).first();
-  return { day: day?.count || 0, month: month?.n || 0, dayLimit: FREE_DAY, monthLimit: FREE_MONTH };
+  const layout = await db.prepare('SELECT count FROM layout_usage WHERE user_id = ? AND day = ?').bind(user.id, d).first();
+  return { day: day?.count || 0, month: month?.n || 0, dayLimit: FREE_DAY, monthLimit: FREE_MONTH, layoutDay: layout?.count || 0, layoutDayLimit: FREE_LAYOUT_DAY };
 }
 
 /** Find a Pro license bought with this email (needs LS_API_KEY). Returns the key or ''. */
@@ -267,10 +272,18 @@ async function verify(env, db, request, body) {
   return json(await publicAccount(env, db, user), 200, { 'Set-Cookie': sessionCookie(sid, SESSION_TTL) });
 }
 
-async function reserveExport(env, db, user) {
+async function reserveExport(env, db, user, body = {}) {
   const u = await refreshPro(env, db, user);
   if (u.license_key && u.license_valid) return json({ ok: true, pro: true });
   const usage = await usageOf(db, u);
+  if (body.app === 'layouts') {
+    if (usage.layoutDay >= FREE_LAYOUT_DAY) return json({ ok: false, reason: 'layout-day', usage });
+    await db.batch([
+      db.prepare('INSERT INTO layout_usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1').bind(u.id, today()),
+      db.prepare('UPDATE users SET reserved_at = ? WHERE id = ?').bind(now(), u.id),
+    ]);
+    return json({ ok: true, usage: { ...usage, layoutDay: usage.layoutDay + 1 } });
+  }
   if (usage.day >= FREE_DAY) return json({ ok: false, reason: 'day', usage });
   if (usage.month >= FREE_MONTH) return json({ ok: false, reason: 'month', usage });
   await db.batch([
@@ -281,10 +294,11 @@ async function reserveExport(env, db, user) {
 }
 
 /** A cancelled or failed export gives its count back (once, within 30 minutes). */
-async function releaseExport(db, user) {
+async function releaseExport(db, user, body = {}) {
   if (!user.reserved_at || now() - user.reserved_at > 30 * 60e3) return json({ ok: false });
+  const table = body.app === 'layouts' ? 'layout_usage' : 'usage';
   await db.batch([
-    db.prepare('UPDATE usage SET count = MAX(0, count - 1) WHERE user_id = ? AND day = ?').bind(user.id, today()),
+    db.prepare(`UPDATE ${table} SET count = MAX(0, count - 1) WHERE user_id = ? AND day = ?`).bind(user.id, today()),
     db.prepare('UPDATE users SET reserved_at = 0 WHERE id = ?').bind(user.id),
   ]);
   return json({ ok: true, usage: await usageOf(db, user) });
@@ -437,8 +451,8 @@ export async function onRequest({ request, env, params }) {
     await db.prepare('UPDATE users SET favorites = ? WHERE id = ?').bind(JSON.stringify(ids), user.id).run();
     return json({ ok: true, favorites: ids });
   }
-  if (route === 'export' && method === 'POST') return reserveExport(env, db, user);
-  if (route === 'export-release' && method === 'POST') return releaseExport(db, user);
+  if (route === 'export' && method === 'POST') return reserveExport(env, db, user, body);
+  if (route === 'export-release' && method === 'POST') return releaseExport(db, user, body);
   if (route === 'license' && method === 'POST') return linkLicense(env, db, user, body);
   if (route === 'license' && method === 'DELETE') return unlinkLicense(env, db, user);
   if (route === 'ai-variation' && method === 'POST') return aiVariation(env, db, user, body);

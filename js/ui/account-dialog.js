@@ -2,7 +2,7 @@
 // account button in the top bar and its menu (plan, free exports left, sign out).
 
 import { h, icon, toast } from './dom.js';
-import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
+import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, LAYOUT_EXPORTS_DAY } from '../pro.js';
 import { createLiveHero } from './live-hero.js';
 
 const HERO_PRESETS = ['aurora-night', 'aura-galactic-bloom', 'aura-aurora-mesh', 'sparko', 'aura-phantom-arc'];
@@ -19,7 +19,9 @@ function wordmark() {
   return h('span', { class: 'wordmark acct-wm', 'aria-hidden': 'true' }, 'huelo', h('span', { class: 'wm-o' }, 'o', svg), 'p');
 }
 
-export function createAccountDialog({ account, pro, button }) {
+export function createAccountDialog({ account, pro, button, app = '' }) {
+  // In Layouts the free allowance is its own: everything free, with a few exports a day.
+  const layouts = app === 'layouts';
   const reasonEl = h('p', { class: 'acct-reason', hidden: true });
   const errorEl = h('p', { class: 'pro-error acct-error', hidden: true });
 
@@ -33,7 +35,7 @@ export function createAccountDialog({ account, pro, button }) {
     h('ul', { class: 'acct-perks' },
       perk('heart', 'Favorites and saved designs on every device'),
       perk('sparkles', 'Pro follows you when you sign in'),
-      perk('download', `${FREE_EXPORTS_DAY} free exports a day, ${FREE_EXPORTS_MONTH} a month`)),
+      perk('download', layouts ? `Everything in Layouts free, ${LAYOUT_EXPORTS_DAY} exports a day` : `${FREE_EXPORTS_DAY} free exports a day, ${FREE_EXPORTS_MONTH} a month`)),
     h('label', { class: 'acct-field' }, icon('mail', 16), emailInput),
     sendBtn);
 
@@ -232,8 +234,9 @@ export function createAccountDialog({ account, pro, button }) {
   }
   function usageLine() {
     if (pro.isPro()) return 'Pro membership · Unlimited exports';
-    const left = account.remaining();
+    const left = account.remaining(layouts ? 'layouts' : '');
     if (!left) return 'Free plan';
+    if (layouts) return `Free plan · ${left.day} of ${LAYOUT_EXPORTS_DAY} Layouts exports left today`;
     return `Free plan · ${left.day} of ${FREE_EXPORTS_DAY} exports left today, ${left.month} of ${FREE_EXPORTS_MONTH} this month`;
   }
   function openMenu() {

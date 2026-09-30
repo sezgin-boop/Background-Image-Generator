@@ -32,21 +32,32 @@ const S = kitStyle({
 
 const WHITE = '#ffffff';
 
-/** A magazine cover: the masthead across the top of the photo, the issue, the cover lines, a barcode. */
+/**
+ * A magazine cover: the masthead across the top on the background, the issue, and the cover photo
+ * under it with the lead story and cover lines on its foot (wide pages: the photo on the right).
+ */
 function cover(T, S, C) {
   const { W, H, u, m } = T;
-  const ph = pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: C.k ?? 0 });
-  const shadeTop = scrim(T, 'shade-top', { x: 0, y: 0, w: W, h: H * 0.34 }, { from: 0.5, alpha: 0 });
-  const shade = scrim(T, 'shade', { x: 0, y: H * 0.45, w: W, h: H * 0.55 }, { alpha: 0.7 });
-  const mw = T.wide ? W * 0.62 : W - 2 * m;
+  const wide = T.wide;
+  const mw = wide ? W * 0.42 - m : W - 2 * m;
   const name = String(C.masthead).toUpperCase();
-  const mast = txt(T, 'title', name, { ...S.display, size: Math.min(fillSize(T, { ...S.display, spacing: 0.02 }, name, mw), T.wide ? 200 : 300), lh: 0.86, spacing: 0.02, color: WHITE, align: T.wide ? 'left' : 'center', x: m, w: mw, top: T.top - 6 * u });
-  const issue = txt(T, 'issue', C.issue, { ...S.label, size: 18, spacing: 0.3, color: WHITE, align: T.wide ? 'left' : 'right', x: m, w: mw, top: mast.y + mast.h + 8 * u });
-  const colW = T.wide ? W * 0.42 : W * 0.62;
-  const lead = txt(T, 'lead', C.lead, { ...S.italic, size: T.wide ? 72 : 88, lh: 0.98, color: WHITE, x: m, w: colW });
-  const lines = C.lines.map((l, i) => txt(T, `line${i + 1}`, l, { ...S.label, size: 20, spacing: 0.2, lh: 1.3, color: WHITE, x: m, w: colW }));
-  stack([lead, ...lines], { bottom: T.bottom, gaps: [26 * u, ...lines.map(() => 12 * u)] });
-  return [ph, shadeTop, shade, mast, issue, lead, ...lines];
+  const mast = txt(T, 'title', name, { ...S.display, size: Math.min(fillSize(T, { ...S.display, spacing: 0.02 }, name, mw), wide ? 170 : 300), lh: 0.86, spacing: 0.02, color: T.ink, align: wide ? 'left' : 'center', x: m, w: mw, top: T.top - 6 * u });
+  const issue = txt(T, 'issue', C.issue, { ...S.label, size: 18, spacing: 0.3, color: T.muted, align: wide ? 'left' : 'right', x: m, w: mw, top: mast.y + mast.h + 8 * u });
+  const r = wide ? { x: W * 0.46, y: m, w: W * 0.54 - m, h: H - 2 * m } : { x: m, y: issue.y + issue.h + 26 * u, w: W - 2 * m, h: 0 };
+  if (!wide) r.h = T.bottom - r.y;
+  const ph = pic(T, 'photo', { ...r, k: C.k ?? 0 });
+  const p = 36 * u;
+  const colW = wide ? mw : r.w * 0.66;
+  const onPhoto = !wide;
+  const ink = onPhoto ? WHITE : T.ink;
+  const lead = txt(T, 'lead', C.lead, { ...S.italic, size: wide ? 64 : 84, lh: 0.98, color: ink, x: onPhoto ? r.x + p : m, w: colW });
+  const lines = C.lines.map((l, i) => txt(T, `line${i + 1}`, l, { ...S.label, size: 19, spacing: 0.2, lh: 1.3, color: onPhoto ? WHITE : T.muted, x: onPhoto ? r.x + p : m, w: colW }));
+  const out = [mast, issue, ph];
+  if (onPhoto) {
+    stack([lead, ...lines], { bottom: r.y + r.h - p, gaps: [22 * u, ...lines.map(() => 10 * u)] });
+    out.push(scrim(T, 'shade', { x: r.x, y: lead.y - p * 2, w: r.w, h: r.y + r.h - (lead.y - p * 2) }, { alpha: 0.7 }));
+  } else stack([lead, ...lines], { bottom: T.bottom, gaps: [22 * u, ...lines.map(() => 10 * u)] });
+  return [...out, lead, ...lines];
 }
 
 /** An editorial page: a photo cropped off center, a small column beside it, a huge italic word across its foot. */

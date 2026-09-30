@@ -567,6 +567,14 @@ export function createActions({ store, board, getBrand }) {
     }, { kind: 'bg' });
     recolorPages(only == null ? null : [only]);
     store.commit();
+    return { covered: coveredPage(store.doc.pages[store.page]) };
+  }
+
+  /** Does a photo cover (almost) all of a page, so a new background would not show on it? */
+  function coveredPage(page) {
+    const { w: W, h: H } = store.doc;
+    return !!page?.elements.some((el) => el.type === 'photo' && !el.hidden && el.opacity > 0.9 && !el.rot && el.shape !== 'poly'
+      && el.x <= W * 0.04 && el.y <= H * 0.04 && el.x + el.w >= W * 0.96 && el.y + el.h >= H * 0.96);
   }
 
   /**

@@ -627,23 +627,29 @@ export const BEAUTY_TEMPLATES = [
 
 // ---------------------------------------------------------------- carousels
 
-const scrim = (T) => box(T, 'scrim', { x: 0, y: T.H * 0.4, w: T.W, h: T.H * 0.6, fill: '#000000', fill2: '#000000', alpha1: 0, alpha2: 0.7 });
 
 export const BEAUTY_CAROUSELS = [
   {
     id: 'bc-tutorial', name: 'Makeup tutorial', tag: 'tips', count: 7, bgs: ['peach-mesh', 'aura-cotton-candy', 'champagne-drape', 'aura-sakura'],
     cover(T) {
       const { W, H, u, m } = T;
-      const photo = pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: 1 });
-      const white = '#ffffff';
-      const w = T.wide ? W * 0.6 : W - 2 * m;
-      const label = txt(T, 'label', 'Tutorial', { ...CAPS, color: white, w });
-      const title = txt(T, 'title', `Soft glam in ${Math.max(1, T.tokens.pages - 2)} steps`, { ...SERIF, size: T.wide ? 96 : 120, color: white, lh: 0.98, w });
-      stack([label, title], { bottom: T.bottom - 60 * u, gaps: [22 * u] });
-      const [s1, s2] = swipe(T);
-      s1.color = white;
-      s2.color = white;
-      return [photo, scrim(T), label, title, s1, s2];
+      // The photo in an arch with the background around it; the title under it (wide: beside it).
+      const w = T.wide ? W * 0.5 - m : W - 2 * m;
+      const label = txt(T, 'label', 'Tutorial', { ...CAPS, color: T.accent, w, align: T.wide ? 'left' : 'center' });
+      const title = txt(T, 'title', `Soft glam in ${Math.max(1, T.tokens.pages - 2)} steps`, { ...SERIF, size: T.wide ? 88 : T.square ? 90 : 116, lh: 0.98, w, align: T.wide ? 'left' : 'center' });
+      const sw = swipe(T);
+      let r;
+      if (T.wide) {
+        r = { x: W * 0.58, y: T.top, w: W * 0.42 - m, h: T.bottom - T.top };
+        stack([label, title], { middle: (T.top + T.bottom) / 2, gaps: [22 * u] });
+      } else {
+        stack([label, title], { bottom: sw[0].y - 44 * u, gaps: [20 * u] });
+        const hh = Math.max(H * 0.2, label.y - 44 * u - T.top);
+        const aw = Math.min(W - 2 * m, hh * 0.8);
+        r = { x: (W - aw) / 2, y: T.top, w: aw, h: hh };
+      }
+      const photo = pic(T, 'photo', { ...r, shape: 'arch', k: 1 });
+      return [photo, label, title, ...sw];
     },
     content(T, k) {
       const { W, u, m } = T;

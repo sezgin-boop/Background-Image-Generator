@@ -8,11 +8,11 @@ export const FITNESS = {
   id: 'fitness', name: 'Fitness & coaching', icon: 'target',
   blurb: 'For gyms, personal trainers, yoga and pilates studios and run clubs.',
   tags: [{ id: 'all', label: 'All' }, { id: 'workouts', label: 'Workouts' }, { id: 'classes', label: 'Classes & schedule' }, { id: 'results', label: 'Results' }, { id: 'launch', label: 'Offers & challenges' }, { id: 'social', label: 'Tips & team' }],
-  bgs: ['true-black', 'crimson-wave', 'ring-of-fire', 'red-lens', 'stage-lights', 'black-ribbons', 'led-waves', 'aura-crimson-veil'],
+  bgs: ['stage-lights', 'crimson-wave', 'ring-of-fire', 'red-lens', 'true-black', 'black-ribbons', 'led-waves', 'aura-crimson-veil'],
   fonts: [['anton', 400], ['barlow', 400], ['barlow', 600], ['barlow', 700], ['barlow', 700, true], ['kaushan', 400]],
   samples: ['fit-bell', 'fit-plate', 'fit-crimson', 'fit-ring', 'city-dusk', 'chrome-pill'],
   accent: { light: '#e11d48', dark: '#d4ff3a' },
-  start: { single: 'ft-poster', wide: 'ft-poster', carousel: 'ftc-split', bg: 'true-black' },
+  start: { single: 'ft-poster', wide: 'ft-poster', carousel: 'ftc-split', bg: 'stage-lights' },
 };
 
 const S = kitStyle({
@@ -38,25 +38,40 @@ const longest = (s) => String(s).toUpperCase().split(/\s+/).reduce((a, b) => (b.
 /** A film look for a photo: a little more contrast, a little less color. */
 const film = (ph, o = {}) => Object.assign(ph, { contrast: 0.14, sat: -0.22, ...o });
 
-/** A full-bleed photo with a shade, a leaning two-line title with an outline echo, a line and a button. */
+/**
+ * A photo across the top, cut on a diagonal, and under it, on the background, a leaning two-line
+ * title with an outline echo, a line and a button (wide pages: the photo on the right).
+ */
 function poster(T, S, C) {
   const { W, H, u, m } = T;
-  const ph = film(pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: C.k ?? 0 }));
-  const shadeTop = scrim(T, 'shade-top', { x: 0, y: 0, w: W, h: H * 0.26 }, { from: 0.55, alpha: 0 });
-  const shade = T.wide ? scrim(T, 'shade', { x: 0, y: 0, w: W * 0.8, h: H }, { from: 0.9, alpha: 0, angle: 90 }) : scrim(T, 'shade', { x: 0, y: H * 0.3, w: W, h: H * 0.7 }, { alpha: 0.9 });
-  const brand = txt(T, 'brand', C.brand, { ...S.label, size: 22, color: WHITE, hug: true, x: m, top: T.top });
-  const hd = handleLine(T, { ...S.label, size: 22, color: WHITE, align: 'right', hug: true, right: T.right, top: T.top });
-  const colW = T.wide ? W * 0.5 : W - 2 * m;
-  const size = Math.min(fillSize(T, S.display, longest(C.title), colW, { slant: LEAN }), T.tall ? 300 : T.wide ? 170 : 230);
-  const ti = txt(T, 'title', lines(C.title), { ...S.display, size, lh: 0.86, color: WHITE, slant: LEAN, x: m, w: colW });
+  const wide = T.wide;
+  const colW = wide ? W * 0.4 - m : W - 2 * m;
+  const size = Math.min(fillSize(T, S.display, longest(C.title), colW, { slant: LEAN }), T.tall ? 300 : wide ? 170 : T.square ? 170 : 230);
+  const ti = txt(T, 'title', lines(C.title), { ...S.display, size, lh: 0.86, color: T.ink, slant: LEAN, x: m, w: colW });
   const ghost = txt(T, 'echo1', lines(C.title), { ...S.display, size, lh: 0.86, color: T.accent, hollow: true, outline: 0.012, slant: LEAN, x: m + 16 * u, w: colW });
   const tag = chip(T, S, 'tag', C.tag, { x: m });
-  const bd = txt(T, 'body', C.body, { ...S.text, size: T.wide ? 28 : 32, color: WHITE, opacity: 0.88, x: m, w: Math.min(colW, 760 * u) });
+  const bd = txt(T, 'body', C.body, { ...S.text, size: wide ? 26 : 30, color: T.muted, x: m, w: Math.min(colW, 760 * u) });
   const cta = button(T, S, 'cta', C.cta, { x: m + 6 * u, slant: LEAN + 3, bgRadius: 0.08 });
-  if (T.wide) stack([tag, ti, bd, cta], { middle: (T.top + T.bottom) / 2 + 20 * u, gaps: [26 * u, 26 * u, 38 * u] });
-  else stack([tag, ti, bd, cta], { bottom: T.bottom, gaps: [30 * u, 30 * u, 44 * u] });
+  const hd = handleLine(T, { ...S.label, size: 22, color: WHITE, align: 'right', hug: true, right: T.right, top: T.top });
+  let ph;
+  let shadeTop;
+  let brand;
+  if (wide) {
+    ph = film(polyPic(T, 'photo', [[W * 0.52, 0], [W, 0], [W, H], [W * 0.4, H]], { k: C.k ?? 0 }));
+    shadeTop = scrim(T, 'shade-top', { x: W * 0.52, y: 0, w: W * 0.48, h: H * 0.3 }, { from: 0.45, alpha: 0 });
+    brand = label(T, S, 'brand', C.brand, { size: 20, hug: true, x: m, top: T.top });
+    stack([tag, ti, bd, cta], { middle: (brand.y + brand.h + T.bottom) / 2 + 10 * u, gaps: [26 * u, 24 * u, 34 * u] });
+  } else {
+    // The words first, from the bottom up; the photo takes what is left above them.
+    stack([tag, ti, bd, cta], { bottom: T.bottom, gaps: [30 * u, 26 * u, 40 * u] });
+    const d = W * 0.1;
+    const a = Math.max(H * 0.22, tag.y - 40 * u - d);
+    ph = film(polyPic(T, 'photo', [[0, 0], [W, 0], [W, a], [0, a + d]], { k: C.k ?? 0 }));
+    shadeTop = scrim(T, 'shade-top', { x: 0, y: 0, w: W, h: Math.min(a, H * 0.22) }, { from: 0.45, alpha: 0 });
+    brand = txt(T, 'brand', C.brand, { ...S.label, size: 22, color: WHITE, hug: true, x: m, top: T.top });
+  }
   ghost.y = ti.y - 16 * u;
-  return [ph, shadeTop, shade, ghost, ti, tag, bd, cta, brand, hd];
+  return [ph, shadeTop, brand, hd, ghost, ti, tag, bd, cta];
 }
 
 /** Type as the picture: a word echoed in outline down the page, then a second word, solid. */
@@ -85,38 +100,32 @@ function echoPoster(T, S, C) {
   return [brand, bolt, ...e.els, w2, bd, cta];
 }
 
-/** A movie poster: presents, a photo that fades into black, a huge title, a tagline, the billing block. */
+/** A movie poster: presents, a wide photo, a huge title under it, a tagline, the date and the billing block. */
 function cinema(T, S, C) {
   const { W, H, u, m } = T;
-  const presents = txt(T, 'label', C.presents, { ...S.label, size: 20, spacing: 0.42, color: T.muted, align: 'center', x: m, w: W - 2 * m });
-  const credits = txt(T, 'credits', C.credits, { ...S.label, size: T.wide ? 15 : 17, weight: 600, spacing: 0.16, lh: 1.5, color: T.muted, opacity: 0.72, align: 'center', x: W * 0.1, w: W * 0.8 });
-  const size = Math.min(fillSize(T, S.display, C.title.toUpperCase(), W - 2 * m), T.wide ? 190 : 250);
-  const ti = txt(T, 'title', C.title.toUpperCase(), { ...S.display, size, lh: 0.9, spacing: 0.01, color: WHITE, align: 'center', x: m, w: W - 2 * m });
-  const tagline = txt(T, 'tagline', C.tagline, { ...S.italic, size: T.wide ? 30 : 36, color: WHITE, opacity: 0.86, align: 'center', x: m, w: W - 2 * m });
-  const date = txt(T, 'date', C.date, { ...S.label, size: 22, spacing: 0.3, color: T.accent, align: 'center', x: m, w: W - 2 * m });
-  if (T.wide) {
-    const bar = H * 0.13;
-    const ph = film(pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: C.k ?? 0 }));
-    const shade = scrim(T, 'shade', { x: 0, y: H * 0.3, w: W, h: H * 0.7 - bar }, { alpha: 0.85 });
-    const bar1 = box(T, 'bar1', { x: 0, y: 0, w: W, h: bar, fill: '#000000' });
-    const bar2 = box(T, 'bar2', { x: 0, y: H - bar, w: W, h: bar, fill: '#000000' });
-    presents.color = '#d8d8de';
-    credits.color = '#d8d8de';
-    presents.y = (bar - presents.h) / 2;
-    credits.y = H - bar + (bar - credits.h) / 2;
-    stack([ti, tagline, date], { bottom: H - bar - 34 * u, gaps: [12 * u, 18 * u] });
-    return [ph, shade, bar1, bar2, presents, ti, tagline, date, credits];
+  const wide = T.wide;
+  const colW = wide ? W * 0.46 - m : W - 2 * m;
+  const al = 'center';
+  const presents = txt(T, 'label', C.presents, { ...S.label, size: 20, spacing: 0.42, color: T.muted, align: al, x: m, w: colW });
+  const credits = txt(T, 'credits', C.credits, { ...S.label, size: wide ? 14 : 17, weight: 600, spacing: 0.16, lh: 1.5, color: T.muted, opacity: 0.8, align: al, x: wide ? m : W * 0.1, w: wide ? colW : W * 0.8 });
+  const size = Math.min(fillSize(T, S.display, C.title.toUpperCase(), colW), wide ? 150 : 250);
+  const ti = txt(T, 'title', C.title.toUpperCase(), { ...S.display, size, lh: 0.9, spacing: 0.01, color: T.ink, align: al, x: m, w: colW });
+  const tagline = txt(T, 'tagline', C.tagline, { ...S.italic, size: wide ? 28 : 36, color: T.ink, opacity: 0.9, align: al, x: m, w: colW });
+  const date = txt(T, 'date', C.date, { ...S.label, size: 22, spacing: 0.3, color: T.accent, align: al, x: m, w: colW });
+  if (wide) {
+    const ph = film(polyPic(T, 'photo', [[W * 0.56, 0], [W, 0], [W, H], [W * 0.46, H]], { k: C.k ?? 0 }));
+    stack([presents, ti, tagline, date], { middle: (T.top + T.bottom) / 2 - 24 * u, gaps: [26 * u, 14 * u, 20 * u] });
+    credits.y = T.bottom - credits.h;
+    return [ph, presents, ti, tagline, date, credits];
   }
   presents.y = T.top;
   credits.y = T.bottom - credits.h;
-  const y = presents.y + presents.h + 40 * u;
-  const low = stack([ti, tagline, date], { bottom: credits.y - 50 * u, gaps: [14 * u, 26 * u] });
-  // The photo runs from under "presents" to the title's middle, then fades into the background.
-  const ph = film(pic(T, 'photo', { x: 0, y, w: W, h: ti.y + ti.h * 0.55 - y, k: C.k ?? 0 }));
-  const fadeTop = scrim(T, 'shade-top', { x: 0, y, w: W, h: ph.h * 0.3 }, { from: 1, alpha: 0 });
-  const fade = scrim(T, 'shade', { x: 0, y: y + ph.h * 0.45, w: W, h: ph.h * 0.55 + 1 }, { alpha: 1 });
-  void low;
-  return [ph, fadeTop, fade, presents, ti, tagline, date, credits];
+  stack([ti, tagline, date], { bottom: credits.y - 50 * u, gaps: [14 * u, 26 * u] });
+  // The photo runs from under "presents" to above the title, darker at its foot like a film still.
+  const y = presents.y + presents.h + 36 * u;
+  const ph = film(pic(T, 'photo', { x: 0, y, w: W, h: ti.y - 36 * u - y, k: C.k ?? 0 }));
+  const fade = scrim(T, 'shade', { x: 0, y: y + ph.h * 0.55, w: W, h: ph.h * 0.45 }, { alpha: 0.6 });
+  return [ph, fade, presents, ti, tagline, date, credits];
 }
 
 /** A new personal record: a photo cut on the diagonal, a giant number, its unit in outline. */
@@ -282,10 +291,10 @@ function splitCarousel(S, C) {
 }
 
 const kit = makeKit(FITNESS, S, [
-  ['ft-poster', 'No excuses', 'launch', poster, { brand: 'Iron House Gym', tag: 'New season', title: 'No excuses', body: 'Six weeks. Three sessions a week. Coaches who push you, a team that shows up.', cta: 'Start today', k: 0 }],
+  ['ft-poster', 'No excuses', 'launch', poster, { brand: 'Iron House Gym', tag: 'New season', title: 'No excuses', body: 'Six weeks. Three sessions a week. Coaches who push you, a team that shows up.', cta: 'Start today', k: 0 }, { bgs: ['stage-lights', 'crimson-wave', 'red-lens', 'ring-of-fire'] }],
   ['ft-echo', 'Train harder', 'launch', echoPoster, { brand: 'Iron House · since 2019', word: 'Train', word2: 'Harder', body: 'Open 6 am to 10 pm · first class free', cta: 'Join the gym' }, { bgs: ['crimson-wave', 'true-black', 'ring-of-fire', 'stage-lights'] }],
-  ['ft-cinema', 'Movie poster', 'classes', cinema, { presents: 'Iron House presents', title: 'Beast mode', tagline: 'This Monday. 6 am. No one skips.', date: 'In the gym · 06.10', credits: 'Coach Alex Rivera   ·   Strength   ·   Conditioning   ·   HIIT   ·   Mobility   ·   An Iron House production', k: 0 }, { pro: true, bgs: ['true-black', 'red-lens', 'crimson-wave', 'stage-lights'] }],
-  ['ft-record', 'New PR', 'results', record, { label: 'New personal record', number: '180', unit: 'kg', lift: 'Deadlift', who: 'Sam R. · twelve weeks in', badge: '+20 kg since June', k: 1 }, { bgs: ['true-black', 'red-lens', 'black-ribbons', 'crimson-wave'] }],
+  ['ft-cinema', 'Movie poster', 'classes', cinema, { presents: 'Iron House presents', title: 'Beast mode', tagline: 'This Monday. 6 am. No one skips.', date: 'In the gym · 06.10', credits: 'Coach Alex Rivera   ·   Strength   ·   Conditioning   ·   HIIT   ·   Mobility   ·   An Iron House production', k: 0 }, { bgs: ['red-lens', 'stage-lights', 'crimson-wave', 'true-black'] }],
+  ['ft-record', 'New PR', 'results', record, { label: 'New personal record', number: '180', unit: 'kg', lift: 'Deadlift', who: 'Sam R. · twelve weeks in', badge: '+20 kg since June', k: 1 }, { bgs: ['red-lens', 'black-ribbons', 'crimson-wave', 'true-black'] }],
   ['ft-class', 'Class drop', 'classes', classDrop, { brand: 'New class', title: 'HIIT 45', chips: ['Tue · 6:30 pm', 'All levels', 'Room 2'], cta: 'Book your spot', k: 2 }, { bgs: ['ring-of-fire', 'true-black', 'led-waves', 'crimson-wave'] }],
   ['ft-sale', 'Membership sale', 'launch', sale, { tag: 'Join this week', big: '50%', unit: 'Off', body: 'your first three months, when you join by Sunday.', code: 'Code  IRON50', foot: 'Ends Sunday at midnight' }, { pro: true, bgs: ['crimson-wave', 'true-black', 'red-lens', 'ring-of-fire'] }],
 

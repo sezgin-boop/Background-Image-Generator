@@ -1,6 +1,6 @@
 // Layouts: the Real estate kit, for agents, brokers and property managers.
 
-import { kitStyle, makeKit, hero, offer, review, tip, list, gallery, meet, event, facts, announce, steps, tipsCarousel, showcaseCarousel, label, body, button, fillSize, hair, scrim } from './niche-kit.js';
+import { kitStyle, makeKit, hero, offer, review, tip, list, gallery, meet, event, facts, announce, steps, tipsCarousel, showcaseCarousel, label, body, button, fillSize, hair } from './niche-kit.js';
 import { txt, pic, box, stack, handleLine } from './tpl-kit.js';
 
 export const REALESTATE = {
@@ -70,29 +70,27 @@ function luxe(T, S, C) {
   return [ph, frame, lab, addr, area, r1, ...facts, ...seps, r2, price, hd];
 }
 
-/** Sold: the photo, shaded, with SOLD across it in spaced capitals, a corner sash and the story. */
+/** Sold: the photo with a label on its corner, then SOLD in big spaced capitals on the background, the story and a button. */
 function sold(T, S, C) {
   const { W, H, u, m } = T;
-  const ph = pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: C.k ?? 1 });
-  const shadeTop = scrim(T, 'shade-top', { x: 0, y: 0, w: W, h: H * 0.22 }, { from: 0.5, alpha: 0 });
-  const shade = scrim(T, 'shade', { x: 0, y: H * 0.25, w: W, h: H * 0.75 }, { alpha: 0.82 });
-  const colW = T.wide ? W * 0.6 : W - 2 * m;
+  const wide = T.wide;
+  const colW = wide ? W * 0.44 - m : W - 2 * m;
   const word = String(C.word).toUpperCase();
-  const big = txt(T, 'title', word, { ...S.display, size: Math.min(fillSize(T, { ...S.display, spacing: 0.08 }, word, colW), T.wide ? 260 : 320), spacing: 0.08, lh: 0.9, color: '#ffffff', x: m, w: colW });
-  const lab = label(T, S, 'label', C.label, { size: 22, spacing: 0.34, color: '#ffffff', x: m, w: colW });
-  const bd = txt(T, 'body', C.body, { ...S.text, size: T.wide ? 28 : 32, color: '#ffffff', opacity: 0.88, x: m, w: Math.min(colW, 820 * u) });
+  const big = txt(T, 'title', word, { ...S.display, size: Math.min(fillSize(T, { ...S.display, spacing: 0.08 }, word, colW), wide ? 200 : 300), spacing: 0.08, lh: 0.9, color: T.ink, x: m, w: colW });
+  const lab = label(T, S, 'label', C.label, { size: 22, spacing: 0.34, x: m, w: colW });
+  const bd = body(T, S, 'body', C.body, { size: wide ? 26 : 30, x: m, w: Math.min(colW, 820 * u) });
   const cta = button(T, S, 'cta', C.cta, { x: m });
-  stack([lab, big, bd, cta], { bottom: T.bottom, gaps: [10 * u, 20 * u, 40 * u] });
-  // A sash across the top right corner.
-  const len = 520 * u;
-  const th = 64 * u;
-  const cx = W - 118 * u;
-  const cy = 118 * u;
-  const sash = box(T, 'sash', { x: cx - len / 2, y: cy - th / 2, w: len, h: th, fill: T.accent, rot: 45 });
-  const st = txt(T, 'sash-text', C.sash, { ...S.label, size: 20, spacing: 0.22, color: T.onAccent, align: 'center', rot: 45, x: cx - len / 2, w: len });
-  st.y = cy - st.h / 2;
-  const hd = handleLine(T, { ...S.label, size: 20, color: '#ffffff', hug: true, x: m, top: T.top });
-  return [ph, shadeTop, shade, lab, big, bd, cta, sash, st, hd];
+  let r;
+  if (wide) {
+    r = { x: W * 0.48, y: T.top, w: W * 0.52 - m, h: T.bottom - T.top };
+    stack([lab, big, bd, cta], { middle: (T.top + T.bottom) / 2, gaps: [10 * u, 18 * u, 34 * u] });
+  } else {
+    stack([lab, big, bd, cta], { bottom: T.bottom, gaps: [10 * u, 20 * u, 40 * u] });
+    r = { x: m, y: T.top, w: W - 2 * m, h: Math.max(H * 0.2, lab.y - 44 * u - T.top) };
+  }
+  const ph = pic(T, 'photo', { ...r, radius: S.radius, k: C.k ?? 1 });
+  const st = txt(T, 'sash-text', C.sash, { ...S.label, size: 20, spacing: 0.22, color: T.onAccent, bgMode: 'box', bg: T.accent, bgRadius: 1, bgPad: 0.8, hug: true, x: r.x + 24 * u, top: r.y + 24 * u });
+  return [ph, st, lab, big, bd, cta];
 }
 
 const kit = makeKit(REALESTATE, S, [

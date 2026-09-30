@@ -572,19 +572,28 @@ export function gallery(T, S, C) {
   return out;
 }
 
-/** One big word or number over the photo (NOW OPEN, SOLD, 30 DAYS), a line and a button. */
+/**
+ * A photo across the top, then one big word or number on the background (NOW OPEN, SOLD, 30 DAYS),
+ * a line and a button (wide pages: the photo on the right).
+ */
 export function announce(T, S, C) {
   const { W, H, u, m } = T;
-  const full = pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: C.k ?? 0 });
-  const shade = box(T, 'shade', { x: 0, y: H * 0.35, w: W, h: H * 0.65, fill: '#000000', fill2: '#000000', alpha1: 0, alpha2: 0.66 });
-  const white = '#ffffff';
-  const w = T.wide ? W * 0.62 : W - 2 * m;
-  const small = txt(T, 'label', C.small, { ...S.label, color: white, w });
-  const big = txt(T, 'title', S.upper ? String(C.big).toUpperCase() : C.big, { ...S.num, size: (T.wide ? 190 : T.tall ? 250 : 210) * S.titleScale, lh: 0.88, color: white, w });
-  const bd = txt(T, 'body', C.body, { ...S.text, size: T.wide ? 28 : 34, color: white, opacity: 0.9, w });
+  const w = T.wide ? W * 0.5 - m : W - 2 * m;
+  const small = label(T, S, 'label', C.small, { w });
+  const big = txt(T, 'title', S.upper ? String(C.big).toUpperCase() : C.big, { ...S.num, size: (T.wide ? 170 : T.tall ? 250 : T.square ? 170 : 210) * S.titleScale, lh: 0.88, color: T.ink, w });
+  const bd = body(T, S, 'body', C.body, { size: T.wide ? 28 : 32, w });
   const cta = C.cta ? button(T, S, 'cta', C.cta, { x: m }) : null;
-  stack([small, big, bd, ...(cta ? [cta] : [])], { bottom: T.bottom, gaps: [16 * u, 24 * u, 40 * u] });
-  return [full, shade, small, big, bd, ...(cta ? [cta] : [])];
+  const els = [small, big, bd, ...(cta ? [cta] : [])];
+  let r;
+  if (T.wide) {
+    r = { x: W * 0.54, y: T.top, w: W * 0.46 - m, h: T.bottom - T.top };
+    stack(els, { middle: (T.top + T.bottom) / 2, gaps: [14 * u, 20 * u, 34 * u] });
+  } else {
+    stack(els, { bottom: T.bottom, gaps: [16 * u, 20 * u, 36 * u] });
+    r = { x: m, y: T.top, w: W - 2 * m, h: Math.max(H * 0.2, small.y - 40 * u - T.top) };
+  }
+  const ph = photo(T, S, 'photo', r, { k: C.k ?? 0, shape: S.frame === 'circle' ? 'rect' : S.frame });
+  return [ph, ...els];
 }
 
 /** Three steps (how to book, enter, get started) in numbered rows, with a photo. */
@@ -733,7 +742,6 @@ export function booking(T, S, C) {
 
 // ---------------------------------------------------------------- carousels
 
-const coverShade = (T) => box(T, 'scrim', { x: 0, y: T.H * 0.4, w: T.W, h: T.H * 0.6, fill: '#000000', fill2: '#000000', alpha1: 0, alpha2: 0.7 });
 
 /**
  * A how-to or tips carousel: a cover over a full photo, a page per point (photo, number, title,
@@ -743,16 +751,20 @@ export function tipsCarousel(S, C) {
   return {
     cover(T) {
       const { W, H, u, m } = T;
-      const white = '#ffffff';
-      const w = T.wide ? W * 0.6 : W - 2 * m;
-      const ph = pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: C.k ?? 1 });
-      const lab = txt(T, 'label', C.label, { ...S.label, color: white, w });
-      const ti = title(T, S, 'title', C.cover(Math.max(1, T.tokens.pages - 2)), { size: T.wide ? 96 : 120, color: white, lh: 0.98, w });
-      stack([lab, ti], { bottom: T.bottom - 60 * u, gaps: [22 * u] });
-      const [s1, s2] = swipe(T);
-      s1.color = white;
-      s2.color = white;
-      return [ph, coverShade(T), lab, ti, s1, s2];
+      const w = T.wide ? W * 0.5 - m : W - 2 * m;
+      const lab = label(T, S, 'label', C.label, { w });
+      const ti = title(T, S, 'title', C.cover(Math.max(1, T.tokens.pages - 2)), { size: T.wide ? 88 : T.square ? 96 : 120, lh: 0.98, w });
+      const sw = swipe(T);
+      let r;
+      if (T.wide) {
+        r = { x: W * 0.54, y: T.top, w: W * 0.46 - m, h: T.bottom - T.top };
+        stack([lab, ti], { middle: (T.top + T.bottom) / 2, gaps: [22 * u] });
+      } else {
+        stack([lab, ti], { bottom: sw[0].y - 50 * u, gaps: [22 * u] });
+        r = { x: m, y: T.top, w: W - 2 * m, h: Math.max(H * 0.2, lab.y - 44 * u - T.top) };
+      }
+      const ph = photo(T, S, 'photo', r, { k: C.k ?? 1, shape: S.frame === 'circle' ? 'rect' : S.frame });
+      return [ph, lab, ti, ...sw];
     },
     content(T, k) {
       const { W, u, m } = T;
@@ -809,17 +821,21 @@ export function showcaseCarousel(S, C) {
     content(T, k) {
       const { W, H, u, m } = T;
       const [name, line, price] = C.items[(k - 1) % C.items.length];
-      const ph = pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: (C.k ?? 0) + k * 2 });
-      const cw = T.wide ? W * 0.44 : W - 2 * m;
+      // The photo with the background around it, and a card over its foot (wide: beside it).
+      const cw = T.wide ? W * 0.44 : W - 2 * m - 60 * u;
       const p = 44 * u;
-      const x = m + p;
+      const cx = T.wide ? W - m - cw : m + 30 * u;
+      const x = cx + p;
       const w = cw - 2 * p;
       const nm = title(T, S, 'title', name, { size: T.wide ? 58 : 72, color: S.cardInk, x, w });
       const ln = txt(T, 'body', line, { ...S.text, size: T.wide ? 24 : 28, color: S.cardMuted, x, w });
-      const pr = price ? txt(T, 'price', price, { ...S.label, size: 26, color: T.accent, x, w }) : null;
+      const pr = price ? txt(T, 'price', price, { ...S.label, size: 26, color: T.accent === '#ffffff' ? S.cardInk : T.accent, x, w }) : null;
       const els = [nm, ln, ...(pr ? [pr] : [])];
       const ch = els.reduce((s, e) => s + e.h, 0) + (els.length - 1) * 12 * u + 2 * p;
-      const card = box(T, 'card', { fill: S.card, radius: 30, shadow: 0.4, x: m, y: T.bottom - ch, w: cw, h: ch, opacity: 0.96 });
+      const top = T.top + 70 * u;
+      const r = T.wide ? { x: m, y: top, w: W * 0.62 - m, h: T.bottom - top } : { x: m, y: top, w: W - 2 * m, h: T.bottom - ch * 0.55 - top };
+      const ph = pic(T, 'photo', { ...r, radius: S.radius, k: (C.k ?? 0) + k * 2 });
+      const card = box(T, 'card', { fill: S.card, radius: 30, shadow: 0.4, x: cx, y: T.wide ? (T.top + T.bottom - ch) / 2 + 40 * u : T.bottom - ch, w: cw, h: ch, opacity: 0.97 });
       stack(els, { top: card.y + p, gaps: [12 * u, 16 * u] });
       return [ph, counter(T), card, ...els];
     },

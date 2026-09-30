@@ -27,10 +27,10 @@ export function picksFor(formatId, niche = '', n = 3) {
     const c = niche ? CAROUSELS.find((x) => x.niche === niche) : carouselById('tips');
     return c ? [{ carousel: c.id, name: c.name }] : [];
   }
-  if (niche) return TEMPLATES.filter((t) => t.niche === niche).slice(0, n).map((t) => ({ template: t.id, name: t.name, pro: !!t.pro }));
+  if (niche) return TEMPLATES.filter((t) => t.niche === niche).slice(0, n).map((t) => ({ template: t.id, name: t.name }));
   const r = f.h / f.w;
   const ids = r >= 1.6 ? PICKS.tall : r < 0.85 ? PICKS.wide : r < 1.15 ? PICKS.square : PICKS.single;
-  return ids.slice(0, n).map((id) => templateById(id)).filter(Boolean).map((t) => ({ template: t.id, name: t.name, pro: !!t.pro }));
+  return ids.slice(0, n).map((id) => templateById(id)).filter(Boolean).map((t) => ({ template: t.id, name: t.name }));
 }
 
 /**
@@ -55,6 +55,6 @@ export async function miniPages(state, { format = 'ig-post', template, carousel,
   });
   const h = Math.round((width * doc.h) / doc.w);
   const out = [];
-  for (let i = 0; i < doc.pages.length; i++) out.push(await composePage(doc, i, width, h));
+  for (let i = 0; i < doc.pages.length; i++) out.push(await composePage(doc, i, width, h, { frames: true }));
   return out;
 }

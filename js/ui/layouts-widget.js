@@ -128,7 +128,7 @@ export function createLayoutsWidget({ store, open, onPost }) {
         tiles.push(h('button', {
           type: 'button', class: `lw-tile${p.carousel ? ' lw-car' : ''}`, title: `Open “${p.name}” with your design`,
           onclick: () => go(p.carousel ? { carousel: p.carousel } : { template: p.template }),
-        }, ...pagesEl, h('span', { class: 'lw-tile-name' }, p.name, p.pro ? h('span', { class: 'lw-pro' }, 'Pro') : null)));
+        }, ...pagesEl, h('span', { class: 'lw-tile-name' }, p.name)));
       }
       if (my !== token) return;
       previews.replaceChildren(...tiles);

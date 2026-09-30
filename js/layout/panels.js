@@ -5,7 +5,6 @@
 import { h, icon, toast } from '../ui/dom.js';
 import { Store, clone, getPath } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
-import { PRO_PRESETS } from '../pro.js';
 import { FONTS, getAsset, loadFont } from '../layers.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { presetVariations } from '../variations.js';
@@ -14,14 +13,13 @@ import { slider, segmented, toggle, color, colorInput, subhead, speedSlider } fr
 import { setPath } from '../state.js';
 import { createPresetBrowser } from '../ui/preset-browser.js';
 import { TEMPLATES, CAROUSELS, TEMPLATE_CATS, buildPage, carouselRoles, carouselById, templateById } from './templates.js';
-import { SAMPLES, sampleUrl, GLYPHS, drawElement, drawPage, picturesReady } from './draw.js';
+import { GLYPHS, drawElement, drawPage, picturesReady } from './draw.js';
 import { makeElement, pageBg, presetBg, SOLID_SHAPES } from './doc.js';
 import { pageStill, bgKey, solidObject } from './bg.js';
 import { renderThumbnailAsync } from '../export.js';
 import { isVideo, clipOf, clock, VIDEO_LIMITS } from './media.js';
 import { fontsFor } from './actions.js';
 import { NICHES, nicheById } from './niches.js';
-import { BEAUTY_SAMPLES } from './niche-beauty.js';
 
 const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 250 }) : setTimeout(fn, 16));
 const dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -297,14 +295,14 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
         const n = tab === 'carousel' ? (store.doc.pages.length > 1 ? store.doc.pages.length : t.count) : 0;
         const note = n ? `${n} pages` : tab === 'collage' && t.photos ? `${t.photos} photos` : '';
         return h('button', {
-          type: 'button', class: 'lp-tpl', title: t.pro ? `${t.name} · Pro template (free exports carry a watermark)` : t.name,
+          type: 'button', class: 'lp-tpl', title: t.name,
           onclick: () => {
             const opts = onOwn(t) ? { bg: presetBg(t.bgs[0]) } : {};
             if (tab === 'carousel') actions.applyCarousel(t.id, undefined, opts);
             else actions.applyTemplate(t.id, opts);
           },
         },
-        h('span', { class: 'lp-tpl-img' }, img, t.pro ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null, t.seamless ? h('span', { class: 'lp-chip-seam' }, 'Seamless') : null),
+        h('span', { class: 'lp-tpl-img' }, img, t.seamless ? h('span', { class: 'lp-chip-seam' }, 'Seamless') : null),
         h('span', { class: 'lp-tpl-name' }, t.name, note ? h('span', { class: 'lp-tpl-n' }, note) : null));
       }));
     }
@@ -349,7 +347,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
           ctx.save();
           ctx.translate(i * w * s, 0);
           ctx.drawImage(await pageStill(tmp, i, w * s, th * s), 0, 0);
-          drawPage(ctx, tmp, i, { scale: (w * s) / d.w, brand: getBrand() });
+          drawPage(ctx, tmp, i, { scale: (w * s) / d.w, brand: getBrand(), frames: true });
           ctx.restore();
         }
       } else {
@@ -362,7 +360,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
         c.height = th * s;
         const ctx = c.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(await pageStill(d, i, w * s, th * s), 0, 0);
-        drawPage(ctx, tmp, 0, { scale: (w * s) / d.w, brand: getBrand() });
+        drawPage(ctx, tmp, 0, { scale: (w * s) / d.w, brand: getBrand(), frames: true });
       }
       // The canvas is kept in memory (not on the GPU), so encoding it doesn't wait for the live
       // background's frames, and toBlob encodes off the main thread.
@@ -420,17 +418,10 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
         h('li', null, 'Everything stays in this browser: nothing is uploaded to a server.')));
     const mine = h('div', { class: 'lp-photo-grid' });
     const mineHead = h('div', { class: 'subhead' }, 'Your photos and videos');
-    const samples = h('div', { class: 'lp-photo-grid' }, SAMPLES.map((n) => photoTile(`sample:${n}`, sampleUrl(n), false)));
-    const beautySamples = h('div', { class: 'lp-photo-grid' }, BEAUTY_SAMPLES.map((n) => photoTile(`sample:${n}`, sampleUrl(n), false)));
     const body = h('div', { class: 'view-body lp-pad' },
       input, drop, limits,
-      h('p', { class: 'note' }, 'Click a photo or video to add it, or to put it in the frame you selected. Drag one onto a frame to fill it. Double-click one on the page to move it inside its frame.'),
-      mineHead, mine,
-      h('div', { class: 'subhead' }, 'Sample pictures'),
-      h('p', { class: 'note' }, 'Made from Hueloop presets, free to use.'),
-      samples,
-      h('div', { class: 'subhead' }, 'Beauty & makeup'),
-      beautySamples);
+      h('p', { class: 'note' }, 'Click a photo or video to add it, or to put it in the frame you selected. Drag one onto a frame to fill it. Double-click one on the page to move it inside its frame. Template frames are black until your photo goes in.'),
+      mineHead, mine);
     view('photos', 'Photos', body);
 
     function photoTile(src, url, removable) {
@@ -645,21 +636,21 @@ export function createPanels({ host, rail, store, actions, board, getBrand, setB
     head.append(tabs);
 
     // ---- presets: the studio's preset browser
+    // A photo that covers the whole page hides the background: say so, or it looks like nothing happened.
+    function applyBg(p, o = {}) {
+      const r = actions.setBackground(presetBg(p.id), scope);
+      if (r?.covered) toast(`Background · ${p.name}. A photo covers this page, so it doesn’t show: make the photo smaller, or pick a template with room for the background.`, { ms: 5200, ...o });
+      else toast(`Background · ${p.name}`, o);
+    }
+    // Every background is free in Layouts: no Pro badges.
     const browser = createPresetBrowser({
       host: presetHost,
+      proBadges: false,
       favorites,
       designs: { list: () => [] },
       presetState: (p) => presetBg(p.id),
-      onApply: (p) => {
-        actions.setBackground(presetBg(p.id), scope);
-        toast(`Background · ${p.name}${PRO_PRESETS.has(p.id) ? ' · Pro' : ''}`, { action: { label: 'Undo', run: () => store.undo() } });
-      },
-      onSurprise: () => {
-        const list = SCENE_PRESETS.filter((p) => !PRO_PRESETS.has(p.id));
-        const p = list[Math.floor(Math.random() * list.length)];
-        actions.setBackground(presetBg(p.id), scope);
-        toast(`Background · ${p.name}`);
-      },
+      onApply: (p) => applyBg(p, { action: { label: 'Undo', run: () => store.undo() } }),
+      onSurprise: () => applyBg(SCENE_PRESETS[Math.floor(Math.random() * SCENE_PRESETS.length)]),
       onShowSaved: () => {},
     });
 
