@@ -4,11 +4,12 @@
 // The server side is functions/api/account. If accounts aren't set up on the server, the app works
 // without them and counts free exports in this browser instead.
 
-import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from './pro.js';
+import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, LAYOUT_EXPORTS_DAY } from './pro.js';
 import { cleanFavorites } from './favorites.js';
 
 const API = '/api/account/';
 const LOCAL_USAGE = 'hueloop:usage';
+const LOCAL_LAYOUT_USAGE = 'hueloop:usage:layouts';
 
 async function call(path, { method = 'GET', body } = {}) {
   let res;
@@ -40,11 +41,11 @@ async function call(path, { method = 'GET', body } = {}) {
 }
 
 // Without accounts on the server: count free exports in this browser.
-function localUsage() {
+function localUsage(key = LOCAL_USAGE) {
   const day = new Date().toISOString().slice(0, 10);
   let u = null;
   try {
-    u = JSON.parse(localStorage.getItem(LOCAL_USAGE) || 'null');
+    u = JSON.parse(localStorage.getItem(key) || 'null');
   } catch {
     /* ignore */
   }
@@ -53,9 +54,9 @@ function localUsage() {
   if (u.dayKey !== day) Object.assign(u, { dayKey: day, day: 0 });
   return u;
 }
-function saveLocalUsage(u) {
+function saveLocalUsage(u, key = LOCAL_USAGE) {
   try {
-    localStorage.setItem(LOCAL_USAGE, JSON.stringify(u));
+    localStorage.setItem(key, JSON.stringify(u));
   } catch {
     /* ignore */
   }
@@ -177,12 +178,21 @@ export function createAccount({ pro, favorites }) {
   }
 
   /**
-   * Before a free export: count it. Resolves { ok } or { ok: false, reason: 'signin' | 'day' | 'month' }.
+   * Before a free export: count it. Resolves { ok } or { ok: false, reason: 'signin' | 'day' |
+   * 'month' | 'layout-day' }. `app: 'layouts'` counts it against Layouts' own daily allowance.
    * Pro exports are unlimited and need no account.
    */
-  async function reserveExport(kind) {
+  async function reserveExport(kind, { app = '' } = {}) {
     if (pro.isPro()) return { ok: true, pro: true };
     if (enabled === null) await refresh();
+    const layouts = app === 'layouts';
+    if (!enabled && layouts) {
+      const u = localUsage(LOCAL_LAYOUT_USAGE);
+      if (u.day >= LAYOUT_EXPORTS_DAY) return { ok: false, reason: 'layout-day' };
+      u.day++;
+      saveLocalUsage(u, LOCAL_LAYOUT_USAGE);
+      return { ok: true, local: true, app };
+    }
     if (!enabled) {
       const u = localUsage();
       if (u.day >= FREE_EXPORTS_DAY) return { ok: false, reason: 'day' };
@@ -193,7 +203,7 @@ export function createAccount({ pro, favorites }) {
       return { ok: true, local: true };
     }
     if (!me.signedIn) return { ok: false, reason: 'signin' };
-    const data = await call('export', { method: 'POST', body: { kind } });
+    const data = await call('export', { method: 'POST', body: layouts ? { kind, app } : { kind } });
     if (data.status === 401) {
       me = { signedIn: false };
       changed();
@@ -202,20 +212,22 @@ export function createAccount({ pro, favorites }) {
     if (data.usage) me.usage = data.usage;
     changed();
     if (data.pro) return { ok: true, pro: true };
-    return data.ok ? { ok: true } : { ok: false, reason: data.reason || 'day' };
+    return data.ok ? { ok: true, app } : { ok: false, reason: data.reason || (layouts ? 'layout-day' : 'day') };
   }
 
   /** A cancelled or failed export gives its count back. */
   async function releaseExport(res) {
     if (!res?.ok || res.pro) return;
+    const layouts = res.app === 'layouts';
     if (res.local) {
-      const u = localUsage();
+      const key = layouts ? LOCAL_LAYOUT_USAGE : LOCAL_USAGE;
+      const u = localUsage(key);
       u.day = Math.max(0, u.day - 1);
-      u.month = Math.max(0, u.month - 1);
-      saveLocalUsage(u);
+      if (!layouts) u.month = Math.max(0, u.month - 1);
+      saveLocalUsage(u, key);
       return;
     }
-    const data = await call('export-release', { method: 'POST', body: {} }).catch(() => null);
+    const data = await call('export-release', { method: 'POST', body: layouts ? { app: 'layouts' } : {} }).catch(() => null);
     if (data?.usage) me.usage = data.usage;
     changed();
   }
@@ -265,9 +277,14 @@ export function createAccount({ pro, favorites }) {
     return data.variation;
   }
 
-  /** Free exports left: { day, month } (null when unlimited or unknown). */
-  function remaining() {
+  /** Free exports left: { day, month } (null when unlimited or unknown); for Layouts, { day }. */
+  function remaining(app = '') {
     if (pro.isPro()) return null;
+    if (app === 'layouts') {
+      if (enabled === false) return { day: Math.max(0, LAYOUT_EXPORTS_DAY - localUsage(LOCAL_LAYOUT_USAGE).day) };
+      if (!me.signedIn || !me.usage) return null;
+      return { day: Math.max(0, (me.usage.layoutDayLimit ?? LAYOUT_EXPORTS_DAY) - (me.usage.layoutDay || 0)) };
+    }
     if (enabled === false) {
       const u = localUsage();
       return { day: Math.max(0, FREE_EXPORTS_DAY - u.day), month: Math.max(0, FREE_EXPORTS_MONTH - u.month) };

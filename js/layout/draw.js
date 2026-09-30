@@ -1,7 +1,7 @@
 // Layouts: drawing a page's elements (photos, text, shapes and icons) with the 2D canvas. The same
 // code draws the editor's overlay, the thumbnails and every export, so what you see is what you get.
 
-import { FONTS, addAsset, getAsset, loadFont } from '../layers.js';
+import { FONTS, getAsset, loadFont } from '../layers.js';
 import { resolveTokens } from './doc.js';
 import { isVideo, videoFrame, videosReady } from './media.js';
 import { animAt } from './anim.js';
@@ -19,18 +19,19 @@ const HAS_FILTER = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' i
 
 // ---------------------------------------------------------------- pictures
 
-/** Sample pictures (made from Hueloop presets) that templates start with. */
+/**
+ * Names for the placeholders templates start with (sample:<name>; drawn plain black until you put
+ * a photo in). The pictures of the same names in samples/ are the home page's and older layouts'.
+ */
 export const SAMPLES = ['blue-ridge', 'sunset-glow', 'city-dusk', 'blue-sky', 'garden-wash', 'champagne-drape', 'clay-pair', 'chrome-pill', 'ocean-calm', 'misty-mountains', 'olive-grove', 'soft-pastel'];
-export const sampleUrl = (name) => `/samples/${name}.webp`;
 
-/** The picture for a photo element's src (an uploaded asset id or sample:<name>), once it has loaded. */
+/**
+ * The picture for a photo element's src (an uploaded asset id), once it has loaded. A template's
+ * placeholder (sample:<name>) has none: it is drawn as a plain black frame waiting for your photo.
+ */
 export function photoImage(src) {
-  if (!src) return null;
-  let a = getAsset(src);
-  if (!a && src.startsWith('sample:')) {
-    addAsset(sampleUrl(src.slice(7)), src);
-    a = getAsset(src);
-  }
+  if (!src || src.startsWith('sample:')) return null;
+  const a = getAsset(src);
   return a && a.ready ? a.img : null;
 }
 
@@ -496,13 +497,21 @@ function photoFilter(el, k, extraBlur = 0) {
   return f.join(' ') || 'none';
 }
 
-function drawPlaceholder(ctx, el, editor) {
+/** Where a photo goes: plain black (a photo on its way, a template's placeholder or an empty frame). */
+export const PLACEHOLDER = '#000000';
+
+function drawPlaceholder(ctx, el, { outline = false, editor = false } = {}) {
   const { w, h } = el;
-  const g = ctx.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, editor ? 'rgba(255, 255, 255, 0.34)' : 'rgba(200, 200, 208, 0.9)');
-  g.addColorStop(1, editor ? 'rgba(255, 255, 255, 0.18)' : 'rgba(160, 160, 170, 0.9)');
-  ctx.fillStyle = g;
+  ctx.fillStyle = PLACEHOLDER;
   ctx.fillRect(0, 0, w, h);
+  // On screen (the board, template tiles, previews) a faint edge, so a frame shows on a dark background.
+  if (outline) {
+    ctx.save();
+    ctx.lineWidth = 3 / pxScale(ctx); // half of it inside the frame
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.stroke();
+    ctx.restore();
+  }
   if (!editor) return;
   // An image icon and "Add photo" in the middle.
   const s = Math.min(w, h) * 0.16;
@@ -537,7 +546,7 @@ const isSample = (src) => typeof src === 'string' && src.startsWith('sample:');
 const PILL_FONT = (fs) => `600 ${fs}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
 
 /**
- * Where a sample picture's "Upload photo" label sits, in the frame's own coordinates, sized for the
+ * Where a placeholder's "Upload photo" label sits, in the frame's own coordinates, sized for the
  * screen (k: device pixels per page pixel). Just an icon where the frame is small; null where even
  * that would not fit.
  */
@@ -554,7 +563,7 @@ export function uploadPill(el, k) {
   return null;
 }
 
-/** The "Upload photo" label on a frame that still holds a sample picture (on the board only). */
+/** The "Upload photo" label on a frame that still holds a template's placeholder (on the board only). */
 function drawUploadPill(ctx, el) {
   const p = uploadPill(el, pxScale(ctx));
   if (!p) return;
@@ -641,7 +650,7 @@ function drawPhoto(ctx, el, opts) {
       ctx.fillRect(0, 0, el.w, el.h);
       ctx.restore();
     }
-  } else drawPlaceholder(ctx, el, opts.editor && !el.src); // a picture on its way: no "Add photo"
+  } else drawPlaceholder(ctx, el, { outline: opts.editor || opts.frames, editor: opts.editor && !el.src }); // a picture on its way: no "Add photo"
   if (el.border > 0) {
     tracePath(ctx, el);
     ctx.lineWidth = el.border * 2; // inside the frame: the outer half is clipped away
@@ -748,10 +757,10 @@ export function drawElement(ctx, el, opts = {}) {
  * Draw page i's elements onto ctx, scaled by `scale` (ctx is W·scale × H·scale). In a seamless
  * carousel the neighbours' elements that run over the edge are drawn too, so a photo can sit
  * across two pages. `skip` leaves out an element (the one being typed into); `hints` (the board)
- * labels frames that still hold a sample picture "Upload photo". With `time` (seconds on a
+ * labels frames that still hold a placeholder "Upload photo". With `time` (seconds on a
  * timeline `dur` long) elements are drawn as their animations have them then.
  */
-export function drawPage(ctx, doc, i, { scale = 1, editor = false, hints = false, brand, skip = '', time = null, dur = 12 } = {}) {
+export function drawPage(ctx, doc, i, { scale = 1, editor = false, hints = false, frames = false, brand, skip = '', time = null, dur = 12 } = {}) {
   const u = Math.min(doc.w, doc.h) / 1080;
   const pages = doc.pages;
   ctx.save();
@@ -764,7 +773,7 @@ export function drawPage(ctx, doc, i, { scale = 1, editor = false, hints = false
     ctx.translate((j - i) * doc.w, 0);
     for (const el of pages[j].elements) {
       if (el.id === skip) continue;
-      drawElement(ctx, el, { editor, hints, tokens, time, dur, u });
+      drawElement(ctx, el, { editor, hints, frames, tokens, time, dur, u });
     }
     ctx.restore();
   }

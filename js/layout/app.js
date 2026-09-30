@@ -84,13 +84,13 @@ async function main() {
     }
   })();
 
-  // ---- Pro and accounts (free exports are counted with the account, as in the studio).
+  // ---- Pro and accounts (Layouts is free; its exports are counted with the account: a few a day).
   const pro = createPro();
   createProDialog({ pro });
   pro.refresh().catch(() => {});
   const favorites = createFavorites();
   const account = createAccount({ pro, favorites });
-  createAccountDialog({ account, pro, button: $('account') });
+  createAccountDialog({ account, pro, button: $('account'), app: 'layouts' });
   account.onChange(() => {
     pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
     pro.unlinkFromAccount = account.signedIn ? () => account.unlinkLicense() : null;
@@ -949,7 +949,7 @@ function createPagesBar({ store, actions, board, getBrand, panels, extra }) {
         it.c.height = hh;
         const ctx = it.c.getContext('2d');
         ctx.drawImage(still, 0, 0);
-        drawPage(ctx, d, i, { scale: w / d.w, brand: getBrand() });
+        drawPage(ctx, d, i, { scale: w / d.w, brand: getBrand(), frames: true });
       } catch {
         it.key = '';
       }

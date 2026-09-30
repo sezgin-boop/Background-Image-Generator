@@ -29,6 +29,8 @@ export const FREE_VIDEO_QUALITY = ['standard', 'high'];
 /** Free exports (images, videos and GIFs) allowed per day and per month. */
 export const FREE_EXPORTS_DAY = 5;
 export const FREE_EXPORTS_MONTH = 20;
+/** Layouts is free to use, with this many exports a day (a whole carousel is one); Pro: unlimited. */
+export const LAYOUT_EXPORTS_DAY = 2;
 
 /** The Pro content a design uses, as short labels (empty for a free design). */
 export function proContent(state) {

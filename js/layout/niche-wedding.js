@@ -1,6 +1,6 @@
 // Layouts: the Weddings & events kit, for couples, planners, venues and event hosts.
 
-import { kitStyle, makeKit, event, schedule, menu, quote, gallery, announce, steps, meet, facts, tip, tipsCarousel, showcaseCarousel, label, fillSize, scrim } from './niche-kit.js';
+import { kitStyle, makeKit, event, schedule, menu, quote, gallery, announce, steps, meet, facts, tip, tipsCarousel, showcaseCarousel, label, fillSize } from './niche-kit.js';
 import { txt, pic, box, stack } from './tpl-kit.js';
 
 export const WEDDING = {
@@ -57,22 +57,29 @@ function bigDate(T, S, C) {
   return [top, ...nums, names, foot];
 }
 
-/** A photo with a fine frame inside, the names across it in script, the date and place in spaced capitals. */
+/** A photo with a fine frame inside it, then on the background the names in script, the date and place in spaced capitals. */
 function photoInvite(T, S, C) {
   const { W, H, u, m } = T;
-  const white = '#ffffff';
-  const ph = pic(T, 'photo', { x: 0, y: 0, w: W, h: H, k: C.k ?? 0 });
+  const wide = T.wide;
+  const x = wide ? W * 0.5 : m;
+  const w = wide ? W * 0.5 - m : W - 2 * m;
+  const lab = txt(T, 'label', C.label, { ...S.label, size: 20, spacing: 0.46, color: T.muted, align: 'center', x, w });
+  const names = txt(T, 'names', C.names, { ...S.script, size: wide ? 110 : T.square ? 120 : 150, lh: 1.05, color: T.accent, align: 'center', x, w });
+  const date = txt(T, 'title', C.date, { ...S.display, size: wide ? 40 : 50, spacing: 0.18, color: T.ink, align: 'center', x, w });
+  const place = txt(T, 'body', C.place, { ...S.label, size: 18, spacing: 0.34, color: T.muted, align: 'center', x, w });
+  let r;
+  if (wide) {
+    r = { x: m, y: m, w: W * 0.5 - 2 * m, h: H - 2 * m };
+    stack([lab, names, date, place], { middle: H / 2, gaps: [18 * u, 18 * u, 16 * u] });
+  } else {
+    stack([lab, names, date, place], { bottom: T.bottom, gaps: [16 * u, 20 * u, 16 * u] });
+    r = { x: m, y: T.top, w: W - 2 * m, h: Math.max(H * 0.25, lab.y - 40 * u - T.top) };
+  }
+  const ph = pic(T, 'photo', { ...r, k: C.k ?? 0 });
   Object.assign(ph, { sat: -0.12, warmth: 0.15 });
-  const shade = scrim(T, 'shade', { x: 0, y: 0, w: W, h: H }, { from: 0.15, alpha: 0.55 });
-  const inset = 34 * u;
-  const frame = box(T, 'frame', { x: inset, y: inset, w: W - 2 * inset, h: H - 2 * inset, fill: 'none', stroke: 2, strokeColor: white, opacity: 0.9 });
-  const lab = txt(T, 'label', C.label, { ...S.label, size: 20, spacing: 0.46, color: white, align: 'center', x: m, w: W - 2 * m });
-  const names = txt(T, 'names', C.names, { ...S.script, size: T.wide ? 130 : 160, lh: 1.05, color: white, align: 'center', x: m, w: W - 2 * m });
-  const date = txt(T, 'title', C.date, { ...S.display, size: T.wide ? 44 : 54, spacing: 0.18, color: white, align: 'center', x: m, w: W - 2 * m });
-  const place = txt(T, 'body', C.place, { ...S.label, size: 18, spacing: 0.34, color: white, opacity: 0.9, align: 'center', x: m, w: W - 2 * m });
-  if (T.wide) stack([lab, names, date, place], { middle: H / 2, gaps: [20 * u, 20 * u, 18 * u] });
-  else stack([lab, names, date, place], { bottom: T.bottom - 20 * u, gaps: [22 * u, 26 * u, 20 * u] });
-  return [ph, shade, frame, lab, names, date, place];
+  const inset = 22 * u;
+  const frame = box(T, 'frame', { x: r.x + inset, y: r.y + inset, w: r.w - 2 * inset, h: r.h - 2 * inset, fill: 'none', stroke: 2, strokeColor: '#ffffff', opacity: 0.9 });
+  return [ph, frame, lab, names, date, place];
 }
 
 const kit = makeKit(WEDDING, S, [

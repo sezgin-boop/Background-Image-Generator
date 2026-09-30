@@ -63,7 +63,7 @@ function colorShares(state) {
   return new Map([...counts].map(([w, c]) => [w, c / Math.max(1, n)]));
 }
 
-export function createPresetBrowser({ host, favorites, designs, presetState, onApply, onSurprise, onShowSaved }) {
+export function createPresetBrowser({ host, favorites, designs, presetState, onApply, onSurprise, onShowSaved, proBadges = true }) {
   const CATS = PRESET_CATEGORIES.filter((c) => c.id !== 'all');
   const catLabel = Object.fromEntries(PRESET_CATEGORIES.map((c) => [c.id, c.label]));
   const inCat = (p, id) => (p.tags || []).includes(id);
@@ -177,7 +177,8 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   let currentId = '';
   const cardSets = new Map(); // preset id -> Set of card items
   function card(p) {
-    const isPro = PRO_PRESETS.has(p.id);
+    // Layouts passes proBadges: false (every background is free there).
+    const isPro = proBadges && PRO_PRESETS.has(p.id);
     const btn = h('button', {
       type: 'button', class: 'preset-card',
       title: isPro ? `${p.name} · Pro preset (try it free; free exports carry a watermark)` : p.name,

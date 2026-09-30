@@ -18,6 +18,11 @@ export const RELEASES = [
         try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
       },
       {
+        icon: 'gift', tone: 'mint', title: 'Layouts is free',
+        text: 'Every template, kit, background and export option in Layouts is free to use, with no mark on your posts. Free accounts get 2 exports a day (a whole carousel counts as one); Pro exports are unlimited.',
+        try: { type: 'link', href: '/layouts', label: 'Make a post' },
+      },
+      {
         icon: 'pages', tone: 'pink', title: 'Carousels',
         text: 'Choose how many pages. Carousel templates build a cover, content pages and an end page, with page numbers that update themselves. Turn on Seamless and one background runs across every page, with photos that cross from one page to the next.',
         try: { type: 'link', href: '/layouts', label: 'Make a carousel' },
@@ -34,17 +39,17 @@ export const RELEASES = [
       },
       {
         icon: 'sparkles', tone: 'pink', title: 'Beauty & makeup kit',
-        text: 'Templates for makeup artists, skincare brands, salons, lash and brow studios and nail techs: new launches, before and after, get the look, AM and PM routines, price lists, open booking days, offers, client reviews, tips, shade ranges, key ingredients, this or that, giveaways, meet the artist and a lookbook, plus tutorial, routine, review and services carousels. They come with soft serif and script type, pastel, peach, gold and velvet backgrounds, and sample pictures made for the kit. Pick it when you start a new layout, or at the top of Templates.',
+        text: 'Templates for makeup artists, skincare brands, salons, lash and brow studios and nail techs: new launches, before and after, get the look, AM and PM routines, price lists, open booking days, offers, client reviews, tips, shade ranges, key ingredients, this or that, giveaways, meet the artist and a lookbook, plus tutorial, routine, review and services carousels. They come with soft serif and script type, and pastel, peach, gold and velvet backgrounds. Pick it when you start a new layout, or at the top of Templates.',
         try: { type: 'link', href: '/layouts', label: 'Open the kit' },
       },
       {
         icon: 'layout', tone: 'amber', title: 'Kits for eight more lines of work',
-        text: 'Hair & nails, Food & café, Fitness & coaching, Real estate, Fashion & boutique, Weddings & events, Small business & coaches, and Travel: about a dozen page templates and two carousels each, in their own type, colors, backgrounds and sample pictures. Menus and price lists, opening hours, class schedules, itineraries and wedding timelines, open houses and save-the-dates, key facts for a listing or a trip budget, offers, reviews, tips, lookbooks, polls and open booking days. Pick one under Kits in Templates, or with Made for when you start a layout.',
+        text: 'Hair & nails, Food & café, Fitness & coaching, Real estate, Fashion & boutique, Weddings & events, Small business & coaches, and Travel: about a dozen page templates and two carousels each, in their own type, colors and backgrounds. Menus and price lists, opening hours, class schedules, itineraries and wedding timelines, open houses and save-the-dates, key facts for a listing or a trip budget, offers, reviews, tips, lookbooks, polls and open booking days. Pick one under Kits in Templates, or with Made for when you start a layout.',
         try: { type: 'link', href: '/layouts', label: 'Browse the kits' },
       },
       {
         icon: 'sparkles', tone: 'pink', title: 'Bold signature designs for every kit',
-        text: 'Each kit now opens with designs in the style people save for that line of work. Fitness goes bold and cinematic: huge leaning capitals, words echoed in outline, dark photos with a shade, a movie poster, a new PR, a class drop, a sale and a weekly-split carousel, on new red-lit and stage-light backgrounds with sharper sample pictures. Food gets retro sign lettering and a black and white daily paper; real estate a quiet-luxury listing and a Sold poster; fashion a magazine cover and an editorial crop; weddings an oversized date and a photo invite; business a bento grid and a big statement; travel a postcard with a stamp and a retro poster; beauty and salons a word behind the photo.',
+        text: 'Each kit now opens with designs in the style people save for that line of work. Fitness goes bold and cinematic: huge leaning capitals, words echoed in outline, photos cut on the diagonal, a movie poster, a new PR, a class drop, a sale and a weekly-split carousel, on new red-lit and stage-light backgrounds. Their photos leave room for the background, so it shows (and changes) behind the words. Food gets retro sign lettering and a black and white daily paper; real estate a quiet-luxury listing and a Sold poster; fashion a magazine cover and an editorial crop; weddings an oversized date and a photo invite; business a bento grid and a big statement; travel a postcard with a stamp and a retro poster; beauty and salons a word behind the photo.',
         try: { type: 'link', href: '/layouts', label: 'See the new designs' },
       },
       {
@@ -63,7 +68,7 @@ export const RELEASES = [
       },
       {
         icon: 'image', tone: 'blue', title: 'Your photos and videos in any frame',
-        text: 'Frames that still hold a sample picture say “Upload photo”: click it to put yours in. Upload or drop photos and videos, put them in boxes, circles, arches, pills or hearts, move and zoom them inside their frames, and adjust brightness, contrast, warmth, black and white and more.',
+        text: 'Template frames are plain black until your photo goes in, and say “Upload photo”: click it to put yours in. Upload or drop photos and videos, put them in boxes, circles, arches, pills or hearts, move and zoom them inside their frames, and adjust brightness, contrast, warmth, black and white and more.',
       },
       {
         icon: 'video', tone: 'pink', title: 'Videos',

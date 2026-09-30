@@ -1,19 +1,19 @@
 // Layouts: export. Pictures (PNG or JPG, one per page, zipped for a carousel), a PDF for LinkedIn
 // document posts, and MP4 videos with the background moving (one per page; in a seamless carousel
 // every page is cut from the same moving strip, so they line up frame by frame). On phones the files
-// can go straight to the share sheet.
+// can go straight to the share sheet. Everything in Layouts is free, with no mark: free accounts get
+// LAYOUT_EXPORTS_DAY exports a day (a whole carousel is one), Pro unlimited.
 
 import { h, icon, toast, downloadBlob, slug } from '../ui/dom.js';
-import { exportRenderer, pickEncoderConfig, drawWatermark, videoSupport, videoBitrate } from '../export.js';
+import { exportRenderer, pickEncoderConfig, videoSupport, videoBitrate } from '../export.js';
 import { renderFrame } from '../frame.js';
 import { fontsReady } from '../layers.js';
-import { proContent, PRO_PRESETS, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, FREE_MAX_FPS } from '../pro.js';
+import { LAYOUT_EXPORTS_DAY } from '../pro.js';
 import { rgbaToI420, I420_COLOR_SPACE } from '../yuv.js';
 import { zipStore } from '../zip.js';
 import { formatById, pageBg, timelineLength } from './doc.js';
 import { drawPage, picturesReady, fontsReadyFor, bounds } from './draw.js';
 import { bgState } from './bg.js';
-import { templateById, carouselById } from './templates.js';
 import { jpegPdf } from './pdf.js';
 import { beginExport as startVideos, exportAt, endExport as endVideos, videoLength, videoCount, pageSound, hasVideos, isVideo } from './media.js';
 import { pageAnimated, docAnimated } from './anim.js';
@@ -21,25 +21,12 @@ import { pageAnimated, docAnimated } from './anim.js';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIME = { png: 'image/png', jpg: 'image/jpeg' };
 
-/** What in a layout is Pro (free exports of it carry the watermark). */
-export function layoutProContent(doc) {
-  const out = new Set();
-  const bgs = doc.seamless ? [doc.bg] : [doc.bg, ...doc.pages.map((p) => p.bg).filter(Boolean)];
-  const used = doc.seamless ? bgs : doc.pages.map((p) => pageBg(doc, p));
-  for (const s of used) {
-    if (s.preset && PRO_PRESETS.has(s.preset)) out.add('a Pro background');
-    for (const x of proContent(s)) if (x !== 'a Pro preset') out.add(`a background with ${x}`);
-  }
-  if (doc.pages.some((p) => templateById(p.template)?.pro) || carouselById(doc.carousel)?.pro) out.add('a Pro template');
-  void bgs;
-  return [...out];
-}
 
 /** Things worth fixing before posting: empty photo frames, text where the app puts its buttons. */
 export function layoutChecks(doc) {
   const out = [];
-  const empty = doc.pages.reduce((n, p) => n + p.elements.filter((el) => el.type === 'photo' && !el.src && !el.hidden).length, 0);
-  if (empty) out.push(`${empty === 1 ? 'A photo frame is' : `${empty} photo frames are`} empty: they come out gray. Add a photo, or delete the frame.`);
+  const empty = doc.pages.reduce((n, p) => n + p.elements.filter((el) => el.type === 'photo' && (!el.src || el.src.startsWith('sample:')) && !el.hidden).length, 0);
+  if (empty) out.push(`${empty === 1 ? 'A photo frame is' : `${empty} photo frames are`} still empty: they come out black. Add your photos, or delete the frames.`);
   const f = formatById(doc.format);
   if (f.safe && f.w === doc.w && f.h === doc.h) {
     const bad = doc.pages.filter((p) => p.elements.some((el) => {
@@ -100,7 +87,7 @@ async function ready(doc) {
   await Promise.all([picturesReady(doc.pages), fontsReadyFor(doc.pages), ...[doc.bg, ...doc.pages.map((p) => p.bg).filter(Boolean)].map((s) => fontsReady(s))]);
 }
 
-async function pagePictures(doc, idx, { scale = 1, format = 'png', watermark, brand, onProgress, signal }) {
+async function pagePictures(doc, idx, { scale = 1, format = 'png', brand, onProgress, signal }) {
   await ready(doc);
   const W = Math.round(doc.w * scale);
   const H = Math.round(doc.h * scale);
@@ -118,7 +105,6 @@ async function pagePictures(doc, idx, { scale = 1, format = 'png', watermark, br
       const ctx = c.getContext('2d');
       bg.draw(ctx, i, doc.bgTime);
       drawPage(ctx, doc, i, { scale: W / doc.w, brand });
-      if (watermark) drawWatermark(ctx, W, H);
       const blob = await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this picture.'))), MIME[format], 0.94));
       out.push({ blob, i, W, H });
       onProgress?.((k + 1) / idx.length);
@@ -173,7 +159,7 @@ async function encodeSound(muxer, buf, codec) {
  * seamless strip is drawn only once per frame. Videos in frames step along with the export, and
  * their sound (each page's own, mixed) goes into its file.
  */
-async function pageVideos(doc, idx, { fps = 30, loops = 1, watermark, brand, onProgress, signal }) {
+async function pageVideos(doc, idx, { fps = 30, loops = 1, brand, onProgress, signal }) {
   const support = videoSupport();
   if (!support.webcodecs) throw new Error('Video export needs a browser with WebCodecs: Chrome, Edge or Safari 17+.');
   await ready(doc);
@@ -251,8 +237,7 @@ async function pageVideos(doc, idx, { fps = 30, loops = 1, watermark, brand, onP
         }
         if (moving[k]) drawPage(ctx, doc, idx[k], { scale: W / doc.w, brand, time: (f / fps) % lens[k], dur: lens[k] });
         else ctx.drawImage(ovs[k], 0, 0);
-        if (watermark) drawWatermark(ctx, W, H);
-        yuv = rgbaToI420(ctx.getImageData(0, 0, W, H).data, W, H, { out: yuv });
+          yuv = rgbaToI420(ctx.getImageData(0, 0, W, H).data, W, H, { out: yuv });
         const frame = new VideoFrame(yuv, { format: 'I420', codedWidth: W, codedHeight: H, colorSpace: I420_COLOR_SPACE, timestamp: Math.round(f * frameDur), duration: Math.round(frameDur) });
         o.encoder.encode(frame, { keyFrame: f % keyEvery === 0 });
         frame.close();
@@ -295,7 +280,6 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
   const fpsRow = h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Frame rate'), fpsSeg);
   const how = h('p', { class: 'lead lp-how' });
   const checks = h('ul', { class: 'lp-checks' });
-  const proNote = h('p', { class: 'note' });
   const quotaNote = h('p', { class: 'note quota-note' });
   const strip = h('div', { class: 'lp-exp-strip' });
   const progress = h('div', { class: 'progress', hidden: true }, h('div', { class: 'progress-track' }, h('div', { class: 'progress-bar' })), h('span', { class: 'progress-text' }));
@@ -305,7 +289,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
   const closeBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => close() }, icon('close', 16));
   const modal = h('div', { class: 'modal lp-exp-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lp-exp-title' },
     h('header', { class: 'modal-head' }, h('h2', { id: 'lp-exp-title' }, 'Export'), closeBtn),
-    h('div', { class: 'tab-pane' }, strip, kindSeg, how, pagesRow, scaleRow, loopsRow, fpsRow, checks, proNote, quotaNote, progress,
+    h('div', { class: 'tab-pane' }, strip, kindSeg, how, pagesRow, scaleRow, loopsRow, fpsRow, checks, quotaNote, progress,
       h('div', { class: 'btn-row lp-exp-btns' }, goBtn, shareBtn, cancelBtn)));
   const backdrop = h('div', { class: 'modal-backdrop', hidden: true }, modal);
   document.body.append(backdrop);
@@ -327,12 +311,11 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     el.replaceChildren(...options.map((o) => h('button', {
       type: 'button', class: `seg-btn${prefs[key] === o.value ? ' active' : ''}`, disabled: o.disabled || null, title: o.title || '',
       onclick: () => {
-        if (o.pro && !isPro()) return pro?.upgrade(o.pro);
         prefs[key] = o.value;
         onSet?.();
         render();
       },
-    }, o.icon ? icon(o.icon, 14) : null, o.label, o.pro && !isPro() ? h('span', { class: 'pro-chip' }, 'PRO') : null)));
+    }, o.icon ? icon(o.icon, 14) : null, o.label)));
   }
 
   function render() {
@@ -365,8 +348,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     else if (prefs.loops === 'video') prefs.loops = 1;
     if (prefs.loops !== 'video') prefs.loops = Math.min(prefs.loops, maxLoops);
     loopsSel.value = String(prefs.loops);
-    seg(fpsSeg, [{ value: 30, label: '30 fps' }, { value: 60, label: '60 fps', pro: `Free videos are up to ${FREE_MAX_FPS} fps. Pro exports 60 fps.` }], 'fps');
-    if (!isPro() && prefs.fps > FREE_MAX_FPS) prefs.fps = 30;
+    seg(fpsSeg, [{ value: 30, label: '30 fps' }, { value: 60, label: '60 fps' }], 'fps');
     const video = prefs.kind === 'mp4';
     scaleRow.hidden = video;
     loopsRow.hidden = !video;
@@ -383,16 +365,12 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     const list = layoutChecks(d);
     checks.replaceChildren(...list.map((c) => h('li', null, icon('eye', 13), c)));
     checks.hidden = !list.length;
-    const uses = layoutProContent(d);
-    proNote.hidden = isPro() || !uses.length;
-    proNote.replaceChildren(`This layout uses ${uses.join(' and ')}, so free exports carry a small “Made with Hueloop” mark. `,
-      h('button', { type: 'button', class: 'link-btn', onclick: () => pro?.upgrade('Pro exports Pro backgrounds and templates without the watermark.') }, 'Remove it with Pro'));
     const free = !isPro() && account;
     let q = '';
-    if (free && account.enabled && !account.signedIn) q = `Sign in to export. Free accounts get ${FREE_EXPORTS_DAY} exports a day and ${FREE_EXPORTS_MONTH} a month; a whole carousel counts as one.`;
+    if (free && account.enabled && !account.signedIn) q = `Sign in to export. Everything in Layouts is free, with ${LAYOUT_EXPORTS_DAY} exports a day; a whole carousel counts as one.`;
     else if (free) {
-      const left = account.remaining?.();
-      if (left) q = `${left.day} of ${FREE_EXPORTS_DAY} free exports left today (${left.month} of ${FREE_EXPORTS_MONTH} this month). A whole carousel counts as one.`;
+      const left = account.remaining?.('layouts');
+      if (left) q = `${left.day} of ${LAYOUT_EXPORTS_DAY} free exports left today. A whole carousel counts as one.`;
     }
     quotaNote.textContent = q;
     quotaNote.hidden = !q;
@@ -416,7 +394,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     const tw = Math.round((th * d.w) / d.h);
     strip.replaceChildren();
     for (const i of idx.slice(0, 20)) {
-      const c = await composePage(d, i, tw * 2, th * 2, { brand: getBrand() }).catch(() => null);
+      const c = await composePage(d, i, tw * 2, th * 2, { brand: getBrand(), frames: true }).catch(() => null);
       if (!c || stripKey !== key) return;
       c.style.width = `${tw}px`;
       c.style.height = `${th}px`;
@@ -428,19 +406,19 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     if (!account || isPro()) return { ok: true, pro: true };
     let r;
     try {
-      r = await account.reserveExport(kind);
+      r = await account.reserveExport(kind, { app: 'layouts' });
       if (r.reason === 'signin') {
-        const ok = await account.requestSignIn(`Sign in to export. It’s free: ${FREE_EXPORTS_DAY} exports a day, ${FREE_EXPORTS_MONTH} a month.`);
+        const ok = await account.requestSignIn(`Sign in to export. Everything in Layouts is free, with ${LAYOUT_EXPORTS_DAY} exports a day.`);
         if (!ok) return null;
         if (isPro()) return { ok: true, pro: true };
-        r = await account.reserveExport(kind);
+        r = await account.reserveExport(kind, { app: 'layouts' });
       }
     } catch (e) {
       toast(e.message || 'Couldn’t start the export', { error: true });
       return null;
     }
     if (r.ok) return r;
-    pro?.upgrade(r.reason === 'month' ? `You’ve used this month’s ${FREE_EXPORTS_MONTH} free exports. Pro exports are unlimited.` : `You’ve used today’s ${FREE_EXPORTS_DAY} free exports. Pro exports are unlimited.`);
+    pro?.upgrade(`You’ve used today’s ${LAYOUT_EXPORTS_DAY} free Layouts exports: they come back tomorrow. Pro exports are unlimited.`);
     return null;
   }
 
@@ -465,12 +443,11 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     shareBtn.hidden = true;
     cancelBtn.hidden = false;
     setProgress(0);
-    const watermark = !isPro() && layoutProContent(d).length > 0;
     const name = slug(d.name || 'layout');
     const brand = getBrand();
     let saved = false;
     try {
-      const opts = { watermark, brand, onProgress: setProgress, signal: abort.signal };
+      const opts = { brand, onProgress: setProgress, signal: abort.signal };
       let files;
       if (kind === 'mp4') {
         const vids = await pageVideos(d, idx, { ...opts, fps: prefs.fps, loops: prefs.loops });
@@ -498,7 +475,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
       }
       if (saved) {
         const mb = (files.reduce((s, f) => s + f.blob.size, 0) / 1048576).toFixed(1);
-        toast(`${files.length > 1 ? `${files.length} files` : kind === 'pdf' ? 'PDF' : kind === 'mp4' ? 'Video' : 'Picture'} ready · ${mb} MB${watermark ? ' · with the free mark' : ''}`);
+        toast(`${files.length > 1 ? `${files.length} files` : kind === 'pdf' ? 'PDF' : kind === 'mp4' ? 'Video' : 'Picture'} ready · ${mb} MB`);
       }
     } catch (e) {
       if (e.name === 'AbortError') toast('Export cancelled');
