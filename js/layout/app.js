@@ -6,6 +6,7 @@ import { createPro } from '../pro.js';
 import { createProDialog } from '../ui/pro-dialog.js';
 import { createAccount } from '../account.js';
 import { createAccountDialog } from '../ui/account-dialog.js';
+import { createFeedback } from '../ui/feedback.js';
 import { createFavorites } from '../favorites.js';
 import { h, icon, toast } from '../ui/dom.js';
 import { restoreAssets, addAsset, persistAsset, fileToDataUrl, onLayersChange, getAsset } from '../layers.js';
@@ -240,6 +241,18 @@ async function main() {
     onEditStudio: (scope) => editInStudio(scope),
     onChange: () => requestAnimationFrame(() => board.layout()),
   });
+  // Contact us: an idea, a bug report or a question, from the bottom of the rail.
+  const feedback = createFeedback({
+    app: 'layouts',
+    account,
+    context: () => {
+      const d = store.doc;
+      const p = d.pages[store.page];
+      return `${d.format} ${d.w} × ${d.h}, page ${store.page + 1} of ${d.pages.length}, ${p?.template || d.carousel || 'no template'}, background ${pageBg(d, p)?.preset || 'custom'}`;
+    },
+  });
+  $('rail').append(h('button', { type: 'button', class: 'rail-btn rail-contact', title: 'Contact us: share an idea, report a bug or ask a question', onclick: () => feedback.open() },
+    icon('comment', 20), h('span', { class: 'rail-label' }, 'Contact')));
   inspector = createInspector({
     host: $('panel-right'), store, actions, board, getBrand,
     onFormat: () => formats.open(),

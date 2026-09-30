@@ -237,6 +237,8 @@ People sign in with their email: Hueloop emails a 6-digit code and a one-click l
 - **Free exports.** 5 a day and 20 a month in the studio, and 2 a day in Layouts (its own count: `layout_usage`), counted on the server. A cancelled or failed export doesn't count.
 - **Pro.** The linked license, on every device.
 
+**Contact us.** A Contact button at the bottom of the side rail (studio and Layouts; on phones, the What's New window has it) opens a window to share an idea, report a bug or ask a question, with an optional email to reply to; bug reports can include technical details (browser, window size, what's open, recent errors; the person can see exactly what is sent). Messages go to `functions/api/feedback.js`, which keeps them in the `feedback` table (with `DB`) and emails them to `FEEDBACK_TO` (default: the contact address on the legal pages) through Resend, with the sender as Reply-To; six messages an hour per connection. Where neither is set up, or sending fails, the person's email app opens with the message filled in.
+
 The account button in the top bar shows your plan and the free exports left today, and signs you out. If accounts aren't set up on the server, the app still works, and counts free exports in the browser. On phones the sign-in window opens in the middle of the screen, and the keyboard waits for a tap on the email field.
 
 **How Pro is protected.** Pro turns on only after the license server confirms the key, or when the browser holds a license token signed by the server (valid for 10 days, so Pro keeps working offline). The app checks the signature with the public key in `js/config.js`, so a license can't be faked by editing the browser's storage, and a token only works with its own key. The license server only answers requests from Hueloop's own pages. Right-click saving of the preview is off for free users, and the debugging handle (`window.backdrop`) only exists on a local copy. Everything still renders in the user's browser, so these checks stop casual tampering, not someone who rewrites the app's code; `terms.html` forbids that, and copying the app, its presets or its code.
@@ -336,6 +338,7 @@ js/pro.js               Pro license (activation, signed tokens, daily re-check),
 js/frame.js             One frame: applies keyframes and pacing, re-bakes lookup tables, renders
 js/layers.js            Image and text layers: picture storage (IndexedDB), fonts, text drawing, clock
 js/account.js           Email sign-in, favorites and saved-design sync, free export counts and account-linked Pro
+js/ui/feedback.js       The Contact us window: ideas, bug reports and questions (functions/api/feedback.js)
 js/favorites.js         Favorite presets (shown first)
 js/design-controls.js   Each design's key controls (the preset's Customize controls, or general ones)
 js/remix.js             Remix: a new take on a design within its own controls
@@ -384,6 +387,7 @@ vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
 functions/api/license.js  Cloudflare Pages Function: checks Pro license keys with Lemon Squeezy and signs license tokens
 functions/api/ai.js     AI variations: asks Claude for a new version of a design and checks its answer
 functions/api/account/  Cloudflare Pages Function: accounts (sign-in codes, sessions, favorites, saved designs, export limits) on D1
+functions/api/feedback.js  Cloudflare Pages Function: Contact us messages, kept in D1 and emailed through Resend
 robots.txt, _headers    Crawler rules (AI crawlers blocked) and security and caching headers
 terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
 ```
