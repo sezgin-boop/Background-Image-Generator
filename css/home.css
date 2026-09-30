@@ -97,6 +97,13 @@ p { margin: 0; }
 .btn-block { width: 100%; }
 .btn-light { background: #f5f3ef; color: #0b0b10; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25); }
 .btn-light:hover { box-shadow: 0 10px 40px rgba(180, 150, 255, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.12); }
+.btn-layouts { background: linear-gradient(135deg, #8b6cff 0%, #c85cf0 55%, #ff5ea8 100%); color: #fff; box-shadow: 0 8px 30px rgba(139, 108, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+.btn-layouts:hover { box-shadow: 0 10px 40px rgba(200, 92, 240, 0.5), 0 0 0 4px rgba(200, 140, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+@media (max-width: 1180px) { .nav-links .nav-lay-link { display: none; } }
+@media (max-width: 520px) {
+  .nav-actions { gap: 6px; }
+  .nav-actions .btn-sm { height: 36px; padding: 0 12px; font-size: 13px; }
+}
 .btn-glass { background: rgba(255, 255, 255, 0.08); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .btn-glass:hover { background: rgba(255, 255, 255, 0.14); }
 .btn-brand { background: var(--brand); color: #fff; box-shadow: 0 10px 34px rgba(197, 92, 240, 0.35); }
@@ -1135,6 +1142,7 @@ section { position: relative; }
   .nav-signin-wide { display: none; }
   .nav-menu { display: block; }
   .nav-actions { margin-left: auto; }
+  .nav-links .nav-lay-link { display: block; }
 }
 @media (max-width: 640px) {
   body { font-size: 15.5px; }

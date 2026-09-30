@@ -61,18 +61,19 @@ export function defaultShape(kind = 'rect') {
   }
 }
 
-export const SHADOW_TYPES = ['palm', 'branch', 'monstera', 'window', 'blinds', 'shape'];
-export const SHADOW_SHAPES = ['hash', 'plus', 'circle', 'ring', 'star', 'bar'];
+export const SHADOW_TYPES = ['palm', 'branch', 'monstera', 'window', 'blinds', 'shape', 'arch', 'lattice'];
+export const SHADOW_SHAPES = ['hash', 'plus', 'circle', 'ring', 'star', 'bar', 'asterisk', 'triangle', 'pill', 'arch'];
 export const MAX_SHADOWS = 6;
 
 /**
  * Something casting a shadow over the design, as if the light came through leaves or a window:
- * a palm (fronds fanned from one base), a leafy branch, monstera leaves, window panes, blinds or a
- * shape. x, y: where it grows from (its base; a window's middle), 0-1 of the canvas. size: its
+ * a palm (fronds fanned from one base), a leafy branch, monstera leaves, window panes, blinds, an
+ * arched window (or an arcade of arches), a garden trellis or a shape. x, y: where it grows from (its base; a window's middle), 0-1 of the canvas. size: its
  * length as a share of the canvas height. blur: how soft its edge is (far from the wall: softer).
  * opacity: how dark it is. sway: how much it moves in the breeze, speed: gusts per loop. count:
- * fronds, leaves or panes; spread: how far fronds fan out (a window: its bars' width); skew: a
- * window's light falling at an angle; leaf: leaf width.
+ * fronds, leaves, panes, arches or a trellis's slats; spread: how far fronds fan out (a window or
+ * an arch: its frame's width; a trellis: its slats' width); skew: a window's light falling at an
+ * angle; leaf: leaf width.
  */
 export function defaultShadow(type = 'palm') {
   const base = { type, on: true, x: 0.08, y: 0.02, size: 0.9, rotation: 150, blur: 0.02, opacity: 0.85, sway: 0.5, speed: 1, seed: 1, count: 3, spread: 0.5, skew: 0, leaf: 1, shape: 'hash' };
@@ -87,6 +88,10 @@ export function defaultShadow(type = 'palm') {
       return { ...base, x: 0.5, y: 0.45, size: 1.2, rotation: -18, blur: 0.02, opacity: 0.6, sway: 0, count: 4, skew: 0.3 };
     case 'shape':
       return { ...base, x: 0.1, y: 0.85, size: 0.7, rotation: -8, blur: 0.05, opacity: 0.9, sway: 0.2, shape: 'hash' };
+    case 'arch':
+      return { ...base, x: 0.55, y: 0.45, size: 1.1, rotation: -10, blur: 0.04, opacity: 0.7, sway: 0, count: 1, spread: 0.3, skew: 0.3 };
+    case 'lattice':
+      return { ...base, x: 0.3, y: 0.7, size: 0.9, rotation: 0, blur: 0.03, opacity: 0.8, sway: 0.1, count: 5, spread: 0.4 };
     default:
       return base;
   }

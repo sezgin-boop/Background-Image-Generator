@@ -1,5 +1,6 @@
 // Shadows panel: shadows cast over the design as if the light came through leaves or a window: palm
-// fronds, a leafy branch, monstera leaves, window panes, blinds or a shape. Each can be moved,
+// fronds, a leafy branch, monstera leaves, window panes, blinds, an arched window or an arcade, a
+// garden trellis or a shape. Each can be moved,
 // turned, made softer (as if it were farther from the wall) or darker, and sways in the breeze.
 
 import { h, icon } from './dom.js';
@@ -12,6 +13,8 @@ export const SHADOW_TYPES = [
   { value: 'monstera', label: 'Monstera', char: '❧' },
   { value: 'window', label: 'Window', char: '⊞' },
   { value: 'blinds', label: 'Blinds', char: '☰' },
+  { value: 'arch', label: 'Arch', char: '⌓' },
+  { value: 'lattice', label: 'Trellis', char: '⋄' },
   { value: 'shape', label: 'Shape', char: '#' },
 ];
 const LABEL = Object.fromEntries(SHADOW_TYPES.map((t) => [t.value, t.label]));
@@ -23,6 +26,10 @@ const SHAPES = [
   { value: 'ring', label: 'Ring', char: '○' },
   { value: 'star', label: 'Star', char: '★' },
   { value: 'bar', label: 'Bar', char: '│' },
+  { value: 'asterisk', label: 'Asterisk', char: '✱' },
+  { value: 'triangle', label: 'Triangle', char: '▲' },
+  { value: 'pill', label: 'Pill', char: '⬬' },
+  { value: 'arch', label: 'Arch', char: '∩' },
 ];
 
 export function shadowControls(store, ui) {
@@ -52,7 +59,7 @@ export function shadowControls(store, ui) {
   const addBtns = SHADOW_TYPES.map((t) => h('button', {
     type: 'button', class: 'choice-btn', title: `Add ${t.label.toLowerCase()} shadow`, onclick: () => add(t.value),
   }, h('span', { class: 'choice-glyph' }, t.char), h('span', { class: 'choice-label' }, t.label)));
-  const addGrid = h('div', { class: 'add-grid' }, addBtns);
+  const addGrid = h('div', { class: 'add-grid add-grid-4' }, addBtns);
 
   const tabs = h('div', { class: 'layer-tabs', role: 'tablist' });
   const act = (fn) => () => {
@@ -103,7 +110,7 @@ export function shadowControls(store, ui) {
 
   return [
     toggle(store, { path: 'shadows.on', label: 'Cast shadows' }),
-    note('Soft shadows over your design, as if the light came through leaves or a window: palm fronds, a branch, monstera leaves, window panes, blinds or a shape. They sway in the breeze and loop seamlessly.', { when: (s) => !s.shadows.items.length }),
+    note('Soft shadows over your design, as if the light came through leaves or a window: palm fronds, a branch, monstera leaves, window panes, blinds, an arched window, a trellis or a shape. They sway in the breeze and loop seamlessly.', { when: (s) => !s.shadows.items.length }),
     custom(addGrid),
     header,
     color(store, { path: 'shadows.color', label: 'Shadow color', when: on }),
@@ -112,7 +119,7 @@ export function shadowControls(store, ui) {
     slider(store, { path: 'shadows.glow', label: 'Tint the light', min: 0, max: 1, step: 0.01, def: 0, when: on, hint: 'Colors the lit parts, like warm sunlight' }),
     subhead('Selected', { when: (s) => on(s) && has(s) }),
     toggle(store, { path: P('on'), label: 'Visible', when: (s) => on(s) && has(s) }),
-    choices(store, { path: P('shape'), label: 'Shape', columns: 6, options: SHAPES, when: (s) => on(s) && is('shape')(s) }),
+    choices(store, { path: P('shape'), label: 'Shape', columns: 5, options: SHAPES, when: (s) => on(s) && is('shape')(s) }),
     R('x', { label: 'Position X', min: -0.4, max: 1.4, step: 0.001, when: (s) => on(s) && has(s), hint: 'Leaves: where they grow from. Windows and shapes: their middle' }),
     R('y', { label: 'Position Y', min: -0.4, max: 1.4, step: 0.001, when: (s) => on(s) && has(s) }),
     R('size', { label: 'Size', min: 0.1, max: 3, step: 0.01, when: (s) => on(s) && has(s) }),
@@ -123,11 +130,13 @@ export function shadowControls(store, ui) {
     R('count', { label: 'Stems', min: 1, max: 5, step: 1, integer: true, when: (s) => on(s) && is('branch')(s) }),
     R('count', { label: 'Leaves', min: 1, max: 3, step: 1, integer: true, when: (s) => on(s) && is('monstera')(s) }),
     R('count', { label: 'Panes across', min: 1, max: 4, step: 1, integer: true, when: (s) => on(s) && is('window')(s) }),
-    R('count', { label: 'Slats', min: 1, max: 10, step: 1, integer: true, when: (s) => on(s) && is('blinds')(s) }),
+    R('count', { label: 'Slats', min: 1, max: 10, step: 1, integer: true, when: (s) => on(s) && is('blinds', 'lattice')(s) }),
+    R('count', { label: 'Arches', min: 1, max: 4, step: 1, integer: true, when: (s) => on(s) && is('arch')(s), hint: 'One: an arched window. More: an arcade' }),
     R('spread', { label: 'Spread', min: 0, max: 1, step: 0.01, when: (s) => on(s) && is('palm', 'branch', 'monstera')(s), hint: 'How far the fronds or leaves fan out' }),
-    R('spread', { label: 'Frame width', min: 0, max: 1, step: 0.01, when: (s) => on(s) && is('window')(s) }),
+    R('spread', { label: 'Frame width', min: 0, max: 1, step: 0.01, when: (s) => on(s) && is('window', 'arch')(s) }),
+    R('spread', { label: 'Slat width', min: 0, max: 1, step: 0.01, when: (s) => on(s) && is('lattice')(s) }),
     R('leaf', { label: 'Leaf width', min: 0.4, max: 2.2, step: 0.01, when: (s) => on(s) && is('palm', 'branch')(s) }),
-    R('skew', { label: 'Slant of the light', min: -1, max: 1, step: 0.01, when: (s) => on(s) && is('window', 'blinds')(s), hint: 'Light through a window falls at an angle' }),
+    R('skew', { label: 'Slant of the light', min: -1, max: 1, step: 0.01, when: (s) => on(s) && is('window', 'blinds', 'arch')(s), hint: 'Light through a window falls at an angle' }),
     R('seed', { label: 'Variation', min: 0, max: 99, step: 1, integer: true, when: (s) => on(s) && is('palm', 'branch', 'monstera')(s) }),
     subhead('In the breeze', { when: (s) => on(s) && has(s) && motion(s) }),
     R('sway', { label: 'Sway', min: 0, max: 1.5, step: 0.01, when: (s) => on(s) && has(s) && motion(s) }),

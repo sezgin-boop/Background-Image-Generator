@@ -40,8 +40,8 @@ export class Renderer {
   };
   static LINE_SEGS = 48;
   static DOT_LAYOUTS = { grid: 0, hex: 1, scatter: 2, radial: 3 };
-  static SHADOWS = { palm: 1, branch: 2, monstera: 3, window: 4, blinds: 5, shape: 6 };
-  static SHADOW_SHAPES = { hash: 0, plus: 1, circle: 2, ring: 3, star: 4, bar: 5 };
+  static SHADOWS = { palm: 1, branch: 2, monstera: 3, window: 4, blinds: 5, shape: 6, arch: 7, lattice: 8 };
+  static SHADOW_SHAPES = { hash: 0, plus: 1, circle: 2, ring: 3, star: 4, bar: 5, asterisk: 6, triangle: 7, pill: 8, arch: 9 };
   static MAX_SHADOWS = 6;
   static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5 };
   static GLITTER_SHAPES = { star: 0, star6: 1, cross: 2, dot: 3, diamond: 4, bokeh: 5 };
@@ -2926,6 +2926,43 @@ float shWindow(vec2 q, float cols, float gap, bool blinds, float slats) {
   return d;
 }
 
+// One arched opening (a half circle on a rectangle) of half-width r, its top at y = -0.62.
+float shArchOpening(vec2 p, float r) {
+  float spring = r - 0.62;
+  return min(shBox(p - vec2(0.0, (spring + 0.62) * 0.5), vec2(r, (0.62 - spring) * 0.5)), length(p - vec2(0.0, spring)) - r);
+}
+
+// Light through arched openings (negative in the light): one is an arched window with a cross of
+// bars; more side by side are an arcade, with pillars between them.
+float shArch(vec2 q, float n, float frame) {
+  float W = 1.0 / n;
+  float r = max(W * 0.5 - frame * 0.5, 0.02);
+  float i = clamp(floor((q.x + 0.5) / W), 0.0, n - 1.0);
+  float d = 1e3;
+  // This bay and its neighbours, so the distance is right near the pillars too.
+  for (int k = -1; k <= 1; k++) {
+    float j = i + float(k);
+    if (j < 0.0 || j > n - 1.0) continue;
+    d = min(d, shArchOpening(vec2(q.x + 0.5 - (j + 0.5) * W, q.y), r));
+  }
+  if (n < 1.5) {
+    float bar = frame * 0.18 + 0.012;
+    d = max(d, -(abs(q.x) - bar));
+    d = max(d, -(abs(q.y - (r - 0.62)) - bar));
+  }
+  return d;
+}
+
+// A garden trellis: slats crossing on the diagonal, in a panel with a frame.
+float shLattice(vec2 q, float n, float w) {
+  float panel = shBox(q, vec2(0.5, 0.62));
+  float s = n * 1.2;
+  vec2 u = rot(0.7853982) * q * s;
+  vec2 f = 0.5 - abs(fract(u) - 0.5);
+  float slats = min(f.x, f.y) / s - w;
+  return min(max(slats, panel), abs(panel) - w * 1.4);
+}
+
 float shShape(vec2 q, float kind) {
   if (kind < 0.5) {
     q.x += 0.16 * q.y;
@@ -2949,10 +2986,32 @@ float shShape(vec2 q, float kind) {
     float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, 0.5);
     return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
   }
-  return shBox(q, vec2(0.08, 0.7));
+  if (kind < 5.5) return shBox(q, vec2(0.08, 0.7));
+  if (kind < 6.5) {
+    // An asterisk: three rounded bars.
+    float d = 1e3;
+    for (int i = 0; i < 3; i++) {
+      vec2 p = rot(float(i) * 1.0471976) * q;
+      d = min(d, length(vec2(p.x, max(abs(p.y) - 0.4, 0.0))) - 0.1);
+    }
+    return d;
+  }
+  if (kind < 7.5) {
+    // A triangle, point up, its corners a little round.
+    const float k = 1.7320508;
+    float r = 0.44;
+    vec2 p = vec2(abs(q.x) - r, -q.y + r / k);
+    if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) / 2.0;
+    p.x -= clamp(p.x, -2.0 * r, 0.0);
+    return -length(p) * sign(p.y) - 0.03;
+  }
+  if (kind < 8.5) return length(vec2(max(abs(q.x) - 0.3, 0.0), q.y)) - 0.2;
+  // An arch, like a doorway.
+  vec2 p = q - vec2(0.0, 0.05);
+  return min(shBox(p - vec2(0.0, 0.21), vec2(0.32, 0.21)), length(p) - 0.32);
 }
 
-// Distance to a monstera, window, blinds or shape shadow (the quick kinds).
+// Distance to a monstera, window, blinds, arch, trellis or shape shadow (the quick kinds).
 float shCheap(int t, vec2 qk, vec4 B, vec4 C, vec4 D) {
   if (t == 3) {
     float dk = 1e3;
@@ -2970,6 +3029,8 @@ float shCheap(int t, vec2 qk, vec4 B, vec4 C, vec4 D) {
     vec2 w = vec2(qk.x + C.w * qk.y, qk.y);
     return shWindow(w, max(C.y, 1.0), 0.03 + C.z * 0.08, t == 5, 6.0 + C.y * 2.0);
   }
+  if (t == 7) return shArch(vec2(qk.x + C.w * qk.y, qk.y), max(C.y, 1.0), 0.02 + C.z * 0.1);
+  if (t == 8) return shLattice(qk, max(C.y, 1.0), 0.004 + C.z * 0.02);
   return shShape(qk, D.x);
 }
 
@@ -3009,7 +3070,7 @@ float shadowAt(vec2 p) {
       // Leaves, windows, blinds and shapes are quick to draw: twelve samples over the blur make a
       // true soft shadow (a wide blur on a thin bar fades it, rather than showing its corners).
       // Away from an edge every sample agrees, so one sample decides (a slant stretches distances).
-      light = t == 4 || t == 5;
+      light = t == 4 || t == 5 || t == 7;
       float d0 = shCheap(t, q, B, C, D) * size;
       float cov;
       if (abs(d0) > soft * 1.7 * (1.0 + abs(C.w))) {
@@ -3020,8 +3081,8 @@ float shadowAt(vec2 p) {
         for (int k = 0; k < 12; k++) {
           // Samples on a spiral over a disc as wide as the blur.
           float fk = float(k);
-          vec2 o = sqrt((fk + 0.5) / 12.0) * vec2(cos(fk * 2.39996), sin(fk * 2.39996)) * st * 1.1;
-          cov += 1.0 - smoothstep(-soft * 0.45, soft * 0.45, shCheap(t, q + o, B, C, D) * size);
+          vec2 o = sqrt((fk + 0.5) / 12.0) * vec2(cos(fk * 2.39996), sin(fk * 2.39996)) * st * 0.9;
+          cov += 1.0 - smoothstep(-soft * 0.75, soft * 0.75, shCheap(t, q + o, B, C, D) * size);
         }
         cov /= 12.0;
       }
