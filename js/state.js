@@ -6,7 +6,7 @@ export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
 export const MAX_LINES = 4;
-export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks', 'streaks', 'shape3d', 'rings', 'pills'];
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks', 'streaks', 'shape3d', 'rings', 'pills', 'ribbon'];
 export const MAX_SHAPES = 16;
 export const SHAPE_KINDS = ['line', 'arrow', 'rect', 'circle', 'corners', 'cross', 'polygon', 'star', 'squiggle', 'arc'];
 
@@ -227,6 +227,16 @@ export function defaultElement(type = 'orb') {
         ...common, size: 0.3, count: 5, gap: 0.16, squash: 1, rotation: 0, width: 0.0018, inner: 0.045, outer: 0.01,
         brightness: 1.1, arc: 1, arcAngle: -90, nest: 0, shrink: 0, ramp: 0.4, ends: 0, line: 1, innerGlow: 0.75, outerGlow: 0.35, warm: 0, flow: 0,
         color: '#f4fbff', glowColor: '#2f7bff', accent: '#ffd2b8',
+      };
+    case 'ribbon':
+      // A ribbon of fine strands of light: across the canvas as a wave (size: half its length) or
+      // around a ring (size: the radius). spread is half its thickness, twist how many times the
+      // strands turn over along it (whole turns around a ring), dots draws them as rows of particles.
+      return {
+        ...common, size: 1, mode: 'wave', strands: 18, spread: 0.07, twist: 1.5, width: 0.0011, wave: 0.07, waves: 1.6,
+        wobble: 0, wobbleCount: 3, haze: 0.35, hazeSize: 0.05, dots: 0, dotCount: 260, brightness: 0.55, offset: 0,
+        offsetAngle: 45, rotation: 0, depth: 0.5, fade: 0.85, wander: 0.3, dust: 0, flow: 1, waveSpeed: 1, phase: 0,
+        color: '#f3e8ff', glowColor: '#9a6bff', accent: '#5b2bd6',
       };
     case 'pills':
       // Glass pills stacked one over another: size is a pill's width (share of the canvas height),

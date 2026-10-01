@@ -216,6 +216,7 @@ async function main() {
     // A texture picked over the presets stays as you browse them (unless the preset has its own).
     if (!p.state.texture && !presetsOwn('texture')) next.texture = clone(store.state.texture);
     store.replace(next);
+    ui.previewFresh = true;
     ui.selectedStop = 0;
     ui.patternLayer = 0;
     ui.element = 0;
@@ -914,11 +915,18 @@ async function main() {
   });
 
   // ---- Render loop with adaptive preview resolution
+  // While a design plays, the preview gives up some resolution only when its frames really come
+  // late: later than the display's own pace, learned from the quickest frames seen. A laptop saving
+  // power may hold every page to 30 frames a second, and that says nothing about the design being
+  // slow, so it no longer blurs the preview. Paused or still, the preview is always drawn at full
+  // resolution, and a new preset starts again from full resolution.
   let quality = 1;
+  let pace = 0; // the display's frame interval (seconds), 0 until measured
   let lastPanelSync = 0;
   let last = performance.now();
   let acc = 0;
   let frames = 0;
+  let fastest = 1;
   const qualityEl = $('quality');
 
   // Ambient light: a tiny copy of the preview, blurred behind the glass panels. Bright designs
@@ -1077,18 +1085,33 @@ async function main() {
     last = now;
     const s = store.state;
     const duration = s.anim.duration;
-    if (playing && !exporting && s.output === 'motion') {
+    if (ui.previewFresh) {
+      ui.previewFresh = false;
+      quality = 1;
+      acc = 0;
+      frames = 0;
+      fastest = 1;
+    }
+    const live = playing && !exporting && s.output === 'motion';
+    if (live) {
       if (time + dt >= duration) ui.loopPass++;
       time = (time + dt) % duration;
       dirty = true;
       acc += dt;
       frames++;
+      fastest = Math.min(fastest, dt);
       if (frames >= 30) {
         const avg = acc / frames;
-        if (avg > 0.028 && quality > 0.4) quality = Math.max(0.4, quality * 0.85);
-        else if (avg < 0.019 && quality < 1) quality = Math.min(1, quality * 1.08);
+        // The pace follows the quickest frames, and slowly lets go of an old quicker one (a
+        // display that has started saving power).
+        pace = pace ? Math.min(Math.max(fastest, 1 / 240), pace * 1.04) : Math.max(fastest, 1 / 240);
+        if (avg > Math.max(0.021, pace * 1.45) && quality > 0.5) {
+          // The work grows with the pixels (quality squared): aim straight for the pace.
+          quality = Math.max(0.5, quality * Math.min(0.92, Math.max(0.7, Math.sqrt((pace * 1.2) / avg))));
+        } else if (avg < pace * 1.15 && quality < 1) quality = Math.min(1, quality * 1.1);
         acc = 0;
         frames = 0;
+        fastest = 1;
       }
     }
     tickAmbient(now);
@@ -1100,8 +1123,9 @@ async function main() {
     const fit = stage.fit;
     const fsScale = ui.fullscreen ? Math.max(window.screen.width / fit.w, window.screen.height / fit.h) : 1;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    let w = fit.w * fsScale * dpr * quality;
-    let hgt = fit.h * fsScale * dpr * quality;
+    const q = live ? quality : 1;
+    let w = fit.w * fsScale * dpr * q;
+    let hgt = fit.h * fsScale * dpr * q;
     const cap = Math.min(2560, renderer.maxSize) / Math.max(w, hgt);
     if (cap < 1) {
       w *= cap;
@@ -1136,7 +1160,7 @@ async function main() {
     if (document.activeElement !== scrub) scrub.value = ui.loopT.toFixed(4);
     scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
     timeLabel.textContent = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} s`;
-    qualityEl.textContent = `${s.canvas.width} × ${s.canvas.height}${quality < 0.99 ? ` · preview ${Math.round(quality * 100)}%` : ''}`;
+    qualityEl.textContent = `${s.canvas.width} × ${s.canvas.height}${q < 0.99 ? ` · preview ${Math.round(q * 100)}%` : ''}`;
   }
 
   // ---- Go

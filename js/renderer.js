@@ -21,7 +21,7 @@ export class Renderer {
   };
   static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10, reeded: 11 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
-  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12, shape3d: 13, rings: 14, pills: 15 };
+  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12, shape3d: 13, rings: 14, pills: 15, ribbon: 16 };
   static SOLIDS = { sphere: 0, torus: 1, cube: 2, pill: 3, cylinder: 4, gem: 5, cone: 6, blob: 7, plus: 8, asterisk: 9, hash: 10, star: 11 };
   static MATERIALS = { glass: 0, chrome: 1, clay: 2, iridescent: 3 };
   static SHAPES = { line: 1, arrow: 2, rect: 3, circle: 4, corners: 5, cross: 6, polygon: 7, star: 8, squiggle: 9, arc: 10 };
@@ -35,7 +35,7 @@ export class Renderer {
   static MAX_EL = 6;
   // Every #define the shaders know (see _features), sorted.
   static ALL_FEATURES = {
-    scene: ['ELEMENTS', 'GLASS', 'SHAPES', 'SPRITES_BEHIND', 'STYLE_MODES', ...Array.from({ length: 15 }, (_, i) => `EL_${i + 1}`)].sort(),
+    scene: ['ELEMENTS', 'GLASS', 'SHAPES', 'SPRITES_BEHIND', 'STYLE_MODES', ...Array.from({ length: 16 }, (_, i) => `EL_${i + 1}`)].sort(),
     post: ['BLUR', 'DITHER', 'DOTS', 'EL_1', 'EL_DISP', 'GLASS', 'GLITTER', 'PATTERNS', 'SHADOWS', 'SPRITES_OVER', 'STIPPLE', 'TEXTURE'].sort(),
   };
   static LINE_SEGS = 48;
@@ -2439,6 +2439,99 @@ vec3 drawShapes(vec3 col, vec2 p, float px) {
   return col;
 }
 
+#ifdef EL_16
+// ---- Light ribbon (type 16): fine strands of light twisting around one another, as a wave across
+// the canvas or around a ring. Where the strands cross or bunch up their light adds up and turns
+// from the strand color to the core color, so the ribbon reads as a turning band of light.
+// M: mode (0 wave, 1 ring), twist phase, wave phase. A: center, size (half the length, or the ring
+// radius), opacity. B: strands, thickness (half), twists, strand width. C: wave height, waves,
+// wobble, wobble count. D: haze, haze size, particles, particles along. E: brightness, offset,
+// offset angle, rotation. F: depth, end fade, wander, dust. Colors: core, strands, haze.
+float ribbonDots(float along, float gapW, float d, float w) {
+  float f = (fract(along) - 0.5) * gapW;
+  return exp(-(f * f + d * d) / (w * w * 1.6)) * 1.6;
+}
+
+vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec3 c1, vec3 c2, vec3 c3) {
+  float px = 1.0 / u_res.y;
+  vec2 q = rot(-E.w) * (p - A.xy);
+  float L = max(A.z, 0.01);
+  int n = int(B.x + 0.5);
+  float sp = B.y;
+  float tw = B.z;
+  float w = max(B.w, 0.75 * px);
+  float acc = 0.0;
+  float dv0 = 0.0;   // distance from the middle of the ribbon
+  float band = 0.0;  // how wide the ribbon is there
+  float fade = 1.0;
+  float reach = sp * (1.0 + F.z * 0.4) + D.y * 4.0 + w * 6.0 + E.y * L;
+  if (M.y < 0.5) {
+    // Across the canvas: x runs along the ribbon, the middle follows a wave.
+    float x = q.x / L;
+    fade = 1.0 - F.y * smoothstep(0.3, 1.0, abs(x));
+    if (fade <= 0.0) return col;
+    float a = C.y * PI * x + M.w;
+    float dc = C.x * C.y * PI / L * cos(a);
+    dv0 = q.y - C.x * sin(a);
+    if (abs(dv0) > reach + abs(C.x) * 0.2) return col;
+    float tA = tw * PI * x + M.z;
+    float ct = cos(tA);
+    float st = sin(tA);
+    float thick = sp * (1.0 - 0.4 * F.y * x * x);
+    band = thick * abs(ct);
+    float gapW = 2.0 * L / max(D.w, 1.0);
+    for (int i = 0; i < 48; i++) {
+      if (i >= n) break;
+      float s = n > 1 ? float(i) / float(n - 1) * 2.0 - 1.0 : 0.0;
+      float wa = 2.3 * PI * x + float(i) * 1.7 + M.z;
+      float off = thick * (s * ct + F.z * 0.35 * sin(wa));
+      float slope = dc + thick * (-s * st * tw * PI + F.z * 0.35 * 2.3 * PI * cos(wa)) / L;
+      float d = (dv0 - off) / sqrt(1.0 + slope * slope);
+      if (abs(d) > w * 5.0) continue;
+      float line = exp(-d * d / (w * w));
+      if (D.z > 0.0) line = mix(line, ribbonDots(q.x / gapW + float(i) * 0.618, gapW, d, w), D.z);
+      // The edges of the band catch more light, like the rim of a turning sheet.
+      acc += line * (1.0 + F.x * 0.7 * s * st) * (1.0 + 1.5 * pow(abs(s), 8.0));
+    }
+  } else {
+    // Around a ring: each strand is a ring of its own, shifted a little toward the offset angle,
+    // its radius twisting in and out and wobbling.
+    vec2 sh = vec2(cos(E.z), sin(E.z)) * E.y * L;
+    float th0 = atan(q.y, q.x);
+    dv0 = length(q) - L * (1.0 + C.z * sin(C.w * th0 + M.w));
+    if (abs(dv0) > reach) return col;
+    band = sp;
+    float gapW = TAU * L / max(D.w, 1.0);
+    for (int i = 0; i < 48; i++) {
+      if (i >= n) break;
+      float s = n > 1 ? float(i) / float(n - 1) * 2.0 - 1.0 : 0.0;
+      vec2 qi = q - sh * (s * 0.5 + 0.5);
+      float th = atan(qi.y, qi.x);
+      float tA = tw * th + M.z;
+      float R = L * (1.0 + C.z * sin(C.w * th + M.w)) + sp * (s * cos(tA) + F.z * 0.35 * sin(2.0 * th + float(i) * 1.7 + M.z));
+      float d = length(qi) - R;
+      if (abs(d) > w * 5.0) continue;
+      float line = exp(-d * d / (w * w));
+      if (D.z > 0.0) line = mix(line, ribbonDots(th / TAU * D.w + float(i) * 0.618, gapW, d, w), D.z);
+      acc += line * (1.0 + F.x * 0.7 * s * sin(tA));
+    }
+  }
+  acc *= fade;
+  // A soft haze around the ribbon, and dust in it.
+  float hs = band + D.y + w;
+  float hz = exp(-dv0 * dv0 / (hs * hs)) * fade;
+  float b = E.x * A.w;
+  vec3 lineC = mix(c2, c1, smoothstep(0.7, 3.0, acc));
+  col += lineC * acc * b + c3 * hz * D.x * A.w;
+  if (F.w > 0.0) {
+    float hd = exp(-dv0 * dv0 / (4.0 * hs * hs)) * fade;
+    vec2 h2 = hash22(floor(p / (1.5 * px)) + 0.5);
+    col += mix(c3, c1, h2.y) * step(1.0 - F.w * 0.35 * hd, h2.x) * (0.4 + 0.6 * h2.y) * hd * A.w;
+  }
+  return col;
+}
+#endif
+
 vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
   for (int i = 0; i < 6; i++) {
     if (i >= u_elCount) break;
@@ -2487,6 +2580,9 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
 #endif
 #ifdef EL_15
     if (t == 15) col = pillsEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_16
+    if (t == 16) col = ribbonEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elC1[i], u_elC2[i], u_elC3[i]);
 #endif
   }
   return col;
@@ -5471,6 +5567,21 @@ void main() {
           v4(E.D, el.arc ?? 1, (el.arcAngle ?? -90) * rad, el.ramp || 0, el.ends || 0);
           v4(E.E, el.line ?? 1, el.innerGlow ?? 0.8, el.outerGlow ?? 0.4, el.warm || 0);
           v4(E.F, el.nest || 0, Math.min(0.9, Math.max(0, el.shrink || 0)), 0, 0);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
+        }
+        case 'ribbon': {
+          // Every motion is whole cycles per loop; around a ring the twists, wobbles and particles
+          // come in whole numbers so the ring closes on itself.
+          const ring = el.mode === 'ring';
+          v4(E.M, 16, ring ? 1 : 0, ph * Math.round(el.flow || 0) + (el.phase || 0) * rad, ph * Math.round(el.waveSpeed || 0));
+          v4(E.B, Math.max(1, Math.min(48, Math.round(el.strands ?? 16))), el.spread ?? 0.06, ring ? Math.round(el.twist ?? 2) : el.twist ?? 1.5, el.width ?? 0.0012);
+          v4(E.C, el.wave ?? 0.08, el.waves ?? 1.5, el.wobble || 0, Math.round(el.wobbleCount ?? 3));
+          v4(E.D, el.haze ?? 0.3, el.hazeSize ?? 0.04, el.dots || 0, Math.max(1, Math.round(el.dotCount ?? 220)));
+          v4(E.E, el.brightness ?? 1, el.offset || 0, (el.offsetAngle ?? 45) * rad + pose.spin, (el.rotation || 0) * rad);
+          v4(E.F, el.depth ?? 0.5, el.fade ?? 0.8, el.wander ?? 0.3, el.dust || 0);
           col(E.c1, el.color);
           col(E.c2, el.glowColor);
           col(E.c3, el.accent);
