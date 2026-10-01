@@ -1,6 +1,7 @@
 // The teasers: one 16:9 video per feature, in the same style as the home page sketch. Each one
 // sketches a page (close shots with hard cuts, each with one smooth zoom), the page comes alive in a
-// wide shot, a cursor uses the real studio, then a "coming soon" card (sketch.js draws it).
+// wide shot, a cursor uses the real studio, then it fades to black and a "coming soon" card fades in
+// (sketch.js draws it).
 //
 // A studio scene says which page to load and how to set it up, which parts turn real when (groups and
 // reveal), how to sketch it (`sketch`, with sketch.js's drawing tools in `api`), the shots, and what
@@ -126,12 +127,12 @@ function curveDrag(id, keys) {
 
 export const SCENES = {
   // 1 · The home page (sketch.js draws it; same as the landing sketch, cut for 16:9)
-  home: { duration: 14.3, endAt: 12.3 },
+  home: { duration: 15.1, endAt: 12.3 },
 
   // 2 · 150+ presets: the grid of presets, then three clicks, three different looks
   presets: {
     url: '/studio.html?preset=cloud-dancer&motion',
-    duration: 13.5,
+    duration: 14.4,
     endAt: 11.7,
     groups: STUDIO,
     reveal: { bg: 4.9, left: 5.1, top: 5.3, bar: 5.4, right: 5.55, notes: 5.0, live1: 9.0 },
@@ -168,7 +169,7 @@ export const SCENES = {
   // 3 · Curves: shape the light by dragging it, right on the canvas
   curves: {
     url: '/studio.html?preset=aura-arctic&motion',
-    duration: 13.5,
+    duration: 14.4,
     endAt: 11.7,
     groups: STUDIO,
     setup: [clickEl('#curves-toggle')],
@@ -218,7 +219,7 @@ export const SCENES = {
   // 4 · Color moods: one click, the same design in another palette
   colors: {
     url: '/studio.html?preset=aura-arctic&motion',
-    duration: 13.5,
+    duration: 14.4,
     endAt: 11.7,
     groups: STUDIO,
     reveal: { bg: 4.9, right: 5.1, top: 5.3, bar: 5.35, left: 5.5, notes: 5.0 },
@@ -254,7 +255,7 @@ export const SCENES = {
   // 5 · Motion: every design moves and loops seamlessly; drag a setting, it keeps flowing
   motion: {
     url: '/studio.html?preset=molten-silk&motion',
-    duration: 13.5,
+    duration: 14.4,
     endAt: 11.7,
     groups: STUDIO,
     setup: [clickEl('#panel-right .nav-chip', 'Motion')],
@@ -313,7 +314,7 @@ export const SCENES = {
   // 6 · Export: video up to 4K at 60 fps, wallpapers, and the design as code
   export: {
     url: '/studio.html?preset=aura-arctic&motion',
-    duration: 13.5,
+    duration: 14.4,
     endAt: 11.7,
     groups: { ...STUDIO, dim: '.modal-backdrop:not(#help-modal)', modal: '.modal-backdrop:not(#help-modal) .modal' },
     setup: [clickEl('#export')],

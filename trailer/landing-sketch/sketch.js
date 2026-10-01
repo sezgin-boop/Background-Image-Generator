@@ -618,10 +618,14 @@ function drawCursor(t, cam) {
   } else ring.setAttribute('opacity', down ? '0.8' : '0');
 }
 
-/** The camera at time t: which shot we're in (hard cuts), and its smooth zoom. */
-function camera(t) {
+function shotAt(t) {
   let i = 0;
   while (i < shots.length - 1 && t >= shots[i + 1].t) i++;
+  return i;
+}
+/** The camera at time t: which shot we're in (hard cuts), and its smooth zoom. */
+function camera(t) {
+  const i = shotAt(t);
   const shot = shots[i];
   const end = i < shots.length - 1 ? shots[i + 1].t : Math.min(DURATION, END_AT);
   const p = prog(t, shot.t, end - shot.t);
@@ -668,26 +672,80 @@ function setReal(el, a, { move = true } = {}) {
   if (move) el.style.setProperty('translate', `0 ${((1 - a) * 12).toFixed(2)}px`, 'important');
 }
 
+// The ending: the page fades to black, the card fades in from black, and at the very end it fades
+// back out to black.
+const FADE_OUT = 0.5; // the page, before END_AT
+const CARD_IN = [0.12, 0.6]; // after END_AT: start, length
+const CARD_OUT = 0.75; // the card, at the end
 function endCard(t) {
   const card = $('#endcard');
+  const world = $('#world');
   if (t < END_AT) {
     card.style.display = 'none';
-    $('#world').style.visibility = '';
+    world.style.visibility = '';
+    world.style.opacity = END_AT < Infinity ? String(1 - inOut(prog(t, END_AT - FADE_OUT, FADE_OUT))) : '';
     return false;
   }
-  // a hard cut to the card; the page behind stops (and isn't drawn)
+  // the page behind stops (and isn't drawn)
   card.style.display = 'block';
-  $('#world').style.visibility = 'hidden';
+  world.style.visibility = 'hidden';
   const e = t - END_AT;
+  card.style.opacity = String(inOut(prog(e, ...CARD_IN)) * (1 - inOut(prog(t, DURATION - CARD_OUT, CARD_OUT))));
   const z = 1 - Math.pow(1 - prog(e, 0, DURATION - END_AT), 3);
   card.querySelector('.ec-in').style.transform = `scale(${(1 + 0.045 * z).toFixed(4)})`;
-  $('#ec-rect').setAttribute('width', String(520 * inOut(prog(e, 0.25, 0.75))));
+  $('#ec-rect').setAttribute('width', String(520 * inOut(prog(e, 0.5, 0.8))));
   const line = $('#ec-line');
   const len = line.getTotalLength();
   line.style.strokeDasharray = `${len} ${len}`;
-  line.style.strokeDashoffset = String(len * (1 - drawEase(prog(e, 0.95, 0.35))));
-  card.querySelector('.ec-url').style.opacity = String(out3(prog(e, 1.1, 0.6)));
+  line.style.strokeDashoffset = String(len * (1 - drawEase(prog(e, 1.2, 0.35))));
+  card.querySelector('.ec-url').style.opacity = String(out3(prog(e, 1.35, 0.6)));
   return true;
+}
+
+// Smooth zooms (teasers in the renderer, ?post): the browser snaps the page to whole pixels, so a
+// slow zoom made with a CSS transform moves in 1 px jumps. Instead each shot is drawn with a still
+// camera wide enough for the whole shot (`framing`), and the renderer cuts the moving camera's view
+// out of that picture (`crop`) with smooth resampling.
+const POST = TEASER && params.has('post');
+const framings = [];
+function framing(i) {
+  if (framings[i]) return framings[i];
+  const t0 = shots[i].t;
+  const t1 = i < shots.length - 1 ? shots[i + 1].t : Math.min(DURATION, END_AT);
+  let l = Infinity;
+  let top = Infinity;
+  let r = -Infinity;
+  let b = -Infinity;
+  for (let k = 0; k <= 40; k++) {
+    const c = camera(t0 + (t1 - t0 - 1e-4) * (k / 40));
+    l = Math.min(l, c.x - STAGE_W / 2 / c.s);
+    r = Math.max(r, c.x + STAGE_W / 2 / c.s);
+    top = Math.min(top, c.y - STAGE_H / 2 / c.s);
+    b = Math.max(b, c.y + STAGE_H / 2 / c.s);
+  }
+  const s = Math.max(1, Math.min(STAGE_W / (r - l), STAGE_H / (b - top)) * 0.995);
+  const hw = STAGE_W / 2 / s;
+  const hh = STAGE_H / 2 / s;
+  framings[i] = { s, x: Math.min(PAGE_W - hw, Math.max(hw, (l + r) / 2)), y: Math.min(PAGE_H - hh, Math.max(hh, (top + b) / 2)) };
+  return framings[i];
+}
+/** The part of the stage (CSS px) the camera sees at time t, in the still shot's picture. */
+function crop(t) {
+  if (!POST || t >= END_AT) return { x: 0, y: 0, w: STAGE_W, h: STAGE_H };
+  const c = framing(shotAt(t));
+  const f = camera(t);
+  return {
+    x: c.s * (f.x - STAGE_W / 2 / f.s - c.x) + STAGE_W / 2,
+    y: c.s * (f.y - STAGE_H / 2 / f.s - c.y) + STAGE_H / 2,
+    w: (STAGE_W * c.s) / f.s,
+    h: (STAGE_H * c.s) / f.s,
+  };
+}
+
+function worldTransform({ x, y, s }) {
+  return STORY
+    ? `translate(${STAGE_W / 2}px, ${STAGE_H / 2}px) scale(${s.toFixed(5)}) translate(${(-x).toFixed(3)}px, ${(-y).toFixed(3)}px)`
+    : `scale(${s.toFixed(5)}) translate(${(STAGE_W / 2 / s - x).toFixed(3)}px, ${(STAGE_H / 2 / s - y).toFixed(3)}px)`;
 }
 
 let vtSent = 0; // seconds of page time already given to the iframe
@@ -696,9 +754,7 @@ function frame(t) {
   let cam1 = { s: 1 };
   if (STORY || TEASER) {
     cam1 = camera(t);
-    $('#world').style.transform = STORY
-      ? `translate(${STAGE_W / 2}px, ${STAGE_H / 2}px) scale(${cam1.s.toFixed(4)}) translate(${(-cam1.x).toFixed(2)}px, ${(-cam1.y).toFixed(2)}px)`
-      : `scale(${cam1.s.toFixed(4)}) translate(${(STAGE_W / 2 / cam1.s - cam1.x).toFixed(2)}px, ${(STAGE_H / 2 / cam1.s - cam1.y).toFixed(2)}px)`;
+    $('#world').style.transform = worldTransform(POST ? framing(shotAt(t)) : cam1);
   }
   if (STORY) {
     // the canvas around the page: in with the sketch, dimmed once the page is real
@@ -824,7 +880,7 @@ const ready = (async () => {
   document.title = 'ready';
 })();
 
-window.sketch = { ready, fps: FPS, duration: DURATION, format: FORMAT, scene: SCENE_ID, async seek(t) { await ready; frame(t); } };
+window.sketch = { ready, fps: FPS, duration: DURATION, format: FORMAT, scene: SCENE_ID, async seek(t) { await ready; frame(t); }, crop };
 
 // Preview: open sketch.html in a browser and it plays (and loops) in real time.
 if (!new URLSearchParams(location.search).has('render')) {

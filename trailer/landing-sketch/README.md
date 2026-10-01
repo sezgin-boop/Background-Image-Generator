@@ -15,7 +15,9 @@ There is also a **Story** version (9:16, 1080×1920, 14 s): the same desktop pag
 
 ## Teasers ("coming soon" posts)
 
-Six 16:9 teasers in the same style, one per feature, for posting before the launch. Each one: close shots of a page being sketched (hard cuts, each with one smooth zoom), a wide shot where it comes alive, a cursor using the real studio, then a "coming soon" card with the wordmark (about 13.5 s, 1920×1080).
+Six 16:9 teasers in the same style, one per feature, for posting before the launch. Each one: close shots of a page being sketched (hard cuts, each with one smooth zoom), a wide shot where it comes alive, a cursor using the real studio, then a fade through black to a "coming soon" card with the wordmark, which fades out at the end (about 14.5 s, 1920×1080).
+
+The zooms are made after the browser draws the page: each shot is captured with a still camera at 1.25× the resolution, and the camera's view is cut out of it with smooth resampling. (Zooming with CSS alone moves the page in whole-pixel jumps, which shows as shaking on small text.)
 
 | # | Scene | What it shows |
 | --- | --- | --- |

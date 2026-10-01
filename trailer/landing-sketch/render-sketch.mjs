@@ -44,6 +44,11 @@ const FPS = 30;
 const SCALE = Number(opt('scale', FORMATS[FORMAT].scale));
 const FROM = Number(opt('from', 0));
 const STILLS = opt('stills', ''); // e.g. --stills 0,60,150,240,389 → PNGs instead of a video
+// Teasers: each shot is drawn with a still camera at 1.25× the resolution, and the moving camera's
+// view is cut out of it with smooth resampling (a CSS zoom moves in whole-pixel jumps).
+const POST = FORMAT === 'teaser';
+const OVERSAMPLE = 1.25;
+const CAPTURE_SCALE = POST ? SCALE * OVERSAMPLE : SCALE;
 const outFor = (id) => path.resolve(opt('out', FORMAT === 'teaser'
   ? path.join(here, 'out', 'teasers', `hueloop-teaser-${ORDER.indexOf(id) + 1}-${id}${SCALE >= 2.4 ? '-4k' : ''}.mp4`)
   : path.join(here, 'out', `${FORMATS[FORMAT].name}.mp4`)));
@@ -103,7 +108,7 @@ async function render(sceneId) {
   const OUT = outFor(sceneId);
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   // A fresh context for each video (nothing saved by the studio carries over).
-  const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE });
+  const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: CAPTURE_SCALE });
   await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: FONT_CSS }));
   await context.route('https://fonts.gstatic.com/**', (r) => r.abort());
   // The virtual clock (in every frame): animation frames only run when the animation steps time.
@@ -158,10 +163,44 @@ async function render(sceneId) {
   page.setDefaultTimeout(0);
   page.on('pageerror', (e) => console.error('page error:', e.message));
   const cdp = await context.newCDPSession(page);
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: SCALE, mobile: false });
-  const capture = async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: CAPTURE_SCALE, mobile: false });
+  const shoot = async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
 
-  await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render&format=${FORMAT}${sceneId ? `&scene=${sceneId}` : ''}`);
+  // The resampler: a canvas the size of the video that draws the camera's part of each picture.
+  let capture = shoot;
+  let rs;
+  if (POST) {
+    rs = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE });
+    let picture = null;
+    await rs.route('http://resample.local/**', (r) => (r.request().url().includes('/frame')
+      ? r.fulfill({ contentType: 'image/png', body: picture })
+      : r.fulfill({ contentType: 'text/html', body: `<!doctype html><style>html,body{margin:0;background:#060609;overflow:hidden}canvas{display:block;width:${W}px;height:${H}px}</style>
+<canvas id="c" width="${Math.round(W * SCALE)}" height="${Math.round(H * SCALE)}"></canvas>
+<script>
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = true;
+ctx.imageSmoothingQuality = 'high';
+let n = 0;
+window.draw = async (c, k) => {
+  const img = await createImageBitmap(await (await fetch('/frame?' + n++)).blob());
+  ctx.drawImage(img, c.x * k, c.y * k, c.w * k, c.h * k, 0, 0, cv.width, cv.height);
+  img.close();
+};
+</script>` })));
+    const rpage = await rs.newPage();
+    const rcdp = await rs.newCDPSession(rpage);
+    await rcdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: SCALE, mobile: false });
+    await rpage.goto('http://resample.local/');
+    capture = async (t) => {
+      picture = await shoot();
+      const crop = await page.evaluate((t) => window.sketch.crop(t), t);
+      await rpage.evaluate(([c, k]) => window.draw(c, k), [crop, CAPTURE_SCALE]);
+      return Buffer.from((await rcdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
+    };
+  }
+
+  await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render&format=${FORMAT}${sceneId ? `&scene=${sceneId}` : ''}${POST ? '&post' : ''}`);
   await page.waitForFunction(() => document.title === 'ready', null, { polling: 500 });
   const duration = await page.evaluate(() => window.sketch.duration);
   const TO = Number(opt('to', Math.round(duration * FPS)));
@@ -172,7 +211,7 @@ async function render(sceneId) {
     for (const f of STILLS.split(',').map(Number)) {
       await page.evaluate((t) => window.sketch.seek(t), f / FPS);
       const file = OUT.replace(/\.mp4$/, `-${String(f).padStart(3, '0')}.png`);
-      fs.writeFileSync(file, await capture());
+      fs.writeFileSync(file, await capture(f / FPS));
       console.log(`still ${f} → ${path.basename(file)}`);
     }
   } else {
@@ -182,7 +221,7 @@ async function render(sceneId) {
     const done = new Promise((res, rej) => ff.on('close', (c) => (c ? rej(new Error(`ffmpeg exited ${c}`)) : res())));
     for (let f = FROM; f < TO; f++) {
       await page.evaluate((t) => window.sketch.seek(t), f / FPS);
-      const png = await capture();
+      const png = await capture(f / FPS);
       if (!ff.stdin.write(png)) await new Promise((r) => ff.stdin.once('drain', r));
       if (f % 30 === 29) console.log(`frame ${f + 1}/${TO} · ${Math.round((Date.now() - started) / 1000)} s`);
     }
@@ -191,6 +230,7 @@ async function render(sceneId) {
     console.log(`Done: ${OUT}`);
   }
   await context.close();
+  await rs?.close();
 }
 
 for (const id of SCENE_IDS.length ? SCENE_IDS : [null]) await render(id);
