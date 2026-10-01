@@ -1,8 +1,13 @@
-// Renders the landing-page sketch animation (sketch.html) to MP4, frame by frame.
+// Renders the landing-page sketch animation (sketch.html) to MP4 with its sound, frame by frame.
 //
-//   node trailer/landing-sketch/render-sketch.mjs [--scale 1.2] [--from 0] [--to 390] [--out file.mp4]
+//   node trailer/landing-sketch/render-sketch.mjs [--format landscape|vertical] [--out file.mp4]
+//   node trailer/landing-sketch/render-sketch.mjs --from 0 --to 150     a chunk (no sound)
+//   node trailer/landing-sketch/render-sketch.mjs --stills 120,230      single frames as PNG
+//   node trailer/landing-sketch/render-sketch.mjs --sound-only video.mp4 [--format …]
+//                                                 put the sound on an already rendered video
 //
-// The page is laid out at 1600×900 and captured at --scale (1.2 → 1920×1080), 30 fps, 13 s.
+// landscape: laid out at 1600×900, captured at 1.2× → 1920×1080, 13 s.
+// vertical:  the phone layout at 432×768, captured at 2.5× → 1080×1920, 14 s.
 // The home page inside it runs on a virtual clock that the animation steps, so every frame is exact.
 // Needs Playwright and ffmpeg (FFMPEG, ffmpeg-static or PATH); GL=swiftshader without a GPU.
 
@@ -12,6 +17,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { makeSound, wav } from './sound.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
@@ -21,13 +27,17 @@ const opt = (name, def) => {
   const i = args.indexOf(`--${name}`);
   return i < 0 ? def : args[i + 1];
 };
-const W = 1600;
-const H = 900;
+const FORMATS = { landscape: { w: 1600, h: 900, scale: 1.2, duration: 13, name: 'hueloop-landing-sketch' }, vertical: { w: 432, h: 768, scale: 2.5, duration: 14, name: 'hueloop-landing-sketch-9x16' } };
+const FORMAT = FORMATS[opt('format', 'landscape')] ? opt('format', 'landscape') : 'landscape';
+const W = FORMATS[FORMAT].w;
+const H = FORMATS[FORMAT].h;
 const FPS = 30;
-const SCALE = Number(opt('scale', 1.2));
+const SCALE = Number(opt('scale', FORMATS[FORMAT].scale));
 const FROM = Number(opt('from', 0));
-const TO = Number(opt('to', 13 * FPS));
-const OUT = path.resolve(opt('out', path.join(here, 'out', 'hueloop-landing-sketch.mp4')));
+const TO = Number(opt('to', FORMATS[FORMAT].duration * FPS));
+const FULL = FROM === 0 && TO === FORMATS[FORMAT].duration * FPS;
+const SOUND_ONLY = opt('sound-only', '');
+const OUT = path.resolve(opt('out', path.join(here, 'out', `${FORMATS[FORMAT].name}.mp4`)));
 const STILLS = opt('stills', ''); // e.g. --stills 0,60,150,240,389 → PNGs instead of a video
 
 let FFMPEG = process.env.FFMPEG;
@@ -137,9 +147,29 @@ const cdp = await context.newCDPSession(page);
 await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: SCALE, mobile: false });
 const capture = async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
 
-await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render`);
+await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render&format=${FORMAT}`);
 await page.waitForFunction(() => document.title === 'ready', null, { polling: 500 });
 const started = Date.now();
+const timeline = await page.evaluate(() => window.sketch.timeline());
+
+/** Make the sound from the timeline and put it on a video (copies the picture, adds AAC audio). */
+async function addSound(video, out) {
+  const wavFile = out.replace(/\.mp4$/, '.wav');
+  fs.writeFileSync(wavFile, wav(makeSound(timeline)));
+  const tmp = `${out}.tmp.mp4`;
+  await new Promise((res, rej) => spawn(FFMPEG, ['-loglevel', 'error', '-y', '-i', video, '-i', wavFile, '-map', '0:v', '-map', '1:a',
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', tmp], { stdio: 'inherit' })
+    .on('close', (c) => (c ? rej(new Error(`ffmpeg exited ${c}`)) : res())));
+  fs.renameSync(tmp, out);
+  console.log(`Sound: ${path.basename(wavFile)} → ${path.basename(out)}`);
+}
+
+if (SOUND_ONLY) {
+  await addSound(path.resolve(SOUND_ONLY), OUT);
+  await browser.close();
+  server.close();
+  process.exit(0);
+}
 
 if (STILLS) {
   for (const f of STILLS.split(',').map(Number)) {
@@ -161,6 +191,7 @@ if (STILLS) {
   }
   ff.stdin.end();
   await done;
+  if (FULL && !args.includes('--no-sound')) await addSound(OUT, OUT);
   console.log(`Done: ${OUT}`);
 }
 await browser.close();

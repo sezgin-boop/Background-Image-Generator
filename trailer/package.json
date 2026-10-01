@@ -9,7 +9,8 @@
     "reel:plates": "node reel/render-plates.mjs",
     "carousel": "node carousel/render-carousel.mjs",
     "collection": "node carousel/render-collection.mjs",
-    "trailer": "node render.mjs"
+    "trailer": "node render.mjs",
+    "landing-sketch:vertical": "node landing-sketch/render-sketch.mjs --format vertical"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",

@@ -2,16 +2,34 @@
 // (every line measured from the real page in the iframe), then each sketched part turns into the
 // real one while the live preset blooms in behind it, and the camera settles very slowly.
 //
-//   sketch.html                    plays in real time (preview)
+//   sketch.html                    plays in real time (preview), 16:9
+//   sketch.html?format=vertical    9:16: the phone layout of the page, with a camera that follows
+//                                  the pen while it sketches, then slowly zooms out
 //   window.sketch.seek(t)          draws time t in seconds (render-sketch.mjs steps it frame by frame)
+//   window.sketch.timeline()       when each stroke and word is drawn (for the sound design)
 //
 // When the page runs inside the renderer, the iframe's animation clock (window.__rec, injected by
 // render-sketch.mjs) only moves when seek() moves it, so every frame is exact.
 
-export const FPS = 30;
-export const DURATION = 13;
-
 const $ = (s) => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+const FORMATS = {
+  landscape: { w: 1600, h: 900, duration: 13 },
+  vertical: { w: 432, h: 768, duration: 14 },
+};
+const FORMAT = FORMATS[params.get('format')] ? params.get('format') : 'landscape';
+const VERTICAL = FORMAT === 'vertical';
+export const FPS = 30;
+export const DURATION = FORMATS[FORMAT].duration;
+for (const el of [$('#stage'), $('#site')]) {
+  el.style.width = `${FORMATS[FORMAT].w}px`;
+  el.style.height = `${FORMATS[FORMAT].h}px`;
+}
+$('#sketch').setAttribute('width', String(FORMATS[FORMAT].w));
+$('#sketch').setAttribute('height', String(FORMATS[FORMAT].h));
+$('#sketch').setAttribute('viewBox', `0 0 ${FORMATS[FORMAT].w} ${FORMATS[FORMAT].h}`);
+if (VERTICAL) $('#cam').style.transformOrigin = '0 0'; // the 9:16 camera moves with translate + scale
+
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#ECEAE4';
 const NOTE = '#FFD36E';
@@ -23,8 +41,9 @@ const site = $('#site');
 // The frame, and Phantom Arc's arcs of light (the hero's first preset) as parts of it.
 const SW = Number(svg.getAttribute('width'));
 const SH = Number(svg.getAttribute('height'));
-const ARC = { cx: 0.5, cy: 1.358, rx: 0.5625, ry: 0.988 };
-const RIM = { cx: 0.5, cy: 1.111, rx: 0.79, ry: 1.136 };
+const ARC = VERTICAL ? { cx: 0.5, cy: 0.95, rx: 0.95, ry: 0.42 } : { cx: 0.5, cy: 1.358, rx: 0.5625, ry: 0.988 };
+const RIM = VERTICAL ? { cx: 0.5, cy: 0.8, rx: 1.3, ry: 0.62 } : { cx: 0.5, cy: 1.111, rx: 0.79, ry: 1.136 };
+const NOTE_SIZE = VERTICAL ? 21 : 30;
 
 // The page wakes up (its live preset starts moving) a little before the reveal.
 const WAKE = 4.8;
@@ -126,7 +145,8 @@ function stroke(pts, { start, dur, group, seed = 1, width = 1.8, color = INK, al
     svg.append(el);
     const len = el.getTotalLength();
     el.style.strokeDasharray = `${len} ${len}`;
-    strokes.push({ el, len, start: start + pass * 0.12, dur, group, alpha: pass ? alpha * 0.45 : alpha });
+    const bb = el.getBBox();
+    strokes.push({ el, len, start: start + pass * 0.12, dur, group, alpha: pass ? alpha * 0.45 : alpha, pass, x: (bb.x + bb.width / 2) / SW });
   }
 }
 function write(text, { x, y, size, width, start, dur, group, color = INK, rotate = 0, anchor = 'middle', weight = 600 }) {
@@ -158,7 +178,7 @@ function write(text, { x, y, size, width, start, dur, group, color = INK, rotate
   rect.setAttribute('y', String(bb.y - size * 0.4));
   rect.setAttribute('height', String(bb.height + size * 0.8));
   el.setAttribute('clip-path', `url(#${id})`);
-  words.push({ el: g, rect, w: bb.width + 12, start, dur, group });
+  words.push({ el: g, rect, w: bb.width + 12, start, dur, group, x: (bb.x + bb.width / 2) / SW });
 }
 function arrow(x0, y0, x1, y1, { start, dur, group, bend = 0.25, seed = 3, color = NOTE }) {
   const mx = (x0 + x1) / 2 + (y1 - y0) * bend;
@@ -228,9 +248,15 @@ function build() {
 
   // Nav: the floating bar, the wordmark, the links and the button
   const nav = box(q('.nav'));
-  stroke(roundRectPts(nav.x, nav.y, nav.w, nav.h, 20), { start: 0.55, dur: 1.0, group: 'nav', seed: 11 });
+  stroke(roundRectPts(nav.x, nav.y, nav.w, nav.h, nav.h * 0.32), { start: 0.55, dur: 1.0, group: 'nav', seed: 11 });
   const wm = box(q('.wordmark'));
-  write('hueloop', { x: wm.x, y: wm.cy, size: 34, start: 0.95, dur: 0.55, group: 'nav', anchor: 'start', weight: 700 });
+  write('hueloop', { x: wm.x, y: wm.cy, size: wm.h * 1.15, start: 0.95, dur: 0.55, group: 'nav', anchor: 'start', weight: 700 });
+  const menu = q('.nav-menu');
+  if (visible(menu)) {
+    const m = box(menu);
+    stroke(roundRectPts(m.x, m.y, m.w, m.h, 10), { start: 1.75, dur: 0.35, group: 'nav', seed: 31, twice: false });
+    for (const [i, dy] of [-4, 4].entries()) stroke([[m.x + 12, m.cy + dy], [m.x + m.w - 12, m.cy + dy]], { start: 1.95 + i * 0.1, dur: 0.15, group: 'nav', seed: 32 + i, twice: false, amp: 0.4 });
+  }
   const links = [...doc.querySelectorAll('.nav-links a, .nav-signin-wide')].filter(visible);
   links.forEach((a, i) => {
     const b = box(a);
@@ -238,7 +264,7 @@ function build() {
   });
   const nb = box(q('.nav-actions .btn'));
   stroke(roundRectPts(nb.x, nb.y, nb.w, nb.h, nb.h / 2), { start: 1.45, dur: 0.45, group: 'nav', seed: 30 });
-  write('Open Studio', { x: nb.cx, y: nb.cy, size: 22, start: 1.7, dur: 0.35, group: 'nav' });
+  write('Open Studio', { x: nb.cx, y: nb.cy, size: nb.h * 0.5, start: 1.7, dur: 0.35, group: 'nav' });
 
   // The live preset: Phantom Arc's two arcs of light (fitted to the preset's render, as parts of the frame)
   stroke(ellipsePts(ARC.cx * SW, ARC.cy * SH, ARC.rx * SW, ARC.ry * SH, Math.PI, Math.PI * 2, 80), { start: 1.25, dur: 1.7, group: 'arc', seed: 40, width: 2.2 });
@@ -251,10 +277,12 @@ function build() {
   stroke(ellipsePts(dot.cx, dot.cy, dot.w / 2, dot.h / 2, 0, Math.PI * 2.1, 20), { start: 2.25, dur: 0.25, group: 'chip', seed: 51, twice: false });
   const chipText = q('.hero-inner .chip > span:last-child');
   const ct = box(chipText);
-  write(chipText.textContent.trim(), { x: ct.cx, y: chip.cy, size: 22, width: ct.w, start: 2.35, dur: 0.4, group: 'chip' });
+  write(chipText.textContent.trim(), { x: ct.cx, y: chip.cy, size: chip.h * 0.55, width: ct.w, start: 2.35, dur: 0.4, group: 'chip' });
 
-  textLines(q('.hero-title')).forEach((l, i) => {
-    write(l.text, { x: l.x + l.w / 2, y: l.y + l.h * 0.55, size: l.h * 0.92, width: l.w * 0.96, start: 2.45 + i * 0.75, dur: 0.85, group: 'title', weight: 700 });
+  const titleLines = textLines(q('.hero-title'));
+  const lineGap = titleLines.length > 2 ? 1.5 / (titleLines.length - 1) : 0.75; // the headline always takes about the same time
+  titleLines.forEach((l, i) => {
+    write(l.text, { x: l.x + l.w / 2, y: l.y + l.h * 0.55, size: l.h * 0.92, width: l.w * 0.96, start: 2.45 + i * lineGap, dur: 0.85, group: 'title', weight: 700 });
   });
   const shine = textLines(q('.hero-title .shine'));
   const last = shine[shine.length - 1];
@@ -268,7 +296,7 @@ function build() {
   const labels = ['Start creating — free →', '▶  See how it works'];
   btns.forEach((b, i) => {
     stroke(roundRectPts(b.x, b.y, b.w, b.h, b.h / 2), { start: 3.95 + i * 0.22, dur: 0.5, group: 'cta', seed: 80 + i });
-    write(labels[i], { x: b.cx, y: b.cy, size: 27, start: 4.2 + i * 0.22, dur: 0.4, group: 'cta' });
+    write(labels[i], { x: b.cx, y: b.cy, size: b.h * 0.48, start: 4.2 + i * 0.22, dur: 0.4, group: 'cta' });
   });
   const fine = box(q('.hero-inner .fine'));
   const dots = [];
@@ -278,21 +306,87 @@ function build() {
   const now = box(q('#hero-now'));
   if (now.w) {
     stroke(roundRectPts(now.x, now.y, now.w, now.h, 14), { start: 4.5, dur: 0.45, group: 'now', seed: 100 });
-    write('live now ·  ·  ·', { x: now.x + 18, y: now.cy, size: 24, start: 4.7, dur: 0.4, group: 'now', anchor: 'start' });
+    write('live now ·  ·  ·', { x: now.x + 18, y: now.cy, size: Math.min(24, now.h * 0.4), start: 4.7, dur: 0.4, group: 'now', anchor: 'start' });
   }
-  const cue = box(q('.scroll-cue'));
-  stroke(roundRectPts(cue.x, cue.y, cue.w, cue.h, 12), { start: 4.65, dur: 0.3, group: 'now', seed: 110, twice: false });
+  const cueEl = q('.scroll-cue');
+  if (visible(cueEl)) {
+    const cue = box(cueEl);
+    stroke(roundRectPts(cue.x, cue.y, cue.w, cue.h, 12), { start: 4.65, dur: 0.3, group: 'now', seed: 110, twice: false });
+  }
 
   // Margin notes
-  write('a live preset — loops forever', { x: 0.85 * SW, y: 0.235 * SH, size: 30, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -5 });
-  const ax = 0.885 * SW;
-  const ay = ARC.cy * SH - ARC.ry * SH * Math.sqrt(Math.max(0, 1 - ((ax - ARC.cx * SW) / (ARC.rx * SW)) ** 2));
-  arrow(0.875 * SW, 0.275 * SH, ax, ay - 14, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
+  const arcY = (x) => ARC.cy * SH - ARC.ry * SH * Math.sqrt(Math.max(0, 1 - ((x - ARC.cx * SW) / (ARC.rx * SW)) ** 2));
   const cta = btns[0];
-  stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 26, cta.h / 2 + 16, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2.2, twice: false });
-  write('free!', { x: cta.x - 64, y: cta.y - 22, size: 30, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
   const title = box(q('.hero-title'));
-  write('big + calm', { x: title.x + 40, y: title.y - 6, size: 28, start: 3.3, dur: 0.45, group: 'notes', color: NOTE, rotate: -6 });
+  if (VERTICAL) {
+    const nx = 0.62 * SW;
+    const ny = (box(q('.hero-lede')).y + title.y + title.h) / 2 + 2;
+    write('a live preset — loops forever', { x: nx, y: ny, size: NOTE_SIZE, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -4 });
+    arrow(0.86 * SW, ny + 12, 0.9 * SW, arcY(0.9 * SW) - 10, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
+    stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 14, cta.h / 2 + 12, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2, twice: false });
+    write('free!', { x: cta.x + cta.w - 14, y: cta.y - 16, size: NOTE_SIZE, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
+    write('big + calm', { x: title.x + 46, y: title.y - 10, size: NOTE_SIZE, start: 3.3, dur: 0.45, group: 'notes', color: NOTE, rotate: -6 });
+  } else {
+    write('a live preset — loops forever', { x: 0.85 * SW, y: 0.235 * SH, size: NOTE_SIZE, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -5 });
+    const ax = 0.885 * SW;
+    arrow(0.875 * SW, 0.275 * SH, ax, arcY(ax) - 14, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
+    stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 26, cta.h / 2 + 16, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2.2, twice: false });
+    write('free!', { x: cta.x - 64, y: cta.y - 22, size: NOTE_SIZE, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
+    write('big + calm', { x: title.x + 40, y: title.y - 6, size: 28, start: 3.3, dur: 0.45, group: 'notes', color: NOTE, rotate: -6 });
+  }
+
+  // The 9:16 camera follows the pen: close on the nav, down the chip and headline to the buttons.
+  const at = (sel) => box(q(sel));
+  const lede = at('.hero-lede');
+  camKeys = [
+    { t: 0, x: nav.x + nav.w * 0.3, y: nav.cy + 40, s: 1.85 },
+    { t: 1.1, x: nav.x + nav.w * 0.55, y: nav.cy + 60, s: 1.8 },
+    { t: 2.0, x: chip.cx, y: chip.cy + 40, s: 1.65 },
+    { t: 2.9, x: SW / 2, y: title.y + title.h * 0.35, s: 1.5 },
+    { t: 3.8, x: SW / 2, y: title.y + title.h * 0.85, s: 1.45 },
+    { t: 4.6, x: SW / 2, y: (lede.cy + cta.cy) / 2, s: 1.45 },
+    { t: 5.2, x: SW / 2, y: cta.cy, s: 1.38 },
+  ];
+}
+let camKeys = [];
+
+/** Camera at time t (9:16): a smooth path through the keys, then a slow zoom out to the full page. */
+function camera(t) {
+  const k = camKeys;
+  const end = k[k.length - 1];
+  let x, y, s;
+  if (t <= end.t) {
+    let i = 0;
+    while (i < k.length - 2 && t > k[i + 1].t) i++;
+    const a = k[i];
+    const b = k[i + 1];
+    const h = b.t - a.t;
+    const u = (t - a.t) / h;
+    // Hermite curve with tangents from the neighbours: smooth through every key, never stopping
+    const tan = (j, key) => (j <= 0 || j >= k.length - 1 ? 0 : (k[j + 1][key] - k[j - 1][key]) / (k[j + 1].t - k[j - 1].t));
+    const hm = (key) => {
+      const u2 = u * u;
+      const u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * a[key] + (u3 - 2 * u2 + u) * h * tan(i, key) + (-2 * u3 + 3 * u2) * b[key] + (u3 - u2) * h * tan(i + 1, key);
+    };
+    x = hm('x');
+    y = hm('y');
+    s = hm('s');
+  } else {
+    // the slow ending: pull back to the whole page, slower and slower
+    const e = 1 - Math.pow(1 - prog(t, end.t, DURATION - end.t), 4);
+    x = end.x + (SW / 2 - end.x) * e;
+    y = end.y + (SH / 2 - end.y) * e;
+    s = end.s + (1.0 - end.s) * e;
+  }
+  // a little hand-held float, so the shot is never completely still
+  x += Math.sin(t * 0.9) * 2.2;
+  y += Math.cos(t * 0.7) * 1.8;
+  const sc = Math.max(s, 1.004);
+  // keep the page filling the frame
+  const tx = Math.min(0, Math.max(SW - SW * sc, SW / 2 - x * sc));
+  const ty = Math.min(0, Math.max(SH - SH * sc, SH / 2 - y * sc));
+  return `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
 }
 
 // ---- Timeline
@@ -311,9 +405,13 @@ function setReal(el, a, { move = true } = {}) {
 
 let vtSent = 0; // seconds of page time already given to the iframe
 function frame(t) {
-  // Camera: still while it's a sketch, then a slow push-in that keeps slowing down until the end.
-  const c = 1 - Math.pow(1 - prog(t, 4.8, DURATION - 4.8), 4);
-  cam.style.transform = `scale(${1 + 0.025 * c})`;
+  if (VERTICAL) {
+    cam.style.transform = camera(t);
+  } else {
+    // Camera: still while it's a sketch, then a slow push-in that keeps slowing down until the end.
+    const c = 1 - Math.pow(1 - prog(t, 4.8, DURATION - 4.8), 4);
+    cam.style.transform = `scale(${1 + 0.025 * c})`;
+  }
 
   grid.style.opacity = String(0.55 * prog(t, 0, 0.8) * (1 - inOut(prog(t, 4.9, 1.7))));
 
@@ -390,7 +488,17 @@ const ready = (async () => {
   document.title = 'ready';
 })();
 
-window.sketch = { ready, fps: FPS, duration: DURATION, async seek(t) { await ready; frame(t); } };
+/** When things are drawn, for the sound: each stroke and word with its start, length and place. */
+function timeline() {
+  return {
+    duration: DURATION,
+    reveal: REVEAL,
+    strokes: strokes.filter((s) => !s.pass).map((s) => ({ start: s.start, dur: s.dur, len: s.len, group: s.group, x: s.x })),
+    words: words.map((w) => ({ start: w.start, dur: w.dur, w: w.w, group: w.group, x: w.x })),
+  };
+}
+
+window.sketch = { ready, fps: FPS, duration: DURATION, format: FORMAT, timeline, async seek(t) { await ready; frame(t); } };
 
 // Preview: open sketch.html in a browser and it plays (and loops) in real time.
 if (!new URLSearchParams(location.search).has('render')) {
