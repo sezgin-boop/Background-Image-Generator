@@ -3,8 +3,9 @@
 // real one while the live preset blooms in behind it, and the camera settles very slowly.
 //
 //   sketch.html                    plays in real time (preview), 16:9
-//   sketch.html?format=vertical    9:16: the phone layout of the page, with a camera that follows
-//                                  the pen while it sketches, then slowly zooms out
+//   sketch.html?format=story       9:16 for Stories: the same desktop page as a screen in 3D space,
+//                                  a camera that flies close over it while it's sketched, then pulls
+//                                  back and turns as it comes alive, and settles slowly
 //   window.sketch.seek(t)          draws time t in seconds (render-sketch.mjs steps it frame by frame)
 //
 // When the page runs inside the renderer, the iframe's animation clock (window.__rec, injected by
@@ -12,22 +13,21 @@
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
+// The page is always the desktop layout (1600×900); a Story frames it in 9:16 with a 3D camera.
 const FORMATS = {
-  landscape: { w: 1600, h: 900, duration: 13 },
-  vertical: { w: 432, h: 768, duration: 14 },
+  landscape: { stage: [1600, 900], duration: 13 },
+  story: { stage: [1080, 1920], duration: 14 },
 };
 const FORMAT = FORMATS[params.get('format')] ? params.get('format') : 'landscape';
-const VERTICAL = FORMAT === 'vertical';
+const STORY = FORMAT === 'story';
+const PAGE_W = 1600;
+const PAGE_H = 900;
+const [STAGE_W, STAGE_H] = FORMATS[FORMAT].stage;
 export const FPS = 30;
 export const DURATION = FORMATS[FORMAT].duration;
-for (const el of [$('#stage'), $('#site')]) {
-  el.style.width = `${FORMATS[FORMAT].w}px`;
-  el.style.height = `${FORMATS[FORMAT].h}px`;
-}
-$('#sketch').setAttribute('width', String(FORMATS[FORMAT].w));
-$('#sketch').setAttribute('height', String(FORMATS[FORMAT].h));
-$('#sketch').setAttribute('viewBox', `0 0 ${FORMATS[FORMAT].w} ${FORMATS[FORMAT].h}`);
-if (VERTICAL) $('#cam').style.transformOrigin = '0 0'; // the 9:16 camera moves with translate + scale
+$('#stage').style.width = `${STAGE_W}px`;
+$('#stage').style.height = `${STAGE_H}px`;
+if (STORY) document.body.classList.add('story');
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#ECEAE4';
@@ -40,13 +40,9 @@ const site = $('#site');
 // The frame, and Phantom Arc's arcs of light (the hero's first preset) as parts of it.
 const SW = Number(svg.getAttribute('width'));
 const SH = Number(svg.getAttribute('height'));
-const ARC = VERTICAL ? { cx: 0.5, cy: 1.16, rx: 1.6, ry: 0.8 } : { cx: 0.5, cy: 1.358, rx: 0.5625, ry: 0.988 };
-const RIM = VERTICAL ? { cx: 0.5, cy: 1.1, rx: 2.2, ry: 1.02 } : { cx: 0.5, cy: 1.111, rx: 0.79, ry: 1.136 };
-const NOTE_SIZE = VERTICAL ? 21 : 30;
-
-// The page wakes up (its live preset starts moving) a little before the reveal, but late enough that
-// it stays on its first preset (Phantom Arc) to the end: the hero moves on after 10 s of page time.
-const WAKE = Math.min(4.8, DURATION - 8.2);
+const ARC = { cx: 0.5, cy: 1.358, rx: 0.5625, ry: 0.988 };
+const RIM = { cx: 0.5, cy: 1.111, rx: 0.79, ry: 1.136 };
+const NOTE_SIZE = 30;
 
 // ---- Easing and randomness
 
@@ -317,82 +313,67 @@ function build() {
   const arcY = (x) => ARC.cy * SH - ARC.ry * SH * Math.sqrt(Math.max(0, 1 - ((x - ARC.cx * SW) / (ARC.rx * SW)) ** 2));
   const cta = btns[0];
   const title = box(q('.hero-title'));
-  if (VERTICAL) {
-    // in the gap between the nav and the chip, with an arrow down the right margin to the arc
-    const ny = (nav.y + nav.h + chip.y) / 2;
-    write('a live preset — loops forever', { x: 0.56 * SW, y: ny, size: NOTE_SIZE, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -4 });
-    arrow(0.88 * SW, ny + 14, 0.94 * SW, arcY(0.94 * SW) - 8, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
-    stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 10, cta.h / 2 + 12, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2, twice: false });
-    write('free!', { x: cta.x + cta.w - 44, y: cta.y - 18, size: NOTE_SIZE, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
-    write('big + calm', { x: title.x + 46, y: title.y - 10, size: NOTE_SIZE, start: 3.3, dur: 0.45, group: 'notes', color: NOTE, rotate: -6 });
-  } else {
-    write('a live preset — loops forever', { x: 0.85 * SW, y: 0.235 * SH, size: NOTE_SIZE, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -5 });
-    const ax = 0.885 * SW;
-    arrow(0.875 * SW, 0.275 * SH, ax, arcY(ax) - 14, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
-    stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 26, cta.h / 2 + 16, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2.2, twice: false });
-    write('free!', { x: cta.x - 64, y: cta.y - 22, size: NOTE_SIZE, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
-    write('big + calm', { x: title.x + 40, y: title.y - 6, size: 28, start: 3.3, dur: 0.45, group: 'notes', color: NOTE, rotate: -6 });
-  }
+  write('a live preset — loops forever', { x: 0.85 * SW, y: 0.235 * SH, size: NOTE_SIZE, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -5 });
+  const ax = 0.885 * SW;
+  arrow(0.875 * SW, 0.275 * SH, ax, arcY(ax) - 14, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
+  stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 26, cta.h / 2 + 16, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2.2, twice: false });
+  write('free!', { x: cta.x - 64, y: cta.y - 22, size: NOTE_SIZE, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
+  write('big + calm', { x: title.x + 40, y: title.y - 6, size: 28, start: 3.3, dur: 0.45, group: 'notes', color: NOTE, rotate: -6 });
 
-  // The 9:16 camera follows the pen: close on the nav, down the chip and headline to the buttons.
+  // The Story camera: close and at an angle, following the pen across the page (page px; s = zoom;
+  // rx/ry/rz = tilt, turn and roll in degrees), then one long move back as it comes alive.
   const at = (sel) => box(q(sel));
   const lede = at('.hero-lede');
-  // Close enough to feel the pen, wide enough to keep the page's words whole.
+  const tl = textLines(q('.hero-title'));
+  const l1 = tl[0] || title;
+  const l2 = tl[tl.length - 1] || title;
   camKeys = [
-    { t: 0, x: nav.x + nav.w * 0.32, y: nav.cy + 70, s: 1.5 },
-    { t: 1.2, x: nav.x + nav.w * 0.62, y: nav.cy + 90, s: 1.45 },
-    { t: 2.1, x: SW / 2, y: chip.cy + 40, s: 1.3 },
-    { t: 3.0, x: SW / 2, y: title.y + title.h * 0.4, s: 1.18 },
-    { t: 3.9, x: SW / 2, y: (title.y + title.h + lede.cy) / 2, s: 1.15 },
-    { t: 4.7, x: SW / 2, y: (lede.cy + cta.cy) / 2, s: 1.18 },
-    { t: 5.3, x: SW / 2, y: cta.y, s: 1.16 },
+    { t: 0, x: nav.x + nav.w * 0.15, y: nav.cy + 30, s: 2.05, rx: 20, ry: -20, rz: -3 },
+    { t: 1.3, x: nav.x + nav.w * 0.78, y: nav.cy + 40, s: 1.95, rx: 15, ry: 17, rz: 2 },
+    { t: 2.3, x: chip.cx, y: chip.cy + 20, s: 1.85, rx: 20, ry: -6, rz: -1 },
+    { t: 3.2, x: l1.x + l1.w * 0.3, y: l1.y + l1.h / 2, s: 1.5, rx: 11, ry: 18, rz: 1.5 },
+    { t: 4.1, x: l2.x + l2.w * 0.68, y: l2.y + l2.h / 2 + 30, s: 1.4, rx: 8, ry: -16, rz: -1.5 },
+    { t: 5.0, x: cta.cx + 40, y: (lede.cy + cta.cy) / 2 + 40, s: 1.35, rx: 16, ry: 9, rz: 0.5 },
+    { t: 7.4, x: PAGE_W / 2, y: PAGE_H / 2, s: 0.66, rx: 24, ry: -18, rz: -4 },
+    { t: DURATION, x: PAGE_W / 2, y: PAGE_H / 2, s: 0.6, rx: 6, ry: -6, rz: -0.5 },
   ];
 }
 let camKeys = [];
 
-/** Camera at time t (9:16): a smooth path through the keys, then a slow zoom out to the full page. */
-function camera(t) {
+/**
+ * The Story camera at time t: a smooth path through the keys (Hermite curves with tangents from the
+ * neighbours, so it never stops at a key; zoom eased in log space so it feels even), ending at rest.
+ */
+function camera3d(t) {
   const k = camKeys;
-  const end = k[k.length - 1];
-  let x, y, s;
-  if (t <= end.t) {
-    let i = 0;
-    while (i < k.length - 2 && t > k[i + 1].t) i++;
-    const a = k[i];
-    const b = k[i + 1];
-    const h = b.t - a.t;
-    const u = (t - a.t) / h;
-    // Hermite curve with tangents from the neighbours: smooth through every key, never stopping
-    const tan = (j, key) => (j <= 0 || j >= k.length - 1 ? 0 : (k[j + 1][key] - k[j - 1][key]) / (k[j + 1].t - k[j - 1].t));
-    const hm = (key) => {
-      const u2 = u * u;
-      const u3 = u2 * u;
-      return (2 * u3 - 3 * u2 + 1) * a[key] + (u3 - 2 * u2 + u) * h * tan(i, key) + (-2 * u3 + 3 * u2) * b[key] + (u3 - u2) * h * tan(i + 1, key);
-    };
-    x = hm('x');
-    y = hm('y');
-    s = hm('s');
-  } else {
-    // the slow ending: pull back to the whole page, slower and slower
-    const e = 1 - Math.pow(1 - prog(t, end.t, DURATION - end.t), 4);
-    x = end.x + (SW / 2 - end.x) * e;
-    y = end.y + (SH / 2 - end.y) * e;
-    s = end.s + (1.0 - end.s) * e;
-  }
-  // a little hand-held float, so the shot is never completely still
-  x += Math.sin(t * 0.9) * 2.2;
-  y += Math.cos(t * 0.7) * 1.8;
-  const sc = Math.max(s, 1.004);
-  // keep the page filling the frame
-  const tx = Math.min(0, Math.max(SW - SW * sc, SW / 2 - x * sc));
-  const ty = Math.min(0, Math.max(SH - SH * sc, SH / 2 - y * sc));
-  return `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
+  let i = 0;
+  while (i < k.length - 2 && t > k[i + 1].t) i++;
+  const a = k[i];
+  const b = k[i + 1];
+  const h = b.t - a.t;
+  const u = clamp01((t - a.t) / h);
+  const val = (key, j) => (key === 's' ? Math.log(k[j].s) : k[j][key]);
+  const tan = (j, key) => (j <= 0 || j >= k.length - 1 ? 0 : (val(key, j + 1) - val(key, j - 1)) / (k[j + 1].t - k[j - 1].t));
+  const hm = (key) => {
+    const u2 = u * u;
+    const u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * val(key, i) + (u3 - 2 * u2 + u) * h * tan(i, key) + (-2 * u3 + 3 * u2) * val(key, i + 1) + (u3 - u2) * h * tan(i + 1, key);
+  };
+  // a little hand-held float on top
+  const x = hm('x') + Math.sin(t * 0.8) * 3;
+  const y = hm('y') + Math.cos(t * 0.6) * 2;
+  const s = Math.exp(hm('s'));
+  return `translate(${STAGE_W / 2}px, ${STAGE_H / 2}px) rotateX(${hm('rx').toFixed(3)}deg) rotateY(${hm('ry').toFixed(3)}deg) rotateZ(${hm('rz').toFixed(3)}deg) scale(${s.toFixed(4)}) translate(${(-x).toFixed(2)}px, ${(-y).toFixed(2)}px)`;
 }
 
 // ---- Timeline
 
-// When each part stops being a sketch and becomes the real thing.
-const REVEAL = { bg: 5.0, arc: 5.3, nav: 5.55, chip: 5.85, title: 6.05, lede: 6.3, cta: 6.5, fine: 6.7, now: 6.85, notes: 6.6 };
+// When each part stops being a sketch and becomes the real thing (in a Story, during the pull-back).
+const SHIFT = STORY ? 1.3 : 0;
+const REVEAL = Object.fromEntries(Object.entries({ bg: 5.0, arc: 5.3, nav: 5.55, chip: 5.85, title: 6.05, lede: 6.3, cta: 6.5, fine: 6.7, now: 6.85, notes: 6.6 }).map(([k, v]) => [k, v + SHIFT]));
+// The page wakes up (its live preset starts moving) a little before the reveal, but late enough that
+// it stays on its first preset (Phantom Arc) to the end: the hero moves on after 10 s of page time.
+const WAKE = Math.min(REVEAL.bg - 0.2, DURATION - 8.2);
 const REAL_IN = 1.0; // seconds for a real part to come in
 const SKETCH_OUT = 0.7;
 
@@ -405,15 +386,15 @@ function setReal(el, a, { move = true } = {}) {
 
 let vtSent = 0; // seconds of page time already given to the iframe
 function frame(t) {
-  if (VERTICAL) {
-    cam.style.transform = camera(t);
+  if (STORY) {
+    cam.style.transform = camera3d(t);
   } else {
     // Camera: still while it's a sketch, then a slow push-in that keeps slowing down until the end.
     const c = 1 - Math.pow(1 - prog(t, 4.8, DURATION - 4.8), 4);
     cam.style.transform = `scale(${1 + 0.025 * c})`;
   }
 
-  grid.style.opacity = String(0.55 * prog(t, 0, 0.8) * (1 - inOut(prog(t, 4.9, 1.7))));
+  grid.style.opacity = String(0.55 * prog(t, 0, 0.8) * (1 - inOut(prog(t, REVEAL.bg - 0.1, 1.7))));
 
   for (const s of strokes) {
     const p = drawEase(prog(t, s.start, s.dur));
@@ -436,6 +417,7 @@ function frame(t) {
     el.style.setProperty('mask-image', mask, 'important');
     el.style.setProperty('opacity', String(Math.min(1, bloom * 1.6)), 'important');
   }
+  if (STORY) $('#glow').style.opacity = String(bloom * 0.9);
   for (const g of ['nav', 'chip', 'title', 'lede', 'cta', 'fine', 'now']) {
     const a = out3(prog(t, REVEAL[g], REAL_IN));
     for (const el of real[g]) setReal(el, a, { move: g !== 'nav' });

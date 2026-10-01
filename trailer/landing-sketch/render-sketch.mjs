@@ -1,11 +1,11 @@
 // Renders the landing-page sketch animation (sketch.html) to MP4, frame by frame (no sound).
 //
-//   node trailer/landing-sketch/render-sketch.mjs [--format landscape|vertical] [--out file.mp4]
+//   node trailer/landing-sketch/render-sketch.mjs [--format landscape|story] [--out file.mp4]
 //   node trailer/landing-sketch/render-sketch.mjs --from 0 --to 150     a chunk
 //   node trailer/landing-sketch/render-sketch.mjs --stills 120,230      single frames as PNG
 //
 // landscape: laid out at 1600×900, captured at 1.2× → 1920×1080, 13 s.
-// vertical:  the phone layout at 432×768, captured at 2.5× → 1080×1920, 14 s.
+// story:     the same desktop page as a screen in 3D space, 1080×1920, 14 s.
 // The home page inside it runs on a virtual clock that the animation steps, so every frame is exact.
 // Needs Playwright and ffmpeg (FFMPEG, ffmpeg-static or PATH); GL=swiftshader without a GPU.
 
@@ -24,7 +24,7 @@ const opt = (name, def) => {
   const i = args.indexOf(`--${name}`);
   return i < 0 ? def : args[i + 1];
 };
-const FORMATS = { landscape: { w: 1600, h: 900, scale: 1.2, duration: 13, name: 'hueloop-landing-sketch' }, vertical: { w: 432, h: 768, scale: 2.5, duration: 14, name: 'hueloop-landing-sketch-9x16' } };
+const FORMATS = { landscape: { w: 1600, h: 900, scale: 1.2, duration: 13, name: 'hueloop-landing-sketch' }, story: { w: 1080, h: 1920, scale: 1, duration: 14, name: 'hueloop-landing-sketch-story' } };
 const FORMAT = FORMATS[opt('format', 'landscape')] ? opt('format', 'landscape') : 'landscape';
 const W = FORMATS[FORMAT].w;
 const H = FORMATS[FORMAT].h;

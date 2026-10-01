@@ -8,8 +8,14 @@
     @font-face { font-family: Caveat; src: url(../fonts/Caveat.woff2) format("woff2"); font-weight: 400 700; }
     html, body { margin: 0; background: #060609; overflow: hidden; }
     #stage { position: relative; width: 1600px; height: 900px; overflow: hidden; background: #060609; }
-    #cam { position: absolute; inset: 0; transform-origin: 50% 26%; }
+    #cam { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 50% 26%; }
     #site { position: absolute; inset: 0; width: 1600px; height: 900px; border: 0; }
+    #glow { display: none; }
+    /* Story (9:16): the page is a screen floating in dark space, seen by a 3D camera */
+    body.story #stage { perspective: 2600px; perspective-origin: 50% 50%; background: radial-gradient(90% 55% at 50% 48%, #0d0d18, #050507 75%); }
+    body.story #cam { transform-origin: 0 0; border-radius: 22px; overflow: hidden; background: #060609; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 70px 180px rgba(0, 0, 0, 0.75); }
+    body.story #sketch { overflow: hidden; }
+    body.story #glow { display: block; position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(48% 20% at 50% 54%, rgba(61, 92, 255, 0.5), transparent 70%); filter: blur(40px); }
     #grid {
       position: absolute; inset: 0; pointer-events: none;
       background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 1px, transparent 1.6px) 0 0 / 24px 24px;
@@ -20,6 +26,7 @@
 </head>
 <body>
 <div id="stage">
+  <div id="glow"></div>
   <div id="cam">
     <iframe id="site" src="/index.html" scrolling="no" title="Hueloop home page"></iframe>
     <div id="grid"></div>

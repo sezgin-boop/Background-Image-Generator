@@ -10,7 +10,7 @@
     "carousel": "node carousel/render-carousel.mjs",
     "collection": "node carousel/render-collection.mjs",
     "trailer": "node render.mjs",
-    "landing-sketch:vertical": "node landing-sketch/render-sketch.mjs --format vertical"
+    "landing-sketch:story": "node landing-sketch/render-sketch.mjs --format story"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",
