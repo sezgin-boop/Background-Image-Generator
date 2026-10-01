@@ -15,7 +15,7 @@ export const RELEASES = [
       {
         icon: 'sparkles', tone: 'pink', title: 'Film grain presets',
         short: 'Soft, out-of-focus color under heavy grain: a flame, a glowing wave, a chevron, a moon in static.',
-        text: 'A new group of presets, Film grain, made from your references and in cinematic colors: Ember Veil (a licking flame in cream, orange and navy), Tidal Glow (a pale glowing wave through teal), Rose Chevron (a dark stroke bent into a chevron with a rose glow) and Static Moon (a dark moon in black-and-white static), then Teal & Amber, Neon Noir, Amber Chevron, Midnight Chevron, Blood Moon, Dune Haze, Moss Film and Violet Hour. They all move slowly over a 32-second loop: the shapes swirl and settle, the chevrons sway and the static flickers, every loop seamless. Customize has their colors, warp, blur, grain and how much they flow.',
+        text: 'A new group of presets, Film grain, made from your references and in cinematic colors: Ember Veil (a licking flame in cream, orange and navy), Tidal Glow (a pale glowing wave through teal), Rose Chevron (a dark stroke bent into a chevron with a rose glow) and Static Moon (a dark moon in black-and-white static), then Teal & Amber, Neon Noir, Amber Chevron, Midnight Chevron, Blood Moon, Dune Haze, Moss Film and Violet Hour. They all move slowly within a 12-second loop: the shapes drift and settle, the chevrons sway and the grain and static flicker like film, every loop seamless. Customize has their colors, warp, blur, grain, drift and an optional swirl.',
         presets: ['ember-veil', 'tidal-glow', 'rose-chevron', 'static-moon', 'neon-noir', 'midnight-chevron'],
         try: { type: 'filter', id: 'film', label: 'See Film grain' },
       },
