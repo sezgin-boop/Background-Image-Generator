@@ -145,6 +145,11 @@ async function main() {
     onChange: (what) => {
       if (what === 'selection-drawn') inspector?.syncLive();
       if (what === 'zoom') syncZoom();
+      if (what === 'crop') {
+        // "Move in frame" on a phone: the sheets make way, so the photo is big.
+        document.body.classList.toggle('cropping', !!board.cropId);
+        if (board.cropId && window.matchMedia('(max-width: 1000px)').matches) panels?.setView('');
+      }
     },
     onContext: (c) => {
       if (c.type === 'page') {
@@ -251,7 +256,11 @@ async function main() {
       panels.sync('uploads');
     },
     onEditStudio: (scope) => editInStudio(scope),
-    onChange: () => requestAnimationFrame(() => board.layout()),
+    onChange: () => {
+      // A panel put away gives the selected photo or text its settings back.
+      if (document.body.classList.contains('left-collapsed')) document.body.classList.remove('panel-over');
+      requestAnimationFrame(() => board.layout());
+    },
   });
   // Contact us: an idea, a bug report or a question, from the bottom of the rail.
   const feedback = createFeedback({
@@ -448,6 +457,7 @@ async function main() {
   // ---- Changes: saved in this browser as you work (the layout, and a copy in Your layouts).
   let saveTimer = 0;
   let libTimer = 0;
+  let lastSel = '';
   let pendingBg = null;
   async function saveNow() {
     clearTimeout(libTimer);
@@ -531,6 +541,11 @@ async function main() {
     }
     syncTop();
     document.body.classList.toggle('has-sel', store.sel.length > 0);
+    const selKey = store.sel.join(',');
+    if (selKey !== lastSel) {
+      lastSel = selKey;
+      document.body.classList.remove('panel-over');
+    }
     if (kind === 'sel' || kind === 'history') return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -561,6 +576,17 @@ async function main() {
   const narrow = window.matchMedia('(max-width: 1000px)');
   stage.addEventListener('pointerdown', () => {
     if (narrow.matches && !document.body.classList.contains('left-collapsed')) panels.setView('');
+  }, true);
+  // A tab tapped while something is selected opens its panel over that one's settings. The
+  // selection stays, so a photo picked in Photos still goes into the selected frame.
+  $('rail').addEventListener('click', (e) => {
+    const b = e.target.closest('.rail-btn[data-view]');
+    if (!b || !narrow.matches) return;
+    if (board.cropId) board.setCrop('');
+    if (!store.sel.length || document.body.classList.contains('panel-over')) return;
+    e.stopPropagation();
+    document.body.classList.add('panel-over');
+    panels.setView(b.dataset.view);
   }, true);
   stage.addEventListener('dragover', (e) => {
     const types = [...(e.dataTransfer?.types || [])];

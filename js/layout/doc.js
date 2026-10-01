@@ -2,7 +2,7 @@
 // each a Hueloop background with photos, text, shapes and icons on top. Positions and sizes are in
 // the format's own pixels (a 1080 × 1350 post is 1080 wide), so the numbers match what gets posted.
 
-import { hydrate, clone } from '../state.js';
+import { hydrate, clone, defaultState } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { cleanAnim, scaleAnim } from './anim.js';
 
@@ -52,6 +52,29 @@ export function presetBg(id) {
   s.name = p.name;
   s.preset = p.id;
   return s;
+}
+
+/** No design behind the page: one plain color, with no grain, glow or motion. */
+export function plainBg(color, name = 'Plain color') {
+  const s = hydrate(defaultState());
+  s.name = name;
+  s.gradient.space = 'srgb'; // the exact color, with no round trip through another color space
+  s.gradient.stops.forEach((st) => (st.color = color));
+  Object.assign(s.distort, { warp: 0, liquid: 0, flow: 0 });
+  Object.assign(s.effects, { grain: 0, glow: 0, vignette: 0 });
+  Object.assign(s.anim, { evolve: 0, drift: 0, meshMotion: 0 });
+  return s;
+}
+
+/** A small picture of a plain background, for where a design shows its thumbnail. */
+export const plainThumb = (color) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="5"><rect width="8" height="5" fill="${color}"/></svg>`)}`;
+
+/** The color of a plain background (plainBg), or '' for a design. */
+export function plainColor(state) {
+  const stops = state?.gradient?.stops || [];
+  if (state?.preset || !stops.length) return '';
+  const c = String(stops[0].color).toLowerCase();
+  return stops.every((st) => String(st.color).toLowerCase() === c) ? c : '';
 }
 
 // ---------------------------------------------------------------- elements

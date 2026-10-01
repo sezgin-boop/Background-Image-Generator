@@ -13,7 +13,7 @@ import { COLLAGE_LOOK, LOOK_RANGES } from './collages.js';
 import { specOf, controlsOf, withCount, withEdge, variationsOf, specName, EDGE_OPTIONS, SHAPE_OPTIONS } from './collage-kit.js';
 import { layoutCells, cellCount, makeCut, shapeRing } from './collage-geo.js';
 import { clipOf, clipRange, clock, showAt, VIDEO_LIMITS } from './media.js';
-import { formatById, pageBg, SOLID_SHAPES } from './doc.js';
+import { formatById, pageBg, plainColor, plainThumb, SOLID_SHAPES } from './doc.js';
 import { IN_EFFECTS, OUT_EFFECTS, LOOP_EFFECTS, TEXT_ONLY, animOf } from './anim.js';
 
 const TEXT_FIT = new Set(['text', 'font', 'weight', 'italic', 'size', 'spacing', 'lineHeight', 'upper', 'bgMode', 'bgPad', 'hug']);
@@ -801,7 +801,8 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
         h('button', { type: 'button', class: 'btn small', onclick: () => onFormat() }, icon('layout', 14), 'Change format'));
       const bg = pageBg(d, d.pages[store.page]);
       const p = SCENE_PRESETS.find((x) => x.id === bg.preset);
-      bgCard.replaceChildren(h('img', { src: (p && staticThumb(p)) || '', alt: '' }), h('span', null, h('b', null, p ? p.name : bg.name || 'Your design'), h('small', null, d.seamless ? 'Seamless across all pages' : d.pages[store.page].bg ? 'This page only' : d.pages.length > 1 ? 'All pages' : 'Change or adjust')));
+      const pc = plainColor(bg);
+      bgCard.replaceChildren(h('img', { src: (p && staticThumb(p)) || (pc && plainThumb(pc)) || '', alt: '' }), h('span', null, h('b', null, p ? p.name : bg.name || 'Your design'), h('small', null, d.seamless ? 'Seamless across all pages' : d.pages[store.page].bg ? 'This page only' : d.pages.length > 1 ? 'All pages' : 'Change or adjust')));
       safeIn.checked = board.showSafe;
       safeRow.hidden = !(f.safe && f.w === d.w && f.h === d.h);
       pageCollage.sync();

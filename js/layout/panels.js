@@ -14,7 +14,7 @@ import { setPath } from '../state.js';
 import { createPresetBrowser } from '../ui/preset-browser.js';
 import { TEMPLATES, CAROUSELS, TEMPLATE_CATS, buildPage, carouselRoles, carouselById, templateById } from './templates.js';
 import { GLYPHS, drawElement, drawPage, picturesReady, sideColor } from './draw.js';
-import { makeElement, pageBg, presetBg, SOLID_SHAPES, brandKey } from './doc.js';
+import { makeElement, pageBg, presetBg, plainBg, plainColor, plainThumb, SOLID_SHAPES, brandKey } from './doc.js';
 import { pageStill, bgKey, solidObject } from './bg.js';
 import { renderThumbnailAsync } from '../export.js';
 import { isVideo, clipOf, clock, VIDEO_LIMITS } from './media.js';
@@ -662,15 +662,51 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       ...[['presets', 'Backgrounds'], ['adjust', 'Adjust']].map(([v, l]) => h('button', { type: 'button', class: 'seg-btn', 'data-v': v, onclick: () => setTab(v) }, l)));
     const presetHost = h('div', { class: 'lp-bg-presets' });
     const adjust = h('div', { class: 'view-body lp-pad lp-bg-adjust' });
-    const { head } = view('background', 'Background', presetHost, adjust);
+
+    // ---- no design: a plain color (white, black, any color)
+    const PLAIN = [['#ffffff', 'White'], ['#f4efe6', 'Cream'], ['#e6e6eb', 'Light gray'], ['#1b1b21', 'Charcoal'], ['#000000', 'Black']];
+    const undoable = { action: { label: 'Undo', run: () => store.undo() } };
+    const plainPick = h('input', { type: 'color', value: '#ffffff', 'aria-label': 'Any plain color', title: 'Any color' });
+    plainPick.addEventListener('input', () => livePlain(plainPick.value));
+    plainPick.addEventListener('change', () => donePlain());
+    const plainSw = PLAIN.map(([c, name]) => h('button', { type: 'button', class: 'lp-plain-sw', 'data-c': c, title: name, 'aria-label': `Plain ${name.toLowerCase()}`, style: { background: c },
+      onclick: () => applyBg(plainBg(c, `Plain ${name.toLowerCase()}`), undoable) }));
+    const plainAny = h('label', { class: 'lp-plain-sw any', title: 'Any color' }, icon('plus', 14), plainPick);
+    const plainBox = h('div', { class: 'lp-plain' },
+      h('div', { class: 'lp-plain-head' }, h('b', null, 'No background'), h('small', null, 'A plain color instead')),
+      h('div', { class: 'lp-plain-row' }, ...plainSw, plainAny));
+    const { head } = view('background', 'Background', plainBox, presetHost, adjust);
     head.append(tabs);
+    /** A plain color as you pick it: the first change is one undo step, the rest follow live. */
+    function livePlain(c) {
+      const t = target().state;
+      if (!plainColor(t)) {
+        actions.setBackground(plainBg(c), scope);
+        return;
+      }
+      // The color field being dragged stays as it is (not built again for the new color).
+      writing = true;
+      try {
+        store.update(() => {
+          t.gradient.stops.forEach((st) => (st.color = c));
+          t.name = 'Plain color';
+        }, { kind: 'bg', commit: false });
+      } finally {
+        writing = false;
+      }
+      bound = `${target().key}|${bgKey(target().state)}`;
+    }
+    function donePlain() {
+      actions.recolorPages(scope === 'page' && !store.doc.seamless ? [store.page] : null);
+      store.commit();
+    }
 
     // ---- presets: the studio's preset browser
     // A photo that covers the whole page hides the background: say so, or it looks like nothing happened.
-    function applyBg(p, o = {}) {
-      const r = actions.setBackground(presetBg(p.id), scope);
-      if (r?.covered) toast(`Background · ${p.name}. A photo covers this page, so it doesn’t show: make the photo smaller, or pick a template with room for the background.`, { ms: 5200, ...o });
-      else toast(`Background · ${p.name}`, o);
+    function applyBg(state, o = {}) {
+      const r = actions.setBackground(state, scope);
+      if (r?.covered) toast(`Background · ${state.name}. A photo covers this page, so it doesn’t show: make the photo smaller, or pick a template with room for the background.`, { ms: 5200, ...o });
+      else toast(`Background · ${state.name}`, o);
     }
     // Every background is free in Layouts: no Pro badges.
     const browser = createPresetBrowser({
@@ -679,8 +715,8 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       favorites,
       designs: { list: () => [] },
       presetState: (p) => presetBg(p.id),
-      onApply: (p) => applyBg(p, { action: { label: 'Undo', run: () => store.undo() } }),
-      onSurprise: () => applyBg(SCENE_PRESETS[Math.floor(Math.random() * SCENE_PRESETS.length)]),
+      onApply: (p) => applyBg(presetBg(p.id), undoable),
+      onSurprise: () => applyBg(presetBg(SCENE_PRESETS[Math.floor(Math.random() * SCENE_PRESETS.length)].id)),
       onShowSaved: () => {},
     });
 
@@ -701,6 +737,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     const suggest = h('div', { class: 'lp-suggest' });
     const vars = h('div', { class: 'lp-vars' });
     const ctlBox = h('div', { class: 'lp-ctls' });
+    const ctlHead = h('div', { class: 'subhead' }, 'Adjust');
     const motionIn = h('input', { type: 'checkbox' });
     motionIn.addEventListener('change', () => {
       store.update((doc) => (doc.motion = motionIn.checked), { kind: 'motion' });
@@ -714,7 +751,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     adjust.append(scopeRow, seamRow, curCard, ownBtn,
       h('div', { class: 'subhead' }, 'Suggested for this template'), suggest,
       h('div', { class: 'subhead' }, 'Colors'), vars,
-      h('div', { class: 'subhead' }, 'Adjust'), ctlBox,
+      ctlHead, ctlBox,
       h('div', { class: 'subhead' }, 'Motion'), motionRow, momentRow);
 
     // A studio store for the background being adjusted, so the preset's own controls work here.
@@ -791,6 +828,14 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       const st = target().state;
       const p = SCENE_PRESETS.find((x) => x.id === st.preset);
       vars.replaceChildren();
+      const pc = plainColor(st);
+      // A plain color has one color to change, and nothing else to adjust.
+      ctlHead.hidden = ctlBox.hidden = !!pc;
+      if (pc) {
+        const ci = colorInput({ value: pc, label: 'Color', onInput: livePlain, onChange: donePlain });
+        vars.append(h('div', { class: 'ctl ctl-inline ctl-color lp-plain-color' }, h('label', { class: 'ctl-label' }, 'Color'), ci.el));
+        return;
+      }
       if (!p) {
         vars.append(h('p', { class: 'note' }, 'Pick a preset to get its color variations.'));
         return;
@@ -823,7 +868,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     function setTab(v) {
       tab = v;
       tabs.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === tab));
-      presetHost.hidden = tab !== 'presets';
+      presetHost.hidden = plainBox.hidden = tab !== 'presets';
       adjust.hidden = tab !== 'adjust';
       if (tab === 'adjust') sync();
     }
@@ -844,8 +889,12 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       momentIn.style.setProperty('--p', `${d.bgTime * 100}%`);
       const st = target().state;
       const p = SCENE_PRESETS.find((x) => x.id === st.preset);
+      const pc = plainColor(st);
       curName.textContent = p ? p.name : st.name || 'Your design';
-      curImg.src = (p && staticThumb(p)) || '';
+      curImg.src = (p && staticThumb(p)) || (pc ? plainThumb(pc) : '');
+      plainSw.forEach((b) => b.classList.toggle('active', b.dataset.c === pc));
+      plainAny.classList.toggle('active', !!pc && !PLAIN.some(([c]) => c === pc));
+      if (pc && document.activeElement !== plainPick) plainPick.value = pc;
       ownBtn.hidden = scope !== 'page' || !d.pages[store.page].bg;
       browser.sync(st);
       if (tab === 'adjust') {
