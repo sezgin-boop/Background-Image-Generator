@@ -191,7 +191,9 @@ function textLines(el) {
       range.setEnd(n, m.index + m[0].length);
       const b = range.getBoundingClientRect();
       if (!b.width) continue;
-      let line = lines.find((l) => Math.abs(l.top - b.top) < b.height * 0.5);
+      // same line if the word's middle sits within this line's height (spans like .shine shift the box a little)
+      const mid = (b.top + b.bottom) / 2;
+      let line = lines.find((l) => mid > l.top && mid < l.bottom);
       if (!line) lines.push((line = { top: b.top, bottom: b.bottom, left: b.left, right: b.right, words: [] }));
       line.left = Math.min(line.left, b.left);
       line.right = Math.max(line.right, b.right);
@@ -278,7 +280,7 @@ function build() {
   arrow(1180, 330, 1250, 410, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
   const cta = btns[0];
   stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 26, cta.h / 2 + 16, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2.2, twice: false });
-  write('free!', { x: cta.x - 70, y: cta.cy + 34, size: 30, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
+  write('free!', { x: cta.x - 64, y: cta.y - 22, size: 30, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
   const title = box(q('.hero-title'));
   write('big + calm', { x: title.x + 40, y: title.y - 6, size: 28, start: 3.3, dur: 0.45, group: 'notes', color: NOTE, rotate: -6 });
 }
@@ -299,10 +301,9 @@ function setReal(el, a, { move = true } = {}) {
 
 let vtSent = 0; // seconds of page time already given to the iframe
 function frame(t) {
-  // Camera: starts close, eases back the whole time and comes to rest very slowly.
-  const c = out3(t / DURATION);
-  const scale = 1.12 - 0.12 * c;
-  cam.style.transform = `translateY(${(1 - c) * 10}px) scale(${scale})`;
+  // Camera: still while it's a sketch, then a slow push-in that keeps slowing down until the end.
+  const c = 1 - Math.pow(1 - prog(t, 4.8, DURATION - 4.8), 4);
+  cam.style.transform = `scale(${1 + 0.03 * c})`;
 
   grid.style.opacity = String(0.55 * prog(t, 0, 0.8) * (1 - inOut(prog(t, 4.9, 1.7))));
 

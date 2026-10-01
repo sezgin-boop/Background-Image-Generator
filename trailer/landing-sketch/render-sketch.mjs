@@ -1,8 +1,8 @@
 // Renders the landing-page sketch animation (sketch.html) to MP4, frame by frame.
 //
-//   node trailer/landing-sketch/render-sketch.mjs [--scale 1.3333] [--from 0] [--to 390] [--out file.mp4]
+//   node trailer/landing-sketch/render-sketch.mjs [--scale 1.2] [--from 0] [--to 390] [--out file.mp4]
 //
-// The page is laid out at 1440×810 and captured at --scale (1.3333 → 1920×1080), 30 fps, 13 s.
+// The page is laid out at 1600×900 and captured at --scale (1.2 → 1920×1080), 30 fps, 13 s.
 // The home page inside it runs on a virtual clock that the animation steps, so every frame is exact.
 // Needs Playwright and ffmpeg (FFMPEG, ffmpeg-static or PATH); GL=swiftshader without a GPU.
 
@@ -21,10 +21,10 @@ const opt = (name, def) => {
   const i = args.indexOf(`--${name}`);
   return i < 0 ? def : args[i + 1];
 };
-const W = 1440;
-const H = 810;
+const W = 1600;
+const H = 900;
 const FPS = 30;
-const SCALE = Number(opt('scale', 4 / 3));
+const SCALE = Number(opt('scale', 1.2));
 const FROM = Number(opt('from', 0));
 const TO = Number(opt('to', 13 * FPS));
 const OUT = path.resolve(opt('out', path.join(here, 'out', 'hueloop-landing-sketch.mp4')));

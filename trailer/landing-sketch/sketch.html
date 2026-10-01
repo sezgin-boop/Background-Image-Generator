@@ -7,9 +7,9 @@
   <style>
     @font-face { font-family: Caveat; src: url(../fonts/Caveat.woff2) format("woff2"); font-weight: 400 700; }
     html, body { margin: 0; background: #060609; overflow: hidden; }
-    #stage { position: relative; width: 1440px; height: 810px; overflow: hidden; background: #060609; }
-    #cam { position: absolute; inset: 0; transform-origin: 50% 46%; }
-    #site { position: absolute; inset: 0; width: 1440px; height: 810px; border: 0; }
+    #stage { position: relative; width: 1600px; height: 900px; overflow: hidden; background: #060609; }
+    #cam { position: absolute; inset: 0; transform-origin: 50% 26%; }
+    #site { position: absolute; inset: 0; width: 1600px; height: 900px; border: 0; }
     #grid {
       position: absolute; inset: 0; pointer-events: none;
       background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 1px, transparent 1.6px) 0 0 / 24px 24px;
@@ -23,7 +23,7 @@
   <div id="cam">
     <iframe id="site" src="/index.html" scrolling="no" title="Hueloop home page"></iframe>
     <div id="grid"></div>
-    <svg id="sketch" width="1440" height="810" viewBox="0 0 1440 810" aria-hidden="true"></svg>
+    <svg id="sketch" width="1600" height="900" viewBox="0 0 1600 900" aria-hidden="true"></svg>
   </div>
 </div>
 <script type="module" src="sketch.js"></script>
