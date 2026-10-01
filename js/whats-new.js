@@ -36,6 +36,12 @@ export const RELEASES = [
         text: 'Photos stacked one under another in strips, now from 2 up to 12 of them: a story of your day, a recipe step by step, a whole trip. They can be columns instead, and their edges slanted or wavy like any other collage.',
         try: { type: 'link', href: '/layouts?template=k6-rows&format=ig-story', label: 'Try six strips' },
       },
+      {
+        icon: 'rows', tone: 'mint', title: 'Drag the panels on phones',
+        short: 'A grab bar on top of the panels: drag them taller, shorter or away.',
+        text: 'On phones, the panels and the settings for what you selected have a grab bar on top. Drag it (or the panel’s title) up to see more controls, or down to see more of your design: it settles at a third, half or nearly the whole screen, and remembers the size you like. Flick it down to put it away, or tap the bar to switch between half and tall.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
     ],
   },
   {
