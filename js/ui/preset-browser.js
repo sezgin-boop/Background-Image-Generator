@@ -8,6 +8,7 @@ import { PRO_PRESETS } from '../pro.js';
 import { renderThumbnailAsync } from '../export.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { fontsReady } from '../layers.js';
+import { textureCards } from './texture-panel.js';
 
 const THUMB_W = 240;
 const THUMB_H = 150;
@@ -63,7 +64,7 @@ function colorShares(state) {
   return new Map([...counts].map(([w, c]) => [w, c / Math.max(1, n)]));
 }
 
-export function createPresetBrowser({ host, favorites, designs, presetState, onApply, onSurprise, onShowSaved, proBadges = true }) {
+export function createPresetBrowser({ host, favorites, designs, presetState, onApply, onSurprise, onShowSaved, onTexture, proBadges = true }) {
   const CATS = PRESET_CATEGORIES.filter((c) => c.id !== 'all');
   const catLabel = Object.fromEntries(PRESET_CATEGORIES.map((c) => [c.id, c.label]));
   const inCat = (p, id) => (p.tags || []).includes(id);
@@ -252,13 +253,20 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   strip.addEventListener('scroll', syncArrows, { passive: true });
   new ResizeObserver(syncArrows).observe(strip);
 
+  // Texture over any preset: paper, scratches, dust, film… (kept as you switch presets).
+  const texCards = onTexture ? textureCards((t) => onTexture(t), { cls: 'tex-row' }) : null;
+  const texStrip = texCards
+    ? h('div', { class: 'tex-strip' }, h('div', { class: 'tex-strip-head' }, 'Texture', h('span', { class: 'tex-hint' }, 'over any preset')), texCards.el)
+    : null;
+
   const head = h('header', { class: 'view-head' },
     h('div', { class: 'view-title-row' },
       h('h2', { class: 'view-title' }, 'Presets', countEl),
       h('div', { class: 'segmented compact layout-toggle' }, layoutBtns),
       surpriseBtn),
     searchBox,
-    stripWrap);
+    stripWrap,
+    texStrip);
 
   // ---- Body
   const shelves = h('div', { class: 'shelves' });
@@ -396,6 +404,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   return {
     /** Outline the preset that is in use. */
     sync(state) {
+      texCards?.sync(state.texture?.type);
       if (state.preset === currentId) return;
       const prev = currentId;
       currentId = state.preset || '';

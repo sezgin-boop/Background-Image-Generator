@@ -19,9 +19,9 @@ export class Renderer {
     halftone: 8, scanlines: 9, contours: 10, rings: 11, perspective: 12, crosshatch: 13,
     zigzag: 14, triangles: 15, diamonds: 16,
   };
-  static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10 };
+  static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10, reeded: 11 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
-  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12, shape3d: 13 };
+  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12, shape3d: 13, rings: 14, pills: 15 };
   static SOLIDS = { sphere: 0, torus: 1, cube: 2, pill: 3, cylinder: 4, gem: 5, cone: 6, blob: 7, plus: 8, asterisk: 9, hash: 10, star: 11 };
   static MATERIALS = { glass: 0, chrome: 1, clay: 2, iridescent: 3 };
   static SHAPES = { line: 1, arrow: 2, rect: 3, circle: 4, corners: 5, cross: 6, polygon: 7, star: 8, squiggle: 9, arc: 10 };
@@ -35,8 +35,8 @@ export class Renderer {
   static MAX_EL = 6;
   // Every #define the shaders know (see _features), sorted.
   static ALL_FEATURES = {
-    scene: ['ELEMENTS', 'GLASS', 'SHAPES', 'SPRITES_BEHIND', 'STYLE_MODES', ...Array.from({ length: 13 }, (_, i) => `EL_${i + 1}`)].sort(),
-    post: ['BLUR', 'DITHER', 'DOTS', 'EL_1', 'EL_DISP', 'GLASS', 'GLITTER', 'PATTERNS', 'SHADOWS', 'SPRITES_OVER', 'STIPPLE'].sort(),
+    scene: ['ELEMENTS', 'GLASS', 'SHAPES', 'SPRITES_BEHIND', 'STYLE_MODES', ...Array.from({ length: 15 }, (_, i) => `EL_${i + 1}`)].sort(),
+    post: ['BLUR', 'DITHER', 'DOTS', 'EL_1', 'EL_DISP', 'GLASS', 'GLITTER', 'PATTERNS', 'SHADOWS', 'SPRITES_OVER', 'STIPPLE', 'TEXTURE'].sort(),
   };
   static LINE_SEGS = 48;
   static DOT_LAYOUTS = { grid: 0, hex: 1, scatter: 2, radial: 3 };
@@ -66,6 +66,8 @@ export class Renderer {
   static MAX_SHADOWS = 6;
   static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5 };
   static GLITTER_SHAPES = { star: 0, star6: 1, cross: 2, dot: 3, diamond: 4, bokeh: 5 };
+  static TEXTURES = { paper: 1, crumpled: 2, scratched: 3, dusty: 4, film: 5, canvas: 6, plaster: 7 };
+  static MARKS = { light: 0, dark: 1, both: 2 };
 
   static VERT = `#version 300 es
 void main() {
@@ -570,6 +572,19 @@ Glass glassAt(vec2 p) {
     g.disp = rot(ang) * ((tilt * 0.6 + c1 * 0.5 * curve) * k / cs);
     g.local = tilt * 1.4;
     g.edge = 1.0 - smoothstep(0.0, 0.14, e);
+  } else if (st == 11) {
+    // Reeded: each reed magnifies what is behind its middle and stretches it toward its edges
+    // (a tan profile: flat in the middle, steep at the edges), seeing k reeds wide. Wave slides
+    // each reed along its length, by a wave across them and (irregular) a little at random.
+    float x = dot(p, dir) * n + drift;
+    float id = floor(x);
+    float f = fract(x) - 0.5;
+    float a = clamp(curve, 0.05, 1.45) * 0.66;
+    float sx = tan(f * PI * a) / tan(PI * a * 0.5) * 0.5 * k;
+    float slide = u_glassC.x * (0.6 * sin(id * 0.83 + 1.3) + 0.4 * sin(id * 2.17 + 0.4) + irr * (hash22(vec2(id, 7.1)).x - 0.5) * 2.0);
+    g.disp = dir * ((sx - f) / n) + perp * (slide * 0.12);
+    g.local = vec2(f, 0.0);
+    g.edge = abs(2.0 * f);
   } else if (st == 9) {
     vec2 cellp = floor(p * n * 22.0);
     g.disp = (hash22(cellp) - 0.5) * k * 0.05;
@@ -589,6 +604,7 @@ uniform vec4 u_elB[6];
 uniform vec4 u_elC[6];
 uniform vec4 u_elD[6];
 uniform vec4 u_elE[6];   // extra settings: sun (streak, streak length), planet (slice position, dot size)
+uniform vec4 u_elF[6];   // more extra settings: glass stack (light core, dark tint)
 
 // Refraction by lens orbs and light bending around black holes. With forDispersion, orbs are
 // weighted by their dispersion so the post pass can split colors along the same field.
@@ -2120,6 +2136,148 @@ vec3 obj3dEl(vec3 col, int i, vec2 lp) {
   return mix(col, max(c, 0.0), H.w * A.w);
 }
 
+#ifdef EL_14
+// ---- Light rings (type 14): one ring of light or many nested ones, each a bright line whose glow
+// falls inward (and a little outward), like the lit edge of a glass disc. A: center, outer radius,
+// opacity. flow: how far the rings have moved out (0..1 of a gap; they loop). B: count, gap (share of
+// the radius), squash, rotation. C: line width, inner glow reach, outer glow reach, brightness.
+// D: arc (share of the circle), its middle (radians), inner rings brighter, ends brighter.
+// E: line, inner glow, outer glow, warm ends. F: nest (0: the rings share their middle; 1: smaller
+// rings sit lower, all touching at the bottom), shrink (above 0: arches, their tops evenly spaced by
+// gap, each smaller than the last by this share). Colors: line, glow, accent.
+vec3 ringsEl(vec3 col, vec2 p, float flow, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec3 c1, vec3 c2, vec3 c3) {
+  vec2 q0 = rot(-B.w) * (p - A.xy);
+  float sq = max(B.z, 0.05);
+  float R = max(A.z, 0.002);
+  int n = int(B.x + 0.5);
+  float gap = B.y * R;
+  bool full = D.x >= 0.999;
+  float w = max(C.x, 0.7 / u_res.y);
+  float gi = max(C.y, 1e-4), go = max(C.z, 1e-4);
+  vec3 acc = vec3(0.0);
+  int m = flow > 0.0 ? n + 1 : n;
+  for (int k = 0; k < 25; k++) {
+    if (k >= m) break;
+    float u = float(k) - flow;
+    float rk, cy;
+    if (F.y > 0.0) {
+      rk = R * pow(1.0 - F.y, u);
+      cy = (u * gap + rk - R) * sq;
+    } else {
+      rk = R - u * gap;
+      cy = F.x * u * gap * sq;
+    }
+    if (rk <= 0.0) break;
+    // Each ring around its own middle: with nest (or shrink), smaller rings sit lower.
+    vec2 qk = vec2(q0.x, (q0.y - cy) / sq);
+    float d = length(qk) - rk;
+    if (d > go * 9.0 || -d > gi * 9.0) continue;
+    float da = abs(mod(atan(qk.y, qk.x) - D.y + PI, TAU) - PI) / PI;
+    float arcM = full ? 1.0 : 1.0 - smoothstep(D.x * 0.75, D.x, da);
+    float ends = full ? smoothstep(0.28, 0.62, da) : pow(clamp(da / max(D.x, 0.01), 0.0, 1.0), 2.0);
+    // Rings moving out fade away past the outer edge and fade in at the inner one.
+    float fade = smoothstep(-1.0, 0.0, u) * (1.0 - smoothstep(float(n - 1), float(n), u));
+    float t = n > 1 ? clamp(u / float(n - 1), 0.0, 1.0) : 1.0;
+    float bk = mix(1.0, 0.12 + 0.88 * sqrt(t), D.z) * fade * arcM * (1.0 + D.w * ends * 1.5);
+    float line = exp(-d * d / (w * w)) + 0.3 * exp(-abs(d) / (w * 3.5));
+    float g = d < 0.0 ? exp(d / gi) * E.y : exp(-d / go) * E.z;
+    acc += (c1 * line * E.x + mix(c2, c3, clamp(ends * E.w, 0.0, 1.0)) * g) * bk;
+  }
+  return col + acc * C.w * A.w;
+}
+#endif
+
+#ifdef EL_15
+float sdRBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// ---- Glass stack (type 15): glass pills stacked one over another, lit from one side, each a slab
+// with a lit rim and its thickness showing below; upper ones in front. A: center, pill width,
+// opacity. M: count, sway phase, roundness. B: pill height (share of its width), thickness (share of
+// the width), step (share of the pill height), taper. C: light position (0 left .. 1 right), light
+// softness, slant, glow. D: glow size, rim, reflections, body. E: paler top pill, sway, _, rotation.
+// F: light edge (how far across the light color reaches, as a share of the light position), dark
+// tint, shelf (share of the height), fall (lower pills catch less light). Colors: light, glow, body.
+vec3 pillRamp(float ue, vec4 C, float k, vec3 dark, vec3 body, vec3 light) {
+  float L = smoothstep(C.x + C.y, C.x - C.y, ue);
+  float c = k * C.x;
+  float Lc = smoothstep(c + max(0.02, c * 0.5), c - max(0.02, c * 0.5), ue);
+  return mix(mix(dark, body, pow(L, 1.6)), light, Lc);
+}
+
+vec3 pillsEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec3 c1, vec3 c2, vec3 c3) {
+  float px = 1.0 / u_res.y;
+  vec2 q = rot(-E.w) * (p - A.xy);
+  int n = int(M.y + 0.5);
+  float W = max(A.z, 0.01);
+  float h = W * B.x;
+  float dep = W * B.y;
+  float pitch = h * B.z;
+  vec3 res = col;
+  vec3 rimC = mix(c1, c2, 0.35);
+  float near = 1e3, nearL = 0.0, cov = 0.0;
+  for (int j = 11; j >= 0; j--) {
+    if (j >= n) continue;
+    float t = n > 1 ? float(j) / float(n - 1) : 0.0;
+    float wi = W * (1.0 - B.w * t);
+    vec2 o = q - vec2(E.y * sin(M.z + float(j) * 0.9), (float(j) - float(n - 1) * 0.5) * pitch - dep * 0.5);
+    float rk = min(h * 0.5 * M.w, min(wi, h) * 0.5);
+    float sA = sdRBox(o, vec2(wi * 0.5, h * 0.5), rk);
+    float sU = sdRBox(o - vec2(0.0, dep * 0.5), vec2(wi * 0.5, h * 0.5 + dep * 0.5), rk);
+    float u = (o.x + wi * 0.5) / wi;
+    float v = (o.y + h * 0.5) / h;
+    if (sU < near) {
+      near = sU;
+      nearL = smoothstep(C.x + C.y + 0.25, C.x - C.y - 0.1, clamp(u + F.w * t, 0.0, 1.0));
+    }
+    float cU = 1.0 - smoothstep(-px, px, sU);
+    if (sU > 10.0 * px + 0.004) continue;
+    float inA = 1.0 - smoothstep(-px, px, sA);
+    // Lower pills catch a little less of the light (fall): as if it came from above.
+    float ue = u + C.z * (v - 0.5) + F.w * t;
+    vec3 body = mix(c3, mix(c3, c1, 0.55), E.x * exp(-float(j) * 1.6));
+    vec3 dark = res * (1.0 - D.w) + body * F.y;
+    // The top face: light falling from one side across it.
+    vec3 face = pillRamp(ue, C, F.x, dark, body, c1);
+    // Through the glass, the slab's bottom shows as a lighter shelf along the bottom of the face,
+    // curving up into the ends, with a soft lit edge.
+    float sS = sdRBox(o + vec2(0.0, h * F.z), vec2(wi * 0.5, h * 0.5), rk);
+    float onShelf = smoothstep(-px, px, sS);
+    float Ls = smoothstep(C.x + C.y, C.x - C.y, u - C.z * 0.1 + F.w * t);
+    face = mix(face, pillRamp(u - C.z * 0.1 + 0.015 + F.w * t, C, F.x, dark, body, c1), onShelf);
+    face += mix(body, c1, 0.5) * exp(-abs(sS) / (2.5 * px)) * step(0.0, o.y + h * 0.3) * 0.3 * (0.2 + 0.8 * Ls);
+    // Its thin edge below catches the light a little further across.
+    float Lw = smoothstep(C.x + C.y + 0.06, C.x - C.y, u + F.w * t);
+    vec3 wall = pillRamp(u - 0.03 + F.w * t, C, F.x, dark, body, c1) * 0.85;
+    vec3 pc = mix(wall, face, inA);
+    // Soft curved reflections inside the far end.
+    if (D.z > 0.0) {
+      vec2 od = o - vec2(wi * 0.5 - rk, 0.0);
+      float dd = length(od);
+      float cy_ = od.y / max(dd, 1e-5);
+      float win = smoothstep(0.1, 0.5, od.x / max(dd, 1e-5)) * smoothstep(-0.9, -0.5, cy_) * (1.0 - smoothstep(0.2, 0.6, cy_));
+      float aw = 4.0 * px + rk * 0.02;
+      float arcs = exp(-abs(dd - rk * 0.6) / aw) + 0.8 * exp(-abs(dd - rk * 0.74) / aw) + 0.5 * exp(-abs(dd - rk * 0.86) / aw);
+      pc += mix(body, c1, 0.6) * arcs * win * D.z * 0.22 * inA * (1.0 - onShelf * 0.5);
+    }
+    // Lit rims: around the whole pill (brightest along the bottom), along the bottom of the face,
+    // with a glint where the far end curves under.
+    float Lr = smoothstep(1.05, 0.25, u + F.w * t);
+    float below = step(0.0, o.y);
+    float rim = exp(-abs(sU) / (1.1 * px)) * (mix(0.45, 0.85, below) * (0.45 + 0.55 * Lr) + 0.4 * smoothstep(0.7, 0.95, u) * below)
+      + exp(-abs(sA) / (1.1 * px)) * below * 0.45 * (0.3 + 0.7 * Lw);
+    pc += rimC * rim * D.y;
+    res = mix(res, pc, cU);
+    res += rimC * exp(-max(sU, 0.0) / (2.5 * px + 0.0004)) * 0.045 * D.y * (1.0 - cU) * (0.4 + 0.6 * Lr);
+    cov = max(cov, cU);
+  }
+  res += c2 * exp(-max(near, 0.0) / max(D.x, 1e-4)) * C.w * (0.3 + 0.7 * nearL) * (1.0 - cov);
+  return mix(col, res, A.w);
+}
+#endif
+
 // ---- Drawn shapes: outlines over the background (lines, arrows, boxes, circles, brackets, crosses,
 // polygons, stars, squiggles and arcs), clean or hand-drawn. Four texels per shape:
 // A center x, y, half width, half height · B angle, half stroke, opacity, kind ·
@@ -2317,6 +2475,12 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
 #endif
 #ifdef EL_13
     if (t == 13) col = obj3dEl(col, i, lp);
+#endif
+#ifdef EL_14
+    if (t == 14) col = ringsEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_15
+    if (t == 15) col = pillsEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elC1[i], u_elC2[i], u_elC3[i]);
 #endif
   }
   return col;
@@ -2551,7 +2715,7 @@ void main() {
 
 #ifdef GLASS
   if (u_glassStyle > 0 && u_glassStyle != 10 && G.inside > 0.0) {
-    bool oneD = u_glassStyle <= 3;
+    bool oneD = u_glassStyle <= 3 || u_glassStyle == 11;
     float directional = oneD ? G.local.x * 0.9 : dot(G.local, vec2(-0.75, -0.75));
     float hl = pow(clamp(G.edge, 0.0, 1.0), 10.0) * 0.8;
     vec3 gc = col * (1.0 + u_glassB.x * (directional + hl - 0.1));
@@ -2644,6 +2808,215 @@ vec4 hash4(ivec2 c, uint seed) {
   uint e = pcg(d);
   return vec4(uvec4(a, b, d, e)) / 4294967295.0;
 }
+
+#ifdef TEXTURE
+// ---- Texture over everything: paper, crumpled paper, scratches, dust, old film, canvas, plaster.
+// Worked out per pixel at 1080p pixel units (pp), so a texture looks the same at any export size.
+uniform vec4 u_tex;    // type, amount, scale, seed
+uniform vec4 u_tex2;   // marks (0 light, 1 dark, 2 both), tint, light angle (radians), frame
+uniform vec3 u_texColor;
+
+float tH(vec2 c, uint s) {
+  ivec2 i = ivec2(floor(c)) + 65536;
+  return float(pcg(uint(i.x) * 1597334677u ^ pcg(uint(i.y) + s))) / 4294967295.0;
+}
+vec2 tH2(vec2 c, uint s) { return vec2(tH(c, s), tH(c, s + 911u)); }
+float tNoise(vec2 p, uint s) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(tH(i, s), tH(i + vec2(1.0, 0.0), s), f.x), mix(tH(i + vec2(0.0, 1.0), s), tH(i + vec2(1.0, 1.0), s), f.x), f.y);
+}
+float tFbm(vec2 p, uint s, int oct) {
+  float a = 0.5, v = 0.0, n = 0.0;
+  for (int i = 0; i < 5; i++) {
+    if (i >= oct) break;
+    v += a * tNoise(p, s + uint(i) * 101u);
+    n += a;
+    p = p * 2.03 + vec2(17.1, 9.7);
+    a *= 0.5;
+  }
+  return v / n;
+}
+// Scratches: straight, slightly bent segments, one or none per cell, around a main direction
+// (spread: how far they turn from it), length up to the cell size, width w pixels.
+float tScratches(vec2 q, float cell, float p, float ang, float spread, float w, uint s) {
+  vec2 ci = floor(q / cell);
+  float acc = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 id = ci + vec2(float(i), float(j));
+      vec4 h = vec4(tH2(id, s), tH2(id, s + 57u));
+      if (h.z > p) continue;
+      vec2 ctr = (id + h.xy) * cell;
+      float a = ang + (fract(h.w * 17.3) - 0.5) * spread;
+      vec2 dir = vec2(cos(a), sin(a));
+      vec2 d = q - ctr;
+      float half_ = cell * (0.15 + 0.85 * h.w) * 0.5;
+      float along = dot(d, dir);
+      float bend = (fract(h.x * 31.7) - 0.5) * 0.004 * along * along / max(half_, 1.0);
+      float across = dot(d, vec2(-dir.y, dir.x)) - bend;
+      float t = along / half_;
+      if (abs(t) > 1.0) continue;
+      float ww = w * (0.6 + 0.8 * fract(h.y * 7.1)) * (1.0 - 0.5 * t * t);
+      float v = exp(-across * across / (ww * ww)) * (1.0 - t * t) * (0.45 + 0.55 * fract(h.z * 13.1 + h.w));
+      acc = max(acc, v);
+    }
+  }
+  return acc;
+}
+// Specks: in cells of size cell, one speck with chance p, radius between r0 and r1 (pixels); sgn
+// tells light ones from dark ones.
+float tSpecks(vec2 q, float cell, float p, float r0, float r1, uint s, out float sgn) {
+  vec2 ci = floor(q / cell);
+  float acc = 0.0;
+  sgn = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 id = ci + vec2(float(i), float(j));
+      vec4 h = vec4(tH2(id, s), tH2(id, s + 77u));
+      if (h.z > p) continue;
+      vec2 ctr = (id + 0.15 + 0.7 * h.xy) * cell;
+      float r = mix(r0, r1, pow(h.w, 4.0));
+      vec2 d = q - ctr;
+      // Bigger specks a little irregular, like real dust.
+      float rr = r * (1.0 + min(r * 0.04, 0.18) * sin(atan(d.y, d.x) * 2.0 + h.x * 20.0));
+      float v = (1.0 - smoothstep(rr - 0.55, rr + 0.55, length(d))) * min(1.0, 0.45 + r * 0.35);
+      if (v > acc) { acc = v; sgn = fract(h.w * 13.7 + h.x * 3.1); }
+    }
+  }
+  return acc;
+}
+// Hairs: short thin curls, in cells.
+float tHairs(vec2 q, float cell, float p, uint s) {
+  vec2 ci = floor(q / cell);
+  float acc = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 id = ci + vec2(float(i), float(j));
+      vec4 h = vec4(tH2(id, s), tH2(id, s + 31u));
+      if (h.z > p) continue;
+      vec2 ctr = (id + h.xy) * cell;
+      float R = cell * (0.06 + 0.14 * h.w);
+      vec2 d = q - ctr;
+      float a = atan(d.y, d.x);
+      float span = 0.7 + 1.3 * fract(h.w * 7.3);
+      float da = abs(mod(a - h.x * TAU + PI, TAU) - PI);
+      float wob = R * 0.12 * sin(a * 3.0 + h.y * 9.0);
+      float v = exp(-pow(length(d) - R - wob, 2.0) / 0.22) * (1.0 - smoothstep(span * 0.6, span, da));
+      acc = max(acc, v);
+    }
+  }
+  return acc;
+}
+// Voronoi facets, each a low tent around its point: x, y its slope, z the distance to its edge.
+vec3 tFacets(vec2 q, uint s) {
+  vec2 ip = floor(q), fp = fract(q);
+  float d1 = 8.0, d2 = 8.0;
+  vec2 id1 = vec2(0.0), r1 = vec2(0.0);
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 o = vec2(float(i), float(j));
+      vec2 r = o + 0.1 + 0.8 * tH2(ip + o, s) - fp;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; id1 = ip + o; r1 = r; } else if (d < d2) d2 = d;
+    }
+  }
+  vec2 tilt = tH2(id1, s + 3u) - 0.5;
+  return vec3(tilt * 0.7 + r1 / (length(r1) + 0.25) * 0.35, sqrt(d2) - sqrt(d1));
+}
+// Value noise looked at from two angles, so its grid never shows.
+float tSmooth(vec2 p, uint s) { return 0.5 * (tNoise(p, s) + tNoise(rot(0.7) * p + 31.4, s + 3u)); }
+
+/** The texture at pp: relief (-1..1, soft light), light marks and dark marks (0..1). */
+void textureAt(vec2 pp, out float relief, out float lightM, out float darkM) {
+  int type = int(u_tex.x + 0.5);
+  float sc = max(u_tex.z, 0.2);
+  vec2 q = pp / sc;
+  uint s = uint(u_tex.w) * 7919u + 1u;
+  uint fs = s + uint(u_tex2.w) * 104729u;
+  vec2 L = vec2(cos(u_tex2.z), sin(u_tex2.z));
+  relief = 0.0;
+  lightM = 0.0;
+  darkM = 0.0;
+  float sg;
+  if (type == 1) {
+    // Paper: a fine tooth, fibres in every direction and a soft, faint mottling.
+    float tooth = tSmooth(q * 0.7, s) - 0.5;
+    float grain = tSmooth(q * 0.25, s + 1u) - 0.5;
+    float fib = tScratches(q, 34.0, 0.55, 0.0, 6.3, 0.45, s + 9u) * 0.6 + tScratches(q + 11.0, 18.0, 0.4, 1.0, 6.3, 0.35, s + 12u) * 0.4;
+    float mottle = tFbm(rot(0.5) * q / 110.0, s + 20u, 3) - 0.5;
+    relief = tooth * 0.5 + grain * 0.45 + mottle * 0.55 + fib * 0.3;
+  } else if (type == 2) {
+    // Crumpled paper: facets of three sizes that each catch the light their own way, with creases.
+    vec3 a = tFacets(q / 260.0, s);
+    vec3 b = tFacets(rot(0.9) * q / 110.0 + 13.7, s + 40u);
+    vec3 c = tFacets(rot(2.1) * q / 46.0 + 5.1, s + 80u);
+    vec2 n = a.xy * 1.0 + b.xy * 0.6 + c.xy * 0.35;
+    float cr = (1.0 - smoothstep(0.0, 0.03, a.z)) * 0.5 + (1.0 - smoothstep(0.0, 0.045, b.z)) * 0.3 + (1.0 - smoothstep(0.0, 0.06, c.z)) * 0.15;
+    relief = dot(n, L) * 1.4 - cr * 0.5 + (tSmooth(q * 0.7, s + 2u) - 0.5) * 0.25 + (tFbm(q / 300.0, s + 6u, 2) - 0.5) * 0.4;
+    lightM = cr * 0.25 * smoothstep(-0.1, 0.4, dot(n, L));
+  } else if (type == 3) {
+    // Scratches: fine hairlines across scuffed patches, and a few long deep ones.
+    float scuff = smoothstep(0.4, 0.75, tFbm(q / 180.0, s + 3u, 3));
+    float fine = max(max(tScratches(q, 48.0, 0.85, 0.6, 0.5, 0.38, s), tScratches(q + 31.0, 36.0, 0.7, 2.3, 0.9, 0.35, s + 4u)), tScratches(q + 17.0, 26.0, 0.6, 0.65, 0.3, 0.32, s + 6u) * scuff) * (0.25 + 0.9 * scuff);
+    float deep = max(tScratches(q, 260.0, 0.45, 0.5, 0.4, 0.7, s + 8u), tScratches(q + 97.0, 200.0, 0.3, 2.4, 0.6, 0.6, s + 12u));
+    float sp = tSpecks(q, 30.0, 0.08, 0.4, 1.4, s + 16u, sg);
+    lightM = clamp(fine * 0.75 + deep * 0.9 + sp * step(0.5, sg) * 0.7, 0.0, 1.0);
+    darkM = clamp(tScratches(q + 53.0, 150.0, 0.35, 0.9, 0.9, 0.6, s + 21u) * 0.8 + sp * step(sg, 0.5) * 0.6, 0.0, 1.0);
+    relief = (tSmooth(q * 0.6, s + 2u) - 0.5) * 0.2 + (scuff - 0.3) * 0.2;
+  } else if (type == 4) {
+    // Dust: specks big and small, a few hairs, faint smudges.
+    float a = tSpecks(q, 26.0, 0.24, 0.45, 3.2, fs, sg);
+    float sg2;
+    float a2 = tSpecks(q + 7.3, 11.0, 0.08, 0.4, 0.9, fs + 50u, sg2);
+    float hair = tHairs(q, 220.0, 0.3, fs + 90u);
+    float sm = tFbm(q / 160.0, s + 5u, 3) - 0.5;
+    lightM = clamp(a * step(0.4, sg) + a2 * step(0.3, sg2) * 0.8 + hair * step(0.5, fract(sg * 7.0)) * 0.8, 0.0, 1.0);
+    darkM = clamp(a * step(sg, 0.4) + a2 * step(sg2, 0.3) * 0.8 + hair * 0.6, 0.0, 1.0);
+    relief = sm * 0.4 + (tSmooth(q * 0.8, s + 6u) - 0.5) * 0.15;
+  } else if (type == 5) {
+    // Old film: vertical scratches that jump between frames, dust, hairs and a flicker.
+    float sc0 = 0.0;
+    float W = u_res.x / u_unit / sc;
+    for (int k = 0; k < 7; k++) {
+      vec2 h = tH2(vec2(float(k), u_tex2.w), s + 13u);
+      if (h.y > 0.75) continue;
+      float x = h.x * W + 2.5 * sin(q.y / 190.0 + h.x * 40.0);
+      float wv = 0.6 + 1.4 * fract(h.y * 9.1);
+      float run = smoothstep(0.3, 0.55, tNoise(vec2(float(k) * 3.0 + u_tex2.w * 0.61, q.y / 260.0), s + uint(k)));
+      sc0 += exp(-pow(q.x - x, 2.0) / (wv * wv)) * run * (0.55 + 0.45 * h.y);
+    }
+    float a = tSpecks(q, 36.0, 0.12, 0.5, 3.4, fs + 7u, sg);
+    float hair = tHairs(q, 300.0, 0.22, fs + 40u);
+    lightM = clamp(sc0 + a * step(0.45, sg) + hair * 0.7, 0.0, 1.0);
+    darkM = clamp(sc0 * 0.6 + a * step(sg, 0.45) + hair * 0.6, 0.0, 1.0);
+    float flick = (tH(vec2(u_tex2.w, 3.0), s + 17u) - 0.5) * 0.45;
+    relief = flick + (tFbm(q / 320.0 + u_tex2.w * 0.37, s + 19u, 2) - 0.5) * 0.45 + (tSmooth(q * 0.8, fs + 3u) - 0.5) * 0.15;
+  } else if (type == 6) {
+    // Canvas: threads woven over and under, each a little uneven.
+    float P = 5.0;
+    vec2 c = q / P;
+    vec2 f = fract(c) - 0.5;
+    float par = mod(floor(c.x) + floor(c.y), 2.0);
+    float warp = cos(f.x * PI), weft = cos(f.y * PI);
+    float th = (par > 0.5 ? warp : weft) * (0.82 + 0.36 * tNoise(c * vec2(1.0, 0.1) + par * 9.0, s));
+    float lit = (par > 0.5 ? -f.x * L.x : -f.y * L.y) * 1.2;
+    relief = (th - 0.62) * 1.1 + lit * 0.45 + (tFbm(q / 60.0, s + 3u, 2) - 0.5) * 0.4;
+  } else if (type == 7) {
+    // Plaster: soft clouds of tone, trowel strokes and small pits.
+    float big = tFbm(q / 220.0, s, 4) - 0.5;
+    float mid = tFbm(rot(0.4) * q / 26.0, s + 5u, 3) - 0.5;
+    float trowel = tFbm(rot(0.6) * q * vec2(0.004, 0.022), s + 9u, 2) - 0.5;
+    float pit = tSpecks(q, 16.0, 0.22, 0.5, 1.8, s + 30u, sg);
+    relief = big * 0.9 + mid * 0.55 + trowel * 0.6 - pit * 0.25 + (tSmooth(q * 0.8, s + 2u) - 0.5) * 0.2;
+    darkM = pit * 0.55;
+  }
+  // Which marks show: light ones, dark ones, or both.
+  float mk = u_tex2.x;
+  if (mk < 0.5) darkM = 0.0;
+  else if (mk < 1.5) { darkM = max(darkM, lightM); lightM = 0.0; }
+}
+#endif
 
 vec3 blurAt(vec2 uv, float lod) {
   lod = min(lod, u_lodMax);
@@ -3412,6 +3785,21 @@ void main() {
   }
 #endif
 
+  // Texture: relief as soft light (with a touch on black too), light marks screened, dark ones
+  // multiplied, and the paper's tone.
+#ifdef TEXTURE
+  if (u_tex.y > 0.0) {
+    float rl, lm, dm;
+    textureAt(pp, rl, lm, dm);
+    float amt = u_tex.y;
+    rl = clamp(rl, -1.0, 1.0);
+    g = clamp(mix(g, blendMode(g, vec3(0.5 + 0.5 * rl), 9), amt) + rl * amt * 0.035, 0.0, 1.0);
+    g = 1.0 - (1.0 - g) * (1.0 - clamp(lm * amt, 0.0, 1.0) * mix(vec3(1.0), u_texColor, 0.3));
+    g *= 1.0 - clamp(dm * amt, 0.0, 1.0) * 0.85;
+    if (u_tex2.y > 0.0) g = mix(g, g * u_texColor, u_tex2.y);
+  }
+#endif
+
   // Stipple: the picture redrawn as random specks, dense in the light and sparse in the dark.
 #ifdef STIPPLE
   if (u_stipple.x > 0.0) {
@@ -3488,7 +3876,7 @@ void main() {
     const M = Renderer.MAX_EL;
     this.el = {
       M: new Float32Array(M * 4), A: new Float32Array(M * 4), B: new Float32Array(M * 4),
-      C: new Float32Array(M * 4), D: new Float32Array(M * 4), E: new Float32Array(M * 4),
+      C: new Float32Array(M * 4), D: new Float32Array(M * 4), E: new Float32Array(M * 4), F: new Float32Array(M * 4),
       c1: new Float32Array(M * 3), c2: new Float32Array(M * 3), c3: new Float32Array(M * 3),
       pts: new Float32Array(64 * Renderer.MAX_LINES * 2), count: 0, disp: 0,
     };
@@ -4579,6 +4967,7 @@ void main() {
     if ((state.glitter?.amount || 0) > 0) post.push('GLITTER');
     if ((e.stipple || 0) > 0) post.push('STIPPLE');
     if ((e.dither || 0) >= 2) post.push('DITHER');
+    if (R.TEXTURES[state.texture?.type] && state.texture.amount > 0) post.push('TEXTURE');
     return { scene: scene.sort(), post: [...new Set(post)].sort() };
   }
 
@@ -4922,6 +5311,7 @@ void main() {
       v4(E.M, R.ELEMENTS[el.type], el.type === 'line' ? lines : 0, mz, 0);
       v4(E.A, X, Y, Math.max(0.0005, pose.size), el.opacity);
       v4(E.E, 0, 0, 0, 0);
+      v4(E.F, 0, 0, 0, 0);
       switch (el.type) {
         case 'orb':
           v4(E.B, el.strength, el.curve, el.squash, el.dispersion);
@@ -5038,6 +5428,33 @@ void main() {
           col(E.c3, el.accent);
           break;
         }
+        case 'rings': {
+          // Rings flowing outward move a whole number of gaps per loop, so the loop is seamless.
+          const flow = ((loopT * Math.round(el.flow || 0)) % 1 + 1) % 1;
+          v4(E.M, 14, 0, flow, 0);
+          v4(E.B, Math.max(1, Math.min(24, Math.round(el.count || 1))), el.gap ?? 0.08, el.squash ?? 1, (el.rotation || 0) * rad + pose.spin);
+          v4(E.C, el.width ?? 0.002, el.inner ?? 0.05, el.outer ?? 0.012, el.brightness ?? 1);
+          v4(E.D, el.arc ?? 1, (el.arcAngle ?? -90) * rad, el.ramp || 0, el.ends || 0);
+          v4(E.E, el.line ?? 1, el.innerGlow ?? 0.8, el.outerGlow ?? 0.4, el.warm || 0);
+          v4(E.F, el.nest || 0, Math.min(0.9, Math.max(0, el.shrink || 0)), 0, 0);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
+        }
+        case 'pills': {
+          const sweep = (el.sweep || 0) * 0.5 * Math.sin(ph * Math.round(el.sweepSpeed || 1));
+          v4(E.M, 15, Math.max(1, Math.min(12, Math.round(el.count || 1))), ph * Math.round(el.swaySpeed || 1), el.corner ?? 1);
+          v4(E.B, el.height ?? 0.36, el.depth ?? 0.06, el.step ?? 0.93, el.taper || 0);
+          v4(E.C, (el.lightPos ?? 0.42) + sweep, Math.max(0.01, el.lightSoft ?? 0.2), el.slant || 0, el.glow ?? 0.3);
+          v4(E.D, el.glowSize ?? 0.03, el.rim ?? 1, el.reflections || 0, el.body ?? 0.92);
+          v4(E.E, el.pale || 0, el.sway || 0, 0, (el.rotation || 0) * rad + pose.spin);
+          v4(E.F, el.core ?? 0.68, el.shade || 0, el.shelf ?? 0.18, el.fall || 0);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
+        }
         case 'line': {
           const pts = R.splinePolyline(R.linePoints(el, loopT), aspect);
           pts.forEach(([x, y], k) => E.pts.set([x, y], (lines * 64 + k) * 2));
@@ -5069,6 +5486,7 @@ void main() {
     this._arr(p, 'u_elC', E.C, 4);
     this._arr(p, 'u_elD', E.D, 4);
     this._arr(p, 'u_elE', E.E, 4);
+    this._arr(p, 'u_elF', E.F, 4);
     this._arr(p, 'u_elC1', E.c1, 3);
     this._arr(p, 'u_elC2', E.c2, 3);
     this._arr(p, 'u_elC3', E.c3, 3);
@@ -5230,6 +5648,14 @@ void main() {
     this._set(pp, 'u_adj2', adj.hue * rad + (a.hueCycle || 0) * phase, adj.temperature);
     this._set(pp, 'u_grain', e.grain, e.grainSize, e.grainMono ? 1 : 0, 0);
     this._int(pp, 'u_grainBlend', R.BLENDS[e.grainBlend] ?? 3);
+    if (feat.post.includes('TEXTURE')) {
+      const T = state.texture;
+      // Marks scattered anew `flicker` times a second (a whole number of times per loop).
+      const frames = T.flicker > 0 ? Math.max(1, Math.round((a.duration || 10) * T.flicker)) : 0;
+      this._set(pp, 'u_tex', R.TEXTURES[T.type] ?? 0, R.TEXTURES[T.type] ? T.amount : 0, T.scale, Math.round(T.seed || 0));
+      this._set(pp, 'u_tex2', R.MARKS[T.marks] ?? 0, T.tint || 0, ((T.light ?? 135) * Math.PI) / 180, frames ? Math.floor(loopT * frames) % frames : 0);
+      this._set(pp, 'u_texColor', ...R.lin(T.color || '#f3e9d6'));
+    }
     this._setGlass(pp, state, loopT, center, aspect, height);
     this._setSprites(pp);
     this._setElements(pp, false);
