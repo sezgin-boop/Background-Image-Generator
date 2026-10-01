@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Hueloop · landing sketch</title>
+  <style>
+    @font-face { font-family: Caveat; src: url(../fonts/Caveat.woff2) format("woff2"); font-weight: 400 700; }
+    html, body { margin: 0; background: #060609; overflow: hidden; }
+    #stage { position: relative; width: 1440px; height: 810px; overflow: hidden; background: #060609; }
+    #cam { position: absolute; inset: 0; transform-origin: 50% 46%; }
+    #site { position: absolute; inset: 0; width: 1440px; height: 810px; border: 0; }
+    #grid {
+      position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 1px, transparent 1.6px) 0 0 / 24px 24px;
+    }
+    #sketch { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+    #sketch text { font-family: Caveat, cursive; }
+  </style>
+</head>
+<body>
+<div id="stage">
+  <div id="cam">
+    <iframe id="site" src="/index.html" scrolling="no" title="Hueloop home page"></iframe>
+    <div id="grid"></div>
+    <svg id="sketch" width="1440" height="810" viewBox="0 0 1440 810" aria-hidden="true"></svg>
+  </div>
+</div>
+<script type="module" src="sketch.js"></script>
+</body>
+</html>
