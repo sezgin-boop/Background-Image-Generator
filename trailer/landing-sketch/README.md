@@ -11,10 +11,15 @@ A 13 s, 1920×1080 video of the hueloop.app hero being designed. It starts from 
 
 `sketch.html` loads the real home page (`/index.html`) in an iframe and measures it, so the sketch always matches the current page: change the headline or a button and the sketch follows. Timings are in `sketch.js` (`REVEAL` and each part's `start`).
 
+There is also a **9:16** version (1080×1920, 14 s) for Reels and Stories: the phone layout of the page, a camera that starts close on the nav and glides down the page as it's sketched, then slowly zooms out to the whole page.
+
 ```sh
-node trailer/landing-sketch/render-sketch.mjs                      # → out/hueloop-landing-sketch.mp4
+node trailer/landing-sketch/render-sketch.mjs                      # 16:9 → out/hueloop-landing-sketch.mp4
+node trailer/landing-sketch/render-sketch.mjs --format vertical    # 9:16 → out/hueloop-landing-sketch-9x16.mp4
 node trailer/landing-sketch/render-sketch.mjs --stills 120,230,389 # single frames as PNG, to check a change
 ```
+
+On a Mac: `npm --prefix trailer run landing-sketch` or `npm --prefix trailer run landing-sketch:vertical` (after `bash trailer/mac-test.sh` once).
 
 Open `sketch.html` from a local server at the repository root to preview it in real time. The renderer runs the home page on a virtual clock, so every frame is exact. It needs Playwright and ffmpeg, like the other renderers here; set `GL=swiftshader` on a machine without a GPU.
 

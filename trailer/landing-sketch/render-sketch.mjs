@@ -1,10 +1,8 @@
-// Renders the landing-page sketch animation (sketch.html) to MP4 with its sound, frame by frame.
+// Renders the landing-page sketch animation (sketch.html) to MP4, frame by frame (no sound).
 //
 //   node trailer/landing-sketch/render-sketch.mjs [--format landscape|vertical] [--out file.mp4]
-//   node trailer/landing-sketch/render-sketch.mjs --from 0 --to 150     a chunk (no sound)
+//   node trailer/landing-sketch/render-sketch.mjs --from 0 --to 150     a chunk
 //   node trailer/landing-sketch/render-sketch.mjs --stills 120,230      single frames as PNG
-//   node trailer/landing-sketch/render-sketch.mjs --sound-only video.mp4 [--format …]
-//                                                 put the sound on an already rendered video
 //
 // landscape: laid out at 1600×900, captured at 1.2× → 1920×1080, 13 s.
 // vertical:  the phone layout at 432×768, captured at 2.5× → 1080×1920, 14 s.
@@ -17,7 +15,6 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { makeSound, wav } from './sound.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
@@ -35,8 +32,6 @@ const FPS = 30;
 const SCALE = Number(opt('scale', FORMATS[FORMAT].scale));
 const FROM = Number(opt('from', 0));
 const TO = Number(opt('to', FORMATS[FORMAT].duration * FPS));
-const FULL = FROM === 0 && TO === FORMATS[FORMAT].duration * FPS;
-const SOUND_ONLY = opt('sound-only', '');
 const OUT = path.resolve(opt('out', path.join(here, 'out', `${FORMATS[FORMAT].name}.mp4`)));
 const STILLS = opt('stills', ''); // e.g. --stills 0,60,150,240,389 → PNGs instead of a video
 
@@ -150,26 +145,6 @@ const capture = async () => Buffer.from((await cdp.send('Page.captureScreenshot'
 await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render&format=${FORMAT}`);
 await page.waitForFunction(() => document.title === 'ready', null, { polling: 500 });
 const started = Date.now();
-const timeline = await page.evaluate(() => window.sketch.timeline());
-
-/** Make the sound from the timeline and put it on a video (copies the picture, adds AAC audio). */
-async function addSound(video, out) {
-  const wavFile = out.replace(/\.mp4$/, '.wav');
-  fs.writeFileSync(wavFile, wav(makeSound(timeline)));
-  const tmp = `${out}.tmp.mp4`;
-  await new Promise((res, rej) => spawn(FFMPEG, ['-loglevel', 'error', '-y', '-i', video, '-i', wavFile, '-map', '0:v', '-map', '1:a',
-    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', tmp], { stdio: 'inherit' })
-    .on('close', (c) => (c ? rej(new Error(`ffmpeg exited ${c}`)) : res())));
-  fs.renameSync(tmp, out);
-  console.log(`Sound: ${path.basename(wavFile)} → ${path.basename(out)}`);
-}
-
-if (SOUND_ONLY) {
-  await addSound(path.resolve(SOUND_ONLY), OUT);
-  await browser.close();
-  server.close();
-  process.exit(0);
-}
 
 if (STILLS) {
   for (const f of STILLS.split(',').map(Number)) {
@@ -191,7 +166,6 @@ if (STILLS) {
   }
   ff.stdin.end();
   await done;
-  if (FULL && !args.includes('--no-sound')) await addSound(OUT, OUT);
   console.log(`Done: ${OUT}`);
 }
 await browser.close();

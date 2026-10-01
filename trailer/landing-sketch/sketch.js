@@ -6,7 +6,6 @@
 //   sketch.html?format=vertical    9:16: the phone layout of the page, with a camera that follows
 //                                  the pen while it sketches, then slowly zooms out
 //   window.sketch.seek(t)          draws time t in seconds (render-sketch.mjs steps it frame by frame)
-//   window.sketch.timeline()       when each stroke and word is drawn (for the sound design)
 //
 // When the page runs inside the renderer, the iframe's animation clock (window.__rec, injected by
 // render-sketch.mjs) only moves when seek() moves it, so every frame is exact.
@@ -41,12 +40,13 @@ const site = $('#site');
 // The frame, and Phantom Arc's arcs of light (the hero's first preset) as parts of it.
 const SW = Number(svg.getAttribute('width'));
 const SH = Number(svg.getAttribute('height'));
-const ARC = VERTICAL ? { cx: 0.5, cy: 0.95, rx: 0.95, ry: 0.42 } : { cx: 0.5, cy: 1.358, rx: 0.5625, ry: 0.988 };
-const RIM = VERTICAL ? { cx: 0.5, cy: 0.8, rx: 1.3, ry: 0.62 } : { cx: 0.5, cy: 1.111, rx: 0.79, ry: 1.136 };
+const ARC = VERTICAL ? { cx: 0.5, cy: 1.16, rx: 1.6, ry: 0.8 } : { cx: 0.5, cy: 1.358, rx: 0.5625, ry: 0.988 };
+const RIM = VERTICAL ? { cx: 0.5, cy: 1.1, rx: 2.2, ry: 1.02 } : { cx: 0.5, cy: 1.111, rx: 0.79, ry: 1.136 };
 const NOTE_SIZE = VERTICAL ? 21 : 30;
 
-// The page wakes up (its live preset starts moving) a little before the reveal.
-const WAKE = 4.8;
+// The page wakes up (its live preset starts moving) a little before the reveal, but late enough that
+// it stays on its first preset (Phantom Arc) to the end: the hero moves on after 10 s of page time.
+const WAKE = Math.min(4.8, DURATION - 8.2);
 
 // ---- Easing and randomness
 
@@ -145,8 +145,7 @@ function stroke(pts, { start, dur, group, seed = 1, width = 1.8, color = INK, al
     svg.append(el);
     const len = el.getTotalLength();
     el.style.strokeDasharray = `${len} ${len}`;
-    const bb = el.getBBox();
-    strokes.push({ el, len, start: start + pass * 0.12, dur, group, alpha: pass ? alpha * 0.45 : alpha, pass, x: (bb.x + bb.width / 2) / SW });
+    strokes.push({ el, len, start: start + pass * 0.12, dur, group, alpha: pass ? alpha * 0.45 : alpha });
   }
 }
 function write(text, { x, y, size, width, start, dur, group, color = INK, rotate = 0, anchor = 'middle', weight = 600 }) {
@@ -178,7 +177,7 @@ function write(text, { x, y, size, width, start, dur, group, color = INK, rotate
   rect.setAttribute('y', String(bb.y - size * 0.4));
   rect.setAttribute('height', String(bb.height + size * 0.8));
   el.setAttribute('clip-path', `url(#${id})`);
-  words.push({ el: g, rect, w: bb.width + 12, start, dur, group, x: (bb.x + bb.width / 2) / SW });
+  words.push({ el: g, rect, w: bb.width + 12, start, dur, group });
 }
 function arrow(x0, y0, x1, y1, { start, dur, group, bend = 0.25, seed = 3, color = NOTE }) {
   const mx = (x0 + x1) / 2 + (y1 - y0) * bend;
@@ -319,12 +318,12 @@ function build() {
   const cta = btns[0];
   const title = box(q('.hero-title'));
   if (VERTICAL) {
-    const nx = 0.62 * SW;
-    const ny = (box(q('.hero-lede')).y + title.y + title.h) / 2 + 2;
-    write('a live preset — loops forever', { x: nx, y: ny, size: NOTE_SIZE, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -4 });
-    arrow(0.86 * SW, ny + 12, 0.9 * SW, arcY(0.9 * SW) - 10, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
-    stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 14, cta.h / 2 + 12, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2, twice: false });
-    write('free!', { x: cta.x + cta.w - 14, y: cta.y - 16, size: NOTE_SIZE, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
+    // in the gap between the nav and the chip, with an arrow down the right margin to the arc
+    const ny = (nav.y + nav.h + chip.y) / 2;
+    write('a live preset — loops forever', { x: 0.56 * SW, y: ny, size: NOTE_SIZE, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -4 });
+    arrow(0.88 * SW, ny + 14, 0.94 * SW, arcY(0.94 * SW) - 8, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
+    stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 10, cta.h / 2 + 12, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2, twice: false });
+    write('free!', { x: cta.x + cta.w - 44, y: cta.y - 18, size: NOTE_SIZE, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
     write('big + calm', { x: title.x + 46, y: title.y - 10, size: NOTE_SIZE, start: 3.3, dur: 0.45, group: 'notes', color: NOTE, rotate: -6 });
   } else {
     write('a live preset — loops forever', { x: 0.85 * SW, y: 0.235 * SH, size: NOTE_SIZE, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -5 });
@@ -338,14 +337,15 @@ function build() {
   // The 9:16 camera follows the pen: close on the nav, down the chip and headline to the buttons.
   const at = (sel) => box(q(sel));
   const lede = at('.hero-lede');
+  // Close enough to feel the pen, wide enough to keep the page's words whole.
   camKeys = [
-    { t: 0, x: nav.x + nav.w * 0.3, y: nav.cy + 40, s: 1.85 },
-    { t: 1.1, x: nav.x + nav.w * 0.55, y: nav.cy + 60, s: 1.8 },
-    { t: 2.0, x: chip.cx, y: chip.cy + 40, s: 1.65 },
-    { t: 2.9, x: SW / 2, y: title.y + title.h * 0.35, s: 1.5 },
-    { t: 3.8, x: SW / 2, y: title.y + title.h * 0.85, s: 1.45 },
-    { t: 4.6, x: SW / 2, y: (lede.cy + cta.cy) / 2, s: 1.45 },
-    { t: 5.2, x: SW / 2, y: cta.cy, s: 1.38 },
+    { t: 0, x: nav.x + nav.w * 0.32, y: nav.cy + 70, s: 1.5 },
+    { t: 1.2, x: nav.x + nav.w * 0.62, y: nav.cy + 90, s: 1.45 },
+    { t: 2.1, x: SW / 2, y: chip.cy + 40, s: 1.3 },
+    { t: 3.0, x: SW / 2, y: title.y + title.h * 0.4, s: 1.18 },
+    { t: 3.9, x: SW / 2, y: (title.y + title.h + lede.cy) / 2, s: 1.15 },
+    { t: 4.7, x: SW / 2, y: (lede.cy + cta.cy) / 2, s: 1.18 },
+    { t: 5.3, x: SW / 2, y: cta.y, s: 1.16 },
   ];
 }
 let camKeys = [];
@@ -488,17 +488,7 @@ const ready = (async () => {
   document.title = 'ready';
 })();
 
-/** When things are drawn, for the sound: each stroke and word with its start, length and place. */
-function timeline() {
-  return {
-    duration: DURATION,
-    reveal: REVEAL,
-    strokes: strokes.filter((s) => !s.pass).map((s) => ({ start: s.start, dur: s.dur, len: s.len, group: s.group, x: s.x })),
-    words: words.map((w) => ({ start: w.start, dur: w.dur, w: w.w, group: w.group, x: w.x })),
-  };
-}
-
-window.sketch = { ready, fps: FPS, duration: DURATION, format: FORMAT, timeline, async seek(t) { await ready; frame(t); } };
+window.sketch = { ready, fps: FPS, duration: DURATION, format: FORMAT, async seek(t) { await ready; frame(t); } };
 
 // Preview: open sketch.html in a browser and it plays (and loops) in real time.
 if (!new URLSearchParams(location.search).has('render')) {
