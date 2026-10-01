@@ -4,6 +4,7 @@
 import { FONTS, getAsset, loadFont } from '../layers.js';
 import { resolveTokens } from './doc.js';
 import { isVideo, videoFrame, videosReady } from './media.js';
+import { HAS_FILTER, needsWork, adjustedPicture, drawSoftened } from './soft-filter.js';
 import { animAt } from './anim.js';
 import { insidePts } from './collage-geo.js';
 import { hexToRgb, rgbToHex } from '../color.js';
@@ -17,7 +18,6 @@ const pxScale = (ctx) => {
 let measureCtx = null;
 const mctx = () => (measureCtx ||= document.createElement('canvas').getContext('2d'));
 const HAS_SPACING = typeof CanvasRenderingContext2D !== 'undefined' && 'letterSpacing' in CanvasRenderingContext2D.prototype;
-const HAS_FILTER = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
 
 // ---------------------------------------------------------------- pictures
 
@@ -543,8 +543,19 @@ function shadowOn(ctx, amount, color = '0, 0, 0') {
 }
 
 function drawShape(ctx, el) {
+  if (el.blur > 0 && !HAS_FILTER) {
+    // No canvas filters here (Safari): softened on the pixels, and kept for the next draw.
+    const { x, y, rot, id, anim, opacity, name, locked, hidden, role, ...look } = el;
+    void x; void y; void rot; void id; void anim; void opacity; void name; void locked; void hidden; void role;
+    drawSoftened(ctx, el.w, el.h, el.blur, (c) => shapeBody(c, { ...el, blur: 0 }), { key: `shape:${JSON.stringify(look)}`, pad: el.shadow > 0 ? 90 * el.shadow : 0 });
+    return;
+  }
+  shapeBody(ctx, el);
+}
+
+function shapeBody(ctx, el) {
   ctx.save();
-  if (el.blur > 0 && HAS_FILTER) ctx.filter = `blur(${el.blur * pxScale(ctx)}px)`;
+  if (el.blur > 0) ctx.filter = `blur(${el.blur * pxScale(ctx)}px)`;
   if (el.shadow > 0) shadowOn(ctx, el.shadow);
   tracePath(ctx, el);
   if (el.fill && el.fill !== 'none') {
@@ -567,9 +578,65 @@ function photoFilter(el, k, extraBlur = 0) {
   if (el.bright) f.push(`brightness(${1 + el.bright})`);
   if (el.contrast) f.push(`contrast(${1 + el.contrast})`);
   if (el.sat) f.push(`saturate(${Math.max(0, 1 + el.sat)})`);
+  if (el.hue) f.push(`hue-rotate(${el.hue}deg)`);
   if (el.bw) f.push('grayscale(1)');
   if (el.blur > 0 || extraBlur > 0) f.push(`blur(${(el.blur || 0) * k + extraBlur}px)`);
   return f.join(' ') || 'none';
+}
+
+// Film grain: one tile of noise, made once, laid over photos (overlay).
+let grainTile = null;
+function grainPattern(ctx) {
+  if (!grainTile) {
+    grainTile = document.createElement('canvas');
+    grainTile.width = grainTile.height = 192;
+    const x = grainTile.getContext('2d');
+    const d = x.createImageData(192, 192);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const v = Math.random() * 255;
+      d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+      d.data[i + 3] = 255;
+    }
+    x.putImageData(d, 0, 0);
+  }
+  return ctx.createPattern(grainTile, 'repeat');
+}
+
+/** A photo's matte fade, darker edges and grain, over the picture (inside its frame). */
+function photoFinish(ctx, el) {
+  const { w, h } = el;
+  if (el.fade > 0) {
+    // The darkest parts lifted to a soft gray, as a faded print.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighten';
+    const g = Math.round(el.fade * 92);
+    ctx.fillStyle = `rgb(${g}, ${g}, ${Math.min(255, g + 6)})`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+  if (el.vignette > 0) {
+    ctx.save();
+    const r = Math.hypot(w, h) / 2;
+    const v = ctx.createRadialGradient(w / 2, h / 2, r * 0.3, w / 2, h / 2, r);
+    v.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    v.addColorStop(1, `rgba(0, 0, 0, ${Math.min(0.9, el.vignette * 0.85)})`);
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+  if (el.grain > 0) {
+    const pat = grainPattern(ctx);
+    if (pat) {
+      // Grains about 1.6 page pixels wide, so a picture and its export look the same.
+      pat.setTransform?.(new DOMMatrix().scale(1.6));
+      ctx.save();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha *= Math.min(1, el.grain * 0.55);
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+  }
 }
 
 /** Where a photo goes: plain black (a photo on its way, a template's placeholder or an empty frame). */
@@ -789,6 +856,10 @@ function drawPhoto(ctx, el, opts) {
     const dy = cover ? (el.h - dh) * (el.fy ?? 0.5) : (el.h - dh) / 2;
     ctx.save();
     if (HAS_FILTER) ctx.filter = photoFilter(el, k, opts.animBlur);
+    else if (needsWork(el, opts.animBlur)) {
+      // No canvas filters here (Safari): the adjustments are done on the picture's pixels.
+      img = adjustedPicture(img, el, dw * k, dh * k, (el.blur || 0) * k + (opts.animBlur || 0), isVideo(el.src) ? String(img.currentTime ?? '') : '');
+    }
     if (el.flipX) {
       ctx.translate(el.w, 0);
       ctx.scale(-1, 1);
@@ -811,6 +882,7 @@ function drawPhoto(ctx, el, opts) {
       ctx.fillRect(0, 0, el.w, el.h);
       ctx.restore();
     }
+    photoFinish(ctx, el);
   } else drawPlaceholder(ctx, el, { outline: opts.editor || opts.frames, editor: opts.editor && !el.src, mock: opts.mock }); // a picture on its way: no "Add photo"
   if (el.border > 0) {
     tracePath(ctx, el);
@@ -901,16 +973,21 @@ export function drawElement(ctx, el, opts = {}) {
       ctx.rect(-el.w, -el.h, el.w * (1 + A.wipe), el.h * 3);
       ctx.clip();
     }
-    if (A.blur > 0.1 && HAS_FILTER) {
+    if (A.blur > 0.1) {
       const px = A.blur * pxScale(ctx);
       if (el.type === 'photo') o = { ...opts, animBlur: px };
-      else ctx.filter = `blur(${px}px)`;
+      else if (HAS_FILTER) ctx.filter = `blur(${px}px)`;
     }
   }
-  if (el.type === 'photo') drawPhoto(ctx, el, o);
-  else if (el.type === 'text') drawText(ctx, el, opts.tokens, A);
-  else if (el.type === 'shape') drawShape(ctx, el);
-  else if (el.type === 'icon') drawIcon(ctx, el);
+  const paint = (c) => {
+    if (el.type === 'photo') drawPhoto(c, el, o);
+    else if (el.type === 'text') drawText(c, el, opts.tokens, A);
+    else if (el.type === 'shape') drawShape(c, el);
+    else if (el.type === 'icon') drawIcon(c, el);
+  };
+  // An entrance that comes in blurred, without canvas filters (Safari): softened on the pixels.
+  if (A && A.blur > 0.1 && el.type !== 'photo' && !HAS_FILTER) drawSoftened(ctx, el.w, el.h, A.blur, paint, { pad: Math.max(el.w, el.h) * 0.3 });
+  else paint(ctx);
   ctx.restore();
 }
 

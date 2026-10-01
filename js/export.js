@@ -240,21 +240,26 @@ export function videoSupport() {
   };
 }
 
+// Encoders. A software encoder keeps to the bitrate it is given; many hardware encoders spend far
+// less on calm footage (a soft gradient), and it comes out blocky and smeared. An export isn't
+// live, so the software one comes first, and the hardware one only where there is none.
 export async function pickEncoderConfig(container, width, height, fps, bitrate) {
   const list = container === 'mp4'
     ? [...AVC.map((c) => ({ codec: c, mux: 'avc' })), ...VP9.map((c) => ({ codec: c, mux: 'vp9' }))]
     : [...VP9.map((c) => ({ codec: c, mux: 'V_VP9' })), { codec: 'vp8', mux: 'V_VP8' }];
   // Some hardware encoders cap the bitrate: step it down before giving up on a codec.
   const rates = [bitrate, Math.round(bitrate * 0.6), Math.round(bitrate * 0.35)];
-  for (const cand of list) {
-    for (const rate of rates) {
-      const config = { codec: cand.codec, width, height, bitrate: rate, framerate: fps, latencyMode: 'quality' };
-      if (cand.codec.startsWith('avc1')) config.avc = { format: 'avc' };
-      try {
-        const res = await VideoEncoder.isConfigSupported(config);
-        if (res.supported) return { config: res.config || config, mux: cand.mux };
-      } catch {
-        /* try the next candidate */
+  for (const accel of ['prefer-software', 'no-preference']) {
+    for (const cand of list) {
+      for (const rate of accel === 'prefer-software' ? [bitrate] : rates) {
+        const config = { codec: cand.codec, width, height, bitrate: rate, framerate: fps, latencyMode: 'quality', hardwareAcceleration: accel };
+        if (cand.codec.startsWith('avc1')) config.avc = { format: 'avc' };
+        try {
+          const res = await VideoEncoder.isConfigSupported(config);
+          if (res.supported) return { config: { ...(res.config || config), hardwareAcceleration: accel }, mux: cand.mux };
+        } catch {
+          /* try the next candidate */
+        }
       }
     }
   }

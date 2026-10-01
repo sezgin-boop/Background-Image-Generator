@@ -63,6 +63,16 @@ function decimals(step) {
   return s.includes('.') ? s.split('.')[1].length : 0;
 }
 
+/**
+ * How far past its usual range a slider goes: a value a preset (or you) set beyond it is never cut
+ * back, and the slider grows to hold it with room to go on. Ranges that start at 0 or above don't
+ * go below 0 by typing; others may go 4 spans past either end.
+ */
+export function sliderLimits(min, max) {
+  const span = max - min;
+  return { lo: min >= 0 ? Math.min(min, 0) : min - span * 4, hi: max + span * 4 };
+}
+
 export function slider(store, { path: rawPath, label, min, max, step = 0.01, unit = '', format, hint, when, integer, def: defValue }) {
   const path = () => resolve(rawPath);
   const dec = decimals(step);
@@ -70,6 +80,18 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
   const range = h('input', { type: 'range', min, max, step, 'aria-label': label });
   const num = h('input', { type: 'text', class: 'ctl-num', inputmode: 'decimal', spellcheck: 'false', 'aria-label': `${label} value` });
   const lab = h('label', { class: 'ctl-label', title: hint ? `${hint}\nDouble-click to reset` : 'Double-click to reset' }, label);
+  const limits = sliderLimits(min, max);
+  // The slider's range now: the usual one, grown to hold a value beyond it (half as far again).
+  let lo = min;
+  let hi = max;
+  const snap = (v) => Math.round(v / step) * step;
+  const fit = (v) => {
+    hi = v > max ? Math.min(limits.hi, snap(v + Math.max(v - min, max - min) * 0.5)) : max;
+    lo = v < min ? Math.max(limits.lo, snap(min >= 0 ? v * 0.5 : v - (max - min) * 0.5)) : min;
+    range.min = String(lo);
+    range.max = String(hi);
+  };
+  // Keyframes keep the usual range (their wave sizes come from it); their values may go past it too.
   const keyMeta = () => ({ label, min, max, step, unit });
   const kb = keyButton(store, path, keyMeta);
   if (typeof rawPath === 'string') store.keys?.register(rawPath, keyMeta());
@@ -78,7 +100,7 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
     range);
 
   const clampV = (v) => {
-    const n = Math.min(max, Math.max(min, v));
+    const n = Math.min(limits.hi, Math.max(Math.min(lo, limits.lo), v));
     return integer ? Math.round(n) : n;
   };
   range.addEventListener('input', () => store.set(path(), clampV(parseFloat(range.value)), { commit: false }));
@@ -108,9 +130,13 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
     if (v === undefined) return;
     if (typeof rawPath === 'function') store.keys?.register(path(), keyMeta());
     row.classList.toggle('animated', kb.sync() !== 'none');
-    if (document.activeElement !== range) range.value = v;
+    // Not while it is being dragged: the thumb stays under the finger.
+    if (document.activeElement !== range) {
+      fit(v);
+      range.value = v;
+    }
     if (document.activeElement !== num) num.value = fmt(v);
-    const pct = ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100;
+    const pct = ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * 100;
     range.style.setProperty('--p', `${pct}%`);
   }
   return { el: row, sync, when };

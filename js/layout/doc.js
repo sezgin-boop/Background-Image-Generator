@@ -66,6 +66,13 @@ export function plainBg(color, name = 'Plain color') {
   return s;
 }
 
+/**
+ * What belongs to the picture in a photo frame rather than to the frame: it goes with the photo
+ * when photos are swapped or shuffled, and stays when a collage is laid out again.
+ */
+export const PHOTO_MEDIA = ['src', 'fx', 'fy', 'zoom', 'fit', 'flipX', 'trimStart', 'trimEnd', 'sound', 'volume',
+  'bright', 'contrast', 'sat', 'warmth', 'blur', 'bw', 'tint', 'tintAmount', 'hue', 'fade', 'vignette', 'grain'];
+
 /** A small picture of a plain background, for where a design shows its thumbnail. */
 export const plainThumb = (color) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="5"><rect width="8" height="5" fill="${color}"/></svg>`)}`;
 
@@ -85,6 +92,8 @@ export const DEFAULTS = {
     src: '', shape: 'rect', radius: 0, fit: 'cover', zoom: 1, fx: 0.5, fy: 0.5, flipX: false,
     border: 0, borderColor: '#ffffff', shadow: 0,
     bright: 0, contrast: 0, sat: 0, warmth: 0, blur: 0, bw: false, tint: '#000000', tintAmount: 0,
+    // More of a photo's look: its colors turned (degrees), a matte fade, darker edges, film grain.
+    hue: 0, fade: 0, vignette: 0, grain: 0,
     // A video in the frame (src vid-…): the part of the clip it plays (seconds; 0 = to the end),
     // and its sound in video exports.
     trimStart: 0, trimEnd: 0, sound: true, volume: 1,
@@ -151,6 +160,10 @@ function cleanElement(raw) {
     if (!(typeof el.depthColor === 'string' && /^(#[0-9a-f]{6})?$/i.test(el.depthColor))) el.depthColor = '';
   }
   if (el.type === 'photo' && typeof el.src !== 'string') el.src = '';
+  if (el.type === 'photo') {
+    for (const [k, lo, hi] of [['hue', -180, 180], ['fade', 0, 1], ['vignette', 0, 1], ['grain', 0, 1]]) el[k] = Math.min(hi, Math.max(lo, num(el[k], 0)));
+    if (el.fit !== 'contain') el.fit = 'cover';
+  }
   if (el.type === 'photo' && !(typeof el.mono === 'string' && /^(#[0-9a-f]{6})?$/i.test(el.mono))) el.mono = '';
   if (el.pts && !(Array.isArray(el.pts) && el.pts.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) delete el.pts;
   if (el.holes && !(Array.isArray(el.holes) && el.holes.length <= 4 && el.holes.every((r) => Array.isArray(r) && r.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite))))) delete el.holes;
@@ -202,6 +215,8 @@ function cleanSpec(v) {
   if (['straight', 'slant', 'wave', 'zigzag', 'chevron', 'arc'].includes(v.edge)) o.edge = v.edge;
   if (['circle', 'heart', 'diamond', 'hexagon', 'star'].includes(v.shape)) o.shape = v.shape;
   for (const k of ['mx', 'my', 'turn']) if (v[k] === true) o[k] = true;
+  // Each photo's own width and height in the layout (times its usual share).
+  for (const k of ['cw', 'ch']) if (Array.isArray(v[k])) o[k] = v[k].slice(0, 16).map((x) => clampNum(x, 0.25, 4) ?? 1);
   return o;
 }
 
@@ -210,8 +225,10 @@ function cleanSpare(v) {
   if (!Array.isArray(v)) return undefined;
   const out = v.slice(0, 24).filter((m) => isObj(m) && typeof m.src === 'string' && m.src.length < 4000).map((m) => {
     const o = { src: m.src };
-    for (const k of ['fx', 'fy', 'zoom', 'trimStart', 'trimEnd', 'volume']) if (Number.isFinite(m[k])) o[k] = m[k];
-    for (const k of ['flipX', 'sound']) if (typeof m[k] === 'boolean') o[k] = m[k];
+    for (const k of ['fx', 'fy', 'zoom', 'trimStart', 'trimEnd', 'volume', 'bright', 'contrast', 'sat', 'warmth', 'blur', 'tintAmount', 'hue', 'fade', 'vignette', 'grain']) if (Number.isFinite(m[k])) o[k] = m[k];
+    for (const k of ['flipX', 'sound', 'bw']) if (typeof m[k] === 'boolean') o[k] = m[k];
+    if (m.fit === 'contain') o.fit = 'contain';
+    if (typeof m.tint === 'string' && /^#[0-9a-f]{6}$/i.test(m.tint)) o.tint = m.tint;
     return o;
   });
   return out.length ? out : undefined;

@@ -4,7 +4,7 @@
 import { clone } from '../state.js';
 import { loadFont } from '../layers.js';
 import { toast } from '../ui/dom.js';
-import { makeElement, newPage, formatById, remapElement, contentOf, pageBg, MAX_PAGES, MAX_ELEMENTS, MAX_OBJECTS, uid } from './doc.js';
+import { makeElement, newPage, formatById, remapElement, contentOf, pageBg, PHOTO_MEDIA, MAX_PAGES, MAX_ELEMENTS, MAX_OBJECTS, uid } from './doc.js';
 import { fitText, bounds, photoImage } from './draw.js';
 import { makeTheme, bgLook, buildPage, carouselRoles, carouselById, templateById, recolor, kitTheme, TEMPLATE_FONTS } from './templates.js';
 import { pagePixels, objectCount } from './bg.js';
@@ -460,7 +460,7 @@ export function createActions({ store, board, getBrand }) {
 
   /** The photo frames of page i in order (your own layout's frames, not avatars). */
   const framesOf = (doc, i) => doc.pages[i].elements.filter((el) => el.type === 'photo' && el.role !== 'avatar' && el.role !== 'logo' && !el.locked);
-  const MEDIA = ['src', 'fx', 'fy', 'zoom', 'flipX', 'trimStart', 'trimEnd', 'sound', 'volume'];
+  const MEDIA = PHOTO_MEDIA;
 
   /** Swap two photos between their frames (each keeps its frame). */
   function swapPhotos(aId, bId) {

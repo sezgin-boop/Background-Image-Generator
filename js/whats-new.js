@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-01',
     date: '2026-10-01',
     title: 'Photo collages you can change',
-    summary: 'More than 75 photo collages in Layouts for 2 to 16 photos, each one changeable: more or fewer photos, straight, slanted, wavy or zigzag edges, a heart or a circle in the middle, and variations of the one you picked. And on phones: pinch to zoom and resize photos, a plain color when you want no background, transparent PNGs, and no more zooming by accident.',
+    summary: 'More than 75 photo collages in Layouts for 2 to 16 photos, each one changeable: more or fewer photos, straight, slanted, wavy or zigzag edges, a heart or a circle in the middle, and variations of the one you picked. And on phones: pinch to zoom and resize photos, a plain color when you want no background, transparent PNGs and videos, photo adjustments that work everywhere, and no more zooming by accident.',
     items: [
       {
         icon: 'grid', tone: 'violet', title: 'Collage library',
@@ -65,6 +65,30 @@ export const RELEASES = [
         short: 'A double tap or a pinch no longer zooms the whole page in the studio and Layouts.',
         text: 'On phones and tablets the studio and Layouts stay at their size: tapping a button twice, pinching, or tapping a small field on an iPhone no longer zooms the whole page (pinching the design in Layouts still sizes and zooms it). In the Layouts timeline, bars and keyframes follow your finger, a bar of something not selected yet moves on the first try, and selecting something keeps the timeline in view (Settings brings up its settings).',
         try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'image', tone: 'pink', title: 'Photos you can really adjust',
+        short: 'Brightness, contrast and the rest now work on iPhone and iPad, plus hue, fade, vignette and grain.',
+        text: 'On iPhone, iPad and Safari, a photo’s brightness, contrast, saturation, black and white and blur did nothing; they work everywhere now, and so do soft glow shapes. New: hue, a matte fade, a vignette and film grain, a Reset button, Show the whole photo or fill the frame, and Frame to photo, which gives the frame the photo’s shape. In a collage, Photo width and Photo height make one photo bigger (the photos beside it make room), and a photo keeps its adjustments when you change the collage.',
+        try: { type: 'link', href: '/layouts?template=k4-grid&format=ig-post', label: 'Open a collage' },
+      },
+      {
+        icon: 'film', tone: 'violet', title: 'Transparent videos',
+        short: 'Export videos with no background: a see-through WebM, or every frame as a PNG.',
+        text: 'Turn on Transparent background under Video in Layouts’ Export: your animated text, photos and shapes move over nothing. A WebM video plays see-through in Chrome, Edge and Firefox, on websites, in Canva and OBS; PNG frames (every frame, numbered, in a ZIP) go into Premiere, After Effects, DaVinci Resolve or Final Cut as an image sequence.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'Sliders that go as far as you need',
+        short: 'A preset’s values are never cut back by a slider, and objects can be much bigger.',
+        text: 'Some presets use values beyond what their sliders showed (Phantom Arc’s second moon is 1.46, its slider stopped at 1.2), and touching the slider cut them back. Now a slider grows to hold its value with room to go further, you can type a value past its end, keyframes take those values too, and an object’s size goes up to 2.5.',
+        try: { type: 'preset', id: 'aura-phantom-arc', label: 'Open Phantom Arc' },
+      },
+      {
+        icon: 'film', tone: 'mint', title: 'Sharper video exports',
+        short: 'Videos use the browser’s software encoder, which keeps to the quality asked for.',
+        text: 'Many devices’ hardware video encoders spend far fewer bits than asked on soft gradients, and the video came out blocky and smeared. Exports from the studio and Layouts now use the browser’s software encoder where it has one (an export isn’t live, so it can take its time), and the hardware one only where it doesn’t.',
+        try: { type: 'link', href: '/studio', label: 'Open the studio' },
       },
     ],
   },

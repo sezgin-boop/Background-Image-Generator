@@ -7,12 +7,12 @@ import { SCENE_PRESETS } from '../presets.js';
 import { FONTS, loadFont } from '../layers.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { slider, select, segmented, toggle, color, textField, choices } from '../ui/controls.js';
-import { fitText, GLYPHS, sideColor } from './draw.js';
+import { fitText, GLYPHS, sideColor, photoImage } from './draw.js';
 import { fontPicker, nearestWeight } from './font-picker.js';
 import { COLLAGE_LOOK, LOOK_RANGES } from './collages.js';
 import { specOf, controlsOf, withCount, withEdge, variationsOf, specName, EDGE_OPTIONS, SHAPE_OPTIONS } from './collage-kit.js';
-import { layoutCells, cellCount, makeCut, shapeRing } from './collage-geo.js';
-import { clipOf, clipRange, clock, showAt, VIDEO_LIMITS } from './media.js';
+import { layoutCells, cellCount, cellSizing, makeCut, shapeRing } from './collage-geo.js';
+import { clipOf, clipRange, clock, showAt, isVideo, VIDEO_LIMITS } from './media.js';
 import { formatById, pageBg, plainColor, plainThumb, SOLID_SHAPES } from './doc.js';
 import { IN_EFFECTS, OUT_EFFECTS, LOOP_EFFECTS, TEXT_ONLY, animOf } from './anim.js';
 
@@ -203,6 +203,41 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     actions.setCollageLayout(spec);
     syncCollageBoxes();
   };
+
+  // The selected photo's own width and height in a library collage (rows, columns, strips and
+  // grids): it takes room from the photos beside it, or gives it back.
+  const FRAME_ROLE = /^photo(\d*)$/;
+  const cellIndex = () => {
+    const el = store.selected()[0];
+    const m = el?.type === 'photo' && store.sel.length === 1 && el.role?.match(FRAME_ROLE);
+    return m && kitOf() ? Number(m[1] || 1) - 1 : -1;
+  };
+  const groupMean = (arr, grp) => (grp ? grp.reduce((a, j) => a + (arr?.[j] ?? 1), 0) / grp.length : 1);
+  const cellStore = {
+    get state() {
+      const sp = specStore.state;
+      const z = cellSizing(sp, cellIndex());
+      return { cw: groupMean(sp.cw, z.w), ch: groupMean(sp.ch, z.h) };
+    },
+    view() {
+      return this.state;
+    },
+    set(path, value, { commit = true } = {}) {
+      const sp = specStore.state;
+      const z = cellSizing(sp, cellIndex());
+      const grp = path === 'cw' ? z.w : z.h;
+      if (!grp) return;
+      const n = cellCount(sp);
+      const arr = Array.from({ length: n }, (_, j) => sp[path]?.[j] ?? 1);
+      for (const j of grp) arr[j] = Math.round(value * 100) / 100;
+      actions.setCollageLayout({ ...sp, [path]: arr.every((v) => v === 1) ? undefined : arr }, { live: !commit });
+      syncCollageBoxes();
+    },
+    commit() {
+      specStore.commit();
+    },
+    keys: null,
+  };
   const AMT_LABELS = { slant: 'Slant', wave: 'Wave height', zigzag: 'Tooth size', chevron: 'Point', arc: 'Curve' };
 
   /** A small drawing of a layout on the page's shape: its frames in light gray. */
@@ -288,7 +323,14 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     const varGrid = h('div', { class: 'lp-vars' });
     let varKey = '';
     const varsHead = h('div', { class: 'subhead lp-vars-head' }, 'Variations');
-    const kitEls = [countRow, varsHead, varGrid, edgeRow, amt.el, waves.el, teeth.el, shapeRow, size.el, bal.el, flipRow, cx.el, cy.el, rot.el];
+    // This photo's size in the collage.
+    const times = (v) => `${Number(v).toFixed(2)}`;
+    const cellW = slider(cellStore, { path: 'cw', label: 'Photo width', min: 0.4, max: 3, step: 0.05, unit: '×', format: times, def: 1, hint: 'This photo wider or narrower: the photos beside it make room' });
+    const cellH = slider(cellStore, { path: 'ch', label: 'Photo height', min: 0.4, max: 3, step: 0.05, unit: '×', format: times, def: 1, hint: 'This photo taller or shorter: the photos above or below it make room' });
+    const evenBtn = h('button', { type: 'button', class: 'btn small', title: 'Every photo back to its usual size', onclick: () => setSpec({ ...specStore.state, cw: undefined, ch: undefined }) }, icon('reset', 14), 'Even sizes');
+    const cellHead = h('div', { class: 'subhead' }, 'This photo');
+    const cellEls = [cellHead, cellW.el, cellH.el, h('div', { class: 'lp-collage-btns' }, evenBtn)];
+    const kitEls = [countRow, varsHead, varGrid, ...cellEls, edgeRow, amt.el, waves.el, teeth.el, shapeRow, size.el, bal.el, flipRow, cx.el, cy.el, rot.el];
 
     // The variations come first: picking one is the quickest way to a different look.
     const el = h('div', { class: 'lp-collage' },
@@ -350,6 +392,18 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
           cy.el.hidden = !c.middle;
           rot.el.hidden = !c.middle;
           flips.forEach((b) => b.classList.toggle('active', !!spec[b.dataset.k]));
+          // The selected photo's width and height, where its layout lets them change.
+          const ci = cellIndex();
+          const z = ci >= 0 ? cellSizing(spec, ci) : { w: null, h: null };
+          cellW.el.hidden = !z.w;
+          cellH.el.hidden = !z.h;
+          cellHead.hidden = !z.w && !z.h;
+          evenBtn.parentElement.hidden = cellHead.hidden || !(spec.cw || spec.ch);
+          if (!cellHead.hidden) {
+            const cs = cellStore.state;
+            if (z.w) cellW.sync(cs);
+            if (z.h) cellH.sync(cs);
+          }
           const full = { ...spec, amt: spec.amt ?? 0.12, waves: spec.waves ?? (edge === 'zigzag' ? 3 : 1), size: spec.size ?? 0.5, bal: spec.bal ?? 0.5, cx: spec.cx ?? 0.5, cy: spec.cy ?? 0.5, rot: spec.rot ?? -90 };
           for (const ctl of [amt, waves, teeth, size, bal, cx, cy, rot]) if (!ctl.el.hidden) ctl.sync(full);
           syncVariations(spec);
@@ -609,11 +663,37 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
   };
   const photoCollage = collageBox();
   const FRAME_SHAPES = [{ value: 'rect', label: 'Box' }, { value: 'circle', label: 'Circle' }, { value: 'arch', label: 'Arch' }, { value: 'pill', label: 'Pill' }, { value: 'heart', label: 'Heart' }, { value: 'stamp', label: 'Stamp' }];
+  // The frame shaped like the picture (as wide, as tall as it needs): the whole photo, no bars.
+  const pictureSize = (el) => {
+    if (isVideo(el.src)) {
+      const c = clipOf(el.src);
+      return c ? [c.w, c.h] : null;
+    }
+    const img = photoImage(el.src);
+    return img ? [img.naturalWidth, img.naturalHeight] : null;
+  };
+  const shapeToPhotoBtn = h('button', { type: 'button', class: 'btn small', title: 'Make the frame the photo’s shape, so all of it shows', onclick: () => {
+    elStore.update((el) => {
+      const sz = pictureSize(el);
+      if (!sz || !sz[0] || !sz[1]) return;
+      const cy = el.y + el.h / 2;
+      el.h = Math.round((el.w * sz[1]) / sz[0] * 10) / 10;
+      el.y = Math.round((cy - el.h / 2) * 10) / 10;
+      Object.assign(el, { fit: 'cover', zoom: 1, fx: 0.5, fy: 0.5 });
+    });
+    store.commit();
+  } }, icon('image', 14), 'Frame to photo');
+  const showSeg = segmented(elStore, { path: 'fit', label: 'Show', options: [{ value: 'cover', label: 'Fill the frame' }, { value: 'contain', label: 'Whole photo' }], when: (s) => !!s.src && !s.src.startsWith('sample:') });
   const photoPane = [
     group('', [{
       el: h('div', { class: 'btn-row lp-photo-btns' }, replaceBtn, cropBtn, clearBtn),
       // A frame with a sample picture (or none) asks for your photo.
       sync: (st) => (replaceBtn.lastChild.textContent = !st.src || st.src.startsWith('sample:') ? 'Upload photo' : 'Replace'),
+    }, showSeg, {
+      el: h('div', { class: 'lp-collage-btns' }, shapeToPhotoBtn),
+      // A frame of its own (not a collage's, not shaped by one) can take the photo's shape.
+      when: (st) => !!st.src && !st.src.startsWith('sample:') && st.shape !== 'poly' && !(FRAME_ROLE.test(st.role || '') && kitOf()) && !!pictureSize(st),
+      sync: () => {},
     }]),
     group('', [videoBox]),
     group('', [photoCollage]),
@@ -624,7 +704,6 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       segmented(elStore, { path: 'shape', label: 'Shape', options: [...FRAME_SHAPES, { value: 'poly', label: 'Collage' }], when: (s) => !!s.pts }),
       slider(elStore, { path: 'radius', label: 'Corners', min: 0, max: 400, step: 1, unit: 'px', def: 0, when: (s) => s.shape === 'rect' }),
       slider(elStore, { path: 'zoom', label: 'Zoom', min: 1, max: 5, step: 0.01, def: 1 }),
-      segmented(elStore, { path: 'fit', label: 'Fit', options: [{ value: 'cover', label: 'Fill the frame' }, { value: 'contain', label: 'Whole photo' }] }),
       toggle(elStore, { path: 'flipX', label: 'Mirror' }),
       slider(elStore, { path: 'border', label: 'Border', min: 0, max: 80, step: 1, unit: 'px', def: 0 }),
       color(elStore, { path: 'borderColor', label: 'Border color', when: (s) => s.border > 0 }),
@@ -637,8 +716,20 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       slider(elStore, { path: 'warmth', label: 'Warmth', min: -1, max: 1, step: 0.01, def: 0 }),
       slider(elStore, { path: 'blur', label: 'Blur', min: 0, max: 40, step: 0.5, unit: 'px', def: 0 }),
       toggle(elStore, { path: 'bw', label: 'Black and white' }),
+      slider(elStore, { path: 'hue', label: 'Hue', min: -180, max: 180, step: 1, unit: '°', def: 0, hint: 'Turn every color around the color wheel' }),
       slider(elStore, { path: 'tintAmount', label: 'Color wash', min: 0, max: 1, step: 0.01, def: 0 }),
       color(elStore, { path: 'tint', label: 'Wash color', when: (s) => s.tintAmount > 0 }),
+      slider(elStore, { path: 'fade', label: 'Fade', min: 0, max: 1, step: 0.01, def: 0, hint: 'Soft, lifted blacks, like a faded print' }),
+      slider(elStore, { path: 'vignette', label: 'Vignette', min: 0, max: 1, step: 0.01, def: 0, hint: 'Darker edges' }),
+      slider(elStore, { path: 'grain', label: 'Grain', min: 0, max: 1, step: 0.01, def: 0, hint: 'Film grain' }),
+      {
+        el: h('div', { class: 'lp-collage-btns' }, h('button', { type: 'button', class: 'btn small', title: 'Undo every adjustment of this photo', onclick: () => {
+          elStore.update((el) => Object.assign(el, { bright: 0, contrast: 0, sat: 0, warmth: 0, blur: 0, bw: false, tintAmount: 0, hue: 0, fade: 0, vignette: 0, grain: 0 }));
+          store.commit();
+        } }, icon('reset', 14), 'Reset adjustments')),
+        when: (st) => !!(st.bright || st.contrast || st.sat || st.warmth || st.blur || st.bw || st.tintAmount || st.hue || st.fade || st.vignette || st.grain),
+        sync: () => {},
+      },
     ]),
     animGroup(false),
   ];
