@@ -20,6 +20,12 @@ const cam = $('#cam');
 const grid = $('#grid');
 const site = $('#site');
 
+// The frame, and Phantom Arc's arcs of light (the hero's first preset) as parts of it.
+const SW = Number(svg.getAttribute('width'));
+const SH = Number(svg.getAttribute('height'));
+const ARC = { cx: 0.5, cy: 1.358, rx: 0.5625, ry: 0.988 };
+const RIM = { cx: 0.5, cy: 1.111, rx: 0.79, ry: 1.136 };
+
 // The page wakes up (its live preset starts moving) a little before the reveal.
 const WAKE = 4.6;
 
@@ -232,9 +238,9 @@ function build() {
   stroke(roundRectPts(nb.x, nb.y, nb.w, nb.h, nb.h / 2), { start: 1.45, dur: 0.45, group: 'nav', seed: 30 });
   write('Open Studio', { x: nb.cx, y: nb.cy, size: 22, start: 1.7, dur: 0.35, group: 'nav' });
 
-  // The live preset: Phantom Arc's two arcs of light
-  stroke(ellipsePts(720, 1010, 1060, 800, Math.PI * 1.04, Math.PI * 1.96, 72), { start: 1.25, dur: 1.7, group: 'arc', seed: 40, width: 2.2 });
-  stroke(ellipsePts(720, 840, 1240, 860, Math.PI * 1.08, Math.PI * 1.92, 72), { start: 1.55, dur: 1.6, group: 'arc', seed: 41, width: 1.4, alpha: 0.55, twice: false });
+  // The live preset: Phantom Arc's two arcs of light (fitted to the preset's render, as parts of the frame)
+  stroke(ellipsePts(ARC.cx * SW, ARC.cy * SH, ARC.rx * SW, ARC.ry * SH, Math.PI, Math.PI * 2, 80), { start: 1.25, dur: 1.7, group: 'arc', seed: 40, width: 2.2 });
+  stroke(ellipsePts(RIM.cx * SW, RIM.cy * SH, RIM.rx * SW, RIM.ry * SH, Math.PI, Math.PI * 2, 80), { start: 1.55, dur: 1.6, group: 'arc', seed: 41, width: 1.4, alpha: 0.55, twice: false });
 
   // Chip, headline, lede, buttons, fine print
   const chip = box(q('.hero-inner .chip'));
@@ -276,8 +282,10 @@ function build() {
   stroke(roundRectPts(cue.x, cue.y, cue.w, cue.h, 12), { start: 4.65, dur: 0.3, group: 'now', seed: 110, twice: false });
 
   // Margin notes
-  write('a live preset — loops forever', { x: 1110, y: 300, size: 30, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -5 });
-  arrow(1180, 330, 1250, 410, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
+  write('a live preset — loops forever', { x: 0.79 * SW, y: 0.33 * SH, size: 30, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -5 });
+  const ax = 0.87 * SW;
+  const ay = ARC.cy * SH - ARC.ry * SH * Math.sqrt(Math.max(0, 1 - ((ax - ARC.cx * SW) / (ARC.rx * SW)) ** 2));
+  arrow(0.82 * SW, 0.37 * SH, ax, ay - 14, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
   const cta = btns[0];
   stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 26, cta.h / 2 + 16, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2.2, twice: false });
   write('free!', { x: cta.x - 64, y: cta.y - 22, size: 30, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });

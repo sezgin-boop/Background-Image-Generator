@@ -68,14 +68,16 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-const FONT_CSS = `
-@font-face{font-family:Outfit;src:url(/trailer/fonts/Outfit.woff2) format("woff2");font-weight:100 900}
-@font-face{font-family:Inter;src:url(/trailer/fonts/Inter.woff2) format("woff2");font-weight:100 900}
-`;
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 const { chromium } = await loadPlaywright();
 const server = await serve();
+const port = server.address().port;
+// Google Fonts → the bundled copies (absolute URLs: the stylesheet is served as if from Google).
+const FONT_CSS = `
+@font-face{font-family:Outfit;src:url(http://127.0.0.1:${port}/trailer/fonts/Outfit.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:Inter;src:url(http://127.0.0.1:${port}/trailer/fonts/Inter.woff2) format("woff2");font-weight:100 900}
+`;
 const gl = process.env.GL || (process.platform === 'darwin' ? 'metal' : '');
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu', '--enable-unsafe-swiftshader', '--hide-scrollbars', ...(gl ? [`--use-angle=${gl}`] : [])] });
 const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE });
@@ -121,7 +123,6 @@ const cdp = await context.newCDPSession(page);
 await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: SCALE, mobile: false });
 const capture = async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
 
-const port = server.address().port;
 await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render`);
 await page.waitForFunction(() => document.title === 'ready', null, { polling: 500 });
 const started = Date.now();
