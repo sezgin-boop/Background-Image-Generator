@@ -2445,8 +2445,12 @@ vec3 drawShapes(vec3 col, vec2 p, float px) {
 // from the strand color to the core color, so the ribbon reads as a turning band of light.
 // M: mode (0 wave, 1 ring), twist phase, wave phase. A: center, size (half the length, or the ring
 // radius), opacity. B: strands, thickness (half), twists, strand width. C: wave height, waves,
-// wobble, wobble count. D: haze, haze size, particles, particles along. E: brightness, offset,
-// offset angle, rotation. F: depth, end fade, wander, dust. Colors: core, strands, haze.
+// wobble, wobble count (a ring: particle orbit, twinkle, wobble, wobble count). D: haze, haze size,
+// particles, particles along. E: brightness, offset, offset angle, rotation. F: depth, end fade (a
+// ring: frayed ends), wander, dust. G (a ring): arc drawn, gap angle, spiral, loop phase. Colors:
+// core, strands, haze.
+uniform vec4 u_elG[6];
+
 float ribbonDots(float along, float gapW, float d, float w) {
   float f = (fract(along) - 0.5) * gapW;
   return exp(-(f * f + d * d) / (w * w * 1.6)) * 1.6;
@@ -2466,7 +2470,26 @@ float ribbonGrain(vec2 g, float density) {
   return exp(-dot(f, f) * 9.0) * (0.5 + h.x) * 2.85 / keep;
 }
 
-vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec3 c1, vec3 c2, vec3 c3) {
+// The same cloud laid out in rings of cells around a ring's middle, so it can orbit: each ring of
+// cells turns round 1 or 2 times the orbit per loop (whole turns, so the loop is seamless), and each
+// speck can twinkle a whole number of times per loop.
+float ribbonOrbitGrain(vec2 q, float cs, float ph, float orbit, float twinkle, float density) {
+  float r = length(q) / cs;
+  float row = floor(r);
+  float nC = max(6.0, floor(TAU * (row + 0.5)));
+  float k = orbit * (1.0 + floor(hash22(vec2(row, 3.7)).x * 2.0));
+  float u = fract(atan(q.y, q.x) / TAU - k * ph / TAU) * nC;
+  vec2 c = vec2(mod(floor(u), nC), row);
+  vec2 h = hash22(c + 0.5);
+  vec2 h2 = hash22(c + 17.3);
+  float keep = mix(0.12, 1.0, clamp(density, 0.0, 1.0));
+  if (h2.x > keep) return 0.0;
+  vec2 f = vec2(fract(u), fract(r)) - (0.25 + 0.5 * h);
+  float tw = 1.0 - twinkle * 0.5 * (1.0 + sin(ph * (1.0 + floor(h2.y * 3.0)) + h.y * TAU));
+  return exp(-dot(f, f) * 9.0) * (0.5 + h.x) * 2.85 / keep * tw;
+}
+
+vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec4 G, vec3 c1, vec3 c2, vec3 c3) {
   float px = 1.0 / u_res.y;
   vec2 q = rot(-E.w) * (p - A.xy);
   float L = max(A.z, 0.01);
@@ -2480,6 +2503,7 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   float dv0 = 0.0;   // distance from the middle of the ribbon
   float band = 0.0;  // how wide the ribbon is there
   float fade = 1.0;
+  float hzEnv = 1.0;  // how much of the haze is left where a ring opens
   float hs0 = sp + D.y + w;
   float hazeReach = hs0 * (F.w > 0.0 ? 4.5 : 3.2) + E.y * L;
   // Only near the strands is each one worked out; further out there is only haze.
@@ -2529,24 +2553,45 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     vec2 sh = vec2(cos(E.z), sin(E.z)) * E.y * L;
     float th0 = atan(q.y, q.x);
     float rw = L * (1.0 + C.z * sin(C.w * th0 + M.w));
+    // An open ring (G.x < 1) is drawn from one side of its gap round to the other, its ends tapering
+    // (and fraying, strand by strand); a spiral (G.z) carries it outward along the way, so the ends
+    // pass each other instead of meeting.
+    float at = 0.5;
+    float open = G.x < 0.999 ? 1.0 : 0.0;
+    float taper = 0.16;
+    if (open > 0.0) {
+      float gap = TAU * (1.0 - G.x);
+      at = (mod(th0 - G.y, TAU) - 0.5 * gap) / (TAU * max(G.x, 0.05));
+      rw += G.z * L * (at - 0.5);
+      hzEnv = smoothstep(-taper, 1.5 * taper, at) * smoothstep(1.0 + taper, 1.0 - 1.5 * taper, at);
+    }
     dv0 = length(q) - rw;
-    if (abs(dv0) > hazeReach) return col;
+    if (abs(dv0) > hazeReach || hzEnv <= 0.0) return col;
     band = sp;
-    if (abs(dv0) < sp * (1.0 + wander) + E.y * L + w * 5.0 + L * C.z * 0.2) {
+    if (abs(dv0) < sp * (1.0 + wander) + E.y * L + w * 5.0 + L * C.z * 0.2 && at > -0.1 && at < 1.1) {
       float gapW = TAU * L / max(D.w, 1.0);
       dots *= smoothstep(2.5 * px, 5.0 * px, gapW);
       for (int i = 0; i < 48; i++) {
         if (i >= n) break;
         float s = n > 1 ? float(i) / float(n - 1) * 2.0 - 1.0 : 0.0;
+        float env = 1.0;
+        float fan = 1.0;
+        if (open > 0.0) {
+          vec2 fr = hash22(vec2(float(i), 5.1)) * F.y * 0.22;
+          env = smoothstep(fr.x, fr.x + taper, at) * smoothstep(1.0 - fr.y, 1.0 - fr.y - taper, at);
+          if (env <= 0.0) continue;
+          // Toward the ends the strands spread apart, like a ribbon coming loose.
+          fan = 1.0 + F.y * 1.5 * (1.0 - env);
+        }
         vec2 qi = q - sh * (s * 0.5 + 0.5);
         // The strands are shifted only a little, so the angle around the middle serves for all.
         float tA = tw * th0 + M.z;
-        float R = rw + sp * (s * cos(tA) + wander * sin(2.0 * th0 + float(i) * 1.7 + M.z));
+        float R = rw + sp * fan * (s * cos(tA) + wander * sin(2.0 * th0 + float(i) * 1.7 + M.z));
         float d = length(qi) - R;
         if (abs(d) > w * 5.0) continue;
         float line = exp(-d * d / (w * w));
         if (dots > 0.0) line = mix(line, ribbonDots(th0 / TAU * D.w + float(i) * 0.618, gapW, d, w), dots);
-        acc += line * (1.0 + F.x * 0.7 * s * sin(tA));
+        acc += line * env * (1.0 + F.x * 0.7 * s * sin(tA));
       }
     }
   }
@@ -2555,14 +2600,15 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   float hs = band + D.y + w;
   float hz = exp(-dv0 * dv0 / (hs * hs)) * fade;
   // A ring's haze spills mostly outward; inside it stays darker.
-  if (M.y > 0.5) hz *= mix(0.35, 1.0, smoothstep(-hs, 0.3 * hs, dv0));
+  if (M.y > 0.5) hz *= mix(0.35, 1.0, smoothstep(-hs, 0.3 * hs, dv0)) * hzEnv;
   float b = E.x * A.w;
   vec3 lineC = mix(c2, c1, smoothstep(0.7, 3.0, acc));
   // Particles (F.w): the haze and the thin, see-through strands turn into a cloud of fine specks
   // that turns with a ring; where the strands gather into a bright core they stay solid.
   if (F.w > 0.0) {
-    vec2 gp = M.y < 0.5 ? q : rot(-E.z) * q;
-    float pg = ribbonGrain(gp / (2.2 * px), hz * 1.6 + acc);
+    float pg;
+    if (M.y > 0.5 && (C.x != 0.0 || C.y > 0.0)) pg = ribbonOrbitGrain(q, 2.2 * px, G.w, C.x, C.y, hz * 1.6 + acc);
+    else pg = ribbonGrain((M.y < 0.5 ? q : rot(-E.z) * q) / (2.2 * px), hz * 1.6 + acc);
     acc *= mix(1.0, pg, F.w * (1.0 - smoothstep(1.2, 3.5, acc)));
     hz *= mix(1.0, pg, F.w);
   }
@@ -2621,7 +2667,7 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
     if (t == 15) col = pillsEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elC1[i], u_elC2[i], u_elC3[i]);
 #endif
 #ifdef EL_16
-    if (t == 16) col = ribbonEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    if (t == 16) col = ribbonEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elG[i], u_elC1[i], u_elC2[i], u_elC3[i]);
 #endif
   }
   return col;
@@ -4025,7 +4071,7 @@ void main() {
     const M = Renderer.MAX_EL;
     this.el = {
       M: new Float32Array(M * 4), A: new Float32Array(M * 4), B: new Float32Array(M * 4),
-      C: new Float32Array(M * 4), D: new Float32Array(M * 4), E: new Float32Array(M * 4), F: new Float32Array(M * 4),
+      C: new Float32Array(M * 4), D: new Float32Array(M * 4), E: new Float32Array(M * 4), F: new Float32Array(M * 4), G: new Float32Array(M * 4),
       c1: new Float32Array(M * 3), c2: new Float32Array(M * 3), c3: new Float32Array(M * 3),
       pts: new Float32Array(64 * Renderer.MAX_LINES * 2), count: 0, disp: 0,
     };
@@ -5481,6 +5527,7 @@ void main() {
       v4(E.A, X, Y, Math.max(0.0005, pose.size), el.opacity);
       v4(E.E, 0, 0, 0, 0);
       v4(E.F, 0, 0, 0, 0);
+      v4(E.G, 0, 0, 0, 0);
       switch (el.type) {
         case 'orb':
           v4(E.B, el.strength, el.curve, el.squash, el.dispersion);
@@ -5617,10 +5664,13 @@ void main() {
           const ring = el.mode === 'ring';
           v4(E.M, 16, ring ? 1 : 0, ph * Math.round(el.flow || 0) + (el.phase || 0) * rad, ph * Math.round(el.waveSpeed || 0));
           v4(E.B, Math.max(1, Math.min(48, Math.round(el.strands ?? 16))), el.spread ?? 0.06, ring ? Math.round(el.twist ?? 2) : el.twist ?? 1.5, el.width ?? 0.0012);
-          v4(E.C, el.wave ?? 0.08, el.waves ?? 1.5, el.wobble || 0, Math.round(el.wobbleCount ?? 3));
+          // A ring has no wave or end fade: those slots carry its particle orbit, twinkle and frayed ends.
+          if (ring) v4(E.C, Math.round(el.orbit || 0), el.twinkle || 0, el.wobble || 0, Math.round(el.wobbleCount ?? 3));
+          else v4(E.C, el.wave ?? 0.08, el.waves ?? 1.5, el.wobble || 0, Math.round(el.wobbleCount ?? 3));
           v4(E.D, el.haze ?? 0.3, el.hazeSize ?? 0.04, el.dots || 0, Math.max(1, Math.round(el.dotCount ?? 220)));
           v4(E.E, el.brightness ?? 1, el.offset || 0, (el.offsetAngle ?? 45) * rad + pose.spin, (el.rotation || 0) * rad);
-          v4(E.F, el.depth ?? 0.5, el.fade ?? 0.8, el.wander ?? 0.3, el.dust || 0);
+          v4(E.F, el.depth ?? 0.5, ring ? el.fray ?? 0.5 : el.fade ?? 0.8, el.wander ?? 0.3, el.dust || 0);
+          v4(E.G, Math.max(0.05, Math.min(1, el.arc ?? 1)), (el.gapAngle ?? 0) * rad + pose.spin, el.spiral || 0, ph);
           col(E.c1, el.color);
           col(E.c2, el.glowColor);
           col(E.c3, el.accent);
@@ -5671,6 +5721,7 @@ void main() {
     this._arr(p, 'u_elD', E.D, 4);
     this._arr(p, 'u_elE', E.E, 4);
     this._arr(p, 'u_elF', E.F, 4);
+    this._arr(p, 'u_elG', E.G, 4);
     this._arr(p, 'u_elC1', E.c1, 3);
     this._arr(p, 'u_elC2', E.c2, 3);
     this._arr(p, 'u_elC3', E.c3, 3);
