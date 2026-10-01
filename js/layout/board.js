@@ -4,7 +4,7 @@
 
 import { h, icon } from '../ui/dom.js';
 import { renderFrame } from '../frame.js';
-import { formatById, timelineLength } from './doc.js';
+import { formatById, timelineLength, PHOTO_MEDIA } from './doc.js';
 import { animAt, keysAt, setKey } from './anim.js';
 import { drawPage, hitTest, toLocal, bounds, fitText, layoutText, fontCss, textPad, photoImage, uploadPill } from './draw.js';
 import { bgState, bgKey, pageStill } from './bg.js';
@@ -797,7 +797,7 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
       const o = d.orig[0];
       o.el.x = o.x;
       o.el.y = o.y;
-      for (const k of ['src', 'fx', 'fy', 'zoom', 'flipX', 'trimStart', 'trimEnd', 'sound', 'volume']) [o.el[k], target[k]] = [target[k], o.el[k]];
+      for (const k of PHOTO_MEDIA) [o.el[k], target[k]] = [target[k], o.el[k]];
       hover.hidden = true;
       store.update(() => {}, { commit: true });
       store.commit();

@@ -19,6 +19,8 @@
 //   shape, size, cx, cy, rot   center/burst: the shape, its size (share of the short side),
 //          where the middle is (shares of the area) and how the rays are turned (degrees)
 //   mx, my, turn   mirrored left to right, top to bottom, turned a quarter (rows become columns)
+//   cw, ch  tree, strips and grid: each photo's own width and height (by photo, in reading
+//          order), times its usual share; a photo's width takes room from the photos beside it
 
 const TAU = Math.PI * 2;
 export const EDGES = ['straight', 'slant', 'wave', 'zigzag', 'chevron', 'arc'];
@@ -122,12 +124,15 @@ function nodeOf(node) {
 function treeCells(node, rect, poly, ctx, depth = 0) {
   const nd = nodeOf(node);
   if (!nd) return [{ outer: poly }];
+  const id = ctx.sid++;
   const w = nd.w.slice();
   if (depth === 0 && ctx.bal != null && w.length === 2) {
     const b = Math.min(0.85, Math.max(0.15, ctx.bal));
     w[0] = b;
     w[1] = 1 - b;
   }
+  // Photos made wider or taller take more of this split (see cellSplits).
+  if (ctx.mult) for (let i = 0; i < w.length; i++) w[i] *= ctx.mult(id, i);
   const tot = sum(w) || 1;
   const rows = nd.d === 'h';
   const axis = rows ? 'y' : 'x';
@@ -272,6 +277,8 @@ function rawCells(spec, A) {
   const waves = spec.waves || (edge === 'zigzag' ? 3 : 1);
   const ctx = {
     n: 0,
+    sid: 0,
+    mult: splitMult(spec),
     bal: spec.bal,
     // Every cut is laid over the whole area, so cuts that line up (a grid) join into one line.
     cut: (axis, at) => makeCut(edge === 'straight' ? 'straight' : edge, at, amp, axis === 'y' ? [A.x, A.x + A.w] : [A.y, A.y + A.h], waves),
@@ -304,6 +311,84 @@ function rawCells(spec, A) {
     return [{ outer: ring }, ...reading(rayCells(A, c, Math.max(0, Math.min(8, Math.round(spec.n ?? 4))), rot, ring))];
   }
   return treeCells(spec.tree || { d: 'h', n: 2 }, A, rectPoly(A), ctx);
+}
+
+// ---------------------------------------------------------------- each photo's size
+
+/** The tree a layout is cut by (tree, strips and grid layouts), or null (slices, a shape). */
+function treeOf(spec) {
+  if (spec.fam === 'strips') return { d: spec.dir === 'v' ? 'v' : 'h', n: Math.max(1, Math.min(16, Math.round(spec.n || 3))) };
+  if (spec.fam === 'grid') {
+    const rows = Math.max(1, Math.round(spec.rows || 2));
+    const cols = Math.max(1, Math.round(spec.cols || 2));
+    return { d: 'h', n: rows, k: Array.from({ length: rows }, () => ({ d: 'v', n: cols })) };
+  }
+  if (spec.fam === 'burst' || spec.fam === 'center') return null;
+  return spec.tree || { d: 'h', n: 2 };
+}
+
+/**
+ * For each photo of a tree layout, the nearest split across (x) and down (y) it is in, as
+ * [split, part]: its width is shared out at the first, its height at the second. Splits are
+ * numbered as the layout is cut (the same order treeCells goes in).
+ */
+export function cellSplits(spec) {
+  const root = treeOf(spec);
+  const out = [];
+  if (!root) return out;
+  let sid = 0;
+  const walk = (node, near) => {
+    const nd = nodeOf(node);
+    if (!nd) {
+      out.push(near);
+      return;
+    }
+    const id = sid++;
+    const axis = nd.d === 'h' ? 'y' : 'x';
+    nd.k.forEach((k, i) => walk(k, nd.w.length > 1 ? { ...near, [axis]: [id, i] } : near));
+  };
+  walk(root, {});
+  return out;
+}
+
+/** (split, part) -> how much more room that part takes, from the photos' widths and heights. */
+function splitMult(spec) {
+  if (!spec.cw && !spec.ch) return null;
+  // Made in a turned area when `turn`: a photo's width is then shared out down the tree.
+  const along = { x: spec.turn ? spec.ch : spec.cw, y: spec.turn ? spec.cw : spec.ch };
+  const acc = new Map();
+  cellSplits(spec).forEach((near, leaf) => {
+    for (const axis of ['x', 'y']) {
+      if (!near[axis]) continue;
+      const v = along[axis]?.[leaf];
+      const key = near[axis].join(':');
+      const a = acc.get(key) || [0, 0];
+      a[0] += Number.isFinite(v) ? v : 1;
+      a[1] += 1;
+      acc.set(key, a);
+    }
+  });
+  return (id, i) => {
+    const a = acc.get(`${id}:${i}`);
+    return a ? Math.min(4, Math.max(0.25, a[0] / a[1])) : 1;
+  };
+}
+
+/**
+ * Photo `i` of a layout: whether its width and its height can change (`w`, `h`), and the photos
+ * that change with it (the ones in the same part of the same split), as indexes.
+ */
+export function cellSizing(spec, i) {
+  const splits = cellSplits(spec);
+  const me = splits[i];
+  if (!me) return { w: null, h: null };
+  const axisOf = (visual) => (spec.turn ? (visual === 'w' ? 'y' : 'x') : visual === 'w' ? 'x' : 'y');
+  const group = (axis) => {
+    if (!me[axis]) return null;
+    const key = me[axis].join(':');
+    return splits.map((s, j) => (s[axis] && s[axis].join(':') === key ? j : -1)).filter((j) => j >= 0);
+  };
+  return { w: group(axisOf('w')), h: group(axisOf('h')) };
 }
 
 // ---------------------------------------------------------------- spacing and corners

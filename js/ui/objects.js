@@ -191,7 +191,7 @@ export function objectControls(store, ui) {
     R('y', { label: 'Position Y', min: -0.5, max: 1.5, step: 0.001, when: (s) => has(s) && !is('line')(s) }),
     R('x', { label: 'Move X', min: -1, max: 1, step: 0.001, when: is('line') }),
     R('y', { label: 'Move Y', min: -1, max: 1, step: 0.001, when: is('line') }),
-    R('size', { label: 'Size', min: 0.01, max: 1.2, step: 0.001, when: (s) => has(s) && !is('line', 'beams', 'sparks', 'streaks')(s), hint: 'Radius, relative to the canvas height' }),
+    R('size', { label: 'Size', min: 0.01, max: 2.5, step: 0.001, when: (s) => has(s) && !is('line', 'beams', 'sparks', 'streaks')(s), hint: 'Radius, relative to the canvas height' }),
     R('size', { label: 'Area', min: 0.1, max: 2, step: 0.001, when: is('streaks'), hint: 'How much of the canvas the streaks fill (1 = its full height and width)' }),
     R('size', { label: 'Width', min: 0.02, max: 1.6, step: 0.001, when: is('sparks'), hint: 'How wide the line the sparks rise from is (1 = the canvas width)' }),
     R('opacity', { label: 'Opacity', min: 0, max: 1, step: 0.01, when: has }),

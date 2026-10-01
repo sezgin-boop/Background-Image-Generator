@@ -2,7 +2,7 @@
 // keys (or a wave preview), a playhead, and an inspector for the selected key or wave.
 
 import { h, icon } from './dom.js';
-import { colorInput } from './controls.js';
+import { colorInput, sliderLimits } from './controls.js';
 import { EASES, WAVES, trackValue, kindOf, waveShape, pathSeed } from '../keyframes.js';
 import { getPath } from '../state.js';
 import { pathGroup, pathName } from './keys.js';
@@ -269,7 +269,11 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
 
   function valueEditor(tr, value, onSet) {
     const kind = kindOf(value);
-    if (kind === 'num') return numInput(value, onSet, { step: tr.step || 0.01, min: tr.min, max: tr.max });
+    // As far as its slider goes (past its usual range: see sliderLimits), not cut at the usual end.
+    if (kind === 'num') {
+      const L = Number.isFinite(tr.min) && Number.isFinite(tr.max) ? sliderLimits(tr.min, tr.max) : {};
+      return numInput(value, onSet, { step: tr.step || 0.01, min: L.lo, max: L.hi });
+    }
     if (kind === 'color') {
       const ci = colorInput({ value, label: 'Key color', onInput: (v) => onSet(v, false), onChange: () => store.commit() });
       return ci.el;
