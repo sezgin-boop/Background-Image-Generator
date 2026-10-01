@@ -1,0 +1,18 @@
+{
+  "name": "hueloop-renders",
+  "private": true,
+  "description": "Renders Hueloop's videos, carousels and Reel footage (Playwright + ffmpeg). On a Mac they use the GPU (Metal).",
+  "scripts": {
+    "landing-sketch": "node landing-sketch/render-sketch.mjs",
+    "landing-sketch:stills": "node landing-sketch/render-sketch.mjs --stills 120,230,389",
+    "reel:site": "node reel/record-site.mjs",
+    "reel:plates": "node reel/render-plates.mjs",
+    "carousel": "node carousel/render-carousel.mjs",
+    "collection": "node carousel/render-collection.mjs",
+    "trailer": "node render.mjs"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "playwright": "^1.56.0"
+  }
+}
