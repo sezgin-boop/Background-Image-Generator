@@ -1,33 +1,49 @@
-// Hueloop landing page, sketched: an empty canvas, then a chalk sketch of the hero draws itself
-// (every line measured from the real page in the iframe), then each sketched part turns into the
-// real one while the live preset blooms in behind it, and the camera settles very slowly.
+// Hueloop, sketched: an empty canvas, then a chalk sketch of a page draws itself (every line measured
+// from the real page in the iframe), then each sketched part turns into the real one, and the camera
+// settles very slowly.
 //
-//   sketch.html                    plays in real time (preview), 16:9
+//   sketch.html                    the home page, plays in real time (preview), 16:9
 //   sketch.html?format=story       9:16 for Stories: the same desktop page on a dotted design canvas,
 //                                  in close shots with hard cuts (each a smooth zoom in or out), then
 //                                  a wide shot that comes alive and slowly zooms out
+//   sketch.html?format=teaser&scene=presets
+//                                  a 16:9 teaser: close shots with hard cuts, the page comes alive, a
+//                                  cursor uses it, then a "coming soon" card. Scenes are in scenes.mjs
+//                                  (home, presets, curves, colors, motion, export).
 //   window.sketch.seek(t)          draws time t in seconds (render-sketch.mjs steps it frame by frame)
 //
 // When the page runs inside the renderer, the iframe's animation clock (window.__rec, injected by
 // render-sketch.mjs) only moves when seek() moves it, so every frame is exact.
 
+import { SCENES } from './scenes.mjs';
+import { curveFn } from '/js/curves.js';
+
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
-// The page is always the desktop layout (1600×900); a Story frames it in 9:16 with a 3D camera.
+// The page is always the desktop layout (1600×900); a Story frames it in 9:16, a teaser in 16:9.
 const FORMATS = {
   landscape: { stage: [1600, 900], duration: 13 },
   story: { stage: [1080, 1920], duration: 14 },
+  teaser: { stage: [1600, 900] },
 };
-const FORMAT = FORMATS[params.get('format')] ? params.get('format') : 'landscape';
+const SCENE_ID = SCENES[params.get('scene')] ? params.get('scene') : 'home';
+const HOME = SCENE_ID === 'home';
+const SCENE = SCENES[SCENE_ID];
+// The studio scenes are teasers only.
+const FORMAT = !HOME ? 'teaser' : FORMATS[params.get('format')] ? params.get('format') : 'landscape';
 const STORY = FORMAT === 'story';
+const TEASER = FORMAT === 'teaser';
 const PAGE_W = 1600;
 const PAGE_H = 900;
 const [STAGE_W, STAGE_H] = FORMATS[FORMAT].stage;
 export const FPS = 30;
-export const DURATION = FORMATS[FORMAT].duration;
+export const DURATION = TEASER ? SCENE.duration : FORMATS[FORMAT].duration;
+// The "coming soon" card cuts in here (teasers only).
+const END_AT = TEASER ? SCENE.endAt : Infinity;
 $('#stage').style.width = `${STAGE_W}px`;
 $('#stage').style.height = `${STAGE_H}px`;
 if (STORY) document.body.classList.add('story');
+if (TEASER) document.body.classList.add('teaser');
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#ECEAE4';
@@ -227,7 +243,7 @@ function textLines(el) {
   return lines.map((l) => ({ text: l.words.join(' '), x: l.left, y: l.top, w: l.right - l.left, h: l.bottom - l.top }));
 }
 
-function build() {
+function buildHome() {
   const q = (s) => doc.querySelector(s);
   const visible = (el) => el && el.getBoundingClientRect().width > 0;
   real = {
@@ -320,8 +336,8 @@ function build() {
   write('free!', { x: cta.x - 64, y: cta.y - 22, size: NOTE_SIZE, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
   write('big + calm', { x: title.x + 40, y: title.y - 6, size: 28, start: 3.3, dur: 0.45, group: 'notes', color: NOTE, rotate: -6 });
 
-  // The Story: separate shots with hard cuts between them, each with one smooth zoom in or out
-  // (page px; s = zoom). The last shot is wide and slows down to the end as the page comes alive.
+  // The Story and the teaser: separate shots with hard cuts between them, each with one smooth zoom
+  // in or out (page px; s = zoom). The last shot is wide and slows down as the page comes alive.
   const at = (sel) => box(q(sel));
   const lede = at('.hero-lede');
   const tl = textLines(q('.hero-title'));
@@ -330,6 +346,17 @@ function build() {
   const l1y = l1.y + l1.h / 2;
   const l2y = l2.y + l2.h / 2;
   const btnsMid = btns.length > 1 ? (btns[0].cx + btns[1].cx) / 2 : cta.cx;
+  if (TEASER) {
+    // 16:9: the frame is the page's shape, so every shot is a crop of it (zoom ≥ 1, kept inside).
+    shots = [
+      { t: 0, from: { x: wm.x + 290, y: nav.cy + 120, s: 2.0 }, to: { x: wm.x + 330, y: nav.cy + 110, s: 2.25 } },
+      { t: 1.9, from: { x: PAGE_W / 2, y: (chip.cy + l1y) / 2 + 30, s: 1.75 }, to: { x: PAGE_W / 2, y: (chip.cy + l1y) / 2 + 30, s: 1.55 } },
+      { t: 3.4, from: { x: l2.x + l2.w / 2, y: (l2y + lede.cy) / 2, s: 1.5 }, to: { x: l2.x + l2.w / 2, y: (l2y + lede.cy) / 2 - 10, s: 1.7 } },
+      { t: 4.9, from: { x: btnsMid, y: cta.cy - 10, s: 2.3 }, to: { x: btnsMid, y: cta.cy - 10, s: 2.0 } },
+      { t: 6.3, from: { x: PAGE_W / 2, y: PAGE_H / 2, s: 1.16 }, to: { x: PAGE_W / 2, y: PAGE_H / 2, s: 1 }, slowEnd: true },
+    ];
+    return;
+  }
   shots = [
     { t: 0, from: { x: wm.x + 190, y: nav.cy + 260, s: 2.1 }, to: { x: wm.x + 270, y: nav.cy + 250, s: 2.35 } },
     { t: 1.9, from: { x: PAGE_W / 2, y: (chip.cy + l1y) / 2 + 40, s: 1.45 }, to: { x: PAGE_W / 2, y: (chip.cy + l1y) / 2 + 40, s: 1.32 } },
@@ -340,48 +367,346 @@ function build() {
 }
 let shots = [];
 
-/** The Story camera at time t: which shot we're in (hard cuts), and its smooth zoom. */
-function storyCamera(t) {
+// ---- Sketching any page: buttons as boxes, labels in handwriting, longer text as scribbles,
+// images as crossed boxes, sliders as a line with a knob (used by the studio scenes)
+
+let win;
+let seedN = 1000;
+function alphaOf(c) {
+  if (!c || c === 'transparent') return 0;
+  const inner = c.slice(c.indexOf('(') + 1, c.lastIndexOf(')'));
+  const slash = inner.split('/');
+  if (slash.length > 1) return parseFloat(slash[1]) * (slash[1].includes('%') ? 0.01 : 1);
+  const parts = inner.split(',');
+  return parts.length === 4 ? parseFloat(parts[3]) : 1;
+}
+/** The part of the page a node can be seen in: the page, cut by every scrolling or clipping parent. */
+function clipOf(el, root) {
+  let r = { l: 0, t: 0, r: PAGE_W, b: PAGE_H };
+  for (let p = el.parentElement; p && p !== doc.documentElement; p = p.parentElement) {
+    const o = win.getComputedStyle(p).overflow;
+    if (o !== 'visible') {
+      const b = p.getBoundingClientRect();
+      r = { l: Math.max(r.l, b.left), t: Math.max(r.t, b.top), r: Math.min(r.r, b.right), b: Math.min(r.b, b.bottom) };
+    }
+    if (p === root) break;
+  }
+  return r;
+}
+const within = (b, c, tol = 2) => b.width > 0 && b.height > 0 && b.left >= c.l - tol && b.top >= c.t - tol && b.right <= c.r + tol && b.bottom <= c.b + tol;
+function lineSegs(x, y, w, h) {
+  return [[[x, y], [x + w, y]], [[x + w, y], [x + w, y + h]], [[x + w, y + h], [x, y + h]], [[x, y + h], [x, y]]];
+}
+/**
+ * Sketches everything visible in `root` between `start` and `start + dur`, in reading order.
+ * skip: selector of parts to leave out (a scene draws those itself).
+ */
+function autoSketch(root, { start, dur, group, skip = '', text = true, icons = true }) {
+  if (!root) return;
+  const items = [];
+  const add = (kind, b, draw) => items.push({ kind, b, draw });
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    if (skip && el.closest(skip)) continue;
+    if (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') continue;
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const b = el.getBoundingClientRect();
+    if (!within(b, clipOf(el, root))) continue;
+    const cs = win.getComputedStyle(el);
+    const tag = el.tagName.toLowerCase();
+    const x = b.left;
+    const y = b.top;
+    const w = b.width;
+    const h = b.height;
+    const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, h / 2, w / 2);
+    if (tag === 'svg') {
+      if (icons && w <= 32 && h <= 32 && w >= 8) {
+        add('icon', b, (st, seed) => stroke(ellipsePts(x + w / 2, y + h / 2, w * 0.36, h * 0.36, 0, Math.PI * 2.15, 18), { start: st, dur: 0.25, group, seed, width: 1.4, alpha: 0.6, twice: false, amp: 0.5 }));
+      }
+      continue;
+    }
+    if (tag === 'input' && el.type === 'range') {
+      const k = (Number(el.value) - Number(el.min || 0)) / ((Number(el.max || 100) - Number(el.min || 0)) || 1);
+      const kx = x + 8 + (w - 16) * clamp01(k);
+      add('slider', b, (st, seed) => {
+        stroke([[x + 2, y + h / 2], [x + w - 2, y + h / 2]], { start: st, dur: 0.35, group, seed, width: 1.6, twice: false, amp: 0.8 });
+        stroke(ellipsePts(kx, y + h / 2, 7, 7, 0, Math.PI * 2.2, 16), { start: st + 0.25, dur: 0.2, group, seed: seed + 1, width: 1.8, twice: false, amp: 0.4 });
+      });
+      continue;
+    }
+    if (tag === 'img' || tag === 'canvas' || tag === 'video') {
+      if (w < 16 || h < 12) continue;
+      add('image', b, (st, seed) => {
+        stroke(roundRectPts(x, y, w, h, rad, 14), { start: st, dur: 0.35, group, seed, width: 1.6, twice: false, amp: 1 });
+        stroke([[x + 4, y + 4], [x + w - 4, y + h - 4]], { start: st + 0.25, dur: 0.18, group, seed: seed + 1, width: 1.2, alpha: 0.5, twice: false, amp: 0.8 });
+        stroke([[x + w - 4, y + 4], [x + 4, y + h - 4]], { start: st + 0.35, dur: 0.18, group, seed: seed + 2, width: 1.2, alpha: 0.5, twice: false, amp: 0.8 });
+      });
+      continue;
+    }
+    if (tag === 'input' && /^(text|search|email|number|)$/.test(el.type) && el.value) {
+      const fs = parseFloat(cs.fontSize) || 14;
+      const px = x + (parseFloat(cs.paddingLeft) || 6);
+      add('text', { left: px, top: y, width: w, height: h }, (st) => write(el.value, { x: px, y: y + h / 2, size: fs * 1.35, start: st, dur: 0.35, group, anchor: 'start' }));
+    }
+    const filled = alphaOf(cs.backgroundColor) > 0.035 || (cs.backgroundImage !== 'none' && !cs.backgroundImage.startsWith('url'));
+    const sides = ['Top', 'Right', 'Bottom', 'Left'].map((sd) => (parseFloat(cs[`border${sd}Width`]) >= 0.5 && alphaOf(cs[`border${sd}Color`]) > 0.06));
+    const control = /^(button|input|select|textarea)$/.test(tag) || el.getAttribute('role') === 'tab';
+    if (w > PAGE_W * 0.95 && h > PAGE_H * 0.9) continue; // the page itself
+    if (filled || control || sides.every(Boolean)) {
+      if (w < 6 || h < 6) continue;
+      add('box', b, (st, seed) => stroke(roundRectPts(x, y, w, h, rad, 14), { start: st, dur: Math.min(0.5, 0.25 + (w + h) / 3000), group, seed, width: 1.7, twice: w * h < 120000, amp: 1.2 }));
+    } else if (sides.some(Boolean)) {
+      // a divider: only the sides that have a border
+      const segs = lineSegs(x, y, w, h).filter((_, i) => sides[i]);
+      add('line', b, (st, seed) => segs.forEach((sg, i) => stroke(sg, { start: st + i * 0.1, dur: 0.4, group, seed: seed + i, width: 1.5, alpha: 0.7, twice: false, amp: 1 })));
+    }
+  }
+  // Text: short labels in handwriting, longer text as a scribble per line.
+  if (text) {
+    const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const str = n.data.replace(/\s+/g, ' ').trim();
+      const el = n.parentElement;
+      if (!str || !el || (skip && el.closest(skip)) || el.closest('svg, style, script')) continue;
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const clip = clipOf(n, root); // the text's own element counts too (labels cut off with …)
+      const lines = [];
+      const re = /\S+/g;
+      for (let m = re.exec(n.data); m; m = re.exec(n.data)) {
+        const range = doc.createRange();
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        for (const bb of range.getClientRects()) {
+          if (!bb.width) continue;
+          const mid = (bb.top + bb.bottom) / 2;
+          let line = lines.find((l) => mid > l.top && mid < l.bottom);
+          if (!line) lines.push((line = { top: bb.top, bottom: bb.bottom, left: bb.left, right: bb.right, words: [] }));
+          line.left = Math.min(line.left, bb.left);
+          line.right = Math.max(line.right, bb.right);
+          line.words.push(m[0]);
+        }
+      }
+      const fs = parseFloat(win.getComputedStyle(el).fontSize) || 14;
+      const short = lines.length === 1 && str.length <= 30;
+      for (const [i, l] of lines.entries()) {
+        // a label cut off on the right is written up to the cut
+        const right = Math.min(l.right, clip.r);
+        const b = { left: l.left, top: l.top, right, bottom: l.bottom, width: right - l.left, height: l.bottom - l.top };
+        if (b.width < 8 || !within(b, clip)) continue;
+        const cy = (l.top + l.bottom) / 2;
+        if (short) {
+          add('text', b, (st) => write(l.words.join(' '), { x: l.left, y: cy, size: fs * 1.4, width: b.width, start: st, dur: 0.3 + Math.min(0.3, str.length / 60), group, anchor: 'start' }));
+        } else {
+          add('text', b, (st, seed) => stroke(wavyPts(l.left + 2, right - 2, cy, Math.min(2.2, fs * 0.14), seed), { start: st + i * 0.05, dur: 0.35, group, seed, width: 1.4, alpha: 0.75, twice: false }));
+        }
+      }
+    }
+  }
+  // One drawing per spot (a thumbnail and its frame, a button and its focus box), then in reading order.
+  const rank = { image: 0, slider: 1, box: 2, line: 3, icon: 4, text: 5 };
+  items.sort((a, b) => rank[a.kind] - rank[b.kind]);
+  const kept = [];
+  for (const it of items) {
+    if (it.kind !== 'text' && it.kind !== 'icon' && kept.some((k) => k.kind !== 'text' && Math.abs(k.b.left - it.b.left) < 4 && Math.abs(k.b.top - it.b.top) < 4 && Math.abs(k.b.width - it.b.width) < 6 && Math.abs(k.b.height - it.b.height) < 6)) continue;
+    kept.push(it);
+  }
+  kept.sort((a, b) => Math.round(a.b.top / 40) - Math.round(b.b.top / 40) || a.b.left - b.b.left || rank[a.kind] - rank[b.kind]);
+  const n = kept.length;
+  kept.forEach((it, i) => it.draw(start + (n > 1 ? (dur - 0.4) * (i / (n - 1)) : 0), seedN++ * 3));
+}
+
+// ---- The studio scenes: the scene sketches the page, then a cursor uses it (scenes.mjs)
+
+let actions = [];
+let cursorStart = [PAGE_W * 0.62, PAGE_H * 0.78];
+function el(sel, text) {
+  const all = [...doc.querySelectorAll(sel)].filter((e) => e.checkVisibility() && (!text || e.textContent.trim().includes(text)));
+  return all[0] || null;
+}
+const center = (e) => {
+  const b = e.getBoundingClientRect();
+  return [b.left + b.width / 2, b.top + b.height / 2];
+};
+function buildScene() {
+  const q = (s) => doc.querySelector(s);
+  real = Object.fromEntries(Object.entries(SCENE.groups).map(([g, sel]) => [g, [...doc.querySelectorAll(sel)]]));
+  const api = {
+    doc, win, q, el, box, center, textLines, autoSketch, stroke, write, arrow, roundRectPts, ellipsePts, wavyPts,
+    INK, NOTE, NOTE_SIZE, PAGE_W, PAGE_H, curveFn, studio: win.backdrop,
+    note: (text, x, y, o = {}) => write(text, { x, y, size: NOTE_SIZE, color: NOTE, group: 'notes', dur: 0.5, ...o }),
+  };
+  SCENE.sketch(api);
+  shots = SCENE.shots(api);
+  actions = (SCENE.actions ? SCENE.actions(api) : []).map((a) => ({ ...a }));
+  if (SCENE.cursorStart) cursorStart = SCENE.cursorStart;
+  sceneApi = api;
+}
+let sceneApi;
+
+/** Finds the target of a cursor move: a selector, [selector, text], an element function or a point. */
+function resolve(target) {
+  if (typeof target === 'function') target = target(sceneApi);
+  if (typeof target === 'string') target = el(target);
+  else if (Array.isArray(target) && typeof target[0] === 'string') target = el(target[0], target[1]);
+  if (!target) return null;
+  return Array.isArray(target) ? target : center(target);
+}
+let curEnd = null;
+let fired = 0;
+const easeMove = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+/** Runs the scene's actions up to time t (in order, each once) and returns the cursor. */
+function runActions(t) {
+  if (!curEnd) curEnd = cursorStart;
+  for (; fired < actions.length && actions[fired].t <= t; fired++) {
+    const a = actions[fired];
+    if (a.move) {
+      a.from = curEnd;
+      a.to = resolve(a.move) || curEnd;
+      curEnd = a.to;
+    }
+    if (a.click) {
+      const target = a.click === true ? doc.elementFromPoint(curEnd[0], curEnd[1]) : typeof a.click === 'string' ? el(a.click) : el(...a.click);
+      const hit = target && (target.closest('button, a, [role=tab], label, input') || target);
+      if (hit) hit.click();
+    }
+    if (a.drag) a.from = curEnd;
+    if (a.run) a.run(sceneApi);
+  }
+  // drags run every frame they cover (and once more at their end if a seek jumped past)
+  for (const a of actions.slice(0, fired)) {
+    if (!a.drag || a.done) continue;
+    const p = prog(t, a.t, a.dur);
+    a.pos = a.drag(sceneApi, p, a.from) || a.pos || a.from;
+    if (p >= 1) {
+      a.done = true;
+      curEnd = a.pos;
+    }
+  }
+  // where the cursor is now
+  let pos = cursorStart;
+  let down = false;
+  for (const a of actions.slice(0, fired)) {
+    if (a.move) pos = a.from.map((v, i) => v + (a.to[i] - v) * easeMove(prog(t, a.t, a.dur || 0.7)));
+    if (a.drag) {
+      pos = a.pos || a.from;
+      down = t < a.t + a.dur;
+    }
+  }
+  const lastClick = [...actions.slice(0, fired)].reverse().find((a) => a.click || a.drag);
+  return { pos, down, clickAge: lastClick ? t - lastClick.t : Infinity };
+}
+
+function drawCursor(t, cam) {
+  const c = $('#cursor');
+  const ring = $('#ring');
+  if (!actions.length || t >= END_AT) {
+    c.setAttribute('opacity', '0');
+    ring.setAttribute('opacity', '0');
+    return;
+  }
+  const { pos, down, clickAge } = runActions(t);
+  const vis = prog(t, actions[0].t - 0.35, 0.3);
+  const k = 1.5 / Math.pow(cam.s, 0.6); // about the same size on screen at any zoom
+  const press = down || clickAge < 0.12 ? 0.86 : 1;
+  c.setAttribute('opacity', String(vis));
+  c.setAttribute('transform', `translate(${pos[0].toFixed(1)} ${pos[1].toFixed(1)}) scale(${(k * press).toFixed(3)})`);
+  const rk = clickAge / 0.45;
+  if (rk >= 0 && rk <= 1) {
+    ring.setAttribute('opacity', String(1 - rk));
+    ring.setAttribute('cx', pos[0].toFixed(1));
+    ring.setAttribute('cy', pos[1].toFixed(1));
+    ring.setAttribute('r', String((10 + rk * 22) * k * 0.7));
+  } else ring.setAttribute('opacity', down ? '0.8' : '0');
+}
+
+/** The camera at time t: which shot we're in (hard cuts), and its smooth zoom. */
+function camera(t) {
   let i = 0;
   while (i < shots.length - 1 && t >= shots[i + 1].t) i++;
   const shot = shots[i];
-  const end = i < shots.length - 1 ? shots[i + 1].t : DURATION;
+  const end = i < shots.length - 1 ? shots[i + 1].t : Math.min(DURATION, END_AT);
   const p = prog(t, shot.t, end - shot.t);
   const e = shot.slowEnd ? 1 - Math.pow(1 - p, 4) : 0.5 - 0.5 * Math.cos(Math.PI * p); // the ending keeps slowing down
-  const x = shot.from.x + (shot.to.x - shot.from.x) * e;
-  const y = shot.from.y + (shot.to.y - shot.from.y) * e;
-  const sc = Math.exp(Math.log(shot.from.s) + (Math.log(shot.to.s) - Math.log(shot.from.s)) * e);
-  return `translate(${STAGE_W / 2}px, ${STAGE_H / 2}px) scale(${sc.toFixed(4)}) translate(${(-x).toFixed(2)}px, ${(-y).toFixed(2)}px)`;
+  let x = shot.from.x + (shot.to.x - shot.from.x) * e;
+  let y = shot.from.y + (shot.to.y - shot.from.y) * e;
+  const s = Math.exp(Math.log(shot.from.s) + (Math.log(shot.to.s) - Math.log(shot.from.s)) * e);
+  if (TEASER) {
+    // keep the page filling the frame
+    const hw = STAGE_W / 2 / s;
+    const hh = STAGE_H / 2 / s;
+    x = Math.min(PAGE_W - hw, Math.max(hw, x));
+    y = Math.min(PAGE_H - hh, Math.max(hh, y));
+  }
+  return { x, y, s };
 }
 
 // ---- Timeline
 
-// When each part stops being a sketch and becomes the real thing (in a Story, during the pull-back).
-const SHIFT = STORY ? 1.4 : 0;
-const REVEAL = Object.fromEntries(Object.entries({ bg: 5.0, arc: 5.3, nav: 5.55, chip: 5.85, title: 6.05, lede: 6.3, cta: 6.5, fine: 6.7, now: 6.85, notes: 6.6 }).map(([k, v]) => [k, v + SHIFT]));
-// The page wakes up (its live preset starts moving) a little before the reveal, but late enough that
-// it stays on its first preset (Phantom Arc) to the end: the hero moves on after 10 s of page time.
-const WAKE = Math.min(REVEAL.bg - 0.2, DURATION - 8.2);
+// When each part stops being a sketch and becomes the real thing (in a Story or teaser, during the
+// wide shot). "live" notes are written on the real page and stay.
+const SHIFT = STORY || TEASER ? 1.4 : 0;
+const REVEAL = HOME
+  ? Object.fromEntries(Object.entries({ bg: 5.0, arc: 5.3, nav: 5.55, chip: 5.85, title: 6.05, lede: 6.3, cta: 6.5, fine: 6.7, now: 6.85, notes: 6.6 }).map(([k, v]) => [k, v + SHIFT]))
+  : { ...SCENE.reveal };
+REVEAL.live = Infinity;
+REVEAL.frameline ??= REVEAL.bg + 0.6;
+// The page wakes up (its live preset starts moving) a little before the reveal. On the home page,
+// late enough that it stays on its first preset (Phantom Arc) to the end: the hero moves on after
+// 10 s of page time.
+const WAKE = HOME ? Math.min(REVEAL.bg - 0.2, DURATION - 8.2) : SCENE.wake ?? REVEAL.bg - 0.3;
 const REAL_IN = 1.0; // seconds for a real part to come in
 const SKETCH_OUT = 0.7;
 
 function setReal(el, a, { move = true } = {}) {
   if (!el) return;
+  if (!HOME && a >= 1) {
+    // fully real: the page's own styles again
+    for (const p of ['opacity', 'filter', 'translate']) el.style.removeProperty(p);
+    return;
+  }
   el.style.setProperty('opacity', String(a), 'important');
   el.style.setProperty('filter', a >= 1 ? 'none' : `blur(${((1 - a) * 10).toFixed(2)}px)`, 'important');
   if (move) el.style.setProperty('translate', `0 ${((1 - a) * 12).toFixed(2)}px`, 'important');
 }
 
+function endCard(t) {
+  const card = $('#endcard');
+  if (t < END_AT) {
+    card.style.display = 'none';
+    $('#world').style.visibility = '';
+    return false;
+  }
+  // a hard cut to the card; the page behind stops (and isn't drawn)
+  card.style.display = 'block';
+  $('#world').style.visibility = 'hidden';
+  const e = t - END_AT;
+  const z = 1 - Math.pow(1 - prog(e, 0, DURATION - END_AT), 3);
+  card.querySelector('.ec-in').style.transform = `scale(${(1 + 0.045 * z).toFixed(4)})`;
+  $('#ec-rect').setAttribute('width', String(520 * inOut(prog(e, 0.25, 0.75))));
+  const line = $('#ec-line');
+  const len = line.getTotalLength();
+  line.style.strokeDasharray = `${len} ${len}`;
+  line.style.strokeDashoffset = String(len * (1 - drawEase(prog(e, 0.95, 0.35))));
+  card.querySelector('.ec-url').style.opacity = String(out3(prog(e, 1.1, 0.6)));
+  return true;
+}
+
 let vtSent = 0; // seconds of page time already given to the iframe
 function frame(t) {
+  if (endCard(t)) return;
+  let cam1 = { s: 1 };
+  if (STORY || TEASER) {
+    cam1 = camera(t);
+    $('#world').style.transform = STORY
+      ? `translate(${STAGE_W / 2}px, ${STAGE_H / 2}px) scale(${cam1.s.toFixed(4)}) translate(${(-cam1.x).toFixed(2)}px, ${(-cam1.y).toFixed(2)}px)`
+      : `scale(${cam1.s.toFixed(4)}) translate(${(STAGE_W / 2 / cam1.s - cam1.x).toFixed(2)}px, ${(STAGE_H / 2 / cam1.s - cam1.y).toFixed(2)}px)`;
+  }
   if (STORY) {
-    $('#world').style.transform = storyCamera(t);
     // the canvas around the page: in with the sketch, dimmed once the page is real
     const boardIn = prog(t, 0, 0.8);
     const boardDim = 1 - 0.65 * inOut(prog(t, REVEAL.bg, 2.5));
     $('#board').style.opacity = String(boardIn * boardDim);
     $('#label').style.opacity = String(boardIn * (1 - 0.5 * inOut(prog(t, REVEAL.bg, 2.5))));
-  } else {
+  } else if (!TEASER) {
     // Camera: still while it's a sketch, then a slow push-in that keeps slowing down until the end.
     const c = 1 - Math.pow(1 - prog(t, 4.8, DURATION - 4.8), 4);
     cam.style.transform = `scale(${1 + 0.025 * c})`;
@@ -401,20 +726,28 @@ function frame(t) {
     w.el.style.opacity = String(1 - inOut(prog(t, REVEAL[w.group] - 0.15, SKETCH_OUT)));
   }
 
-  // The real page, part by part. The preset blooms out from the arc.
+  // The real page, part by part. The preset (or the studio's canvas) blooms out.
   const bloom = inOut(prog(t, REVEAL.bg, 2.0));
   for (const el of real.bg) {
     const r = -30 + bloom * 160;
-    const mask = `radial-gradient(ellipse 120% 110% at 50% 92%, #000 ${r}%, transparent ${r + 30}%)`;
+    const mask = `radial-gradient(ellipse 120% 110% at ${HOME ? '50% 92%' : SCENE.bloomAt || '50% 50%'}, #000 ${r}%, transparent ${r + 30}%)`;
+    if (!HOME && bloom >= 1) {
+      for (const p of ['-webkit-mask-image', 'mask-image', 'opacity']) el.style.removeProperty(p);
+      continue;
+    }
     el.style.setProperty('-webkit-mask-image', mask, 'important');
     el.style.setProperty('mask-image', mask, 'important');
     el.style.setProperty('opacity', String(Math.min(1, bloom * 1.6)), 'important');
   }
   if (STORY) $('#glow').style.opacity = String(bloom * 0.9);
-  for (const g of ['nav', 'chip', 'title', 'lede', 'cta', 'fine', 'now']) {
+  for (const g of Object.keys(real)) {
+    if (g === 'bg') continue;
     const a = out3(prog(t, REVEAL[g], REAL_IN));
-    for (const el of real[g]) setReal(el, a, { move: g !== 'nav' });
+    for (const el of real[g]) setReal(el, a, { move: g !== 'nav' && g !== 'top' });
   }
+
+  // The cursor (and the clicks and drags it makes) on the real page.
+  if (!HOME) drawCursor(t, cam1);
 
   // Page time: frozen while it's a sketch, then it runs (only in the renderer; a preview runs live).
   const rec = site.contentWindow.__rec;
@@ -440,30 +773,58 @@ function syncAnimations(vt) {
 // ---- Start
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Studio text uses the system font (SF on a Mac); Inter keeps it the same on every machine.
+const STUDIO_CSS = `
+@font-face{font-family:Inter;src:url(/trailer/fonts/Inter.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"JetBrains Mono";src:url(/trailer/fonts/JetBrainsMono.woff2) format("woff2");font-weight:100 900}
+:root{--font:Inter,system-ui,sans-serif!important;--mono:"JetBrains Mono",monospace!important}
+*{transition:none!important;caret-color:transparent!important}
+`;
 const ready = (async () => {
-  if (!site.contentDocument || site.contentDocument.readyState !== 'complete' || site.contentDocument.URL === 'about:blank') {
-    await new Promise((r) => site.addEventListener('load', r, { once: true }));
-  }
+  const loaded = new Promise((r) => site.addEventListener('load', r, { once: true }));
+  site.src = HOME ? '/index.html' : SCENE.url;
+  await loaded;
   doc = site.contentDocument;
+  win = site.contentWindow;
   const st = doc.createElement('style');
-  st.textContent = '.intro{opacity:1!important;transform:none!important;filter:none!important}*{transition:none!important}';
+  st.textContent = HOME ? '.intro{opacity:1!important;transform:none!important;filter:none!important}*{transition:none!important}' : STUDIO_CSS;
   doc.head.append(st);
-  await Promise.all([document.fonts.load('600 40px Caveat'), document.fonts.ready, doc.fonts.ready]);
-  // Let the page draw its first frames (and finish its preset counter, 1.3 s) before measuring.
-  // Kept short: the hero moves on to its next preset after 10 s of page time, and the whole
-  // animation should stay on Phantom Arc.
-  const rec = site.contentWindow.__rec;
-  for (let i = 0; i < 120; i++) {
-    if (rec) rec.step(50);
-    await sleep(rec ? 25 : 30);
-    if (i >= 28 && doc.querySelector('#hero-bg.live')) break;
+  await Promise.all([document.fonts.load('600 40px Caveat'), document.fonts.load('900 100px Outfit'), document.fonts.ready, doc.fonts.ready]);
+  const rec = win.__rec;
+  if (HOME) {
+    // Let the page draw its first frames (and finish its preset counter, 1.3 s) before measuring.
+    // Kept short: the hero moves on to its next preset after 10 s of page time, and the whole
+    // animation should stay on Phantom Arc.
+    for (let i = 0; i < 120; i++) {
+      if (rec) rec.step(50);
+      await sleep(rec ? 25 : 30);
+      if (i >= 28 && doc.querySelector('#hero-bg.live')) break;
+    }
+    buildHome();
+  } else {
+    // The studio: steady 1/60 s frames, so its preview stays at full resolution.
+    if (rec) rec.sub = 1000 / 60;
+    const settle = async (ms) => {
+      for (let w = 0; w < ms; w += 50) {
+        if (rec) rec.step(50);
+        await sleep(25);
+      }
+    };
+    await settle(1500);
+    for (const fn of SCENE.setup || []) {
+      await fn({ doc, win, el, studio: win.backdrop });
+      await settle(600);
+    }
+    // wait for the thumbnails (and anything else the scene needs) to be drawn, up to 60 s
+    for (let i = 0; i < 1200 && !(SCENE.ready ? SCENE.ready({ doc, win, el }) : true); i++) await settle(50);
+    await doc.fonts.ready;
+    buildScene();
   }
-  build();
   frame(0);
   document.title = 'ready';
 })();
 
-window.sketch = { ready, fps: FPS, duration: DURATION, format: FORMAT, async seek(t) { await ready; frame(t); } };
+window.sketch = { ready, fps: FPS, duration: DURATION, format: FORMAT, scene: SCENE_ID, async seek(t) { await ready; frame(t); } };
 
 // Preview: open sketch.html in a browser and it plays (and loops) in real time.
 if (!new URLSearchParams(location.search).has('render')) {

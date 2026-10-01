@@ -3,9 +3,13 @@
 //   node trailer/landing-sketch/render-sketch.mjs [--format landscape|story] [--out file.mp4]
 //   node trailer/landing-sketch/render-sketch.mjs --from 0 --to 150     a chunk
 //   node trailer/landing-sketch/render-sketch.mjs --stills 120,230      single frames as PNG
+//   node trailer/landing-sketch/render-sketch.mjs --scene all            the six 16:9 teasers
+//   node trailer/landing-sketch/render-sketch.mjs --scene curves --scale 2.4   one teaser in 4K
 //
 // landscape: laid out at 1600×900, captured at 1.2× → 1920×1080, 13 s.
-// story:     the same desktop page as a screen in 3D space, 1080×1920, 14 s.
+// story:     the same desktop page in close shots with hard cuts, 1080×1920, 14 s.
+// teaser:    --scene home|presets|curves|colors|motion|export|all, 1920×1080 (--scale 2.4 → 4K),
+//            → out/teasers/hueloop-teaser-<n>-<scene>.mp4
 // The home page inside it runs on a virtual clock that the animation steps, so every frame is exact.
 // Needs Playwright and ffmpeg (FFMPEG, ffmpeg-static or PATH); GL=swiftshader without a GPU.
 
@@ -24,16 +28,25 @@ const opt = (name, def) => {
   const i = args.indexOf(`--${name}`);
   return i < 0 ? def : args[i + 1];
 };
-const FORMATS = { landscape: { w: 1600, h: 900, scale: 1.2, duration: 13, name: 'hueloop-landing-sketch' }, story: { w: 1080, h: 1920, scale: 1, duration: 14, name: 'hueloop-landing-sketch-story' } };
-const FORMAT = FORMATS[opt('format', 'landscape')] ? opt('format', 'landscape') : 'landscape';
+const FORMATS = {
+  landscape: { w: 1600, h: 900, scale: 1.2, name: 'hueloop-landing-sketch' },
+  story: { w: 1080, h: 1920, scale: 1, name: 'hueloop-landing-sketch-story' },
+  teaser: { w: 1600, h: 900, scale: 1.2 },
+};
+const { ORDER } = await import('./scenes.mjs');
+const SCENE_ARG = opt('scene', '');
+const SCENE_IDS = SCENE_ARG === 'all' ? ORDER : SCENE_ARG ? SCENE_ARG.split(',') : [];
+for (const id of SCENE_IDS) if (!ORDER.includes(id)) throw new Error(`Unknown scene "${id}" (${ORDER.join(', ')})`);
+const FORMAT = SCENE_IDS.length ? 'teaser' : FORMATS[opt('format', 'landscape')] ? opt('format', 'landscape') : 'landscape';
 const W = FORMATS[FORMAT].w;
 const H = FORMATS[FORMAT].h;
 const FPS = 30;
 const SCALE = Number(opt('scale', FORMATS[FORMAT].scale));
 const FROM = Number(opt('from', 0));
-const TO = Number(opt('to', FORMATS[FORMAT].duration * FPS));
-const OUT = path.resolve(opt('out', path.join(here, 'out', `${FORMATS[FORMAT].name}.mp4`)));
 const STILLS = opt('stills', ''); // e.g. --stills 0,60,150,240,389 → PNGs instead of a video
+const outFor = (id) => path.resolve(opt('out', FORMAT === 'teaser'
+  ? path.join(here, 'out', 'teasers', `hueloop-teaser-${ORDER.indexOf(id) + 1}-${id}${SCALE >= 2.4 ? '-4k' : ''}.mp4`)
+  : path.join(here, 'out', `${FORMATS[FORMAT].name}.mp4`)));
 
 let FFMPEG = process.env.FFMPEG;
 if (!FFMPEG) {
@@ -73,8 +86,6 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
 const { chromium } = await loadPlaywright();
 const server = await serve();
 const port = server.address().port;
@@ -84,89 +95,104 @@ const FONT_CSS = `
 @font-face{font-family:Inter;src:url(http://127.0.0.1:${port}/trailer/fonts/Inter.woff2) format("woff2");font-weight:100 900}
 `;
 const gl = process.env.GL || (process.platform === 'darwin' ? 'metal' : '');
-const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu', '--enable-unsafe-swiftshader', '--hide-scrollbars', ...(gl ? [`--use-angle=${gl}`] : [])] });
-const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE });
-await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: FONT_CSS }));
-await context.route('https://fonts.gstatic.com/**', (r) => r.abort());
-// The virtual clock (in every frame): animation frames only run when the animation steps time.
-await context.addInitScript(() => {
-  let vt = 0;
-  const d0 = Date.now();
-  let queue = [];
-  let id = 0;
-  performance.now = () => vt;
-  Date.now = () => d0 + vt;
-  window.requestAnimationFrame = (cb) => {
-    queue.push([++id, cb]);
-    return id;
-  };
-  window.cancelAnimationFrame = (i) => {
-    queue = queue.filter(([j]) => j !== i);
-  };
-  window.__rec = {
-    step(ms, jump = false) {
-      if (jump) {
-        // Straight to a later time with one frame (a render chunk starting mid-video).
-        vt += ms;
-        const q = queue;
-        queue = [];
-        for (const [, cb] of q) {
-          try {
-            cb(vt);
-          } catch (e) {
-            console.error(e);
+// Without a GPU, raster on the CPU: SwiftShader's GPU raster can leave stale tiles in long renders.
+const extra = [...(gl === 'swiftshader' ? ['--disable-gpu-rasterization', '--disable-partial-raster'] : []), ...(process.env.CHROME_ARGS || '').split(' ').filter(Boolean)];
+const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu', '--enable-unsafe-swiftshader', '--hide-scrollbars', ...(gl ? [`--use-angle=${gl}`] : []), ...extra] });
+
+async function render(sceneId) {
+  const OUT = outFor(sceneId);
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  // A fresh context for each video (nothing saved by the studio carries over).
+  const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE });
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: FONT_CSS }));
+  await context.route('https://fonts.gstatic.com/**', (r) => r.abort());
+  // The virtual clock (in every frame): animation frames only run when the animation steps time.
+  await context.addInitScript(() => {
+    let vt = 0;
+    const d0 = Date.now();
+    let queue = [];
+    let id = 0;
+    performance.now = () => vt;
+    Date.now = () => d0 + vt;
+    window.requestAnimationFrame = (cb) => {
+      queue.push([++id, cb]);
+      return id;
+    };
+    window.cancelAnimationFrame = (i) => {
+      queue = queue.filter(([j]) => j !== i);
+    };
+    window.__rec = {
+      step(ms, jump = false) {
+        if (jump) {
+          // Straight to a later time with one frame (a render chunk starting mid-video).
+          vt += ms;
+          const q = queue;
+          queue = [];
+          for (const [, cb] of q) {
+            try {
+              cb(vt);
+            } catch (e) {
+              console.error(e);
+            }
+          }
+          return;
+        }
+        // In long steps, run frames every 1/30 s (or `sub` ms) so the page sees a steady frame rate.
+        const sub = this.sub || 1000 / 30;
+        for (let left = ms; left > 0; left -= sub) {
+          vt += Math.min(left, sub);
+          const q = queue;
+          queue = [];
+          for (const [, cb] of q) {
+            try {
+              cb(vt);
+            } catch (e) {
+              console.error(e);
+            }
           }
         }
-        return;
-      }
-      // In long steps, run frames every 1/30 s so the page sees a steady frame rate.
-      for (let left = ms; left > 0; left -= 1000 / 30) {
-        vt += Math.min(left, 1000 / 30);
-        const q = queue;
-        queue = [];
-        for (const [, cb] of q) {
-          try {
-            cb(vt);
-          } catch (e) {
-            console.error(e);
-          }
-        }
-      }
-    },
-  };
-});
-const page = await context.newPage();
-page.setDefaultTimeout(0);
-page.on('pageerror', (e) => console.error('page error:', e.message));
-const cdp = await context.newCDPSession(page);
-await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: SCALE, mobile: false });
-const capture = async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
+      },
+    };
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(0);
+  page.on('pageerror', (e) => console.error('page error:', e.message));
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: SCALE, mobile: false });
+  const capture = async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
 
-await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render&format=${FORMAT}`);
-await page.waitForFunction(() => document.title === 'ready', null, { polling: 500 });
-const started = Date.now();
+  await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render&format=${FORMAT}${sceneId ? `&scene=${sceneId}` : ''}`);
+  await page.waitForFunction(() => document.title === 'ready', null, { polling: 500 });
+  const duration = await page.evaluate(() => window.sketch.duration);
+  const TO = Number(opt('to', Math.round(duration * FPS)));
+  const started = Date.now();
+  console.log(`${sceneId || FORMAT}: ${TO - FROM} frames → ${path.relative(process.cwd(), OUT)}`);
 
-if (STILLS) {
-  for (const f of STILLS.split(',').map(Number)) {
-    await page.evaluate((t) => window.sketch.seek(t), f / FPS);
-    const file = OUT.replace(/\.mp4$/, `-${String(f).padStart(3, '0')}.png`);
-    fs.writeFileSync(file, await capture());
-    console.log(`still ${f} → ${path.basename(file)}`);
+  if (STILLS) {
+    for (const f of STILLS.split(',').map(Number)) {
+      await page.evaluate((t) => window.sketch.seek(t), f / FPS);
+      const file = OUT.replace(/\.mp4$/, `-${String(f).padStart(3, '0')}.png`);
+      fs.writeFileSync(file, await capture());
+      console.log(`still ${f} → ${path.basename(file)}`);
+    }
+  } else {
+    const ff = spawn(FFMPEG, ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
+      '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709',
+      '-color_trc', 'bt709', '-movflags', '+faststart', OUT], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const done = new Promise((res, rej) => ff.on('close', (c) => (c ? rej(new Error(`ffmpeg exited ${c}`)) : res())));
+    for (let f = FROM; f < TO; f++) {
+      await page.evaluate((t) => window.sketch.seek(t), f / FPS);
+      const png = await capture();
+      if (!ff.stdin.write(png)) await new Promise((r) => ff.stdin.once('drain', r));
+      if (f % 30 === 29) console.log(`frame ${f + 1}/${TO} · ${Math.round((Date.now() - started) / 1000)} s`);
+    }
+    ff.stdin.end();
+    await done;
+    console.log(`Done: ${OUT}`);
   }
-} else {
-  const ff = spawn(FFMPEG, ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709',
-    '-color_trc', 'bt709', '-movflags', '+faststart', OUT], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const done = new Promise((res, rej) => ff.on('close', (c) => (c ? rej(new Error(`ffmpeg exited ${c}`)) : res())));
-  for (let f = FROM; f < TO; f++) {
-    await page.evaluate((t) => window.sketch.seek(t), f / FPS);
-    const png = await capture();
-    if (!ff.stdin.write(png)) await new Promise((r) => ff.stdin.once('drain', r));
-    if (f % 30 === 29) console.log(`frame ${f + 1}/${TO} · ${Math.round((Date.now() - started) / 1000)} s`);
-  }
-  ff.stdin.end();
-  await done;
-  console.log(`Done: ${OUT}`);
+  await context.close();
 }
+
+for (const id of SCENE_IDS.length ? SCENE_IDS : [null]) await render(id);
 await browser.close();
 server.close();

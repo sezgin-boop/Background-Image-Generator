@@ -7,6 +7,7 @@
   <style>
     @font-face { font-family: Caveat; src: url(../fonts/Caveat.woff2) format("woff2"); font-weight: 400 700; }
     @font-face { font-family: Inter; src: url(../fonts/Inter.woff2) format("woff2"); font-weight: 100 900; }
+    @font-face { font-family: Outfit; src: url(../fonts/Outfit.woff2) format("woff2"); font-weight: 100 900; }
     html, body { margin: 0; background: #060609; overflow: hidden; }
     #stage { position: relative; width: 1600px; height: 900px; overflow: hidden; background: #060609; }
     #cam { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 50% 26%; }
@@ -28,7 +29,18 @@
       background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 1px, transparent 1.6px) 0 0 / 24px 24px;
     }
     #sketch { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-    #sketch text { font-family: Caveat, cursive; }
+    #sketch text, #endcard text { font-family: Caveat, cursive; }
+    #ui { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+    /* Teasers (16:9): hard cuts between close shots of the page, then a "coming soon" card */
+    body.teaser #cam { transform-origin: 0 0; }
+    #endcard { display: none; position: absolute; inset: 0; background: radial-gradient(70% 60% at 50% 46%, #11122a, #060609 72%); }
+    #endcard .ec-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #endcard .ec-wm { font: 900 168px/1 Outfit, Inter, sans-serif; letter-spacing: -0.045em; color: #F4F2EE; }
+    #endcard .wm-o { position: relative; display: inline-block; padding-right: 0.04em; margin-right: -0.04em; color: transparent;
+      background: conic-gradient(from 200deg at 49.2% 62%, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77); -webkit-background-clip: text; background-clip: text; }
+    #endcard .wm-o svg { position: absolute; left: 49.2%; top: 62%; width: 0.17em; height: 0.17em; transform: translate(-50%, -50%); fill: #F4F2EE; }
+    #endcard .ec-note { display: block; margin-top: 6px; overflow: visible; }
+    #endcard .ec-url { margin-top: 26px; font: 500 22px/1 Inter, sans-serif; letter-spacing: 0.14em; color: rgba(244, 242, 238, 0.55); }
   </style>
 </head>
 <body>
@@ -38,9 +50,24 @@
     <div id="board"></div>
     <div id="label"><b>Hueloop</b> — Home · 1600 × 900</div>
     <div id="cam">
-      <iframe id="site" src="/index.html" scrolling="no" title="Hueloop home page"></iframe>
+      <iframe id="site" scrolling="no" title="Hueloop"></iframe>
       <div id="grid"></div>
       <svg id="sketch" width="1600" height="900" viewBox="0 0 1600 900" aria-hidden="true"></svg>
+      <svg id="ui" width="1600" height="900" viewBox="0 0 1600 900" aria-hidden="true">
+        <circle id="ring" r="26" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.9)" stroke-width="2" opacity="0"></circle>
+        <g id="cursor" opacity="0"><path d="M0 0l16.6 9.4-7.2 1.7-3.6 6.9z" fill="#fff" stroke="#0b0b10" stroke-width="1.4" stroke-linejoin="round" transform="translate(-1.5 -1)"></path></g>
+      </svg>
+    </div>
+  </div>
+  <div id="endcard">
+    <div class="ec-in">
+      <div class="ec-wm">huelo<span class="wm-o">o<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></span>p</div>
+      <svg class="ec-note" width="520" height="120" viewBox="0 0 520 120" aria-hidden="true">
+        <clipPath id="ec-clip"><rect id="ec-rect" x="0" y="0" width="0" height="120"></rect></clipPath>
+        <text x="260" y="58" text-anchor="middle" dominant-baseline="central" font-size="88" font-weight="600" fill="#FFD36E" clip-path="url(#ec-clip)">coming soon</text>
+        <path id="ec-line" d="M92 108 C 180 100, 330 98, 432 104" fill="none" stroke="#FFD36E" stroke-width="3.2" stroke-linecap="round"></path>
+      </svg>
+      <div class="ec-url">HUELOOP.APP</div>
     </div>
   </div>
 </div>

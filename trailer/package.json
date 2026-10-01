@@ -10,7 +10,10 @@
     "carousel": "node carousel/render-carousel.mjs",
     "collection": "node carousel/render-collection.mjs",
     "trailer": "node render.mjs",
-    "landing-sketch:story": "node landing-sketch/render-sketch.mjs --format story"
+    "landing-sketch:story": "node landing-sketch/render-sketch.mjs --format story",
+    "teasers": "node landing-sketch/render-sketch.mjs --scene all",
+    "teasers:4k": "node landing-sketch/render-sketch.mjs --scene all --scale 2.4",
+    "teaser": "node landing-sketch/render-sketch.mjs --scene"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",
