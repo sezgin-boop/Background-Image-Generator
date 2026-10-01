@@ -176,3 +176,16 @@ export function slug(str) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'hueloop';
 }
+
+const filledWith = new WeakMap();
+
+/**
+ * Fill `parent` with what `make()` returns, but only when `key` is not what it was filled for last
+ * time: a button built anew under a finger loses the tap (animated designs keep syncing the panels
+ * while they play), and building nothing is cheaper.
+ */
+export function fillOnChange(parent, key, make) {
+  if (filledWith.get(parent) === key) return;
+  filledWith.set(parent, key);
+  parent.replaceChildren(...make());
+}
