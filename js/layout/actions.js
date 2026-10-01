@@ -302,6 +302,11 @@ export function createActions({ store, board, getBrand }) {
       doc.pages[i].elements = els;
       doc.pages[i].template = id;
       doc.pages[i].role = '';
+      // Another collage starts from its own layout (spacing, corners and margin stay).
+      if (doc.pages[i].collage) {
+        delete doc.pages[i].collage.opt;
+        delete doc.pages[i].collage.spare;
+      }
     }, { kind: 'elements' });
     if (bg) {
       store.emit('bg');
@@ -361,8 +366,12 @@ export function createActions({ store, board, getBrand }) {
         // Keyframes move it by page pixels: as far, for the page's new size.
         if (el.anim) out.anim = scaleAnim(el.anim, Math.min(doc.w / W0, doc.h / H0));
         if (el.type === 'text') out.size = t.size;
-        // A slanted frame's outline follows the layout too.
-        if (t.pts && el.shape === 'poly') out.pts = t.pts;
+        // A slanted or shaped frame's outline follows the layout too.
+        if (t.pts && el.shape === 'poly') {
+          out.pts = t.pts;
+          if (t.holes) out.holes = t.holes;
+          else delete out.holes;
+        }
         return out;
       }
       return W0 === doc.w && H0 === doc.h ? el : remapElement(el, W0, H0, doc.w, doc.h);
@@ -390,6 +399,57 @@ export function createActions({ store, board, getBrand }) {
       const p = doc.pages[i];
       p.collage = { ...(p.collage || {}), ...patch };
       relayoutPage(doc, i, { keepText: true });
+    }, { kind: 'elements', commit: false, info: { live } });
+    if (live) store.scheduleCommit();
+    else {
+      store.commit();
+      store.emit('collage');
+    }
+  }
+
+  const FRAME_ROLE = /^photo(\d*)$/;
+  const frameN = (el) => {
+    const m = el.role?.match(FRAME_ROLE);
+    return m ? Number(m[1] || 1) : 0;
+  };
+
+  /**
+   * Change the layout of the collage on the page you are on (`spec`: a library collage's layout,
+   * see collage-geo.js): its frames are made again and the photos go back in, in order. Photos
+   * left over when there are fewer frames are kept aside and come back when there are more again.
+   */
+  function setCollageLayout(spec, { live = false } = {}) {
+    const i = store.page;
+    const t = collageOf(store.doc, i);
+    if (!t?.kit) return;
+    store.update((doc) => {
+      const p = doc.pages[i];
+      p.collage = { ...(p.collage || {}), opt: { ...spec, of: t.id } };
+      const fresh = buildPage(themeFor(i, doc), { template: p.template });
+      const isFrame = (el) => el.type === 'photo' && frameN(el) > 0;
+      const old = p.elements.filter(isFrame).sort((a, b) => frameN(a) - frameN(b));
+      const own = (el) => el.src && !el.src.startsWith('sample:');
+      const media = [...old.map((el) => Object.fromEntries(MEDIA.filter((k) => k in el).map((k) => [k, el[k]]))), ...(p.collage.spare || [])];
+      const frames = fresh.filter(isFrame);
+      frames.forEach((el, k) => {
+        const m = media[k];
+        if (m && own(m)) Object.assign(el, m);
+        else if (old[k] && !own(old[k])) el.src = old[k].src || el.src;
+      });
+      const spare = media.slice(frames.length).filter(own).slice(0, 24);
+      if (spare.length) p.collage.spare = spare;
+      else delete p.collage.spare;
+      // Frames keep their ids where they can (selection, keyframes); your own elements stay on top.
+      frames.forEach((el, k) => {
+        if (old[k]) {
+          el.id = old[k].id;
+          if (old[k].anim) el.anim = old[k].anim;
+        }
+      });
+      const firstFrame = p.elements.findIndex(isFrame);
+      const before = p.elements.slice(0, Math.max(0, firstFrame)).filter((el) => !isFrame(el));
+      const after = p.elements.slice(Math.max(0, firstFrame)).filter((el) => !isFrame(el));
+      p.elements = [...before, ...frames, ...after];
     }, { kind: 'elements', commit: false, info: { live } });
     if (live) store.scheduleCommit();
     else {
@@ -713,7 +773,7 @@ export function createActions({ store, board, getBrand }) {
   return {
     themeFor, add, addText, addPhoto, addShape, addIcon, addSolid, remove, duplicate, copy, paste, arrange, align, distribute, nudge, toggle,
     applyTemplate, applyCarousel, addPage, duplicatePage, deletePage, movePage, setPageCount, setFormat, setBackground, setSeamless, recolorPages,
-    fitAll, collageOf, setCollage, swapPhotos, shufflePhotos, fillFrames, setDayOpen, applyBrand,
+    fitAll, collageOf, setCollage, setCollageLayout, swapPhotos, shufflePhotos, fillFrames, setDayOpen, applyBrand,
     setAnim, animatePage, addKeyframe, removeKeyframe,
   };
 }

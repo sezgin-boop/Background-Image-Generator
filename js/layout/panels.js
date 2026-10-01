@@ -192,7 +192,10 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     const chips = h('div', { class: 'cat-strip lp-cats' }, TEMPLATE_CATS.map((c) => h('button', { type: 'button', class: 'filter-chip', 'data-cat': c.id, onclick: () => setCat(c.id) }, c.label)));
     // Collages made for stories, and by how many photos they hold.
     const pc = (t) => t.photos || 0;
-    const COUNTS = [['all', 'All', () => true], ['story', 'For stories', (t) => !!t.story], ['2', '2 photos', (t) => pc(t) === 2], ['3', '3', (t) => pc(t) === 3], ['4', '4', (t) => pc(t) === 4], ['5', '5–6', (t) => pc(t) === 5 || pc(t) === 6], ['7', '7+', (t) => pc(t) >= 7]];
+    const COUNTS = [['all', 'All', () => true], ['2', '2 photos', (t) => pc(t) === 2], ['3', '3', (t) => pc(t) === 3], ['4', '4', (t) => pc(t) === 4], ['5', '5', (t) => pc(t) === 5], ['6', '6', (t) => pc(t) === 6], ['7', '7+', (t) => pc(t) >= 7], ['shapes', 'Shapes', (t) => !!t.shaped], ['words', 'With words', (t) => !t.kit], ['story', 'For stories', (t) => !!t.story]];
+    // With all of them shown, the library's collages come in sections by how many photos they
+    // hold, then the ones with words, frames and stickers.
+    const SECTIONS = [['2 photos', (t) => pc(t) === 2], ['3 photos', (t) => pc(t) === 3], ['4 photos', (t) => pc(t) === 4], ['5 photos', (t) => pc(t) === 5], ['6 photos', (t) => pc(t) === 6], ['7 to 9 photos', (t) => pc(t) >= 7 && pc(t) <= 9], ['10 photos or more', (t) => pc(t) >= 10]];
     const counts = h('div', { class: 'cat-strip lp-cats' }, COUNTS.map(([id, label]) => h('button', { type: 'button', class: 'filter-chip', 'data-count': id, onclick: () => {
       count = id;
       render();
@@ -253,7 +256,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     }
     /** Collages that pass the filter; on a story, the ones made for stories come first. */
     function collageList(fits) {
-      const list = TEMPLATES.filter((t) => t.cat === 'collage' && fits(t));
+      const list = TEMPLATES.filter((t) => t.cat === 'collage' && !t.hidden && fits(t));
       return store.doc.h / store.doc.w > 1.6 ? [2, 1, 0].flatMap((r) => list.filter((t) => (t.story || 0) === r)) : list;
     }
     function render() {
@@ -285,7 +288,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
         : tab === 'single'
           ? 'Templates are drawn on your background and pick readable text colors for it. Click one to use it on this page.'
           : tab === 'collage'
-            ? 'Photo collages on your background. Add several photos at once and they fill the frames in order; drag one photo onto another to swap them. Spacing and corners are on the right.'
+            ? 'Photo collages on your background. Add several photos at once and they fill the frames in order; drag one photo onto another to swap them. Pick one, then change it: more or fewer photos, the edges, the shape, spacing and corners, or one of its variations.'
             : 'A whole carousel: a cover, content pages and an end page. Set how many pages below the board.';
       if (!list.length) {
         grid.replaceChildren(h('p', { class: 'note' }, 'Nothing here yet.'));
@@ -293,8 +296,10 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       }
       const { w, h: th } = tileSize();
       grid.classList.toggle('carousel', tab === 'carousel');
+      grid.classList.toggle('collages', tab === 'collage');
       grid.classList.toggle('tall', store.doc.h / store.doc.w > 1.6);
-      grid.replaceChildren(...list.map((t) => {
+      const current = store.doc.pages[store.page]?.template;
+      const tile = (t) => {
         const img = h('img', { alt: '', width: tab === 'carousel' ? w * 2 : w, height: th, decoding: 'async' });
         img.dataset.tid = t.id;
         const k = keyFor(t);
@@ -303,7 +308,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
         const n = tab === 'carousel' ? (store.doc.pages.length > 1 ? store.doc.pages.length : t.count) : 0;
         const note = n ? `${n} pages` : tab === 'collage' && t.photos ? `${t.photos} photos` : '';
         return h('button', {
-          type: 'button', class: 'lp-tpl', title: t.name,
+          type: 'button', class: `lp-tpl${tab === 'collage' && t.id === current ? ' active' : ''}`, title: t.name,
           onclick: () => {
             const opts = onOwn(t) ? { bg: presetBg(t.bgs[0]) } : {};
             if (tab === 'carousel') actions.applyCarousel(t.id, undefined, opts);
@@ -312,7 +317,18 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
         },
         h('span', { class: 'lp-tpl-img' }, img, t.seamless ? h('span', { class: 'lp-chip-seam' }, 'Seamless') : null),
         h('span', { class: 'lp-tpl-name' }, t.name, note ? h('span', { class: 'lp-tpl-n' }, note) : null));
-      }));
+      };
+      if (tab === 'collage' && !n && count === 'all') {
+        const head = (label, k) => h('div', { class: 'lp-tpl-sec' }, h('span', null, label), h('span', { class: 'lp-tpl-n' }, String(k)));
+        const parts = [];
+        for (const [label, fits] of SECTIONS) {
+          const ts = list.filter((t) => t.kit && fits(t));
+          if (ts.length) parts.push(head(label, ts.length), ...ts.map(tile));
+        }
+        const words = list.filter((t) => !t.kit);
+        if (words.length) parts.push(head('With words and frames', words.length), ...words.map(tile));
+        grid.replaceChildren(...parts);
+      } else grid.replaceChildren(...list.map(tile));
     }
     function enqueue(img) {
       io.unobserve(img);

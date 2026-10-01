@@ -5,6 +5,7 @@ import { FONTS, getAsset, loadFont } from '../layers.js';
 import { resolveTokens } from './doc.js';
 import { isVideo, videoFrame, videosReady } from './media.js';
 import { animAt } from './anim.js';
+import { insidePts } from './collage-geo.js';
 import { hexToRgb, rgbToHex } from '../color.js';
 
 const DEG = Math.PI / 180;
@@ -446,9 +447,22 @@ function tracePath(ctx, el) {
       break;
     }
     case 'poly':
-      // A frame of any outline (diagonal splits): points as shares of the box.
-      if (Array.isArray(el.pts) && el.pts.length > 2) polygon(ctx, el.pts.map(([x, y]) => [x * w, y * h]));
-      else roundRect(ctx, 0, 0, w, h, 0);
+      // A frame of any outline (slanted, wavy, around a shape): points as shares of the box, and
+      // holes (a shape in the middle of the frame) cut out of it.
+      if (Array.isArray(el.pts) && el.pts.length > 2) {
+        polygon(ctx, el.pts.map(([x, y]) => [x * w, y * h]));
+        if (Array.isArray(el.holes)) {
+          const turn = (r) => r.reduce((s, p, i) => s + p[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * p[1], 0);
+          const dir = turn(el.pts) > 0;
+          for (const hole of el.holes) {
+            if (!Array.isArray(hole) || hole.length < 3) continue;
+            // Traced the other way round from the outline, so it is left open.
+            const ring = (turn(hole) > 0) === dir ? hole.slice().reverse() : hole;
+            ring.forEach(([x, y], i) => (i ? ctx.lineTo(x * w, y * h) : ctx.moveTo(x * w, y * h)));
+            ctx.closePath();
+          }
+        }
+      } else roundRect(ctx, 0, 0, w, h, 0);
       break;
     case 'tape': {
       // Washi tape: torn, zigzag ends on the short sides.
@@ -590,11 +604,13 @@ function drawPlaceholder(ctx, el, { outline = false, editor = false, mock = fals
   }
   if (!editor && !mock) return;
   // An image icon and "Add photo" (or "Your photo") in the middle.
-  const s = Math.min(w, h) * (mock ? 0.13 : 0.16);
+  const [mx, my, room] = frameMiddle(el);
+  // As big as the frame allows (a shaped frame: as the room around its label point).
+  const s = Math.min(Math.min(w, h) * (mock ? 0.13 : 0.16), room * 0.42);
   if (s < 10) return;
   const ink = mock ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.92)';
   ctx.save();
-  ctx.translate(w / 2, h / 2 - (Math.min(w, h) > 180 ? s * 0.35 : 0));
+  ctx.translate(mx * w, my * h - (Math.min(w, h) > 180 ? s * 0.35 : 0));
   ctx.strokeStyle = ink;
   ctx.fillStyle = ink;
   ctx.lineWidth = Math.max(2, s * 0.08);
@@ -627,6 +643,51 @@ const PILL_FONT = (fs) => `600 ${fs}px ui-sans-serif, system-ui, -apple-system, 
  * screen (k: device pixels per page pixel). Just an icon where the frame is small; null where even
  * that would not fit.
  */
+const MIDDLES = new WeakMap();
+
+/**
+ * Where a frame's label goes (shares of its box): the middle, or for a slanted or shaped collage
+ * frame the point inside it farthest from its edges (its box's middle may be outside it, or in a
+ * shape cut out of it).
+ */
+export function frameMiddle(el) {
+  if (!(el.shape === 'poly' && Array.isArray(el.pts) && el.pts.length > 2)) return [0.5, 0.5, Math.min(el.w, el.h) / 2];
+  if (MIDDLES.has(el.pts)) return MIDDLES.get(el.pts);
+  const rings = [el.pts, ...(Array.isArray(el.holes) ? el.holes : [])].map((r) => r.map(([x, y]) => [x * el.w, y * el.h]));
+  const edgeDist = (x, y) => {
+    let d = Infinity;
+    for (const r of rings) {
+      for (let i = 0; i < r.length; i++) {
+        const [ax, ay] = r[i];
+        const [bx, by] = r[(i + 1) % r.length];
+        const dx = bx - ax;
+        const dy = by - ay;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+        d = Math.min(d, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+      }
+    }
+    return d;
+  };
+  let best = [0.5, 0.5, Math.min(el.w, el.h) / 2];
+  let bestD = -Infinity;
+  const N = 12;
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const fx = (i + 0.5) / N;
+      const fy = (j + 0.5) / N;
+      if (!insidePts(el.pts, el.holes, fx, fy)) continue;
+      // A little pull to the middle, so a frame that is the same all along keeps its label centered.
+      const d = edgeDist(fx * el.w, fy * el.h) - Math.hypot(fx - 0.5, fy - 0.5) * Math.min(el.w, el.h) * 0.08;
+      if (d > bestD) {
+        bestD = d;
+        best = [fx, fy, edgeDist(fx * el.w, fy * el.h)];
+      }
+    }
+  }
+  MIDDLES.set(el.pts, best);
+  return best;
+}
+
 export function uploadPill(el, k) {
   if (!isSample(el.src)) return null;
   const dpr = (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1;
@@ -635,8 +696,11 @@ export function uploadPill(el, k) {
   const m = mctx();
   m.font = PILL_FONT(fs);
   const w = h * 0.95 + m.measureText('Upload photo').width + h * 0.5;
-  if (w <= el.w * 0.9 && h <= el.h * 0.5) return { x: (el.w - w) / 2, y: (el.h - h) / 2, w, h, fs, text: true };
-  if (h <= el.w * 0.7 && h <= el.h * 0.7) return { x: (el.w - h) / 2, y: (el.h - h) / 2, w: h, h, fs, text: false };
+  const [mx, my] = frameMiddle(el);
+  const cx = Math.min(Math.max(mx * el.w, w / 2), el.w - w / 2);
+  const cy = Math.min(Math.max(my * el.h, h / 2), el.h - h / 2);
+  if (w <= el.w * 0.9 && h <= el.h * 0.5) return { x: cx - w / 2, y: cy - h / 2, w, h, fs, text: true };
+  if (h <= el.w * 0.7 && h <= el.h * 0.7) return { x: mx * el.w - h / 2, y: my * el.h - h / 2, w: h, h, fs, text: false };
   return null;
 }
 
@@ -927,7 +991,10 @@ export function hitTest(elements, x, y, tol = 0) {
     if (el.hidden) continue;
     const [lx, ly] = toLocal(el, x, y);
     const t = Math.max(tol, el.h < 24 ? 12 : 0);
-    if (lx >= -tol && lx <= el.w + tol && ly >= -t && ly <= el.h + t) return el;
+    if (!(lx >= -tol && lx <= el.w + tol && ly >= -t && ly <= el.h + t)) continue;
+    // A slanted or shaped collage frame only counts where it is drawn (its neighbours share its box).
+    if (el.type === 'photo' && el.shape === 'poly' && Array.isArray(el.pts) && el.pts.length > 2 && !insidePts(el.pts, el.holes, lx / el.w, ly / el.h)) continue;
+    return el;
   }
   return null;
 }

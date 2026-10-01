@@ -7,6 +7,7 @@ import { aspectClass, BRAND_DEFAULTS } from './doc.js';
 import { SAMPLES, fitText } from './draw.js';
 import { txt, pic, box, ico, stack, LABEL, BODY, TITLE, SERIF, handleLine, counter, swipe, footer } from './tpl-kit.js';
 import { COLLAGES, COLLAGE_CAROUSELS, collageLook } from './collages.js';
+import { KIT_COLLAGES } from './collage-kit.js';
 import { KIT_TEMPLATES, KIT_CAROUSELS } from './niches.js';
 import { hexToOklch, oklchToHex } from '../color.js';
 import { brandLook, placeLogo, fitLogo } from './brand.js';
@@ -963,7 +964,10 @@ export const CAROUSELS = [
 // The collages are single-page templates too (they have their own tab in the panel), and the
 // collage carousel is one more carousel. The niche kits' templates and carousels (marked with
 // `niche`) are shown when their niche is picked.
-TEMPLATES.push(...COLLAGES.map((c) => Object.assign(c, { cat: 'collage' })), ...KIT_TEMPLATES);
+// The plain grids from before the collage library are kept for pages made with them (and the
+// collage carousel), but the library's versions, which can be changed, are the ones listed.
+const REPLACED = ['c-duo', 'c-duo-stack', 'c-trio-left', 'c-trio-top', 'c-trio-strips', 'c-quad', 'c-quad-hero', 'c-quad-strips', 'c-five-mosaic', 'c-five-hero', 'c-six', 'c-six-mosaic', 'c-nine', 'c-wall', 'c-diagonal', 'c-slices'];
+TEMPLATES.push(...KIT_COLLAGES, ...COLLAGES.map((c) => Object.assign(c, { cat: 'collage', hidden: REPLACED.includes(c.id) })), ...KIT_TEMPLATES);
 CAROUSELS.push(...COLLAGE_CAROUSELS, ...KIT_CAROUSELS);
 
 export const templateById = (id) => TEMPLATES.find((t) => t.id === id) || null;
