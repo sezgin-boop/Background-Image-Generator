@@ -93,15 +93,23 @@ const ribbonHaloControls = [
   C.elColor(1, 'color', 'Core'), C.elColor(0, 'glowColor', 'Band'), C.colors(['elements.0.accent', 'elements.1.accent'], 'Haze'), C.stop(0, 'Background'),
   { kind: 'slider', path: 'elements.0.size', paths: both('size'), label: 'Size', min: 0.05, max: 0.5, step: 0.001 },
   C.el(0, 'spread', 'Band width', 0, 0.15, 0.001), C.el(0, 'offset', 'Open side', 0, 0.3, 0.001), C.el(0, 'strands', 'Strands', 1, 48, 1, { integer: true }),
+  C.el(0, 'arc', 'Band drawn', 0.2, 1, 0.01, { hint: 'How much of the circle the band goes round (1 closes it)' }),
+  C.el(1, 'arc', 'Core drawn', 0.2, 1, 0.01, { hint: 'How much of the circle the core ring goes round (1 closes it)' }),
+  { kind: 'slider', path: 'elements.0.spiral', paths: both('spiral'), label: 'Spiral', min: -0.6, max: 0.6, step: 0.01, hint: 'An open ring winds outward, so its ends pass each other' },
   C.el(0, 'dust', 'Particles', 0, 1), C.el(0, 'haze', 'Haze', 0, 2), C.el(1, 'brightness', 'Core', 0, 2),
-  C.el(0, 'spin', 'Turns', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+  C.head('Motion', onMotion),
+  C.el(0, 'spin', 'Band turns', -4, 4, 1, { integer: true, when: onMotion }), C.el(1, 'spin', 'Core turns', -4, 4, 1, { integer: true, when: onMotion }),
+  C.el(0, 'orbit', 'Particle orbit', -3, 3, 1, { integer: true, when: onMotion, hint: 'Turns the particles make round the ring per loop' }),
+  C.el(0, 'twinkle', 'Twinkle', 0, 1, 0.01, { when: onMotion }),
+  { kind: 'slider', path: 'elements.0.flow', paths: both('flow'), label: 'Twist flow', min: -4, max: 4, step: 1, integer: true, when: onMotion },
+  ctl.speed,
 ];
 
 // ---- Film grain: soft, out-of-focus color shapes under heavy grain, each slowly breathing. Four
 // shapes (a licking flame, a glowing wave, a chevron stroke, a moon in static) in several looks.
 const filmDistort = (o) => ({ warp: 0, warpScale: 1, warpDetail: 2, liquid: 0, flow: 0.4, warpStretch: 0, warpStretchAngle: 90, blur: 0, ...o });
-const filmEffects = (o) => ({ grain: 0.22, grainSize: 1, grainMono: true, grainBlend: 'overlay', glow: 0, vignette: 0, ...o });
-const filmAnim = (o) => ({ evolve: 1, drift: 0.12, duration: 16, meshMotion: 0, ...o });
+const filmEffects = (o) => ({ grain: 0.22, grainSize: 1, grainMono: true, grainBlend: 'overlay', grainFps: 12, glow: 0, vignette: 0, ...o });
+const filmAnim = (o) => ({ evolve: 1, drift: 0.12, duration: 32, meshMotion: 0, ...o });
 const filmMotion = [C.int('anim.evolve', 'Flow', 0, 4, { when: onMotion, hint: 'How many times the shapes swirl and settle per loop' }), ctl.speed];
 const filmFlame = (list, seed) => ({
   gradient: { space: 'oklab', stops: stops(list) },
@@ -848,15 +856,18 @@ export const SCENE_PRESETS = [
       gradient: { space: 'oklab', stops: [{ pos: 0, color: '#06073a', x: 0.5, y: 0.5 }, { pos: 0.6, color: '#020214', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
       distort: { warp: 0, liquid: 0 },
-      // A solid white core ring, and around it a twisting band of see-through strands, shifted to
-      // one side like a tube seen at an angle; band and haze break into fine particles.
+      // An open white core ring, and around it a twisting band of see-through strands, shifted to
+      // one side like a tube seen at an angle. Neither closes: each winds a little outward, its ends
+      // fraying, and they turn at different speeds while the particles orbit and twinkle.
       elements: [
-        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.2, mode: 'ring', strands: 22, spread: 0.04, twist: 2, width: 0.006, wobble: 0.035, wobbleCount: 3, haze: 0.6, hazeSize: 0.08,
-          offset: 0.13, offsetAngle: 45, brightness: 0.1, depth: 0.6, wander: 0.4, dust: 0.9, flow: 1, waveSpeed: 1, spin: 1, color: '#e8e8ff', glowColor: '#5a5aff', accent: '#2e24d8' },
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.2, mode: 'ring', strands: 28, spread: 0.04, twist: 2, width: 0.0018, wobble: 0.05, wobbleCount: 3, haze: 0.3, hazeSize: 0.06,
+          offset: 0.13, offsetAngle: 45, brightness: 0.25, depth: 0.6, wander: 0.4, dust: 0.9, flow: 2, waveSpeed: 2, spin: 1,
+          arc: 0.68, spiral: 0.3, fray: 1, orbit: 1, twinkle: 0.6, color: '#e8e8ff', glowColor: '#5a5aff', accent: '#2e24d8' },
         { type: 'ribbon', x: 0.5, y: 0.5, size: 0.2, mode: 'ring', strands: 3, spread: 0.003, twist: 2, width: 0.0035, wobble: 0.03, wobbleCount: 3, haze: 0.45, hazeSize: 0.03,
-          offset: 0, brightness: 0.75, depth: 0, wander: 0.2, dust: 0, flow: 1, waveSpeed: 1, color: '#ffffff', glowColor: '#d6d6ff', accent: '#3c34e6' },
+          offset: 0, brightness: 0.75, depth: 0, wander: 0.2, dust: 0, flow: 2, waveSpeed: 2, spin: 2,
+          arc: 0.78, gapAngle: 180, spiral: 0.15, color: '#ffffff', glowColor: '#d6d6ff', accent: '#3c34e6' },
       ],
-      effects: { grain: 0, glow: 0.4, glowThreshold: 0.5, glowRadius: 0.5, vignette: 0 },
+      effects: { grain: 0, glow: 0.25, glowThreshold: 0.5, glowRadius: 0.5, vignette: 0 },
       anim: { evolve: 0, drift: 0, duration: 10 },
     },
     controls: ribbonHaloControls,
@@ -961,12 +972,14 @@ export const SCENE_PRESETS = [
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
       distort: { warp: 0, liquid: 0 },
       elements: [
-        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.21, mode: 'ring', strands: 22, spread: 0.04, twist: 3, width: 0.006, wobble: 0.035, wobbleCount: 4, haze: 0.55, hazeSize: 0.08,
-          offset: 0.12, offsetAngle: -120, brightness: 0.1, depth: 0.6, wander: 0.5, dust: 0.9, flow: -1, waveSpeed: 1, spin: -1, color: '#fff3dc', glowColor: '#ff7a1a', accent: '#b8400a' },
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.21, mode: 'ring', strands: 28, spread: 0.04, twist: 3, width: 0.0018, wobble: 0.05, wobbleCount: 4, haze: 0.3, hazeSize: 0.06,
+          offset: 0.12, offsetAngle: -120, brightness: 0.25, depth: 0.6, wander: 0.5, dust: 0.9, flow: -2, waveSpeed: 2, spin: -1,
+          arc: 0.7, gapAngle: 90, spiral: -0.3, fray: 1, orbit: -1, twinkle: 0.7, color: '#fff3dc', glowColor: '#ff7a1a', accent: '#b8400a' },
         { type: 'ribbon', x: 0.5, y: 0.5, size: 0.21, mode: 'ring', strands: 3, spread: 0.003, twist: 3, width: 0.0035, wobble: 0.03, wobbleCount: 4, haze: 0.45, hazeSize: 0.03,
-          offset: 0, brightness: 0.75, depth: 0, wander: 0.2, dust: 0, flow: -1, waveSpeed: 1, color: '#fff3dc', glowColor: '#ffd2a0', accent: '#b8400a' },
+          offset: 0, brightness: 0.75, depth: 0, wander: 0.2, dust: 0, flow: -2, waveSpeed: 2, spin: -2,
+          arc: 0.8, gapAngle: 270, spiral: -0.15, color: '#fff3dc', glowColor: '#ffd2a0', accent: '#b8400a' },
       ],
-      effects: { grain: 0, glow: 0.45, glowThreshold: 0.45, glowRadius: 0.5, vignette: 0.1 },
+      effects: { grain: 0, glow: 0.3, glowThreshold: 0.45, glowRadius: 0.5, vignette: 0.1 },
       anim: { evolve: 0, drift: 0, duration: 10 },
     },
     controls: ribbonHaloControls,
