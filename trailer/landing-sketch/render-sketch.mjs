@@ -99,7 +99,21 @@ await context.addInitScript(() => {
     queue = queue.filter(([j]) => j !== i);
   };
   window.__rec = {
-    step(ms) {
+    step(ms, jump = false) {
+      if (jump) {
+        // Straight to a later time with one frame (a render chunk starting mid-video).
+        vt += ms;
+        const q = queue;
+        queue = [];
+        for (const [, cb] of q) {
+          try {
+            cb(vt);
+          } catch (e) {
+            console.error(e);
+          }
+        }
+        return;
+      }
       // In long steps, run frames every 1/30 s so the page sees a steady frame rate.
       for (let left = ms; left > 0; left -= 1000 / 30) {
         vt += Math.min(left, 1000 / 30);

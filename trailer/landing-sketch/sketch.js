@@ -348,7 +348,8 @@ function frame(t) {
   if (rec) {
     const want = Math.max(0, t - WAKE);
     if (want > vtSent) {
-      rec.step((want - vtSent) * 1000);
+      // A big step (a render chunk starting mid-video) jumps straight there.
+      rec.step((want - vtSent) * 1000, want - vtSent > 0.1);
       vtSent = want;
     }
     syncAnimations(vtSent);
