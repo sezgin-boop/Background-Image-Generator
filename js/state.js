@@ -377,6 +377,10 @@ export function defaultState() {
       irregular: 0,
       wave: 0.4,
       drift: 0,
+      tilt: 0,
+      slideSpeed: 0,
+      sway: 0,
+      swayCycles: 1,
       size: 0.25,
       maskShape: 'none',
       maskX: 0.5,
@@ -418,9 +422,14 @@ export function defaultState() {
     },
     // A texture over everything: paper, crumpled paper, scratches, dust, old film, canvas or plaster.
     // marks: which scratches and specks show (light, dark or both); tint: how much the design takes
-    // the paper's color; light: where the light falls from on creases and threads (degrees);
-    // flicker: how many times a second marks are scattered anew (0: still).
-    texture: { type: 'none', amount: 0.6, scale: 1, marks: 'light', tint: 0, color: '#f3e9d6', light: 135, seed: 1, flicker: 0 },
+    // the paper's color; light: where the light falls from on creases and threads (degrees).
+    // Motion: flicker (how many times a second it is scattered anew, 0: still), drift (it glides
+    // round in a slow circle, driftCycles times per loop), shake (it jitters like film in a
+    // projector) and pulse (it fades in and out, pulseCycles times per loop).
+    texture: {
+      type: 'none', amount: 0.6, scale: 1, marks: 'light', tint: 0, color: '#f3e9d6', light: 135, seed: 1,
+      flicker: 0, drift: 0, driftCycles: 1, shake: 0, pulse: 0, pulseCycles: 1,
+    },
     glitter: {
       amount: 0,
       shape: 'star',
@@ -440,6 +449,9 @@ export function defaultState() {
     // is (strength), a tint for the lit parts (light, glow) and up to six things casting them.
     shadows: { on: false, color: '#1e222b', strength: 0.55, light: '#fff6ea', glow: 0, items: [] },
     elements: [],
+    // The frame shape (width / height) the objects were placed in, kept centred whatever the canvas
+    // (0: across the canvas itself). Lets a phone-wallpaper layout keep its shape on a wide canvas.
+    objectFrame: 0,
     shapes: [],
     tracks: [],
     image: {

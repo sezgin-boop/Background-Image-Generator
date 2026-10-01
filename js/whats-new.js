@@ -10,25 +10,25 @@ export const RELEASES = [
     id: '2026-10-01',
     date: '2026-10-01',
     title: 'Lumen glass, textures and photo collages',
-    summary: 'Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked right from the presets. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
+    summary: 'Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own; Violet and Steel Reeds follow their references closely and every reeded preset moves, with its motion in Customize. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked right from the presets or from Texture at the top of the right panel, and animated if you like. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
     items: [
       {
         icon: 'sparkles', tone: 'violet', title: 'Lumen glass presets',
         short: 'Glass lit from within: stacked glass pills, reeded glass over glowing circles, arches of light.',
-        text: 'A new group of presets, Lumen glass: a stack of glass pills lit from one side (in mono, ember red and mint), reeded glass stretching glowing circles into stepped, curving light (violet, steel, rose and noir with old film), nested arches of light in blue, amber and clay, a halo tunnel and frosted glass columns. Each one moves: the light sweeps across the glass, the arches flow outward, the reeds slide.',
+        text: 'A new group of presets, Lumen glass: a stack of glass pills lit from one side (in mono, ember red and mint), reeded glass stretching glowing circles into stepped, curving light (violet, steel, rose and noir with old film), nested arches of light in blue, amber and clay, a halo tunnel and frosted glass columns. Violet and Steel Reeds are built like their references: wide reeds, each magnifying a slice of the circles behind it and seen a little from one side, laid out as a phone wallpaper and kept centred on wide canvases. Each one moves: the light sweeps across the glass, the arches flow outward, the light sways behind the reeds as they slide, and Customize has the sliders for all of it (sway, slide motion, drift, float, loop length).',
         presets: ['lumen-pill-stack', 'lumen-ember-pills', 'lumen-violet-reeds', 'lumen-steel-reeds', 'lumen-blue-arches', 'lumen-halo-tunnel'],
         try: { type: 'filter', id: 'lumen', label: 'See Lumen glass' },
       },
       {
         icon: 'layers', tone: 'amber', title: 'Textures over any design',
-        short: 'Paper, crumpled paper, scratches, dust, old film, canvas or plaster, from the presets list.',
-        text: 'Under the categories in Presets, pick a texture and it lies over whatever preset you choose, and stays as you switch presets: fine paper, crumpled paper that catches the light, scratches, dust and hairs, old film with scratches that jump in motion, woven canvas or plaster. In Design → Texture set how strong and how big it is, light or dark marks, where the light falls on creases, a paper tone and how fast film marks flicker.',
+        short: 'Paper, crumpled paper, scratches, dust, old film, canvas or plaster, and they can move.',
+        text: 'Pick a texture under the categories in Presets, or in Texture at the top of the right panel, and it lies over whatever preset you choose, and stays as you switch presets: fine paper, crumpled paper that catches the light, scratches, dust and hairs, old film with scratches that jump, woven canvas or plaster. Set how strong and how big it is, light or dark marks, where the light falls on creases and a paper tone. In motion it can flicker (dust and scratches jump, paper and canvas boil like hand-drawn film), drift in a slow circle, shake like film in a projector and fade in and out, every loop seamless and every slider ready to keyframe.',
         try: { type: 'section', id: 'texture', label: 'Open Texture' },
       },
       {
         icon: 'cube', tone: 'mint', title: 'Light rings, Glass stack and reeded glass',
         short: 'Two new objects and a new glass, the pieces the Lumen presets are made of.',
-        text: 'Light rings: one ring of light or up to 24 nested ones, glowing inward, as full circles, arcs or stacked arches, flowing outward in motion. Glass stack: glass pills stacked one over another with lit rims, their thickness showing below, a paler top and light that sweeps across. Reeded glass (in Glass): each reed magnifies its middle and stretches the light toward its edges, and the reeds can slide.',
+        text: 'Light rings: one ring of light or up to 24 nested ones, glowing inward, as full circles, arcs or stacked arches, flowing outward in motion. Glass stack: glass pills stacked one over another with lit rims, their thickness showing below, a paler top and light that sweeps across. Reeded glass (in Glass): each reed magnifies its middle and stretches the light toward its edges, seen straight on or from one side (View angle); the reeds can slide, and in motion the slide travels across them and the light behind sways.',
         try: { type: 'section', id: 'objects', add: 'pills', label: 'Add a glass stack' },
       },
       {

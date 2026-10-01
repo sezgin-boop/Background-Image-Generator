@@ -250,6 +250,14 @@ export function buildPanels({ store, ui, getLut, left, right }) {
     badge: (s) => (s.preset ? 'Preset' : ''), items: customizeControls(store, ui),
   }), { label: 'Customize', active: (s) => !!s.preset });
 
+  // Texture right under Customize, at the top of the right panel: one click from any preset.
+  addR(section({
+    id: 'texture', title: 'Texture', fresh: isNew('texture'),
+    hint: 'Paper, crumpled paper, scratches, dust, old film, canvas or plaster over the whole design',
+    badge: (s) => (s.texture.type !== 'none' && s.texture.amount > 0 ? textureLabel(s.texture.type) : 'Off'),
+    items: textureControls(store),
+  }), { label: 'Texture', active: (s) => s.texture.type !== 'none' && s.texture.amount > 0, fresh: isNew('texture') });
+
   addR(section({
     id: 'objects', title: 'Objects',
     badge: (s) => (s.elements.length ? `${s.elements.length}` : 'None'),
@@ -391,12 +399,16 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'glass.wave', label: 'Slide', min: 0, max: 1.5, step: 0.01, when: glassIs('reeded'), hint: 'Slides each reed along its length, so the picture steps from reed to reed' }),
       slider(store, { path: 'glass.irregular', label: 'Irregular', min: 0, max: 1, step: 0.01, when: glassIs('ribs', 'waves', 'rings', 'tiles', 'diamonds'), hint: 'Uneven, hand-made widths' }),
       slider(store, { path: 'glass.irregular', label: 'Uneven slide', min: 0, max: 1, step: 0.01, when: (s) => glassIs('reeded')(s) && s.glass.wave > 0, hint: 'Some reeds slide more than others' }),
+      slider(store, { path: 'glass.tilt', label: 'View angle', min: -1, max: 1, step: 0.01, when: glassIs('reeded'), hint: 'Looks at the reeds from one side: one edge of each reed bends hard, the other gently' }),
       subhead('Light', { when: (s) => glassOn(s) && !glassIs('clear')(s) }),
       slider(store, { path: 'glass.light', label: 'Highlight', min: -1, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s) }),
       slider(store, { path: 'glass.shadow', label: 'Edge shadow', min: 0, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s) }),
       slider(store, { path: 'glass.frost', label: 'Frost', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Frosted, sandblasted scatter' }),
       slider(store, { path: 'glass.dispersion', label: 'Dispersion', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Rainbow color fringes at the glass edges' }),
       slider(store, { path: 'glass.drift', label: 'Drift', min: -6, max: 6, step: 1, integer: true, unit: '/loop', when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s), hint: 'Glass slides (or shards shimmer) a whole number of times per loop' }),
+      slider(store, { path: 'glass.slideSpeed', label: 'Slide motion', min: -4, max: 4, step: 1, integer: true, unit: '/loop', when: (s) => glassIs('reeded')(s) && s.output === 'motion' && s.glass.wave > 0, hint: 'The slide travels across the reeds as a wave, a whole number of times per loop' }),
+      slider(store, { path: 'glass.sway', label: 'Sway', min: 0, max: 0.15, step: 0.001, when: (s) => glassIs('reeded')(s) && s.output === 'motion', hint: 'The light behind the glass sways in a figure of eight, so its lines roll through the reeds' }),
+      slider(store, { path: 'glass.swayCycles', label: 'Sway cycles', min: 1, max: 4, step: 1, integer: true, unit: '/loop', when: (s) => glassIs('reeded')(s) && s.output === 'motion' && s.glass.sway > 0 }),
       note('Looking for a single glass ball? Add a Lens orb in Objects: it has its own position and motion.', { when: glassOn }),
     ],
   }), { label: 'Glass', active: glassOn });
@@ -524,13 +536,6 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'glitter.flicker', label: 'Twinkle depth', min: 0, max: 1, step: 0.01, when: (s) => glitterOn(s) && motion(s) && s.glitter.twinkle > 0 }),
     ],
   }), { label: 'Glitter', active: glitterOn });
-
-  addR(section({
-    id: 'texture', title: 'Texture', fresh: isNew('texture'),
-    hint: 'Paper, crumpled paper, scratches, dust, old film, canvas or plaster over the whole design',
-    badge: (s) => (s.texture.type !== 'none' && s.texture.amount > 0 ? textureLabel(s.texture.type) : 'Off'),
-    items: textureControls(store),
-  }), { label: 'Texture', active: (s) => s.texture.type !== 'none' && s.texture.amount > 0, fresh: isNew('texture') });
 
   addR(section({
     id: 'grain', title: 'Grain', badge: (s) => (s.effects.grain > 0 || s.effects.stipple > 0 ? 'On' : 'Off'), items: [

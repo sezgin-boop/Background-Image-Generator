@@ -86,6 +86,27 @@ const ctl = {
   ],
 };
 
+// Reeded-glass lumen presets: one glowing ring behind the reeds, in each look.
+const lumenRing = (look) => (x, y, size, o = {}) => ({ type: 'rings', x, y, size, count: 1, arc: 1, ...look, ...o });
+const violetRing = lumenRing({ width: 0.0014, inner: 0.025, outer: 0.006, innerGlow: 1.15, outerGlow: 0.3, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4' });
+const steelRing = lumenRing({ width: 0.0016, inner: 0.035, outer: 0.03, innerGlow: 1.2, outerGlow: 0.25, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e' });
+// Customize for them: the reeds, then how they move.
+const reedMotion = [
+  C.head('Motion', onMotion),
+  C.num('glass.sway', 'Sway', 0, 0.15, 0.001, { when: onMotion, hint: 'The light behind the glass sways in a figure of eight, so its lines roll through the reeds' }),
+  C.int('glass.swayCycles', 'Sway cycles', 1, 4, { when: onMotion }),
+  C.int('glass.slideSpeed', 'Slide motion', -4, 4, { when: (s) => onMotion(s) && s.glass.wave > 0, hint: 'The slide travels across the reeds as a wave' }),
+  C.int('glass.drift', 'Reeds drift', -6, 6, { when: onMotion, hint: 'The reeds glide sideways a whole number of times per loop' }),
+  C.el(0, 'floatY', 'Ring float', 0, 0.1, 0.001, { when: onMotion }),
+  ctl.speed,
+];
+const reedControls = (n) => [
+  C.colors(range(0, n).map((i) => `elements.${i}.glowColor`), 'Glow'), C.colors(range(0, n).map((i) => `elements.${i}.color`), 'Light'),
+  C.stops([0, 1], 'Background'), C.int('glass.count', 'Reeds', 2, 80), C.num('glass.strength', 'Stretch', 0, 3), C.num('glass.curve', 'Edge pull', 0.1, 1.45),
+  C.num('glass.tilt', 'View angle', -1, 1), C.num('glass.wave', 'Slide', 0, 1.5),
+  ...reedMotion,
+];
+
 // ---- Style presets (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): a style, one of its
 // palettes and a few settings.
 const range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
@@ -500,48 +521,47 @@ export const SCENE_PRESETS = [
     name: 'Violet Reeds',
     tags: ['new', 'lumen', 'glass', 'neon'],
     state: {
-      gradient: { space: 'oklab', stops: stops([[0, '#0c0112'], [1, '#1a0a24']]) },
+      gradient: { space: 'oklab', stops: stops([[0, '#0c0112'], [1, '#16071f']]) },
       shape: { mode: 'linear', angle: 90 },
       distort: { warp: 0, liquid: 0 },
+      // Laid out on a 1:2 phone frame, like the reference, and kept centred on wider canvases.
+      objectFrame: 0.5,
       elements: [
-        { type: 'rings', x: 0.25, y: 0.72, size: 0.4, count: 1, width: 0.0014, inner: 0.03, outer: 0.006, innerGlow: 1.3, outerGlow: 0.5, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4', floatX: 0.02, floatY: 0.015 },
-        { type: 'rings', x: 0.85, y: -0.18, size: 0.55, count: 1, width: 0.0014, inner: 0.03, outer: 0.006, innerGlow: 1.3, outerGlow: 0.5, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4', floatY: 0.02 },
-        { type: 'rings', x: 0.98, y: 0.52, size: 0.1, count: 1, width: 0.0014, inner: 0.018, outer: 0.006, innerGlow: 1.3, outerGlow: 0.5, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4', floatX: 0.03 },
-        { type: 'rings', x: 0.6, y: 1.25, size: 0.38, count: 1, width: 0.0014, inner: 0.018, outer: 0.006, innerGlow: 1.3, outerGlow: 0.5, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4', floatX: 0.02 },
+        violetRing(0.06, 0.584, 0.296, { floatY: 0.006 }),
+        violetRing(0.9, 0.039, 0.357, { floatX: 0.008 }),
+        violetRing(0.92, 0.5165, 0.1035, { floatY: 0.012 }),
+        violetRing(1.032, 0.877, 0.257, { floatX: 0.006 }),
+        violetRing(0.198, 1.033, 0.15),
+        violetRing(0.06, -0.15, 0.15, { outer: 0.08, outerGlow: 0.8 }),
       ],
-      glass: { style: 'reeded', strength: 4, count: 24, angle: 0, curve: 1.0, light: 0.18, shadow: 0.3 },
-      effects: { grain: 0.04, glow: 0.25, glowThreshold: 0.45, vignette: 0 },
+      // Wide reeds that magnify a slice of what is behind them, seen a little from one side.
+      glass: { style: 'reeded', strength: 0.55, count: 24, angle: 0, curve: 1.2, tilt: 0.35, light: 0.18, shadow: 0.3, wave: 0.1, slideSpeed: 1, sway: 0.03, swayCycles: 1 },
+      effects: { grain: 0.04, glow: 0.2, glowThreshold: 0.45, vignette: 0 },
       anim: { evolve: 0, drift: 0 },
     },
-    controls: [
-      C.colors(['elements.0.glowColor', 'elements.1.glowColor', 'elements.2.glowColor', 'elements.3.glowColor'], 'Glow'), C.colors(['elements.0.color', 'elements.1.color', 'elements.2.color', 'elements.3.color'], 'Light'),
-      C.stops([0, 1], 'Background'), C.int('glass.count', 'Reeds', 2, 80), C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.curve', 'Edge pull', 0.1, 1.45),
-      C.num('glass.wave', 'Slide', 0, 1.5), C.num('glass.angle', 'Angle', 0, 180, 1, { unit: '°' }),
-    ],
+    controls: reedControls(6),
   },
   {
     id: 'lumen-steel-reeds',
     name: 'Steel Reeds',
     tags: ['new', 'lumen', 'glass'],
     state: {
-      gradient: { space: 'oklab', stops: stops([[0, '#01040f'], [1, '#0a1422']]) },
+      gradient: { space: 'oklab', stops: stops([[0, '#020a14'], [1, '#06111d']]) },
       shape: { mode: 'linear', angle: 90 },
       distort: { warp: 0, liquid: 0 },
+      objectFrame: 0.571,
       elements: [
-        { type: 'rings', x: 0.55, y: -0.13, size: 0.6, count: 1, width: 0.0016, inner: 0.045, outer: 0.006, innerGlow: 1.15, outerGlow: 0.6, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e', floatY: 0.012 },
-        { type: 'rings', x: 0.5, y: 1.15, size: 0.64, count: 1, width: 0.0016, inner: 0.045, outer: 0.006, innerGlow: 1.15, outerGlow: 0.6, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e', floatY: 0.012 },
-        { type: 'rings', x: 0.18, y: 0.1, size: 0.08, count: 1, width: 0.0016, inner: 0.03, outer: 0.006, innerGlow: 1.5, outerGlow: 0.6, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e', floatX: 0.02 },
-        { type: 'rings', x: 0.3, y: 0.8, size: 0.12, count: 1, width: 0.0016, inner: 0.03, outer: 0.006, innerGlow: 1.5, outerGlow: 0.6, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e', floatX: 0.02 },
+        steelRing(0.072, 0.162, 0.339, { floatY: 0.006 }),
+        steelRing(-0.346, 0.18, 0.308, { floatX: 0.008 }),
+        steelRing(0.883, 0.838, 0.3375, { squash: 1.47, floatY: 0.008 }),
+        steelRing(1.073, 0.892, 0.14, { squash: 2.44, floatX: 0.01 }),
+        steelRing(0.448, 0.97, 0.089, { squash: 4.87 }),
       ],
-      glass: { style: 'reeded', strength: 3.6, count: 21, angle: 0, curve: 1.0, light: 0.2, shadow: 0.3 },
-      effects: { grain: 0.04, glow: 0.3, glowThreshold: 0.45, vignette: 0 },
+      glass: { style: 'reeded', strength: 0.55, count: 21, angle: 0, curve: 1.2, tilt: 0.35, light: 0.18, shadow: 0.3, wave: 0.1, slideSpeed: 1, sway: 0.03, swayCycles: 1 },
+      effects: { grain: 0.04, glow: 0.2, glowThreshold: 0.45, vignette: 0 },
       anim: { evolve: 0, drift: 0 },
     },
-    controls: [
-      C.colors(['elements.0.glowColor', 'elements.1.glowColor', 'elements.2.glowColor', 'elements.3.glowColor'], 'Glow'),
-      C.colors(['elements.0.color', 'elements.1.color', 'elements.2.color', 'elements.3.color'], 'Light'),
-      C.stops([0, 1], 'Background'), C.int('glass.count', 'Reeds', 2, 80), C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.curve', 'Edge pull', 0.1, 1.45), C.num('glass.wave', 'Slide', 0, 1.5),
-    ],
+    controls: reedControls(5),
   },
   {
     id: 'lumen-blue-arches',
@@ -661,13 +681,14 @@ export const SCENE_PRESETS = [
         { type: 'rings', x: 0.75, y: -0.05, size: 0.45, count: 1, width: 0.0016, inner: 0.05, outer: 0.008, innerGlow: 1.4, outerGlow: 0.6, line: 1.1, color: '#fff0ea', glowColor: '#ffa06a', floatY: 0.015 },
         { type: 'rings', x: 0.12, y: 0.3, size: 0.1, count: 1, width: 0.0016, inner: 0.03, outer: 0.008, innerGlow: 1.4, outerGlow: 0.6, line: 1.1, color: '#fff0ea', glowColor: '#ff6f86', floatX: 0.03 },
       ],
-      glass: { style: 'reeded', strength: 4, count: 18, angle: 0, curve: 1.0, light: 0.2, shadow: 0.3, wave: 0.15, irregular: 0.4 },
+      glass: { style: 'reeded', strength: 4, count: 18, angle: 0, curve: 1.0, light: 0.2, shadow: 0.3, wave: 0.15, irregular: 0.4, slideSpeed: 1, sway: 0.02 },
       effects: { grain: 0.04, glow: 0.3, glowThreshold: 0.45, vignette: 0.05 },
       anim: { evolve: 0, drift: 0 },
     },
     controls: [
       C.colors(['elements.0.glowColor', 'elements.2.glowColor'], 'Rose'), C.elColor(1, 'glowColor', 'Peach'), C.colors(['elements.0.color', 'elements.1.color', 'elements.2.color'], 'Light'),
-      C.stops([0, 1], 'Background'), C.int('glass.count', 'Reeds', 2, 80), C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.wave', 'Slide', 0, 1.5),
+      C.stops([0, 1], 'Background'), C.int('glass.count', 'Reeds', 2, 80), C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.tilt', 'View angle', -1, 1), C.num('glass.wave', 'Slide', 0, 1.5),
+      ...reedMotion,
     ],
   },
   {
@@ -682,14 +703,16 @@ export const SCENE_PRESETS = [
         { type: 'rings', x: 0.6, y: 1.1, size: 0.62, count: 1, width: 0.0016, inner: 0.07, outer: 0.008, innerGlow: 1.3, outerGlow: 0.5, line: 1.1, color: '#ffffff', glowColor: '#9a9a9a', floatY: 0.015 },
         { type: 'rings', x: 0.3, y: -0.1, size: 0.5, count: 1, width: 0.0016, inner: 0.07, outer: 0.008, innerGlow: 1.3, outerGlow: 0.5, line: 1.1, color: '#ffffff', glowColor: '#9a9a9a', floatX: 0.02 },
       ],
-      glass: { style: 'reeded', strength: 4, count: 18, angle: 0, curve: 1.0, light: 0.25, shadow: 0.35, drift: 1 },
+      glass: { style: 'reeded', strength: 4, count: 18, angle: 0, curve: 1.0, light: 0.25, shadow: 0.35, drift: 1, sway: 0.015 },
       effects: { grain: 0.06, glow: 0.2, glowThreshold: 0.5, vignette: 0.2 },
-      texture: { type: 'film', amount: 0.6, marks: 'light', flicker: 12 },
+      texture: { type: 'film', amount: 0.6, marks: 'light', flicker: 12, shake: 0.3 },
       anim: { evolve: 0, drift: 0 },
     },
     controls: [
       C.colors(['elements.0.glowColor', 'elements.1.glowColor'], 'Glow'), C.colors(['elements.0.color', 'elements.1.color'], 'Light'), C.int('glass.count', 'Reeds', 2, 80),
-      C.num('glass.strength', 'Stretch', 0, 8), C.num('texture.amount', 'Film', 0, 1), C.num('glass.drift', 'Reeds slide', -6, 6, 1, { integer: true, when: onMotion }),
+      C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.tilt', 'View angle', -1, 1), C.num('texture.amount', 'Film', 0, 1),
+      ...reedMotion,
+      C.num('texture.flicker', 'Film flicker', 0, 24, 1, { integer: true, when: onMotion }),
     ],
   },
   {
