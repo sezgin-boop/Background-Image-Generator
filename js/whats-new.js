@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-01',
     date: '2026-10-01',
     title: 'Photo collages you can change',
-    summary: 'More than 75 photo collages in Layouts for 2 to 16 photos, each one changeable: more or fewer photos, straight, slanted, wavy or zigzag edges, a heart or a circle in the middle, and variations of the one you picked.',
+    summary: 'More than 75 photo collages in Layouts for 2 to 16 photos, each one changeable: more or fewer photos, straight, slanted, wavy or zigzag edges, a heart or a circle in the middle, and variations of the one you picked. And on phones: pinch to zoom and resize photos, and a plain color when you want no background.',
     items: [
       {
         icon: 'grid', tone: 'violet', title: 'Collage library',
@@ -40,6 +40,18 @@ export const RELEASES = [
         icon: 'rows', tone: 'mint', title: 'Edit on a phone and see it',
         short: 'Your design fits above the open panel, and grab bars resize panels and preview.',
         text: 'On phones in Layouts, your design now shrinks to fit above the open panel, so you see every change as you make it. The panels and the settings for what you selected have a grab bar on top: drag it (or the panel’s title) up for more controls or down for a bigger design; it settles at a third, half or nearly the whole screen and remembers the size you like. Flick it down to put it away, or tap the bar to switch between half and tall. In the studio, a grab bar under the preview makes it bigger or smaller.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'crop', tone: 'pink', title: 'Zoom and resize photos with your fingers',
+        short: 'Pinch a photo bigger or smaller, and zoom it in its frame with a slider.',
+        text: 'On phones, pinch with two fingers to make what you selected bigger or smaller; on a collage’s photo, the pinch zooms the photo in its frame instead. Move in frame brings the photo up close with a zoom slider, − and +, a button to fill the frame again and Done, so you can drag it any way and zoom in or out (on a computer the same bar is there, and scrolling zooms too). The handles are easier to catch with a finger, and the tabs at the bottom open their panel while a photo is selected.',
+        try: { type: 'link', href: '/layouts?template=k4-grid&format=ig-post', label: 'Open a collage' },
+      },
+      {
+        icon: 'palette', tone: 'blue', title: 'No background: a plain color',
+        short: 'White, cream, gray, black or any color instead of a background design.',
+        text: 'The Background panel in Layouts now starts with a plain color for when you want no design behind your page: white, cream, light gray, charcoal, black, or any color you pick. It is the exact color (no grain, glow or movement), the text turns dark or light to stay readable, and you can change the color later under Adjust.',
         try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
       },
     ],

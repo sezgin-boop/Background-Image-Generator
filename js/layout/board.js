@@ -23,10 +23,19 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   const selLayer = h('div', { class: 'lp-sel-layer' });
   const guideLayer = h('div', { class: 'lp-guides' });
   const hover = h('div', { class: 'lp-hover', hidden: true });
-  const cropHint = h('div', { class: 'lp-crop-hint', hidden: true }, 'Drag to move the photo in its frame · scroll or pinch to zoom · Enter when done');
+  // "Move in frame": drag the photo, and zoom it here (or pinch, or scroll).
+  const cropZoom = h('input', { type: 'range', class: 'lp-crop-range', min: '1', max: '5', step: '0.01', value: '1', 'aria-label': 'Zoom the photo in its frame' });
+  const cropBar = h('div', { class: 'lp-crop-bar', hidden: true },
+    h('span', { class: 'lp-crop-tip' }, 'Drag to move the photo · pinch or scroll to zoom'),
+    h('div', { class: 'lp-crop-zoom' },
+      h('button', { type: 'button', class: 'icon-btn', title: 'Zoom out', 'aria-label': 'Zoom out', onclick: () => setPhotoZoom(photoZoom() / 1.2, true) }, icon('minus', 15)),
+      cropZoom,
+      h('button', { type: 'button', class: 'icon-btn', title: 'Zoom in', 'aria-label': 'Zoom in', onclick: () => setPhotoZoom(photoZoom() * 1.2, true) }, icon('plus', 15))),
+    h('button', { type: 'button', class: 'icon-btn', title: 'Fill the frame again', 'aria-label': 'Fill the frame again', onclick: () => setPhotoZoom(1, true, true) }, icon('reset', 14)),
+    h('button', { type: 'button', class: 'btn small primary lp-crop-done', onclick: () => setCrop('') }, icon('check', 14), 'Done'));
   track.append(live, selLayer, guideLayer, hover);
   board.append(track);
-  host.append(board, cropHint);
+  host.append(board, cropBar);
 
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);
   let zoomMode = 'fit';
@@ -36,6 +45,8 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   let editing = null; // { id, ta }
   let cropId = '';
   let showSafe = true;
+  const narrow = window.matchMedia('(max-width: 1000px)');
+  let cropView = null; // on a phone: the board's zoom before it came up close to the photo you move
   let dirtyOv = new Set();
   let liveDirty = true;
 
@@ -115,7 +126,8 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
     computeGeo();
     const n = d.pages.length;
     const tw = geo.padX * 2 + n * geo.pw + (n - 1) * geo.gap;
-    const th = geo.padY * 2 + HEAD + geo.ph;
+    // Up close on a phone's photo: room under the page for the zoom bar.
+    const th = geo.padY * 2 + HEAD + geo.ph + (cropView ? 76 : 0);
     track.style.width = `${tw}px`;
     track.style.height = `${th}px`;
     const f = formatById(d.format);
@@ -246,7 +258,7 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   function keyframeEdits(dr) {
     if (animTime == null) return;
     const list = dr.kind === 'move' ? dr.orig.map((o) => ({ el: o.el, b: { x: o.x, y: o.y, w: o.el.w, h: o.el.h, rot: o.el.rot || 0 } }))
-      : dr.kind === 'resize' || dr.kind === 'rotate' ? [{ el: dr.el, b: { x: dr.o.x, y: dr.o.y, w: dr.o.w, h: dr.o.h, rot: dr.o.rot, size: dr.o.size } }] : [];
+      : dr.kind === 'resize' || dr.kind === 'rotate' || (dr.kind === 'pinch' && dr.mode === 'size') ? [{ el: dr.el, b: { x: dr.o.x, y: dr.o.y, w: dr.o.w, h: dr.o.h, rot: dr.o.rot, size: dr.o.size } }] : [];
     for (const { el, b } of list) {
       if (!el.anim?.keys?.length) continue;
       const cur = keysAt(el.anim.keys, animTime);
@@ -298,6 +310,11 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   function drawSelection() {
     const sels = store.sel.map((id) => store.find(id)).filter(Boolean);
     selLayer.replaceChildren();
+    if (cropId) {
+      // Moving a photo that is no longer selected (or gone): done.
+      if (!store.sel.includes(cropId) || !store.find(cropId)) return setCrop('');
+      showPhotoZoom();
+    }
     if (!sels.length) return;
     const single = sels.length === 1 ? sels[0].el : null;
     for (const { el, page } of sels) {
@@ -443,6 +460,16 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
       return;
     }
     const found = hitAt(pt.i, pt.x, pt.y);
+    // A finger on what is selected keeps it, to move or pinch, even where something else is on
+    // top of it; a tap there (without moving) then picks what is on top.
+    if (e.pointerType === 'touch' && found && !store.sel.includes(found.el.id) && e.target.closest?.('.lp-box')) {
+      const els = store.selected().filter((el) => !el.locked);
+      if (els.length) {
+        startMove(e, els, pt);
+        drag.tapPick = found.el.id;
+        return;
+      }
+    }
     if (!found) {
       if (pt.i !== store.page) store.setPage(pt.i);
       store.select([]);
@@ -477,6 +504,94 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
       /* not capturable */
     }
   }
+
+  // ---------------------------------------------------------------- two fingers
+
+  // A pinch zooms the photo in its frame in "Move in frame" (and on a collage's photos, whose
+  // frames stay as the collage has them); anything else selected gets bigger or smaller around
+  // its middle.
+  const fingers = new Map(); // pointerId -> [x, y]
+  const spread = () => {
+    const [a, b] = [...fingers.values()];
+    return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  };
+  function pinchTarget() {
+    const id = cropId || (store.sel.length === 1 ? store.sel[0] : '');
+    const found = id && store.find(id);
+    if (!found || found.el.locked) return null;
+    const el = found.el;
+    const inFrame = !!cropId || (el.type === 'photo' && !!el.src && el.role !== 'avatar' && el.role !== 'logo' && canSwap(found.page));
+    return { ...found, mode: inFrame ? 'zoom' : 'size' };
+  }
+  board.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) fingers.clear(); // a new touch: none left over from one that ended elsewhere
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size < 2) return;
+    // A second finger is never a tap of its own.
+    e.stopImmediatePropagation();
+    if (fingers.size > 2 || drag?.kind === 'pinch') return;
+    const t = pinchTarget();
+    if (!t) return;
+    // The first finger may have begun to move it: back where it was, this is a pinch.
+    if (drag?.kind === 'move') {
+      for (const o of drag.orig) {
+        o.el.x = o.x;
+        o.el.y = o.y;
+      }
+    }
+    guideLayer.replaceChildren();
+    hover.hidden = true;
+    hover.classList.remove('swap');
+    const el = t.el;
+    drag = {
+      kind: 'pinch', mode: t.mode, el, pageI: t.page, d0: Math.max(12, spread()), zoom0: el.zoom || 1,
+      o: { x: el.x, y: el.y, w: el.w, h: el.h, rot: el.rot || 0, size: el.size, cx: el.x + el.w / 2, cy: el.y + el.h / 2 },
+    };
+    capture(e);
+    e.preventDefault();
+  }, true);
+  board.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size < 2 && drag?.kind !== 'pinch') return;
+    // Two fingers: not a drag of one of them.
+    e.stopImmediatePropagation();
+    if (drag?.kind !== 'pinch' || fingers.size < 2) return;
+    e.preventDefault();
+    const k = spread() / drag.d0;
+    const { el, o } = drag;
+    if (drag.mode === 'zoom') el.zoom = Math.round(Math.min(5, Math.max(1, drag.zoom0 * k)) * 1000) / 1000;
+    else {
+      const w = Math.max(8, o.w * k);
+      if (el.type === 'text') {
+        el.size = Math.max(4, Math.round(o.size * (w / o.w) * 10) / 10);
+        el.w = Math.round(w * 10) / 10;
+        fitText(el, { brand: getBrand() });
+      } else {
+        el.w = Math.round(w * 10) / 10;
+        el.h = Math.round(Math.max(8, o.h * (w / o.w)) * 10) / 10;
+      }
+      el.x = Math.round((o.cx - el.w / 2) * 10) / 10;
+      el.y = Math.round((o.cy - el.h / 2) * 10) / 10;
+    }
+    store.update(() => {}, { commit: false, info: { live: true } });
+    redraw([drag.pageI]);
+  }, true);
+  function fingerUp(e) {
+    if (!fingers.delete(e.pointerId) || drag?.kind !== 'pinch') return;
+    e.stopImmediatePropagation();
+    if (fingers.size >= 2) return;
+    // One finger off: the pinch is done (the other one does nothing more until it lifts).
+    const d = drag;
+    drag = null;
+    keyframeEdits(d);
+    store.update(() => {}, { commit: true });
+    store.commit();
+    redraw();
+  }
+  board.addEventListener('pointerup', fingerUp, true);
+  board.addEventListener('pointercancel', fingerUp, true);
 
   function startMove(e, els, pt) {
     const pageI = store.page;
@@ -690,7 +805,8 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
       return;
     }
     if (d.kind === 'move' && !d.moved) {
-      if (d.pill) onContext?.({ type: 'replace-photo', id: d.pill });
+      if (d.tapPick) store.select([d.tapPick]);
+      else if (d.pill) onContext?.({ type: 'replace-photo', id: d.pill });
       return;
     }
     keyframeEdits(d);
@@ -737,22 +853,71 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   // ---------------------------------------------------------------- crop mode
 
   function setCrop(id) {
+    if (id === cropId) return;
     cropId = id;
-    cropHint.hidden = !id;
+    cropBar.hidden = !id;
     board.classList.toggle('cropping', !!id);
+    if (id && narrow.matches) {
+      // On a phone the photo comes up close, and goes back when you are done.
+      if (!cropView) cropView = { mode: zoomMode, zoom };
+      frameCrop();
+    } else if (!id && cropView) {
+      zoomMode = cropView.mode;
+      zoom = cropView.zoom;
+      cropView = null;
+      layout();
+      reveal(store.page, false);
+      onChange?.('zoom');
+    }
     drawSelection();
     onChange?.('crop');
   }
 
+  /** Zoom the board so the photo being moved fills most of the view, and bring it to the middle. */
+  function frameCrop() {
+    const found = cropId && store.find(cropId);
+    if (!found) return;
+    const d = store.doc;
+    const b = bounds([found.el]);
+    const bw = board.clientWidth || 360;
+    const bh = (board.clientHeight || 600) - 70; // the zoom bar sits at the bottom
+    const fit = fitZoom();
+    // Not so close that the pages get too big to draw smoothly.
+    const most = Math.min(4, fit * 3, 2600 / (Math.max(d.w, d.h) * dpr()));
+    zoomMode = 'manual';
+    zoom = Math.max(fit, Math.min(most, (bw - 40) / Math.max(1, b.w), (bh - 40) / Math.max(1, b.h)));
+    layout();
+    autoScrolling = true;
+    board.scrollLeft = pageLeft(found.page) + (b.x + b.w / 2) * geo.z - bw / 2;
+    board.scrollTop = pageTop() + (b.y + b.h / 2) * geo.z - bh / 2;
+    setTimeout(() => (autoScrolling = false), 60);
+    onChange?.('zoom');
+  }
+
+  const photoZoom = () => (cropId && store.find(cropId)?.el.zoom) || 1;
+  function showPhotoZoom() {
+    const z = photoZoom();
+    cropZoom.value = String(z);
+    cropZoom.style.setProperty('--p', `${((z - 1) / 4) * 100}%`);
+  }
+  /** The zoom of the photo in "Move in frame" (1 fills the frame). `done` makes it an undo step. */
+  function setPhotoZoom(z, done, recenter = false) {
+    const found = cropId && store.find(cropId);
+    if (!found) return;
+    found.el.zoom = Math.round(Math.min(5, Math.max(1, z)) * 1000) / 1000;
+    if (recenter) found.el.fx = found.el.fy = 0.5;
+    store.update(() => {}, done ? { commit: true } : { commit: false, info: { live: true } });
+    redraw([found.page]);
+    showPhotoZoom();
+  }
+  cropZoom.addEventListener('input', () => setPhotoZoom(+cropZoom.value, false));
+  cropZoom.addEventListener('change', () => setPhotoZoom(+cropZoom.value, true));
+
   board.addEventListener('wheel', (e) => {
     if (cropId) {
-      const found = store.find(cropId);
-      if (!found) return;
+      if (!store.find(cropId)) return;
       e.preventDefault();
-      const el = found.el;
-      el.zoom = Math.min(5, Math.max(1, (el.zoom || 1) * Math.exp(-e.deltaY * 0.0015)));
-      store.update(() => {}, { commit: true });
-      redraw([found.page]);
+      setPhotoZoom(photoZoom() * Math.exp(-e.deltaY * 0.0015), true);
       return;
     }
     if (e.ctrlKey || e.metaKey) {
@@ -861,7 +1026,7 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   board.addEventListener('scroll', () => {
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
-      if (drag || editing || autoScrolling) return;
+      if (drag || editing || autoScrolling || cropId) return;
       const mid = board.scrollLeft + board.clientWidth / 2;
       const i = Math.round((mid - geo.padX - geo.pw / 2) / (geo.pw + geo.gap));
       const n = Math.max(0, Math.min(store.doc.pages.length - 1, i));
@@ -899,8 +1064,11 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   }
 
   new ResizeObserver(() => {
-    layout();
-    reveal(store.page, false);
+    if (cropView) frameCrop();
+    else {
+      layout();
+      reveal(store.page, false);
+    }
   }).observe(board);
 
   return {

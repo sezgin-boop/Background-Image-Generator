@@ -51,6 +51,12 @@ export class LayoutStore {
   /** Change the document. `commit` adds an undo step (after a moment, so a drag is one step). */
   update(fn, { kind = 'elements', commit = true, info } = {}) {
     fn(this.doc);
+    // A change that removed pages never leaves you on one that is gone (an empty board).
+    const n = this.doc.pages.length;
+    if (this.page >= n) {
+      this.page = Math.max(0, n - 1);
+      this.sel = [];
+    }
     this.emit(kind, info);
     if (commit) this.scheduleCommit();
   }
