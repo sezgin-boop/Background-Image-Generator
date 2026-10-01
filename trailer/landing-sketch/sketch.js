@@ -195,16 +195,18 @@ function textLines(el) {
       const range = doc.createRange();
       range.setStart(n, m.index);
       range.setEnd(n, m.index + m[0].length);
-      const b = range.getBoundingClientRect();
-      if (!b.width) continue;
-      // same line if the word's middle sits within this line's height (spans like .shine shift the box a little)
-      const mid = (b.top + b.bottom) / 2;
-      let line = lines.find((l) => mid > l.top && mid < l.bottom);
-      if (!line) lines.push((line = { top: b.top, bottom: b.bottom, left: b.left, right: b.right, words: [] }));
-      line.left = Math.min(line.left, b.left);
-      line.right = Math.max(line.right, b.right);
-      line.bottom = Math.max(line.bottom, b.bottom);
-      line.words.push(m[0]);
+      // A word broken across lines ("ready-to-paste") has one box per line.
+      for (const b of range.getClientRects()) {
+        if (!b.width) continue;
+        // same line if the box's middle sits within this line's height (spans like .shine shift it a little)
+        const mid = (b.top + b.bottom) / 2;
+        let line = lines.find((l) => mid > l.top && mid < l.bottom);
+        if (!line) lines.push((line = { top: b.top, bottom: b.bottom, left: b.left, right: b.right, words: [] }));
+        line.left = Math.min(line.left, b.left);
+        line.right = Math.max(line.right, b.right);
+        line.bottom = Math.max(line.bottom, b.bottom);
+        line.words.push(m[0]);
+      }
     }
   }
   return lines.map((l) => ({ text: l.words.join(' '), x: l.left, y: l.top, w: l.right - l.left, h: l.bottom - l.top }));
