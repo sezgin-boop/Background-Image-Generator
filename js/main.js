@@ -31,7 +31,6 @@ import { addImageFile } from './ui/layers-panel.js';
 import { createDevicePreview } from './ui/device-preview.js';
 import { createColorCheck } from './ui/color-check.js';
 import { createPresetBrowser } from './ui/preset-browser.js';
-import { applyTexture, textureLabel } from './textures.js';
 import { createWhatsNew } from './ui/whats-new-dialog.js';
 import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
@@ -195,11 +194,6 @@ async function main() {
     onApply: (p) => applyPreset(p),
     onSurprise: () => surprise(),
     onShowSaved: () => setLeftView('saved'),
-    onTexture: (type) => {
-      store.update((s) => applyTexture(s, type), { path: 'texture' });
-      store.commit();
-      toast(type === 'none' ? 'Texture off' : `Texture · ${textureLabel(type)}. It stays as you switch presets`);
-    },
   });
   ui.presets = presetBrowser;
 

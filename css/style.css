@@ -2770,9 +2770,3 @@ body.layout-edit .toast { bottom: 96px; }
 .tex-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .tex-none { background: linear-gradient(135deg, transparent 46%, var(--muted-2) 46% 54%, transparent 54%), var(--panel-2); }
 .tex-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
-.tex-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 4px; }
-.tex-row::-webkit-scrollbar { display: none; }
-.tex-row .tex-card { flex: 0 0 74px; }
-.tex-strip { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-.tex-strip-head { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; color: var(--text-2); }
-.tex-strip-head .tex-hint { font-weight: 450; color: var(--muted); font-size: 11px; }

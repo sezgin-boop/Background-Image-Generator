@@ -5,7 +5,7 @@ import { h } from './dom.js';
 import { slider, segmented, color, custom, note, subhead } from './controls.js';
 import { TEXTURES, applyTexture, textureSwatches } from '../textures.js';
 
-/** A row of texture cards (None first); `onPick(type)` picks one. Shared with the preset browser. */
+/** A grid of texture cards (None first); `onPick(type)` picks one. */
 export function textureCards(onPick, { cls = '' } = {}) {
   const opts = [{ value: 'none', label: 'None', title: 'No texture' }, ...TEXTURES];
   const imgs = {};
