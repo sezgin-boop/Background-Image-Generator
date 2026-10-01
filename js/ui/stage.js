@@ -258,6 +258,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     const a = aspectOf();
     let r = Math.hypot((x - pose.x) * a, y - pose.y);
     if (e.type === 'sparks') r = (2 * r) / a;
+    if (e.type === 'pills') r *= 2;
     const k = pose.size / (e.size || 1);
     store.set(`elements.${i}.size`, Math.max(0.01, r3(r / (k || 1))), { commit: false });
   });
@@ -309,8 +310,9 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
         x = pose.x;
         y = pose.y;
         if (i === ui.element && show) {
-          // Sparks: size is the emitter's width as a share of the canvas width.
-          const half = e.type === 'sparks' ? (pose.size * a) / 2 : pose.size;
+          // Sparks: size is the emitter's width as a share of the canvas width; a glass stack's
+          // is a pill's width.
+          const half = e.type === 'sparks' ? (pose.size * a) / 2 : e.type === 'pills' ? pose.size / 2 : pose.size;
           const rpx = half * fit.h;
           sizeRing.style.width = sizeRing.style.height = `${rpx * 2}px`;
           sizeRing.style.transform = `translate(${x * fit.w - rpx}px, ${y * fit.h - rpx}px)`;

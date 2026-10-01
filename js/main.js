@@ -31,6 +31,7 @@ import { addImageFile } from './ui/layers-panel.js';
 import { createDevicePreview } from './ui/device-preview.js';
 import { createColorCheck } from './ui/color-check.js';
 import { createPresetBrowser } from './ui/preset-browser.js';
+import { applyTexture, textureLabel } from './textures.js';
 import { createWhatsNew } from './ui/whats-new-dialog.js';
 import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
@@ -194,6 +195,11 @@ async function main() {
     onApply: (p) => applyPreset(p),
     onSurprise: () => surprise(),
     onShowSaved: () => setLeftView('saved'),
+    onTexture: (type) => {
+      store.update((s) => applyTexture(s, type), { path: 'texture' });
+      store.commit();
+      toast(type === 'none' ? 'Texture off' : `Texture · ${textureLabel(type)}. It stays as you switch presets`);
+    },
   });
   ui.presets = presetBrowser;
 
@@ -207,6 +213,8 @@ async function main() {
     const presetsOwn = (key) => !!cur?.state[key] && JSON.stringify(presetState(cur)[key]) === JSON.stringify(store.state[key]);
     if (!p.state.image && !presetsOwn('image')) next.image = clone(store.state.image);
     if (!p.state.text && !presetsOwn('text')) next.text = clone(store.state.text);
+    // A texture picked over the presets stays as you browse them (unless the preset has its own).
+    if (!p.state.texture && !presetsOwn('texture')) next.texture = clone(store.state.texture);
     store.replace(next);
     ui.selectedStop = 0;
     ui.patternLayer = 0;
@@ -714,7 +722,7 @@ async function main() {
         if (a.id === 'contrast' && !ui.colorCheck.contrast) ui.colorCheck.setContrast(true);
       } else if (a.type === 'section') {
         ui.openSection?.(a.id);
-        if (a.add === 'shape3d') ui.addElement?.('shape3d');
+        if (a.add) ui.addElement?.(a.add);
       } else if (a.type === 'palettes') {
         ui.openSection?.('colors');
         ui.setPaletteGroup?.(a.group);

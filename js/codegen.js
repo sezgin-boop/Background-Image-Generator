@@ -157,7 +157,7 @@ function objectLayers(state) {
       if (el.haze > 0) layers.push({ x: el.x, y: el.y, r: Math.max(0.1, (el.rise || 0.8) * 0.45), stops: [{ color: el.glowColor, a: Math.min(0.7, el.haze * 0.35), pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
       skipped.add('sparks');
     } else {
-      skipped.add({ orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams', shape3d: '3D shapes' }[el.type] || 'objects');
+      skipped.add({ orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams', shape3d: '3D shapes', rings: 'light rings', pills: 'glass stacks' }[el.type] || 'objects');
     }
   }
   // Stops must run from 0 to 1 in order (SwiftUI and Flutter reject anything else).
@@ -658,7 +658,7 @@ const PATTERN_WORDS = {
   hex: 'a hexagon grid', triangles: 'a triangle grid', cross: 'small plus signs', scanlines: 'CRT scanlines', rings: 'glowing concentric arcs', contours: 'topographic contour lines',
 };
 const GLASS_WORDS = {
-  ribs: 'seen through vertical fluted (reeded) glass', waves: 'seen through wavy glass', rings: 'seen through concentric ring glass', tiles: 'seen through glass tiles',
+  ribs: 'seen through vertical fluted (reeded) glass', reeded: 'seen through tall reeded glass slats that stretch the light into stepped, curving bands', waves: 'seen through wavy glass', rings: 'seen through concentric ring glass', tiles: 'seen through glass tiles',
   hex: 'seen through hexagonal glass cells', diamonds: 'seen through prismatic faceted glass', bubbles: 'seen through bubbled glass', shards: 'seen through shattered glass shards',
   frosted: 'behind frosted glass', clear: 'behind a clear glass pane', orb: 'with a glass lens sphere',
 };
@@ -695,6 +695,10 @@ function objectWords(el) {
       const mat = { glass: 'clear glass 3D', chrome: 'mirror-chrome 3D', clay: `matte ${colorName(el.color)} clay 3D`, iridescent: 'iridescent pearly 3D' }[el.material] || '3D';
       return `a floating ${mat} ${solid}${el.material === 'glass' ? ' refracting the background' : ''}${el.shadow > 0.2 ? ' with a soft contact shadow' : ''}`;
     }
+    case 'rings': return el.count > 1
+      ? `${el.count} nested ${el.arc < 1 || el.nest > 0.5 ? 'arches' : 'rings'} of thin ${colorName(el.color)} light, each glowing ${colorName(el.glowColor)} toward the middle`
+      : `a large circle with a thin ${colorName(el.color)} rim of light glowing ${colorName(el.glowColor)} inward`;
+    case 'pills': return `a stack of ${el.count} glossy glass pills seen from slightly above, lit from one side in ${colorName(el.color)} fading into ${colorName(el.accent)} and black, with bright thin rims${el.glow > 0.2 ? ` and a ${colorName(el.glowColor)} glow` : ''}`;
     default: return '';
   }
 }
@@ -760,6 +764,11 @@ export function aiPrompt(state, m, target = 'image') {
   if (state.dots.on) parts.push(state.dots.layout === 'scatter' && state.dots.softness > 0.4 ? 'with soft round bokeh lights' : state.dots.colorMode === 'image' ? 'as an LED dot-matrix screen' : 'with a fine dot pattern');
   if (state.glitter.amount > 0) parts.push('sprinkled with tiny sparkling stars');
   const fx = [];
+  const tex = state.texture?.type !== 'none' && state.texture?.amount > 0.15 ? {
+    paper: 'printed on fine textured paper', crumpled: 'printed on crumpled, creased paper', scratched: 'a scratched, worn surface texture',
+    dusty: 'dust specks and hairs like an old scan', film: 'old film scratches, dust and flicker', canvas: 'woven canvas texture', plaster: 'rough plaster wall texture',
+  }[state.texture.type] : '';
+  if (tex) fx.push(tex);
   if (e.stipple > 0.3) fx.push('stippled, grainy speck texture');
   else if (e.grain > 0.05) fx.push('fine film grain');
   if (e.glow > 0.3) fx.push('soft bloom');

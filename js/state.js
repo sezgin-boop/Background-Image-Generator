@@ -6,7 +6,7 @@ export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
 export const MAX_LINES = 4;
-export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks', 'streaks', 'shape3d'];
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks', 'streaks', 'shape3d', 'rings', 'pills'];
 export const MAX_SHAPES = 16;
 export const SHAPE_KINDS = ['line', 'arrow', 'rect', 'circle', 'corners', 'cross', 'polygon', 'star', 'squiggle', 'arc'];
 
@@ -219,6 +219,24 @@ export function defaultElement(type = 'orb') {
         shadow: 0.3, thickness: 0.42, twist: 0, bumps: 0, iridescence: 0, seed: 3,
         color: '#dfe9ff', rimColor: '#ffffff', accent: '#9fc4ff',
       };
+    case 'rings':
+      // Rings of light, one or nested: size is the outer ring's radius, gap the space between rings
+      // as a share of it. Each ring is a bright line whose glow falls inward (inner) and a little
+      // outward (outer); arc limits them to part of the circle around arcAngle.
+      return {
+        ...common, size: 0.3, count: 5, gap: 0.16, squash: 1, rotation: 0, width: 0.0018, inner: 0.045, outer: 0.01,
+        brightness: 1.1, arc: 1, arcAngle: -90, nest: 0, shrink: 0, ramp: 0.4, ends: 0, line: 1, innerGlow: 0.75, outerGlow: 0.35, warm: 0, flow: 0,
+        color: '#f4fbff', glowColor: '#2f7bff', accent: '#ffd2b8',
+      };
+    case 'pills':
+      // Glass pills stacked one over another: size is a pill's width (share of the canvas height),
+      // height its height as a share of that, step how far apart they are as a share of their height.
+      return {
+        ...common, size: 0.38, count: 6, height: 0.405, depth: 0.034, shelf: 0.18, step: 0.81, taper: 0.1, corner: 1, rotation: 0,
+        lightPos: 0.43, lightSoft: 0.26, slant: 0.25, core: 0.66, fall: 0.1, sweep: 0, sweepSpeed: 1, glow: 0.03, glowSize: 0.005, rim: 1,
+        reflections: 0.5, body: 0.95, shade: 0, pale: 0, sway: 0, swaySpeed: 1,
+        color: '#d9d9d9', glowColor: '#ffffff', accent: '#969696',
+      };
     case 'beams':
       return {
         ...common, x: 0.5, y: -0.08, size: 1.2, angle: 90, spread: 32, count: 7, sharpness: 0.5,
@@ -398,6 +416,11 @@ export function defaultState() {
       stippleSize: 1,
       stippleContrast: 0,
     },
+    // A texture over everything: paper, crumpled paper, scratches, dust, old film, canvas or plaster.
+    // marks: which scratches and specks show (light, dark or both); tint: how much the design takes
+    // the paper's color; light: where the light falls from on creases and threads (degrees);
+    // flicker: how many times a second marks are scattered anew (0: still).
+    texture: { type: 'none', amount: 0.6, scale: 1, marks: 'light', tint: 0, color: '#f3e9d6', light: 135, seed: 1, flicker: 0 },
     glitter: {
       amount: 0,
       shape: 'star',

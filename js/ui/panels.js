@@ -15,6 +15,8 @@ import { customizeControls } from './customize.js';
 import { styleControls } from './style-controls.js';
 import { palettePicker, picturePalettes } from './palette-picker.js';
 import { imageLayerControls, textLayerControls, textBlockControls } from './layers-panel.js';
+import { textureControls } from './texture-panel.js';
+import { textureLabel } from '../textures.js';
 
 export const BLEND_OPTIONS = [
   { value: 'normal', label: 'Normal' },
@@ -386,7 +388,9 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'glass.angle', label: 'Angle', min: 0, max: 180, step: 1, unit: '°', when: (s) => glassOn(s) && !glassIs('rings', 'frosted', 'clear')(s) }),
       slider(store, { path: 'glass.curve', label: 'Lens curve', min: 0, max: 1.5, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s), hint: 'Shape of each lens: flat to strongly curved (bubble size for Bubbles)' }),
       slider(store, { path: 'glass.wave', label: 'Wave', min: 0, max: 1.5, step: 0.01, when: glassIs('waves') }),
+      slider(store, { path: 'glass.wave', label: 'Slide', min: 0, max: 1.5, step: 0.01, when: glassIs('reeded'), hint: 'Slides each reed along its length, so the picture steps from reed to reed' }),
       slider(store, { path: 'glass.irregular', label: 'Irregular', min: 0, max: 1, step: 0.01, when: glassIs('ribs', 'waves', 'rings', 'tiles', 'diamonds'), hint: 'Uneven, hand-made widths' }),
+      slider(store, { path: 'glass.irregular', label: 'Uneven slide', min: 0, max: 1, step: 0.01, when: (s) => glassIs('reeded')(s) && s.glass.wave > 0, hint: 'Some reeds slide more than others' }),
       subhead('Light', { when: (s) => glassOn(s) && !glassIs('clear')(s) }),
       slider(store, { path: 'glass.light', label: 'Highlight', min: -1, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s) }),
       slider(store, { path: 'glass.shadow', label: 'Edge shadow', min: 0, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s) }),
@@ -522,7 +526,14 @@ export function buildPanels({ store, ui, getLut, left, right }) {
   }), { label: 'Glitter', active: glitterOn });
 
   addR(section({
-    id: 'texture', title: 'Grain', badge: (s) => (s.effects.grain > 0 || s.effects.stipple > 0 ? 'On' : 'Off'), items: [
+    id: 'texture', title: 'Texture', fresh: isNew('texture'),
+    hint: 'Paper, crumpled paper, scratches, dust, old film, canvas or plaster over the whole design',
+    badge: (s) => (s.texture.type !== 'none' && s.texture.amount > 0 ? textureLabel(s.texture.type) : 'Off'),
+    items: textureControls(store),
+  }), { label: 'Texture', active: (s) => s.texture.type !== 'none' && s.texture.amount > 0, fresh: isNew('texture') });
+
+  addR(section({
+    id: 'grain', title: 'Grain', badge: (s) => (s.effects.grain > 0 || s.effects.stipple > 0 ? 'On' : 'Off'), items: [
       slider(store, { path: 'effects.grain', label: 'Grain', min: 0, max: 1, step: 0.005 }),
       slider(store, { path: 'effects.grainSize', label: 'Grain size', min: 0.5, max: 8, step: 0.1, when: (s) => s.effects.grain > 0 }),
       select(store, { path: 'effects.grainBlend', label: 'Blend', options: BLEND_OPTIONS, when: (s) => s.effects.grain > 0 }),
@@ -668,6 +679,7 @@ function keyframeSummary(store, ui) {
 const GLASS_STYLES = [
   { value: 'none', label: 'Off', glyph: 'g-off' },
   { value: 'ribs', label: 'Ribs', glyph: 'g-ribs' },
+  { value: 'reeded', label: 'Reeded', glyph: 'g-reeded', title: 'Reeded glass: each reed magnifies its middle and stretches the light toward its edges' },
   { value: 'waves', label: 'Waves', glyph: 'g-waves' },
   { value: 'rings', label: 'Rings', glyph: 'g-rings' },
   { value: 'tiles', label: 'Tiles', glyph: 'g-tiles' },

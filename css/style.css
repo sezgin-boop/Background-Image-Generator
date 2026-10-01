@@ -1231,6 +1231,7 @@ kbd {
 .choice-glyph[class*="g-"] { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); overflow: hidden; }
 .g-off { background: linear-gradient(135deg, transparent 46%, var(--muted-2) 46% 54%, transparent 54%), var(--panel-2); }
 .g-ribs { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0 1px, rgba(255, 255, 255, 0) 1px 3px, rgba(0, 0, 0, 0.25) 3px 4px), linear-gradient(135deg, #5b3cc4, #ff5e8a); }
+.g-reeded { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.55) 0 1px, rgba(0, 0, 0, 0.35) 1px 2px, rgba(255, 255, 255, 0) 2px 4px, rgba(255, 255, 255, 0.18) 4px 6px), radial-gradient(circle at 70% 120%, #ff9ad5 0 30%, transparent 32%), linear-gradient(160deg, #2a1658, #6a3cd8); }
 .g-waves { background: repeating-radial-gradient(ellipse 160% 60% at 50% 160%, rgba(255, 255, 255, 0.5) 0 1px, transparent 1px 4px), linear-gradient(135deg, #5b3cc4, #ff5e8a); }
 .g-rings { background: repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.5) 0 1px, transparent 1px 4px), linear-gradient(135deg, #5b3cc4, #ff5e8a); }
 .g-tiles { background: linear-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1px) 0 0 / 7px 7px, linear-gradient(90deg, rgba(255, 255, 255, 0.5) 1px, transparent 1px) 0 0 / 7px 7px, linear-gradient(135deg, #5b3cc4, #ff5e8a); }
@@ -2746,3 +2747,32 @@ body.layout-edit .toast { bottom: 96px; }
 .wn-foot { display: flex; align-items: center; gap: 10px; flex: none; padding: 12px 18px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 12.5px; }
 .wn-foot > .icon { color: #6fe3bf; }
 .wn-foot > span:not(.icon) { flex: 1; }
+
+/* Texture cards (Design → Texture and the preset browser's texture row) */
+.tex-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.tex-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 4px 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 550;
+}
+.tex-card:hover { color: var(--text); border-color: var(--line-2); }
+.tex-card.active { color: var(--text); border-color: var(--accent); background: rgba(139, 108, 255, 0.12); }
+.tex-thumb { display: block; aspect-ratio: 66 / 42; border-radius: 6px; overflow: hidden; background: linear-gradient(120deg, #2b2a30, #8a8078 55%, #e9e2d6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.tex-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tex-none { background: linear-gradient(135deg, transparent 46%, var(--muted-2) 46% 54%, transparent 54%), var(--panel-2); }
+.tex-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.tex-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 4px; }
+.tex-row::-webkit-scrollbar { display: none; }
+.tex-row .tex-card { flex: 0 0 74px; }
+.tex-strip { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.tex-strip-head { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.tex-strip-head .tex-hint { font-weight: 450; color: var(--muted); font-size: 11px; }

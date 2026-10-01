@@ -159,6 +159,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'lumen', label: 'Lumen glass' },
   { id: 'everyday', label: 'Everyday' },
   { id: 'clean', label: 'Clean' },
   { id: 'shadow', label: 'Shadow play' },
@@ -453,6 +454,266 @@ export const SCENE_PRESETS = [
   styled('garden-wash', 'Garden Wash', 'watercolor', 'Garden', { watercolor: { size: 0.35, wetness: 0.5, pigment: 0.8, speed: 1, edges: 0.5, blooms: 0.3, granulation: 0.3, wash: 'wet', tooth: 0.5, warmth: 0.3 } }, { tags: ['everyday'], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
   styled('champagne-drape', 'Champagne Drape', 'silk', 'Champagne', { silk: { folds: 0.3, depth: 0.55, drape: 0.4, speed: 1, angle: 20, gather: 0.25, closeup: 0.2, light: -40, lustre: 0.6, highlights: 0.6, weave: 0.15 } }, { tags: ['everyday'] }),
   styled('city-dusk', 'City Dusk', 'skyline', 'Dusk', { skyline: { height: 0.5, density: 0.5, windows: 0.4, twinkle: 1, horizon: 0.7, haze: 0.5, sun: 0.4, sunX: 0.3, water: 0.6, rows: 3, city: 'downtown' } }, { tags: ['everyday'] }),
+  // ---- Lumen glass: glass lit from within. Stacked glass pills, reeded glass over glowing circles
+  // and nested arches of light (the user's references), and more in the same family.
+  {
+    id: 'lumen-pill-stack',
+    name: 'Pill Stack',
+    tags: ['new', 'lumen', 'glass', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#020203']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{ type: 'pills', x: 0.5, y: 0.511, size: 0.376, sweep: 0.08, sweepSpeed: 1 }],
+      effects: { grain: 0.03, glow: 0, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'accent', 'Glass'), C.el(0, 'count', 'Pills', 1, 12, 1, { integer: true }), C.el(0, 'size', 'Pill width', 0.05, 1.2, 0.001),
+      C.el(0, 'height', 'Pill height', 0.1, 1, 0.005), C.el(0, 'step', 'Spacing', 0.3, 2, 0.005), C.el(0, 'lightPos', 'Light reaches', -0.3, 1.3, 0.005), C.el(0, 'slant', 'Light slant', -1, 1),
+      C.el(0, 'rim', 'Rims', 0, 3), C.el(0, 'rotation', 'Rotation', -180, 180, 0.5, { unit: '°' }),
+    ],
+  },
+  {
+    id: 'lumen-ember-pills',
+    name: 'Ember Pills',
+    tags: ['new', 'lumen', 'glass', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#030000']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'pills', x: 0.506, y: 0.506, size: 0.2625, height: 0.41, depth: 0.04, step: 0.84, color: '#ffe3d6', glowColor: '#ff2a12', accent: '#fa2b03',
+        core: 0.3, shade: 0.02, pale: 0.9, fall: 0.04, lightPos: 0.39, lightSoft: 0.28, glow: 0.5, glowSize: 0.004, reflections: 0.7, sweep: 0.1, sweepSpeed: 1,
+      }],
+      effects: { grain: 0.03, glow: 0.18, glowThreshold: 0.55, glowRadius: 0.3, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'accent', 'Glass'), C.elColor(0, 'glowColor', 'Glow'), C.el(0, 'count', 'Pills', 1, 12, 1, { integer: true }),
+      C.el(0, 'size', 'Pill width', 0.05, 1.2, 0.001), C.el(0, 'step', 'Spacing', 0.3, 2, 0.005), C.el(0, 'lightPos', 'Light reaches', -0.3, 1.3, 0.005), C.el(0, 'pale', 'Paler top', 0, 1),
+      C.el(0, 'glow', 'Glow', 0, 3), ctl.glow,
+    ],
+  },
+  {
+    id: 'lumen-violet-reeds',
+    name: 'Violet Reeds',
+    tags: ['new', 'lumen', 'glass', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#0c0112'], [1, '#1a0a24']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'rings', x: 0.25, y: 0.72, size: 0.4, count: 1, width: 0.0014, inner: 0.03, outer: 0.006, innerGlow: 1.3, outerGlow: 0.5, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4', floatX: 0.02, floatY: 0.015 },
+        { type: 'rings', x: 0.85, y: -0.18, size: 0.55, count: 1, width: 0.0014, inner: 0.03, outer: 0.006, innerGlow: 1.3, outerGlow: 0.5, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4', floatY: 0.02 },
+        { type: 'rings', x: 0.98, y: 0.52, size: 0.1, count: 1, width: 0.0014, inner: 0.018, outer: 0.006, innerGlow: 1.3, outerGlow: 0.5, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4', floatX: 0.03 },
+        { type: 'rings', x: 0.6, y: 1.25, size: 0.38, count: 1, width: 0.0014, inner: 0.018, outer: 0.006, innerGlow: 1.3, outerGlow: 0.5, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4', floatX: 0.02 },
+      ],
+      glass: { style: 'reeded', strength: 4, count: 24, angle: 0, curve: 1.0, light: 0.18, shadow: 0.3 },
+      effects: { grain: 0.04, glow: 0.25, glowThreshold: 0.45, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.colors(['elements.0.glowColor', 'elements.1.glowColor', 'elements.2.glowColor', 'elements.3.glowColor'], 'Glow'), C.colors(['elements.0.color', 'elements.1.color', 'elements.2.color', 'elements.3.color'], 'Light'),
+      C.stops([0, 1], 'Background'), C.int('glass.count', 'Reeds', 2, 80), C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.curve', 'Edge pull', 0.1, 1.45),
+      C.num('glass.wave', 'Slide', 0, 1.5), C.num('glass.angle', 'Angle', 0, 180, 1, { unit: '°' }),
+    ],
+  },
+  {
+    id: 'lumen-steel-reeds',
+    name: 'Steel Reeds',
+    tags: ['new', 'lumen', 'glass'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#01040f'], [1, '#0a1422']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'rings', x: 0.55, y: -0.13, size: 0.6, count: 1, width: 0.0016, inner: 0.045, outer: 0.006, innerGlow: 1.15, outerGlow: 0.6, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e', floatY: 0.012 },
+        { type: 'rings', x: 0.5, y: 1.15, size: 0.64, count: 1, width: 0.0016, inner: 0.045, outer: 0.006, innerGlow: 1.15, outerGlow: 0.6, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e', floatY: 0.012 },
+        { type: 'rings', x: 0.18, y: 0.1, size: 0.08, count: 1, width: 0.0016, inner: 0.03, outer: 0.006, innerGlow: 1.5, outerGlow: 0.6, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e', floatX: 0.02 },
+        { type: 'rings', x: 0.3, y: 0.8, size: 0.12, count: 1, width: 0.0016, inner: 0.03, outer: 0.006, innerGlow: 1.5, outerGlow: 0.6, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e', floatX: 0.02 },
+      ],
+      glass: { style: 'reeded', strength: 3.6, count: 21, angle: 0, curve: 1.0, light: 0.2, shadow: 0.3 },
+      effects: { grain: 0.04, glow: 0.3, glowThreshold: 0.45, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.colors(['elements.0.glowColor', 'elements.1.glowColor', 'elements.2.glowColor', 'elements.3.glowColor'], 'Glow'),
+      C.colors(['elements.0.color', 'elements.1.color', 'elements.2.color', 'elements.3.color'], 'Light'),
+      C.stops([0, 1], 'Background'), C.int('glass.count', 'Reeds', 2, 80), C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.curve', 'Edge pull', 0.1, 1.45), C.num('glass.wave', 'Slide', 0, 1.5),
+    ],
+  },
+  {
+    id: 'lumen-blue-arches',
+    name: 'Blue Arches',
+    tags: ['new', 'lumen', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000006'], [1, '#0a1430']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'rings', x: 0.5, y: 0.78, size: 0.631, count: 12, gap: 0.129, shrink: 0.14, squash: 1, arc: 1, width: 0.0013,
+        inner: 0.012, outer: 0.011, innerGlow: 1.8, outerGlow: 1.3, line: 1.6, brightness: 1, ramp: 0.6, ends: 1.3, warm: 0.9, flow: 1,
+        color: '#e6fbff', glowColor: '#0a62ee', accent: '#f4f4ff',
+      }],
+      effects: { grain: 0.03, glow: 0.2, glowThreshold: 0.55, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Lines'), C.elColor(0, 'glowColor', 'Glow'), C.elColor(0, 'accent', 'Ends'), C.el(0, 'count', 'Arches', 1, 24, 1, { integer: true }),
+      C.el(0, 'gap', 'Spacing', 0.01, 0.4, 0.001), C.el(0, 'shrink', 'Shrink', 0, 0.6, 0.005), C.el(0, 'y', 'Height', -0.5, 1.5, 0.001), C.el(0, 'size', 'Size', 0.05, 2, 0.001),
+      C.el(0, 'innerGlow', 'Glow', 0, 3), C.el(0, 'ends', 'Bright ends', 0, 3), C.el(0, 'flow', 'Flow', -6, 6, 1, { integer: true, when: onMotion }),
+    ],
+  },
+  {
+    id: 'lumen-halo-tunnel',
+    name: 'Halo Tunnel',
+    tags: ['new', 'lumen', 'neon', 'space'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#06121a', 0.5, 0.5], [1, '#000000', 0.5, 0.5]]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'rings', x: 0.5, y: 0.5, size: 0.95, count: 16, gap: 0.058, squash: 1, nest: 0, arc: 1, width: 0.0012,
+        inner: 0.014, outer: 0.009, innerGlow: 1.0, outerGlow: 0.6, line: 1.3, brightness: 0.9, ramp: 0.85, ends: 0.5, warm: 0.6, flow: 2,
+        color: '#e9fffb', glowColor: '#0fa3b8', accent: '#7f6bff',
+      }],
+      effects: { grain: 0.03, glow: 0.3, glowThreshold: 0.5, vignette: 0.25 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Lines'), C.elColor(0, 'glowColor', 'Glow'), C.elColor(0, 'accent', 'Lower color'), C.el(0, 'count', 'Rings', 1, 24, 1, { integer: true }),
+      C.el(0, 'gap', 'Gap', 0.01, 0.4, 0.001), C.el(0, 'squash', 'Squash', 0.2, 3), C.el(0, 'innerGlow', 'Glow', 0, 3), C.el(0, 'flow', 'Flow', -6, 6, 1, { integer: true, when: onMotion }),
+    ],
+  },
+  {
+    id: 'lumen-amber-arches',
+    name: 'Amber Arches',
+    tags: ['new', 'lumen', 'light'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#050200'], [1, '#1c0d03']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'rings', x: 0.5, y: 0.86, size: 0.7, count: 10, gap: 0.12, shrink: 0.12, squash: 1.2, arc: 1, width: 0.0015,
+        inner: 0.02, outer: 0.012, innerGlow: 1.4, outerGlow: 0.9, line: 1.4, brightness: 1, ramp: 0.7, ends: 1, warm: 0.8, flow: 1,
+        color: '#fff4dc', glowColor: '#e0660f', accent: '#ffd38a',
+      }],
+      effects: { grain: 0.03, glow: 0.25, glowThreshold: 0.55, vignette: 0.1 },
+      texture: { type: 'paper', amount: 0.45, marks: 'both', tint: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Lines'), C.elColor(0, 'glowColor', 'Glow'), C.elColor(0, 'accent', 'Ends'), C.el(0, 'count', 'Arches', 1, 24, 1, { integer: true }),
+      C.el(0, 'gap', 'Gap', 0.01, 0.4, 0.001), C.el(0, 'squash', 'Tall', 0.2, 3), C.el(0, 'innerGlow', 'Glow', 0, 3), C.num('texture.amount', 'Paper', 0, 1),
+    ],
+  },
+  {
+    id: 'lumen-mint-pills',
+    name: 'Mint Pills',
+    tags: ['new', 'lumen', 'glass', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#010605', 0.5, 0.3], [1, '#000000', 0.5, 0.8]]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, zoom: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'pills', x: 0.5, y: 0.5, size: 0.3, count: 5, height: 0.42, depth: 0.04, step: 0.86, taper: -0.06, color: '#e9fff6', glowColor: '#3dffc4', accent: '#18c793',
+        core: 0.35, shade: 0.015, pale: 0.6, lightPos: 0.45, lightSoft: 0.3, slant: 0.3, glow: 0.35, glowSize: 0.006, reflections: 0.6, sweep: 0.25, sweepSpeed: 1, sway: 0.01, swaySpeed: 1,
+      }],
+      effects: { grain: 0.03, glow: 0.3, glowThreshold: 0.5, vignette: 0.1 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'accent', 'Glass'), C.elColor(0, 'glowColor', 'Glow'), C.el(0, 'count', 'Pills', 1, 12, 1, { integer: true }),
+      C.el(0, 'size', 'Pill width', 0.05, 1.2, 0.001), C.el(0, 'step', 'Spacing', 0.3, 2, 0.005), C.el(0, 'sweep', 'Light sweep', 0, 1.5, 0.01, { when: onMotion }), C.el(0, 'sway', 'Sway', 0, 0.2, 0.001, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'lumen-frost-columns',
+    name: 'Frost Columns',
+    tags: ['new', 'lumen', 'glass', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#020611'], [1, '#0a1530']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'pills', x: 0.5, y: 0.5, size: 0.62, count: 6, height: 0.19, depth: 0.02, shelf: 0.22, step: 0.92, taper: 0, rotation: 90, color: '#d9e8ff', glowColor: '#8fbcff', accent: '#3d5f9c',
+        core: 0.4, lightPos: 0.38, lightSoft: 0.3, slant: 0.25, glow: 0.2, glowSize: 0.006, reflections: 0.4, sweep: 0.15, sweepSpeed: 1,
+      }],
+      effects: { grain: 0.03, glow: 0.25, glowThreshold: 0.55, vignette: 0.15 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'accent', 'Glass'), C.elColor(0, 'glowColor', 'Glow'), C.el(0, 'count', 'Columns', 1, 12, 1, { integer: true }),
+      C.el(0, 'size', 'Height', 0.05, 1.2, 0.001), C.el(0, 'step', 'Spacing', 0.3, 2, 0.005), C.el(0, 'rotation', 'Rotation', -180, 180, 0.5, { unit: '°' }), C.el(0, 'sweep', 'Light sweep', 0, 1.5, 0.01, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'lumen-rose-reeds',
+    name: 'Rose Reeds',
+    tags: ['new', 'lumen', 'glass'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#12030a'], [1, '#22070f']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'rings', x: 0.3, y: 1.05, size: 0.55, count: 1, width: 0.0016, inner: 0.05, outer: 0.008, innerGlow: 1.4, outerGlow: 0.6, line: 1.1, color: '#fff0ea', glowColor: '#ff6f86', floatX: 0.02 },
+        { type: 'rings', x: 0.75, y: -0.05, size: 0.45, count: 1, width: 0.0016, inner: 0.05, outer: 0.008, innerGlow: 1.4, outerGlow: 0.6, line: 1.1, color: '#fff0ea', glowColor: '#ffa06a', floatY: 0.015 },
+        { type: 'rings', x: 0.12, y: 0.3, size: 0.1, count: 1, width: 0.0016, inner: 0.03, outer: 0.008, innerGlow: 1.4, outerGlow: 0.6, line: 1.1, color: '#fff0ea', glowColor: '#ff6f86', floatX: 0.03 },
+      ],
+      glass: { style: 'reeded', strength: 4, count: 18, angle: 0, curve: 1.0, light: 0.2, shadow: 0.3, wave: 0.15, irregular: 0.4 },
+      effects: { grain: 0.04, glow: 0.3, glowThreshold: 0.45, vignette: 0.05 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.colors(['elements.0.glowColor', 'elements.2.glowColor'], 'Rose'), C.elColor(1, 'glowColor', 'Peach'), C.colors(['elements.0.color', 'elements.1.color', 'elements.2.color'], 'Light'),
+      C.stops([0, 1], 'Background'), C.int('glass.count', 'Reeds', 2, 80), C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.wave', 'Slide', 0, 1.5),
+    ],
+  },
+  {
+    id: 'lumen-noir-reeds',
+    name: 'Noir Reeds',
+    tags: ['new', 'lumen', 'glass'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#020202'], [1, '#0b0b0b']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'rings', x: 0.6, y: 1.1, size: 0.62, count: 1, width: 0.0016, inner: 0.07, outer: 0.008, innerGlow: 1.3, outerGlow: 0.5, line: 1.1, color: '#ffffff', glowColor: '#9a9a9a', floatY: 0.015 },
+        { type: 'rings', x: 0.3, y: -0.1, size: 0.5, count: 1, width: 0.0016, inner: 0.07, outer: 0.008, innerGlow: 1.3, outerGlow: 0.5, line: 1.1, color: '#ffffff', glowColor: '#9a9a9a', floatX: 0.02 },
+      ],
+      glass: { style: 'reeded', strength: 4, count: 18, angle: 0, curve: 1.0, light: 0.25, shadow: 0.35, drift: 1 },
+      effects: { grain: 0.06, glow: 0.2, glowThreshold: 0.5, vignette: 0.2 },
+      texture: { type: 'film', amount: 0.6, marks: 'light', flicker: 12 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.colors(['elements.0.glowColor', 'elements.1.glowColor'], 'Glow'), C.colors(['elements.0.color', 'elements.1.color'], 'Light'), C.int('glass.count', 'Reeds', 2, 80),
+      C.num('glass.strength', 'Stretch', 0, 8), C.num('texture.amount', 'Film', 0, 1), C.num('glass.drift', 'Reeds slide', -6, 6, 1, { integer: true, when: onMotion }),
+    ],
+  },
+  {
+    id: 'lumen-clay-arches',
+    name: 'Clay Arches',
+    tags: ['new', 'lumen', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#3a1d14'], [1, '#7a3b26']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'rings', x: 0.5, y: 0.95, size: 0.75, count: 7, gap: 0.12, squash: 1.1, nest: 1, arc: 1, width: 0.0018,
+        inner: 0.03, outer: 0.006, innerGlow: 0.45, outerGlow: 0.2, line: 1.1, brightness: 0.9, ramp: 0.3, ends: 0, warm: 0,
+        color: '#ffe5cf', glowColor: '#d9714a', accent: '#ffd8b8',
+      }],
+      effects: { grain: 0.02, glow: 0, vignette: 0.1 },
+      texture: { type: 'crumpled', amount: 0.22, marks: 'light', tint: 0, scale: 1.4 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.stops([0, 1], 'Clay'), C.elColor(0, 'color', 'Lines'), C.elColor(0, 'glowColor', 'Glow'), C.el(0, 'count', 'Arches', 1, 24, 1, { integer: true }),
+      C.el(0, 'gap', 'Gap', 0.01, 0.4, 0.001), C.el(0, 'nest', 'Nest', 0, 1), C.num('texture.amount', 'Crumple', 0, 1),
+    ],
+  },
   // ---- The user's latest references: a glass ball at dusk, a voice orb, a spectrum eclipse, an
   // edge-on black hole in grainy light and a wavy sphere of dots
   {

@@ -9,9 +9,28 @@ export const RELEASES = [
   {
     id: '2026-10-01',
     date: '2026-10-01',
-    title: 'Photo collages you can change',
-    summary: 'More than 75 photo collages in Layouts for 2 to 16 photos, each one changeable: more or fewer photos, straight, slanted, wavy or zigzag edges, a heart or a circle in the middle, and variations of the one you picked. And on phones: pinch to zoom and resize photos, a plain color when you want no background, transparent PNGs and videos, photo adjustments that work everywhere, and no more zooming by accident.',
+    title: 'Lumen glass, textures and photo collages',
+    summary: 'Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked right from the presets. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
     items: [
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Lumen glass presets',
+        short: 'Glass lit from within: stacked glass pills, reeded glass over glowing circles, arches of light.',
+        text: 'A new group of presets, Lumen glass: a stack of glass pills lit from one side (in mono, ember red and mint), reeded glass stretching glowing circles into stepped, curving light (violet, steel, rose and noir with old film), nested arches of light in blue, amber and clay, a halo tunnel and frosted glass columns. Each one moves: the light sweeps across the glass, the arches flow outward, the reeds slide.',
+        presets: ['lumen-pill-stack', 'lumen-ember-pills', 'lumen-violet-reeds', 'lumen-steel-reeds', 'lumen-blue-arches', 'lumen-halo-tunnel'],
+        try: { type: 'filter', id: 'lumen', label: 'See Lumen glass' },
+      },
+      {
+        icon: 'layers', tone: 'amber', title: 'Textures over any design',
+        short: 'Paper, crumpled paper, scratches, dust, old film, canvas or plaster, from the presets list.',
+        text: 'Under the categories in Presets, pick a texture and it lies over whatever preset you choose, and stays as you switch presets: fine paper, crumpled paper that catches the light, scratches, dust and hairs, old film with scratches that jump in motion, woven canvas or plaster. In Design → Texture set how strong and how big it is, light or dark marks, where the light falls on creases, a paper tone and how fast film marks flicker.',
+        try: { type: 'section', id: 'texture', label: 'Open Texture' },
+      },
+      {
+        icon: 'cube', tone: 'mint', title: 'Light rings, Glass stack and reeded glass',
+        short: 'Two new objects and a new glass, the pieces the Lumen presets are made of.',
+        text: 'Light rings: one ring of light or up to 24 nested ones, glowing inward, as full circles, arcs or stacked arches, flowing outward in motion. Glass stack: glass pills stacked one over another with lit rims, their thickness showing below, a paler top and light that sweeps across. Reeded glass (in Glass): each reed magnifies its middle and stretches the light toward its edges, and the reeds can slide.',
+        try: { type: 'section', id: 'objects', add: 'pills', label: 'Add a glass stack' },
+      },
       {
         icon: 'grid', tone: 'violet', title: 'Collage library',
         short: '77 photo collages for 2 to 16 photos, by how many photos they hold.',
@@ -436,6 +455,8 @@ const FEATURES = {
   'more-text': '2026-09-28',
   'dot-wave': '2026-09-29',
   layouts: '2026-09-30',
+  lumen: '2026-10-01',
+  texture: '2026-10-01',
 };
 const NEW_DAYS = 42;
 
