@@ -107,16 +107,21 @@ const ribbonHaloControls = [
 
 // ---- Film grain: soft, out-of-focus color shapes under heavy grain, each slowly breathing. Four
 // shapes (a licking flame, a glowing wave, a chevron stroke, a moon in static) in several looks.
+// They move by a slow drift of the warp round a small circle (no swirl), so a 12-second loop stays calm.
 const filmDistort = (o) => ({ warp: 0, warpScale: 1, warpDetail: 2, liquid: 0, flow: 0.4, warpStretch: 0, warpStretchAngle: 90, blur: 0, ...o });
 const filmEffects = (o) => ({ grain: 0.22, grainSize: 1, grainMono: true, grainBlend: 'overlay', grainFps: 12, glow: 0, vignette: 0, ...o });
-const filmAnim = (o) => ({ evolve: 1, drift: 0.12, duration: 32, meshMotion: 0, ...o });
-const filmMotion = [C.int('anim.evolve', 'Flow', 0, 4, { when: onMotion, hint: 'How many times the shapes swirl and settle per loop' }), ctl.speed];
+const filmAnim = (o) => ({ evolve: 0, drift: 0.05, duration: 12, meshMotion: 0, ...o });
+const filmMotion = [
+  C.num('anim.drift', 'Drift', 0, 0.3, 0.005, { when: onMotion, hint: 'How far the shapes drift round per loop (0 keeps them still)' }),
+  C.int('anim.evolve', 'Swirl', 0, 4, { when: onMotion, hint: 'How many times the shapes swirl and settle per loop, on top of the drift' }),
+  ctl.speed,
+];
 const filmFlame = (list, seed) => ({
   gradient: { space: 'oklab', stops: stops(list) },
   shape: { mode: 'linear', angle: 90, zoom: 1 },
   distort: filmDistort({ warp: 0.6, warpScale: 0.5, liquid: 0.5, warpStretch: 0.3, warpStretchAngle: 80, blur: 0.4, seed }),
   effects: filmEffects(),
-  anim: filmAnim(),
+  anim: filmAnim({ drift: 0.05 }),
 });
 const filmFlameControls = [
   C.stop(1, 'Light'), C.stop(2, 'Flame'), C.stop(3, 'Ember'), C.stops([4, 5, 6], 'Shadow'), C.stop(0, 'Haze'),
@@ -127,7 +132,7 @@ const filmWave = (list, seed) => ({
   shape: { mode: 'linear', angle: 100, zoom: 1 },
   distort: filmDistort({ warp: 0.85, warpScale: 0.35, warpDetail: 1, liquid: 0.3, blur: 0.45, seed }),
   effects: filmEffects(),
-  anim: filmAnim(),
+  anim: filmAnim({ drift: 0.04 }),
 });
 const filmWaveControls = [
   C.stop(3, 'Glow'), C.stops([2, 4], 'Edge'), C.stops([0, 1, 5, 6], 'Deep'), ctl.angle,
@@ -143,7 +148,7 @@ const filmChevron = ([bg, glow, color, core], o = {}) => {
       curveX: [[0, 0], [0.12, 0.12], [0.38, 0.22], [0.65, 0.42], [1, 0.6]], curveY: [[0, 0.6], [0.28, 0.8], [0.5, 0.94], [0.64, 0.69], [0.79, 0.49], [1, 0.12]] },
     distort: filmDistort({ warp: 0.04, warpScale: 0.15, warpDetail: 1, liquid: 0.04, blur: 0.55, seed: 5 }),
     effects: filmEffects({ grain: o.grain ?? 0.42 }),
-    anim: filmAnim({ drift: 0.08, sway: 3 }),
+    anim: filmAnim({ drift: 0.06, sway: 3 }),
   };
 };
 const filmChevronControls = [
