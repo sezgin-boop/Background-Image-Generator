@@ -3,9 +3,9 @@
 // real one while the live preset blooms in behind it, and the camera settles very slowly.
 //
 //   sketch.html                    plays in real time (preview), 16:9
-//   sketch.html?format=story       9:16 for Stories: the same desktop page as a screen in 3D space,
-//                                  a camera that flies close over it while it's sketched, then pulls
-//                                  back and turns as it comes alive, and settles slowly
+//   sketch.html?format=story       9:16 for Stories: the same desktop page on a dotted design canvas,
+//                                  in close shots with hard cuts (each a smooth zoom in or out), then
+//                                  a wide shot that comes alive and slowly zooms out
 //   window.sketch.seek(t)          draws time t in seconds (render-sketch.mjs steps it frame by frame)
 //
 // When the page runs inside the renderer, the iframe's animation clock (window.__rec, injected by
@@ -320,56 +320,44 @@ function build() {
   write('free!', { x: cta.x - 64, y: cta.y - 22, size: NOTE_SIZE, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
   write('big + calm', { x: title.x + 40, y: title.y - 6, size: 28, start: 3.3, dur: 0.45, group: 'notes', color: NOTE, rotate: -6 });
 
-  // The Story camera: close and at an angle, following the pen across the page (page px; s = zoom;
-  // rx/ry/rz = tilt, turn and roll in degrees), then one long move back as it comes alive.
+  // The Story: separate shots with hard cuts between them, each with one smooth zoom in or out
+  // (page px; s = zoom). The last shot is wide and slows down to the end as the page comes alive.
   const at = (sel) => box(q(sel));
   const lede = at('.hero-lede');
   const tl = textLines(q('.hero-title'));
   const l1 = tl[0] || title;
   const l2 = tl[tl.length - 1] || title;
-  camKeys = [
-    { t: 0, x: nav.x + nav.w * 0.17, y: nav.cy + 150, s: 2.05, rx: 20, ry: -20, rz: -3 },
-    { t: 1.3, x: nav.x + nav.w * 0.78, y: nav.cy + 160, s: 1.95, rx: 15, ry: 17, rz: 2 },
-    { t: 2.3, x: chip.cx, y: chip.cy + 110, s: 1.85, rx: 20, ry: -6, rz: -1 },
-    { t: 3.2, x: l1.x + l1.w * 0.3, y: l1.y + l1.h / 2, s: 1.5, rx: 11, ry: 18, rz: 1.5 },
-    { t: 4.1, x: l2.x + l2.w * 0.68, y: l2.y + l2.h / 2 + 30, s: 1.4, rx: 8, ry: -16, rz: -1.5 },
-    { t: 5.0, x: cta.cx + 40, y: (lede.cy + cta.cy) / 2 + 40, s: 1.35, rx: 16, ry: 9, rz: 0.5 },
-    { t: 7.4, x: PAGE_W / 2, y: PAGE_H / 2, s: 0.66, rx: 24, ry: -18, rz: -4 },
-    { t: DURATION, x: PAGE_W / 2, y: PAGE_H / 2 - 20, s: 0.62, rx: 6, ry: -6, rz: -0.5 },
+  const l1y = l1.y + l1.h / 2;
+  const l2y = l2.y + l2.h / 2;
+  const btnsMid = btns.length > 1 ? (btns[0].cx + btns[1].cx) / 2 : cta.cx;
+  shots = [
+    { t: 0, from: { x: nav.x + nav.w * 0.22, y: nav.cy + 260, s: 2.1 }, to: { x: nav.x + nav.w * 0.3, y: nav.cy + 250, s: 2.35 } },
+    { t: 1.9, from: { x: PAGE_W / 2, y: (chip.cy + l1y) / 2 + 40, s: 1.45 }, to: { x: PAGE_W / 2, y: (chip.cy + l1y) / 2 + 40, s: 1.32 } },
+    { t: 3.4, from: { x: PAGE_W / 2, y: (l2y + lede.cy) / 2, s: 1.4 }, to: { x: PAGE_W / 2, y: (l2y + lede.cy) / 2 - 10, s: 1.6 } },
+    { t: 4.9, from: { x: btnsMid, y: cta.cy - 20, s: 2.0 }, to: { x: btnsMid, y: cta.cy - 20, s: 1.75 } },
+    { t: 6.3, from: { x: PAGE_W / 2, y: PAGE_H / 2 - 20, s: 0.8 }, to: { x: PAGE_W / 2, y: PAGE_H / 2 - 20, s: 0.64 }, slowEnd: true },
   ];
 }
-let camKeys = [];
+let shots = [];
 
-/**
- * The Story camera at time t: a smooth path through the keys (Hermite curves with tangents from the
- * neighbours, so it never stops at a key; zoom eased in log space so it feels even), ending at rest.
- */
-function camera3d(t) {
-  const k = camKeys;
+/** The Story camera at time t: which shot we're in (hard cuts), and its smooth zoom. */
+function storyCamera(t) {
   let i = 0;
-  while (i < k.length - 2 && t > k[i + 1].t) i++;
-  const a = k[i];
-  const b = k[i + 1];
-  const h = b.t - a.t;
-  const u = clamp01((t - a.t) / h);
-  const val = (key, j) => (key === 's' ? Math.log(k[j].s) : k[j][key]);
-  const tan = (j, key) => (j <= 0 || j >= k.length - 1 ? 0 : (val(key, j + 1) - val(key, j - 1)) / (k[j + 1].t - k[j - 1].t));
-  const hm = (key) => {
-    const u2 = u * u;
-    const u3 = u2 * u;
-    return (2 * u3 - 3 * u2 + 1) * val(key, i) + (u3 - 2 * u2 + u) * h * tan(i, key) + (-2 * u3 + 3 * u2) * val(key, i + 1) + (u3 - u2) * h * tan(i + 1, key);
-  };
-  // a little hand-held float on top
-  const x = hm('x') + Math.sin(t * 0.8) * 3;
-  const y = hm('y') + Math.cos(t * 0.6) * 2;
-  const s = Math.exp(hm('s'));
-  return `translate(${STAGE_W / 2}px, ${STAGE_H / 2}px) rotateX(${hm('rx').toFixed(3)}deg) rotateY(${hm('ry').toFixed(3)}deg) rotateZ(${hm('rz').toFixed(3)}deg) scale(${s.toFixed(4)}) translate(${(-x).toFixed(2)}px, ${(-y).toFixed(2)}px)`;
+  while (i < shots.length - 1 && t >= shots[i + 1].t) i++;
+  const shot = shots[i];
+  const end = i < shots.length - 1 ? shots[i + 1].t : DURATION;
+  const p = prog(t, shot.t, end - shot.t);
+  const e = shot.slowEnd ? 1 - Math.pow(1 - p, 4) : 0.5 - 0.5 * Math.cos(Math.PI * p); // the ending keeps slowing down
+  const x = shot.from.x + (shot.to.x - shot.from.x) * e;
+  const y = shot.from.y + (shot.to.y - shot.from.y) * e;
+  const sc = Math.exp(Math.log(shot.from.s) + (Math.log(shot.to.s) - Math.log(shot.from.s)) * e);
+  return `translate(${STAGE_W / 2}px, ${STAGE_H / 2}px) scale(${sc.toFixed(4)}) translate(${(-x).toFixed(2)}px, ${(-y).toFixed(2)}px)`;
 }
 
 // ---- Timeline
 
 // When each part stops being a sketch and becomes the real thing (in a Story, during the pull-back).
-const SHIFT = STORY ? 1.3 : 0;
+const SHIFT = STORY ? 1.4 : 0;
 const REVEAL = Object.fromEntries(Object.entries({ bg: 5.0, arc: 5.3, nav: 5.55, chip: 5.85, title: 6.05, lede: 6.3, cta: 6.5, fine: 6.7, now: 6.85, notes: 6.6 }).map(([k, v]) => [k, v + SHIFT]));
 // The page wakes up (its live preset starts moving) a little before the reveal, but late enough that
 // it stays on its first preset (Phantom Arc) to the end: the hero moves on after 10 s of page time.
@@ -387,7 +375,7 @@ function setReal(el, a, { move = true } = {}) {
 let vtSent = 0; // seconds of page time already given to the iframe
 function frame(t) {
   if (STORY) {
-    $('#world').style.transform = camera3d(t);
+    $('#world').style.transform = storyCamera(t);
     // the canvas around the page: in with the sketch, dimmed once the page is real
     const boardIn = prog(t, 0, 0.8);
     const boardDim = 1 - 0.65 * inOut(prog(t, REVEAL.bg, 2.5));

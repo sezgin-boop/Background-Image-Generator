@@ -11,7 +11,7 @@ A 13 s, 1920×1080 video of the hueloop.app hero being designed. It starts from 
 
 `sketch.html` loads the real home page (`/index.html`) in an iframe and measures it, so the sketch always matches the current page: change the headline or a button and the sketch follows. Timings are in `sketch.js` (`REVEAL` and each part's `start`).
 
-There is also a **Story** version (9:16, 1080×1920, 14 s): the same desktop page as a screen floating in dark space, seen by a 3D camera. It flies close over the page at an angle while it's sketched (nav, chip, headline, buttons), then makes one long move back and around as the page comes alive, with a soft glow behind the screen, and settles very slowly. The camera keys are `camKeys` in `sketch.js`.
+There is also a **Story** version (9:16, 1080×1920, 14 s): the same desktop page on a dotted design canvas, cut together like an edit. Four close shots with hard cuts (the nav, the chip and "Backgrounds", "that come alive." and the text, the buttons), each with one smooth zoom in or out, then a wide shot of the whole page that comes alive as it zooms out, slower and slower to the end. The shots are `shots` in `sketch.js`.
 
 ```sh
 node trailer/landing-sketch/render-sketch.mjs                      # 16:9 → out/hueloop-landing-sketch.mp4
