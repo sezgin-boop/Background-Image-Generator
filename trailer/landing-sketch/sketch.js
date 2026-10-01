@@ -284,10 +284,10 @@ function build() {
   stroke(roundRectPts(cue.x, cue.y, cue.w, cue.h, 12), { start: 4.65, dur: 0.3, group: 'now', seed: 110, twice: false });
 
   // Margin notes
-  write('a live preset — loops forever', { x: 0.79 * SW, y: 0.33 * SH, size: 30, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -5 });
-  const ax = 0.87 * SW;
+  write('a live preset — loops forever', { x: 0.85 * SW, y: 0.235 * SH, size: 30, start: 4.55, dur: 0.6, group: 'notes', color: NOTE, rotate: -5 });
+  const ax = 0.885 * SW;
   const ay = ARC.cy * SH - ARC.ry * SH * Math.sqrt(Math.max(0, 1 - ((ax - ARC.cx * SW) / (ARC.rx * SW)) ** 2));
-  arrow(0.82 * SW, 0.37 * SH, ax, ay - 14, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
+  arrow(0.875 * SW, 0.275 * SH, ax, ay - 14, { start: 4.9, dur: 0.35, group: 'notes', seed: 120 });
   const cta = btns[0];
   stroke(ellipsePts(cta.cx, cta.cy, cta.w / 2 + 26, cta.h / 2 + 16, Math.PI * 0.95, Math.PI * 3.05, 48), { start: 4.95, dur: 0.6, group: 'notes', seed: 130, color: NOTE, width: 2.2, twice: false });
   write('free!', { x: cta.x - 64, y: cta.y - 22, size: 30, start: 5.35, dur: 0.35, group: 'notes', color: NOTE, rotate: -8 });
