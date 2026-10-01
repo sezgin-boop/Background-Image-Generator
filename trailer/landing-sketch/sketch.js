@@ -328,14 +328,14 @@ function build() {
   const l1 = tl[0] || title;
   const l2 = tl[tl.length - 1] || title;
   camKeys = [
-    { t: 0, x: nav.x + nav.w * 0.15, y: nav.cy + 30, s: 2.05, rx: 20, ry: -20, rz: -3 },
-    { t: 1.3, x: nav.x + nav.w * 0.78, y: nav.cy + 40, s: 1.95, rx: 15, ry: 17, rz: 2 },
-    { t: 2.3, x: chip.cx, y: chip.cy + 20, s: 1.85, rx: 20, ry: -6, rz: -1 },
+    { t: 0, x: nav.x + nav.w * 0.17, y: nav.cy + 150, s: 2.05, rx: 20, ry: -20, rz: -3 },
+    { t: 1.3, x: nav.x + nav.w * 0.78, y: nav.cy + 160, s: 1.95, rx: 15, ry: 17, rz: 2 },
+    { t: 2.3, x: chip.cx, y: chip.cy + 110, s: 1.85, rx: 20, ry: -6, rz: -1 },
     { t: 3.2, x: l1.x + l1.w * 0.3, y: l1.y + l1.h / 2, s: 1.5, rx: 11, ry: 18, rz: 1.5 },
     { t: 4.1, x: l2.x + l2.w * 0.68, y: l2.y + l2.h / 2 + 30, s: 1.4, rx: 8, ry: -16, rz: -1.5 },
     { t: 5.0, x: cta.cx + 40, y: (lede.cy + cta.cy) / 2 + 40, s: 1.35, rx: 16, ry: 9, rz: 0.5 },
     { t: 7.4, x: PAGE_W / 2, y: PAGE_H / 2, s: 0.66, rx: 24, ry: -18, rz: -4 },
-    { t: DURATION, x: PAGE_W / 2, y: PAGE_H / 2, s: 0.6, rx: 6, ry: -6, rz: -0.5 },
+    { t: DURATION, x: PAGE_W / 2, y: PAGE_H / 2 - 20, s: 0.62, rx: 6, ry: -6, rz: -0.5 },
   ];
 }
 let camKeys = [];
@@ -387,7 +387,12 @@ function setReal(el, a, { move = true } = {}) {
 let vtSent = 0; // seconds of page time already given to the iframe
 function frame(t) {
   if (STORY) {
-    cam.style.transform = camera3d(t);
+    $('#world').style.transform = camera3d(t);
+    // the canvas around the page: in with the sketch, dimmed once the page is real
+    const boardIn = prog(t, 0, 0.8);
+    const boardDim = 1 - 0.65 * inOut(prog(t, REVEAL.bg, 2.5));
+    $('#board').style.opacity = String(boardIn * boardDim);
+    $('#label').style.opacity = String(boardIn * (1 - 0.5 * inOut(prog(t, REVEAL.bg, 2.5))));
   } else {
     // Camera: still while it's a sketch, then a slow push-in that keeps slowing down until the end.
     const c = 1 - Math.pow(1 - prog(t, 4.8, DURATION - 4.8), 4);
