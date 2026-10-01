@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-01',
     date: '2026-10-01',
     title: 'Lumen glass, light ribbons, textures and photo collages',
-    summary: 'A sharper preview and better MP4 exports. Seven light and particle presets with a new Light ribbon object. Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own; Violet and Steel Reeds follow their references closely and every reeded preset moves, with its motion in Customize. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked right from the presets or from Texture at the top of the right panel, and animated if you like. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
+    summary: 'A sharper preview and better MP4 exports. Seven light and particle presets with a new Light ribbon object. Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own; Violet and Steel Reeds follow their references closely and every reeded preset moves, with its motion in Customize. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked from Texture at the top of the right panel, and animated if you like. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
     items: [
       {
         icon: 'sparkles', tone: 'mint', title: 'Sharper preview and better MP4 exports',
@@ -20,7 +20,7 @@ export const RELEASES = [
       {
         icon: 'sparkles', tone: 'violet', title: 'Light and particle presets',
         short: 'Crossing blue beams, a ring and a wave of twisting light strands, a stippled planet, a ring of grain.',
-        text: 'Seven new presets: Blue Crossing (soft blue beams crossing in grainy light), Ribbon Halo (a ring of fine strands twisting and turning, in a haze of particles), Violet Strands (a twisted violet sheet of strands drifting across), Stipple Planet (a planet drawn in specks on crosshairs), Grain Ring (a ring of grain lit from above, the light circling it), Aqua Strands and Ember Halo. All of them move, and each has its colors and motion in Customize. The phone-shaped ones keep their layout on a wide canvas.',
+        text: 'Seven new presets: Blue Crossing (soft blue beams crossing in grainy light), Ribbon Halo (a ring of fine strands twisting and turning, in a soft blue haze), Violet Strands (a twisted violet sheet of strands drifting across), Stipple Planet (a planet drawn in specks on crosshairs), Grain Ring (a ring of grain lit from above, the light circling it), Aqua Strands and Ember Halo. All of them move, and each has its colors and motion in Customize. The phone-shaped ones keep their layout on a wide canvas.',
         presets: ['ribbon-halo', 'violet-strands', 'blue-crossing', 'stipple-planet', 'grain-ring', 'ember-halo'],
         try: { type: 'preset', id: 'ribbon-halo', label: 'Open Ribbon Halo' },
       },
@@ -40,7 +40,7 @@ export const RELEASES = [
       {
         icon: 'layers', tone: 'amber', title: 'Textures over any design',
         short: 'Paper, crumpled paper, scratches, dust, old film, canvas or plaster, and they can move.',
-        text: 'Pick a texture under the categories in Presets, or in Texture at the top of the right panel, and it lies over whatever preset you choose, and stays as you switch presets: fine paper, crumpled paper that catches the light, scratches, dust and hairs, old film with scratches that jump, woven canvas or plaster. Set how strong and how big it is, light or dark marks, where the light falls on creases and a paper tone. In motion it can flicker (dust and scratches jump, paper and canvas boil like hand-drawn film), drift in a slow circle, shake like film in a projector and fade in and out, every loop seamless and every slider ready to keyframe.',
+        text: 'Pick a texture in Texture, at the top of the right panel, and it lies over whatever preset you choose, and stays as you switch presets: fine paper, crumpled paper that catches the light, scratches, dust and hairs, old film with scratches that jump, woven canvas or plaster. Set how strong and how big it is, light or dark marks, where the light falls on creases and a paper tone. In motion it can flicker (dust and scratches jump, paper and canvas boil like hand-drawn film), drift in a slow circle, shake like film in a projector and fade in and out, every loop seamless and every slider ready to keyframe.',
         try: { type: 'section', id: 'texture', label: 'Open Texture' },
       },
       {

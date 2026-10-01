@@ -779,16 +779,16 @@ export const SCENE_PRESETS = [
       distort: { warp: 0, liquid: 0 },
       elements: [{
         type: 'ribbon', x: 0.5, y: 0.5, size: 0.2, mode: 'ring', strands: 22, spread: 0.012, twist: 2, width: 0.0021, wobble: 0.03, wobbleCount: 3, haze: 0.75, hazeSize: 0.07,
-        offset: 0.08, offsetAngle: 45, brightness: 0.65, depth: 0.5, wander: 0.4, dust: 0, flow: 1, waveSpeed: 1, spin: 1,
+        offset: 0.08, offsetAngle: 45, brightness: 0.34, depth: 0.5, wander: 0.4, dust: 0.015, flow: 1, waveSpeed: 1, spin: 1,
         color: '#ffffff', glowColor: '#6a6aff', accent: '#2a20d0',
       }],
-      effects: { grain: 0.03, glow: 0.45, glowThreshold: 0.4, stipple: 0.5, stippleSize: 1, grainFps: 12, vignette: 0 },
+      effects: { grain: 0.01, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.5, vignette: 0 },
       anim: { evolve: 0, drift: 0, duration: 10 },
     },
     controls: [
       C.elColor(0, 'color', 'Core'), C.elColor(0, 'glowColor', 'Strands'), C.elColor(0, 'accent', 'Haze'), C.stop(0, 'Background'),
       C.el(0, 'size', 'Size', 0.05, 0.5, 0.001), C.el(0, 'strands', 'Strands', 1, 48, 1, { integer: true }), C.el(0, 'offset', 'Open side', 0, 0.3, 0.001), C.el(0, 'wobble', 'Wobble', 0, 0.2, 0.001),
-      C.num('effects.stipple', 'Particles', 0, 1), C.el(0, 'haze', 'Haze', 0, 2),
+      C.el(0, 'dust', 'Particles', 0, 1), C.el(0, 'haze', 'Haze', 0, 2),
       C.el(0, 'spin', 'Turns', -4, 4, 1, { integer: true, when: onMotion }), C.el(0, 'flow', 'Flow', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
     ],
   },
@@ -802,17 +802,17 @@ export const SCENE_PRESETS = [
       distort: { warp: 0, liquid: 0 },
       elements: [
         { type: 'ribbon', x: 0.5, y: 0.5, size: 0.85, mode: 'wave', strands: 44, spread: 0.12, twist: 0.6, phase: 30, width: 0.0012, wave: 0.04, waves: 1.3, haze: 0.28, hazeSize: 0.04,
-          brightness: 0.13, depth: 0.6, fade: 0.95, wander: 0.2, dots: 0.35, dotCount: 900, flow: 1, waveSpeed: 1, color: '#cdb0ff', glowColor: '#8f5cf5', accent: '#5a22d6' },
+          brightness: 0.13, depth: 0.6, fade: 0.95, wander: 0.2, dots: 0, dotCount: 900, flow: 1, waveSpeed: 1, color: '#cdb0ff', glowColor: '#8f5cf5', accent: '#5a22d6' },
         { type: 'ribbon', x: 0.5, y: 0.53, size: 0.85, mode: 'wave', strands: 44, spread: 0.08, twist: 0.9, phase: 160, width: 0.0012, wave: 0.05, waves: 1.1, haze: 0.12, hazeSize: 0.04,
-          brightness: 0.09, depth: 0.6, fade: 0.95, wander: 0.2, dots: 0.35, dotCount: 900, flow: -1, waveSpeed: 1, color: '#cdb0ff', glowColor: '#8f5cf5', accent: '#5a22d6' },
+          brightness: 0.09, depth: 0.6, fade: 0.95, wander: 0.2, dots: 0, dotCount: 900, flow: -1, waveSpeed: 1, color: '#cdb0ff', glowColor: '#8f5cf5', accent: '#5a22d6' },
       ],
-      effects: { grain: 0.03, glow: 0.8, glowThreshold: 0.2, glowRadius: 0.8, soft: 0.2, vignette: 0 },
+      effects: { grain: 0.015, glow: 0.5, glowThreshold: 0.35, glowRadius: 0.6, vignette: 0 },
       anim: { evolve: 0, drift: 0, duration: 12 },
     },
     controls: [
       C.colors(['elements.0.color', 'elements.1.color'], 'Light'), C.colors(['elements.0.glowColor', 'elements.1.glowColor'], 'Strands'), C.colors(['elements.0.accent', 'elements.1.accent'], 'Haze'),
       C.el(0, 'spread', 'Thickness', 0, 0.4, 0.001), C.el(0, 'wave', 'Wave height', 0, 0.3, 0.001), C.el(0, 'twist', 'Twists', 0, 4, 0.05), C.el(0, 'strands', 'Strands', 1, 48, 1, { integer: true }),
-      C.el(0, 'dots', 'Particles', 0, 1), C.num('effects.soft', 'Dreamy', 0, 1), C.el(0, 'waveSpeed', 'Wave motion', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+      C.el(0, 'dots', 'Particles', 0, 1), C.num('effects.glow', 'Glow', 0, 2), C.el(0, 'waveSpeed', 'Wave motion', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
     ],
   },
   {
@@ -873,9 +873,9 @@ export const SCENE_PRESETS = [
       distort: { warp: 0, liquid: 0 },
       elements: [
         { type: 'ribbon', x: 0.5, y: 0.52, size: 0.9, mode: 'wave', strands: 40, spread: 0.1, twist: 1.1, phase: -20, width: 0.0011, wave: 0.07, waves: 1.6, haze: 0.25, hazeSize: 0.05,
-          brightness: 0.14, depth: 0.7, fade: 0.9, wander: 0.3, dots: 0.6, dotCount: 1100, flow: 1, waveSpeed: 1, color: '#d9fff8', glowColor: '#2fd6c2', accent: '#06657a' },
+          brightness: 0.14, depth: 0.7, fade: 0.9, wander: 0.3, dots: 0.3, dotCount: 700, flow: 1, waveSpeed: 1, color: '#d9fff8', glowColor: '#2fd6c2', accent: '#06657a' },
       ],
-      effects: { grain: 0.04, glow: 0.7, glowThreshold: 0.25, glowRadius: 0.8, soft: 0.15, vignette: 0.2 },
+      effects: { grain: 0.015, glow: 0.5, glowThreshold: 0.35, glowRadius: 0.6, vignette: 0.2 },
       anim: { evolve: 0, drift: 0, duration: 12 },
     },
     controls: [
@@ -893,10 +893,10 @@ export const SCENE_PRESETS = [
       distort: { warp: 0, liquid: 0 },
       elements: [{
         type: 'ribbon', x: 0.5, y: 0.5, size: 0.21, mode: 'ring', strands: 26, spread: 0.018, twist: 3, width: 0.0014, wobble: 0.025, wobbleCount: 4, haze: 0.6, hazeSize: 0.06,
-        offset: 0.05, offsetAngle: -120, brightness: 0.5, depth: 0.6, wander: 0.5, dust: 0.3, flow: -1, waveSpeed: 1, spin: -1,
+        offset: 0.05, offsetAngle: -120, brightness: 0.5, depth: 0.6, wander: 0.5, dust: 0.1, flow: -1, waveSpeed: 1, spin: -1,
         color: '#fff2d8', glowColor: '#ff8a2a', accent: '#a83204',
       }],
-      effects: { grain: 0.05, glow: 0.5, glowThreshold: 0.4, stipple: 0.25, stippleSize: 1, grainFps: 12, vignette: 0.1 },
+      effects: { grain: 0.02, glow: 0.5, glowThreshold: 0.4, vignette: 0.1 },
       anim: { evolve: 0, drift: 0, duration: 10 },
     },
     controls: [

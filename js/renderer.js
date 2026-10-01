@@ -2459,12 +2459,19 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   int n = int(B.x + 0.5);
   float sp = B.y;
   float tw = B.z;
-  float w = max(B.w, 0.75 * px);
+  // Strands thinner than a pixel are drawn a pixel wide and dimmer, so they look the same at any size.
+  float w = max(B.w, 0.8 * px);
+  float wk = B.w / w;
   float acc = 0.0;
   float dv0 = 0.0;   // distance from the middle of the ribbon
   float band = 0.0;  // how wide the ribbon is there
   float fade = 1.0;
-  float reach = sp * (1.0 + F.z * 0.4) + D.y * 4.0 + w * 6.0 + E.y * L;
+  float hs0 = sp + D.y + w;
+  float hazeReach = hs0 * (F.w > 0.0 ? 4.5 : 3.2) + E.y * L;
+  // Only near the strands is each one worked out; further out there is only haze.
+  float wander = F.z * 0.35;
+  // Particles turn into plain lines when they would sit closer than a few pixels.
+  float dots = D.z;
   if (M.y < 0.5) {
     // Across the canvas: x runs along the ribbon, the middle follows a wave.
     float x = q.x / L;
@@ -2473,50 +2480,63 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     float a = C.y * PI * x + M.w;
     float dc = C.x * C.y * PI / L * cos(a);
     dv0 = q.y - C.x * sin(a);
-    if (abs(dv0) > reach + abs(C.x) * 0.2) return col;
+    if (abs(dv0) > hazeReach + abs(C.x) * 0.2) return col;
     float tA = tw * PI * x + M.z;
     float ct = cos(tA);
     float st = sin(tA);
     float thick = sp * (1.0 - 0.4 * F.y * x * x);
     band = thick * abs(ct);
-    float gapW = 2.0 * L / max(D.w, 1.0);
-    for (int i = 0; i < 48; i++) {
-      if (i >= n) break;
-      float s = n > 1 ? float(i) / float(n - 1) * 2.0 - 1.0 : 0.0;
-      float wa = 2.3 * PI * x + float(i) * 1.7 + M.z;
-      float off = thick * (s * ct + F.z * 0.35 * sin(wa));
-      float slope = dc + thick * (-s * st * tw * PI + F.z * 0.35 * 2.3 * PI * cos(wa)) / L;
-      float d = (dv0 - off) / sqrt(1.0 + slope * slope);
-      if (abs(d) > w * 5.0) continue;
-      float line = exp(-d * d / (w * w));
-      if (D.z > 0.0) line = mix(line, ribbonDots(q.x / gapW + float(i) * 0.618, gapW, d, w), D.z);
-      // The edges of the band catch more light, like the rim of a turning sheet.
-      acc += line * (1.0 + F.x * 0.7 * s * st) * (1.0 + 1.5 * pow(abs(s), 8.0));
+    float slope0 = abs(dc) + thick * (tw * PI + wander * 2.3 * PI) / L;
+    if (abs(dv0) < thick * (1.0 + wander) + w * 5.0 * sqrt(1.0 + slope0 * slope0)) {
+      float gapW = 2.0 * L / max(D.w, 1.0);
+      dots *= smoothstep(2.5 * px, 5.0 * px, gapW);
+      // Each strand's own wander is a sine shifted by 1.7 radians per strand: turn it step by step.
+      float wa = 2.3 * PI * x + M.z;
+      vec2 sc = vec2(sin(wa), cos(wa));
+      const float c17 = -0.12884449;   // cos 1.7
+      const float s17 = 0.99166481;    // sin 1.7
+      for (int i = 0; i < 48; i++) {
+        if (i >= n) break;
+        float s = n > 1 ? float(i) / float(n - 1) * 2.0 - 1.0 : 0.0;
+        float off = thick * (s * ct + wander * sc.x);
+        float slope = dc + thick * (-s * st * tw * PI + wander * 2.3 * PI * sc.y) / L;
+        float d = (dv0 - off) * inversesqrt(1.0 + slope * slope);
+        sc = vec2(sc.x * c17 + sc.y * s17, sc.y * c17 - sc.x * s17);
+        if (abs(d) > w * 5.0) continue;
+        float line = exp(-d * d / (w * w));
+        if (dots > 0.0) line = mix(line, ribbonDots(q.x / gapW + float(i) * 0.618, gapW, d, w), dots);
+        // The edges of the band catch more light, like the rim of a turning sheet.
+        acc += line * (1.0 + F.x * 0.7 * s * st) * (1.0 + 1.5 * pow(abs(s), 8.0));
+      }
     }
   } else {
     // Around a ring: each strand is a ring of its own, shifted a little toward the offset angle,
     // its radius twisting in and out and wobbling.
     vec2 sh = vec2(cos(E.z), sin(E.z)) * E.y * L;
     float th0 = atan(q.y, q.x);
-    dv0 = length(q) - L * (1.0 + C.z * sin(C.w * th0 + M.w));
-    if (abs(dv0) > reach) return col;
+    float rw = L * (1.0 + C.z * sin(C.w * th0 + M.w));
+    dv0 = length(q) - rw;
+    if (abs(dv0) > hazeReach) return col;
     band = sp;
-    float gapW = TAU * L / max(D.w, 1.0);
-    for (int i = 0; i < 48; i++) {
-      if (i >= n) break;
-      float s = n > 1 ? float(i) / float(n - 1) * 2.0 - 1.0 : 0.0;
-      vec2 qi = q - sh * (s * 0.5 + 0.5);
-      float th = atan(qi.y, qi.x);
-      float tA = tw * th + M.z;
-      float R = L * (1.0 + C.z * sin(C.w * th + M.w)) + sp * (s * cos(tA) + F.z * 0.35 * sin(2.0 * th + float(i) * 1.7 + M.z));
-      float d = length(qi) - R;
-      if (abs(d) > w * 5.0) continue;
-      float line = exp(-d * d / (w * w));
-      if (D.z > 0.0) line = mix(line, ribbonDots(th / TAU * D.w + float(i) * 0.618, gapW, d, w), D.z);
-      acc += line * (1.0 + F.x * 0.7 * s * sin(tA));
+    if (abs(dv0) < sp * (1.0 + wander) + E.y * L + w * 5.0 + L * C.z * 0.2) {
+      float gapW = TAU * L / max(D.w, 1.0);
+      dots *= smoothstep(2.5 * px, 5.0 * px, gapW);
+      for (int i = 0; i < 48; i++) {
+        if (i >= n) break;
+        float s = n > 1 ? float(i) / float(n - 1) * 2.0 - 1.0 : 0.0;
+        vec2 qi = q - sh * (s * 0.5 + 0.5);
+        // The strands are shifted only a little, so the angle around the middle serves for all.
+        float tA = tw * th0 + M.z;
+        float R = rw + sp * (s * cos(tA) + wander * sin(2.0 * th0 + float(i) * 1.7 + M.z));
+        float d = length(qi) - R;
+        if (abs(d) > w * 5.0) continue;
+        float line = exp(-d * d / (w * w));
+        if (dots > 0.0) line = mix(line, ribbonDots(th0 / TAU * D.w + float(i) * 0.618, gapW, d, w), dots);
+        acc += line * (1.0 + F.x * 0.7 * s * sin(tA));
+      }
     }
   }
-  acc *= fade;
+  acc *= fade * wk;
   // A soft haze around the ribbon, and dust in it.
   float hs = band + D.y + w;
   float hz = exp(-dv0 * dv0 / (hs * hs)) * fade;
