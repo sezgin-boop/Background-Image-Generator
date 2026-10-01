@@ -40,7 +40,7 @@ const data = await page.evaluate(async () => {
   const { FORMATS } = await import('/js/layout/doc.js');
   return {
     niches: NICHES.map((n) => ({ id: n.id, name: n.name, tags: n.tags.filter((t) => t.id !== 'all').map((t) => ({ id: t.id, label: t.label })) })),
-    templates: TEMPLATES.map((t) => ({ id: t.id, name: t.name, niche: t.niche || '', tag: t.tag || '', cat: t.cat || '', story: t.story || 0, photos: t.photos || 0 })),
+    templates: TEMPLATES.filter((t) => !t.hidden).map((t) => ({ id: t.id, name: t.name, niche: t.niche || '', tag: t.tag || '', cat: t.cat || '', story: t.story || 0, photos: t.photos || 0, kit: !!t.kit })),
     carousels: CAROUSELS.map((c) => ({ id: c.id, name: c.name, niche: c.niche || '', count: c.count || 5, seamless: !!c.seamless })),
     formats: FORMATS.map((f) => ({ id: f.id, app: f.app, name: f.name, w: f.w, h: f.h })),
   };
@@ -224,7 +224,8 @@ for (const P of FORMAT_PAGES) {
     ];
   } else if (P.pick === 'collages') {
     const col = data.templates.filter((t) => t.cat === 'collage');
-    const by = [['story', 'For stories', (t) => !!t.story, 'ig-story'], ['two', '2 photos', (t) => !t.story && t.photos === 2], ['three', '3 photos', (t) => !t.story && t.photos === 3], ['four', '4 photos', (t) => !t.story && t.photos === 4], ['five', '5 or 6 photos', (t) => !t.story && (t.photos === 5 || t.photos === 6)], ['more', '7 photos or more', (t) => !t.story && t.photos >= 7], ['other', 'More collages', (t) => !t.story && !t.photos]];
+    // The collage library by how many photos each holds, then the story collages and the ones with words.
+    const by = [['two', '2 photos', (t) => t.kit && t.photos === 2], ['three', '3 photos', (t) => t.kit && t.photos === 3], ['four', '4 photos', (t) => t.kit && t.photos === 4], ['five', '5 photos', (t) => t.kit && t.photos === 5], ['six', '6 photos', (t) => t.kit && t.photos === 6], ['more', '7 photos or more', (t) => t.kit && t.photos >= 7], ['story', 'Made for stories', (t) => !t.kit && !!t.story, 'ig-story'], ['other', 'With words and frames', (t) => !t.kit && !t.story]];
     groups = by.map(([id, title, fits, format]) => ({ id, title, cards: col.filter(fits).map((t) => card('template', t, format || P.format, 'photo collage')) })).filter((g) => g.cards.length);
   }
   const count = groups.reduce((s, g) => s + g.cards.length, 0);

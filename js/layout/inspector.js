@@ -10,6 +10,8 @@ import { slider, select, segmented, toggle, color, textField, choices } from '..
 import { fitText, GLYPHS, sideColor } from './draw.js';
 import { fontPicker, nearestWeight } from './font-picker.js';
 import { COLLAGE_LOOK, LOOK_RANGES } from './collages.js';
+import { specOf, controlsOf, withCount, withEdge, variationsOf, specName, EDGE_OPTIONS, SHAPE_OPTIONS } from './collage-kit.js';
+import { layoutCells, cellCount, makeCut, shapeRing } from './collage-geo.js';
 import { clipOf, clipRange, clock, showAt, VIDEO_LIMITS } from './media.js';
 import { formatById, pageBg, SOLID_SHAPES } from './doc.js';
 import { IN_EFFECTS, OUT_EFFECTS, LOOP_EFFECTS, TEXT_ONLY, animOf } from './anim.js';
@@ -171,7 +173,81 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
   const syncCollageBoxes = () => [pageCollage, photoCollage].forEach((b) => b && !b.el.hidden && b.sync());
   const LOOK_LABELS = { gap: ['Spacing', 'Room between the photos'], radius: ['Corners', 'How round the photos’ corners are'], pad: ['Margin', 'Room around the whole collage'] };
 
-  /** A page made from a collage: its spacing, corners and margin, and ways to fill and change it. */
+  // The layout of a library collage (how many photos, the edges, the shape…), as a store the
+  // controls can edit: each change lays the frames out again and keeps the photos.
+  const kitOf = () => {
+    const t = actions.collageOf(store.doc, store.page);
+    return t?.kit ? t : null;
+  };
+  const specStore = {
+    get state() {
+      const t = kitOf();
+      return t ? specOf(t, { collage: store.doc.pages[store.page]?.collage }) : {};
+    },
+    view() {
+      return this.state;
+    },
+    set(path, value, { commit = true } = {}) {
+      if (!kitOf()) return;
+      actions.setCollageLayout({ ...this.state, [path]: value }, { live: !commit });
+      syncCollageBoxes();
+    },
+    commit() {
+      store.commit();
+      store.emit('collage');
+      syncCollageBoxes();
+    },
+    keys: null,
+  };
+  const setSpec = (spec) => {
+    actions.setCollageLayout(spec);
+    syncCollageBoxes();
+  };
+  const AMT_LABELS = { slant: 'Slant', wave: 'Wave height', zigzag: 'Tooth size', chevron: 'Point', arc: 'Curve' };
+
+  /** A small drawing of a layout on the page's shape: its frames in light gray. */
+  function drawLayout(canvas, spec, W, H) {
+    const s = Math.min(2, window.devicePixelRatio || 1);
+    const tw = canvas.clientWidth || 64;
+    const th = Math.round((tw * H) / W);
+    canvas.width = Math.round(tw * s);
+    canvas.height = Math.round(th * s);
+    canvas.style.height = `${th}px`;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(s, s);
+    const cells = layoutCells(spec, { x: 0, y: 0, w: tw, h: th }, { gap: Math.max(2, tw * 0.035) });
+    ctx.fillStyle = 'rgba(232, 232, 240, 0.86)';
+    for (const c of cells) {
+      ctx.beginPath();
+      if (c.rect) ctx.rect(c.x, c.y, c.w, c.h);
+      else {
+        for (const ring of [c.pts, ...(c.holes || [])]) {
+          ring.forEach(([x, y], i) => (i ? ctx.lineTo(c.x + x * c.w, c.y + y * c.h) : ctx.moveTo(c.x + x * c.w, c.y + y * c.h)));
+          ctx.closePath();
+        }
+      }
+      ctx.fill('evenodd');
+    }
+  }
+
+  // Little drawings for the edge and shape pickers, made with the collages' own geometry.
+  const svgPath = (pts, close) => `M${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L')}${close ? 'Z' : ''}`;
+  const svgIcon = (d, fill) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 28 18');
+    svg.setAttribute('width', '28');
+    svg.setAttribute('height', '18');
+    svg.innerHTML = `<path d="${d}" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${fill ? 0 : 1.8}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return svg;
+  };
+  const edgeIcon = (edge) => {
+    const cut = makeCut(edge, 9, edge === 'slant' ? 10 : 9, [2, 26], edge === 'zigzag' ? 3 : 1);
+    const us = [2, ...cut.us.filter((u) => u > 2 && u < 26), 26];
+    return svgIcon(svgPath(us.map((u) => [u, cut.f(u)])), false);
+  };
+  const shapeIcon = (shape) => svgIcon(svgPath(shapeRing(shape, [14, 9], 16), true), true);
+
+  /** A page made from a collage: its layout, spacing, corners and margin, variations of it, and ways to fill and change it. */
   function collageBox() {
     const name = h('b');
     const sliders = Object.entries(LOOK_LABELS).map(([key, [label, hint]]) => ({
@@ -179,14 +255,68 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       ctl: slider(lookStore, { path: key, label, hint, min: LOOK_RANGES[key][0], max: LOOK_RANGES[key][1], step: 1, unit: 'px' }),
     }));
     const btn = (ic, label, title, fn) => h('button', { type: 'button', class: 'btn small', title, onclick: fn }, icon(ic, 14), label);
+
+    // How many photos.
+    const countN = h('b', { class: 'lp-count-n' });
+    const step = (d) => {
+      const spec = specStore.state;
+      setSpec(withCount(spec, cellCount(spec) + d));
+    };
+    const minus = h('button', { type: 'button', class: 'icon-btn small', title: 'One photo fewer', 'aria-label': 'One photo fewer', onclick: () => step(-1) }, '−');
+    const plus = h('button', { type: 'button', class: 'icon-btn small', title: 'One photo more', 'aria-label': 'One photo more', onclick: () => step(1) }, icon('plus', 14));
+    const countRow = h('div', { class: 'ctl lp-count' }, h('span', { class: 'ctl-label' }, 'Photos'), h('div', { class: 'lp-count-step' }, minus, countN, plus));
+    // The edges between the photos.
+    const pickBtn = (v, label, glyph, fn) => h('button', { type: 'button', class: 'choice-btn', 'data-v': v, title: label, onclick: fn }, h('span', { class: 'choice-glyph' }, glyph), h('span', { class: 'choice-label' }, label));
+    const edgeBtns = EDGE_OPTIONS.map(([v, label]) => pickBtn(v, label, edgeIcon(v), () => setSpec(withEdge(specStore.state, v))));
+    const edgeRow = h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Edges'), h('div', { class: 'choice-grid lp-pick-3' }, edgeBtns));
+    const amt = slider(specStore, { path: 'amt', label: 'Bend', min: 0.02, max: 1.2, step: 0.01 });
+    const waves = slider(specStore, { path: 'waves', label: 'Waves', min: 0.5, max: 6, step: 0.5 });
+    const teeth = slider(specStore, { path: 'waves', label: 'Teeth', min: 1, max: 10, step: 1, integer: true });
+    // The shape in the middle.
+    const shapeBtns = SHAPE_OPTIONS.map(([v, label]) => pickBtn(v, label, shapeIcon(v), () => specStore.set('shape', v)));
+    const shapeRow = h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Shape'), h('div', { class: 'choice-grid lp-pick-5' }, shapeBtns));
+    const size = slider(specStore, { path: 'size', label: 'Shape size', min: 0.2, max: 0.9, step: 0.01 });
+    const bal = slider(specStore, { path: 'bal', label: 'Balance', min: 0.2, max: 0.8, step: 0.01, hint: 'How much room the first part takes' });
+    const cx = slider(specStore, { path: 'cx', label: 'Middle across', min: 0.15, max: 0.85, step: 0.01 });
+    const cy = slider(specStore, { path: 'cy', label: 'Middle down', min: 0.15, max: 0.85, step: 0.01 });
+    const rot = slider(specStore, { path: 'rot', label: 'Turn the lines', min: -180, max: 180, step: 1, unit: '°' });
+    // Mirrored, flipped, turned.
+    const flipBtn = (key, ic, label, title) => h('button', { type: 'button', class: 'btn small', 'data-k': key, title, onclick: () => specStore.set(key, !specStore.state[key]) }, icon(ic, 14), label);
+    const flips = [flipBtn('mx', 'reverse', 'Mirror', 'Mirror it left to right'), flipBtn('my', 'swap', 'Flip', 'Flip it top to bottom'), flipBtn('turn', 'reset', 'Turn', 'Rows become columns')];
+    const flipRow = h('div', { class: 'lp-collage-btns lp-flips' }, ...flips);
+    // Variations of this collage.
+    const varGrid = h('div', { class: 'lp-vars' });
+    let varKey = '';
+    const varsHead = h('div', { class: 'subhead lp-vars-head' }, 'Variations');
+    const kitEls = [countRow, varsHead, varGrid, edgeRow, amt.el, waves.el, teeth.el, shapeRow, size.el, bal.el, flipRow, cx.el, cy.el, rot.el];
+
+    // The variations come first: picking one is the quickest way to a different look.
     const el = h('div', { class: 'lp-collage' },
       h('div', { class: 'lp-collage-head' }, icon('grid', 15), name),
+      ...kitEls,
       ...sliders.map((s) => s.ctl.el),
       h('div', { class: 'lp-collage-btns' },
         btn('upload', 'Add photos', 'Add several photos: they fill the frames in order', () => onAddPhotos?.()),
         btn('dice', 'Shuffle', 'Move the photos around the frames', () => actions.shufflePhotos()),
         btn('layout', 'Other layouts', 'Collages for the same photos', () => onCollages?.())),
       h('p', { class: 'note' }, 'Drag a photo onto another to swap them.'));
+
+    function syncVariations(spec) {
+      const d = store.doc;
+      const key = JSON.stringify([spec, d.w, d.h]);
+      if (key === varKey) return;
+      varKey = key;
+      const cur = JSON.stringify(spec);
+      const tiles = variationsOf(spec, { max: 12 }).map((v) => {
+        const c = h('canvas', { class: 'lp-var-c' });
+        const b = h('button', { type: 'button', class: `lp-var${JSON.stringify(v.spec) === cur ? ' active' : ''}`, title: `${v.label} · ${cellCount(v.spec)} photos`, onclick: () => setSpec(v.spec) }, c);
+        return { b, c, spec: v.spec };
+      });
+      varGrid.replaceChildren(...tiles.map((x) => x.b));
+      // Drawn once they are laid out (their width decides the drawing's size).
+      requestAnimationFrame(() => tiles.forEach((x) => drawLayout(x.c, x.spec, d.w, d.h)));
+    }
+
     return {
       el,
       sync() {
@@ -194,7 +324,36 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
         el.hidden = !t;
         if (el.parentElement) el.parentElement.hidden = !t;
         if (!t) return;
-        name.textContent = `Collage · ${t.name}`;
+        const kit = !!t.kit;
+        const spec = kit ? specStore.state : null;
+        name.textContent = `Collage · ${kit ? specName(t, spec) : t.name}`;
+        for (const k of kitEls) k.hidden = !kit;
+        if (kit) {
+          const c = controlsOf(spec);
+          const edge = spec.edge || 'straight';
+          const n = cellCount(spec);
+          countRow.hidden = !c.count;
+          countN.textContent = `${n}`;
+          minus.disabled = n <= (spec.fam === 'center' ? 1 : 2);
+          plus.disabled = n >= (spec.fam === 'strips' || spec.fam === 'burst' ? 12 : spec.fam === 'center' ? 9 : 16);
+          edgeRow.hidden = !c.edges;
+          edgeBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === edge));
+          amt.el.hidden = !c.edges || edge === 'straight';
+          amt.el.querySelector('.ctl-label').textContent = AMT_LABELS[edge] || 'Bend';
+          waves.el.hidden = !c.edges || edge !== 'wave';
+          teeth.el.hidden = !c.edges || edge !== 'zigzag';
+          shapeRow.hidden = !c.shape;
+          shapeBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === spec.shape));
+          size.el.hidden = !c.size;
+          bal.el.hidden = !c.balance;
+          cx.el.hidden = !c.middle;
+          cy.el.hidden = !c.middle;
+          rot.el.hidden = !c.middle;
+          flips.forEach((b) => b.classList.toggle('active', !!spec[b.dataset.k]));
+          const full = { ...spec, amt: spec.amt ?? 0.12, waves: spec.waves ?? (edge === 'zigzag' ? 3 : 1), size: spec.size ?? 0.5, bal: spec.bal ?? 0.5, cx: spec.cx ?? 0.5, cy: spec.cy ?? 0.5, rot: spec.rot ?? -90 };
+          for (const ctl of [amt, waves, teeth, size, bal, cx, cy, rot]) if (!ctl.el.hidden) ctl.sync(full);
+          syncVariations(spec);
+        }
         const adjust = t.adjust ?? ['gap', 'radius', 'pad'];
         const st = lookStore.state;
         for (const s of sliders) {
@@ -461,8 +620,8 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     group('', [segmented(elStore, { path: 'mono', label: 'Logo color', options: [{ value: '', label: 'Its own' }, { value: '#ffffff', label: 'White' }, { value: '#15151a', label: 'Black' }], when: (s) => s.role === 'logo' })]),
     group('Frame', [
       segmented(elStore, { path: 'shape', label: 'Shape', options: FRAME_SHAPES, when: (s) => !s.pts }),
-      // A slanted frame (from a collage) can go back to its slant after trying another shape.
-      segmented(elStore, { path: 'shape', label: 'Shape', options: [...FRAME_SHAPES, { value: 'poly', label: 'Slant' }], when: (s) => !!s.pts }),
+      // A collage's slanted or shaped frame can go back to its own outline after trying another shape.
+      segmented(elStore, { path: 'shape', label: 'Shape', options: [...FRAME_SHAPES, { value: 'poly', label: 'Collage' }], when: (s) => !!s.pts }),
       slider(elStore, { path: 'radius', label: 'Corners', min: 0, max: 400, step: 1, unit: 'px', def: 0, when: (s) => s.shape === 'rect' }),
       slider(elStore, { path: 'zoom', label: 'Zoom', min: 1, max: 5, step: 0.01, def: 1 }),
       segmented(elStore, { path: 'fit', label: 'Fit', options: [{ value: 'cover', label: 'Fill the frame' }, { value: 'contain', label: 'Whole photo' }] }),

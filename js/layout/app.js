@@ -358,14 +358,14 @@ async function main() {
       else await actions.applyTemplate(kitStart.id);
     } else if (mode === 'collage') {
       if (f.pages) await actions.applyCarousel('collage-dump', f.pages);
-      else await actions.applyTemplate(tall ? 'c-story-stack' : size.w > size.h * 1.3 ? 'c-trio-left' : 'c-quad');
+      else await actions.applyTemplate(tall ? 'k3-rows' : size.w > size.h * 1.3 ? 'k3-left' : 'k4-grid');
     } else if (mode === 'template') {
       if (f.pages) await actions.applyCarousel(f.id === 'li-carousel' ? 'linkedin' : f.id === 'tiktok-carousel' ? 'photo-dump' : 'tips', f.pages);
       else if (f.id !== 'custom') await actions.applyTemplate(f.id === 'yt-thumb' ? 'thumbnail' : tall ? 'new-post' : 'photo-card');
     }
     store.commit();
     panels.setView('templates');
-    if (mode === 'collage' && !f.pages) panels.showCollages();
+    if ((mode === 'collage' || picked?.cat === 'collage') && !f.pages) panels.showCollages();
     else if (kit || kitStart?.niche) panels.showNiche(kit?.id || kitStart.niche, f.pages ? 'carousel' : 'single');
     else if (f.pages) panels.showCarousels();
   }
@@ -865,7 +865,7 @@ async function main() {
     const f = asked.id === params.get('format') && !!asked.pages === !!linkCar ? asked : formatById(linkCar ? 'ig-carousel' : 'ig-post');
     pendingBg = t.bgs?.[0] ? presetBg(t.bgs[0]) : null;
     startNew(f, { w: f.w, h: f.h }, 'template', t.niche || '', linkTpl ? { template: t.id } : { carousel: t.id })
-      .then(() => toast(`${t.name}: tap a photo to add yours, tap text to write`, { ms: 4200 }));
+      .then(() => toast(t.cat === 'collage' ? `${t.name}: add your photos, then change it on the right` : `${t.name}: tap a photo to add yours, tap text to write`, { ms: 4200 }));
   } else if (handoff?.format) {
     const f = handoff.format;
     startNew(f, { w: f.w, h: f.h }, 'template', handoff.niche, handoff).then(() => toast('Your studio design is the background. Tap a photo to add yours, tap text to write.', { ms: 4200 }));

@@ -202,11 +202,11 @@ export const FORMAT_PAGES = [
   {
     slug: 'photo-collage', format: 'ig-post', short: 'Photo collages', word: 'photo collage',
     title: 'Photo Collage Templates for Instagram, Free',
-    desc: '{n} free photo collage templates for 2 to 12 photos: grids, mosaics, film strips, polaroids and story collages. Edit online.',
+    desc: '{n} free photo collage templates for 2 to 16 photos: grids, stacked strips, slanted, wavy and zigzag collages, a heart, circle or diamond in the middle, polaroids and story collages. Edit online.',
     h1: 'Photo collage templates',
-    lede: 'Grids, mosaics, a film strip, polaroids, a scrapbook and story collages for 2 to 12 photos.',
+    lede: 'Grids, stacked strips, slanted and wavy cuts, a heart or a circle in the middle, polaroids and story collages for 2 to 16 photos.',
     intro: [
-      'Drop your photos in and they fill the frames in order. Set the spacing and the corners with a slider, and swap or shuffle photos between frames.',
+      'Drop your photos in and they fill the frames in order. Then change the collage: more or fewer photos, straight, slanted, wavy or zigzag edges, the shape in the middle, the spacing and the corners, or pick one of its variations.',
       'Every collage works as a post, a story or a carousel photo dump, on a background that can move.',
     ],
     pick: 'collages',

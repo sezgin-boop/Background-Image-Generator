@@ -7,6 +7,38 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-01',
+    date: '2026-10-01',
+    title: 'Photo collages you can change',
+    summary: 'More than 75 photo collages in Layouts for 2 to 16 photos, each one changeable: more or fewer photos, straight, slanted, wavy or zigzag edges, a heart or a circle in the middle, and variations of the one you picked.',
+    items: [
+      {
+        icon: 'grid', tone: 'violet', title: 'Collage library',
+        short: '77 photo collages for 2 to 16 photos, by how many photos they hold.',
+        text: 'The Collages tab in Layouts now has 77 photo collages, in sections by how many photos they hold (2 to 16): rows and columns, one big photo with smaller ones, mosaics, slanted, wavy, zigzag and chevron cuts, slices from a point, and a heart, circle, diamond, hexagon or star in the middle. Filters show the ones with shapes, the ones with words and frames, and the ones made for stories.',
+        try: { type: 'link', href: '/layouts?template=k5-heart&format=ig-post', label: 'Try the heart collage' },
+      },
+      {
+        icon: 'sparkles', tone: 'mint', title: 'Variations',
+        short: 'Pick a collage, then see variations of it and switch in one click.',
+        text: 'Pick a collage and the panel on the right shows variations of it: other edges, other shapes, a photo more or fewer, mirrored, flipped or turned, and the other collages with as many photos. One click switches, and your photos stay in their frames.',
+        try: { type: 'link', href: '/layouts?template=k4-grid&format=ig-post', label: 'Open a collage' },
+      },
+      {
+        icon: 'sliders', tone: 'amber', title: 'Change any collage',
+        short: 'More or fewer photos, the edges, the shape, the balance, spacing and corners.',
+        text: 'Every collage in the library can be changed: add or remove photos with + and −, make the edges straight, slanted, wavy, zigzag, a chevron or a curve (and how much), pick the shape in the middle and its size, give the big photo more or less room, mirror, flip or turn it, and set the spacing, the corners (round on every shape, not only boxes) and the margin. Photos left over when there are fewer frames come back when you add frames again.',
+        try: { type: 'link', href: '/layouts?template=k3-wave&format=ig-post', label: 'Try the wave collage' },
+      },
+      {
+        icon: 'rows', tone: 'violet', title: 'Stacked strips, up to 12',
+        short: 'Photos stacked in strips, from 2 up to 12, for posts and stories.',
+        text: 'Photos stacked one under another in strips, now from 2 up to 12 of them: a story of your day, a recipe step by step, a whole trip. They can be columns instead, and their edges slanted or wavy like any other collage.',
+        try: { type: 'link', href: '/layouts?template=k6-rows&format=ig-story', label: 'Try six strips' },
+      },
+    ],
+  },
+  {
     id: '2026-09-30',
     date: '2026-09-30',
     title: 'Layouts: posts, stories and carousels',

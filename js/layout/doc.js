@@ -130,6 +130,7 @@ function cleanElement(raw) {
   if (el.type === 'photo' && typeof el.src !== 'string') el.src = '';
   if (el.type === 'photo' && !(typeof el.mono === 'string' && /^(#[0-9a-f]{6})?$/i.test(el.mono))) el.mono = '';
   if (el.pts && !(Array.isArray(el.pts) && el.pts.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) delete el.pts;
+  if (el.holes && !(Array.isArray(el.holes) && el.holes.length <= 4 && el.holes.every((r) => Array.isArray(r) && r.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite))))) delete el.holes;
   if (el.shape === 'poly' && !el.pts) el.shape = 'rect';
   if ('anim' in el) {
     el.anim = cleanAnim(el.anim);
@@ -148,11 +149,60 @@ export function newPage(props = {}) {
   return { id: uid(), elements: [], bg: null, template: '', role: '', k: 0, collage: null, ...props };
 }
 
-/** A collage look from anything saved: numbers in range, or null. */
+const clampNum = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined);
+
+/** A tree of rows and columns from anything saved (see collage-geo.js), or 0 (one photo). */
+function cleanNode(v, depth = 0) {
+  if (!isObj(v) || depth > 4) return 0;
+  const out = { d: v.d === 'v' ? 'v' : 'h' };
+  if (Array.isArray(v.w)) out.w = v.w.slice(0, 12).map((x) => clampNum(x, 0.05, 20) ?? 1);
+  if (Array.isArray(v.k)) out.k = v.k.slice(0, 12).map((x) => cleanNode(x, depth + 1));
+  if (!out.w && !out.k) out.n = Math.round(clampNum(v.n, 1, 12) ?? 2);
+  return out;
+}
+
+/** A library collage's layout from anything saved: known keys, in range. */
+function cleanSpec(v) {
+  if (!isObj(v) || !['tree', 'strips', 'grid', 'burst', 'center'].includes(v.fam)) return undefined;
+  const o = { fam: v.fam };
+  if (typeof v.of === 'string' && /^[\w-]{1,40}$/.test(v.of)) o.of = v.of;
+  if (v.fam === 'tree') o.tree = cleanNode(v.tree) || { d: 'h', n: 2 };
+  for (const [k, lo, hi] of [['n', 0, 16], ['rows', 1, 8], ['cols', 1, 8]]) {
+    const x = clampNum(v[k], lo, hi);
+    if (x != null) o[k] = Math.round(x);
+  }
+  for (const [k, lo, hi] of [['amt', 0, 2], ['waves', 0.5, 8], ['bal', 0.15, 0.85], ['size', 0.1, 0.95], ['cx', 0.05, 0.95], ['cy', 0.05, 0.95], ['rot', -360, 360]]) {
+    const x = clampNum(v[k], lo, hi);
+    if (x != null) o[k] = x;
+  }
+  if (v.dir === 'h' || v.dir === 'v') o.dir = v.dir;
+  if (['straight', 'slant', 'wave', 'zigzag', 'chevron', 'arc'].includes(v.edge)) o.edge = v.edge;
+  if (['circle', 'heart', 'diamond', 'hexagon', 'star'].includes(v.shape)) o.shape = v.shape;
+  for (const k of ['mx', 'my', 'turn']) if (v[k] === true) o[k] = true;
+  return o;
+}
+
+/** Photos kept aside by a collage that has fewer frames now. */
+function cleanSpare(v) {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.slice(0, 24).filter((m) => isObj(m) && typeof m.src === 'string' && m.src.length < 4000).map((m) => {
+    const o = { src: m.src };
+    for (const k of ['fx', 'fy', 'zoom', 'trimStart', 'trimEnd', 'volume']) if (Number.isFinite(m[k])) o[k] = m[k];
+    for (const k of ['flipX', 'sound']) if (typeof m[k] === 'boolean') o[k] = m[k];
+    return o;
+  });
+  return out.length ? out : undefined;
+}
+
+/** A collage look from anything saved: numbers in range (and a library collage's layout), or null. */
 export function cleanLook(v) {
   if (!isObj(v)) return null;
   const out = {};
   for (const [k, max] of [['gap', 80], ['radius', 120], ['pad', 160]]) if (Number.isFinite(v[k])) out[k] = Math.min(max, Math.max(0, v[k]));
+  const opt = cleanSpec(v.opt);
+  if (opt) out.opt = opt;
+  const spare = cleanSpare(v.spare);
+  if (spare) out.spare = spare;
   return Object.keys(out).length ? out : null;
 }
 
