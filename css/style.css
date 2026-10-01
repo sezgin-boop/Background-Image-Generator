@@ -1041,6 +1041,13 @@ kbd {
 }
 
 .mobile-tabs { display: none; }
+.stage-grip { display: none; }
+@media (max-width: 1000px) {
+  /* The grab bar under the pinned preview (see stage-grip.js). */
+  .stage-grip { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; justify-content: center; align-items: flex-end; height: 22px; padding-bottom: 5px; touch-action: none; cursor: grab; outline: none; }
+  .stage-grip::before { content: ''; width: 42px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.34); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); transition: background 0.15s, width 0.15s; }
+  .stage-grip.dragging::before, .stage-grip:focus-visible::before { width: 54px; background: rgba(255, 255, 255, 0.7); }
+}
 
 @media (max-width: 1000px) {
   /* The page (not <body>) scrolls, so the top bar, preview and tabs can stay pinned: a scrolling

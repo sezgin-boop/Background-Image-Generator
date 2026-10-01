@@ -14,6 +14,7 @@ import { CYCLE, PALETTES, applyPalette } from './palettes.js';
 import { renderThumbnailAsync } from './export.js';
 import { staticThumb } from './preset-thumbs.js';
 import { h, icon, toast } from './ui/dom.js';
+import { stageGrip } from './ui/stage-grip.js';
 import { buildPanels } from './ui/panels.js';
 import { createStage } from './ui/stage.js';
 import { createExportDialog } from './ui/export-dialog.js';
@@ -373,6 +374,8 @@ async function main() {
 
   // Drop a picture on the canvas to use it as the image layer.
   const stageEl = $('stage');
+  // On phones a grab bar under the preview makes it bigger or smaller.
+  stageGrip(stageEl);
   stageEl.addEventListener('dragover', (e) => {
     if (![...(e.dataTransfer?.items || [])].some((it) => it.kind === 'file')) return;
     e.preventDefault();

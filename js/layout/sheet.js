@@ -140,3 +140,48 @@ export function sheetGrip(sheet, { key, onClose, gripHost = sheet }) {
   apply();
   return { apply, setSize };
 }
+
+/**
+ * On narrow screens the board makes room for the open sheet: it ends where the sheet begins, so
+ * the page fits (and stays in view) above it and changes made in the sheet show as they happen.
+ * When a sheet is so tall that hardly any board would be left, the board stays whole under it.
+ */
+export function fitBoardAbove(stage, boardEl, sheets) {
+  const narrow = window.matchMedia('(max-width: 1000px)');
+  let timer = 0;
+  let last = -1;
+  function fit() {
+    timer = 0;
+    // While a sheet is being dragged the board waits: it lays out again once the sheet settles.
+    if (sheets.some((s) => s.classList.contains('dragging'))) return;
+    let cover = 0;
+    if (narrow.matches) {
+      const st = stage.getBoundingClientRect();
+      let top = st.bottom;
+      for (const s of sheets) {
+        if (getComputedStyle(s).display === 'none') continue;
+        const r = s.getBoundingClientRect();
+        if (r.height > 0) top = Math.min(top, r.top);
+      }
+      cover = Math.max(0, Math.round(st.bottom - top));
+      if (st.height - cover < 150) cover = 0;
+    }
+    if (cover === last) return;
+    last = cover;
+    boardEl.style.bottom = cover ? `${cover}px` : '';
+  }
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(fit, 70);
+  };
+  const ro = new ResizeObserver(later);
+  sheets.forEach((s) => ro.observe(s));
+  ro.observe(stage);
+  // Opening or closing a sheet shows or hides it (no size change to observe on the way out).
+  new MutationObserver(later).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  sheets.forEach((s) => s.addEventListener('transitionend', later));
+  window.addEventListener('pointerup', later);
+  narrow.addEventListener?.('change', later);
+  later();
+  return { fit };
+}

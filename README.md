@@ -199,7 +199,7 @@ The Export window lists every kind of export on the left (Make a post, Image, Vi
 - **Surprise within a style.** Under the palettes of Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk and Skyline, **Surprise** picks another of the style's palettes, new settings within ranges that always look good, and a new seed. The top bar's **Surprise** (Shift+R) still makes a whole new scene.
 - A fullscreen preview (free users see a small "Made with Hueloop" mark there on designs with Pro content, as on their free exports), a timeline above the canvas, and on-canvas handles for mesh points, the focus point, objects, object size, light-line points, the glass mask, the picture and the text.
 - The preview automatically lowers its resolution to keep editing smooth.
-- **On phones** the top bar and the live preview stay pinned at the top while you scroll the controls, so every change shows in real time. Tabs switch between Presets, Design and Effects, and the preview grows when the keyframe editor is open.
+- **On phones** the top bar and the live preview stay pinned at the top while you scroll the controls, so every change shows in real time. Tabs switch between Presets, Design and Effects, and the preview grows when the keyframe editor is open. A grab bar under the preview (`js/ui/stage-grip.js`) drags it bigger or smaller (a quarter to almost three quarters of the screen; a tap switches between the usual size and a big one), and the size is remembered.
 
 ### Layouts
 **hueloop.app/layouts** makes posts, stories and carousels for social media on Hueloop backgrounds, which can keep moving.
@@ -219,7 +219,7 @@ The Export window lists every kind of export on the left (Make a post, Image, Vi
 - **Preview.** The layout on a phone, as a feed post you can swipe through (with dots) or a story with its progress bars.
 - **Export.** PNG or JPG at 1× or 2× (a picture per page, numbered in a ZIP for carousels), a PDF with a page per slide for LinkedIn, or MP4 with the background (and your videos) moving (one or more loops, or as long as your videos, up to 60 s; 30 or 60 fps; all pages are encoded side by side from one strip when seamless, so they line up). Phones get a **Share** button that hands the files to the share sheet. Everything in Layouts is free (every template, background and export option, with no mark); free accounts get 2 exports a day, and a whole carousel counts as one. Pro is unlimited.
 - **Your layouts.** Everything is saved in the browser as you work (IndexedDB, with a thumbnail), so **New** never loses the last one; **Your layouts** reopens or deletes them.
-- **On phones** the board fills the screen, the panels open as sheets from a tab bar at the bottom, and the inspector slides up when something is selected. Both sheets have a grab bar (`js/layout/sheet.js`): drag it (or a panel's title) up or down and the sheet settles at about a third, half or nearly all of the room above the tabs; flick or drag it down to put it away (the inspector lets go of the selection); tap the bar to switch between half and tall. The size is remembered per sheet.
+- **On phones** the board fills the screen, the panels open as sheets from a tab bar at the bottom, and the inspector slides up when something is selected. Both sheets have a grab bar (`js/layout/sheet.js`): drag it (or a panel's title) up or down and the sheet settles at about a third, half or nearly all of the room above the tabs; flick or drag it down to put it away (the inspector lets go of the selection); tap the bar to switch between half and tall. The size is remembered per sheet. The board ends where the open sheet begins (`fitBoardAbove`), so the page fits above it and changes show as you make them (it lays out again once a sheet settles; with a sheet so tall that hardly any board would be left, the board stays whole under it).
 
 ### Hueloop Pro
 Hueloop is free to use, with a paid **Pro** plan: **€5.99 a month** (tagged as a launch price) or **€34.99 once** (lifetime).
@@ -373,7 +373,8 @@ js/layout/timeline.js   The timeline under the board: rows, bars, keyframes, pla
 js/layout/collages.js   Photo collages with words and frames: masonry, film strip, polaroids, scrapbook, mood board, story collages, and their look
 js/layout/collage-kit.js  The collage library: 77 changeable collages for 2 to 16 photos, their controls and variations
 js/layout/collage-geo.js  Collage geometry: shaped cuts, rows and columns, slices, a shape in the middle, spacing and round corners
-js/layout/sheet.js     Phones: the grab bar that drags the panel and inspector sheets taller, shorter or away
+js/ui/stage-grip.js     Phones: the grab bar under the studio's pinned preview that makes it bigger or smaller
+js/layout/sheet.js     Phones: the grab bar that drags the panel and inspector sheets taller, shorter or away, and the board fitting above them
 js/layout/niches.js     Niche kits: their tags, backgrounds, fonts and what a new layout starts from
 js/layout/niche-beauty.js  The Beauty & makeup kit: its page templates and carousels
 js/layout/niche-kit.js  Blueprints the other kits are made from (layouts that take a kit's style and words)
