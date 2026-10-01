@@ -52,10 +52,17 @@ export function textureControls(store) {
       { value: 'both', label: 'Both' },
     ] }),
     slider(store, { path: 'texture.light', label: 'Light from', min: -180, max: 180, step: 1, unit: '°', when: is('crumpled', 'canvas'), hint: 'Which way the light falls on creases and threads' }),
-    slider(store, { path: 'texture.flicker', label: 'Flicker', min: 0, max: 24, step: 1, integer: true, unit: 'fps', when: (s) => on(s) && motion(s) && !is('canvas', 'plaster', 'crumpled')(s), hint: 'How many times a second the scratches and specks jump (0 keeps them still)', format: (v) => (v > 0 ? `${v} fps` : 'Still') }),
     subhead('Paper tone', { when: on }),
     slider(store, { path: 'texture.tint', label: 'Tone', min: 0, max: 1, step: 0.01, when: on, hint: 'How much the design takes the paper’s color' }),
     color(store, { path: 'texture.color', label: 'Paper color', when: (s) => on(s) && s.texture.tint > 0 }),
     slider(store, { path: 'texture.seed', label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: on, hint: 'Another arrangement of the same texture' }),
+    subhead('Texture motion', { when: (s) => on(s) && motion(s), hint: 'How the texture moves while the design plays. Every motion loops seamlessly' }),
+    slider(store, { path: 'texture.flicker', label: 'Flicker', min: 0, max: 24, step: 1, integer: true, when: (s) => on(s) && motion(s), hint: 'How many times a second it changes: dust and film scratches jump, paper, canvas and plaster boil like hand-drawn film (0 keeps it still)', format: (v) => (v > 0 ? `${v} fps` : 'Still') }),
+    slider(store, { path: 'texture.drift', label: 'Drift', min: 0, max: 1, step: 0.01, when: (s) => on(s) && motion(s), hint: 'The texture glides round in a slow circle, as if the paper moved under the light' }),
+    slider(store, { path: 'texture.driftCycles', label: 'Drift cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => on(s) && motion(s) && s.texture.drift > 0, hint: 'Times round per loop' }),
+    slider(store, { path: 'texture.shake', label: 'Shake', min: 0, max: 1, step: 0.01, when: (s) => on(s) && motion(s), hint: 'Jitters like film running through a projector (as often as it flickers, or 12 times a second)' }),
+    slider(store, { path: 'texture.pulse', label: 'Pulse', min: 0, max: 1, step: 0.01, when: (s) => on(s) && motion(s), hint: 'The texture fades out and back in' }),
+    slider(store, { path: 'texture.pulseCycles', label: 'Pulse cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => on(s) && motion(s) && s.texture.pulse > 0, hint: 'Times per loop' }),
+    note('Every slider here can be keyframed too: press its ◆ to animate it along the timeline.', { when: (s) => on(s) && motion(s) }),
   ];
 }

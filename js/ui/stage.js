@@ -204,9 +204,10 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     if (key === pathKey) return;
     pathKey = key;
     const pts = [];
+    const fx = Renderer.objectScale(s, aspectOf());
     for (let k = 0; k <= 96; k++) {
       const e = animate(s, k / 96).elements[i];
-      if (e) pts.push(`${(e.x * fit.w).toFixed(1)},${(e.y * fit.h).toFixed(1)}`);
+      if (e) pts.push(`${((0.5 + (e.x - 0.5) * fx) * fit.w).toFixed(1)},${(e.y * fit.h).toFixed(1)}`);
     }
     pathSvg.setAttribute('width', fit.w);
     pathSvg.setAttribute('height', fit.h);
@@ -234,12 +235,14 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
       dragHandle(el, (x, y) => {
         const e = store.view().elements[i];
         if (!e) return;
+        // Objects may be placed across a narrower frame than the canvas (objectFrame).
+        const fx = Renderer.objectScale(store.view(), aspectOf());
         if (e.type === 'line') {
           if (!start) return;
-          store.setMany({ [`elements.${i}.x`]: r3(start.ox + x - start.px), [`elements.${i}.y`]: r3(start.oy + y - start.py) }, { commit: false, path: 'elements' });
+          store.setMany({ [`elements.${i}.x`]: r3(start.ox + (x - start.px) / fx), [`elements.${i}.y`]: r3(start.oy + y - start.py) }, { commit: false, path: 'elements' });
         } else {
-          const pose = Renderer.elementPose(e, i, T());
-          store.setMany({ [`elements.${i}.x`]: r3(x - (pose.x - e.x)), [`elements.${i}.y`]: r3(y - (pose.y - e.y)) }, { commit: false, path: 'elements' });
+          const pose = Renderer.elementPose(e, i, T(), fx);
+          store.setMany({ [`elements.${i}.x`]: r3(e.x + (x - pose.x) / fx), [`elements.${i}.y`]: r3(y - (pose.y - e.y)) }, { commit: false, path: 'elements' });
         }
       }, (px, py) => {
         const e = store.view().elements[i];
@@ -254,8 +257,8 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     const i = ui.element;
     const e = store.view().elements[i];
     if (!e || e.type === 'line') return;
-    const pose = Renderer.elementPose(e, i, T());
     const a = aspectOf();
+    const pose = Renderer.elementPose(e, i, T(), Renderer.objectScale(store.view(), a));
     let r = Math.hypot((x - pose.x) * a, y - pose.y);
     if (e.type === 'sparks') r = (2 * r) / a;
     if (e.type === 'pills') r *= 2;
@@ -272,11 +275,11 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
         const i = ui.element;
         const e = store.view().elements[i];
         if (!e || e.type !== 'line' || !e.points[k]) return;
-        const anim = Renderer.linePoints(e, T())[k];
-        const dx = anim[0] - e.points[k][0];
+        const fx = Renderer.objectScale(store.view(), aspectOf());
+        const anim = Renderer.linePoints(e, T(), fx)[k];
         const dy = anim[1] - e.points[k][1];
         const pts = e.points.map((p) => [...p]);
-        pts[k] = [r3(x - dx), r3(y - dy)];
+        pts[k] = [r3(e.points[k][0] + (x - anim[0]) / fx), r3(y - dy)];
         store.set(`elements.${i}.points`, pts, { commit: false });
       });
       el.addEventListener('dblclick', (ev) => {
@@ -295,18 +298,19 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     const els = state.elements || [];
     ensureElHandles(els.length);
     const a = state.canvas.width / state.canvas.height;
+    const fx = Renderer.objectScale(state, a);
     let selLine = null;
     els.forEach((e, i) => {
       const hEl = elHandles[i];
       let x;
       let y;
       if (e.type === 'line') {
-        const pts = Renderer.linePoints(e, loopT);
+        const pts = Renderer.linePoints(e, loopT, fx);
         x = pts.reduce((a, p) => a + p[0], 0) / pts.length;
         y = pts.reduce((a, p) => a + p[1], 0) / pts.length;
         if (i === ui.element) selLine = { e, pts };
       } else {
-        const pose = Renderer.elementPose(e, i, loopT);
+        const pose = Renderer.elementPose(e, i, loopT, fx);
         x = pose.x;
         y = pose.y;
         if (i === ui.element && show) {

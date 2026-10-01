@@ -422,6 +422,7 @@ uniform int u_glassStyle;
 uniform vec4 u_glassA;      // strength, count, angle, curve
 uniform vec4 u_glassB;      // light, shadow, frost, irregular
 uniform vec4 u_glassC;      // wave, drift (cells), dispersion, shimmer phase
+uniform vec4 u_glassD;      // reeded: view angle, slide phase, sway (x, y)
 uniform vec2 u_glassCenter;
 // Glass mask: limits the glass to a shape. Scene units, y down.
 uniform vec4 u_maskA;       // shape (0 none, 1 card, 2 circle, 3 band, 4 split), feather, invert, corner radius
@@ -574,15 +575,20 @@ Glass glassAt(vec2 p) {
     g.edge = 1.0 - smoothstep(0.0, 0.14, e);
   } else if (st == 11) {
     // Reeded: each reed magnifies what is behind its middle and stretches it toward its edges
-    // (a tan profile: flat in the middle, steep at the edges), seeing k reeds wide. Wave slides
-    // each reed along its length, by a wave across them and (irregular) a little at random.
+    // (a tan profile: flat in the middle, steep at the edges), seeing k reeds wide. The view angle
+    // looks at the reeds from one side: one edge of each reed bends hard, the other gently. Wave
+    // slides each reed along its length, by a wave across them (travelling with the slide phase)
+    // and (irregular) a little at random. Sway moves the whole scene behind the glass.
     float x = dot(p, dir) * n + drift;
     float id = floor(x);
     float f = fract(x) - 0.5;
     float a = clamp(curve, 0.05, 1.45) * 0.66;
-    float sx = tan(f * PI * a) / tan(PI * a * 0.5) * 0.5 * k;
-    float slide = u_glassC.x * (0.6 * sin(id * 0.83 + 1.3) + 0.4 * sin(id * 2.17 + 0.4) + irr * (hash22(vec2(id, 7.1)).x - 0.5) * 2.0);
-    g.disp = dir * ((sx - f) / n) + perp * (slide * 0.12);
+    float b = -u_glassD.x * 0.22;
+    float ae = a * 0.5 / (0.5 + abs(b));
+    float sx = (tan((f + b) * PI * ae) - tan(b * PI * ae)) / tan(PI * a * 0.5) * 0.5 * k;
+    float sp = u_glassD.y;
+    float slide = u_glassC.x * (0.6 * sin(id * 0.83 + 1.3 + sp) + 0.4 * sin(id * 2.17 + 0.4 + sp) + irr * (hash22(vec2(id, 7.1)).x - 0.5) * 2.0);
+    g.disp = dir * ((sx - f) / n) + perp * (slide * 0.12) + u_glassD.zw;
     g.local = vec2(f, 0.0);
     g.edge = abs(2.0 * f);
   } else if (st == 9) {
@@ -2720,6 +2726,11 @@ void main() {
     float hl = pow(clamp(G.edge, 0.0, 1.0), 10.0) * 0.8;
     vec3 gc = col * (1.0 + u_glassB.x * (directional + hl - 0.1));
     gc *= 1.0 - u_glassB.y * smoothstep(0.55, 1.0, G.edge) * 0.8;
+    if (u_glassStyle == 11) {
+      // A hairline where two reeds meet: faint over the dark, bright where it crosses light.
+      float px = (1.0 - G.edge) * 0.5 * u_res.y / max(u_glassA.y, 1.0);
+      gc += max(u_glassB.x, 0.0) * exp(-px * px * 0.8) * (col * 1.6 + vec3(0.02));
+    }
     if (u_glassStyle == 7) {
       vec2 sp = G.local * 2.0 - vec2(-0.38, -0.42);
       gc += max(u_glassB.x, 0.0) * 0.9 * exp(-dot(sp, sp) * 26.0);
@@ -2814,6 +2825,7 @@ vec4 hash4(ivec2 c, uint seed) {
 // Worked out per pixel at 1080p pixel units (pp), so a texture looks the same at any export size.
 uniform vec4 u_tex;    // type, amount, scale, seed
 uniform vec4 u_tex2;   // marks (0 light, 1 dark, 2 both), tint, light angle (radians), frame
+uniform vec2 u_tex3;   // where it has moved to (drift and shake, 1080p pixels)
 uniform vec3 u_texColor;
 
 float tH(vec2 c, uint s) {
@@ -2934,6 +2946,8 @@ void textureAt(vec2 pp, out float relief, out float lightM, out float darkM) {
   vec2 q = pp / sc;
   uint s = uint(u_tex.w) * 7919u + 1u;
   uint fs = s + uint(u_tex2.w) * 104729u;
+  // With flicker, dust and film scatter only their marks anew; any other texture boils whole.
+  if (type != 4 && type != 5) s = fs;
   vec2 L = vec2(cos(u_tex2.z), sin(u_tex2.z));
   relief = 0.0;
   lightM = 0.0;
@@ -3790,7 +3804,7 @@ void main() {
 #ifdef TEXTURE
   if (u_tex.y > 0.0) {
     float rl, lm, dm;
-    textureAt(pp, rl, lm, dm);
+    textureAt(pp + u_tex3, rl, lm, dm);
     float amt = u_tex.y;
     rl = clamp(rl, -1.0, 1.0);
     g = clamp(mix(g, blendMode(g, vec3(0.5 + 0.5 * rl), 9), amt) + rl * amt * 0.035, 0.0, 1.0);
@@ -4662,13 +4676,27 @@ void main() {
     return [1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s2, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s2];
   }
 
-  /** Animated position, size and phase of an object (canvas uv; size in canvas heights). */
-  static elementPose(el, i, loopT) {
+  /**
+   * How object positions stretch across the canvas. Objects are placed across the width of the
+   * frame they were laid out for (state.objectFrame, width / height; 0 = the canvas itself), kept
+   * centred, so a layout made for a phone keeps its shape on a wide canvas: x is scaled about the
+   * middle by this much.
+   */
+  static objectScale(state, aspect) {
+    const f = state?.objectFrame || 0;
+    return f > 0 && aspect > 0 ? f / aspect : 1;
+  }
+
+  /**
+   * Animated position, size and phase of an object (canvas uv; size in canvas heights). fx is
+   * objectScale: x is placed across the object frame, centred in the canvas.
+   */
+  static elementPose(el, i, loopT, fx = 1) {
     const ph = loopT * Math.PI * 2;
     const fs = Math.round(el.floatSpeed || 1);
     const off = i * 1.37;
     return {
-      x: el.x + (el.floatX || 0) * Math.sin(ph * fs + off),
+      x: 0.5 + (el.x + (el.floatX || 0) * Math.sin(ph * fs + off) - 0.5) * fx,
       y: el.y + (el.floatY || 0) * Math.cos(ph * fs + off),
       size: el.size * (1 + (el.pulse || 0) * 0.5 * Math.sin(ph * Math.round(el.pulseSpeed || 1))),
       spin: Math.round(el.spin || 0) * ph,
@@ -4767,14 +4795,14 @@ void main() {
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  /** Control points of a light line after its offset and sway motion (canvas uv). */
-  static linePoints(el, loopT) {
+  /** Control points of a light line after its offset and sway motion (canvas uv; fx as in elementPose). */
+  static linePoints(el, loopT, fx = 1) {
     const ph = loopT * Math.PI * 2;
     const sw = el.sway || 0;
     const k = Math.round(el.swaySpeed || 1);
     const pose = Renderer.elementPose({ ...el, x: 0, y: 0 }, 0, loopT);
     return (el.points || []).map(([x, y], i) => [
-      x + el.x + pose.x + sw * 0.6 * Math.sin(ph * k + i * 1.9),
+      0.5 + (x + el.x + pose.x + sw * 0.6 * Math.sin(ph * k + i * 1.9) - 0.5) * fx,
       y + el.y + pose.y + sw * Math.cos(ph * k + i * 2.3),
     ]);
   }
@@ -5277,6 +5305,11 @@ void main() {
     this._set(p, 'u_glassA', G.strength, Math.max(1, G.count), (G.angle * Math.PI) / 180, G.curve);
     this._set(p, 'u_glassB', G.light, G.shadow, G.frost, G.irregular);
     this._set(p, 'u_glassC', G.wave, (G.drift || 0) * loopT, G.dispersion, (G.drift || 0) * phase);
+    // Reeded glass: the slide wave travels a whole number of times per loop, and the scene behind
+    // sways along a figure of eight, back where it started at the end of the loop.
+    const sw = G.sway || 0;
+    const sc = Math.max(1, Math.round(G.swayCycles || 1));
+    this._set(p, 'u_glassD', G.tilt || 0, phase * Math.round(G.slideSpeed || 0), sw * Math.sin(phase * sc), sw * 0.45 * Math.sin(phase * sc * 2));
     this._set(p, 'u_glassCenter', center[0], center[1]);
     const ma = ((G.maskAngle || 0) * Math.PI) / 180;
     this._set(p, 'u_maskA', R.MASKS[G.maskShape] ?? 0, Math.max(G.maskFeather || 0, 1.5 / height), G.maskInvert ? 1 : 0, G.maskRadius || 0);
@@ -5298,11 +5331,12 @@ void main() {
     let lines = 0;
     E.disp = 0;
     this.globes = [];
+    const fx = R.objectScale(state, aspect);
     for (const el of list) {
       if (n >= R.MAX_EL) break;
       if (el.type === 'line' && lines >= R.MAX_LINES) continue;
       const i = n++;
-      const pose = R.elementPose(el, i, loopT);
+      const pose = R.elementPose(el, i, loopT, fx);
       const X = (pose.x - 0.5) * aspect;
       const Y = pose.y - 0.5;
       const v4 = (arr, a, b, c, d) => arr.set([a, b, c, d], i * 4);
@@ -5456,7 +5490,7 @@ void main() {
           break;
         }
         case 'line': {
-          const pts = R.splinePolyline(R.linePoints(el, loopT), aspect);
+          const pts = R.splinePolyline(R.linePoints(el, loopT, fx), aspect);
           pts.forEach(([x, y], k) => E.pts.set([x, y], (lines * 64 + k) * 2));
           lines++;
           const swing = (el.peakSwing || 0) * Math.sin(ph * Math.round(el.swaySpeed || 1));
@@ -5652,8 +5686,27 @@ void main() {
       const T = state.texture;
       // Marks scattered anew `flicker` times a second (a whole number of times per loop).
       const frames = T.flicker > 0 ? Math.max(1, Math.round((a.duration || 10) * T.flicker)) : 0;
-      this._set(pp, 'u_tex', R.TEXTURES[T.type] ?? 0, R.TEXTURES[T.type] ? T.amount : 0, T.scale, Math.round(T.seed || 0));
-      this._set(pp, 'u_tex2', R.MARKS[T.marks] ?? 0, T.tint || 0, ((T.light ?? 135) * Math.PI) / 180, frames ? Math.floor(loopT * frames) % frames : 0);
+      const frame = frames ? Math.floor(loopT * frames) % frames : 0;
+      // Drift: round a circle a whole number of times per loop; shake: a jitter that changes as
+      // often as the marks do (12 times a second when they stay still); pulse: the amount breathes.
+      const dr = (T.drift || 0) * 120;
+      const dc = Math.round(T.driftCycles || 1);
+      let ox = dr * Math.cos(phase * dc);
+      let oy = dr * Math.sin(phase * dc);
+      if (T.shake > 0) {
+        const sf = frames || Math.max(1, Math.round((a.duration || 10) * 12));
+        const k = Math.floor(loopT * sf) % sf;
+        const h = (n) => {
+          const x = Math.sin(n * 127.1 + k * 311.7 + (T.seed || 0) * 74.7) * 43758.5453;
+          return x - Math.floor(x) - 0.5;
+        };
+        ox += h(1) * T.shake * 10;
+        oy += h(2) * T.shake * 10;
+      }
+      const amount = T.amount * (1 - (T.pulse || 0) * 0.5 * (1 - Math.cos(phase * Math.round(T.pulseCycles || 1))));
+      this._set(pp, 'u_tex', R.TEXTURES[T.type] ?? 0, R.TEXTURES[T.type] ? amount : 0, T.scale, Math.round(T.seed || 0));
+      this._set(pp, 'u_tex2', R.MARKS[T.marks] ?? 0, T.tint || 0, ((T.light ?? 135) * Math.PI) / 180, frame);
+      this._set(pp, 'u_tex3', ox, oy);
       this._set(pp, 'u_texColor', ...R.lin(T.color || '#f3e9d6'));
     }
     this._setGlass(pp, state, loopT, center, aspect, height);
