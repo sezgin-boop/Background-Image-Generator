@@ -27,7 +27,7 @@ const ARC = { cx: 0.5, cy: 1.358, rx: 0.5625, ry: 0.988 };
 const RIM = { cx: 0.5, cy: 1.111, rx: 0.79, ry: 1.136 };
 
 // The page wakes up (its live preset starts moving) a little before the reveal.
-const WAKE = 4.6;
+const WAKE = 4.8;
 
 // ---- Easing and randomness
 
@@ -313,7 +313,7 @@ let vtSent = 0; // seconds of page time already given to the iframe
 function frame(t) {
   // Camera: still while it's a sketch, then a slow push-in that keeps slowing down until the end.
   const c = 1 - Math.pow(1 - prog(t, 4.8, DURATION - 4.8), 4);
-  cam.style.transform = `scale(${1 + 0.03 * c})`;
+  cam.style.transform = `scale(${1 + 0.025 * c})`;
 
   grid.style.opacity = String(0.55 * prog(t, 0, 0.8) * (1 - inOut(prog(t, 4.9, 1.7))));
 
@@ -375,12 +375,14 @@ const ready = (async () => {
   st.textContent = '.intro{opacity:1!important;transform:none!important;filter:none!important}*{transition:none!important}';
   doc.head.append(st);
   await Promise.all([document.fonts.load('600 40px Caveat'), document.fonts.ready, doc.fonts.ready]);
-  // Let the page draw its first frames (and finish its counters) before measuring.
+  // Let the page draw its first frames (and finish its preset counter, 1.3 s) before measuring.
+  // Kept short: the hero moves on to its next preset after 10 s of page time, and the whole
+  // animation should stay on Phantom Arc.
   const rec = site.contentWindow.__rec;
   for (let i = 0; i < 120; i++) {
     if (rec) rec.step(50);
     await sleep(rec ? 25 : 30);
-    if (i > 40 && doc.querySelector('#hero-bg.live')) break;
+    if (i >= 28 && doc.querySelector('#hero-bg.live')) break;
   }
   build();
   frame(0);
