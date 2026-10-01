@@ -821,6 +821,7 @@ select:focus, .text-input:focus { box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.2)
 .mode-btn.active { color: var(--text); border-color: var(--accent); background: rgba(139, 108, 255, 0.12); }
 .mode-glyph { position: relative; width: 30px; height: 20px; border-radius: 5px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 .glyph-curves { background: radial-gradient(ellipse 140% 90% at 0% 100%, #ffc07a 0 25%, #ff5e8a 45%, #7c5cff 70%, #1d1247 100%); }
+.glyph-pools { background: radial-gradient(circle at 30% 34%, #2a2233 0 10%, #e04a36 18%, #f2a15a 30%, transparent 46%), radial-gradient(circle at 74% 70%, #2a2233 0 8%, #e04a36 15%, #f2a15a 26%, transparent 42%), #2b5862; }
 .glyph-mesh { background: radial-gradient(at 20% 25%, #ff5e8a, transparent 60%), radial-gradient(at 85% 20%, #ffc07a, transparent 55%), radial-gradient(at 55% 95%, #7c5cff, transparent 65%), #22154f; }
 .glyph-linear { background: linear-gradient(90deg, #1d1247, #7c5cff 40%, #ff5e8a 70%, #ffc07a); }
 .glyph-radial { background: radial-gradient(circle at 50% 50%, #ffc07a 0, #ff5e8a 25%, #7c5cff 55%, #1d1247 85%); }

@@ -46,12 +46,12 @@ export function textureControls(store) {
     note('Lay a texture over the whole design, as if it were printed on paper, or on an old film. It stays when you switch presets.', { when: (s) => !on(s) }),
     slider(store, { path: 'texture.amount', label: 'Amount', min: 0, max: 1, step: 0.01, when: on }),
     slider(store, { path: 'texture.scale', label: 'Scale', min: 0.25, max: 4, step: 0.01, when: on, hint: 'How big the grain, creases, scratches and specks are' }),
-    segmented(store, { path: 'texture.marks', label: 'Marks', when: is('scratched', 'dusty', 'film', 'plaster', 'crumpled', 'paper'), options: [
+    segmented(store, { path: 'texture.marks', label: 'Marks', when: is('scratched', 'dusty', 'film', 'plaster', 'crumpled', 'paper', 'folded'), options: [
       { value: 'light', label: 'Light', title: 'Only light scratches and specks (best on dark designs)' },
       { value: 'dark', label: 'Dark', title: 'Only dark scratches and specks (best on light designs)' },
       { value: 'both', label: 'Both' },
     ] }),
-    slider(store, { path: 'texture.light', label: 'Light from', min: -180, max: 180, step: 1, unit: '°', when: is('crumpled', 'canvas'), hint: 'Which way the light falls on creases and threads' }),
+    slider(store, { path: 'texture.light', label: 'Light from', min: -180, max: 180, step: 1, unit: '°', when: is('crumpled', 'canvas', 'folded'), hint: 'Which way the light falls on creases, folds and threads' }),
     subhead('Paper tone', { when: on }),
     slider(store, { path: 'texture.tint', label: 'Tone', min: 0, max: 1, step: 0.01, when: on, hint: 'How much the design takes the paper’s color' }),
     color(store, { path: 'texture.color', label: 'Paper color', when: (s) => on(s) && s.texture.tint > 0 }),

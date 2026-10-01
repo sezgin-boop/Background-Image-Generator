@@ -167,7 +167,7 @@ export function defaultElement(type = 'orb') {
     case 'sun':
       return {
         ...common, style: 'sun', size: 0.16, glowSize: 0.35, glow: 0.8, softness: 0.01,
-        rim: 0.6, rimWidth: 0.01, arc: 1, rimAngle: -90, flare: 0, rays: 0, raysAmount: 0, focus: 0, streak: 0, streakLength: 0.35,
+        rim: 0.6, rimWidth: 0.01, arc: 1, rimAngle: -90, flare: 0, rays: 0, raysAmount: 0, focus: 0, streak: 0, streakLength: 0.35, prism: 0.6,
         color: '#fff3d6', glowColor: '#ff7a2e', rimColor: '#ffd9a8',
       };
     case 'blackhole':
@@ -333,6 +333,8 @@ export function defaultState() {
       bands: 0,
       feather: 0.35,
       meshSoftness: 1.6,
+      // Pools mode: soft round pools of color (center, size as a share of the canvas height).
+      pools: [{ x: 0.2, y: 0.32, size: 0.22 }, { x: 0.78, y: 0.56, size: 0.32 }, { x: 0.3, y: 0.74, size: 0.15 }],
       noiseScale: 1.6,
       noiseDetail: 4,
     },
@@ -427,6 +429,8 @@ export function defaultState() {
       chroma: 0,
       vignette: 0.2,
       vignetteSoft: 0.6,
+      vignetteShape: 'round',
+      vignetteRound: 0.35,
       dither: 0,
       ditherScale: 2,
       stipple: 0,

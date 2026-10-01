@@ -13,6 +13,7 @@ export const TEXTURES = [
   { value: 'film', label: 'Old film', amount: 0.65, marks: 'light', flicker: 12, title: 'Old film: scratches running down the frame, dust and a flicker (they jump in motion)' },
   { value: 'canvas', label: 'Canvas', amount: 0.5, marks: 'light', title: 'Woven canvas, like a painting' },
   { value: 'plaster', label: 'Plaster', amount: 0.55, marks: 'both', title: 'Plaster wall: soft clouds of tone, trowel strokes and small pits' },
+  { value: 'folded', label: 'Folded', amount: 0.55, marks: 'light', title: 'An old poster on pebbled paper, folded in thirds, worn white along its folds' },
 ];
 
 export const textureLabel = (type) => TEXTURES.find((t) => t.value === type)?.label || 'Off';

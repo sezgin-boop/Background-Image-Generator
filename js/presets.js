@@ -169,6 +169,72 @@ const filmMoonControls = (n) => [
   ...filmMotion,
 ];
 
+// Pools (the Pools gradient mode): soft round pools of color that run together where they meet, on
+// folded, pebbled paper. Ten stops each: background, haze, glow, ring, middle (two of each).
+const filmPools = (list, pools, o = {}) => ({
+  gradient: { space: 'oklab', stops: stops(list) },
+  shape: { mode: 'pools', pools },
+  distort: filmDistort({ warp: 0.03, warpScale: 0.6, blur: 0.2 }),
+  effects: filmEffects({ grain: 0.12, ...o.e }),
+  texture: { type: 'folded', amount: 0.42, marks: 'light', scale: 0.8, light: -120, tint: 0, seed: 0, flicker: 0, ...o.t },
+  anim: { evolve: 0, drift: 0, meshMotion: 0.3, duration: 12 },
+  // Laid out as a phone wallpaper; on a wider canvas the pools stay together in the middle.
+  objectFrame: 0.52,
+});
+const filmPoolsControls = [
+  C.stops([8, 9], 'Middle'), C.stops([6, 7], 'Ring'), C.stops([4, 5], 'Glow'), C.stops([2, 3], 'Haze'), C.stops([0, 1], 'Background'),
+  C.num('shape.pools.0.size', 'Pool 1', 0.03, 0.6, 0.001), C.num('shape.pools.1.size', 'Pool 2', 0.03, 0.6, 0.001), C.num('shape.pools.2.size', 'Pool 3', 0.03, 0.6, 0.001),
+  C.num('texture.amount', 'Paper', 0, 1), ctl.grain,
+  C.num('anim.meshMotion', 'Wander', 0, 1, 0.01, { when: onMotion, hint: 'How far the pools drift and breathe per loop' }), ctl.speed,
+];
+// Light leak: a spectrum running down the frame, seen through a rounded film gate, in color grain.
+// Thirteen stops: top, blue, light, warm, bottom.
+const filmLeak = (list) => ({
+  gradient: { space: 'oklab', stops: stops(list) },
+  shape: { mode: 'linear', angle: 90, zoom: 1 },
+  distort: filmDistort({ warp: 0.04, warpScale: 0.6, blur: 0.25 }),
+  effects: filmEffects({ grain: 0.32, grainMono: false, grainSize: 1.2, vignette: 1, vignetteSoft: 0.1, vignetteShape: 'frame', vignetteRound: 0.05 }),
+  anim: { evolve: 0, drift: 0.05, duration: 12, sway: 2 },
+  tracks: [wave('shape.offset', -0.025, 0.025, { label: 'Light shift', min: -0.5, max: 0.5 })],
+});
+const filmLeakControls = [
+  C.stops([0, 1, 2], 'Top'), C.stops([3, 4], 'Cool'), C.stops([5, 6], 'Light'), C.stops([7, 8, 9], 'Warm'), C.stops([10, 11, 12], 'Bottom'),
+  C.num('effects.vignetteRound', 'Corners', 0, 1), C.num('effects.vignetteSoft', 'Edge', 0, 0.6), ctl.blur, ctl.grain, ctl.speed,
+];
+// Horizon arc: the lit limb of a dark planet, brightest where the light comes from, which glides
+// along it.
+const horizonArc = (el, sky = ['#000000', '#000000']) => ({
+  gradient: { space: 'oklab', stops: stops([[0, sky[0]], [1, sky[1]]]) },
+  shape: { mode: 'linear', angle: 90, zoom: 1 },
+  distort: filmDistort({}),
+  elements: [{ type: 'sun', style: 'eclipse', x: 0.5, y: 1.22, size: 0.75, glowSize: 0.03, glow: 0.15, softness: 0.002, rim: 1.2, rimWidth: 0.0012, arc: 0.12, rimAngle: -90, focus: 1,
+    floatY: 0.008, floatSpeed: 1, color: '#000000', glowColor: '#9ea6b8', rimColor: '#ffffff', ...el }],
+  effects: filmEffects({ grain: 0.02, glow: 0.35, glowThreshold: 0.6, glowRadius: 0.4 }),
+  anim: { evolve: 0, drift: 0, duration: 12 },
+  tracks: [wave('elements.0.rimAngle', -100, -80, { label: 'Light along the arc', min: -180, max: 180 })],
+});
+const horizonArcControls = [
+  C.elColor(0, 'rimColor', 'Line'), C.elColor(0, 'glowColor', 'Glow'), C.stops([0, 1], 'Sky'),
+  C.el(0, 'y', 'Horizon', 0.6, 4, 0.001, { hint: 'Where the planet sits (its middle, below the frame)' }), C.el(0, 'size', 'Planet size', 0.2, 3, 0.001),
+  C.el(0, 'rimWidth', 'Line width', 0.0005, 0.01, 0.0001), C.el(0, 'arc', 'Light spread', 0.02, 1), C.el(0, 'glow', 'Glow', 0, 2), C.el(0, 'flare', 'Flare', 0, 3), ctl.speed,
+];
+// Prism ring: a thin ring pressed into a soft surface, catching the light with rainbow edges as the
+// light goes round it.
+const prismRing = (surface, el = {}, o = {}) => ({
+  gradient: { space: 'oklab', stops: stops(surface) },
+  shape: { mode: 'linear', angle: -25, zoom: 1 },
+  distort: filmDistort({}),
+  elements: [{ type: 'sun', style: 'prism', x: 0.5, y: 0.5, size: 0.22, glowSize: 0.18, glow: 0.18, softness: 0.002, rim: 1.8, rimWidth: 0.007, rimAngle: -120, prism: 1.2, spin: 1,
+    color: '#000000', glowColor: '#ffffff', rimColor: '#fff4e2', ...el }],
+  effects: filmEffects({ grain: 0.03, glow: 0.5, glowThreshold: 0.62, glowRadius: 0.35, ...o.e }),
+  anim: { evolve: 0, drift: 0, duration: 12 },
+});
+const prismRingControls = [
+  C.stops([0, 1, 2], 'Surface'), C.elColor(0, 'rimColor', 'Highlight'), C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.el(0, 'rimWidth', 'Ring width', 0.002, 0.03, 0.0005),
+  C.el(0, 'prism', 'Prism', 0, 3), C.el(0, 'rim', 'Light', 0, 3), C.el(0, 'rimAngle', 'Light from', -180, 180, 1, { unit: '°' }),
+  C.el(0, 'spin', 'Light turns', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+];
+
 // Reeded-glass lumen presets: one glowing ring behind the reeds, in each look.
 const lumenRing = (look) => (x, y, size, o = {}) => ({ type: 'rings', x, y, size, count: 1, arc: 1, ...look, ...o });
 const violetRing = lumenRing({ width: 0.0014, inner: 0.025, outer: 0.006, innerGlow: 1.15, outerGlow: 0.3, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4' });
@@ -1074,6 +1140,99 @@ export const SCENE_PRESETS = [
     tags: ['new', 'film', 'gradient'],
     state: filmFlame([[0, '#9a94b6'], [0.2, '#f1d9ea'], [0.38, '#c86fc2'], [0.52, '#7a2f98'], [0.68, '#2c1748'], [0.85, '#161133'], [1, '#1b1b4a']], 17),
     controls: filmFlameControls,
+  },
+  // ---- The user's next references: soft pools of color on folded paper, a light leak, the lit
+  // limb of a dark planet and a prism ring, each with cinematic looks of its own.
+  {
+    id: 'eclipse-pools',
+    name: 'Eclipse Pools',
+    tags: ['new', 'film', 'gradient'],
+    state: filmPools([[0, '#262431'], [0.03, '#29343f'], [0.11, '#2b5862'], [0.22, '#33615f'], [0.37, '#e8a465'], [0.5, '#f29a57'], [0.66, '#e4523a'], [0.78, '#b4343b'], [0.89, '#3c2537'], [1, '#272336']], [{ x: -0.02, y: 0.27, size: 0.15 }, { x: 0.9, y: 0.57, size: 0.21 }, { x: 0.24, y: 0.7, size: 0.095 }]),
+    controls: filmPoolsControls,
+  },
+  {
+    id: 'sodium-pools',
+    name: 'Sodium Pools',
+    tags: ['new', 'film', 'gradient'],
+    state: filmPools([[0, '#111410'], [0.03, '#171c15'], [0.11, '#2c3626'], [0.22, '#4a5233'], [0.37, '#e3b358'], [0.5, '#f0c46a'], [0.66, '#d2702a'], [0.78, '#9a3e1a'], [0.89, '#2a1a12'], [1, '#1a120d']], [{ x: 0.22, y: 0.28, size: 0.13 }, { x: 0.8, y: 0.58, size: 0.17 }, { x: 0.2, y: 0.83, size: 0.08 }], { t: { type: 'paper', amount: 0.5, marks: 'both' } }),
+    controls: filmPoolsControls,
+  },
+  {
+    id: 'ultraviolet-pools',
+    name: 'Ultraviolet Pools',
+    tags: ['new', 'film', 'gradient', 'neon'],
+    state: filmPools([[0, '#0d0a1d'], [0.03, '#120f2a'], [0.11, '#1d3460'], [0.22, '#2b4f86'], [0.37, '#e27ab6'], [0.5, '#ff9cc8'], [0.66, '#b43aa8'], [0.78, '#6a1f8e'], [0.89, '#1a0c2c'], [1, '#120a22']], [{ x: 0.76, y: 0.27, size: 0.17 }, { x: 0.24, y: 0.55, size: 0.21 }, { x: 0.72, y: 0.82, size: 0.1 }], { t: { type: 'scratched', amount: 0.5, marks: 'light' } }),
+    controls: filmPoolsControls,
+  },
+  {
+    id: 'paper-moons',
+    name: 'Paper Moons',
+    tags: ['new', 'film', 'gradient'],
+    state: filmPools([[0, '#ece4d4'], [0.03, '#e6dccb'], [0.11, '#c8cfc2'], [0.22, '#aebfb8'], [0.37, '#f2b58c'], [0.5, '#ef9168'], [0.66, '#d6533f'], [0.78, '#a63a3a'], [0.89, '#3a2a33'], [1, '#2a2430']], [{ x: 0.22, y: 0.3, size: 0.14 }, { x: 0.7, y: 0.5, size: 0.19 }, { x: 0.36, y: 0.76, size: 0.1 }], { t: { type: 'folded', amount: 0.5, marks: 'both' } }),
+    controls: filmPoolsControls,
+  },
+  {
+    id: 'light-leak',
+    name: 'Light Leak',
+    tags: ['new', 'film', 'gradient'],
+    state: filmLeak([[0, '#1a1733'], [0.08, '#2c2a5a'], [0.18, '#36407a'], [0.27, '#3d5ea0'], [0.35, '#3a9cc0'], [0.43, '#80c7d1'], [0.51, '#d6d0d4'], [0.6, '#ecc9c6'], [0.68, '#f1b98a'], [0.76, '#f2a02c'], [0.84, '#c06512'], [0.91, '#5a2208'], [1, '#22100a']]),
+    controls: filmLeakControls,
+  },
+  {
+    id: 'ember-leak',
+    name: 'Ember Leak',
+    tags: ['new', 'film', 'gradient'],
+    state: filmLeak([[0, '#1a0a0a'], [0.08, '#3a1010'], [0.18, '#6a1a14'], [0.27, '#a8301c'], [0.35, '#e2602a'], [0.43, '#ffa25a'], [0.51, '#ffe0b0'], [0.6, '#fff1dc'], [0.68, '#ffc98a'], [0.76, '#ff9a3c'], [0.84, '#c4481a'], [0.91, '#5a160a'], [1, '#1a0806']]),
+    controls: filmLeakControls,
+  },
+  {
+    id: 'lagoon-leak',
+    name: 'Lagoon Leak',
+    tags: ['new', 'film', 'gradient'],
+    state: filmLeak([[0, '#0c1414'], [0.08, '#12302e'], [0.18, '#1d4a4a'], [0.27, '#2a7a72'], [0.35, '#3fb5a0'], [0.43, '#9fe0c8'], [0.51, '#e2f2e6'], [0.6, '#f4d6e2'], [0.68, '#efa8c8'], [0.76, '#d0508a'], [0.84, '#8a2a5a'], [0.91, '#3a1028'], [1, '#120810']]),
+    controls: filmLeakControls,
+  },
+  {
+    id: 'horizon-arc',
+    name: 'Horizon Arc',
+    tags: ['new', 'space', 'light'],
+    state: horizonArc({}),
+    controls: horizonArcControls,
+  },
+  {
+    id: 'blue-limb',
+    name: 'Blue Limb',
+    tags: ['new', 'space', 'light'],
+    state: horizonArc({ rimColor: '#dff2ff', glowColor: '#2f6bff', glow: 0.5, glowSize: 0.06, arc: 0.2, rim: 1.1 }, ['#03050c', '#000000']),
+    controls: horizonArcControls,
+  },
+  {
+    id: 'solar-rise',
+    name: 'Solar Rise',
+    tags: ['new', 'space', 'light'],
+    state: horizonArc({ rimColor: '#fff0d0', glowColor: '#ff7a1f', glow: 0.5, glowSize: 0.07, arc: 0.16, flare: 0.45, streak: 0.3, streakLength: 0.5, color: '#050302' }, ['#0a0503', '#000000']),
+    controls: horizonArcControls,
+  },
+  {
+    id: 'prism-ring',
+    name: 'Prism Ring',
+    tags: ['new', 'light', 'clean'],
+    state: prismRing([[0, '#bdb6ae'], [0.5, '#aaa9a8'], [1, '#949ba6']]),
+    controls: prismRingControls,
+  },
+  {
+    id: 'prism-noir',
+    name: 'Prism Noir',
+    tags: ['new', 'light', 'clean'],
+    state: prismRing([[0, '#38373d'], [0.5, '#25252a'], [1, '#141418']], { glow: 0.25, rimColor: '#ffffff', prism: 1.5 }),
+    controls: prismRingControls,
+  },
+  {
+    id: 'prism-sand',
+    name: 'Prism Sand',
+    tags: ['new', 'light', 'clean'],
+    state: prismRing([[0, '#ece0cf'], [0.5, '#dccdb8'], [1, '#c4b5a3']], { rimColor: '#fff1dc', prism: 1.0, glow: 0.16 }, { e: { glow: 0.2, glowThreshold: 0.9 } }),
+    controls: prismRingControls,
   },
   // ---- The user's latest references: a glass ball at dusk, a voice orb, a spectrum eclipse, an
   // edge-on black hole in grainy light and a wavy sphere of dots
