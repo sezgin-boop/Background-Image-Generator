@@ -331,9 +331,9 @@ function build() {
   const l2y = l2.y + l2.h / 2;
   const btnsMid = btns.length > 1 ? (btns[0].cx + btns[1].cx) / 2 : cta.cx;
   shots = [
-    { t: 0, from: { x: nav.x + nav.w * 0.22, y: nav.cy + 260, s: 2.1 }, to: { x: nav.x + nav.w * 0.3, y: nav.cy + 250, s: 2.35 } },
+    { t: 0, from: { x: wm.x + 190, y: nav.cy + 260, s: 2.1 }, to: { x: wm.x + 270, y: nav.cy + 250, s: 2.35 } },
     { t: 1.9, from: { x: PAGE_W / 2, y: (chip.cy + l1y) / 2 + 40, s: 1.45 }, to: { x: PAGE_W / 2, y: (chip.cy + l1y) / 2 + 40, s: 1.32 } },
-    { t: 3.4, from: { x: PAGE_W / 2, y: (l2y + lede.cy) / 2, s: 1.4 }, to: { x: PAGE_W / 2, y: (l2y + lede.cy) / 2 - 10, s: 1.6 } },
+    { t: 3.4, from: { x: l2.x + l2.w / 2, y: (l2y + lede.cy) / 2, s: 1.08 }, to: { x: l2.x + l2.w / 2, y: (l2y + lede.cy) / 2 - 10, s: 1.2 } },
     { t: 4.9, from: { x: btnsMid, y: cta.cy - 20, s: 2.0 }, to: { x: btnsMid, y: cta.cy - 20, s: 1.75 } },
     { t: 6.3, from: { x: PAGE_W / 2, y: PAGE_H / 2 - 20, s: 0.8 }, to: { x: PAGE_W / 2, y: PAGE_H / 2 - 20, s: 0.64 }, slowEnd: true },
   ];
