@@ -586,6 +586,18 @@ body.lp { background: #07070a; }
     box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.6);
   }
   body.lp.has-sel .lp-insp { display: flex; }
+  /* A size you dragged them to (see sheet.js), settling smoothly when you let go. */
+  body.lp .panel-views { height: var(--sheet-h, min(58dvh, 560px)); padding-top: 16px; transition: height 0.26s cubic-bezier(0.2, 0.9, 0.25, 1); }
+  body.lp .lp-insp { transition: height 0.26s cubic-bezier(0.2, 0.9, 0.25, 1), max-height 0.26s cubic-bezier(0.2, 0.9, 0.25, 1); }
+  body.lp .lp-insp.sized { height: var(--sheet-h); max-height: none; }
+  body.lp .panel-views.dragging, body.lp .lp-insp.dragging { transition: none; }
+  body.lp .lp-insp-head { padding-top: 20px; }
+  /* The grab bar, and the title rows you can drag by as well. */
+  body.lp .lp-grip { position: absolute; top: 0; left: 0; right: 0; z-index: 6; display: flex; justify-content: center; align-items: center; height: 22px; touch-action: none; cursor: grab; outline: none; }
+  body.lp .lp-grip::before { content: ''; width: 42px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.3); transition: background 0.15s, width 0.15s; }
+  body.lp .lp-grip:focus-visible::before, body.lp .dragging .lp-grip::before { width: 54px; background: rgba(255, 255, 255, 0.62); }
+  body.lp .panel-views .view-title-row, body.lp .lp-insp-head { touch-action: none; -webkit-user-select: none; user-select: none; }
+  body.lp .dragging { cursor: grabbing; user-select: none; }
   body.lp.has-sel .panel-views { display: none !important; }
   body.lp.insp-min .lp-insp .lp-insp-body { display: none; }
   body.lp .lp-insp-head { border-radius: 18px 18px 0 0; }
@@ -648,6 +660,7 @@ body.lp { background: #07070a; }
 .lp-collage-head { display: flex; align-items: center; gap: 8px; color: #d9d0ff; font-size: 12.5px; }
 .lp-collage-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .lp-collage-btns .btn { flex: 1 1 auto; justify-content: center; }
+.lp-grip { display: none; }
 .lp-collage .note { margin: 0; }
 .lp-count { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lp-count-step { display: flex; align-items: center; gap: 8px; }

@@ -19,6 +19,7 @@ import { createActions, templateFonts } from './actions.js';
 import { createBrandKit } from './brand-kit.js';
 import { createPanels, VIEWS } from './panels.js';
 import { createInspector } from './inspector.js';
+import { sheetGrip } from './sheet.js';
 import { drawPage, fitText } from './draw.js';
 import { pageStill, bgKey } from './bg.js';
 import { createFormatDialog } from './formats.js';
@@ -276,6 +277,9 @@ async function main() {
     onAddPhotos: () => panels.pickPhotos(),
     animation: { time: () => clock.time, open: () => setTimelineOpen(true) },
   });
+  // On phones both are sheets from the bottom with a grab bar: drag them taller or shorter, or away.
+  sheetGrip($('panel-views'), { key: 'panels', onClose: () => panels.setView('') });
+  sheetGrip($('panel-right'), { key: 'inspector', onClose: () => store.select([]), gripHost: $('panel-right').querySelector('.lp-insp-head') });
 
   // ---- Pages bar under the board
   // ---- The timeline under the board: element animation and keyframes.
