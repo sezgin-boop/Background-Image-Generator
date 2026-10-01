@@ -28,7 +28,7 @@ trailer.html, trailer.css, trailer.js   The trailer: one 1920×1080 stage, drawn
 render.mjs                              Frame-exact video renderer (Playwright + ffmpeg)
 soundtrack.py                           The soundtrack, synthesized in code (numpy + scipy)
 after-effects/build-hueloop-trailer.jsx After Effects project builder
-fonts/                                  Outfit, Inter and JetBrains Mono (SIL Open Font License)
+fonts/                                  Outfit, Inter, JetBrains Mono and Caveat (SIL Open Font License)
 out/                                    Rendered videos and audio (not committed)
 ```
 
