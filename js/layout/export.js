@@ -1,4 +1,5 @@
-// Layouts: export. Pictures (PNG or JPG, one per page, zipped for a carousel), a PDF for LinkedIn
+// Layouts: export. Pictures (PNG or JPG, one per page, zipped for a carousel; PNGs can leave the
+// background out, see-through), a PDF for LinkedIn
 // document posts, and MP4 videos with the background moving (one per page; in a seamless carousel
 // every page is cut from the same moving strip, so they line up frame by frame). On phones the files
 // can go straight to the share sheet. Everything in Layouts is free, with no mark: free accounts get
@@ -21,6 +22,19 @@ import { pageAnimated, docAnimated } from './anim.js';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIME = { png: 'image/png', jpg: 'image/jpeg' };
 
+
+/** The squares that stand for "see-through" (mid grays, so white text and dark text both show). */
+function checker(W, H, cell = 8) {
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = '#9b9ba3';
+  x.fillRect(0, 0, W, H);
+  x.fillStyle = '#7d7d86';
+  for (let y = 0; y < H; y += cell) for (let i = (y / cell) % 2 ? cell : 0; i < W; i += cell * 2) x.fillRect(i, y, cell, cell);
+  return c;
+}
 
 /** Things worth fixing before posting: empty photo frames, text where the app puts its buttons. */
 export function layoutChecks(doc) {
@@ -87,11 +101,12 @@ async function ready(doc) {
   await Promise.all([picturesReady(doc.pages), fontsReadyFor(doc.pages), ...[doc.bg, ...doc.pages.map((p) => p.bg).filter(Boolean)].map((s) => fontsReady(s))]);
 }
 
-async function pagePictures(doc, idx, { scale = 1, format = 'png', brand, onProgress, signal }) {
+/** Pictures of pages. `clear`: no background, so a PNG is see-through around what is on the page. */
+async function pagePictures(doc, idx, { scale = 1, format = 'png', clear = false, brand, onProgress, signal }) {
   await ready(doc);
   const W = Math.round(doc.w * scale);
   const H = Math.round(doc.h * scale);
-  const bg = bgRenderer(doc, W, H);
+  const bg = clear ? null : bgRenderer(doc, W, H);
   const out = [];
   // Videos show the first frame of the part they play.
   await startVideos(doc.seamless ? doc.pages : idx.map((i) => doc.pages[i]));
@@ -103,7 +118,7 @@ async function pagePictures(doc, idx, { scale = 1, format = 'png', brand, onProg
       c.width = W;
       c.height = H;
       const ctx = c.getContext('2d');
-      bg.draw(ctx, i, doc.bgTime);
+      bg?.draw(ctx, i, doc.bgTime);
       drawPage(ctx, doc, i, { scale: W / doc.w, brand });
       const blob = await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this picture.'))), MIME[format], 0.94));
       out.push({ blob, i, W, H });
@@ -267,7 +282,7 @@ async function pageVideos(doc, idx, { fps = 30, loops = 1, brand, onProgress, si
 
 export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
   const isPro = () => !!pro?.isPro();
-  const prefs = { kind: 'png', pages: 'all', scale: 1, loops: 1, fps: 30 };
+  const prefs = { kind: 'png', pages: 'all', scale: 1, loops: 1, fps: 30, clear: false };
 
   const kindSeg = h('div', { class: 'segmented lp-kinds' });
   const pagesSeg = h('div', { class: 'segmented' });
@@ -278,6 +293,14 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
   const scaleRow = h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Size'), scaleSeg);
   const loopsRow = h('div', { class: 'ctl ctl-inline' }, h('label', { class: 'ctl-label' }, 'Length'), h('div', { class: 'select-wrap' }, loopsSel, icon('chevron', 14)));
   const fpsRow = h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Frame rate'), fpsSeg);
+  // PNG only: leave the background out (see-through), for a sticker, a logo or a layer elsewhere.
+  const clearIn = h('input', { type: 'checkbox' });
+  clearIn.addEventListener('change', () => {
+    prefs.clear = clearIn.checked;
+    render();
+  });
+  const clearNote = h('small');
+  const clearRow = h('label', { class: 'lp-switch lp-exp-clear' }, clearIn, h('span', { class: 'lp-switch-ui' }), h('span', null, h('b', null, 'Transparent background'), clearNote));
   const how = h('p', { class: 'lead lp-how' });
   const checks = h('ul', { class: 'lp-checks' });
   const quotaNote = h('p', { class: 'note quota-note' });
@@ -289,7 +312,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
   const closeBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => close() }, icon('close', 16));
   const modal = h('div', { class: 'modal lp-exp-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lp-exp-title' },
     h('header', { class: 'modal-head' }, h('h2', { id: 'lp-exp-title' }, 'Export'), closeBtn),
-    h('div', { class: 'tab-pane' }, strip, kindSeg, how, pagesRow, scaleRow, loopsRow, fpsRow, checks, quotaNote, progress,
+    h('div', { class: 'tab-pane' }, strip, kindSeg, how, pagesRow, scaleRow, clearRow, loopsRow, fpsRow, checks, quotaNote, progress,
       h('div', { class: 'btn-row lp-exp-btns' }, goBtn, shareBtn, cancelBtn)));
   const backdrop = h('div', { class: 'modal-backdrop', hidden: true }, modal);
   document.body.append(backdrop);
@@ -350,6 +373,11 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     loopsSel.value = String(prefs.loops);
     seg(fpsSeg, [{ value: 30, label: '30 fps' }, { value: 60, label: '60 fps' }], 'fps');
     const video = prefs.kind === 'mp4';
+    const clear = prefs.kind === 'png' && prefs.clear;
+    clearRow.hidden = prefs.kind !== 'png';
+    clearIn.checked = prefs.clear;
+    const solids = d.pages.some((p) => p.elements.some((el) => el.type === 'solid' && !el.hidden));
+    clearNote.textContent = `No background: only your photos, text, shapes and icons, see-through around them.${solids ? ' 3D shapes are part of the background, so they stay out too.' : ''}`;
     scaleRow.hidden = video;
     loopsRow.hidden = !video;
     fpsRow.hidden = !video;
@@ -358,8 +386,8 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     how.textContent = prefs.kind === 'pdf'
       ? `One PDF with ${n} pages. On LinkedIn, add it as a document: every page becomes a slide.`
       : video ? `${many ? `${n} MP4 videos in a ZIP, numbered in order` : 'An MP4 video'}, ${d.w} × ${d.h}${withVideos ? ', with your videos playing and their sound' : ''}${withAnims ? `${withVideos ? ' and' : ','} with your animations` : ''}${withVideos ? '' : ', looping seamlessly'}. ${f.app === 'Instagram' && many ? 'Instagram takes videos in carousels too.' : ''}`
-        : many ? `${n} ${prefs.kind.toUpperCase()} pictures in a ZIP, numbered in order. ${f.app === 'Instagram' || f.app === 'TikTok' ? `Pick them in that order when you post the carousel on ${f.app}.` : ''}`
-          : `A ${prefs.kind.toUpperCase()} picture, ${d.w * prefs.scale} × ${d.h * prefs.scale}.`;
+        : many ? `${n} ${prefs.kind.toUpperCase()} pictures in a ZIP, numbered in order${clear ? ', with see-through backgrounds' : ''}. ${f.app === 'Instagram' || f.app === 'TikTok' ? `Pick them in that order when you post the carousel on ${f.app}.` : ''}`
+          : `A ${prefs.kind.toUpperCase()} picture, ${d.w * prefs.scale} × ${d.h * prefs.scale}${clear ? ', with a see-through background' : ''}.`;
     goBtn.replaceChildren(icon('download', 16), many ? (prefs.kind === 'pdf' ? 'Download PDF' : 'Download ZIP') : 'Download');
     shareBtn.hidden = !canShareFiles || prefs.kind === 'pdf';
     const list = layoutChecks(d);
@@ -385,7 +413,8 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
   let stripKey = '';
   async function paintStrip() {
     const d = store.doc;
-    const key = JSON.stringify([d.pages.map((p) => p.id), d.w, d.h, store.page, prefs.pages]);
+    const clear = prefs.kind === 'png' && prefs.clear;
+    const key = JSON.stringify([d.pages.map((p) => p.id), d.w, d.h, store.page, prefs.pages, clear]);
     if (key === stripKey) return;
     stripKey = key;
     const { composePage } = await import('./bg.js');
@@ -394,7 +423,8 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     const tw = Math.round((th * d.w) / d.h);
     strip.replaceChildren();
     for (const i of idx.slice(0, 20)) {
-      const c = await composePage(d, i, tw * 2, th * 2, { brand: getBrand(), frames: true }).catch(() => null);
+      // See-through: the usual checkerboard behind the page instead of its background.
+      const c = await composePage(d, i, tw * 2, th * 2, { brand: getBrand(), frames: true, bgCanvas: clear ? checker(tw * 2, th * 2) : null }).catch(() => null);
       if (!c || stripKey !== key) return;
       c.style.width = `${tw}px`;
       c.style.height = `${th}px`;
@@ -453,7 +483,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
         const vids = await pageVideos(d, idx, { ...opts, fps: prefs.fps, loops: prefs.loops });
         files = vids.map((v) => ({ name: `${name}-${String(v.i + 1).padStart(2, '0')}.mp4`, blob: v.blob }));
       } else {
-        const pics = await pagePictures(d, idx, { ...opts, scale: kind === 'pdf' ? 1 : prefs.scale, format: kind === 'pdf' ? 'jpg' : kind });
+        const pics = await pagePictures(d, idx, { ...opts, scale: kind === 'pdf' ? 1 : prefs.scale, format: kind === 'pdf' ? 'jpg' : kind, clear: kind === 'png' && prefs.clear });
         if (kind === 'pdf') {
           const pages = await Promise.all(pics.map(async (p) => ({ jpeg: new Uint8Array(await p.blob.arrayBuffer()), width: p.W, height: p.H })));
           files = [{ name: `${name}.pdf`, blob: jpegPdf(pages, { title: d.name }) }];

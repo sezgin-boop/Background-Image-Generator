@@ -1,5 +1,6 @@
 // App bootstrap: store, preview renderer, panels, stage, timeline, shortcuts and autosave.
 
+import './ui/no-zoom.js';
 import { Store, hydrate, clone, decodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';

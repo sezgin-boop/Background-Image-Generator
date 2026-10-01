@@ -1,6 +1,7 @@
 // Layouts: the page. Social media layouts and carousels on Hueloop backgrounds: pick a format and a
 // template, add your photos and text, change anything, and export pictures, videos or a PDF.
 
+import '../ui/no-zoom.js';
 import { Renderer } from '../renderer.js';
 import { createPro } from '../pro.js';
 import { createProDialog } from '../ui/pro-dialog.js';
@@ -318,10 +319,13 @@ async function main() {
     },
   };
   const animBtn = h('button', { type: 'button', class: 'btn small lp-anim-btn', title: 'Animate: how things come in and move, on a timeline', onclick: () => setTimelineOpen(!timeline.open) }, icon('motion', 14), h('span', { class: 'label' }, 'Animate'));
-  const timeline = createTimeline({ store, actions, board, clock, onClose: () => setTimelineOpen(false) });
+  const timeline = createTimeline({ store, actions, board, clock, onClose: () => setTimelineOpen(false), onSettings: () => document.body.classList.add('tl-insp') });
   $('main').insertBefore(timeline.el, $('pagesbar'));
   function setTimelineOpen(v) {
     timeline.show(v);
+    // On phones the timeline keeps its place: the settings sheet stays down until asked for.
+    document.body.classList.toggle('tl-open', v);
+    document.body.classList.remove('tl-insp');
     animBtn.classList.toggle('active', v);
     board.setAnimTime(v ? atime : null);
     requestAnimationFrame(() => board.layout());
@@ -544,7 +548,7 @@ async function main() {
     const selKey = store.sel.join(',');
     if (selKey !== lastSel) {
       lastSel = selKey;
-      document.body.classList.remove('panel-over');
+      document.body.classList.remove('panel-over', 'tl-insp');
     }
     if (kind === 'sel' || kind === 'history') return;
     clearTimeout(saveTimer);
