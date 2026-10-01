@@ -35,6 +35,8 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* The editors (js/ui/no-zoom.js): scrolling yes, the browser zooming the page on a double tap or a pinch no. */
+html.no-page-zoom, html.no-page-zoom body { touch-action: pan-x pan-y; }
 
 html, body {
   margin: 0;

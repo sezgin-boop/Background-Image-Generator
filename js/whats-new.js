@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-01',
     date: '2026-10-01',
     title: 'Photo collages you can change',
-    summary: 'More than 75 photo collages in Layouts for 2 to 16 photos, each one changeable: more or fewer photos, straight, slanted, wavy or zigzag edges, a heart or a circle in the middle, and variations of the one you picked. And on phones: pinch to zoom and resize photos, and a plain color when you want no background.',
+    summary: 'More than 75 photo collages in Layouts for 2 to 16 photos, each one changeable: more or fewer photos, straight, slanted, wavy or zigzag edges, a heart or a circle in the middle, and variations of the one you picked. And on phones: pinch to zoom and resize photos, a plain color when you want no background, transparent PNGs, and no more zooming by accident.',
     items: [
       {
         icon: 'grid', tone: 'violet', title: 'Collage library',
@@ -52,6 +52,18 @@ export const RELEASES = [
         icon: 'palette', tone: 'blue', title: 'No background: a plain color',
         short: 'White, cream, gray, black or any color instead of a background design.',
         text: 'The Background panel in Layouts now starts with a plain color for when you want no design behind your page: white, cream, light gray, charcoal, black, or any color you pick. It is the exact color (no grain, glow or movement), the text turns dark or light to stay readable, and you can change the color later under Adjust.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'image', tone: 'violet', title: 'Transparent PNG',
+        short: 'Export PNGs with no background: only your photos, text, shapes and icons.',
+        text: 'In Layouts’ Export, turn on Transparent background under PNG and the pictures leave the background out: what you put on the page is all there is, see-through around it, ready to go over a video, a slide or another design. The preview shows the see-through part as gray squares.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'phone', tone: 'amber', title: 'No more zooming by accident',
+        short: 'A double tap or a pinch no longer zooms the whole page in the studio and Layouts.',
+        text: 'On phones and tablets the studio and Layouts stay at their size: tapping a button twice, pinching, or tapping a small field on an iPhone no longer zooms the whole page (pinching the design in Layouts still sizes and zooms it). In the Layouts timeline, bars and keyframes follow your finger, a bar of something not selected yet moves on the first try, and selecting something keeps the timeline in view (Settings brings up its settings).',
         try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
       },
     ],

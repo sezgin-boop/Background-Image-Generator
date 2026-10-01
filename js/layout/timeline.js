@@ -25,7 +25,7 @@ export function elementName(el) {
  * clock: { time (get/set, seconds), playing, toggle() }, the app's playhead. onClose: the timeline
  * was closed with its own button. The app puts `el` under the board.
  */
-export function createTimeline({ store, actions, board, clock, onClose }) {
+export function createTimeline({ store, actions, board, clock, onClose, onSettings }) {
   const playBtn = h('button', { type: 'button', class: 'icon-btn lp-tl-play', title: 'Play or pause (Space)', 'aria-label': 'Play or pause', onclick: () => clock.toggle() });
   const timeLabel = h('span', { class: 'lp-tl-time' });
   const lenSel = h('select', { class: 'lp-tl-len', 'aria-label': 'Length', title: 'How long the page plays (on a still background)' }, LENGTHS.map((s) => h('option', { value: String(s) }, `${s} s`)));
@@ -44,7 +44,9 @@ export function createTimeline({ store, actions, board, clock, onClose }) {
     actions.addKeyframe(clock.time);
   } }, h('span', { class: 'lp-diamond' }), 'Add keyframe');
   const closeBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Close the timeline', 'aria-label': 'Close the timeline', onclick: () => onClose?.() }, icon('close', 15));
-  const head = h('div', { class: 'lp-tl-head' }, playBtn, timeLabel, lenWrap, h('span', { class: 'grow' }), h('span', { class: 'select-wrap lp-tl-stylewrap' }, styleSel, icon('chevron', 12)), keyBtn, closeBtn);
+  // Phones: the selection's settings stay down while the timeline is open; this brings them up.
+  const setBtn = h('button', { type: 'button', class: 'btn small lp-tl-settings', title: 'Settings of what is selected (how it comes in, moves and goes)', onclick: () => onSettings?.() }, icon('sliders', 14), 'Settings');
+  const head = h('div', { class: 'lp-tl-head' }, playBtn, timeLabel, lenWrap, h('span', { class: 'grow' }), h('span', { class: 'select-wrap lp-tl-stylewrap' }, styleSel, icon('chevron', 12)), keyBtn, setBtn, closeBtn);
 
   const ruler = h('div', { class: 'lp-tl-ruler' });
   const rows = h('div', { class: 'lp-tl-rows' });
@@ -68,7 +70,11 @@ export function createTimeline({ store, actions, board, clock, onClose }) {
     e.preventDefault();
     e.stopPropagation();
     const target = e.currentTarget;
-    target.setPointerCapture?.(e.pointerId);
+    try {
+      target.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* not capturable: the drag still follows over the bar */
+    }
     let moved = false;
     const move = (ev) => {
       moved = true;
@@ -88,6 +94,9 @@ export function createTimeline({ store, actions, board, clock, onClose }) {
     target.addEventListener('pointerup', up);
     target.addEventListener('pointercancel', up);
   }
+  // Phones move a touch onto the nearest thing that takes taps: a bar takes them too, so a finger on
+  // a bar stays on it (and doesn't land on the layer's name next to it).
+  const takesTaps = (node) => node.addEventListener('click', (e) => e.stopPropagation());
 
   function scrub(e) {
     e.preventDefault();
@@ -97,16 +106,18 @@ export function createTimeline({ store, actions, board, clock, onClose }) {
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }
   ruler.addEventListener('pointerdown', scrub);
 
   function row(elm) {
     const a = animOf(elm);
     const D = dur();
-    const track = h('div', { class: 'lp-tl-track' });
+    const track = h('div', { class: 'lp-tl-track', 'data-id': elm.id });
     track.addEventListener('pointerdown', (e) => {
       if (e.target !== track) return;
       store.select([elm.id]);
@@ -116,6 +127,7 @@ export function createTimeline({ store, actions, board, clock, onClose }) {
     if (a.in !== 'none') {
       const bar = h('div', { class: 'lp-tl-bar in', title: `${NAMES[a.in]}: starts at ${a.inAt.toFixed(2)} s, takes ${a.inFor.toFixed(2)} s. Drag to start it later; drag its end to make it slower.`, style: { left: pct(a.inAt), width: pct(a.inFor) } },
         h('span', null, NAMES[a.in]), h('i', { class: 'lp-tl-grip end' }));
+      takesTaps(bar);
       bar.addEventListener('pointerdown', (e) => {
         store.select([elm.id]);
         const x0 = e.clientX;
@@ -139,6 +151,7 @@ export function createTimeline({ store, actions, board, clock, onClose }) {
     if (a.out !== 'none') {
       const bar = h('div', { class: 'lp-tl-bar out', title: `${NAMES[`out-${a.out}`]}: the last ${a.outFor.toFixed(2)} s. Drag its start to make it longer.`, style: { left: pct(D - a.outFor), width: pct(a.outFor) } },
         h('i', { class: 'lp-tl-grip start' }), h('span', null, NAMES[`out-${a.out}`]));
+      takesTaps(bar);
       bar.addEventListener('pointerdown', (e) => {
         store.select([elm.id]);
         const x0 = e.clientX;
@@ -193,25 +206,30 @@ export function createTimeline({ store, actions, board, clock, onClose }) {
     lenWrap.hidden = !!d.motion;
     lenSel.value = String(LENGTHS.includes(d.animLength) ? d.animLength : LENGTHS.reduce((a, b) => (Math.abs(b - D) < Math.abs(a - D) ? b : a)));
     const els = [...page.elements].reverse();
-    const k = JSON.stringify([store.page, D, store.sel, els.map((e) => [e.id, e.anim || 0, e.type, e.text || '', e.src || '', e.name || ''])]);
+    // A new selection only lights other rows: the rows stay, so a bar or a diamond of something not
+    // selected yet (which selects it) goes on following the drag that just started on it.
+    const k = JSON.stringify([store.page, D, els.map((e) => [e.id, e.anim || 0, e.type, e.text || '', e.src || '', e.name || ''])]);
     keyBtn.disabled = store.sel.length === 0;
-    if (k === key) return;
+    if (k === key) {
+      markSel();
+      return;
+    }
     key = k;
     // The ruler: a tick a second, a label every few.
     const every = D > 20 ? 5 : D > 10 ? 2 : 1;
     ruler.replaceChildren(...Array.from({ length: Math.floor(D) + 1 }, (_, s) => h('span', { class: `lp-tl-tick${s % every ? '' : ' big'}`, style: { left: pct(s) } }, s % every ? null : h('em', null, `${s}s`))));
-    names.replaceChildren(...els.map((e) => h('button', { type: 'button', class: `lp-tl-name${store.sel.includes(e.id) ? ' on' : ''}`, title: elementName(e), onclick: () => store.select([e.id]) },
+    names.replaceChildren(...els.map((e) => h('button', { type: 'button', class: 'lp-tl-name', 'data-id': e.id, title: elementName(e), onclick: () => store.select([e.id]) },
       icon(TYPE_ICON[e.type] || 'layers', 13), h('span', null, elementName(e)))));
-    rows.replaceChildren(...els.map((e) => {
-      const r = row(e);
-      r.classList.toggle('on', store.sel.includes(e.id));
-      return r;
-    }));
+    rows.replaceChildren(...els.map((e) => row(e)));
+    markSel();
     const any = els.some((e) => e.anim);
     hint.textContent = any
       ? 'Drag a bar to start it later, or its end to make it slower. To move something over time: select it, Add keyframe, move the playhead, then move it on the page.'
       : 'Nothing moves yet. Pick “Animate the page”, or select something and choose how it comes in on the right. For a path: Add keyframe, move the playhead, then move it on the page.';
     tick();
+  }
+  function markSel() {
+    for (const n of [...names.children, ...rows.children]) n.classList.toggle('on', store.sel.includes(n.dataset.id));
   }
   /** The playhead and the time, every frame while it plays. */
   function tick() {

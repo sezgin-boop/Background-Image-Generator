@@ -778,15 +778,15 @@ body.lp { background: #07070a; }
 .lp-tl-stylewrap { min-width: 170px; }
 .lp-diamond { display: inline-block; width: 9px; height: 9px; margin-right: 2px; transform: rotate(45deg); border-radius: 2px; background: #ffd66b; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35); }
 .lp-tl-body { display: grid; grid-template-columns: 150px minmax(0, 1fr); min-height: 0; overflow: auto; }
-.lp-tl-side { position: sticky; left: 0; z-index: 2; background: rgba(14, 14, 20, 0.96); border-right: 1px solid var(--line); }
+.lp-tl-side { position: sticky; left: 0; z-index: 2; min-width: 0; overflow: hidden; background: rgba(14, 14, 20, 0.96); border-right: 1px solid var(--line); }
 .lp-tl-corner { height: 22px; padding: 0 10px; color: var(--muted); font-size: 10.5px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; line-height: 22px; border-bottom: 1px solid var(--line); }
 .lp-tl-names { display: flex; flex-direction: column; }
-.lp-tl-name { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 0; background: none; color: var(--text-2); font-size: 12px; text-align: left; white-space: nowrap; overflow: hidden; }
+.lp-tl-name { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; height: 28px; padding: 0 10px; border: 0; background: none; color: var(--text-2); font-size: 12px; text-align: left; white-space: nowrap; overflow: hidden; }
 .lp-tl-name span { overflow: hidden; text-overflow: ellipsis; }
 .lp-tl-name .icon { flex: none; opacity: 0.7; }
 .lp-tl-name:hover { background: rgba(255, 255, 255, 0.05); }
 .lp-tl-name.on { background: rgba(167, 139, 250, 0.16); color: #fff; }
-.lp-tl-tracks { position: relative; min-width: 320px; margin-right: 14px; }
+.lp-tl-tracks { position: relative; min-width: 320px; margin: 0 14px 0 8px; }
 .lp-tl-ruler { position: relative; height: 22px; border-bottom: 1px solid var(--line); cursor: ew-resize; }
 .lp-tl-tick { position: absolute; bottom: 0; width: 1px; height: 5px; background: rgba(255, 255, 255, 0.22); }
 .lp-tl-tick.big { height: 9px; background: rgba(255, 255, 255, 0.4); }
@@ -808,16 +808,31 @@ body.lp { background: #07070a; }
 .lp-tl-key:hover { background: #fff1b8; }
 .lp-tl-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ff5ea8; pointer-events: none; z-index: 3; }
 .lp-tl-playhead span { position: absolute; top: 0; left: -5px; width: 12px; height: 10px; border-radius: 2px 2px 6px 6px; background: #ff5ea8; }
+/* Fingers: bars, diamonds and the ruler follow the drag (the rows still scroll up and down), and
+   the small ones are easier to catch. */
+.lp-tl-ruler, .lp-tl-bar, .lp-tl-key { touch-action: none; }
+.lp-tl-track { touch-action: pan-y; }
+@media (pointer: coarse) {
+  .lp-tl-key::before { content: ""; position: absolute; inset: -9px; }
+  .lp-tl-grip { width: 12px; }
+}
 .lp-tl-hint { margin: 0; padding: 6px 12px 8px; color: var(--muted); font-size: 11.5px; border-top: 1px solid var(--line); }
 .lp-keys { display: flex; flex-direction: column; gap: 8px; }
 .lp-keys-row { display: flex; align-items: center; justify-content: space-between; color: var(--text-2); font-size: 12.5px; font-weight: 600; }
 @media (max-width: 1000px) {
   .lp-timeline { max-height: 46vh; border-radius: 0; border-width: 1px 0 0; }
   .lp-tl-body { grid-template-columns: 96px minmax(0, 1fr); }
+  .lp-tl-tracks { min-width: 240px; }
   .lp-tl-stylewrap { min-width: 0; }
   .lp-tl-head { flex-wrap: wrap; }
   .lp-tl-hint { display: none; }
+  /* The timeline open: tapping a bar or a layer selects it without the settings sheet covering the
+     timeline; Settings brings the sheet up. */
+  body.lp.tl-open:not(.tl-insp) .lp-insp { display: none !important; }
+  body.lp.tl-open.has-sel .lp-tl-settings { display: inline-flex; }
+  .lp-tl-tick.big:last-child em { display: none; } /* the length shows next to the time */
 }
+.lp-tl-settings { display: none; }
 
 /* ---------------------------------------------------------------- brand kit */
 .lp-brand-edit { align-self: flex-start; max-width: 100%; }
