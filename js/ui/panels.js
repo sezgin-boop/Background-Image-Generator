@@ -1,6 +1,6 @@
 // Declarative sidebar layout: every section and control, bound to store paths.
 
-import { h, icon, newBadge } from './dom.js';
+import { h, icon, newBadge, fillOnChange } from './dom.js';
 import { isNew } from '../whats-new.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices, speedSlider } from './controls.js';
 import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
@@ -795,17 +795,15 @@ function patternLayers(store, ui) {
     sync(state) {
       const n = state.patterns.length;
       if (ui.patternLayer >= n) ui.patternLayer = Math.max(0, n - 1);
-      tabs.innerHTML = '';
-      state.patterns.forEach((l, i) => {
-        tabs.append(h('button', {
+      fillOnChange(tabs, JSON.stringify([ui.patternLayer, state.patterns.map((l) => [l.type, l.on])]), () => state.patterns.map((l, i) =>
+        h('button', {
           type: 'button', role: 'tab', class: `layer-tab${i === ui.patternLayer ? ' active' : ''}${l.on ? '' : ' muted'}`,
           title: `${TYPE_LABEL[l.type] || l.type}${l.on ? '' : ' (hidden)'}`,
           onclick: () => {
             ui.patternLayer = i;
             store.emit({ path: 'patterns' });
           },
-        }, h('span', { class: 'layer-num' }, String(i + 1)), TYPE_LABEL[l.type] || l.type));
-      });
+        }, h('span', { class: 'layer-num' }, String(i + 1)), TYPE_LABEL[l.type] || l.type)));
       addBtn.disabled = n >= MAX_PATTERN_LAYERS;
       tools.hidden = n === 0;
       dupBtn.disabled = n >= MAX_PATTERN_LAYERS;

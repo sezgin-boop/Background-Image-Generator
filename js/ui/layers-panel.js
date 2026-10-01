@@ -1,7 +1,7 @@
 // Image and Text sections: a picture (photo, logo, screenshot) and a line of type placed in the
 // scene, either behind the glass (refracted by it) or over everything.
 
-import { h, icon, toast } from './dom.js';
+import { h, icon, toast, fillOnChange } from './dom.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, textField } from './controls.js';
 import { FONTS, FONT_CATS, addAsset, getAsset, persistAsset, fileToDataUrl, onLayersChange } from '../layers.js';
 
@@ -229,14 +229,13 @@ export function textBlockControls(store, ui) {
     sync(state) {
       const list = blocks(state);
       if (ui.textBlock >= list.length) ui.textBlock = Math.max(0, list.length - 1);
-      tabs.innerHTML = '';
-      list.forEach((b, i) => {
+      fillOnChange(tabs, JSON.stringify([ui.textBlock, list.map((b) => b.content)]), () => list.map((b, i) => {
         const first = String(b.content || '').split('\n')[0].trim() || 'Text';
-        tabs.append(h('button', {
+        return h('button', {
           type: 'button', role: 'tab', class: `layer-tab${i === ui.textBlock ? ' active' : ''}`, title: b.content,
           onclick: () => select_(i),
-        }, h('span', { class: 'layer-num' }, String(i + 1)), first.length > 14 ? `${first.slice(0, 13)}…` : first));
-      });
+        }, h('span', { class: 'layer-num' }, String(i + 1)), first.length > 14 ? `${first.slice(0, 13)}…` : first);
+      }));
       tools.hidden = !list.length;
       addBtn.disabled = list.length >= MAX_BLOCKS;
     },

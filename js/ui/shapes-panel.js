@@ -2,7 +2,7 @@
 // and arcs drawn over the background, clean or hand-drawn. Add one to the middle of the canvas, or
 // switch on "Draw on the canvas" and drag to draw it where it should go.
 
-import { h, icon } from './dom.js';
+import { h, icon, fillOnChange } from './dom.js';
 import { slider, segmented, toggle, color, subhead, note, custom, choices } from './controls.js';
 import { defaultShape, MAX_SHAPES } from '../state.js';
 import { remapTracks, copyTracks } from '../keyframes.js';
@@ -145,16 +145,14 @@ export function shapeControls(store, ui) {
     sync(state) {
       const n = state.shapes.length;
       if (ui.shape >= n) ui.shape = Math.max(0, n - 1);
-      tabs.innerHTML = '';
-      state.shapes.forEach((sh, i) => {
-        tabs.append(h('button', {
+      fillOnChange(tabs, JSON.stringify([ui.shape, state.shapes.map((sh) => [sh.kind, sh.on])]), () => state.shapes.map((sh, i) =>
+        h('button', {
           type: 'button', role: 'tab', class: `layer-tab${i === ui.shape ? ' active' : ''}${sh.on ? '' : ' muted'}`,
           onclick: () => {
             ui.shape = i;
             store.emit({ path: 'shapes' });
           },
-        }, h('span', { class: 'layer-num' }, SHAPE_CHAR[sh.kind] || '•'), `${SHAPE_LABEL[sh.kind] || sh.kind} ${i + 1}`));
-      });
+        }, h('span', { class: 'layer-num' }, SHAPE_CHAR[sh.kind] || '•'), `${SHAPE_LABEL[sh.kind] || sh.kind} ${i + 1}`)));
       tools.hidden = n === 0;
       dupBtn.disabled = n >= MAX_SHAPES;
       upBtn.disabled = ui.shape >= n - 1;

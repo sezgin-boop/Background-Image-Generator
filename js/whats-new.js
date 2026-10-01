@@ -81,7 +81,7 @@ export const RELEASES = [
       {
         icon: 'sliders', tone: 'blue', title: 'Sliders that go as far as you need',
         short: 'A preset’s values are never cut back by a slider, and objects can be much bigger.',
-        text: 'Some presets use values beyond what their sliders showed (Phantom Arc’s second moon is 1.46, its slider stopped at 1.2), and touching the slider cut them back. Now a slider grows to hold its value with room to go further, you can type a value past its end, keyframes take those values too, and an object’s size goes up to 2.5.',
+        text: 'Some presets use values beyond what their sliders showed (Phantom Arc’s second moon is 1.46, its slider stopped at 1.2), and touching the slider cut them back. Now a slider grows to hold its value with room to go further, you can type a value past its end, keyframes take those values too, and an object’s size goes up to 2.5. While a keyframed design plays, the tabs for its objects, patterns, text, shadows and shapes now take the first click (they were rebuilt several times a second, which could swallow a tap).',
         try: { type: 'preset', id: 'aura-phantom-arc', label: 'Open Phantom Arc' },
       },
       {

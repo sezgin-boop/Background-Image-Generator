@@ -4,7 +4,7 @@
 // picture. Each can be moved, turned, made softer (as if it were farther from the wall) or darker,
 // and sways in the breeze.
 
-import { h, icon, toast } from './dom.js';
+import { h, icon, toast, fillOnChange } from './dom.js';
 import { slider, toggle, color, subhead, note, custom, choices } from './controls.js';
 import { defaultShadow, MAX_SHADOWS } from '../state.js';
 import { addAsset, getAsset, persistAsset, fileToDataUrl, onLayersChange } from '../layers.js';
@@ -144,16 +144,14 @@ export function shadowControls(store, ui) {
     sync(state) {
       const items = state.shadows.items;
       if (ui.shadow >= items.length) ui.shadow = Math.max(0, items.length - 1);
-      tabs.innerHTML = '';
-      items.forEach((it, i) => {
-        tabs.append(h('button', {
+      fillOnChange(tabs, JSON.stringify([ui.shadow, items.map((it) => [it.type, it.stamp, it.on])]), () => items.map((it, i) =>
+        h('button', {
           type: 'button', role: 'tab', class: `layer-tab${i === ui.shadow ? ' active' : ''}${it.on ? '' : ' muted'}`,
           onclick: () => {
             ui.shadow = i;
             store.emit({ path: 'shadows' });
           },
-        }, h('span', { class: 'layer-num' }, CHAR[it.type] || '•'), `${(it.type === 'stamp' ? STAMP[it.stamp]?.label : LABEL[it.type]) || it.type} ${i + 1}`));
-      });
+        }, h('span', { class: 'layer-num' }, CHAR[it.type] || '•'), `${(it.type === 'stamp' ? STAMP[it.stamp]?.label : LABEL[it.type]) || it.type} ${i + 1}`)));
       tools.hidden = !items.length;
       dupBtn.disabled = items.length >= MAX_SHADOWS;
       addBtns.forEach((b) => (b.disabled = items.length >= MAX_SHADOWS));

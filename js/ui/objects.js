@@ -2,7 +2,7 @@
 // halos, particles, light beams, chrome blobs, planets, sparks and light streaks), each with its own position, size,
 // look and motion.
 
-import { h, icon, newBadge } from './dom.js';
+import { h, icon, newBadge, fillOnChange } from './dom.js';
 import { isNew } from '../whats-new.js';
 import { slider, segmented, toggle, color, subhead, note, custom, keyButton, choices } from './controls.js';
 import { defaultElement, MAX_ELEMENTS, MAX_LINES } from '../state.js';
@@ -134,16 +134,14 @@ export function objectControls(store, ui) {
     sync(state) {
       const n = state.elements.length;
       if (ui.element >= n) ui.element = Math.max(0, n - 1);
-      tabs.innerHTML = '';
-      state.elements.forEach((el, i) => {
-        tabs.append(h('button', {
+      fillOnChange(tabs, JSON.stringify([ui.element, state.elements.map((el) => [el.type, el.on])]), () => state.elements.map((el, i) =>
+        h('button', {
           type: 'button', role: 'tab', class: `layer-tab${i === ui.element ? ' active' : ''}${el.on ? '' : ' muted'}`,
           onclick: () => {
             ui.element = i;
             store.emit({ path: 'elements' });
           },
-        }, h('span', { class: 'layer-num' }, TYPE_CHAR[el.type] || '•'), TYPE_LABEL[el.type] || el.type));
-      });
+        }, h('span', { class: 'layer-num' }, TYPE_CHAR[el.type] || '•'), TYPE_LABEL[el.type] || el.type)));
       tools.hidden = n === 0;
       dupBtn.disabled = n >= MAX_ELEMENTS;
       upBtn.disabled = ui.element >= n - 1;
