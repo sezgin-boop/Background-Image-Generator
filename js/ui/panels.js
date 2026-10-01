@@ -43,6 +43,7 @@ const MODES = [
   { value: 'diamond', label: 'Diamond', desc: 'Four-sided' },
   { value: 'spiral', label: 'Spiral', desc: 'Twisting arms' },
   { value: 'noise', label: 'Fluid', desc: 'Organic noise field' },
+  { value: 'pools', label: 'Pools', desc: 'Soft pools of color that run together where they meet', fresh: 'pools' },
   { value: 'sky', label: 'Sky', desc: 'Clouds drifting across a sky', fresh: 'styles' },
   { value: 'aurora', label: 'Aurora', desc: 'Northern lights over a starry night', fresh: 'styles' },
   { value: 'flow', label: 'Flow', desc: 'A soft fluid blend of color spots', fresh: 'styles' },
@@ -66,6 +67,35 @@ function modeGrid(store) {
   return custom(h('div', { class: 'mode-grid' }, btns), {
     sync: (s) => btns.forEach((b, i) => b.classList.toggle('active', MODES[i].value === s.shape.mode)),
   });
+}
+
+const MAX_POOLS = 6;
+/** Pools mode: add or remove pools, and place and size each one. */
+function poolControls(store) {
+  const count = (s) => (s.shape.pools || []).length;
+  const add = h('button', { type: 'button', class: 'btn small grow', onclick: () => store.update((s) => {
+    const n = count(s);
+    if (n >= MAX_POOLS) return;
+    s.shape.pools = [...(s.shape.pools || []), { x: [0.5, 0.25, 0.75, 0.4, 0.65, 0.15][n], y: [0.5, 0.3, 0.7, 0.75, 0.25, 0.6][n], size: 0.14 }];
+  }, { path: 'shape.pools' }) }, '+ Add pool');
+  const remove = h('button', { type: 'button', class: 'btn small grow', onclick: () => store.update((s) => {
+    if (count(s) > 1) s.shape.pools = s.shape.pools.slice(0, -1);
+  }, { path: 'shape.pools' }) }, 'Remove last');
+  const row = custom(h('div', { class: 'ctl' }, h('div', { class: 'palette-tools' }, add, remove)), {
+    when: is('pools'),
+    sync: (s) => { add.disabled = count(s) >= MAX_POOLS; remove.disabled = count(s) <= 1; },
+  });
+  const per = [];
+  for (let i = 0; i < MAX_POOLS; i++) {
+    const has = (s) => is('pools')(s) && count(s) > i;
+    per.push(
+      subhead(`Pool ${i + 1}`, { when: has }),
+      slider(store, { path: `shape.pools.${i}.x`, label: 'Across', min: -0.2, max: 1.2, step: 0.001, when: has }),
+      slider(store, { path: `shape.pools.${i}.y`, label: 'Down', min: -0.2, max: 1.2, step: 0.001, when: has }),
+      slider(store, { path: `shape.pools.${i}.size`, label: 'Size', min: 0.02, max: 0.8, step: 0.001, when: has }),
+    );
+  }
+  return [row, ...per];
 }
 
 function canvasSize(store) {
@@ -169,8 +199,8 @@ export function buildPanels({ store, ui, getLut, left, right }) {
     id: 'shape', title: 'Shape', items: [
       modeGrid(store),
       ...styleControls(store),
-      slider(store, { path: 'shape.angle', label: 'Angle', min: 0, max: 360, step: 1, unit: '°', when: not('radial', 'mesh', 'noise', ...STYLE_ONLY) }),
-      slider(store, { path: 'shape.zoom', label: 'Scale', min: 0.1, max: 4, step: 0.01, when: not('mesh', ...STYLE_ONLY) }),
+      slider(store, { path: 'shape.angle', label: 'Angle', min: 0, max: 360, step: 1, unit: '°', when: not('radial', 'mesh', 'noise', 'pools', ...STYLE_ONLY) }),
+      slider(store, { path: 'shape.zoom', label: 'Scale', min: 0.1, max: 4, step: 0.01, when: not('mesh', 'pools', ...STYLE_ONLY) }),
       slider(store, { path: 'shape.twist', label: 'Twist', min: -8, max: 8, step: 0.05, when: is('spiral') }),
       slider(store, { path: 'shape.focalX', label: 'Focal X', min: -0.95, max: 0.95, step: 0.005, when: is('radial'), hint: 'Shifts the inner colors toward one side, like light falling on a ball' }),
       slider(store, { path: 'shape.focalY', label: 'Focal Y', min: -0.95, max: 0.95, step: 0.005, when: is('radial') }),
@@ -192,6 +222,8 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'shape.balance', label: 'X ↔ Y balance', min: 0, max: 1, step: 0.01, when: (s) => s.shape.mode === 'curves' && s.shape.combine === 'average' }),
       slider(store, { path: 'shape.meshSoftness', label: 'Point sharpness', min: 0.5, max: 4, step: 0.05, when: is('mesh'), hint: 'Low = creamy blends, high = defined cells' }),
       note('Drag the color dots on the canvas. Select a stop in Colors to recolor it.', { when: is('mesh') }),
+      note('Each pool is a soft circle of the gradient: the last color at its middle, the first far from it. Where pools come close their colors run together.', { when: is('pools') }),
+      ...poolControls(store),
       slider(store, { path: 'shape.noiseScale', label: 'Noise scale', min: 0.2, max: 6, step: 0.05, when: is('noise') }),
       slider(store, { path: 'shape.noiseDetail', label: 'Noise detail', min: 1, max: 8, step: 1, integer: true, when: is('noise') }),
       slider(store, { path: 'shape.cx', label: 'Focus X', min: 0, max: 1, step: 0.001, when: is('radial', 'conic', 'diamond', 'spiral') }),
@@ -561,6 +593,11 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'effects.chroma', label: 'Chromatic aberration', min: 0, max: 1, step: 0.005 }),
       slider(store, { path: 'effects.vignette', label: 'Vignette', min: 0, max: 1, step: 0.01 }),
       slider(store, { path: 'effects.vignetteSoft', label: 'Vignette softness', min: 0, max: 1, step: 0.01, when: (s) => s.effects.vignette > 0 }),
+      segmented(store, { path: 'effects.vignetteShape', label: 'Vignette shape', when: (s) => s.effects.vignette > 0, options: [
+        { value: 'round', label: 'Round' },
+        { value: 'frame', label: 'Frame', title: 'Follows the edges of the picture with rounded corners, like light through a film gate' },
+      ] }),
+      slider(store, { path: 'effects.vignetteRound', label: 'Corners', min: 0, max: 1, step: 0.01, when: (s) => s.effects.vignette > 0 && s.effects.vignetteShape === 'frame', hint: 'Low = round like an oval, high = square corners' }),
       subhead('Retro'),
       slider(store, { path: 'effects.dither', label: 'Dither levels', min: 0, max: 16, step: 1, integer: true, format: (v) => (v >= 2 ? String(v) : 'Off'), hint: 'Ordered (Bayer) dithering with N levels per channel' }),
       slider(store, { path: 'effects.ditherScale', label: 'Dither pixel', min: 1, max: 12, step: 0.5, when: (s) => s.effects.dither >= 2 }),

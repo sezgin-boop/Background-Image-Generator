@@ -10,8 +10,21 @@ export const RELEASES = [
     id: '2026-10-01',
     date: '2026-10-01',
     title: 'Film grain, Lumen glass, light ribbons, textures and photo collages',
-    summary: 'Film grain: twelve new presets of soft, out-of-focus color under heavy grain (a licking flame, a glowing wave, a chevron stroke, a moon in static) in cinematic looks, every one slowly moving. A sharper preview and better MP4 exports. Seven light and particle presets with a new Light ribbon object; Ribbon Halo and Ember Halo are open rings of fine particle strands around a bright core, turning, fraying and glittering as they move. Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own; Violet and Steel Reeds follow their references closely and every reeded preset moves, with its motion in Customize. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked from Texture at the top of the right panel, and animated if you like. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
+    summary: 'Thirteen more presets from your references: soft pools of color on folded paper, light leaks, the lit edge of a dark planet and prism rings, with a new Pools gradient, a Prism ring, a frame-shaped vignette and a Folded paper texture to make your own. Film grain: twelve new presets of soft, out-of-focus color under heavy grain (a licking flame, a glowing wave, a chevron stroke, a moon in static) in cinematic looks, every one slowly moving. A sharper preview and better MP4 exports. Seven light and particle presets with a new Light ribbon object; Ribbon Halo and Ember Halo are open rings of fine particle strands around a bright core, turning, fraying and glittering as they move. Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own; Violet and Steel Reeds follow their references closely and every reeded preset moves, with its motion in Customize. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked from Texture at the top of the right panel, and animated if you like. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
     items: [
+      {
+        icon: 'sparkles', tone: 'amber', title: 'Pools, light leaks, horizon arcs and prism rings',
+        short: 'Thirteen presets: pools of color on folded paper, film light leaks, a planet’s lit edge, a ring of prismatic light.',
+        text: 'From your newest references, each with cinematic looks of its own. Eclipse Pools (soft pools of dark, red and orange running together over teal, on folded, pebbled paper), Sodium Pools, Ultraviolet Pools and Paper Moons; Light Leak (a spectrum from navy to amber seen through a rounded film gate, in color grain), Ember Leak and Lagoon Leak; Horizon Arc (the thin lit edge of a dark planet, brightest where the light comes from), Blue Limb and Solar Rise; and Prism Ring (a thin ring pressed into a grey surface, catching the light with rainbow edges as the light goes round), Prism Noir and Prism Sand. They all move within a 12-second loop.',
+        presets: ['eclipse-pools', 'light-leak', 'horizon-arc', 'prism-ring', 'ultraviolet-pools', 'solar-rise'],
+        try: { type: 'preset', id: 'eclipse-pools', label: 'Open Eclipse Pools' },
+      },
+      {
+        icon: 'cube', tone: 'mint', title: 'Pools gradient, Prism ring, frame vignette, Folded paper',
+        short: 'The pieces those presets are made of, ready for your own designs.',
+        text: 'Pools (in Shape): soft round pools of the gradient, the last color at each middle, that run together where they meet; add up to six and place and size each one, and in motion they wander and breathe. Prism (a Sun style in Objects): a thin raised ring lit from one side, its edges splitting into color, and Spin carries the light round it. Vignette shape Frame (in Light): the dark edge follows the picture with rounded corners, like light through a film gate. Folded (in Texture): pebbled paper folded down and across, worn white along its folds.',
+        try: { type: 'section', id: 'shape', label: 'Open Shape' },
+      },
       {
         icon: 'sparkles', tone: 'pink', title: 'Film grain presets',
         short: 'Soft, out-of-focus color under heavy grain: a flame, a glowing wave, a chevron, a moon in static.',
@@ -484,6 +497,7 @@ const FEATURES = {
   ribbon: '2026-10-01',
   texture: '2026-10-01',
   film: '2026-10-01',
+  pools: '2026-10-01',
 };
 const NEW_DAYS = 42;
 

@@ -792,6 +792,7 @@ export function aiPrompt(state, m, target = 'image') {
     const mv = [];
     if (a.evolve > 0 || a.drift > 0) mv.push('the colors slowly flow and morph');
     if (s.mode === 'mesh' && a.meshMotion > 0) mv.push('the color blobs drift and orbit');
+    if (s.mode === 'pools' && a.meshMotion > 0) mv.push('the pools of color wander and breathe');
     if (a.cycle) mv.push('colors travel through the gradient');
     if (a.rotate) mv.push('the whole gradient slowly rotates');
     if (a.sway) mv.push('the light sways gently');

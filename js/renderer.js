@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
@@ -29,7 +29,7 @@ export class Renderer {
   static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3, prism: 4, voice: 5 };
   static MAX_LINES = 4;
   static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4, globe: 5, slab: 6 };
-  static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2, window: 3 };
+  static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2, window: 3, prism: 4 };
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
   static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
   static MAX_EL = 6;
@@ -66,7 +66,7 @@ export class Renderer {
   static MAX_SHADOWS = 6;
   static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5 };
   static GLITTER_SHAPES = { star: 0, star6: 1, cross: 2, dot: 3, diamond: 4, bokeh: 5 };
-  static TEXTURES = { paper: 1, crumpled: 2, scratched: 3, dusty: 4, film: 5, canvas: 6, plaster: 7 };
+  static TEXTURES = { paper: 1, crumpled: 2, scratched: 3, dusty: 4, film: 5, canvas: 6, plaster: 7, folded: 8 };
   static MARKS = { light: 0, dark: 1, both: 2 };
 
   static VERT = `#version 300 es
@@ -783,6 +783,23 @@ vec3 sunEl(vec3 col, vec2 p, float rimW, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E,
   } else if (style == 3) {
     // Window: the design shows through a round opening in a sky of the disc color.
     res = mix(c1, col, disc) + glow + rim;
+  } else if (style == 4) {
+    // Prism: a thin raised ring pressed into the surface, lit from the rim angle. The slopes turned
+    // toward the light catch it as a white line whose edges split a little, warm toward the light
+    // and blue away from it (E.z), as through a lens; the slopes turned away fall into soft shade.
+    vec2 Ld = vec2(cos(C.z), sin(C.z));
+    float face = dot(d / max(length(d), 1e-5), Ld);
+    float w = max(rimW, 0.0015) / R + soft * 0.3;
+    float x0 = (r - 1.0) / w;
+    float sh = min(2.0 * x0 * exp(-x0 * x0) * face, 0.0) * C.x;
+    vec3 xc = x0 - E.z * 0.7 * vec3(1.0, 0.45, -1.0) * sign(face);
+    vec3 hl = max(2.0 * xc * exp(-xc * xc) * face, 0.0) * C.x;
+    res = col * (1.0 + sh * 0.85) + hl * mix(c3, vec3(1.0), 0.3) * 1.2;
+    // A broad, soft fall of light and shade round it, as if the ring were raised from the surface:
+    // light added on the lit side, the surface darkened (never below black) on the other.
+    float spread = exp(-abs(r - 1.0) / gs);
+    res += c2 * B.z * spread * max(face, 0.0);
+    res *= 1.0 - min(B.z * spread * max(-face, 0.0) * 1.5, 0.9);
   } else {
     res += glow + c3 * C.x * exp(-abs(r - 1.0) / rw) * mix(0.35, 1.3, arcM);
   }
@@ -1597,6 +1614,17 @@ float skylineScene(vec2 p, float lt) {
     if (cov > 0.999) break;
   }
   return acc + (1.0 - cov) * t;
+}
+// Pools: soft round pools of color (centers and sizes in u_meshPos / u_meshT) whose light adds up, so
+// where two come close their outer colors run together. 0 far from all of them, 1 at a center.
+float poolsT(vec2 p) {
+  float f = 0.0;
+  for (int i = 0; i < 16; i++) {
+    if (i >= u_meshCount) break;
+    vec2 dd = (p - u_meshPos[i]) / max(u_meshT[i], 0.01);
+    f += exp(-dot(dd, dd));
+  }
+  return clamp(f, 0.0, 1.0);
 }
 float skylineT(vec2 p) {
   vec4 S1 = u_style[1];
@@ -2871,6 +2899,8 @@ void main() {
       t = silkT(p);
     } else if (u_mode == 15) {
       t = skylineT(p);
+    } else if (u_mode == 16) {
+      t = poolsT(p);
 #endif
     } else {
       t = 0.5 + 0.9 * fbm(d / u_zoom * u_noiseScale + u_seed + vec2(3.1, 7.7), u_evolve, u_noiseDetail, u_flow);
@@ -2980,7 +3010,7 @@ uniform vec4 u_dotsW;     // warp amount, warp size, warp phase, _
 uniform vec4 u_dotsF;     // wave edge: side (0 off, 1 dots below, 2 above), level, height, detail
 uniform vec2 u_dotsG;     // wave edge: phase (whole turns per loop), softness
 uniform vec3 u_dotsColor;
-uniform vec2 u_vignette;  // amount, softness
+uniform vec4 u_vignette;  // amount, softness, shape (0 round, 1 frame), frame roundness
 uniform vec2 u_dither;    // levels, scale
 uniform vec3 u_stipple;   // amount, dot size, contrast
 uniform vec2 u_blur;      // radius (px), focus falloff
@@ -3205,6 +3235,34 @@ void textureAt(vec2 pp, out float relief, out float lightM, out float darkM) {
     float pit = tSpecks(q, 16.0, 0.22, 0.5, 1.8, s + 30u, sg);
     relief = big * 0.9 + mid * 0.55 + trowel * 0.6 - pit * 0.25 + (tSmooth(q * 0.8, s + 2u) - 0.5) * 0.2;
     darkM = pit * 0.55;
+  } else if (type == 8) {
+    // Folded: a pebbled, embossed paper, folded once down and twice across. Each fold is a soft
+    // ridge with a worn, whitish line along it where the ink has cracked, and a few flecks.
+    vec3 f = tFacets(q / 7.0, s + 5u);
+    relief = dot(f.xy, L) * 0.7 + (tSmooth(q * 0.35, s + 2u) - 0.5) * 0.3 + (tFbm(q / 240.0, s + 6u, 3) - 0.5) * 0.35;
+    vec2 WH = u_res / u_unit / sc;
+    vec2 hh = tH2(vec2(3.0, 7.0), s + 61u);
+    float fx = WH.x * (0.42 + 0.22 * hh.x);
+    float fy1 = WH.y * (0.36 + 0.1 * hh.y), fy2 = WH.y * (0.68 + 0.08 * fract(hh.x * 7.3));
+    float worn = 0.0;
+    float edge = 0.0;
+    for (int k = 0; k < 3; k++) {
+      float dd = k == 0 ? q.x - fx : q.y - (k == 1 ? fy1 : fy2);
+      float along = k == 0 ? q.y : q.x;
+      dd += 1.5 * sin(along / 140.0 + float(k) * 2.0);
+      // One side of the ridge faces the light, the other turns away.
+      vec2 nrm = k == 0 ? vec2(sign(dd), 0.0) : vec2(0.0, sign(dd));
+      edge += exp(-abs(dd) / 4.0) * dot(nrm, L) * 0.7;
+      float wear = smoothstep(0.35, 0.8, tNoise(vec2(along / 22.0, float(k) * 9.0), s + 70u));
+      worn = max(worn, exp(-dd * dd / 1.1) * (0.2 + 0.55 * wear));
+      float sgk;
+      float fl = tSpecks(vec2(dd * 3.0, along), 14.0, 0.25, 0.4, 1.6, s + 90u + uint(k), sgk);
+      worn = max(worn, fl * exp(-dd * dd / 30.0) * 0.9);
+    }
+    relief += edge;
+    lightM = clamp(worn, 0.0, 1.0);
+    float sgd;
+    darkM = tSpecks(q, 40.0, 0.06, 0.4, 1.2, s + 120u, sgd) * 0.5;
   }
   // Which marks show: light ones, dark ones, or both.
   float mk = u_tex2.x;
@@ -3912,9 +3970,17 @@ void main() {
 #endif
 
   if (u_vignette.x > 0.0) {
-    vec2 vv = (uv - 0.5) * vec2(u_aspect, 1.0) / (0.5 * length(vec2(u_aspect, 1.0)));
     float inner = mix(0.85, 0.05, u_vignette.y);
-    g *= 1.0 - smoothstep(inner, 1.3, length(vv)) * u_vignette.x;
+    float vd;
+    if (u_vignette.z > 0.5) {
+      // Frame: follows the edges of the picture, its corners rounded, like light through a film gate.
+      vec2 e = abs(uv - 0.5) * 2.0;
+      float n = mix(2.0, 12.0, u_vignette.w);
+      vd = pow(pow(e.x, n) + pow(e.y, n), 1.0 / n) * 0.93;
+    } else {
+      vd = length((uv - 0.5) * vec2(u_aspect, 1.0) / (0.5 * length(vec2(u_aspect, 1.0))));
+    }
+    g *= 1.0 - smoothstep(inner, u_vignette.z > 0.5 ? 1.12 : 1.3, vd) * u_vignette.x;
   }
 
 #ifdef GLITTER
@@ -5419,6 +5485,18 @@ void main() {
   /** Mesh point positions (canvas uv, animated) — also used by the editor overlay. */
   static meshPoints(state, loopT) {
     const phase = loopT * Math.PI * 2;
+    if (state.shape.mode === 'pools') {
+      // Each pool wanders on its own small loop and breathes a little (whole cycles per loop).
+      const amp = (state.anim.meshMotion || 0) * 0.08;
+      return (state.shape.pools || []).slice(0, 16).map((pl, i) => {
+        const ph = i * 2.39996;
+        return {
+          x: pl.x + amp * Math.cos(phase * (1 + (i % 2)) + ph),
+          y: pl.y + amp * Math.sin(phase + ph * 1.3),
+          t: Math.max(0.01, pl.size * (1 + (state.anim.meshMotion || 0) * 0.12 * Math.sin(phase + ph * 0.7))),
+        };
+      });
+    }
     const amp = (state.anim.meshMotion || 0) * 0.22;
     return state.gradient.stops.slice(0, 16).map((s, i) => {
       const k1 = (1 + (i % 2)) * (i % 3 === 1 ? -1 : 1);
@@ -5542,7 +5620,7 @@ void main() {
           v4(E.B, R.SUN_STYLES[el.style] ?? 0, el.glowSize, el.glow, el.softness);
           v4(E.C, el.rim, el.arc, el.rimAngle * rad + pose.spin, el.flare);
           v4(E.D, Math.round(el.rays), el.raysAmount, pose.spin, el.focus);
-          v4(E.E, el.streak || 0, el.streakLength ?? 0.35, 0, 0);
+          v4(E.E, el.streak || 0, el.streakLength ?? 0.35, el.prism ?? 0.6, 0);
           col(E.c1, el.color);
           col(E.c2, el.glowColor);
           col(E.c3, el.rimColor);
@@ -5806,8 +5884,10 @@ void main() {
     const pts = R.meshPoints(state, loopT);
     this.meshPos.fill(0);
     this.meshT.fill(0);
+    // Pools keep their layout on canvases wider than their object frame (centred in it).
+    const poolFx = s.mode === 'pools' ? R.objectScale(state, aspect) : 1;
     pts.forEach((pt, i) => {
-      this.meshPos[i * 2] = (pt.x - 0.5) * aspect;
+      this.meshPos[i * 2] = (pt.x - 0.5) * aspect * poolFx;
       this.meshPos[i * 2 + 1] = pt.y - 0.5;
       this.meshT[i] = pt.t;
     });
@@ -6010,7 +6090,7 @@ void main() {
       this._set(pp, 'u_shLight', ...R.hex(S.light || '#ffffff'), S.glow || 0);
     }
 
-    this._set(pp, 'u_vignette', e.vignette, e.vignetteSoft);
+    this._set(pp, 'u_vignette', e.vignette, e.vignetteSoft, e.vignetteShape === 'frame' ? 1 : 0, e.vignetteRound ?? 0.35);
     this._set(pp, 'u_dither', e.dither >= 2 ? Math.round(e.dither) : 0, e.ditherScale);
     this._set(pp, 'u_stipple', e.stipple || 0, e.stippleSize || 1, e.stippleContrast || 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
