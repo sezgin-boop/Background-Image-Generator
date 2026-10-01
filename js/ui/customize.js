@@ -23,9 +23,19 @@ function multiColor(store, { paths, label, when }) {
   return { el: row, when, sync: (state) => ci.set(getPath(state, paths[0]) || '#ffffff') };
 }
 
+/** A store for one slider that moves several paths together (e.g. two objects' sizes). */
+function linkedStore(store, paths) {
+  const set = (p, v, { commit = true } = {}) => store.setMany(Object.fromEntries(paths.filter((pp) => getPath(store.state, pp) !== undefined).map((pp) => [pp, v])), { commit, path: paths[0] });
+  return new Proxy(store, { get: (t, k) => (k === 'set' ? set : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) });
+}
+
 function build(store, spec, getState) {
   return spec.map((c) => {
     if (c.kind === 'color' && c.paths) return multiColor(store, { paths: c.paths, label: c.label, when: (s) => getPath(s, c.paths[0]) !== undefined });
+    if (c.kind === 'slider' && c.paths) {
+      const { paths, ...rest } = c;
+      return slider(linkedStore(store, paths), { ...rest, path: paths[0], when: (s) => getPath(s, paths[0]) !== undefined && (!c.when || c.when(s)) });
+    }
     const path = typeof c.path === 'function' ? () => c.path(getState()) : c.path;
     const exists = (s) => getPath(s, typeof path === 'function' ? path() : path) !== undefined;
     const when = (s) => exists(s) && (!c.when || c.when(s));

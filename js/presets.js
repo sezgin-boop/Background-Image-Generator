@@ -86,6 +86,76 @@ const ctl = {
   ],
 };
 
+// Ribbon halos: a particle band (element 0) around a solid core ring (element 1). Size, wobble and
+// motion are set on both together.
+const both = (key) => ['elements.0.' + key, 'elements.1.' + key];
+const ribbonHaloControls = [
+  C.elColor(1, 'color', 'Core'), C.elColor(0, 'glowColor', 'Band'), C.colors(['elements.0.accent', 'elements.1.accent'], 'Haze'), C.stop(0, 'Background'),
+  { kind: 'slider', path: 'elements.0.size', paths: both('size'), label: 'Size', min: 0.05, max: 0.5, step: 0.001 },
+  C.el(0, 'spread', 'Band width', 0, 0.15, 0.001), C.el(0, 'offset', 'Open side', 0, 0.3, 0.001), C.el(0, 'strands', 'Strands', 1, 48, 1, { integer: true }),
+  C.el(0, 'dust', 'Particles', 0, 1), C.el(0, 'haze', 'Haze', 0, 2), C.el(1, 'brightness', 'Core', 0, 2),
+  C.el(0, 'spin', 'Turns', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+];
+
+// ---- Film grain: soft, out-of-focus color shapes under heavy grain, each slowly breathing. Four
+// shapes (a licking flame, a glowing wave, a chevron stroke, a moon in static) in several looks.
+const filmDistort = (o) => ({ warp: 0, warpScale: 1, warpDetail: 2, liquid: 0, flow: 0.4, warpStretch: 0, warpStretchAngle: 90, blur: 0, ...o });
+const filmEffects = (o) => ({ grain: 0.22, grainSize: 1, grainMono: true, grainBlend: 'overlay', glow: 0, vignette: 0, ...o });
+const filmAnim = (o) => ({ evolve: 1, drift: 0.12, duration: 16, meshMotion: 0, ...o });
+const filmMotion = [C.int('anim.evolve', 'Flow', 0, 4, { when: onMotion, hint: 'How many times the shapes swirl and settle per loop' }), ctl.speed];
+const filmFlame = (list, seed) => ({
+  gradient: { space: 'oklab', stops: stops(list) },
+  shape: { mode: 'linear', angle: 90, zoom: 1 },
+  distort: filmDistort({ warp: 0.6, warpScale: 0.5, liquid: 0.5, warpStretch: 0.3, warpStretchAngle: 80, blur: 0.4, seed }),
+  effects: filmEffects(),
+  anim: filmAnim(),
+});
+const filmFlameControls = [
+  C.stop(1, 'Light'), C.stop(2, 'Flame'), C.stop(3, 'Ember'), C.stops([4, 5, 6], 'Shadow'), C.stop(0, 'Haze'),
+  ctl.warp, ctl.liquid, ctl.blur, ctl.grain, C.int('distort.seed', 'Seed', 0, 999), ...filmMotion,
+];
+const filmWave = (list, seed) => ({
+  gradient: { space: 'oklab', stops: stops(list) },
+  shape: { mode: 'linear', angle: 100, zoom: 1 },
+  distort: filmDistort({ warp: 0.85, warpScale: 0.35, warpDetail: 1, liquid: 0.3, blur: 0.45, seed }),
+  effects: filmEffects(),
+  anim: filmAnim(),
+});
+const filmWaveControls = [
+  C.stop(3, 'Glow'), C.stops([2, 4], 'Edge'), C.stops([0, 1, 5, 6], 'Deep'), ctl.angle,
+  ctl.warp, ctl.blur, ctl.grain, C.int('distort.seed', 'Seed', 0, 999), ...filmMotion,
+];
+// The chevron: two curves added together, so one gradient band bends into a "<" with a soft apex.
+const filmChevron = ([bg, glow, color, core], o = {}) => {
+  const T = 0.55, w = o.core ?? 0.04, lo = 0.15, hi = 0.1;
+  return {
+    gradient: { space: 'oklab', stops: stops([[0, bg], [T - w - lo, bg], [T - w - lo * 0.55, glow], [T - w - lo * 0.18, color], [T - w, core], [T + w, core],
+      [T + w + hi * 0.18, color], [T + w + hi * 0.55, glow], [T + w + hi, bg], [1, bg]]) },
+    shape: { mode: 'curves', angle: 0, cx: 0.5, cy: 0.5, zoom: 1, combine: 'average', balance: 0.5, curveSmooth: true, wrap: 'clamp', tone: [[0, 0], [1, 1]],
+      curveX: [[0, 0], [0.12, 0.12], [0.38, 0.22], [0.65, 0.42], [1, 0.6]], curveY: [[0, 0.6], [0.28, 0.8], [0.5, 0.94], [0.64, 0.69], [0.79, 0.49], [1, 0.12]] },
+    distort: filmDistort({ warp: 0.04, warpScale: 0.15, warpDetail: 1, liquid: 0.04, blur: 0.55, seed: 5 }),
+    effects: filmEffects({ grain: o.grain ?? 0.42 }),
+    anim: filmAnim({ drift: 0.08, sway: 3 }),
+  };
+};
+const filmChevronControls = [
+  C.stops([4, 5], 'Stroke'), C.stops([3, 6], 'Color'), C.stops([2, 7], 'Glow'), C.stops([0, 1, 8, 9], 'Background'),
+  C.point('curveY', 2, 'Apex reach'), C.pointX('curveY', 2, 'Apex height'), ctl.blur, ctl.grain,
+  C.num('anim.sway', 'Sway', 0, 15, 0.5, { unit: '°', when: onMotion }), ...filmMotion,
+];
+const filmMoon = (list) => ({
+  gradient: { space: 'oklab', stops: stops(list) },
+  shape: { mode: 'radial', cx: 0.45, cy: 0.5, zoom: 1 },
+  distort: filmDistort({ warp: 0.03, warpScale: 0.6, liquid: 0.04, blur: 0.3, seed: 9 }),
+  effects: filmEffects({ grain: 0.9, grainSize: 1.2 }),
+  anim: filmAnim(),
+});
+const filmMoonControls = (n) => [
+  C.stop(0, 'Moon'), C.stops(range(1, n - 1), 'Glow'), C.stop(n - 1, 'Background'),
+  C.num('shape.zoom', 'Size', 0.3, 3), ctl.cx, ctl.cy, C.num('effects.grain', 'Static', 0, 1, 0.005), C.num('effects.grainSize', 'Static size', 0.5, 4),
+  ...filmMotion,
+];
+
 // Reeded-glass lumen presets: one glowing ring behind the reeds, in each look.
 const lumenRing = (look) => (x, y, size, o = {}) => ({ type: 'rings', x, y, size, count: 1, arc: 1, ...look, ...o });
 const violetRing = lumenRing({ width: 0.0014, inner: 0.025, outer: 0.006, innerGlow: 1.15, outerGlow: 0.3, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4' });
@@ -180,6 +250,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'film', label: 'Film grain' },
   { id: 'lumen', label: 'Lumen glass' },
   { id: 'everyday', label: 'Everyday' },
   { id: 'clean', label: 'Clean' },
@@ -777,20 +848,18 @@ export const SCENE_PRESETS = [
       gradient: { space: 'oklab', stops: [{ pos: 0, color: '#06073a', x: 0.5, y: 0.5 }, { pos: 0.6, color: '#020214', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
       distort: { warp: 0, liquid: 0 },
-      elements: [{
-        type: 'ribbon', x: 0.5, y: 0.5, size: 0.2, mode: 'ring', strands: 22, spread: 0.012, twist: 2, width: 0.0021, wobble: 0.03, wobbleCount: 3, haze: 0.75, hazeSize: 0.07,
-        offset: 0.08, offsetAngle: 45, brightness: 0.34, depth: 0.5, wander: 0.4, dust: 0.015, flow: 1, waveSpeed: 1, spin: 1,
-        color: '#ffffff', glowColor: '#6a6aff', accent: '#2a20d0',
-      }],
-      effects: { grain: 0.01, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.5, vignette: 0 },
+      // A solid white core ring, and around it a twisting band of see-through strands, shifted to
+      // one side like a tube seen at an angle; band and haze break into fine particles.
+      elements: [
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.2, mode: 'ring', strands: 22, spread: 0.04, twist: 2, width: 0.006, wobble: 0.035, wobbleCount: 3, haze: 0.6, hazeSize: 0.08,
+          offset: 0.13, offsetAngle: 45, brightness: 0.1, depth: 0.6, wander: 0.4, dust: 0.9, flow: 1, waveSpeed: 1, spin: 1, color: '#e8e8ff', glowColor: '#5a5aff', accent: '#2e24d8' },
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.2, mode: 'ring', strands: 3, spread: 0.003, twist: 2, width: 0.0035, wobble: 0.03, wobbleCount: 3, haze: 0.45, hazeSize: 0.03,
+          offset: 0, brightness: 0.75, depth: 0, wander: 0.2, dust: 0, flow: 1, waveSpeed: 1, color: '#ffffff', glowColor: '#d6d6ff', accent: '#3c34e6' },
+      ],
+      effects: { grain: 0, glow: 0.4, glowThreshold: 0.5, glowRadius: 0.5, vignette: 0 },
       anim: { evolve: 0, drift: 0, duration: 10 },
     },
-    controls: [
-      C.elColor(0, 'color', 'Core'), C.elColor(0, 'glowColor', 'Strands'), C.elColor(0, 'accent', 'Haze'), C.stop(0, 'Background'),
-      C.el(0, 'size', 'Size', 0.05, 0.5, 0.001), C.el(0, 'strands', 'Strands', 1, 48, 1, { integer: true }), C.el(0, 'offset', 'Open side', 0, 0.3, 0.001), C.el(0, 'wobble', 'Wobble', 0, 0.2, 0.001),
-      C.el(0, 'dust', 'Particles', 0, 1), C.el(0, 'haze', 'Haze', 0, 2),
-      C.el(0, 'spin', 'Turns', -4, 4, 1, { integer: true, when: onMotion }), C.el(0, 'flow', 'Flow', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
-    ],
+    controls: ribbonHaloControls,
   },
   {
     id: 'violet-strands',
@@ -891,19 +960,102 @@ export const SCENE_PRESETS = [
       gradient: { space: 'oklab', stops: [{ pos: 0, color: '#2a0c02', x: 0.5, y: 0.5 }, { pos: 0.6, color: '#0d0300', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
       distort: { warp: 0, liquid: 0 },
-      elements: [{
-        type: 'ribbon', x: 0.5, y: 0.5, size: 0.21, mode: 'ring', strands: 26, spread: 0.018, twist: 3, width: 0.0014, wobble: 0.025, wobbleCount: 4, haze: 0.6, hazeSize: 0.06,
-        offset: 0.05, offsetAngle: -120, brightness: 0.5, depth: 0.6, wander: 0.5, dust: 0.1, flow: -1, waveSpeed: 1, spin: -1,
-        color: '#fff2d8', glowColor: '#ff8a2a', accent: '#a83204',
-      }],
-      effects: { grain: 0.02, glow: 0.5, glowThreshold: 0.4, vignette: 0.1 },
+      elements: [
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.21, mode: 'ring', strands: 22, spread: 0.04, twist: 3, width: 0.006, wobble: 0.035, wobbleCount: 4, haze: 0.55, hazeSize: 0.08,
+          offset: 0.12, offsetAngle: -120, brightness: 0.1, depth: 0.6, wander: 0.5, dust: 0.9, flow: -1, waveSpeed: 1, spin: -1, color: '#fff3dc', glowColor: '#ff7a1a', accent: '#b8400a' },
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.21, mode: 'ring', strands: 3, spread: 0.003, twist: 3, width: 0.0035, wobble: 0.03, wobbleCount: 4, haze: 0.45, hazeSize: 0.03,
+          offset: 0, brightness: 0.75, depth: 0, wander: 0.2, dust: 0, flow: -1, waveSpeed: 1, color: '#fff3dc', glowColor: '#ffd2a0', accent: '#b8400a' },
+      ],
+      effects: { grain: 0, glow: 0.45, glowThreshold: 0.45, glowRadius: 0.5, vignette: 0.1 },
       anim: { evolve: 0, drift: 0, duration: 10 },
     },
-    controls: [
-      C.elColor(0, 'color', 'Core'), C.elColor(0, 'glowColor', 'Strands'), C.elColor(0, 'accent', 'Haze'), C.stop(0, 'Background'),
-      C.el(0, 'size', 'Size', 0.05, 0.5, 0.001), C.el(0, 'twist', 'Twists', 0, 12, 1, { integer: true }), C.el(0, 'wobble', 'Wobble', 0, 0.2, 0.001), C.el(0, 'dust', 'Dust', 0, 1),
-      C.el(0, 'spin', 'Turns', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
-    ],
+    controls: ribbonHaloControls,
+  },
+  // ---- Film grain: the user's four references (a flame, a teal wave, a rose chevron, a moon in
+  // static) and cinematic looks of each.
+  {
+    id: 'ember-veil',
+    name: 'Ember Veil',
+    tags: ['new', 'film', 'gradient'],
+    state: filmFlame([[0, '#8e8b98'], [0.2, '#eedc9a'], [0.38, '#e98a52'], [0.52, '#c7432f'], [0.68, '#4a1a2c'], [0.85, '#2b2448'], [1, '#2e2f63']], 16),
+    controls: filmFlameControls,
+  },
+  {
+    id: 'tidal-glow',
+    name: 'Tidal Glow',
+    tags: ['new', 'film', 'gradient'],
+    state: filmWave([[0, '#13254a'], [0.3, '#16405e'], [0.42, '#2a6f85'], [0.5, '#e3dfb0'], [0.6, '#2a6f85'], [0.75, '#173f5f'], [1, '#13254a']], 3),
+    controls: filmWaveControls,
+  },
+  {
+    id: 'rose-chevron',
+    name: 'Rose Chevron',
+    tags: ['new', 'film', 'gradient'],
+    state: filmChevron(['#d8d4d2', '#e8a7b7', '#e04a78', '#2c1f36']),
+    controls: filmChevronControls,
+  },
+  {
+    id: 'static-moon',
+    name: 'Static Moon',
+    tags: ['new', 'film', 'gradient'],
+    state: filmMoon([[0, '#050505'], [0.22, '#262626'], [0.5, '#8f8f8f'], [1, '#a8a8a8']]),
+    controls: filmMoonControls(4),
+  },
+  {
+    id: 'teal-amber',
+    name: 'Teal & Amber',
+    tags: ['new', 'film', 'gradient'],
+    state: filmFlame([[0, '#0e2f38'], [0.22, '#1f6a72'], [0.4, '#f0b066'], [0.52, '#ffe2b0'], [0.64, '#d9772f'], [0.8, '#40200f'], [1, '#120c0a']], 23),
+    controls: filmFlameControls,
+  },
+  {
+    id: 'neon-noir',
+    name: 'Neon Noir',
+    tags: ['new', 'film', 'gradient', 'neon'],
+    state: filmWave([[0, '#06050c'], [0.3, '#1a0b2e'], [0.42, '#a3206e'], [0.5, '#ffd6ec'], [0.58, '#1f8fa6'], [0.74, '#0a2230'], [1, '#06050c']], 3),
+    controls: filmWaveControls,
+  },
+  {
+    id: 'amber-chevron',
+    name: 'Amber Chevron',
+    tags: ['new', 'film', 'gradient'],
+    state: filmChevron(['#e7dfd2', '#f0bf8c', '#dd6a2a', '#2b1913']),
+    controls: filmChevronControls,
+  },
+  {
+    id: 'midnight-chevron',
+    name: 'Midnight Chevron',
+    tags: ['new', 'film', 'gradient'],
+    state: filmChevron(['#0b0e1c', '#1d3566', '#4a86e0', '#e6f2ff'], { core: 0.025, grain: 0.35 }),
+    controls: filmChevronControls,
+  },
+  {
+    id: 'blood-moon',
+    name: 'Blood Moon',
+    tags: ['new', 'film', 'gradient', 'space'],
+    state: filmMoon([[0, '#050101'], [0.2, '#1c0504'], [0.32, '#b23420'], [0.55, '#6e1a0f'], [1, '#2a0806']]),
+    controls: filmMoonControls(5),
+  },
+  {
+    id: 'dune-haze',
+    name: 'Dune Haze',
+    tags: ['new', 'film', 'gradient'],
+    state: filmFlame([[0, '#3a2416'], [0.2, '#8a5a33'], [0.38, '#d9a066'], [0.5, '#f3d7a6'], [0.64, '#c96f3b'], [0.82, '#4a2a1d'], [1, '#1d120c']], 31),
+    controls: filmFlameControls,
+  },
+  {
+    id: 'moss-film',
+    name: 'Moss Film',
+    tags: ['new', 'film', 'gradient'],
+    state: filmWave([[0, '#0c130f'], [0.3, '#1d2c21'], [0.42, '#4d6a45'], [0.5, '#dcdfb9'], [0.6, '#3d5a3a'], [0.76, '#16211a'], [1, '#0c130f']], 3),
+    controls: filmWaveControls,
+  },
+  {
+    id: 'violet-hour',
+    name: 'Violet Hour',
+    tags: ['new', 'film', 'gradient'],
+    state: filmFlame([[0, '#9a94b6'], [0.2, '#f1d9ea'], [0.38, '#c86fc2'], [0.52, '#7a2f98'], [0.68, '#2c1748'], [0.85, '#161133'], [1, '#1b1b4a']], 17),
+    controls: filmFlameControls,
   },
   // ---- The user's latest references: a glass ball at dusk, a voice orb, a spectrum eclipse, an
   // edge-on black hole in grainy light and a wavy sphere of dots
