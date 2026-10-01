@@ -9,9 +9,16 @@ export const RELEASES = [
   {
     id: '2026-10-01',
     date: '2026-10-01',
-    title: 'Lumen glass, light ribbons, textures and photo collages',
-    summary: 'A sharper preview and better MP4 exports. Seven light and particle presets with a new Light ribbon object. Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own; Violet and Steel Reeds follow their references closely and every reeded preset moves, with its motion in Customize. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked from Texture at the top of the right panel, and animated if you like. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
+    title: 'Film grain, Lumen glass, light ribbons, textures and photo collages',
+    summary: 'Film grain: twelve new presets of soft, out-of-focus color under heavy grain (a licking flame, a glowing wave, a chevron stroke, a moon in static) in cinematic looks, every one slowly moving. A sharper preview and better MP4 exports. Seven light and particle presets with a new Light ribbon object; Ribbon Halo and Ember Halo are now a tilted band of real particles around a bright core. Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own; Violet and Steel Reeds follow their references closely and every reeded preset moves, with its motion in Customize. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked from Texture at the top of the right panel, and animated if you like. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
     items: [
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Film grain presets',
+        short: 'Soft, out-of-focus color under heavy grain: a flame, a glowing wave, a chevron, a moon in static.',
+        text: 'A new group of presets, Film grain, made from your references and in cinematic colors: Ember Veil (a licking flame in cream, orange and navy), Tidal Glow (a pale glowing wave through teal), Rose Chevron (a dark stroke bent into a chevron with a rose glow) and Static Moon (a dark moon in black-and-white static), then Teal & Amber, Neon Noir, Amber Chevron, Midnight Chevron, Blood Moon, Dune Haze, Moss Film and Violet Hour. They all move: the shapes swirl and settle, the chevrons sway and the static flickers, every loop seamless. Customize has their colors, warp, blur, grain and how much they flow.',
+        presets: ['ember-veil', 'tidal-glow', 'rose-chevron', 'static-moon', 'neon-noir', 'midnight-chevron'],
+        try: { type: 'filter', id: 'film', label: 'See Film grain' },
+      },
       {
         icon: 'sparkles', tone: 'mint', title: 'Sharper preview and better MP4 exports',
         short: 'The preview stays sharp, and MP4 videos use the better encoder again.',
@@ -20,14 +27,14 @@ export const RELEASES = [
       {
         icon: 'sparkles', tone: 'violet', title: 'Light and particle presets',
         short: 'Crossing blue beams, a ring and a wave of twisting light strands, a stippled planet, a ring of grain.',
-        text: 'Seven new presets: Blue Crossing (soft blue beams crossing in grainy light), Ribbon Halo (a ring of fine strands twisting and turning, in a soft blue haze), Violet Strands (a twisted violet sheet of strands drifting across), Stipple Planet (a planet drawn in specks on crosshairs), Grain Ring (a ring of grain lit from above, the light circling it), Aqua Strands and Ember Halo. All of them move, and each has its colors and motion in Customize. The phone-shaped ones keep their layout on a wide canvas.',
+        text: 'Seven new presets: Blue Crossing (soft blue beams crossing in grainy light), Ribbon Halo (a tilted band of fine strands and drifting particles around a bright ring of light), Violet Strands (a twisted violet sheet of strands drifting across), Stipple Planet (a planet drawn in specks on crosshairs), Grain Ring (a ring of grain lit from above, the light circling it), Aqua Strands and Ember Halo (the same in fire). All of them move, and each has its colors and motion in Customize. The phone-shaped ones keep their layout on a wide canvas.',
         presets: ['ribbon-halo', 'violet-strands', 'blue-crossing', 'stipple-planet', 'grain-ring', 'ember-halo'],
         try: { type: 'preset', id: 'ribbon-halo', label: 'Open Ribbon Halo' },
       },
       {
         icon: 'cube', tone: 'amber', title: 'Light ribbon',
         short: 'A new object: fine strands of light twisting around one another, as a wave or a ring.',
-        text: 'Light ribbon (in Objects) draws fine strands of light that twist around one another, across the canvas as a wave or around a ring. Where they cross, the light adds up and turns to the core color. Set the number of strands, thickness, twists, wave or wobble, an open side for a ring, particles instead of lines, haze and dust. In motion the twist flows along it, the wave rolls and a ring turns, every loop seamless.',
+        text: 'Light ribbon (in Objects) draws fine strands of light that twist around one another, across the canvas as a wave or around a ring. Where they cross, the light adds up and turns to the core color. Set the number of strands, thickness, twists, wave or wobble, an open side for a ring, dots instead of lines, haze, and particles that break the haze and fine strands into drifting specks. In motion the twist flows along it, the wave rolls and a ring turns, every loop seamless.',
         try: { type: 'section', id: 'objects', add: 'ribbon', label: 'Add a light ribbon' },
       },
       {
@@ -476,6 +483,7 @@ const FEATURES = {
   lumen: '2026-10-01',
   ribbon: '2026-10-01',
   texture: '2026-10-01',
+  film: '2026-10-01',
 };
 const NEW_DAYS = 42;
 

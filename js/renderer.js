@@ -2452,6 +2452,20 @@ float ribbonDots(float along, float gapW, float d, float w) {
   return exp(-(f * f + d * d) / (w * w * 1.6)) * 1.6;
 }
 
+// A cloud of fine particles: a soft dot, a pixel or so across, somewhere in a cell of a small grid,
+// each a little brighter or dimmer. Where the light is faint (density low) fewer cells hold a dot,
+// each brighter, so faint haze reads as scattered specks rather than grain. Its average is about 1,
+// so light drawn through it keeps its strength.
+float ribbonGrain(vec2 g, float density) {
+  vec2 c = floor(g);
+  vec2 h = hash22(c + 0.5);
+  vec2 h2 = hash22(c + 17.3);
+  float keep = mix(0.12, 1.0, clamp(density, 0.0, 1.0));
+  if (h2.x > keep) return 0.0;
+  vec2 f = fract(g) - (0.25 + 0.5 * h);
+  return exp(-dot(f, f) * 9.0) * (0.5 + h.x) * 2.85 / keep;
+}
+
 vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec3 c1, vec3 c2, vec3 c3) {
   float px = 1.0 / u_res.y;
   vec2 q = rot(-E.w) * (p - A.xy);
@@ -2537,17 +2551,22 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     }
   }
   acc *= fade * wk;
-  // A soft haze around the ribbon, and dust in it.
+  // A soft haze around the ribbon.
   float hs = band + D.y + w;
   float hz = exp(-dv0 * dv0 / (hs * hs)) * fade;
+  // A ring's haze spills mostly outward; inside it stays darker.
+  if (M.y > 0.5) hz *= mix(0.35, 1.0, smoothstep(-hs, 0.3 * hs, dv0));
   float b = E.x * A.w;
   vec3 lineC = mix(c2, c1, smoothstep(0.7, 3.0, acc));
-  col += lineC * acc * b + c3 * hz * D.x * A.w;
+  // Particles (F.w): the haze and the thin, see-through strands turn into a cloud of fine specks
+  // that turns with a ring; where the strands gather into a bright core they stay solid.
   if (F.w > 0.0) {
-    float hd = exp(-dv0 * dv0 / (4.0 * hs * hs)) * fade;
-    vec2 h2 = hash22(floor(p / (1.5 * px)) + 0.5);
-    col += mix(c3, c1, h2.y) * step(1.0 - F.w * 0.35 * hd, h2.x) * (0.4 + 0.6 * h2.y) * hd * A.w;
+    vec2 gp = M.y < 0.5 ? q : rot(-E.z) * q;
+    float pg = ribbonGrain(gp / (2.2 * px), hz * 1.6 + acc);
+    acc *= mix(1.0, pg, F.w * (1.0 - smoothstep(1.2, 3.5, acc)));
+    hz *= mix(1.0, pg, F.w);
   }
+  col += lineC * acc * b + c3 * hz * D.x * A.w;
   return col;
 }
 #endif
