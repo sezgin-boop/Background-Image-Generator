@@ -157,7 +157,7 @@ function objectLayers(state) {
       if (el.haze > 0) layers.push({ x: el.x, y: el.y, r: Math.max(0.1, (el.rise || 0.8) * 0.45), stops: [{ color: el.glowColor, a: Math.min(0.7, el.haze * 0.35), pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
       skipped.add('sparks');
     } else {
-      skipped.add({ orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams', shape3d: '3D shapes', rings: 'light rings', pills: 'glass stacks' }[el.type] || 'objects');
+      skipped.add({ orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams', shape3d: '3D shapes', rings: 'light rings', pills: 'glass stacks', ribbon: 'light ribbons' }[el.type] || 'objects');
     }
   }
   // Stops must run from 0 to 1 in order (SwiftUI and Flutter reject anything else).
@@ -698,6 +698,7 @@ function objectWords(el) {
     case 'rings': return el.count > 1
       ? `${el.count} nested ${el.arc < 1 || el.nest > 0.5 ? 'arches' : 'rings'} of thin ${colorName(el.color)} light, each glowing ${colorName(el.glowColor)} toward the middle`
       : `a large circle with a thin ${colorName(el.color)} rim of light glowing ${colorName(el.glowColor)} inward`;
+    case 'ribbon': return `${el.mode === 'ring' ? 'a ring' : 'a flowing wave'} of ${el.strands} fine ${colorName(el.glowColor)} strands of light twisting around one another, brightening to ${colorName(el.color)} where they cross${el.dots > 0.3 ? ', drawn as fine particles' : ''}${el.haze > 0.2 ? ` in a soft ${colorName(el.accent)} haze` : ''}`;
     case 'pills': return `a stack of ${el.count} glossy glass pills seen from slightly above, lit from one side in ${colorName(el.color)} fading into ${colorName(el.accent)} and black, with bright thin rims${el.glow > 0.2 ? ` and a ${colorName(el.glowColor)} glow` : ''}`;
     default: return '';
   }

@@ -9,9 +9,27 @@ export const RELEASES = [
   {
     id: '2026-10-01',
     date: '2026-10-01',
-    title: 'Lumen glass, textures and photo collages',
-    summary: 'Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own; Violet and Steel Reeds follow their references closely and every reeded preset moves, with its motion in Customize. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked right from the presets or from Texture at the top of the right panel, and animated if you like. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
+    title: 'Lumen glass, light ribbons, textures and photo collages',
+    summary: 'A sharper preview and better MP4 exports. Seven light and particle presets with a new Light ribbon object. Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own; Violet and Steel Reeds follow their references closely and every reeded preset moves, with its motion in Customize. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked right from the presets or from Texture at the top of the right panel, and animated if you like. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
     items: [
+      {
+        icon: 'sparkles', tone: 'mint', title: 'Sharper preview and better MP4 exports',
+        short: 'The preview stays sharp, and MP4 videos use the better encoder again.',
+        text: 'Paused or in Still, the preview is now always drawn at full resolution. While playing it only lowers its resolution when frames really come late, not because a laptop saving power holds the browser to 30 frames a second. MP4 exports use your computer’s H.264 encoder again (High profile, which the software one can’t make), held to a steady bitrate so soft gradients and grain stay clean instead of turning blocky.',
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Light and particle presets',
+        short: 'Crossing blue beams, a ring and a wave of twisting light strands, a stippled planet, a ring of grain.',
+        text: 'Seven new presets: Blue Crossing (soft blue beams crossing in grainy light), Ribbon Halo (a ring of fine strands twisting and turning, in a haze of particles), Violet Strands (a twisted violet sheet of strands drifting across), Stipple Planet (a planet drawn in specks on crosshairs), Grain Ring (a ring of grain lit from above, the light circling it), Aqua Strands and Ember Halo. All of them move, and each has its colors and motion in Customize. The phone-shaped ones keep their layout on a wide canvas.',
+        presets: ['ribbon-halo', 'violet-strands', 'blue-crossing', 'stipple-planet', 'grain-ring', 'ember-halo'],
+        try: { type: 'preset', id: 'ribbon-halo', label: 'Open Ribbon Halo' },
+      },
+      {
+        icon: 'cube', tone: 'amber', title: 'Light ribbon',
+        short: 'A new object: fine strands of light twisting around one another, as a wave or a ring.',
+        text: 'Light ribbon (in Objects) draws fine strands of light that twist around one another, across the canvas as a wave or around a ring. Where they cross, the light adds up and turns to the core color. Set the number of strands, thickness, twists, wave or wobble, an open side for a ring, particles instead of lines, haze and dust. In motion the twist flows along it, the wave rolls and a ring turns, every loop seamless.',
+        try: { type: 'section', id: 'objects', add: 'ribbon', label: 'Add a light ribbon' },
+      },
       {
         icon: 'sparkles', tone: 'violet', title: 'Lumen glass presets',
         short: 'Glass lit from within: stacked glass pills, reeded glass over glowing circles, arches of light.',
@@ -456,6 +474,7 @@ const FEATURES = {
   'dot-wave': '2026-09-29',
   layouts: '2026-09-30',
   lumen: '2026-10-01',
+  ribbon: '2026-10-01',
   texture: '2026-10-01',
 };
 const NEW_DAYS = 42;

@@ -737,6 +737,174 @@ export const SCENE_PRESETS = [
       C.el(0, 'gap', 'Gap', 0.01, 0.4, 0.001), C.el(0, 'nest', 'Nest', 0, 1), C.num('texture.amount', 'Crumple', 0, 1),
     ],
   },
+  // ---- Light & particles, from the user's references: blue beams crossing in grainy light, a
+  // ring of twisting light strands, a violet wave of fine strands, a stippled planet on crosshairs
+  // and a ring of grain. Portrait ones keep their layout on wide canvases (objectFrame).
+  {
+    id: 'blue-crossing',
+    name: 'Blue Crossing',
+    tags: ['new', 'light', 'space'],
+    state: {
+      gradient: { space: 'oklab', stops: [{ pos: 0, color: '#081a42', x: 0.5, y: 0.5 }, { pos: 0.22, color: '#010614', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
+      shape: { mode: 'radial', cx: 0.47, cy: 0.56, zoom: 1 },
+      distort: { warp: 0, liquid: 0, blur: 0.3 },
+      objectFrame: 0.5627,
+      elements: [
+        // A wide soft fan rising to the upper left, then the main beam (a curve through the crossing)
+        // and a thinner one to the right, all blurred into soft light; a warm glow where they cross.
+        { type: 'line', x: 0, y: 0, size: 0.01, core: 1, points: [[0.44, 0.555], [0.36, 0.4], [0.28, 0.2], [0.2, -0.05]], glow: 0.02, rimWidth: 0.04, haze: 0.25, hazeSide: -1, hazeFalloff: 1, reach: 0.6,
+          peak: 0, fadeIn: 0.05, fadeOut: 0.9, intensity: 0.45, rimAmount: 0.5, hazeAmount: 0.5, sway: 0.012, swaySpeed: 1, color: '#a9c8ff', rimColor: '#3f7fec', hazeColor: '#1747b0' },
+        { type: 'line', x: 0, y: 0, size: 0.004, core: 1, points: [[-1.3, 0.88], [-0.05, 0.66], [0.2, 0.61], [0.42, 0.55], [0.56, 0.38], [0.66, 0.12], [0.72, -0.05]], glow: 0.02, rimWidth: 0.02, haze: 0.12, hazeSide: -1, hazeFalloff: 1, reach: 0.6,
+          peak: 0.72, fadeIn: 0.74, fadeOut: 0.4, intensity: 1, rimAmount: 0.6, hazeAmount: 0.5, sway: 0.008, swaySpeed: 1, peakSwing: 0.04, color: '#eaf3ff', rimColor: '#4a8cff', hazeColor: '#1b56d0' },
+        { type: 'line', x: 0, y: 0, size: 0.003, core: 1, points: [[0.4, 0.57], [0.6, 0.47], [0.8, 0.4], [1.05, 0.33], [2.2, 0.08]], glow: 0.02, rimWidth: 0.015, haze: 0.1, hazeSide: 1, hazeFalloff: 1, reach: 0.6,
+          peak: 0.04, fadeIn: 0.08, fadeOut: 0.97, intensity: 0.8, rimAmount: 0.6, hazeAmount: 0.4, sway: 0.014, swaySpeed: 1, color: '#eaf3ff', rimColor: '#4a8cff', hazeColor: '#1b56d0' },
+        { type: 'sun', x: 0.44, y: 0.555, size: 0.004, style: 'sun', glowSize: 0.08, glow: 0.55, softness: 0.01, rim: 0, pulse: 0.15, color: '#fff1e2', glowColor: '#ffc59a', rimColor: '#ffffff' },
+      ],
+      effects: { grain: 0.14, grainFps: 12, glow: 0.35, glowThreshold: 0.5, vignette: 0.3 },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.colors(['elements.1.rimColor', 'elements.2.rimColor', 'elements.0.rimColor'], 'Beams'), C.colors(['elements.0.hazeColor', 'elements.1.hazeColor', 'elements.2.hazeColor'], 'Haze'),
+      C.elColor(3, 'glowColor', 'Crossing'), C.stops([0, 1], 'Background'), C.num('distort.blur', 'Softness', 0, 1), C.num('effects.grain', 'Grain', 0, 0.5, 0.005),
+      C.el(1, 'intensity', 'Main beam', 0, 3), C.el(0, 'intensity', 'Fan', 0, 3), C.el(1, 'sway', 'Sway', 0, 0.1, 0.001, { when: onMotion }), ctl.speed,
+    ],
+  },
+  {
+    id: 'ribbon-halo',
+    name: 'Ribbon Halo',
+    tags: ['new', 'light', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: [{ pos: 0, color: '#06073a', x: 0.5, y: 0.5 }, { pos: 0.6, color: '#020214', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'ribbon', x: 0.5, y: 0.5, size: 0.2, mode: 'ring', strands: 22, spread: 0.012, twist: 2, width: 0.0021, wobble: 0.03, wobbleCount: 3, haze: 0.75, hazeSize: 0.07,
+        offset: 0.08, offsetAngle: 45, brightness: 0.65, depth: 0.5, wander: 0.4, dust: 0, flow: 1, waveSpeed: 1, spin: 1,
+        color: '#ffffff', glowColor: '#6a6aff', accent: '#2a20d0',
+      }],
+      effects: { grain: 0.03, glow: 0.45, glowThreshold: 0.4, stipple: 0.5, stippleSize: 1, grainFps: 12, vignette: 0 },
+      anim: { evolve: 0, drift: 0, duration: 10 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Core'), C.elColor(0, 'glowColor', 'Strands'), C.elColor(0, 'accent', 'Haze'), C.stop(0, 'Background'),
+      C.el(0, 'size', 'Size', 0.05, 0.5, 0.001), C.el(0, 'strands', 'Strands', 1, 48, 1, { integer: true }), C.el(0, 'offset', 'Open side', 0, 0.3, 0.001), C.el(0, 'wobble', 'Wobble', 0, 0.2, 0.001),
+      C.num('effects.stipple', 'Particles', 0, 1), C.el(0, 'haze', 'Haze', 0, 2),
+      C.el(0, 'spin', 'Turns', -4, 4, 1, { integer: true, when: onMotion }), C.el(0, 'flow', 'Flow', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+    ],
+  },
+  {
+    id: 'violet-strands',
+    name: 'Violet Strands',
+    tags: ['new', 'light', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.85, mode: 'wave', strands: 44, spread: 0.12, twist: 0.6, phase: 30, width: 0.0012, wave: 0.04, waves: 1.3, haze: 0.28, hazeSize: 0.04,
+          brightness: 0.13, depth: 0.6, fade: 0.95, wander: 0.2, dots: 0.35, dotCount: 900, flow: 1, waveSpeed: 1, color: '#cdb0ff', glowColor: '#8f5cf5', accent: '#5a22d6' },
+        { type: 'ribbon', x: 0.5, y: 0.53, size: 0.85, mode: 'wave', strands: 44, spread: 0.08, twist: 0.9, phase: 160, width: 0.0012, wave: 0.05, waves: 1.1, haze: 0.12, hazeSize: 0.04,
+          brightness: 0.09, depth: 0.6, fade: 0.95, wander: 0.2, dots: 0.35, dotCount: 900, flow: -1, waveSpeed: 1, color: '#cdb0ff', glowColor: '#8f5cf5', accent: '#5a22d6' },
+      ],
+      effects: { grain: 0.03, glow: 0.8, glowThreshold: 0.2, glowRadius: 0.8, soft: 0.2, vignette: 0 },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.colors(['elements.0.color', 'elements.1.color'], 'Light'), C.colors(['elements.0.glowColor', 'elements.1.glowColor'], 'Strands'), C.colors(['elements.0.accent', 'elements.1.accent'], 'Haze'),
+      C.el(0, 'spread', 'Thickness', 0, 0.4, 0.001), C.el(0, 'wave', 'Wave height', 0, 0.3, 0.001), C.el(0, 'twist', 'Twists', 0, 4, 0.05), C.el(0, 'strands', 'Strands', 1, 48, 1, { integer: true }),
+      C.el(0, 'dots', 'Particles', 0, 1), C.num('effects.soft', 'Dreamy', 0, 1), C.el(0, 'waveSpeed', 'Wave motion', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+    ],
+  },
+  {
+    id: 'stipple-planet',
+    name: 'Stipple Planet',
+    tags: ['new', 'space', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#070b0f'], [1, '#030507']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
+      distort: { warp: 0, liquid: 0 },
+      objectFrame: 0.8,
+      elements: [{ type: 'planet', x: 0.505, y: 0.505, size: 0.325, style: 'plain', lightAngle: -135, lightSide: 0.62, rim: 0.9, atmosphere: 0.3, gloss: 0, tilt: 0, pulse: 0.02,
+        color: '#aaa696', shadowColor: '#000000', rimColor: '#ffffff' }],
+      // Crosshair lines through the middle, long enough for any canvas.
+      shapes: [
+        { kind: 'line', x: 0.5, y: 0.5, w: 1.2, rotation: 90, width: 1.2, color: '#c9ced6', opacity: 0.55, glow: 0 },
+        { kind: 'line', x: 0.5, y: 0.5, w: 4, rotation: 0, width: 1.2, color: '#c9ced6', opacity: 0.55, glow: 0 },
+      ],
+      effects: { grain: 0.03, glow: 0.2, glowThreshold: 0.6, stipple: 0.9, stippleSize: 1, stippleContrast: 0.7, grainFps: 8, vignette: 0.2 },
+      anim: { evolve: 0, drift: 0, duration: 10 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Lit side'), C.elColor(0, 'rimColor', 'Rim'), C.stops([0, 1], 'Background'), C.colors(['shapes.0.color', 'shapes.1.color'], 'Crosshair'),
+      C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.el(0, 'lightAngle', 'Light from', -180, 180, 1, { unit: '°' }), C.el(0, 'atmosphere', 'Dust halo', 0, 2),
+      C.num('effects.stipple', 'Stipple', 0, 1), C.num('effects.stippleContrast', 'Contrast', 0, 1), C.num('shapes.0.opacity', 'Crosshair', 0, 1),
+      C.int('effects.grainFps', 'Speck flicker', 1, 30, { when: onMotion, unit: 'fps' }),
+    ],
+  },
+  {
+    id: 'grain-ring',
+    name: 'Grain Ring',
+    tags: ['new', 'dots', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      objectFrame: 0.707,
+      // Seven soft rings close together make one broad band; the light gathers at the top (ends),
+      // and spin carries it slowly around.
+      elements: [{ type: 'rings', x: 0.5, y: 0.475, size: 0.275, count: 7, gap: 0.06, arc: 1, arcAngle: 90, width: 0.0001, line: 0, inner: 0.02, outer: 0.02, innerGlow: 0.23, outerGlow: 0.23,
+        brightness: 1, ramp: 0, ends: 3, warm: 0, spin: 1, color: '#ffffff', glowColor: '#9a9a9a', accent: '#ffffff' }],
+      effects: { grain: 0, glow: 0, stipple: 1, stippleSize: 1.3, stippleContrast: 0.45, grainFps: 10, vignette: 0 },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.elColor(0, 'glowColor', 'Grain'), C.stops([0, 1], 'Background'), C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.el(0, 'gap', 'Band width', 0.01, 0.15, 0.001),
+      C.el(0, 'ends', 'Lit top', 0, 4), C.num('effects.stippleSize', 'Grain size', 0.5, 6, 0.1), C.num('effects.stippleContrast', 'Contrast', 0, 1),
+      C.el(0, 'spin', 'Light turns', -4, 4, 1, { integer: true, when: onMotion }), C.int('effects.grainFps', 'Grain flicker', 1, 30, { when: onMotion, unit: 'fps' }),
+    ],
+  },
+  {
+    id: 'aqua-strands',
+    name: 'Aqua Strands',
+    tags: ['new', 'light'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000a0d'], [1, '#00161c']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'ribbon', x: 0.5, y: 0.52, size: 0.9, mode: 'wave', strands: 40, spread: 0.1, twist: 1.1, phase: -20, width: 0.0011, wave: 0.07, waves: 1.6, haze: 0.25, hazeSize: 0.05,
+          brightness: 0.14, depth: 0.7, fade: 0.9, wander: 0.3, dots: 0.6, dotCount: 1100, flow: 1, waveSpeed: 1, color: '#d9fff8', glowColor: '#2fd6c2', accent: '#06657a' },
+      ],
+      effects: { grain: 0.04, glow: 0.7, glowThreshold: 0.25, glowRadius: 0.8, soft: 0.15, vignette: 0.2 },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'glowColor', 'Strands'), C.elColor(0, 'accent', 'Haze'), C.stops([0, 1], 'Background'),
+      C.el(0, 'spread', 'Thickness', 0, 0.4, 0.001), C.el(0, 'twist', 'Twists', 0, 4, 0.05), C.el(0, 'dots', 'Particles', 0, 1), C.el(0, 'waveSpeed', 'Wave motion', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+    ],
+  },
+  {
+    id: 'ember-halo',
+    name: 'Ember Halo',
+    tags: ['new', 'light'],
+    state: {
+      gradient: { space: 'oklab', stops: [{ pos: 0, color: '#2a0c02', x: 0.5, y: 0.5 }, { pos: 0.6, color: '#0d0300', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'ribbon', x: 0.5, y: 0.5, size: 0.21, mode: 'ring', strands: 26, spread: 0.018, twist: 3, width: 0.0014, wobble: 0.025, wobbleCount: 4, haze: 0.6, hazeSize: 0.06,
+        offset: 0.05, offsetAngle: -120, brightness: 0.5, depth: 0.6, wander: 0.5, dust: 0.3, flow: -1, waveSpeed: 1, spin: -1,
+        color: '#fff2d8', glowColor: '#ff8a2a', accent: '#a83204',
+      }],
+      effects: { grain: 0.05, glow: 0.5, glowThreshold: 0.4, stipple: 0.25, stippleSize: 1, grainFps: 12, vignette: 0.1 },
+      anim: { evolve: 0, drift: 0, duration: 10 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Core'), C.elColor(0, 'glowColor', 'Strands'), C.elColor(0, 'accent', 'Haze'), C.stop(0, 'Background'),
+      C.el(0, 'size', 'Size', 0.05, 0.5, 0.001), C.el(0, 'twist', 'Twists', 0, 12, 1, { integer: true }), C.el(0, 'wobble', 'Wobble', 0, 0.2, 0.001), C.el(0, 'dust', 'Dust', 0, 1),
+      C.el(0, 'spin', 'Turns', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+    ],
+  },
   // ---- The user's latest references: a glass ball at dusk, a voice orb, a spectrum eclipse, an
   // edge-on black hole in grainy light and a wavy sphere of dots
   {
