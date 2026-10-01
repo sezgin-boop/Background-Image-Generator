@@ -399,7 +399,7 @@ export function createActions({ store, board, getBrand }) {
       const p = doc.pages[i];
       p.collage = { ...(p.collage || {}), ...patch };
       relayoutPage(doc, i, { keepText: true });
-    }, { kind: 'elements', commit: false, info: { live } });
+    }, { kind: 'elements', commit: false, info: { live, redraw: true } });
     if (live) store.scheduleCommit();
     else {
       store.commit();
@@ -450,7 +450,7 @@ export function createActions({ store, board, getBrand }) {
       const before = p.elements.slice(0, Math.max(0, firstFrame)).filter((el) => !isFrame(el));
       const after = p.elements.slice(Math.max(0, firstFrame)).filter((el) => !isFrame(el));
       p.elements = [...before, ...frames, ...after];
-    }, { kind: 'elements', commit: false, info: { live } });
+    }, { kind: 'elements', commit: false, info: { live, redraw: true } });
     if (live) store.scheduleCommit();
     else {
       store.commit();

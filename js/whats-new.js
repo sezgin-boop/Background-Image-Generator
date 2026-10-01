@@ -37,9 +37,9 @@ export const RELEASES = [
         try: { type: 'link', href: '/layouts?template=k6-rows&format=ig-story', label: 'Try six strips' },
       },
       {
-        icon: 'rows', tone: 'mint', title: 'Drag the panels on phones',
-        short: 'A grab bar on top of the panels: drag them taller, shorter or away.',
-        text: 'On phones, the panels and the settings for what you selected have a grab bar on top. Drag it (or the panel’s title) up to see more controls, or down to see more of your design: it settles at a third, half or nearly the whole screen, and remembers the size you like. Flick it down to put it away, or tap the bar to switch between half and tall.',
+        icon: 'rows', tone: 'mint', title: 'Edit on a phone and see it',
+        short: 'Your design fits above the open panel, and grab bars resize panels and preview.',
+        text: 'On phones in Layouts, your design now shrinks to fit above the open panel, so you see every change as you make it. The panels and the settings for what you selected have a grab bar on top: drag it (or the panel’s title) up for more controls or down for a bigger design; it settles at a third, half or nearly the whole screen and remembers the size you like. Flick it down to put it away, or tap the bar to switch between half and tall. In the studio, a grab bar under the preview makes it bigger or smaller.',
         try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
       },
     ],

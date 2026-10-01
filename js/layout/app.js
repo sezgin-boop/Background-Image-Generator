@@ -19,7 +19,7 @@ import { createActions, templateFonts } from './actions.js';
 import { createBrandKit } from './brand-kit.js';
 import { createPanels, VIEWS } from './panels.js';
 import { createInspector } from './inspector.js';
-import { sheetGrip } from './sheet.js';
+import { sheetGrip, fitBoardAbove } from './sheet.js';
 import { drawPage, fitText } from './draw.js';
 import { pageStill, bgKey } from './bg.js';
 import { createFormatDialog } from './formats.js';
@@ -280,6 +280,8 @@ async function main() {
   // On phones both are sheets from the bottom with a grab bar: drag them taller or shorter, or away.
   sheetGrip($('panel-views'), { key: 'panels', onClose: () => panels.setView('') });
   sheetGrip($('panel-right'), { key: 'inspector', onClose: () => store.select([]), gripHost: $('panel-right').querySelector('.lp-insp-head') });
+  // ...and the page fits above whichever is open, so what you change in it shows as you change it.
+  fitBoardAbove($('stage'), board.el, [$('panel-views'), $('panel-right')]);
 
   // ---- Pages bar under the board
   // ---- The timeline under the board: element animation and keyframes.
@@ -478,7 +480,10 @@ async function main() {
           board.liveDirty = true;
           if (!live) board.requestStills();
         }
-        if (!live) board.redraw();
+        // Live changes from the board's own drags are drawn by the board; ones from a slider
+        // (a collage's spacing, corners, margin or layout) ask for a redraw, frames and selection.
+        if (!live || info.redraw) board.redraw();
+        if (live && info.redraw) board.drawSelection();
         inspector.syncLive();
         if (!live) inspector.sync();
         pagesBar.schedule();
