@@ -123,7 +123,7 @@ const capture = async () => Buffer.from((await cdp.send('Page.captureScreenshot'
 
 const port = server.address().port;
 await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render`);
-await page.waitForFunction(() => document.title === 'ready');
+await page.waitForFunction(() => document.title === 'ready', null, { polling: 500 });
 const started = Date.now();
 
 if (STILLS) {
