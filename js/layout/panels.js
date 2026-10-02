@@ -371,7 +371,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
           ctx.save();
           ctx.translate(i * w * s, 0);
           ctx.drawImage(await pageStill(tmp, i, w * s, th * s), 0, 0);
-          drawPage(ctx, tmp, i, { scale: (w * s) / d.w, brand: getBrand(), frames: true });
+          drawPage(ctx, tmp, i, { scale: (w * s) / d.w, brand: getBrand(), frames: true, labels: true, pxRatio: s });
           ctx.restore();
         }
       } else {
@@ -384,7 +384,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
         c.height = th * s;
         const ctx = c.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(await pageStill(d, i, w * s, th * s), 0, 0);
-        drawPage(ctx, tmp, 0, { scale: (w * s) / d.w, brand: getBrand(), frames: true });
+        drawPage(ctx, tmp, 0, { scale: (w * s) / d.w, brand: getBrand(), frames: true, labels: true, pxRatio: s });
       }
       // The canvas is kept in memory (not on the GPU), so encoding it doesn't wait for the live
       // background's frames, and toBlob encodes off the main thread.

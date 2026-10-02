@@ -115,7 +115,7 @@ export function createLayoutsWidget({ store, open, onPost }) {
       for (const p of picks) {
         let canvases;
         try {
-          canvases = await m.miniPages(bgState(), { format: fmt, template: p.template, carousel: p.carousel, pages: 3, width });
+          canvases = await m.miniPages(bgState(), { format: fmt, template: p.template, carousel: p.carousel, pages: 3, width, pxRatio: dpr });
         } catch (e) {
           console.warn(e);
           continue;

@@ -1023,7 +1023,7 @@ function createPagesBar({ store, actions, board, getBrand, panels, extra }) {
         it.c.height = hh;
         const ctx = it.c.getContext('2d');
         ctx.drawImage(still, 0, 0);
-        drawPage(ctx, d, i, { scale: w / d.w, brand: getBrand(), frames: true });
+        drawPage(ctx, d, i, { scale: w / d.w, brand: getBrand(), frames: true, labels: true, pxRatio: s });
       } catch {
         it.key = '';
       }

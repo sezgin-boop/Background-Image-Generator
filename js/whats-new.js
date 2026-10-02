@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-02',
     date: '2026-10-02',
     title: 'Previews in the right app, and backgrounds on iPhone',
-    summary: 'Layouts now previews each format in its own app (TikTok, Reels, Facebook, LinkedIn, X, Pinterest, YouTube), and template, page and studio thumbnails show your background again instead of black, on iPhone and iPad most of all.',
+    summary: 'Layouts now previews each format in its own app (TikTok, Reels, Facebook, LinkedIn, X, Pinterest, YouTube), template, page and studio thumbnails show your background again instead of black, on iPhone and iPad most of all, and empty photo frames say “Upload your photo”.',
     items: [
       {
         icon: 'phone', tone: 'blue', title: 'Previews in the right app',
@@ -21,6 +21,11 @@ export const RELEASES = [
         icon: 'image', tone: 'mint', title: 'Backgrounds on iPhone and iPad',
         short: 'Template and page pictures showed black, on iPhone most of all. They show your background again.',
         text: 'The pictures of templates, pages and previews in Layouts, and the small thumbnails in the studio, could come out black. The one version of the shaders that draws every thumbnail stopped drawing when a design had no shadows, in browsers that build shaders in the background (Safari on iPhone and iPad among them). It draws every design again, it is checked against the design’s own drawing the first time it is used, and a picture that comes back empty is drawn again, so every picture shows your background.',
+      },
+      {
+        icon: 'upload', tone: 'violet', title: '“Upload your photo” on empty frames',
+        short: 'Black photo frames now say where your photo goes, in template cards and on the page.',
+        text: 'A photo frame still waiting for your photo is plain black, which was hard to read in a small picture. Template cards (and the Layouts previews in the studio) now show an upload arrow with “Upload your photo” in it (on two or three lines in a narrow frame, just the arrow in a small one), sized to stay readable on any screen. On the page the button says “Upload your photo” too, and on phones it now fits: where the one-line button is too wide, the arrow sits above the words. It never shows in exports or in Preview.',
       },
     ],
   },

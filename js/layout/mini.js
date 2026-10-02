@@ -37,7 +37,7 @@ export function picksFor(formatId, niche = '', n = 3) {
  * The pages of a template or carousel ({ template } or { carousel, pages }) on a background state,
  * each `width` px wide, as canvases.
  */
-export async function miniPages(state, { format = 'ig-post', template, carousel, pages = 3, width = 200, mock = false }) {
+export async function miniPages(state, { format = 'ig-post', template, carousel, pages = 3, width = 200, pxRatio = 0, mock = false }) {
   const f = formatById(format);
   const t = carousel ? carouselById(carousel) : templateById(template);
   if (!t) return [];
@@ -55,7 +55,8 @@ export async function miniPages(state, { format = 'ig-post', template, carousel,
   });
   const h = Math.round((width * doc.h) / doc.w);
   const out = [];
-  // `mock`: photo frames as "Your photo" (the site's template pages), else as in the app.
-  for (let i = 0; i < doc.pages.length; i++) out.push(await composePage(doc, i, width, h, { frames: !mock, mock }));
+  // `mock`: photo frames as "Your photo" (the site's template pages), else as in the app, with
+  // "Upload your photo" sized for the screen (pxRatio: canvas pixels per CSS pixel).
+  for (let i = 0; i < doc.pages.length; i++) out.push(await composePage(doc, i, width, h, { frames: !mock, labels: !mock, pxRatio, mock }));
   return out;
 }

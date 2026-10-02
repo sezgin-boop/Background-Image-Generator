@@ -705,10 +705,14 @@ function drawPlaceholder(ctx, el, { outline = false, editor = false, mock = fals
 const isSample = (src) => typeof src === 'string' && src.startsWith('sample:');
 const PILL_FONT = (fs) => `600 ${fs}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
 
+const UPLOAD = 'Upload your photo';
+/** Canvas pixels per CSS pixel, where a caller doesn't say (canvases drawn at the screen's). */
+const screenRatio = () => (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1;
+
 /**
- * Where a placeholder's "Upload photo" label sits, in the frame's own coordinates, sized for the
- * screen (k: device pixels per page pixel). Just an icon where the frame is small; null where even
- * that would not fit.
+ * Where a placeholder's "Upload your photo" label sits, in the frame's own coordinates, sized for
+ * the screen (k: canvas pixels per page pixel; ratio: canvas pixels per CSS pixel). Just an icon
+ * where the frame is small; null where even that would not fit.
  */
 const MIDDLES = new WeakMap();
 
@@ -755,41 +759,27 @@ export function frameMiddle(el) {
   return best;
 }
 
-export function uploadPill(el, k) {
+export function uploadPill(el, k, ratio = screenRatio()) {
   if (!isSample(el.src)) return null;
-  const dpr = (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1;
-  const fs = (12.5 * dpr) / k;
+  const css = k / ratio; // CSS pixels per page pixel
+  const fs = 12.5 / css;
   const h = fs * 2.3;
   const m = mctx();
   m.font = PILL_FONT(fs);
-  const w = h * 0.95 + m.measureText('Upload photo').width + h * 0.5;
+  const w = h * 0.95 + m.measureText(UPLOAD).width + h * 0.5;
   const [mx, my] = frameMiddle(el);
   const cx = Math.min(Math.max(mx * el.w, w / 2), el.w - w / 2);
   const cy = Math.min(Math.max(my * el.h, h / 2), el.h - h / 2);
-  if (w <= el.w * 0.9 && h <= el.h * 0.5) return { x: cx - w / 2, y: cy - h / 2, w, h, fs, text: true };
-  if (h <= el.w * 0.7 && h <= el.h * 0.7) return { x: mx * el.w - h / 2, y: my * el.h - h / 2, w: h, h, fs, text: false };
+  if (w <= el.w * 0.9 && h <= el.h * 0.5) return { kind: 'pill', x: cx - w / 2, y: cy - h / 2, w, h, fs };
+  // Too narrow for the words on one line: the icon in a ring with the words under it.
+  const fit = labelFit(el, css, true);
+  if (fit?.lines) return { kind: 'stack', x: mx * el.w - fit.w / 2 / css, y: my * el.h - fit.total / 2 / css, w: fit.w / css, h: fit.total / css, fit };
+  if (h <= el.w * 0.7 && h <= el.h * 0.7) return { kind: 'icon', x: mx * el.w - h / 2, y: my * el.h - h / 2, w: h, h, fs };
   return null;
 }
 
-/** The "Upload photo" label on a frame that still holds a template's placeholder (on the board only). */
-function drawUploadPill(ctx, el) {
-  const p = uploadPill(el, pxScale(ctx));
-  if (!p) return;
-  ctx.save();
-  roundRect(ctx, p.x, p.y, p.w, p.h, p.h / 2);
-  ctx.fillStyle = 'rgba(16, 16, 22, 0.68)';
-  ctx.fill();
-  ctx.lineWidth = p.fs * 0.08;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-  ctx.stroke();
-  // An arrow up out of a tray.
-  const s = p.fs * 0.5;
-  const cx = p.text ? p.x + p.h * 0.62 : p.x + p.w / 2;
-  const cy = p.y + p.h / 2;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = p.fs * 0.14;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+/** The arrow up out of a tray, centred on (cx, cy), about 2s across. */
+function uploadGlyph(ctx, cx, cy, s) {
   ctx.beginPath();
   ctx.moveTo(cx, cy + s * 0.55);
   ctx.lineTo(cx, cy - s * 0.85);
@@ -801,14 +791,111 @@ function drawUploadPill(ctx, el) {
   ctx.lineTo(cx + s * 0.95, cy + s * 0.95);
   ctx.lineTo(cx + s * 0.95, cy + s * 0.35);
   ctx.stroke();
-  if (p.text) {
+}
+
+/** The "Upload your photo" label on a frame that still holds a template's placeholder (on the board). */
+function drawUploadPill(ctx, el, ratio) {
+  const p = uploadPill(el, pxScale(ctx), ratio);
+  if (!p) return;
+  if (p.kind === 'stack') {
+    drawLabelFit(ctx, el, p.fit, pxScale(ctx) / ratio);
+    return;
+  }
+  const text = p.kind === 'pill';
+  ctx.save();
+  roundRect(ctx, p.x, p.y, p.w, p.h, p.h / 2);
+  ctx.fillStyle = 'rgba(16, 16, 22, 0.68)';
+  ctx.fill();
+  ctx.lineWidth = p.fs * 0.08;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.stroke();
+  const s = p.fs * 0.5;
+  const cx = text ? p.x + p.h * 0.62 : p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = p.fs * 0.14;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  uploadGlyph(ctx, cx, cy, s);
+  if (text) {
     ctx.fillStyle = '#ffffff';
     ctx.font = PILL_FONT(p.fs);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Upload photo', p.x + p.h * 0.95, cy + p.fs * 0.04);
+    ctx.fillText(UPLOAD, p.x + p.h * 0.95, cy + p.fs * 0.04);
   }
   ctx.restore();
+}
+
+// Frames whose shape is full width at its middle (the words can run nearly edge to edge).
+const BOXY = new Set([undefined, '', 'rect', 'rounded', 'pill', 'arch']);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * How "Upload your photo" fits a frame at this size on screen (css: CSS pixels per page pixel), as
+ * an arrow in a ring with the words under it on one, two or three lines, or just the ring: sizes in
+ * CSS pixels. Null where even the ring won't fit. `big`: on the board (bigger, for a finger).
+ */
+function labelFit(el, css, big = false) {
+  const [mx, my, room] = frameMiddle(el);
+  const boxy = BOXY.has(el.shape) && !(Array.isArray(el.pts) && el.pts.length > 2);
+  const fw = el.w * css;
+  const fh = el.h * css;
+  const span = Math.min(fw, fh, room * 2 * css);
+  const maxW = boxy ? fw * 0.86 : span * 0.72;
+  const maxH = boxy ? fh * 0.86 : span * 0.72;
+  const r = big ? clamp(span * 0.1, 13, 18) : clamp(span * 0.11, 7.5, 14);
+  const fs = big ? clamp(span * 0.07, 11.5, 13) : clamp(span * 0.072, 8.5, 12.5);
+  if (r * 2 > maxW * 0.6 || r * 2 > maxH * 0.6) return null; // (a tiny frame stays plain)
+  const lh = fs * 1.22;
+  const gap = fs * 0.55;
+  const m = mctx();
+  m.font = PILL_FONT(fs);
+  const width = (ls) => Math.max(...ls.map((t) => m.measureText(t).width));
+  const lines = [[UPLOAD], ['Upload your', 'photo'], ['Upload', 'your photo'], ['Upload', 'your', 'photo']]
+    .find((ls) => width(ls) <= maxW && r * 2 + gap + ls.length * lh <= maxH) || null;
+  const total = r * 2 + (lines ? gap + lines.length * lh : 0);
+  return { mx, my, r, fs, lh, gap, lines, total, w: Math.max(r * 2, lines ? width(lines) : 0) };
+}
+
+/** Draw a labelFit: centred on its point in the frame, scaled from CSS pixels to the page's. */
+function drawLabelFit(ctx, el, fit, css) {
+  const { r, fs, lh, gap, lines, total } = fit;
+  ctx.save();
+  ctx.translate(fit.mx * el.w, fit.my * el.h);
+  ctx.scale(1 / css, 1 / css);
+  const top = -total / 2;
+  ctx.beginPath();
+  ctx.arc(0, top + r, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.lineWidth = Math.max(1.2, r * 0.13);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  uploadGlyph(ctx, 0, top + r, r * 0.45);
+  if (lines) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.font = PILL_FONT(fs);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((t, i) => ctx.fillText(t, 0, top + r * 2 + gap + lh * (i + 0.5)));
+  }
+  ctx.restore();
+}
+
+/**
+ * "Upload your photo" on a frame still waiting for a photo, in pictures of pages (template cards,
+ * the page strip), sized for the screen (ratio: canvas pixels per CSS pixel) so it reads however
+ * small the picture is.
+ */
+function drawFrameLabel(ctx, el, ratio) {
+  const css = pxScale(ctx) / ratio;
+  const fit = labelFit(el, css);
+  if (fit) drawLabelFit(ctx, el, fit, css);
 }
 
 // A picture in one color (a logo in white or black): made once per picture and color.
@@ -883,14 +970,17 @@ function drawPhoto(ctx, el, opts) {
       ctx.restore();
     }
     photoFinish(ctx, el);
-  } else drawPlaceholder(ctx, el, { outline: opts.editor || opts.frames, editor: opts.editor && !el.src, mock: opts.mock }); // a picture on its way: no "Add photo"
+  } else {
+    drawPlaceholder(ctx, el, { outline: opts.editor || opts.frames, editor: opts.editor && !el.src, mock: opts.mock }); // a picture on its way: no "Add photo"
+    if (opts.labels && !opts.editor && !opts.mock && (!el.src || isSample(el.src))) drawFrameLabel(ctx, el, opts.pxRatio || screenRatio());
+  }
   if (el.border > 0) {
     tracePath(ctx, el);
     ctx.lineWidth = el.border * 2; // inside the frame: the outer half is clipped away
     ctx.strokeStyle = el.borderColor;
     ctx.stroke();
   }
-  if (opts.hints && isSample(el.src)) drawUploadPill(ctx, el);
+  if (opts.hints && isSample(el.src)) drawUploadPill(ctx, el, opts.pxRatio || screenRatio());
   ctx.restore();
 }
 
@@ -995,10 +1085,12 @@ export function drawElement(ctx, el, opts = {}) {
  * Draw page i's elements onto ctx, scaled by `scale` (ctx is W·scale × H·scale). In a seamless
  * carousel the neighbours' elements that run over the edge are drawn too, so a photo can sit
  * across two pages. `skip` leaves out an element (the one being typed into); `hints` (the board)
- * labels frames that still hold a placeholder "Upload photo". With `time` (seconds on a
- * timeline `dur` long) elements are drawn as their animations have them then.
+ * labels frames that still hold a placeholder "Upload your photo" as a button, and `labels`
+ * (pictures of pages on screen) every frame still waiting for a photo; both are sized for the
+ * screen, `pxRatio` being the canvas's pixels per CSS pixel. With `time` (seconds on a timeline
+ * `dur` long) elements are drawn as their animations have them then.
  */
-export function drawPage(ctx, doc, i, { scale = 1, editor = false, hints = false, frames = false, mock = false, brand, skip = '', time = null, dur = 12 } = {}) {
+export function drawPage(ctx, doc, i, { scale = 1, editor = false, hints = false, frames = false, labels = false, pxRatio = 0, mock = false, brand, skip = '', time = null, dur = 12 } = {}) {
   const u = Math.min(doc.w, doc.h) / 1080;
   const pages = doc.pages;
   ctx.save();
@@ -1011,7 +1103,7 @@ export function drawPage(ctx, doc, i, { scale = 1, editor = false, hints = false
     ctx.translate((j - i) * doc.w, 0);
     for (const el of pages[j].elements) {
       if (el.id === skip) continue;
-      drawElement(ctx, el, { editor, hints, frames, mock, tokens, time, dur, u });
+      drawElement(ctx, el, { editor, hints, frames, labels, pxRatio, mock, tokens, time, dur, u });
     }
     ctx.restore();
   }
