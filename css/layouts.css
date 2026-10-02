@@ -544,6 +544,138 @@ body.lp { background: #07070a; }
 .lp-pv-story-foot { position: absolute; left: 12px; right: 12px; bottom: 22px; display: flex; align-items: center; gap: 14px; }
 .lp-pv-reply { flex: 1; padding: 10px 14px; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 999px; font-size: 12.5px; color: rgba(255, 255, 255, 0.85); }
 .lp-pv-backdrop { background: rgba(4, 4, 7, 0.82); }
+/* Each format previewed in its own app. Common pieces first. */
+.lp-pv-app .grow { flex: 1; }
+.lp-pv-app .icon { flex: none; display: inline-grid; place-items: center; }
+.lp-pv-avatar.sq { border-radius: 50%; box-shadow: none; background: linear-gradient(135deg, #7aa7ff, #b36bff); }
+.lp-pv-avatar.fb { box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px #0866ff; background: linear-gradient(135deg, #8fb4ff, #ff9fc6); }
+.lp-pv-avatar.tt { width: 40px; height: 40px; box-shadow: 0 0 0 1.5px #fff; }
+.lp-pv-avatar.me { width: 24px; height: 24px; box-shadow: 0 0 0 1.5px #fff; }
+.lp-pv-dots-row { display: flex; justify-content: center; padding: 8px 0 2px; }
+.lp-pv-stat { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; }
+.lp-pv-stat.fill svg { fill: currentColor; }
+/* Full-screen vertical video (TikTok, Reels): the design between the top and the bottom bar, the
+   app's buttons over it. The overlay doesn't take pointer events, so the design still swipes. */
+.lp-pv-full { display: flex; flex-direction: column; height: 100%; background: #000; }
+.lp-pv-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.lp-pv-full .lp-pv-media { max-height: 100%; width: auto; height: auto; max-width: 100%; }
+.lp-pv-full .lp-pv-media { width: 100%; }
+.lp-pv-over { position: absolute; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
+.lp-pv-over .icon svg, .lp-pv-disc, .lp-pv-follow { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)); }
+.lp-pv-over small, .lp-pv-cap-box { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.lp-pv-tt-top { position: absolute; left: 0; right: 0; top: 5.5%; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 12px; font-size: 14px; color: rgba(255, 255, 255, 0.72); }
+.lp-pv-tt-top b { color: #fff; position: relative; }
+.lp-pv-tt-top b::after { content: ''; position: absolute; left: 30%; right: 30%; bottom: -6px; height: 2.5px; border-radius: 2px; background: #fff; }
+.lp-pv-tt-top .live { position: absolute; left: 12px; font-size: 10px; font-weight: 700; padding: 2px 5px; border: 1.5px solid #fff; border-radius: 4px; color: #fff; }
+.lp-pv-tt-top .icon { position: absolute; right: 12px; color: #fff; }
+.lp-pv-tt-top.reel { justify-content: flex-start; font-size: 19px; }
+.lp-pv-tt-top.reel b::after { display: none; }
+.lp-pv-tt-top.reel .icon { position: static; }
+.lp-pv-rail { position: absolute; right: 2.5%; bottom: 17%; display: flex; flex-direction: column; align-items: center; gap: 15px; }
+.lp-pv-follow { position: relative; margin-bottom: 4px; }
+.lp-pv-follow i { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); width: 18px; height: 18px; border-radius: 50%; background: #fe2c55; color: #fff; font: 700 14px/18px sans-serif; text-align: center; font-style: normal; text-shadow: none; }
+.lp-pv-disc { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle, #fff 0 12%, #222 13% 34%, transparent 35%), conic-gradient(#333, #111, #333, #111, #333); box-shadow: 0 0 0 7px #161616 inset; animation: lp-pv-spin 4s linear infinite; }
+.lp-pv-audio { width: 26px; height: 26px; border-radius: 6px; border: 2px solid #fff; background: linear-gradient(135deg, #ffb36b, #ff5fa2); }
+@keyframes lp-pv-spin { to { transform: rotate(360deg); } }
+.lp-pv-cap-box { position: absolute; left: 3.5%; right: 20%; bottom: 3.5%; font-size: 12.5px; line-height: 1.35; }
+.lp-pv-cap-box p { margin: 3px 0 0; }
+.lp-pv-cap-box .tag { font-weight: 700; }
+.lp-pv-cap-box .snd { display: flex; align-items: center; gap: 5px; font-size: 11.5px; }
+.lp-pv-cap-box .snd.pill { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); }
+.lp-pv-cap-box .who { display: flex; align-items: center; gap: 8px; }
+.lp-pv-cap-box .who .lp-pv-avatar { width: 26px; height: 26px; }
+.lp-pv-cap-box .follow { padding: 2px 9px; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 7px; font-size: 11.5px; font-weight: 600; }
+.lp-pv-cap-box .lp-pv-dots { justify-content: center; margin: 0 -20% 8px 0; }
+.lp-pv-cap-box .lp-pv-dots span { background: rgba(255, 255, 255, 0.45); }
+.lp-pv-cap-box .lp-pv-dots span.on { background: #fff; }
+.lp-pv-nav-bar { flex: none; display: flex; align-items: center; justify-content: space-around; height: 54px; padding-bottom: 6px; background: #000; color: #fff; font-size: 9.5px; }
+.lp-pv-nav-bar > span { display: flex; flex-direction: column; align-items: center; gap: 2px; opacity: 0.85; }
+.lp-pv-nav-bar > span:first-child { opacity: 1; font-weight: 600; }
+.lp-pv-nav-bar .tt-plus i { width: 42px; height: 27px; border-radius: 8px; background: #fff; color: #000; font: 700 20px/27px sans-serif; text-align: center; font-style: normal; box-shadow: -3px 0 0 #25f4ee, 3px 0 0 #fe2c55; }
+.lp-pv-nav-bar.icons { justify-content: space-around; }
+/* Feeds of cards (LinkedIn, Facebook): light, like the apps. */
+.lp-pv-card-feed { height: 100%; overflow: hidden; padding-top: 40px; background: #f4f2ee; color: #1d1d1f; }
+.lp-pv-card-feed.fb { background: #f0f2f5; color: #050505; }
+.lp-pv-appbar { display: flex; align-items: center; gap: 10px; padding: 4px 12px 10px; background: #fff; color: #555; }
+.lp-pv-appbar .lp-pv-avatar { width: 26px; height: 26px; }
+.lp-pv-search { flex: 1; display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 6px; background: #edf3f8; color: #666; font-size: 12.5px; }
+.fb-logo { font: 800 24px/1 -apple-system, "Segoe UI", sans-serif; letter-spacing: -0.04em; color: #0866ff; }
+.lp-pv-card { margin-top: 8px; background: #fff; color: inherit; }
+.lp-pv-card.ghost { height: 220px; }
+.lp-pv-card .lp-pv-head { color: inherit; }
+.lp-pv-card .lp-pv-head small { color: #666; display: flex; align-items: center; gap: 3px; }
+.lp-pv-card .lp-pv-head .lp-pv-avatar { width: 38px; height: 38px; }
+.lp-pv-card .lp-pv-head b small { display: inline; color: #666; font-weight: 400; }
+.lp-pv-card .lp-pv-text { padding: 0 12px 10px; }
+.lp-pv-reacts { display: flex; justify-content: space-between; padding: 8px 12px; font-size: 11.5px; color: #666; border-bottom: 1px solid #e6e6e6; }
+.lp-pv-bar4 { display: flex; justify-content: space-around; padding: 8px 6px 10px; font-size: 11.5px; font-weight: 600; color: #555; }
+.lp-pv-bar4 > span { display: flex; align-items: center; gap: 5px; }
+.lp-pv-card .lp-pv-dots span { background: #c6c6c6; }
+.lp-pv-card .lp-pv-dots span.on { background: #0a66c2; }
+.lp-pv-doc-bar { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 11.5px; pointer-events: none; }
+.lp-pv-doc-bar b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lp-pv-count { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 11px; font-weight: 600; pointer-events: none; }
+/* X: black, one post with its media in a rounded frame. */
+.lp-pv-x { height: 100%; overflow: hidden; padding-top: 40px; background: #000; color: #e7e9ea; }
+.lp-pv-x-top { display: flex; align-items: center; justify-content: space-between; padding: 2px 14px 8px; }
+.lp-pv-x-top .lp-pv-avatar { width: 28px; height: 28px; }
+.lp-pv-x-top span:last-child { width: 28px; }
+.x-logo { font-size: 22px; color: #fff; }
+.lp-pv-x-tabs { display: flex; justify-content: space-around; border-bottom: 1px solid #2f3336; font-size: 13px; color: #71767b; }
+.lp-pv-x-tabs > * { padding: 10px 0; }
+.lp-pv-x-tabs b { color: #e7e9ea; box-shadow: inset 0 -3px 0 #1d9bf0; }
+.lp-pv-x-post { display: flex; gap: 10px; padding: 12px; border-bottom: 1px solid #2f3336; }
+.lp-pv-x-post.ghost { height: 200px; }
+.lp-pv-x-post > .lp-pv-avatar { width: 36px; height: 36px; box-shadow: none; }
+.lp-pv-x-post .body { flex: 1; min-width: 0; font-size: 12.5px; }
+.lp-pv-x-post .who { display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; color: #71767b; }
+.lp-pv-x-post .who b { color: #e7e9ea; }
+.lp-pv-x-post .ok { width: 13px; height: 13px; border-radius: 50%; background: #1d9bf0; flex: none; }
+.lp-pv-x-post p { margin: 3px 0 9px; line-height: 1.35; }
+.lp-pv-x-post .lp-pv-media { border-radius: 14px; border: 1px solid #2f3336; }
+.lp-pv-x-post .acts { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; color: #71767b; }
+.lp-pv-x-post .acts .lp-pv-stat { flex-direction: row; gap: 3px; font-weight: 400; }
+.lp-pv-x-post .acts .lp-pv-stat .icon svg { width: 17px; height: 17px; }
+/* Pinterest: the pin page, white, the pin in rounded corners, with more pins below. */
+.lp-pv-pin { height: 100%; overflow: hidden; padding: 40px 10px 0; background: #fff; color: #111; }
+.lp-pv-pin-top { display: flex; align-items: center; padding: 0 2px 8px; }
+.lp-pv-pin-media .lp-pv-media { border-radius: 22px; }
+.lp-pv-pin-acts { display: flex; align-items: center; gap: 14px; padding: 10px 4px 4px; }
+.lp-pv-pin-acts .save { padding: 9px 16px; border-radius: 999px; background: #e60023; color: #fff; font-size: 13px; }
+.lp-pv-pin h3 { margin: 6px 4px; font-size: 16px; line-height: 1.25; }
+.lp-pv-pin .lp-pv-head { padding: 4px; font-size: 12.5px; }
+.lp-pv-pin .lp-pv-head small { color: #767676; }
+.lp-pv-pin .follow { padding: 7px 12px; border-radius: 999px; background: #e9e9e9; font-weight: 600; }
+.lp-pv-pin .more { margin: 10px 4px 8px; font-weight: 700; font-size: 13px; text-align: center; }
+.lp-pv-masonry { columns: 2; column-gap: 8px; }
+.lp-pv-masonry span { display: block; margin-bottom: 8px; border-radius: 16px; break-inside: avoid; }
+.lp-pv-pin .lp-pv-dots span { background: #cdcdcd; }
+.lp-pv-pin .lp-pv-dots span.on { background: #111; }
+/* YouTube: the home feed, dark, the thumbnail full width with its length in the corner. */
+.lp-pv-yt { height: 100%; overflow: hidden; padding-top: 40px; background: #0f0f0f; color: #f1f1f1; }
+.lp-pv-yt-top { display: flex; align-items: center; gap: 14px; padding: 2px 12px 8px; }
+.yt-logo { display: flex; align-items: center; gap: 4px; font: 700 17px/1 -apple-system, "Segoe UI", sans-serif; letter-spacing: -0.04em; }
+.yt-logo i { width: 26px; height: 18px; border-radius: 5px; background: #ff0033; position: relative; }
+.yt-logo i::after { content: ''; position: absolute; left: 10px; top: 5px; border-left: 8px solid #fff; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.lp-pv-chips { display: flex; gap: 7px; padding: 4px 12px 10px; overflow: hidden; }
+.lp-pv-chips span { flex: none; padding: 5px 11px; border-radius: 8px; background: #272727; font-size: 12px; font-weight: 600; }
+.lp-pv-chips span.on { background: #f1f1f1; color: #0f0f0f; }
+.lp-pv-dur { position: absolute; right: 8px; bottom: 8px; padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.8); color: #fff; font-size: 11px; font-weight: 600; pointer-events: none; }
+.lp-pv-yt-info { display: flex; gap: 10px; padding: 10px 12px 18px; font-size: 13px; }
+.lp-pv-yt-info .lp-pv-avatar { width: 34px; height: 34px; box-shadow: none; }
+.lp-pv-yt-info > span:not(.icon):not(.lp-pv-avatar) { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.lp-pv-yt-info small { color: #aaa; font-size: 11px; }
+.lp-pv-yt-ghost span { display: block; aspect-ratio: 16 / 9; background: #222; }
+.lp-pv-yt-ghost i { display: block; height: 10px; margin: 10px 12px 0 56px; border-radius: 4px; background: #272727; }
+.lp-pv-yt-ghost i:last-child { width: 45%; }
+/* Facebook story: like Instagram's, with reactions at the foot. */
+.lp-pv-story-head .icon { color: #fff; }
+.lp-pv-story-head .grow { flex: 1; }
+.lp-pv-emoji { font-size: 22px; }
+/* A custom size: the design on its own. */
+.lp-pv-plain { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 40px 12px; background: #111; }
+.lp-pv-plain.tall { padding: 0; }
+.lp-pv-plain .lp-pv-media { border-radius: 6px; }
 
 /* ------------------------------------------------------------------ narrower screens */
 @media (max-width: 1240px) {

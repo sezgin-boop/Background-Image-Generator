@@ -7,6 +7,24 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-02',
+    date: '2026-10-02',
+    title: 'Previews in the right app, and backgrounds on iPhone',
+    summary: 'Layouts now previews each format in its own app (TikTok, Reels, Facebook, LinkedIn, X, Pinterest, YouTube), and template and page pictures show your background on iPhone and iPad instead of black.',
+    items: [
+      {
+        icon: 'phone', tone: 'blue', title: 'Previews in the right app',
+        short: 'TikTok, Reels, Facebook, LinkedIn, X, Pinterest and YouTube each previewed as they really look.',
+        text: 'Preview in Layouts now shows your post in the app its format is for: a TikTok on the For You page with its side buttons, caption and sound over it (so you see what they cover), an Instagram reel, a Facebook post or story, a LinkedIn post (a carousel shown as a document with its page count), an X post, a Pinterest pin with Save and more pins below, and a YouTube thumbnail in the home feed. Instagram posts, carousels and stories look as before.',
+      },
+      {
+        icon: 'image', tone: 'mint', title: 'Backgrounds on iPhone and iPad',
+        short: 'Template pictures and pages showed black on iPhone. They show your background again.',
+        text: 'On iPhone and iPad the pictures of templates, pages and previews in Layouts could come out black, because Safari handed back an empty picture of the background. Layouts now notices that and reads the background another way, so every picture shows it.',
+      },
+    ],
+  },
+  {
     id: '2026-10-01',
     date: '2026-10-01',
     title: 'Film grain, Lumen glass, light ribbons, textures and photo collages',

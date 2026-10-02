@@ -30,6 +30,9 @@ export class Renderer {
   static MAX_LINES = 4;
   static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4, globe: 5, slab: 6 };
   static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2, window: 3, prism: 4 };
+  // Whether reading pixels back in the background works here (see readPixelsAsync).
+  static asyncReadOk = false;
+  static asyncReadBroken = false;
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
   static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
   static MAX_EL = 6;
@@ -5445,6 +5448,11 @@ void main() {
    */
   readPixelsAsync(width, height) {
     const gl = this.gl;
+    // Some browsers (Safari on iPhone and iPad) hand back an empty buffer from the background read
+    // below. The first time, a plain read is taken too, to compare; once the background read comes
+    // back empty, plain reads are used from then on (they wait for the GPU, but they are right).
+    if (Renderer.asyncReadBroken || gl.isContextLost()) return Promise.resolve(this.readPixelsNow(width, height));
+    const check = Renderer.asyncReadOk ? null : this.readPixelsNow(width, height);
     const buf = gl.createBuffer();
     const bytes = width * height * 4;
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
@@ -5454,7 +5462,11 @@ void main() {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
+      const fallBack = () => {
+        Renderer.asyncReadBroken = true;
+        resolve(check || this.readPixelsNow(width, height));
+      };
       const poll = () => {
         const st = gl.clientWaitSync(sync, 0, 0);
         if (st === gl.TIMEOUT_EXPIRED) {
@@ -5464,7 +5476,7 @@ void main() {
         gl.deleteSync(sync);
         if (st === gl.WAIT_FAILED) {
           gl.deleteBuffer(buf);
-          reject(new Error('The GPU did not finish the frame.'));
+          fallBack();
           return;
         }
         const raw = new Uint8Array(bytes);
@@ -5472,14 +5484,38 @@ void main() {
         gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
         gl.deleteBuffer(buf);
-        // WebGL rows start at the bottom.
-        const out = new Uint8ClampedArray(bytes);
-        const row = width * 4;
-        for (let y = 0; y < height; y++) out.set(raw.subarray((height - 1 - y) * row, (height - y) * row), y * row);
-        resolve(out);
+        // The canvas has no alpha channel, so every pixel read is opaque: all-clear means the read failed.
+        if (check && !Renderer.anyOpaque(raw) && Renderer.anyOpaque(check)) {
+          fallBack();
+          return;
+        }
+        if (check) Renderer.asyncReadOk = true;
+        resolve(Renderer.flipRows(raw, width, height));
       };
       setTimeout(poll, 0);
     });
+  }
+
+  /** The pixels of the frame just drawn, read straight away (top row first, RGBA bytes). */
+  readPixelsNow(width, height) {
+    const gl = this.gl;
+    const raw = new Uint8Array(width * height * 4);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+    return Renderer.flipRows(raw, width, height);
+  }
+
+  /** WebGL rows start at the bottom: the same pixels with the top row first. */
+  static flipRows(raw, width, height) {
+    const out = new Uint8ClampedArray(raw.length);
+    const row = width * 4;
+    for (let y = 0; y < height; y++) out.set(raw.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+    return out;
+  }
+
+  static anyOpaque(px) {
+    for (let i = 3; i < px.length; i += 4) if (px[i] !== 0) return true;
+    return false;
   }
 
   /** Mesh point positions (canvas uv, animated) — also used by the editor overlay. */
