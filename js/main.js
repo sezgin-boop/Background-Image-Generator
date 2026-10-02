@@ -36,6 +36,9 @@ import { createWhatsNew } from './ui/whats-new-dialog.js';
 import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
 
+// The installed app opens here next time (see app.html).
+rememberTool('studio');
+
 const AUTOSAVE_KEY = 'backdrop:autosave:v1';
 const $ = (id) => document.getElementById(id);
 
@@ -687,8 +690,7 @@ async function main() {
     context: () => `${store.state.name || 'Untitled'}${store.state.preset ? ` (preset ${store.state.preset})` : ''}, ${store.state.output === 'still' ? 'still' : 'motion'}, ${store.state.canvas?.width || '?'} × ${store.state.canvas?.height || '?'}`,
   });
   ui.feedback = feedback;
-  // Hueloop as an app: it opens here next time, and phones are offered it once in a while.
-  rememberTool('studio');
+  // Hueloop as an app: phones are offered it once in a while.
   offerBanner();
   $('contact').prepend(icon('comment', 20));
   $('contact').addEventListener('click', () => feedback.open());

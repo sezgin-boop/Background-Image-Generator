@@ -35,6 +35,9 @@ import { createOpenDialog } from './open-dialog.js';
 import { saveLayout, loadLayout } from './library.js';
 import { composePage } from './bg.js';
 
+// The installed app opens here next time (see app.html).
+rememberTool('layouts');
+
 const DOC_KEY = 'hueloop:layout:v1';
 /** Photos: up to this many at a time, each up to this big, kept at up to this many pixels wide or high. */
 const MAX_UPLOAD = 30;
@@ -276,9 +279,8 @@ async function main() {
   });
   $('rail').append(h('button', { type: 'button', class: 'rail-btn rail-contact', title: 'Contact us: share an idea, report a bug or ask a question', onclick: () => feedback.open() },
     icon('comment', 20), h('span', { class: 'rail-label' }, 'Contact')));
-  // Hueloop as an app: it opens here next time, and phones are offered it once in a while (above
-  // the tab bar, where there is one at the bottom).
-  rememberTool('layouts');
+  // Hueloop as an app: phones are offered it once in a while (above the tab bar, where there is
+  // one at the bottom).
   offerBanner({ bottom: matchMedia('(max-width: 1000px)').matches ? '70px' : '12px' });
   inspector = createInspector({
     host: $('panel-right'), store, actions, board, getBrand,
