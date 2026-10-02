@@ -234,7 +234,7 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, p.ov.width, p.ov.height);
     const d = store.doc;
-    drawPage(ctx, d, i, { scale: p.ov.width / d.w, editor: true, hints: true, brand: getBrand(), skip: editing?.id || '', time: animTime, dur: timelineLength(d, i) });
+    drawPage(ctx, d, i, { scale: p.ov.width / d.w, editor: true, hints: true, pxRatio: dpr(), brand: getBrand(), skip: editing?.id || '', time: animTime, dur: timelineLength(d, i) });
   }
 
   // ---------------------------------------------------------------- animation
@@ -480,7 +480,7 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
     if (found.el.type === 'photo' && !found.el.locked && !e.shiftKey) {
       const k = (pages[pt.i]?.ov.width || 1) / store.doc.w;
       const at = shown(found.el, found.page);
-      const pill = uploadPill(at, k);
+      const pill = uploadPill(at, k, dpr());
       if (pill) {
         const [lx, ly] = toLocal(at, pt.x + (pt.i - found.page) * store.doc.w, pt.y);
         if (lx >= pill.x && ly >= pill.y && lx <= pill.x + pill.w && ly <= pill.y + pill.h) onPill = found.el.id;
