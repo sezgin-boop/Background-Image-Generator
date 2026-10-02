@@ -30,9 +30,15 @@ export class Renderer {
   static MAX_LINES = 4;
   static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4, globe: 5, slab: 6 };
   static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2, window: 3, prism: 4 };
-  // Whether reading pixels back in the background works here (see readPixelsAsync).
-  static asyncReadOk = false;
+  // In Safari (and every browser on iPhone and iPad) frames are read straight back, as text colors
+  // are: the way known to work there. Elsewhere a background read that comes back empty switches
+  // to them too (see readPixelsAsync).
+  static plainReads = /^Apple/.test(globalThis.navigator?.vendor || '');
   static asyncReadBroken = false;
+  // The shaders with every feature (see allReady): checked the first time they draw a frame, and
+  // never used again where they fail to build or draw differently from a design's own.
+  static allChecked = false;
+  static allBroken = false;
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
   static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
   static MAX_EL = 6;
@@ -5173,6 +5179,7 @@ void main() {
       // design needs (the extra ones stay off). It takes over once it's ready, a frame or so later.
       let best = null;
       for (const o of map.values()) {
+        if (o.all && Renderer.allBroken) continue;
         if (o.done && defs.every((d) => o.defs.includes(d)) && (!best || o.defs.length < best.defs.length)) best = o;
       }
       if (best) return best;
@@ -5195,6 +5202,7 @@ void main() {
         .replace('#version 300 es\n', `#version 300 es\n${defs.map((d) => `#define ${d}\n`).join('')}`);
       const v = this._startProgram(Renderer.VERT, src);
       v.defs = defs;
+      v.all = true;
       this.variants[kind].set(key, v);
     }
   }
@@ -5206,18 +5214,57 @@ void main() {
    * in the background) each design uses its own, smaller version.
    */
   allReady() {
-    if (!this.parallel) return false;
+    if (!this.parallel || Renderer.allBroken) return false;
     this.prewarm();
-    return ['scene', 'post'].every((kind) => {
-      const v = this.variants[kind].get(Renderer.ALL_FEATURES[kind].join(' '));
-      return !v || this._programReady(v);
-    });
+    try {
+      return ['scene', 'post'].every((kind) => {
+        const v = this.variants[kind].get(Renderer.ALL_FEATURES[kind].join(' '));
+        return !v || this._programReady(v);
+      });
+    } catch (err) {
+      // Too big for this GPU: each design keeps its own, smaller version.
+      console.warn(err);
+      Renderer.allBroken = true;
+      return false;
+    }
+  }
+
+  /**
+   * The first time the shaders with every feature draw a frame, it is drawn again with the design's
+   * own and the two compared. Where they differ (a GPU that can't run the big version, or a setting
+   * left over from another design) the big version is never used again, and the frame left on the
+   * canvas is the right one.
+   */
+  _checkAll(state, loopT, size) {
+    const { width, height } = size;
+    const all = this.readPixelsNow(width, height);
+    this.preferAll = false;
+    try {
+      this.render(state, loopT, size);
+    } finally {
+      this.preferAll = true;
+    }
+    const own = this.readPixelsNow(width, height);
+    let diff = 0;
+    let light = 0;
+    for (let i = 0; i < own.length; i += 4) {
+      diff += Math.abs(all[i] - own[i]) + Math.abs(all[i + 1] - own[i + 1]) + Math.abs(all[i + 2] - own[i + 2]);
+      light += own[i] + own[i + 1] + own[i + 2];
+    }
+    const n = (own.length / 4) * 3;
+    if (diff / n > 4) {
+      console.warn('The shaders with every feature draw wrong here; using each design\'s own');
+      Renderer.allBroken = true;
+    } else if (light / n > 8) {
+      Renderer.allChecked = true; // (a dark frame tells little: checked again next time)
+    }
   }
 
   /** Which shader features this frame uses (after the objects, pictures and shapes are packed). */
   _features(state) {
     const R = Renderer;
-    if (this.preferAll && this.allReady()) return R.ALL_FEATURES;
+    this.usedAll = this.preferAll && this.allReady();
+    if (this.usedAll) return R.ALL_FEATURES;
     const scene = [];
     const post = [];
     if ((R.MODES[state.shape.mode] ?? 0) >= 8) scene.push('STYLE_MODES');
@@ -5445,14 +5492,12 @@ void main() {
   /**
    * The pixels of the frame just drawn (top row first, RGBA bytes), read in the background: the
    * promise settles a frame or so later, once the GPU is done, instead of making the page wait.
+   * It settles to null when that read came back empty: the frame may have been drawn over since,
+   * so draw it again and use readPixelsNow (as is done from then on).
    */
   readPixelsAsync(width, height) {
     const gl = this.gl;
-    // Some browsers (Safari on iPhone and iPad) hand back an empty buffer from the background read
-    // below. The first time, a plain read is taken too, to compare; once the background read comes
-    // back empty, plain reads are used from then on (they wait for the GPU, but they are right).
-    if (Renderer.asyncReadBroken || gl.isContextLost()) return Promise.resolve(this.readPixelsNow(width, height));
-    const check = Renderer.asyncReadOk ? null : this.readPixelsNow(width, height);
+    if (Renderer.plainReads || Renderer.asyncReadBroken || gl.isContextLost()) return Promise.resolve(this.readPixelsNow(width, height));
     const buf = gl.createBuffer();
     const bytes = width * height * 4;
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
@@ -5463,11 +5508,12 @@ void main() {
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     return new Promise((resolve) => {
-      const fallBack = () => {
+      const failed = () => {
         Renderer.asyncReadBroken = true;
-        resolve(check || this.readPixelsNow(width, height));
+        resolve(null);
       };
       const poll = () => {
+        if (gl.isContextLost()) return failed();
         const st = gl.clientWaitSync(sync, 0, 0);
         if (st === gl.TIMEOUT_EXPIRED) {
           setTimeout(poll, 8);
@@ -5476,7 +5522,7 @@ void main() {
         gl.deleteSync(sync);
         if (st === gl.WAIT_FAILED) {
           gl.deleteBuffer(buf);
-          fallBack();
+          failed();
           return;
         }
         const raw = new Uint8Array(bytes);
@@ -5484,12 +5530,11 @@ void main() {
         gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
         gl.deleteBuffer(buf);
-        // The canvas has no alpha channel, so every pixel read is opaque: all-clear means the read failed.
-        if (check && !Renderer.anyOpaque(raw) && Renderer.anyOpaque(check)) {
-          fallBack();
+        // The canvas has no alpha channel, so every pixel read is opaque: any other means the read failed.
+        if (!Renderer.allOpaque(raw)) {
+          failed();
           return;
         }
-        if (check) Renderer.asyncReadOk = true;
         resolve(Renderer.flipRows(raw, width, height));
       };
       setTimeout(poll, 0);
@@ -5513,9 +5558,9 @@ void main() {
     return out;
   }
 
-  static anyOpaque(px) {
-    for (let i = 3; i < px.length; i += 4) if (px[i] !== 0) return true;
-    return false;
+  static allOpaque(px) {
+    for (let i = 3; i < px.length; i += 4) if (px[i] !== 255) return false;
+    return true;
   }
 
   /** Mesh point positions (canvas uv, animated) — also used by the editor overlay. */
@@ -6087,6 +6132,10 @@ void main() {
     }
 
     const shItems = R.shadowItems(state);
+    // Set shadows or not: the shaders with every feature have these whatever the design uses, and
+    // keep the last design's values. A texture array left on unit 0 (the scene's) stops the draw.
+    this._int(pp, 'u_shStamps', 6);
+    this._int(pp, 'u_shCount', shItems.length);
     if (shItems.length) {
       const H = this.sh;
       const S = state.shadows;
@@ -6115,8 +6164,6 @@ void main() {
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, this._stampTex());
         gl.activeTexture(gl.TEXTURE0);
       }
-      this._int(pp, 'u_shStamps', 6);
-      this._int(pp, 'u_shCount', shItems.length);
       this._arr(pp, 'u_shType', H.type, 0);
       this._arr(pp, 'u_shA', H.A, 4);
       this._arr(pp, 'u_shB', H.B, 4);
@@ -6130,6 +6177,7 @@ void main() {
     this._set(pp, 'u_dither', e.dither >= 2 ? Math.round(e.dither) : 0, e.ditherScale);
     this._set(pp, 'u_stipple', e.stipple || 0, e.stippleSize || 1, e.stippleContrast || 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (this.usedAll && !Renderer.allChecked && !Renderer.allBroken) this._checkAll(state, loopT, { width, height });
   }
 
   /** Globe particles: points added over the scene (before glow and grain). */
