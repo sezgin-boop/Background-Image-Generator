@@ -11,6 +11,7 @@ import { animate, normalizeTracks } from './keyframes.js';
 import { PRO } from './config.js';
 import { PRO_PRESETS } from './pro.js';
 import { RELEASES, formatDate } from './whats-new.js';
+import { canInstall, install, onInstallChange, offerBanner } from './app-install.js';
 import { icon } from './ui/dom.js';
 import { staticThumb } from './preset-thumbs.js';
 
@@ -397,6 +398,20 @@ $$('#nav-links a').forEach((a) => a.addEventListener('click', () => {
   nav.classList.remove('open');
   $('#nav-menu').setAttribute('aria-expanded', 'false');
 }));
+
+// ---- Hueloop as an app: "Get the app" (menu, FAQ, footer) where this browser can add it
+
+function setupApp() {
+  const links = $$('[data-get-app]');
+  const sync = (ok) => links.forEach((a) => (a.hidden = !ok));
+  links.forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    install();
+  }));
+  sync(canInstall());
+  onInstallChange(sync);
+  offerBanner();
+}
 
 // ---- Reveal on scroll, with a small stagger inside each group
 
@@ -1610,6 +1625,7 @@ function start() {
   setupGallery();
   bigLive($('.final'), $('#final-canvas'), 'ring-of-fire', { speed: 0.55, offset: 0.3 });
   setupMograph();
+  setupApp();
   onScroll();
   wake();
 }

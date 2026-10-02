@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hueloop</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a0a0d">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <style>html, body { height: 100%; margin: 0; background: #0a0a0d; }</style>
+  <script>
+    // Where the installed app starts (manifest start_url): the tool you used last, Studio or
+    // Layouts (see rememberTool in js/app-install.js), else the Studio.
+    (function () {
+      var to = '/studio';
+      try {
+        var t = localStorage.getItem('hueloop:last-tool');
+        if (t === 'layouts' || t === 'studio') to = '/' + t;
+      } catch (e) {}
+      location.replace(to);
+    })();
+  </script>
+</head>
+<body>
+  <noscript><p style="color:#fff;font-family:system-ui;padding:24px">Hueloop needs JavaScript. <a style="color:#9cf" href="/studio">Open the Studio</a></p></noscript>
+</body>
+</html>

@@ -2,6 +2,7 @@
 // template, add your photos and text, change anything, and export pictures, videos or a PDF.
 
 import '../ui/no-zoom.js';
+import { offerBanner, rememberTool } from '../app-install.js';
 import { Renderer } from '../renderer.js';
 import { createPro } from '../pro.js';
 import { createProDialog } from '../ui/pro-dialog.js';
@@ -275,6 +276,10 @@ async function main() {
   });
   $('rail').append(h('button', { type: 'button', class: 'rail-btn rail-contact', title: 'Contact us: share an idea, report a bug or ask a question', onclick: () => feedback.open() },
     icon('comment', 20), h('span', { class: 'rail-label' }, 'Contact')));
+  // Hueloop as an app: it opens here next time, and phones are offered it once in a while (above
+  // the tab bar, where there is one at the bottom).
+  rememberTool('layouts');
+  offerBanner({ bottom: matchMedia('(max-width: 1000px)').matches ? '70px' : '12px' });
   inspector = createInspector({
     host: $('panel-right'), store, actions, board, getBrand,
     onFormat: () => formats.open(),
