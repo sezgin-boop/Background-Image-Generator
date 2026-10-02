@@ -9,11 +9,16 @@ export const RELEASES = [
   {
     id: '2026-10-02',
     date: '2026-10-02',
-    title: 'Previews in the right app, and backgrounds on iPhone',
-    summary: 'Layouts now previews each format in its own app (TikTok, Reels, Facebook, LinkedIn, X, Pinterest, YouTube), template, page and studio thumbnails show your background again instead of black, on iPhone and iPad most of all, and empty photo frames say “Upload your photo”.',
+    title: 'Hueloop as an app, and previews in the right app',
+    summary: 'Hueloop is now an app on your Home Screen: add it from your browser and it opens full screen from its own icon. Layouts previews each format in its own app (TikTok, Reels, Facebook, LinkedIn, X, Pinterest, YouTube), template, page and studio thumbnails show your background again instead of black, on iPhone and iPad most of all, and empty photo frames say “Upload your photo”.',
     items: [
       {
-        icon: 'phone', tone: 'blue', title: 'Previews in the right app',
+        icon: 'phone', tone: 'violet', title: 'Hueloop as an app',
+        short: 'Add Hueloop to your Home Screen and open it full screen from its own icon.',
+        text: 'Hueloop now installs as an app, straight from your browser, no app store needed. On iPhone and iPad, tap Share in Safari, then Add to Home Screen; on Android, and in Chrome or Edge on a computer, choose Install app. It opens full screen from its own icon, starts in the tool you used last (Studio or Layouts), and keeps itself up to date. Phones and tablets get a small offer once in a while, and the home page has Get the app. Without a connection it shows a page of its own instead of an error; your designs and layouts stay on the device.',
+      },
+      {
+        icon: 'eye', tone: 'blue', title: 'Previews in the right app',
         short: 'TikTok, Reels, Facebook, LinkedIn, X, Pinterest and YouTube each previewed as they really look.',
         text: 'Preview in Layouts now shows your post in the app its format is for: a TikTok on the For You page with its side buttons, caption and sound over it (so you see what they cover), an Instagram reel, a Facebook post or story, a LinkedIn post (a carousel shown as a document with its page count), an X post, a Pinterest pin with Save and more pins below, and a YouTube thumbnail in the home feed. Instagram posts, carousels and stories look as before.',
       },

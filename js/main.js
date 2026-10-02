@@ -1,6 +1,7 @@
 // App bootstrap: store, preview renderer, panels, stage, timeline, shortcuts and autosave.
 
 import './ui/no-zoom.js';
+import { offerBanner, rememberTool } from './app-install.js';
 import { Store, hydrate, clone, decodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
@@ -686,6 +687,9 @@ async function main() {
     context: () => `${store.state.name || 'Untitled'}${store.state.preset ? ` (preset ${store.state.preset})` : ''}, ${store.state.output === 'still' ? 'still' : 'motion'}, ${store.state.canvas?.width || '?'} × ${store.state.canvas?.height || '?'}`,
   });
   ui.feedback = feedback;
+  // Hueloop as an app: it opens here next time, and phones are offered it once in a while.
+  rememberTool('studio');
+  offerBanner();
   $('contact').prepend(icon('comment', 20));
   $('contact').addEventListener('click', () => feedback.open());
   $('help').append(icon('keyboard', 17));

@@ -4,6 +4,7 @@
 import { h, icon, toast } from './dom.js';
 import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, LAYOUT_EXPORTS_DAY } from '../pro.js';
 import { createLiveHero } from './live-hero.js';
+import { standalone } from '../app-install.js';
 
 const HERO_PRESETS = ['aurora-night', 'aura-galactic-bloom', 'aura-aurora-mesh', 'sparko', 'aura-phantom-arc'];
 const SPARK = 'M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z';
@@ -51,7 +52,9 @@ export function createAccountDialog({ account, pro, button, app = '' }) {
   const codeStep = h('form', { class: 'acct-step', hidden: true },
     h('div', { class: 'acct-mailicon', 'aria-hidden': 'true' }, icon('mail', 22)),
     h('h3', { class: 'acct-h' }, 'Check your email'),
-    h('p', { class: 'acct-sub' }, 'Enter the 6-digit code we sent to ', sentTo, ', or click the link in the email.'),
+    // In the app on the home screen, the email's link would open in the browser instead (an
+    // iPhone keeps the app's sign-in apart from Safari's): there it's the code.
+    h('p', { class: 'acct-sub' }, 'Enter the 6-digit code we sent to ', sentTo, standalone() ? ' here.' : ', or click the link in the email.'),
     otp,
     verifyBtn,
     devNote,
