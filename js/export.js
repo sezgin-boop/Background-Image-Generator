@@ -16,7 +16,8 @@ import { rgbaToI420, I420_COLOR_SPACE } from './yuv.js';
 let shared = null;
 
 export function exportRenderer() {
-  if (!shared) shared = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+  // Phones may drop a canvas that is never shown when memory runs short: start a fresh one then.
+  if (!shared || shared.gl.isContextLost()) shared = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
   return shared;
 }
 
