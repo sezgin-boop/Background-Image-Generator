@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-02',
     date: '2026-10-02',
     title: 'Previews in the right app, and backgrounds on iPhone',
-    summary: 'Layouts now previews each format in its own app (TikTok, Reels, Facebook, LinkedIn, X, Pinterest, YouTube), and template and page pictures show your background on iPhone and iPad instead of black.',
+    summary: 'Layouts now previews each format in its own app (TikTok, Reels, Facebook, LinkedIn, X, Pinterest, YouTube), and template, page and studio thumbnails show your background again instead of black, on iPhone and iPad most of all.',
     items: [
       {
         icon: 'phone', tone: 'blue', title: 'Previews in the right app',
@@ -19,8 +19,8 @@ export const RELEASES = [
       },
       {
         icon: 'image', tone: 'mint', title: 'Backgrounds on iPhone and iPad',
-        short: 'Template pictures and pages showed black on iPhone. They show your background again.',
-        text: 'On iPhone and iPad the pictures of templates, pages and previews in Layouts could come out black, because Safari handed back an empty picture of the background. Layouts now notices that and reads the background another way, so every picture shows it.',
+        short: 'Template and page pictures showed black, on iPhone most of all. They show your background again.',
+        text: 'The pictures of templates, pages and previews in Layouts, and the small thumbnails in the studio, could come out black. The one version of the shaders that draws every thumbnail stopped drawing when a design had no shadows, in browsers that build shaders in the background (Safari on iPhone and iPad among them). It draws every design again, it is checked against the design’s own drawing the first time it is used, and a picture that comes back empty is drawn again, so every picture shows your background.',
       },
     ],
   },

@@ -177,14 +177,24 @@ export function renderThumbnail(state, width, height, loopT = 0.12) {
  * the preview plays (variations, palettes, saved designs).
  */
 export async function renderThumbnailAsync(state, width, height, loopT = 0.12) {
-  const r = prepare(state);
-  r.preferAll = true; // one shader build for every thumbnail once it's ready (see Renderer.allReady)
-  try {
-    renderFrame(r, state, loopT, { width, height });
-  } finally {
-    r.preferAll = false;
+  let r = prepare(state);
+  const draw = () => {
+    r.preferAll = true; // one shader build for every thumbnail once it's ready (see Renderer.allReady)
+    try {
+      renderFrame(r, state, loopT, { width, height });
+    } finally {
+      r.preferAll = false;
+    }
+  };
+  draw();
+  let px = await r.readPixelsAsync(width, height);
+  if (!px || !Renderer.allOpaque(px)) {
+    // The background read came back empty, or a phone dropped the canvas meanwhile: draw it again
+    // (on a new canvas if need be) and read it straight back.
+    r = prepare(state);
+    draw();
+    px = r.readPixelsNow(width, height);
   }
-  const px = await r.readPixelsAsync(width, height);
   const c = document.createElement('canvas');
   c.width = width;
   c.height = height;
