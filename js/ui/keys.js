@@ -98,11 +98,13 @@ export function createKeys({ store, ui }) {
     return tr;
   }
 
-  // Edits to an animated setting become keys at the current time.
+  // Edits to an animated setting become keys at the current time. While the preview plays, it
+  // stops on the moment shown first (see ui.hold), so the key lands where the change was seen.
   store.keyHook = (path, value) => {
     const tr = find(path);
     if (!tr || tr.on === false) return false;
     if (kindOf(value) !== kindOf(getPath(store.state, path))) return false;
+    ui.hold?.();
     const t = now();
     if (tr.mode === 'wave') {
       const w = tr.wave;
@@ -138,6 +140,7 @@ export function createKeys({ store, ui }) {
   /** Key button: add a key here, or remove the key under the playhead. */
   function toggle(path, m) {
     if (!keyablePath(path)) return;
+    ui.hold?.();
     let tr = find(path);
     const value = getPath(display(), path);
     if (value === undefined) return;
@@ -164,6 +167,7 @@ export function createKeys({ store, ui }) {
   /** Oscillate a setting around its current value. */
   function addWave(path, m) {
     if (!keyablePath(path)) return;
+    ui.hold?.();
     const value = getPath(display(), path);
     const kind = kindOf(value);
     if (kind !== 'num' && kind !== 'color') {
@@ -329,6 +333,7 @@ export function createKeys({ store, ui }) {
 
   /** Key them all at the current time, or take their keys here away. */
   function toggleMany(paths, m) {
+    ui.hold?.();
     const view = display();
     const ok = paths.filter((p) => keyablePath(p) && getPath(view, p) !== undefined);
     if (!ok.length) return;
@@ -391,8 +396,17 @@ export function createKeys({ store, ui }) {
     store.setMany(changes, opts);
   }
 
+  /** About to edit these settings (a color picker opening): if one is animated, stop on this moment. */
+  function hold(paths) {
+    if (paths.some((p) => {
+      const tr = find(p);
+      return tr && tr.on !== false;
+    })) ui.hold?.();
+  }
+
   const controller = {
     meta,
+    hold,
     colorPaths,
     statusMany,
     toggleMany,

@@ -558,6 +558,15 @@ async function main() {
     keyEditor.sync();
     requestRender();
   };
+  // Changing an animated setting (or tapping its ◆) while the preview plays stops on the moment
+  // shown, the way the pause button does: the key lands there, not wherever the playhead has moved
+  // on to (or the mirrored moment of a loop playing backward), and the panels stop showing other
+  // moments while a color is being picked.
+  ui.hold = () => {
+    if (!playing) return;
+    setPlaying(false);
+    time = ui.loopT * store.state.anim.duration;
+  };
 
   const handlesBtn = $('handles');
   handlesBtn.append(icon('target', 16));
@@ -1086,7 +1095,8 @@ async function main() {
 
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    // A frame's timestamp can be a little earlier than the clock read at start-up: never step back.
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     const s = store.state;
     const duration = s.anim.duration;

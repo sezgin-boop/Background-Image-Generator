@@ -291,22 +291,56 @@ export function toggle(store, { path: rawPath, label, when, hint }) {
   };
 }
 
-export function colorInput({ value, onInput, onChange, label }) {
+// The color input whose browser picker is open. While the preview plays, the panels keep showing
+// the animated values; they leave this one alone, or they would undo the color being picked (on
+// iPhone the picker stays open over the page). It counts as closed after its change event or the
+// next tap anywhere else.
+let openPicker = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', (e) => {
+    if (openPicker && e.target !== openPicker) openPicker = null;
+  }, true);
+}
+
+/**
+ * A color swatch (the browser's picker) with a hex field. `onOpen` runs when the picker opens or
+ * the field is focused, before any change.
+ */
+export function colorInput({ value, onInput, onChange, onOpen, label }) {
   const picker = h('input', { type: 'color', value, 'aria-label': label || 'Color' });
   const swatch = h('span', { class: 'swatch' }, picker);
   const text = h('input', { type: 'text', class: 'hex-input', value, spellcheck: 'false', maxlength: 7, 'aria-label': `${label || 'Color'} hex` });
+  let sent = value;
+  const send = (v) => {
+    sent = v;
+    onInput?.(v);
+  };
+  picker.addEventListener('click', () => {
+    openPicker = picker;
+    onOpen?.();
+  });
   picker.addEventListener('input', () => {
     text.value = picker.value;
     swatch.style.background = picker.value;
-    onInput?.(picker.value);
+    send(picker.value);
   });
-  picker.addEventListener('change', () => onChange?.(picker.value));
+  picker.addEventListener('change', () => {
+    if (openPicker === picker) openPicker = null;
+    // Some browsers only report the color when the picker closes.
+    if (picker.value !== sent) {
+      text.value = picker.value;
+      swatch.style.background = picker.value;
+      send(picker.value);
+    }
+    onChange?.(picker.value);
+  });
+  text.addEventListener('focus', () => onOpen?.());
   const applyText = () => {
     if (isHex(text.value)) {
       const v = normalizeHex(text.value);
       picker.value = v;
       swatch.style.background = v;
-      onInput?.(v);
+      send(v);
       onChange?.(v);
     }
   };
@@ -316,9 +350,11 @@ export function colorInput({ value, onInput, onChange, label }) {
   return {
     el,
     set(v) {
+      if (openPicker === picker) return;
       if (document.activeElement !== text) text.value = v;
       picker.value = v;
       swatch.style.background = v;
+      sent = v;
     },
   };
 }
@@ -330,6 +366,7 @@ export function color(store, { path: rawPath, label, when }) {
     label,
     onInput: (v) => store.set(path(), v, { commit: false }),
     onChange: () => store.commit(),
+    onOpen: () => store.keys?.hold([path()]),
   });
   const kb = keyButton(store, path, () => ({ label }));
   if (typeof rawPath === 'string') store.keys?.register(rawPath, { label });

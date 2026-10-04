@@ -21,6 +21,7 @@ export function gradientEditor(store, ui, getLut) {
       if (st) store.set(`gradient.stops.${ui.selectedStop}.color`, v, { commit: false });
     },
     onChange: () => store.commit(),
+    onOpen: () => store.keys?.hold([`gradient.stops.${ui.selectedStop}.color`]),
   });
   const posInput = h('input', { type: 'text', class: 'ctl-num pos-num', inputmode: 'decimal', 'aria-label': 'Stop position' });
   posInput.addEventListener('change', () => {
