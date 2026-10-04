@@ -607,7 +607,7 @@ async function main() {
     } while (CYCLE.length > 1 && i === cycleAt);
     cycleAt = i;
     const p = CYCLE[i];
-    store.update((s) => applyPalette(s, p), { path: 'gradient.stops' });
+    store.keys.applyMany((s) => applyPalette(s, p), { path: 'gradient.stops' });
     toast(`Palette · ${p.name}`);
   };
   $('shuffle').addEventListener('click', nextPalette);

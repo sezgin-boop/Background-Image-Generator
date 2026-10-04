@@ -58,6 +58,40 @@ export function keyButton(store, path, meta) {
   };
 }
 
+const MANY_TITLES = {
+  none: 'Animate these colors: keyframe them all at the current time',
+  track: 'Animated. Click to keyframe them all here too',
+  key: 'Keyframed at this time. Click to remove these keyframes',
+};
+
+/**
+ * Keyframe diamond for several paths at once: all of a design's colors (Color variations), or a
+ * color shown once for several paths. Click: key them all here, or remove their keys here.
+ */
+export function keyButtonMany(store, paths, meta) {
+  const b = h('button', { type: 'button', class: 'key-btn', 'data-state': 'none', 'aria-label': 'Keyframe these colors' }, icon('key', 11));
+  b.addEventListener('click', (e) => {
+    e.preventDefault();
+    store.keys?.toggleMany(paths(), meta());
+  });
+  b.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const ps = paths();
+    if (ps.length) store.keys?.menu(b, ps[0], meta());
+  });
+  return {
+    el: b,
+    sync() {
+      const st = store.keys?.statusMany(paths()) || 'none';
+      if (b.dataset.state !== st) {
+        b.dataset.state = st;
+        b.title = MANY_TITLES[st] || MANY_TITLES.track;
+      }
+      return st;
+    },
+  };
+}
+
 function decimals(step) {
   const s = String(step);
   return s.includes('.') ? s.split('.')[1].length : 0;

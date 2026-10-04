@@ -2,8 +2,8 @@
 // defined per preset in presets.js (falls back to general controls for custom designs).
 
 import { h } from './dom.js';
-import { slider, segmented, toggle, color, colorInput, subhead, note, custom, speedSlider } from './controls.js';
-import { getPath, setPath, hydrate, clone } from '../state.js';
+import { slider, segmented, toggle, color, colorInput, subhead, note, custom, speedSlider, keyButtonMany } from './controls.js';
+import { getPath, hydrate, clone } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { presetVariations } from '../variations.js';
 import { renderThumbnailAsync } from '../export.js';
@@ -11,16 +11,28 @@ import { designControls } from '../design-controls.js';
 import { variationMaker } from './variation-maker.js';
 
 
-/** One color picker driving several paths (e.g. both edges of a beam). */
+/**
+ * One color picker driving several paths (e.g. both edges of a beam), with one keyframe diamond for
+ * them all: once animated, picking a color at another time keys every one of them there.
+ */
 function multiColor(store, { paths, label, when }) {
+  const live = () => paths.filter((p) => getPath(store.state, p) !== undefined);
   const ci = colorInput({
     value: getPath(store.state, paths[0]) || '#ffffff',
     label,
-    onInput: (v) => store.update((s) => paths.forEach((p) => getPath(s, p) !== undefined && setPath(s, p, v)), { commit: false, path: 'gradient.stops' }),
+    onInput: (v) => store.setMany(Object.fromEntries(live().map((p) => [p, v])), { commit: false, path: 'gradient.stops' }),
     onChange: () => store.commit(),
   });
-  const row = h('div', { class: 'ctl ctl-inline' }, h('label', { class: 'ctl-label' }, label), ci.el);
-  return { el: row, when, sync: (state) => ci.set(getPath(state, paths[0]) || '#ffffff') };
+  const kb = keyButtonMany(store, live, () => ({ label }));
+  const row = h('div', { class: 'ctl ctl-inline ctl-color' }, h('label', { class: 'ctl-label' }, label), kb.el, ci.el);
+  return {
+    el: row,
+    when,
+    sync: (state) => {
+      row.classList.toggle('animated', kb.sync() !== 'none');
+      ci.set(getPath(state, paths[0]) || '#ffffff');
+    },
+  };
 }
 
 /** A store for one slider that moves several paths together (e.g. two objects' sizes). */
@@ -57,10 +69,27 @@ function build(store, spec, getState) {
 // Thumbnails of each preset's variations, kept while the page is open.
 const thumbCache = new Map();
 
-/** "Color variations": the preset in other color families, one click each (with a live thumbnail). */
+// The colors each preset's variations change (its stops, objects' colors...), kept per preset.
+const variationPathsCache = new Map();
+
+/**
+ * "Color variations": the preset in other color families, one click each (with a live thumbnail).
+ * Its diamond keys every color the variations change: then a variation picked at another time
+ * becomes keys there, and the design fades from one set of colors to the other.
+ */
 function variationRow(store) {
   const grid = h('div', { class: 'variations', role: 'group', 'aria-label': 'Color variations' });
-  const el = h('div', { class: 'ctl' }, h('div', { class: 'ctl-label var-label' }, 'Color variations'), grid);
+  let variationPaths = [];
+  const livePaths = () => {
+    const s = store.state;
+    const own = variationPaths.filter((p) => getPath(s, p) !== undefined);
+    return own.length ? own : store.keys?.colorPaths(s) || [];
+  };
+  const kb = keyButtonMany(store, livePaths, () => ({
+    label: 'Colors',
+    hint: 'Colors keyframed here. Move the playhead, then pick another variation (or change a color): the design fades from one to the other.',
+  }));
+  const el = h('div', { class: 'ctl' }, h('div', { class: 'ctl-head var-head' }, h('div', { class: 'ctl-label var-label' }, 'Color variations'), kb.el), grid);
   let builtFor = null;
   let chips = [];
   let queue = [];
@@ -108,7 +137,20 @@ function variationRow(store) {
       return;
     }
     const base = hydrate(clone(preset.state));
-    chips = presetVariations(base).map((v) => {
+    const variations = presetVariations(base);
+    if (!variationPathsCache.has(preset.id)) {
+      const keys = store.keys;
+      const before = keys ? keys.colorPaths(base) : [];
+      const changed = new Set();
+      for (const v of variations) {
+        const s = clone(base);
+        v.apply(s);
+        for (const p of keys ? keys.colorPaths(s) : []) if (getPath(s, p) !== getPath(base, p) || !before.includes(p)) changed.add(p);
+      }
+      variationPathsCache.set(preset.id, [...changed]);
+    }
+    variationPaths = variationPathsCache.get(preset.id);
+    chips = variations.map((v) => {
       const key = `${preset.id}:${v.id}`;
       const img = h('img', { alt: '', width: 72, height: 45, decoding: 'async' });
       if (thumbCache.has(key)) img.src = thumbCache.get(key);
@@ -116,10 +158,13 @@ function variationRow(store) {
       const btn = h('button', {
         type: 'button', class: 'var-chip', title: v.id === 'original' ? 'The preset’s own colors' : `${preset.name} in ${v.name.toLowerCase()} colors`,
         onclick: () => {
-          store.update((s) => {
+          // With the colors keyframed, the variation becomes keys at the playhead.
+          const apply = (s) => {
             v.apply(s);
             s.variation = v.id;
-          }, { path: '*' });
+          };
+          if (store.keys) store.keys.applyMany(apply, { path: '*', commit: false });
+          else store.update(apply, { path: '*', commit: false });
           store.commit();
         },
       }, h('span', { class: 'var-thumb' }, img), h('span', { class: 'var-name' }, v.name));
@@ -135,6 +180,7 @@ function variationRow(store) {
       if (builtFor !== (state.preset || '')) rebuild(state);
       const cur = state.variation || 'original';
       for (const c of chips) c.btn.classList.toggle('active', c.v.id === cur);
+      el.classList.toggle('animated', kb.sync() !== 'none');
     },
   });
 }

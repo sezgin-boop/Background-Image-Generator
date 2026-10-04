@@ -5,7 +5,7 @@
 // can go straight to the share sheet. Everything in Layouts is free, with no mark: free accounts get
 // LAYOUT_EXPORTS_DAY exports a day (a whole carousel is one), Pro unlimited.
 
-import { h, icon, toast, downloadBlob, slug } from '../ui/dom.js';
+import { h, icon, toast, downloadBlob, slug, saveSheet, photosFiles } from '../ui/dom.js';
 import { exportRenderer, pickEncoderConfig, videoSupport, videoBitrate } from '../export.js';
 import { renderFrame } from '../frame.js';
 import { fontsReady } from '../layers.js';
@@ -688,16 +688,22 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
           files = [{ name: `${name}.pdf`, blob: jpegPdf(pages, { title: d.name }) }];
         } else files = pics.map((p) => ({ name: idx.length > 1 ? `${name}-${String(p.i + 1).padStart(2, '0')}.${kind}` : `${name}.${kind}`, blob: p.blob }));
       }
+      const list = files.map((f) => new File([f.blob], f.name, { type: f.blob.type }));
       if (mode === 'share' && canShareFiles) {
-        const list = files.map((f) => new File([f.blob], f.name, { type: f.blob.type }));
         try {
           await navigator.share({ files: list, title: d.name });
           saved = true;
         } catch (e) {
-          if (e.name !== 'AbortError') throw e;
+          // After a long export the share window may no longer open (it needs a fresh tap): then the
+          // files are offered with a button to tap (on iPhone and iPad, to Photos).
+          if (e.name === 'NotAllowedError' && photosFiles(list)) saved = await saveSheet(list);
+          else if (e.name !== 'AbortError') throw e;
         }
       } else if (files.length === 1) {
         saved = await downloadBlob(files[0].blob, files[0].name);
+      } else if (files.length <= 20 && photosFiles(list)) {
+        // iPhone and iPad: a carousel's pictures go to Photos one by one, not in a ZIP.
+        saved = await saveSheet(list);
       } else {
         const zip = zipStore(await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) }))));
         saved = await downloadBlob(zip, `${name}.zip`);
