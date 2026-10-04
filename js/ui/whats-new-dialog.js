@@ -10,7 +10,7 @@ const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn
  * run(action) performs an item's "try" action. thumb(presetId) returns a data URL (or '') and
  * name(presetId) its display name. buttons: the elements that open the window (they get the dot).
  */
-export function createWhatsNew({ run, thumb, name, buttons = [], onContact = null }) {
+export function createWhatsNew({ run, thumb, name, buttons = [], onContact = null, theme = null }) {
   const closeBtn = h('button', { type: 'button', class: 'icon-btn wn-close', 'aria-label': 'Close' }, icon('close', 16));
   const body = h('div', { class: 'wn-body' });
   const dialog = h('div', { class: 'modal wn-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'wn-title' },
@@ -23,6 +23,8 @@ export function createWhatsNew({ run, thumb, name, buttons = [], onContact = nul
       closeBtn),
     body,
     // Ideas and bug reports: the way to tell us, on phones too (they have no side rail).
+    // The theme too (phones have no rail to keep it in).
+    theme ? h('div', { class: 'wn-foot wn-theme' }, icon('contrast', 15), h('span', null, 'Theme'), theme) : null,
     onContact ? h('footer', { class: 'wn-foot' }, icon('comment', 15), h('span', null, 'Have an idea, or found a bug? Tell us.'),
       h('button', { type: 'button', class: 'btn small', onclick: () => {
         close();

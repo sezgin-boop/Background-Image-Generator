@@ -100,6 +100,8 @@ const ICON_PATHS = {
   aurora: '<path d="M3 20V11c3-3 5 2 9-1s5-6 9-4v14"/><path d="M7 20v-6M11.5 20v-7M16 20v-9"/>',
   tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  moon: '<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7Z"/>',
   mountain: '<path d="m2.5 19 6-9 3.5 5 2.5-3.5 7 7.5Z"/><circle cx="17" cy="6" r="2"/>',
   brush: '<path d="M19.5 3.5 10 13"/><path d="M10 13c-2.5-.5-5 1-5.2 3.8-.1 1.5-1 2.7-2.3 3.2 3.8 1 8.3-.4 8.9-4.3.2-1.1-.4-2.1-1.4-2.7Z"/>',
   city: '<path d="M3 21V11h5v10M8 21V5h7v16M15 21v-8h6v8"/><path d="M2 21h20M11 9h1M11 13h1M11 17h1"/>',
