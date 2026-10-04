@@ -161,14 +161,90 @@ export function toast(message, { error = false, ms = 2600, action = null } = {})
   toastTimer = setTimeout(hide, action ? Math.max(ms, 5000) : ms);
 }
 
-/** Save a file. Resolves true once the download has been handed to the browser. */
-export async function downloadBlob(blob, filename) {
+function plainDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: filename });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+// iPhone and iPad (iPads say they are Macs, but Macs have no touch screen).
+const APPLE_TOUCH = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+// What the Photos app takes.
+const PHOTO_TYPES = /^(image\/(png|jpeg|gif|webp|heic)|video\/(mp4|quicktime))$/;
+
+/**
+ * Pictures and videos for the Photos app, on iPhone and iPad: a download there only reaches the Files
+ * app, and the share sheet (which has Save Image and Save Video) opens only straight after a tap, so
+ * a window offers it once the file is ready. Resolves true once saved (either way), false if closed.
+ */
+export function saveSheet(files) {
+  // Safari takes one download per tap, so several files go to Files as one ZIP.
+  const saveToFiles = async () => {
+    if (files.length === 1) return plainDownload(files[0], files[0].name);
+    const { zipStore } = await import('../zip.js');
+    const zip = zipStore(await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))));
+    plainDownload(zip, `${files[0].name.replace(/(-\d+)?\.\w+$/, '')}.zip`);
+  };
+  const video = files.some((f) => f.type.startsWith('video/'));
+  const many = files.length > 1;
+  const what = video ? (many ? `${files.length} videos` : 'video') : many ? `${files.length} pictures` : 'picture';
+  return new Promise((resolve) => {
+    const done = (ok) => {
+      back.remove();
+      removeEventListener('keydown', onKey);
+      resolve(ok);
+    };
+    const onKey = (e) => e.key === 'Escape' && done(false);
+    const photos = h('button', { type: 'button', class: 'btn primary ss-photos' }, icon('download', 17), h('span', null, 'Save to Photos'));
+    const filesBtn = h('button', { type: 'button', class: 'btn ss-files' }, icon('folder', 16), h('span', null, 'Save to Files'));
+    const close = h('button', { type: 'button', class: 'icon-btn ss-close', 'aria-label': 'Close' }, icon('close', 16));
+    const sheet = h('div', { class: 'save-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ss-title' },
+      close,
+      h('span', { class: 'ss-icon' }, icon(video ? 'film' : 'image', 24)),
+      h('h3', { id: 'ss-title' }, `Your ${what} ${many ? 'are' : 'is'} ready`),
+      h('p', null, 'Tap ', h('b', null, 'Save to Photos'), ', then ', h('b', null, `Save ${many ? `${files.length} ` : ''}${video ? 'Video' : 'Image'}${many ? 's' : ''}`), ' in the next window.'),
+      photos, filesBtn);
+    const back = h('div', { class: 'save-sheet-backdrop' }, sheet);
+    photos.addEventListener('click', async () => {
+      try {
+        await navigator.share({ files });
+        done(true);
+      } catch (e) {
+        if (e.name === 'AbortError') return; // the share window was closed: choose again
+        await saveToFiles();
+        done(true);
+      }
+    });
+    filesBtn.addEventListener('click', async () => {
+      await saveToFiles();
+      done(true);
+    });
+    close.addEventListener('click', () => done(false));
+    back.addEventListener('click', (e) => e.target === back && done(false));
+    addEventListener('keydown', onKey);
+    document.body.append(back);
+    photos.focus({ preventScroll: true });
+  });
+}
+
+/** Whether these files go to Photos through saveSheet on this device. */
+export function photosFiles(files) {
+  return APPLE_TOUCH && files.length > 0 && files.every((f) => PHOTO_TYPES.test(f.type)) && !!navigator.canShare?.({ files });
+}
+
+/**
+ * Save a file. Resolves true once it has been handed to the browser (or, on iPhone and iPad, saved to
+ * Photos or Files: see saveSheet), false if that was declined.
+ */
+export async function downloadBlob(blob, filename) {
+  if (APPLE_TOUCH && PHOTO_TYPES.test(blob.type)) {
+    const file = new File([blob], filename, { type: blob.type });
+    if (photosFiles([file])) return saveSheet([file]);
+  }
+  plainDownload(blob, filename);
   return true;
 }
 

@@ -9,13 +9,23 @@ export const RELEASES = [
   {
     id: '2026-10-04',
     date: '2026-10-04',
-    title: 'Dark or light',
-    summary: 'The Studio and Layouts now come in a light theme too. Pick Dark, Light or Auto (the same as your device) from the sun and moon button.',
+    title: 'Dark or light, colors that move',
+    summary: 'A light theme for the Studio and Layouts, colors you can keyframe, and on iPhone and iPad your pictures and videos save straight to Photos.',
     items: [
       {
         icon: 'sun', tone: 'amber', title: 'A light theme',
         short: 'Dark, Light or Auto for the Studio and Layouts, from the sun and moon button.',
         text: 'Hueloop’s panels, menus and windows now come in light as well as dark. Choose Dark, Light or Auto (it follows your device, light by day and dark at night if your phone does) with the sun and moon button in the side rail, in Theme at the bottom of Layouts’ bar on phones, or in What’s New on a phone in the Studio. Your choice is kept on this device and applies to the Studio and Layouts straight away. Only Hueloop’s own look changes: your designs, templates and exports stay exactly as they are, and the Pro and sign-in windows keep their dark look.',
+      },
+      {
+        icon: 'key', tone: 'violet', title: 'Animate the colors',
+        short: 'Keyframe a color variation, a palette or any single color: the design fades from one to the next.',
+        text: 'Colors can now be keyframed like everything else. In Color variations, tap the ◆ next to the title to keep the design’s colors at the playhead, move the playhead, and pick another variation: the design fades smoothly from one to the other as it plays (in OKLab, so the colors in between stay rich). Each color in Customize has its own ◆ too, and once colors move, a palette, a harmony, Random or Reverse picked later is keyed at the playhead instead of replacing the colors for the whole loop. Tap ◆ again on a key to remove it, and Undo takes back any change.',
+      },
+      {
+        icon: 'download', tone: 'mint', title: 'Save to Photos on iPhone',
+        short: 'Exports on iPhone and iPad go to Photos, not only to Files.',
+        text: 'On iPhone and iPad, Safari puts downloads in the Files app. Now, when a picture or an MP4 is ready, a window offers Save to Photos: tap it, then Save Image (or Save Video) and it lands in your Photos library. Save to Files is still there. A carousel from Layouts arrives as separate pictures, ready to post, instead of a ZIP.',
       },
     ],
   },

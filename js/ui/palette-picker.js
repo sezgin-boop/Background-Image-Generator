@@ -20,7 +20,7 @@ export function palettePicker(store, ui) {
     const card = h('button', {
       type: 'button', class: 'palette-card', title: `Apply ${p.name}`, 'data-id': p.id,
       onclick: () => {
-        store.update((s) => applyPalette(s, p), { path: 'gradient.stops' });
+        (store.keys?.applyMany ?? store.update.bind(store))((s) => applyPalette(s, p), { path: 'gradient.stops' });
       },
     }, h('span', { class: 'palette-strip', style: { background: paletteCss(p) } }), p.name, p.isNew && isNew('mono') ? newBadge('mini') : null);
     card.dataset.group = p.group;
@@ -71,7 +71,7 @@ export function picturePalettes(store) {
     grid.replaceChildren(...pals.map((p) => h('div', { class: 'palette-card pic-card' },
       h('button', {
         type: 'button', class: 'pic-apply', title: 'Recolor the design with these colors (keeps its lights and darks)',
-        onclick: () => store.update((s) => applyPalette(s, p, { grade: false }), { path: 'gradient.stops' }),
+        onclick: () => (store.keys?.applyMany ?? store.update.bind(store))((s) => applyPalette(s, p, { grade: false }), { path: 'gradient.stops' }),
       }, h('span', { class: 'palette-strip', style: { background: paletteCss(p) } }), p.name.split(' · ')[1]),
       h('button', {
         type: 'button', class: 'pic-use', title: 'Use these colors as the gradient, dark to light',
