@@ -7,6 +7,19 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-04',
+    date: '2026-10-04',
+    title: 'Dark or light',
+    summary: 'The Studio and Layouts now come in a light theme too. Pick Dark, Light or Auto (the same as your device) from the sun and moon button.',
+    items: [
+      {
+        icon: 'sun', tone: 'amber', title: 'A light theme',
+        short: 'Dark, Light or Auto for the Studio and Layouts, from the sun and moon button.',
+        text: 'Hueloop’s panels, menus and windows now come in light as well as dark. Choose Dark, Light or Auto (it follows your device, light by day and dark at night if your phone does) with the sun and moon button in the side rail, in Theme at the bottom of Layouts’ bar on phones, or in What’s New on a phone in the Studio. Your choice is kept on this device and applies to the Studio and Layouts straight away. Only Hueloop’s own look changes: your designs, templates and exports stay exactly as they are, and the Pro and sign-in windows keep their dark look.',
+      },
+    ],
+  },
+  {
     id: '2026-10-02',
     date: '2026-10-02',
     title: 'Hueloop as an app, and previews in the right app',

@@ -2,6 +2,8 @@
 // template, add your photos and text, change anything, and export pictures, videos or a PDF.
 
 import '../ui/no-zoom.js';
+import '../theme.js';
+import { themeButton } from '../ui/theme-picker.js';
 import { offerBanner, rememberTool } from '../app-install.js';
 import { Renderer } from '../renderer.js';
 import { createPro } from '../pro.js';
@@ -277,7 +279,8 @@ async function main() {
       return `${d.format} ${d.w} × ${d.h}, page ${store.page + 1} of ${d.pages.length}, ${p?.template || d.carousel || 'no template'}, background ${pageBg(d, p)?.preset || 'custom'}`;
     },
   });
-  $('rail').append(h('button', { type: 'button', class: 'rail-btn rail-contact', title: 'Contact us: share an idea, report a bug or ask a question', onclick: () => feedback.open() },
+  // Dark or light, then Contact us: an idea, a bug report or a question, from the bottom of the rail.
+  $('rail').append(themeButton({ label: 'Theme' }), h('button', { type: 'button', class: 'rail-btn rail-contact', title: 'Contact us: share an idea, report a bug or ask a question', onclick: () => feedback.open() },
     icon('comment', 20), h('span', { class: 'rail-label' }, 'Contact')));
   // Hueloop as an app: phones are offered it once in a while (above the tab bar, where there is
   // one at the bottom).

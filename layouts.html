@@ -7,6 +7,16 @@
   <link rel="canonical" href="https://hueloop.app/layouts">
   <meta name="description" content="Make Instagram posts, stories, carousels, TikTok, LinkedIn and YouTube layouts on animated Hueloop backgrounds. Add your photos and text, change everything, and export pictures, videos or a PDF.">
   <meta name="theme-color" content="#0a0a0d">
+  <script>
+    // The theme chosen in js/theme.js, before anything is drawn (so a light theme never flashes dark).
+    try {
+      var t = localStorage.getItem('hueloop:theme');
+      if (t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) {
+        document.documentElement.dataset.theme = 'light';
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#eceef2');
+      }
+    } catch (e) {}
+  </script>
   <meta property="og:title" content="Hueloop Layouts">
   <meta property="og:description" content="Posts, stories and carousels on animated backgrounds: templates, your photos, your text.">
   <meta property="og:image" content="https://hueloop.app/og.jpg">

@@ -7,6 +7,16 @@
   <link rel="canonical" href="https://hueloop.app/studio">
   <meta name="description" content="Design detailed gradient backgrounds with curves, mesh points, fluid warps, glass, grain and glitter — then export 8K images, seamless looping video or live wallpapers.">
   <meta name="theme-color" content="#0a0a0d">
+  <script>
+    // The theme chosen in js/theme.js, before anything is drawn (so a light theme never flashes dark).
+    try {
+      var t = localStorage.getItem('hueloop:theme');
+      if (t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) {
+        document.documentElement.dataset.theme = 'light';
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#eceef2');
+      }
+    } catch (e) {}
+  </script>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">

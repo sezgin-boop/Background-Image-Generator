@@ -1,6 +1,8 @@
 // App bootstrap: store, preview renderer, panels, stage, timeline, shortcuts and autosave.
 
 import './ui/no-zoom.js';
+import './theme.js';
+import { themeButton, themePicker } from './ui/theme-picker.js';
 import { offerBanner, rememberTool } from './app-install.js';
 import { Store, hydrate, clone, decodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
@@ -694,6 +696,8 @@ async function main() {
   offerBanner();
   $('contact').prepend(icon('comment', 20));
   $('contact').addEventListener('click', () => feedback.open());
+  // Dark or light: in the rail (and in What's New on phones, which have no rail).
+  $('help').before(themeButton({ className: 'rail-btn rail-mini' }));
   $('help').append(icon('keyboard', 17));
   $('help').addEventListener('click', () => toggleHelp());
 
@@ -704,6 +708,7 @@ async function main() {
   const whatsNew = createWhatsNew({
     buttons: [$('whatsnew'), $('whatsnew-m')],
     onContact: () => ui.feedback?.open(),
+    theme: themePicker(),
     name: (id) => presetById(id)?.name || id,
     thumb: (id) => {
       const p = presetById(id);
