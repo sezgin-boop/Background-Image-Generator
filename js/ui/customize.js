@@ -22,6 +22,7 @@ function multiColor(store, { paths, label, when }) {
     label,
     onInput: (v) => store.setMany(Object.fromEntries(live().map((p) => [p, v])), { commit: false, path: 'gradient.stops' }),
     onChange: () => store.commit(),
+    onOpen: () => store.keys?.hold(live()),
   });
   const kb = keyButtonMany(store, live, () => ({ label }));
   const row = h('div', { class: 'ctl ctl-inline ctl-color' }, h('label', { class: 'ctl-label' }, label), kb.el, ci.el);
