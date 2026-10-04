@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Hueloop · teaser cover</title>
+  <!--
+    A teaser post's cover image: the feature, its sketch turning into the real page (split on a
+    diagonal), and "coming soon". render-sketch.mjs --covers makes the two pictures (out/covers/src)
+    and screenshots this page.
+      cover.html?scene=presets&fmt=grid   1080 × 1440 (3:4, the profile grid and Reels covers)
+      cover.html?scene=presets&fmt=wide   1920 × 1080 (16:9, a carousel's first slide, other sites)
+      cover.html?fmt=series               1920 × 1080, the carousel of all six: the home page, with
+                                          everything in the middle 810 px (the profile grid's 3:4 crop)
+  -->
+  <style>
+    @font-face { font-family: Caveat; src: url(../fonts/Caveat.woff2) format("woff2"); font-weight: 400 700; }
+    @font-face { font-family: Inter; src: url(../fonts/Inter.woff2) format("woff2"); font-weight: 100 900; }
+    @font-face { font-family: Outfit; src: url(../fonts/Outfit.woff2) format("woff2"); font-weight: 100 900; }
+    :root { --ink: #F4F2EE; --note: #FFD36E; }
+    html, body { margin: 0; background: #060609; overflow: hidden; }
+    #cover { position: relative; overflow: hidden; background: #060609; color: var(--ink); }
+    #glow { position: absolute; inset: -12%; width: 124%; height: 124%; filter: blur(80px) saturate(1.3); opacity: 0.6; }
+    #shade { position: absolute; inset: 0; background: radial-gradient(90% 70% at 50% 50%, transparent, rgba(6, 6, 9, 0.75)); }
+    .kicker { font: 600 24px/1 Inter, sans-serif; letter-spacing: 0.22em; color: rgba(244, 242, 238, 0.7); }
+    .title { font: 900 108px/0.95 Outfit, sans-serif; letter-spacing: -0.035em; margin: 22px 0 0; text-wrap: balance; }
+    .panel { position: relative; border-radius: 28px; overflow: hidden; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14), 0 40px 120px rgba(0, 0, 0, 0.6); background: #060609; }
+    .panel canvas { display: block; width: 100%; height: 100%; }
+    .tag { position: absolute; bottom: 20px; padding: 6px 18px 10px; border-radius: 999px; font: 700 40px/1 Caveat, cursive;
+      background: rgba(6, 6, 9, 0.72); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); backdrop-filter: blur(8px); }
+    .tag.sketch { left: 22px; color: var(--note); }
+    .tag.real { right: 22px; color: var(--ink); }
+    .tag.real.left { left: 22px; right: auto; }
+    .tag.sketch.right { right: 22px; left: auto; }
+    .foot { display: flex; align-items: baseline; justify-content: space-between; }
+    .wm { font: 900 84px/1 Outfit, sans-serif; letter-spacing: -0.045em; }
+    .wm-o { position: relative; display: inline-block; padding-right: 0.04em; margin-right: -0.04em; color: transparent;
+      background: conic-gradient(from 200deg at 49.2% 62%, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77); -webkit-background-clip: text; background-clip: text; }
+    .wm-o svg { position: absolute; left: 49.2%; top: 62%; width: 0.17em; height: 0.17em; transform: translate(-50%, -50%); fill: var(--ink); }
+    .soon { font: 700 68px/1 Caveat, cursive; color: var(--note); }
+
+    /* 3:4 */
+    body.grid #cover { width: 1080px; height: 1440px; }
+    body.grid .col { position: absolute; inset: 72px 60px 64px; display: flex; flex-direction: column; justify-content: space-between; }
+    body.grid .panel { width: 960px; height: 720px; }
+    /* 16:9 */
+    body.wide #cover { width: 1920px; height: 1080px; }
+    body.wide .col { position: absolute; left: 110px; top: 144px; bottom: 144px; width: 580px; display: flex; flex-direction: column; justify-content: space-between; }
+    body.wide .title { font-size: 100px; }
+    body.wide .foot { flex-direction: column; align-items: flex-start; gap: 14px; }
+    body.wide .panel { position: absolute; left: 754px; top: 144px; width: 1056px; height: 792px; }
+    /* the whole series: 16:9, readable when the grid crops it to the middle 3:4 */
+    body.series #cover { width: 1920px; height: 1080px; }
+    #full, #scrim { display: none; }
+    body.series #full { display: block; position: absolute; inset: 0; width: 100%; height: 100%; filter: brightness(0.55) blur(1.5px); }
+    body.series #scrim { display: block; position: absolute; inset: 0;
+      background: linear-gradient(90deg, rgba(6, 6, 9, 0.15), rgba(6, 6, 9, 0.9) 27%, rgba(6, 6, 9, 0.9) 73%, rgba(6, 6, 9, 0.15)); }
+    body.series .col { position: absolute; left: 580px; width: 760px; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; }
+    body.series .title { display: none; }
+    body.series .panel { width: 760px; height: 570px; }
+    body.series .foot { flex-direction: column; align-items: center; gap: 4px; }
+    body.series .wm { font-size: 128px; }
+    body.series .soon { font-size: 76px; }
+  </style>
+</head>
+<body>
+<div id="cover">
+  <canvas id="glow"></canvas>
+  <canvas id="full"></canvas>
+  <div id="shade"></div>
+  <div id="scrim"></div>
+  <div class="col">
+    <div>
+      <div class="kicker" id="kicker"></div>
+      <h1 class="title" id="title"></h1>
+    </div>
+    <div class="panel" id="panel"><canvas id="pic"></canvas><span class="tag sketch" id="tag-l">sketch</span><span class="tag real" id="tag-r">real</span></div>
+    <div class="foot">
+      <div class="wm">huelo<span class="wm-o">o<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></span>p</div>
+      <div class="soon">coming soon</div>
+    </div>
+  </div>
+</div>
+<script type="module">
+  import { SCENES, ORDER } from './scenes.mjs';
+  const params = new URLSearchParams(location.search);
+  const fmt = ['wide', 'series'].includes(params.get('fmt')) ? params.get('fmt') : 'grid';
+  const id = fmt === 'series' ? 'home' : SCENES[params.get('scene')] ? params.get('scene') : 'home';
+  document.body.classList.add(fmt);
+  // the 16:9 layout has the panel beside the text
+  if (fmt === 'wide') document.getElementById('cover').append(document.getElementById('panel'));
+  const { title, focus, flip, split = 0.5 } = SCENES[id].cover;
+  document.getElementById('kicker').textContent = fmt === 'series' ? `${ORDER.length} TEASERS · SWIPE →` : `TEASER ${String(ORDER.indexOf(id) + 1).padStart(2, '0')} / ${String(ORDER.length).padStart(2, '0')}`;
+  document.getElementById('title').textContent = title;
+  if (flip) {
+    Object.assign(document.getElementById('tag-l'), { textContent: 'real', className: 'tag real left' });
+    Object.assign(document.getElementById('tag-r'), { textContent: 'sketch', className: 'tag sketch right' });
+  }
+
+  const load = (src) => new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = fail;
+    img.src = src;
+  });
+  const [sketch, real] = await Promise.all([load(`out/covers/src/${id}-sketch.png`), load(`out/covers/src/${id}-real.png`)]);
+  const k = real.width / 1600; // the pictures are the 1600 × 900 page at k×
+
+  // The panel's part of the page (4:3 around the focus point, kept inside the page)
+  const [fx, fy, fh] = focus;
+  const h = Math.min(900, fh);
+  const w = Math.min(1600, (h * 4) / 3);
+  const sx = Math.min(1600 - w, Math.max(0, fx - w / 2));
+  const sy = Math.min(900 - h, Math.max(0, fy - h / 2));
+
+  const pic = document.getElementById('pic');
+  const box = pic.getBoundingClientRect();
+  pic.width = Math.round(box.width * 2);
+  pic.height = Math.round(box.height * 2);
+  const ctx = pic.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  const W = pic.width;
+  const H = pic.height;
+  // the sketch on the left of a diagonal, the real page on the right (or the other way round)
+  const [right, left] = flip ? [sketch, real] : [real, sketch];
+  ctx.drawImage(right, sx * k, sy * k, w * k, h * k, 0, 0, W, H);
+  const top = W * (split + 0.07);
+  const bottom = W * (split - 0.07);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(top, 0);
+  ctx.lineTo(bottom, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(left, sx * k, sy * k, w * k, h * k, 0, 0, W, H);
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.lineWidth = 5;
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.moveTo(top, -10);
+  ctx.lineTo(bottom, H + 10);
+  ctx.stroke();
+  ctx.restore();
+
+  if (fmt === 'series') {
+    // the whole page behind, dimmed: the sketch on the left, the real page on the right
+    const full = document.getElementById('full');
+    full.width = 1920;
+    full.height = 1080;
+    const fc = full.getContext('2d');
+    fc.imageSmoothingQuality = 'high';
+    fc.drawImage(real, 0, 0, 1920, 1080);
+    fc.beginPath();
+    fc.moveTo(0, 0);
+    fc.lineTo(1060, 0);
+    fc.lineTo(860, 1080);
+    fc.lineTo(0, 1080);
+    fc.closePath();
+    fc.clip();
+    fc.drawImage(sketch, 0, 0, 1920, 1080);
+  }
+
+  // the real page's colors, blurred, behind everything
+  const glow = document.getElementById('glow');
+  glow.width = 320;
+  glow.height = 240;
+  glow.getContext('2d').drawImage(real, sx * k, sy * k, w * k, h * k, 0, 0, 320, 240);
+
+  await document.fonts.ready;
+  document.title = 'ready';
+</script>
+</body>
+</html>

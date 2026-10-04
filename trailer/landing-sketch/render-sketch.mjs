@@ -33,8 +33,12 @@ const FORMATS = {
   story: { w: 1080, h: 1920, scale: 1, name: 'hueloop-landing-sketch-story' },
   teaser: { w: 1600, h: 900, scale: 1.2 },
 };
-const { ORDER } = await import('./scenes.mjs');
-const SCENE_ARG = opt('scene', '');
+const { ORDER, SCENES } = await import('./scenes.mjs');
+// --covers: the carousel's cover (its first slide, out/covers/hueloop-teasers-cover.png), made from
+// the home scene; with --scene, that teaser's own covers (3:4 and 16:9) instead.
+const COVERS = args.includes('--covers');
+const SERIES = COVERS && !opt('scene', '');
+const SCENE_ARG = opt('scene', COVERS ? 'home' : '');
 const SCENE_IDS = SCENE_ARG === 'all' ? ORDER : SCENE_ARG ? SCENE_ARG.split(',') : [];
 for (const id of SCENE_IDS) if (!ORDER.includes(id)) throw new Error(`Unknown scene "${id}" (${ORDER.join(', ')})`);
 const FORMAT = SCENE_IDS.length ? 'teaser' : FORMATS[opt('format', 'landscape')] ? opt('format', 'landscape') : 'landscape';
@@ -46,9 +50,9 @@ const FROM = Number(opt('from', 0));
 const STILLS = opt('stills', ''); // e.g. --stills 0,60,150,240,389 → PNGs instead of a video
 // Teasers: each shot is drawn with a still camera at 1.25× the resolution, and the moving camera's
 // view is cut out of it with smooth resampling (a CSS zoom moves in whole-pixel jumps).
-const POST = FORMAT === 'teaser';
+const POST = FORMAT === 'teaser' && !COVERS;
 const OVERSAMPLE = 1.25;
-const CAPTURE_SCALE = POST ? SCALE * OVERSAMPLE : SCALE;
+const CAPTURE_SCALE = COVERS ? 1.5 : POST ? SCALE * OVERSAMPLE : SCALE;
 const outFor = (id) => path.resolve(opt('out', FORMAT === 'teaser'
   ? path.join(here, 'out', 'teasers', `hueloop-teaser-${ORDER.indexOf(id) + 1}-${id}${SCALE >= 2.4 ? '-4k' : ''}.mp4`)
   : path.join(here, 'out', `${FORMATS[FORMAT].name}.mp4`)));
@@ -104,7 +108,24 @@ const gl = process.env.GL || (process.platform === 'darwin' ? 'metal' : '');
 const extra = [...(gl === 'swiftshader' ? ['--disable-gpu-rasterization', '--disable-partial-raster'] : []), ...(process.env.CHROME_ARGS || '').split(' ').filter(Boolean)];
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu', '--enable-unsafe-swiftshader', '--hide-scrollbars', ...(gl ? [`--use-angle=${gl}`] : []), ...extra] });
 
+/** The cover layouts (cover.html) from the pictures in out/covers/src. */
+async function composeCovers(sceneId) {
+  for (const [fmt, size] of SERIES ? [['series', [1920, 1080]]] : [['grid', [1080, 1440]], ['wide', [1920, 1080]]]) {
+    const cc = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1 });
+    const cp = await cc.newPage();
+    cp.on('pageerror', (e) => console.error('cover error:', e.message));
+    await cp.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/cover.html?scene=${sceneId}&fmt=${fmt}`);
+    await cp.waitForFunction(() => document.title === 'ready', null, { polling: 200 });
+    const file = path.join(here, 'out', 'covers', fmt === 'series' ? 'hueloop-teasers-cover.png' : `hueloop-cover-${ORDER.indexOf(sceneId) + 1}-${sceneId}${fmt === 'wide' ? '-16x9' : ''}.png`);
+    await cp.screenshot({ path: file });
+    console.log(`cover → ${path.relative(process.cwd(), file)}`);
+    await cc.close();
+  }
+}
+
 async function render(sceneId) {
+  // --covers --recompose: only the layouts again (the pictures are already in out/covers/src)
+  if (COVERS && args.includes('--recompose')) return composeCovers(sceneId);
   const OUT = outFor(sceneId);
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   // A fresh context for each video (nothing saved by the studio carries over).
@@ -200,14 +221,27 @@ window.draw = async (c, k) => {
     };
   }
 
-  await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render&format=${FORMAT}${sceneId ? `&scene=${sceneId}` : ''}${POST ? '&post' : ''}`);
+  await page.goto(`http://127.0.0.1:${port}/trailer/landing-sketch/sketch.html?render&format=${FORMAT}${sceneId ? `&scene=${sceneId}` : ''}${POST ? '&post' : ''}${COVERS ? '&cover' : ''}`);
   await page.waitForFunction(() => document.title === 'ready', null, { polling: 500 });
   const duration = await page.evaluate(() => window.sketch.duration);
   const TO = Number(opt('to', Math.round(duration * FPS)));
   const started = Date.now();
-  console.log(`${sceneId || FORMAT}: ${TO - FROM} frames → ${path.relative(process.cwd(), OUT)}`);
+  if (!COVERS) console.log(`${sceneId || FORMAT}: ${TO - FROM} frames → ${path.relative(process.cwd(), OUT)}`);
 
-  if (STILLS) {
+  if (COVERS) {
+    // The finished sketch and the real page, the whole page at 1.5×, then the cover layouts
+    const src = path.join(here, 'out', 'covers', 'src');
+    fs.mkdirSync(src, { recursive: true });
+    const seek = (t) => page.evaluate((t) => window.sketch.seek(t), t);
+    await page.evaluate(() => window.sketch.cover('sketch'));
+    await seek(6);
+    fs.writeFileSync(path.join(src, `${sceneId}-sketch.png`), await shoot());
+    await page.evaluate(() => window.sketch.cover('real'));
+    const at = SCENES[sceneId].cover.at;
+    for (const t of [at - 0.3, at - 0.15, at]) await seek(t);
+    fs.writeFileSync(path.join(src, `${sceneId}-real.png`), await shoot());
+    await composeCovers(sceneId);
+  } else if (STILLS) {
     for (const f of STILLS.split(',').map(Number)) {
       await page.evaluate((t) => window.sketch.seek(t), f / FPS);
       const file = OUT.replace(/\.mp4$/, `-${String(f).padStart(3, '0')}.png`);

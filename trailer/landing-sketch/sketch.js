@@ -604,6 +604,12 @@ function drawCursor(t, cam) {
     return;
   }
   const { pos, down, clickAge } = runActions(t);
+  if (COVER) {
+    // stills for the post covers: the clicks happen, the cursor isn't shown
+    c.setAttribute('opacity', '0');
+    ring.setAttribute('opacity', '0');
+    return;
+  }
   const vis = prog(t, actions[0].t - 0.35, 0.3);
   const k = 1.5 / Math.pow(cam.s, 0.6); // about the same size on screen at any zoom
   const press = down || clickAge < 0.12 ? 0.86 : 1;
@@ -653,6 +659,13 @@ const REVEAL = HOME
   : { ...SCENE.reveal };
 REVEAL.live = Infinity;
 REVEAL.frameline ??= REVEAL.bg + 0.6;
+const REVEAL_AS_SET = { ...REVEAL };
+// Post covers (?cover): the whole page at once, as the finished sketch (nothing turns real) or as the
+// real page; render-sketch.mjs --covers switches with window.sketch.cover('sketch' | 'real').
+const COVER = params.has('cover');
+function coverMode(kind) {
+  for (const k of Object.keys(REVEAL)) REVEAL[k] = kind === 'sketch' ? Infinity : REVEAL_AS_SET[k];
+}
 // The page wakes up (its live preset starts moving) a little before the reveal. On the home page,
 // late enough that it stays on its first preset (Phantom Arc) to the end: the hero moves on after
 // 10 s of page time.
@@ -706,7 +719,7 @@ function endCard(t) {
 // slow zoom made with a CSS transform moves in 1 px jumps. Instead each shot is drawn with a still
 // camera wide enough for the whole shot (`framing`), and the renderer cuts the moving camera's view
 // out of that picture (`crop`) with smooth resampling.
-const POST = TEASER && params.has('post');
+const POST = TEASER && params.has('post') && !COVER;
 const framings = [];
 function framing(i) {
   if (framings[i]) return framings[i];
@@ -754,7 +767,7 @@ function frame(t) {
   let cam1 = { s: 1 };
   if (STORY || TEASER) {
     cam1 = camera(t);
-    $('#world').style.transform = worldTransform(POST ? framing(shotAt(t)) : cam1);
+    $('#world').style.transform = worldTransform(COVER ? { x: PAGE_W / 2, y: PAGE_H / 2, s: 1 } : POST ? framing(shotAt(t)) : cam1);
   }
   if (STORY) {
     // the canvas around the page: in with the sketch, dimmed once the page is real
@@ -880,7 +893,7 @@ const ready = (async () => {
   document.title = 'ready';
 })();
 
-window.sketch = { ready, fps: FPS, duration: DURATION, format: FORMAT, scene: SCENE_ID, async seek(t) { await ready; frame(t); }, crop };
+window.sketch = { ready, fps: FPS, duration: DURATION, format: FORMAT, scene: SCENE_ID, async seek(t) { await ready; frame(t); }, crop, cover: coverMode };
 
 // Preview: open sketch.html in a browser and it plays (and loops) in real time.
 if (!new URLSearchParams(location.search).has('render')) {

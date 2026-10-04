@@ -13,7 +13,8 @@
     "landing-sketch:story": "node landing-sketch/render-sketch.mjs --format story",
     "teasers": "node landing-sketch/render-sketch.mjs --scene all",
     "teasers:4k": "node landing-sketch/render-sketch.mjs --scene all --scale 2.4",
-    "teaser": "node landing-sketch/render-sketch.mjs --scene"
+    "teaser": "node landing-sketch/render-sketch.mjs --scene",
+    "covers": "node landing-sketch/render-sketch.mjs --covers"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",

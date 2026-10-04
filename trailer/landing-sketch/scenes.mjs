@@ -9,6 +9,9 @@
 //   { t, move: target, dur }   glide to a target: a selector, [selector, text], a function or [x, y]
 //   { t, click: true }         click whatever is under the cursor
 //   { t, dur, drag(api, p) }   called every frame with p = 0..1; changes the page, returns the cursor
+// `cover` is the post's cover image (render-sketch.mjs --covers, cover.html): its title, the moment
+// the real page is shown, the part of the page in it ([x, y, height], page px, 4:3), and `flip` to
+// show the real page on the left, `split` where the diagonal crosses the middle (0..1, default 0.5).
 // Times are seconds. Pages are 1600 × 900; the camera's x, y are the page point in the middle of the
 // frame and s its zoom (s ≥ 1 in 16:9, so the page always fills it).
 
@@ -127,10 +130,11 @@ function curveDrag(id, keys) {
 
 export const SCENES = {
   // 1 · The home page (sketch.js draws it; same as the landing sketch, cut for 16:9)
-  home: { duration: 15.1, endAt: 12.3 },
+  home: { duration: 15.1, endAt: 12.3, cover: { title: 'From sketch to alive', at: 11.5, focus: [800, 420, 780] } },
 
   // 2 · 150+ presets: the grid of presets, then three clicks, three different looks
   presets: {
+    cover: { title: '140+ presets', at: 8.6, focus: [560, 470, 700], flip: true },
     url: '/studio.html?preset=cloud-dancer&motion',
     duration: 14.4,
     endAt: 11.7,
@@ -142,7 +146,7 @@ export const SCENES = {
       const f = sketchFrame(api, 2.0);
       blobs(api, f, 2.45, 'live preview', 20);
       const grid = api.box(api.el('#panel-left .preset-card', 'Cloud Dancer'));
-      api.note('150+ presets', 520, 190, { start: 1.15, rotate: -5, size: 40 });
+      api.note('140+ presets', 520, 190, { start: 1.15, rotate: -5, size: 40 });
       api.arrow(450, 225, grid.x + grid.w * 2.9, grid.y + 30, { start: 1.6, dur: 0.4, group: 'notes', seed: 9, bend: -0.2 });
       api.note('any mood, any size', 1390, 870, { start: 4.2, rotate: -3 });
       api.note('one click, new look', 800, 168, { start: 7.9, dur: 0.6, group: 'live1', rotate: -3, size: 38 });
@@ -168,6 +172,7 @@ export const SCENES = {
 
   // 3 · Curves: shape the light by dragging it, right on the canvas
   curves: {
+    cover: { title: 'Drag the light', at: 9.75, focus: [800, 500, 640] },
     url: '/studio.html?preset=aura-arctic&motion',
     duration: 14.4,
     endAt: 11.7,
@@ -218,6 +223,7 @@ export const SCENES = {
 
   // 4 · Color moods: one click, the same design in another palette
   colors: {
+    cover: { title: 'One click, new mood', at: 11.2, focus: [1160, 430, 660], split: 0.36 },
     url: '/studio.html?preset=aura-arctic&motion',
     duration: 14.4,
     endAt: 11.7,
@@ -254,6 +260,7 @@ export const SCENES = {
 
   // 5 · Motion: every design moves and loops seamlessly; drag a setting, it keeps flowing
   motion: {
+    cover: { title: 'Loops forever', at: 11.5, focus: [1100, 470, 680] },
     url: '/studio.html?preset=molten-silk&motion',
     duration: 14.4,
     endAt: 11.7,
@@ -313,6 +320,7 @@ export const SCENES = {
 
   // 6 · Export: video up to 4K at 60 fps, wallpapers, and the design as code
   export: {
+    cover: { title: 'Export anything', at: 9.0, focus: [800, 450, 900] },
     url: '/studio.html?preset=aura-arctic&motion',
     duration: 14.4,
     endAt: 11.7,

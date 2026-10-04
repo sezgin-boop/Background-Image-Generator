@@ -37,6 +37,18 @@ node trailer/landing-sketch/render-sketch.mjs --scene curves --scale 2.4   # one
 
 On a Mac: `npm --prefix trailer run teasers` (all six, 1080p) or `npm --prefix trailer run teasers:4k`; one at a time: `npm --prefix trailer run teaser -- curves`.
 
+### Cover
+
+The teasers start on an empty black canvas, so the carousel of all six gets a cover as its first slide: the home page's sketch turning into the real page (split on a diagonal), "6 teasers · swipe →", the wordmark and "coming soon", over the whole page dimmed behind. It's 1920×1080 like the videos, with everything in the middle 810 px, so it still reads when the profile grid crops it to 3:4.
+
+```sh
+node trailer/landing-sketch/render-sketch.mjs --covers                 # → out/covers/hueloop-teasers-cover.png
+node trailer/landing-sketch/render-sketch.mjs --covers --recompose     # only the layout again (after editing cover.html)
+node trailer/landing-sketch/render-sketch.mjs --covers --scene curves  # one teaser's own covers, 3:4 and 16:9
+```
+
+On a Mac: `npm --prefix trailer run covers`. The layout is `cover.html`; each scene's `cover` in `scenes.mjs` has its title, the moment shown and the part of the page.
+
 ## Commands
 
 ```sh
