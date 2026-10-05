@@ -4,9 +4,10 @@
 // and drags, and every frame is captured, so the recording is perfectly smooth on a slow machine. The cursor is drawn into the video, and its path is saved
 // as JSON (per frame x, y and clicks) so an editor can zoom or follow it.
 //
-//   node trailer/reel/record-site.mjs [--shots 01,02] [--dpr 2] [--site http://127.0.0.1:PORT]
+//   node trailer/reel/record-site.mjs [--reel clean|earth] [--shots 01,02] [--dpr 2] [--site http://127.0.0.1:PORT]
 //
-// Output: trailer/reel/out/site/<shot>.mp4 + <shot>.cursor.json (1440×900 CSS px × dpr, 30 fps).
+// Output: trailer/reel/out/site/<shot>.mp4 + <shot>.cursor.json (1440×900 CSS px × dpr, 30 fps);
+// the Earth Reel's shots go to out/earth/site/.
 // Needs Playwright and ffmpeg (FFMPEG, ffmpeg-static or PATH); GL=swiftshader without a GPU.
 
 import http from 'node:http';
@@ -27,7 +28,8 @@ const opt = (name, def) => {
 const DPR = Number(opt('dpr', 2));
 const ONLY = opt('shots', '');
 const MAX = Number(opt('max', Infinity)); // cap frames per shot, for quick tests
-const OUT = path.resolve(opt('out', path.join(here, 'out', 'site')));
+const REEL = opt('reel', 'clean');
+const OUT = path.resolve(opt('out', REEL === 'clean' ? path.join(here, 'out', 'site') : path.join(here, 'out', REEL, 'site')));
 const W = 1440;
 const H = 900;
 const FPS = 30;
@@ -82,13 +84,29 @@ const near = (within, text, dx, dy) => async (page) => {
   if (!b) throw new Error(`Not on screen: ${text}`);
   return [b.x + dx, b.y + dy];
 };
+/** The center of the i-th draggable color point of a mesh design on the canvas. */
+const meshPoint = (i) => async (page) => {
+  const b = await page.locator('.mesh-handle').nth(i).boundingBox();
+  if (!b) throw new Error(`Not on screen: color point ${i}`);
+  return [b.x + b.width / 2, b.y + b.height / 2];
+};
+/** A spot relative to another target (for drags). */
+const offset = (target, dx, dy) => async (page) => {
+  const [x, y] = await target(page);
+  return [x + dx, y + dy];
+};
+/** A setup step done in the page itself (no cursor), e.g. a filter chip scrolled out of view. */
+const run = (fn, arg) => async (page) => {
+  await page.evaluate(fn, arg);
+  return null;
+};
 async function box(page, sel) {
   const b = await page.locator(sel).filter({ visible: true }).first().boundingBox();
   if (!b) throw new Error(`Not on screen: ${sel}`);
   return [b.x + b.width / 2, b.y + b.height / 2];
 }
 
-const SHOTS = [
+const CLEAN_SHOTS = [
   {
     id: '01-home-hero',
     note: 'hueloop.app hero: the cursor glides to "Start creating — free" and rests on it',
@@ -175,6 +193,71 @@ const SHOTS = [
     ],
   },
 ];
+
+// The Earth Reel (the Earth backgrounds collection). Earth designs are soft color meshes, so the
+// hero shot drags one of their color points instead of a curve.
+const earthCard = (name) => card(name);
+const EARTH_SHOTS = [
+  CLEAN_SHOTS[0],
+  {
+    id: '03-studio-presets',
+    note: 'The studio with the Earth backgrounds filter: click Terracotta Clay, Sage Mist, then Teal Clay',
+    url: '/studio.html?preset=stone&motion',
+    setup: [run(() => [...document.querySelectorAll('#panel-left .filter-chip')].find((b) => /Earth/.test(b.textContent))?.click())],
+    frames: 150,
+    cursor: [760, 640],
+    steps: [
+      { at: 6, move: earthCard('Terracotta Clay'), dur: 30 },
+      { at: 38, click: true },
+      { at: 52, move: earthCard('Sage Mist'), dur: 28 },
+      { at: 82, click: true },
+      { at: 92, move: earthCard('Teal Clay'), dur: 28 },
+      { at: 122, click: true },
+    ],
+  },
+  {
+    id: '04-studio-move-color',
+    note: 'Teal Clay: drag one of its color points across the canvas and the tones flow with it',
+    frames: 190,
+    steps: [
+      { at: 4, move: meshPoint(1), dur: 30 },
+      { at: 40, down: true },
+      { at: 42, move: offset(meshPoint(1), -230, 150), dur: 44 },
+      { at: 92, move: offset(meshPoint(1), 210, 60), dur: 50 },
+      { at: 148, up: true },
+      { at: 156, move: offset(meshPoint(1), 120, 120), dur: 26 },
+    ],
+  },
+  {
+    id: '05-studio-colors',
+    note: 'Terracotta Clay in other moods: Forest, Ocean, Gold, one click each',
+    url: '/studio.html?preset=terracotta-clay&motion',
+    frames: 150,
+    cursor: [900, 650],
+    steps: [
+      { at: 4, move: chip('.var-chip', 'Forest'), dur: 30 },
+      { at: 36, click: true },
+      { at: 50, move: chip('.var-chip', 'Ocean'), dur: 22 },
+      { at: 74, click: true },
+      { at: 88, move: chip('.var-chip', 'Gold'), dur: 26 },
+      { at: 116, click: true },
+    ],
+  },
+  {
+    id: '06-studio-export',
+    note: 'Export: open the dialog, switch to Video, rest on 4K',
+    url: '/studio.html?preset=terracotta-clay&motion',
+    frames: 135,
+    steps: [
+      { at: 4, move: chip('#export', 'Export'), dur: 28 },
+      { at: 34, click: true },
+      { at: 48, move: chip('[role=tab]', 'Video'), dur: 24 },
+      { at: 74, click: true },
+      { at: 86, move: chip('button', '4K'), dur: 30 },
+    ],
+  },
+];
+const SHOTS = REEL === 'earth' ? EARTH_SHOTS : CLEAN_SHOTS;
 
 // ---- Recording
 
@@ -292,7 +375,12 @@ for (const [i, shot] of SHOTS.entries()) {
     await page.evaluate(() => document.fonts.ready);
     // Clicks made before recording starts (not in the video); the cursor starts where they end.
     for (const target of shot.setup || []) {
-      cur = await target(page);
+      const at = await target(page);
+      if (!at) {
+        await settle(1500);
+        continue;
+      }
+      cur = at;
       await page.mouse.move(cur[0], cur[1]);
       await page.mouse.down();
       await page.mouse.up();

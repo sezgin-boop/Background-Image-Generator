@@ -1,0 +1,46 @@
+// Puts a Reel kit together in one folder for the After Effects agent: the recordings, the plates,
+// the logo and sounds, the fonts, the voiceover script and the brief.
+//
+//   node trailer/reel/pack-kit.mjs [--reel earth]
+//
+// Output: trailer/reel/out/<reel>/Hueloop-Reel-<Reel>-Kit/ (after record-site.mjs and
+// render-plates.mjs have run for that Reel)
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const i = args.indexOf('--reel');
+const REEL = i < 0 ? 'earth' : args[i + 1];
+const Name = REEL[0].toUpperCase() + REEL.slice(1);
+const src = REEL === 'clean' ? path.join(here, 'out') : path.join(here, 'out', REEL);
+const kit = path.join(src, `Hueloop-Reel-${Name}-Kit`);
+const suffix = REEL === 'clean' ? '' : `-${REEL.toUpperCase()}`;
+
+const copyDir = (from, to, keep = () => true) => {
+  if (!fs.existsSync(from)) throw new Error(`Missing ${path.relative(process.cwd(), from)}: run record-site.mjs and render-plates.mjs with --reel ${REEL} first`);
+  fs.mkdirSync(to, { recursive: true });
+  for (const f of fs.readdirSync(from).filter(keep)) fs.copyFileSync(path.join(from, f), path.join(to, f));
+};
+fs.rmSync(kit, { recursive: true, force: true });
+copyDir(path.join(src, 'site'), path.join(kit, 'footage', 'site'), (f) => /\.(mp4|json)$/.test(f));
+copyDir(path.join(src, 'plates'), path.join(kit, 'footage', 'plates'), (f) => f.endsWith('.mp4'));
+copyDir(path.join(here, 'assets'), path.join(kit, 'footage', 'assets'));
+fs.mkdirSync(path.join(kit, 'footage', 'vo'), { recursive: true });
+fs.writeFileSync(path.join(kit, 'footage', 'vo', 'PUT voiceover.wav HERE.txt'), 'Record the lines in VO-SCRIPT.txt and save them here as voiceover.wav.\n');
+copyDir(path.join(here, 'fonts'), path.join(kit, 'fonts'));
+fs.copyFileSync(path.join(here, `AE-AGENT-PROMPT${suffix}.md`), path.join(kit, 'AE-AGENT-PROMPT.md'));
+fs.copyFileSync(path.join(here, `VO-SCRIPT${suffix}.txt`), path.join(kit, 'VO-SCRIPT.txt'));
+fs.writeFileSync(path.join(kit, 'START-HERE.txt'), `HUELOOP REEL KIT — "${Name}"
+
+1. Install the fonts in fonts/ (double-click each .ttf > Install).
+2. Generate the voiceover from VO-SCRIPT.txt, save it as footage/vo/voiceover.wav.
+3. Give your After Effects agent the text in AE-AGENT-PROMPT.md, and point it at this folder.
+
+footage/site/    screen recordings of hueloop.app and the studio (2880x1800, 30 fps) + cursor paths (.json)
+footage/plates/  moving backgrounds, seamless 6 s loops (1080x1920, and one 1920x1080)
+footage/assets/  hueloop wordmark (dark + white PNG), UI click and whoosh sounds
+`);
+console.log(`Kit: ${path.relative(process.cwd(), kit)}`);

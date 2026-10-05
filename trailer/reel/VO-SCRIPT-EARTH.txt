@@ -1,0 +1,20 @@
+HUELOOP REEL "EARTH" — VOICEOVER SCRIPT (about 26 s)
+
+Voice: calm, warm and confident, like a product launch video. Not a hype ad.
+Pace: about 150 words per minute, with small pauses between lines (the ellipses).
+Export: WAV, 48 kHz, 24-bit, mono. Name it voiceover.wav and put it in footage/vo/.
+
+VO1  (0:00.3)  Your slides are boring.
+VO2  (0:02.3)  Your background doesn't have to be.
+VO3  (0:04.8)  Hueloop makes animated backgrounds, with zero design skills.
+VO4  (0:08.2)  Pick a preset…
+VO5  (0:11.2)  …move the color where you want it…
+VO6  (0:14.6)  …swap the mood in one click…
+VO7  (0:17.1)  …and export a seamless 4K loop.
+VO8  (0:19.8)  New this week: Earth. Ten calm earth tones. Every one moves.
+VO9  (0:23.3)  Try it free at hueloop.app.
+
+Tip for AI voice tools: generate each line separately (or add a 0.4 s pause
+between lines). It is easier to line up with the cuts, and a line can be
+re-generated without redoing the rest.
+Say "hueloop" as "HUE-loop" (rhymes with "blue loop").

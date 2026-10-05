@@ -1,8 +1,8 @@
 // Renders the moving background plates for the Reel (plate.html): seamless 6 s loops at 30 fps.
 //
-//   node trailer/reel/render-plates.mjs [--only bg-] [--workers 3]
+//   node trailer/reel/render-plates.mjs [--reel clean|earth] [--only bg-] [--workers 3]
 //
-// Output: trailer/reel/out/plates/<name>.mp4
+// Output: trailer/reel/out/plates/<name>.mp4 (the Earth Reel's: out/earth/plates/)
 // Needs Playwright and ffmpeg (FFMPEG, ffmpeg-static or PATH); GL=swiftshader without a GPU.
 
 import http from 'node:http';
@@ -23,13 +23,14 @@ const opt = (name, def) => {
 };
 const ONLY = opt('only', '');
 const WORKERS = Number(opt('workers', Math.max(1, Math.min(3, os.cpus().length - 1))));
-const OUT = path.resolve(opt('out', path.join(here, 'out', 'plates')));
+const REEL = opt('reel', 'clean');
+const OUT = path.resolve(opt('out', REEL === 'clean' ? path.join(here, 'out', 'plates') : path.join(here, 'out', REEL, 'plates')));
 const FRAMES = 180;
 
 // Backgrounds behind the recordings (Arctic Frost, then turned lilac, aqua and coral like the
 // carousel), the hook's slide background, and the nine Clean presets full screen.
 const V = { w: 1080, h: 1920 };
-const PLATES = [
+const CLEAN_PLATES = [
   { name: 'bg-arctic', preset: 'aura-arctic', ...V },
   { name: 'bg-lilac', preset: 'aura-arctic', hue: 300, ...V },
   { name: 'bg-aqua', preset: 'aura-arctic', hue: 195, ...V },
@@ -39,7 +40,21 @@ const PLATES = [
     ['01', 'cloud-dancer'], ['02', 'soft-pastel'], ['03', 'mint-fog'], ['04', 'aura-cotton-candy'], ['05', 'aura-arctic'],
     ['06', 'aura-sakura'], ['07', 'ocean-calm'], ['08', 'peach-mesh'], ['09', 'slide-deck'],
   ].map(([n, preset]) => ({ name: `clean-${n}-${preset.replace('aura-', '')}`, preset, ...V })),
-].filter((p) => !ONLY || p.name.startsWith(ONLY));
+];
+// Earth: Desert Sand as it is and turned blush, sage and teal (like the Earth carousel), Terracotta
+// Clay for the hook's slide, and the ten Earth backgrounds full screen.
+const EARTH_PLATES = [
+  { name: 'bg-sand', preset: 'desert-sand', ...V },
+  { name: 'bg-blush', preset: 'desert-sand', hue: 40, ...V },
+  { name: 'bg-sage', preset: 'desert-sand', hue: 120, ...V },
+  { name: 'bg-teal', preset: 'desert-sand', hue: 175, ...V },
+  { name: 'slide-terracotta-16x9', preset: 'terracotta-clay', w: 1920, h: 1080 },
+  ...[
+    ['01', 'stone'], ['02', 'blush-clay'], ['03', 'sage-mist'], ['04', 'dusty-mauve'], ['05', 'desert-sand'],
+    ['06', 'terracotta-clay'], ['07', 'driftwood'], ['08', 'slate'], ['09', 'teal-clay'], ['10', 'cocoa'],
+  ].map(([n, preset]) => ({ name: `earth-${n}-${preset}`, preset, ...V })),
+];
+const PLATES = (REEL === 'earth' ? EARTH_PLATES : CLEAN_PLATES).filter((p) => !ONLY || p.name.startsWith(ONLY));
 
 let FFMPEG = process.env.FFMPEG;
 if (!FFMPEG) {

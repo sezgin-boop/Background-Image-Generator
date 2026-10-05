@@ -21,3 +21,15 @@ node trailer/reel/render-plates.mjs          # all plates
 ```
 
 Shots and cursor moves are listed in `SHOTS` at the top of `record-site.mjs`; plates in `PLATES` in `render-plates.mjs`. Both need Playwright and ffmpeg, like the other renderers here; set `GL=swiftshader` on a machine without a GPU (on a Mac it uses Metal and runs much faster).
+
+## The Earth Reel
+
+The same Reel for the Earth backgrounds collection: the hook and the site shot stay, the studio shots use Earth presets (the Earth backgrounds filter, Terracotta Clay → Sage Mist → Teal Clay; a color point of Teal Clay dragged across the canvas instead of a curve; Terracotta Clay in Forest, Ocean and Gold; the export dialog), the plates are Desert Sand in sand, blush, sage and teal like the Earth carousel, and the collection shot shows all ten. Its brief is `AE-AGENT-PROMPT-EARTH.md` and its voiceover `VO-SCRIPT-EARTH.txt`.
+
+```sh
+node trailer/reel/record-site.mjs --reel earth     # → out/earth/site/
+node trailer/reel/render-plates.mjs --reel earth   # → out/earth/plates/
+node trailer/reel/pack-kit.mjs --reel earth        # → out/earth/Hueloop-Reel-Earth-Kit/ (footage, fonts, brief, script)
+```
+
+On a Mac, all three in one go: `npm --prefix trailer run reel:earth`. The kit folder is what you give the After Effects agent (start with its `START-HERE.txt`). The fonts in `fonts/` (Outfit and Inter, SIL Open Font License) go into every kit.
