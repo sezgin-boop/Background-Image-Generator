@@ -201,10 +201,10 @@ const filmPoolsControls = [
   C.num('texture.amount', 'Paper', 0, 1), ctl.grain,
   C.num('anim.meshMotion', 'Wander', 0, 1, 0.01, { when: onMotion, hint: 'How far the pools drift and breathe per loop' }), ctl.speed,
 ];
-// ---- Afterimage: bold sweeps of black, white and red smeared like light on a long exposure, under
+// ---- Crimson Haze: bold sweeps of black, white and red smeared like light on a long exposure, under
 // fine grain; some seen on a CRT screen. Mesh points [x, y, color, role] are placed per design and
 // the warp streaks them along the sweep (angle). Customize groups the colors by role.
-const afterimage = (pts, o = {}) => ({
+const crimsonHaze = (pts, o = {}) => ({
   gradient: { space: 'oklab', stops: pts.map(([x, y, color], i) => ({ pos: i / (pts.length - 1), color, x, y })) },
   shape: { mode: 'mesh', meshSoftness: o.soft ?? 2.2, zoom: 1 },
   distort: filmDistort({ warp: 0.55, warpScale: 0.35, warpDetail: 1, liquid: 0.35, warpStretch: o.stretch ?? 0.5, warpStretchAngle: o.angle ?? 135, blur: 0.32, seed: o.seed ?? 1 }),
@@ -223,7 +223,7 @@ const roleColors = (pts) => {
   });
   return roles.map(([label, idx]) => (idx.length > 1 ? C.stops(idx, label) : C.stop(idx[0], label)));
 };
-const afterimageControls = (pts) => [
+const crimsonControls = (pts) => [
   ...roleColors(pts),
   C.num('distort.warpStretch', 'Streaks', 0, 1, 0.01, { hint: 'How far the colors smear along the sweep' }), ctl.liquid, ctl.blur, ctl.grain,
   C.num('effects.crt', 'CRT screen', 0, 1, 0.01, { hint: 'Shows the design on a picture tube: red, green and blue phosphors behind a mask' }),
@@ -233,7 +233,7 @@ const afterimageControls = (pts) => [
   C.int('distort.seed', 'Seed', 0, 999), ...filmMotion,
 ];
 // ---- Earth backgrounds: calm earth-tone gradients (stone, clay, sage, sand, slate, teal, cocoa)
-// with a subtle grain, softly breathing. Mesh points [x, y, color, role] like Afterimage.
+// with a subtle grain, softly breathing. Mesh points [x, y, color, role] like Crimson Haze.
 const earthTone = (pts, o = {}) => ({
   gradient: { space: 'oklab', stops: pts.map(([x, y, color], i) => ({ pos: i / (pts.length - 1), color, x, y })) },
   shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.3, zoom: 1 },
@@ -247,11 +247,11 @@ const earthControls = (pts) => [
   C.num('anim.meshMotion', 'Breathing', 0, 1, 0.01, { when: onMotion, hint: 'How far the tones drift and breathe per loop' }), ctl.speed,
 ];
 
-// Afterimage and Earth backgrounds: the mesh points of each design ([x, y, color, role]).
+// Crimson Haze and Earth backgrounds: the mesh points of each design ([x, y, color, role]).
 const K = '#070506';
 const W = '#f6f1ed';
-const AFTER = {
-  AFTERIMAGE: [[0.05, 0.08, '#ff5a1f', 'Flare'], [0.25, 0.28, '#e8141e', 'Red'], [0.7, 0.15, K, 'Black'], [0.9, 0.45, K, 'Black'], [0.55, 0.5, K, 'Black'], [0.15, 0.75, W, 'White'], [0.45, 0.95, W, 'White'], [0.85, 0.95, '#f2eeec', 'White']],
+const CRIMSON = {
+  CRIMSON_HAZE: [[0.05, 0.08, '#ff5a1f', 'Flare'], [0.25, 0.28, '#e8141e', 'Red'], [0.7, 0.15, K, 'Black'], [0.9, 0.45, K, 'Black'], [0.55, 0.5, K, 'Black'], [0.15, 0.75, W, 'White'], [0.45, 0.95, W, 'White'], [0.85, 0.95, '#f2eeec', 'White']],
   RED_SHUTTER: [[0.1, 0.15, K, 'Black'], [0.4, 0.05, K, 'Black'], [0.08, 0.55, K, 'Black'], [0.42, 0.5, W, 'White'], [0.22, 0.92, W, 'White'], [0.72, 0.25, '#ffd5c8', 'Blush'], [0.8, 0.55, '#e8141e', 'Red'], [0.6, 0.9, '#ff2f6a', 'Pink'], [0.98, 0.85, K, 'Black']],
   PINK_STATIC: [[0.08, 0.1, '#ff2a7a', 'Pink'], [0.3, 0.2, '#c4103e', 'Red'], [0.2, 0.6, K, 'Black'], [0.45, 0.75, K, 'Black'], [0.85, 0.2, W, 'White'], [0.75, 0.6, W, 'White'], [0.95, 0.95, '#f0f2f5', 'White'], [0.55, 0.95, '#b8cbe0', 'Ice']],
   SIGNAL_FLARE: [[0.15, 0.1, K, 'Black'], [0.5, 0.2, K, 'Black'], [0.9, 0.1, '#ff3a14', 'Flare'], [0.95, 0.45, '#ff7a3a', 'Orange'], [0.3, 0.55, K, 'Black'], [0.15, 0.9, W, 'White'], [0.55, 0.85, W, 'White'], [0.8, 0.75, '#ffe1d2', 'Glow']],
@@ -274,6 +274,82 @@ const EARTH = {
   // Two trend colors for the Layouts kits (creators, finance): soft butter yellow and deep burgundy.
   BUTTER_YELLOW: [[0.1, 0.1, '#f9eeb8', 'Light'], [0.9, 0.15, '#f4e29a', 'Mid'], [0.2, 0.9, '#f7e8a8', 'Mid'], [0.88, 0.88, '#efd57f', 'Deep'], [0.5, 0.5, '#faf1c8', 'Light']],
   BURGUNDY_VELVET: [[0.05, 0.05, '#3d0d16', 'Deep'], [0.5, 0.35, '#5e1622', 'Mid'], [0.95, 0.15, '#7a2232', 'Mid'], [0.2, 0.9, '#4a111c', 'Deep'], [0.92, 0.92, '#9a4a52', 'Light']],
+};
+
+// ---- Color stories: more calm tone groups like Earth backgrounds, each with a feel of its own.
+// Jewel tones: deep, rich color folded like satin, a soft sheen along each fold, darker at the edges.
+// Sorbet: airy pastels (Earth's recipe, lighter). Coastal: sky, water and sand in soft bands with a
+// gentle wave between them. Café: coffee and milk folding into each other, like a latte being poured.
+// Jewel tones and Café share one fold; each design's seed and angle give it its own.
+const meshStops = (pts) => ({ space: 'oklab', stops: pts.map(([x, y, color], i) => ({ pos: i / (pts.length - 1), color, x, y })) });
+const jewelTone = (pts, o = {}) => ({
+  gradient: meshStops(pts),
+  shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.6, zoom: 1 },
+  distort: filmDistort({ warp: 0.35, warpScale: 0.3, warpDetail: 1, liquid: 0.7, warpStretch: 0.3, warpStretchAngle: o.angle ?? 150, blur: 0.3, seed: o.seed ?? 21 }),
+  effects: filmEffects({ grain: 0.06, grainBlend: 'softLight', grainFps: 10, vignette: 0.3, vignetteSoft: 0.7, vignetteShape: 'round', vignetteRound: 0.35 }),
+  anim: filmAnim({ drift: 0.03, duration: 14, meshMotion: 0.22 }),
+});
+const coastal = (pts, o = {}) => ({
+  gradient: meshStops(pts),
+  shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.9, zoom: 1 },
+  distort: filmDistort({ warp: o.waves ?? 0.22, warpScale: 0.45, warpDetail: 1, liquid: 0.08, warpStretch: 0.55, warpStretchAngle: 0, blur: 0.3, seed: o.seed ?? 11 }),
+  effects: filmEffects({ grain: 0.06, grainBlend: 'softLight', grainFps: 10 }),
+  anim: filmAnim({ drift: 0.04, duration: 14, meshMotion: 0.22 }),
+});
+const cafe = (pts, o = {}) => ({
+  gradient: meshStops(pts),
+  shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.5, zoom: 1 },
+  distort: filmDistort({ warp: o.swirl ?? 0.35, warpScale: 0.3, warpDetail: 1, liquid: 0.7, warpStretch: 0.3, warpStretchAngle: o.angle ?? 30, blur: 0.3, seed: o.seed ?? 21 }),
+  effects: filmEffects({ grain: 0.07, grainBlend: 'softLight', grainFps: 10 }),
+  anim: filmAnim({ drift: 0.03, duration: 14, meshMotion: 0.2 }),
+});
+const toneControls = (pts, extra = []) => [
+  ...roleColors(pts),
+  C.num('shape.meshSoftness', 'Blend', 0.6, 4, 0.01, { hint: 'Lower blends the colors more evenly' }), ...extra, ctl.grain,
+  C.num('anim.meshMotion', 'Breathing', 0, 1, 0.01, { when: onMotion, hint: 'How far the tones drift and breathe per loop' }), ctl.speed,
+];
+const jewelControls = (pts) => toneControls(pts, [C.num('effects.vignette', 'Velvet edge', 0, 1, 0.01, { hint: 'How much darker the edges are' })]);
+const coastalControls = (pts) => toneControls(pts, [C.num('distort.warp', 'Waves', 0, 1, 0.01, { hint: 'How much the bands of sky, water and sand wave' })]);
+const cafeControls = (pts) => toneControls(pts, [C.num('distort.warp', 'Swirl', 0, 1, 0.01, { hint: 'How far the milk swirls into the coffee' })]);
+const JEWEL = {
+  EMERALD: [[0.08, 0.1, '#04291f', 'Deep'], [0.85, 0.12, '#0b5a43', 'Mid'], [0.35, 0.42, '#2f8a66', 'Sheen'], [0.15, 0.88, '#0a4c39', 'Mid'], [0.9, 0.85, '#031d16', 'Deep']],
+  SAPPHIRE: [[0.1, 0.08, '#06123a', 'Deep'], [0.12, 0.85, '#15307a', 'Mid'], [0.62, 0.38, '#4069c2', 'Sheen'], [0.88, 0.12, '#102766', 'Mid'], [0.9, 0.9, '#050d2b', 'Deep']],
+  AMETHYST: [[0.9, 0.08, '#1d0b30', 'Deep'], [0.1, 0.12, '#46226e', 'Mid'], [0.4, 0.58, '#8a5fc0', 'Sheen'], [0.85, 0.85, '#3a1a5c', 'Mid'], [0.1, 0.92, '#140721', 'Deep']],
+  RUBY: [[0.08, 0.08, '#33040c', 'Deep'], [0.9, 0.2, '#7a0d20', 'Mid'], [0.55, 0.45, '#c4354a', 'Sheen'], [0.15, 0.7, '#640a1a', 'Mid'], [0.85, 0.92, '#24030a', 'Deep']],
+  TOPAZ: [[0.1, 0.1, '#4a2804', 'Deep'], [0.85, 0.1, '#94590c', 'Mid'], [0.45, 0.35, '#e3a447', 'Sheen'], [0.2, 0.85, '#7c4808', 'Mid'], [0.88, 0.9, '#341c03', 'Deep']],
+  PEACOCK: [[0.9, 0.1, '#022327', 'Deep'], [0.12, 0.15, '#075a62', 'Mid'], [0.35, 0.55, '#2f9a98', 'Sheen'], [0.88, 0.75, '#064a52', 'Mid'], [0.15, 0.92, '#01181b', 'Deep']],
+  TANZANITE: [[0.08, 0.1, '#120e3a', 'Deep'], [0.9, 0.15, '#2e2580', 'Mid'], [0.6, 0.6, '#6c62cc', 'Sheen'], [0.12, 0.8, '#251e6a', 'Mid'], [0.88, 0.92, '#0b0827', 'Deep']],
+  ONYX: [[0.1, 0.1, '#060607', 'Deep'], [0.88, 0.15, '#16181d', 'Mid'], [0.4, 0.4, '#3c414c', 'Sheen'], [0.15, 0.85, '#111317', 'Mid'], [0.9, 0.9, '#030304', 'Deep']],
+};
+const SORBET = {
+  STRAWBERRY_MILK: [[0.1, 0.1, '#fff1f4', 'Light'], [0.9, 0.15, '#ffd9e3', 'Mid'], [0.15, 0.9, '#ffd0dc', 'Mid'], [0.88, 0.88, '#fbbccd', 'Deep'], [0.5, 0.5, '#ffe4eb', 'Light']],
+  PEACH_SORBET: [[0.1, 0.1, '#fff0e6', 'Light'], [0.9, 0.15, '#ffdcc8', 'Mid'], [0.15, 0.9, '#ffd3bd', 'Mid'], [0.88, 0.88, '#ffc0a2', 'Deep'], [0.5, 0.5, '#ffe5d6', 'Light']],
+  PISTACHIO: [[0.1, 0.1, '#f3f8e6', 'Light'], [0.9, 0.15, '#e0eecb', 'Mid'], [0.15, 0.9, '#d7e9c0', 'Mid'], [0.88, 0.88, '#c6dfa8', 'Deep'], [0.5, 0.5, '#e8f2d6', 'Light']],
+  LAVENDER_MILK: [[0.1, 0.1, '#f6f2fd', 'Light'], [0.9, 0.15, '#e5dcf7', 'Mid'], [0.15, 0.9, '#ddd2f4', 'Mid'], [0.88, 0.88, '#cdbdee', 'Deep'], [0.5, 0.5, '#ece5fa', 'Light']],
+  BABY_BLUE: [[0.1, 0.1, '#f0f7fe', 'Light'], [0.9, 0.15, '#d9e9fa', 'Mid'], [0.15, 0.9, '#d1e4f8', 'Mid'], [0.88, 0.88, '#bcd6f3', 'Deep'], [0.5, 0.5, '#e3eefb', 'Light']],
+  MINT_CHIP: [[0.1, 0.1, '#effbf5', 'Light'], [0.9, 0.15, '#d3f2e3', 'Mid'], [0.15, 0.9, '#c8eedc', 'Mid'], [0.88, 0.88, '#b2e5cd', 'Deep'], [0.5, 0.5, '#def6ea', 'Light']],
+  CANDY_CLOUD: [[0.1, 0.1, '#ffd6e7', 'Pink'], [0.9, 0.12, '#d8e6ff', 'Blue'], [0.12, 0.88, '#e4dcff', 'Lilac'], [0.88, 0.88, '#ffcfe2', 'Pink'], [0.5, 0.5, '#f6ecff', 'Light']],
+  RAINBOW_SHERBET: [[0.1, 0.1, '#ffd4c4', 'Peach'], [0.9, 0.1, '#ffd3e2', 'Pink'], [0.5, 0.45, '#fff3c4', 'Lemon'], [0.12, 0.9, '#d6f2e4', 'Mint'], [0.9, 0.9, '#e2dbfb', 'Lavender']],
+};
+const COASTAL = {
+  SEA_GLASS: [[0.1, 0.06, '#eef4f1', 'Mist'], [0.85, 0.1, '#dbeae5', 'Mist'], [0.25, 0.5, '#a9cfc3', 'Glass'], [0.8, 0.55, '#bcdcd2', 'Glass'], [0.5, 0.95, '#e3eee9', 'Mist']],
+  LAGOON: [[0.1, 0.06, '#d9f1f0', 'Sky'], [0.85, 0.1, '#bfe7e6', 'Sky'], [0.2, 0.5, '#2aa3ad', 'Lagoon'], [0.8, 0.55, '#0f7f8c', 'Deep'], [0.5, 0.95, '#7cc9c8', 'Shallows']],
+  SANDBAR: [[0.1, 0.08, '#d9ebee', 'Water'], [0.85, 0.1, '#c6e2e6', 'Water'], [0.3, 0.5, '#efe6d3', 'Sand'], [0.8, 0.6, '#e6d7bb', 'Sand'], [0.45, 0.95, '#f4ecdc', 'Sand']],
+  TIDE: [[0.1, 0.06, '#dfe6ea', 'Sky'], [0.85, 0.1, '#c8d4db', 'Sky'], [0.2, 0.5, '#8ea3b0', 'Tide'], [0.8, 0.58, '#7a91a0', 'Tide'], [0.5, 0.95, '#b3c3cc', 'Foam']],
+  CORAL_REEF: [[0.1, 0.06, '#ffd9cc', 'Coral'], [0.85, 0.1, '#ffc2ae', 'Coral'], [0.2, 0.52, '#ff9f87', 'Reef'], [0.8, 0.55, '#8fd4cf', 'Water'], [0.5, 0.95, '#6cc2c0', 'Water']],
+  HARBOR: [[0.1, 0.06, '#c9d5df', 'Sky'], [0.85, 0.1, '#a8b9c8', 'Sky'], [0.2, 0.5, '#2e4b6b', 'Harbor'], [0.8, 0.55, '#1f3550', 'Deep'], [0.5, 0.95, '#142539', 'Deep']],
+  SALT_AIR: [[0.1, 0.06, '#f8faf9', 'Salt'], [0.85, 0.1, '#eef3f4', 'Salt'], [0.2, 0.5, '#dde7eb', 'Air'], [0.8, 0.55, '#d2dfe4', 'Air'], [0.5, 0.95, '#e9eff1', 'Salt']],
+  SUNSET_SHORE: [[0.1, 0.06, '#ffe0c4', 'Sun'], [0.85, 0.1, '#ffcfae', 'Sun'], [0.2, 0.5, '#f5b3b4', 'Rose'], [0.8, 0.55, '#d9b4d4', 'Dusk'], [0.5, 0.95, '#b9aed6', 'Dusk']],
+};
+const CAFE = {
+  LATTE: [[0.1, 0.1, '#f3e6d6', 'Milk'], [0.85, 0.15, '#e2c9ab', 'Latte'], [0.4, 0.5, '#cfa883', 'Coffee'], [0.15, 0.88, '#e9d5bd', 'Latte'], [0.9, 0.9, '#b88e66', 'Coffee']],
+  MOCHA_MOUSSE: [[0.1, 0.1, '#dcc2b4', 'Cream'], [0.85, 0.15, '#b48b77', 'Mocha'], [0.4, 0.5, '#a47864', 'Mocha'], [0.15, 0.88, '#c9a594', 'Cream'], [0.9, 0.9, '#8e6553', 'Deep']],
+  ESPRESSO: [[0.1, 0.1, '#1e120c', 'Deep'], [0.85, 0.15, '#3d261b', 'Roast'], [0.4, 0.5, '#6e4a38', 'Crema'], [0.15, 0.88, '#2b1a12', 'Roast'], [0.9, 0.9, '#150c08', 'Deep']],
+  CARAMEL: [[0.1, 0.1, '#f1d3a8', 'Cream'], [0.85, 0.15, '#d9a463', 'Caramel'], [0.4, 0.5, '#c07a35', 'Caramel'], [0.15, 0.88, '#e6bd85', 'Cream'], [0.9, 0.9, '#9c5d24', 'Deep']],
+  CHAI: [[0.1, 0.1, '#efdcc4', 'Milk'], [0.85, 0.15, '#d8b48c', 'Chai'], [0.4, 0.5, '#c49a6c', 'Chai'], [0.15, 0.88, '#e4c9a7', 'Milk'], [0.9, 0.9, '#a8774e', 'Spice']],
+  MATCHA_LATTE: [[0.1, 0.1, '#f1f2e0', 'Milk'], [0.85, 0.15, '#cdd9a6', 'Matcha'], [0.4, 0.5, '#a9bd78', 'Matcha'], [0.15, 0.88, '#e2e8c8', 'Milk'], [0.9, 0.9, '#8aa25c', 'Deep']],
+  CINNAMON: [[0.1, 0.1, '#e8c4a6', 'Cream'], [0.85, 0.15, '#b9744b', 'Cinnamon'], [0.4, 0.5, '#a35d38', 'Cinnamon'], [0.15, 0.88, '#d29a72', 'Cream'], [0.9, 0.9, '#773d22', 'Deep']],
+  PUMPKIN_SPICE: [[0.1, 0.1, '#f7d9b8', 'Cream'], [0.85, 0.15, '#e89c5d', 'Pumpkin'], [0.4, 0.5, '#d9803f', 'Pumpkin'], [0.15, 0.88, '#f0c08f', 'Cream'], [0.9, 0.9, '#a9532a', 'Spice']],
 };
 
 // Light leak: a spectrum running down the frame, seen through a rounded film gate, in color grain.
@@ -418,8 +494,12 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
-  { id: 'afterimage', label: 'Afterimage' },
+  { id: 'crimson', label: 'Crimson Haze' },
   { id: 'earth', label: 'Earth backgrounds' },
+  { id: 'jewel', label: 'Jewel tones' },
+  { id: 'sorbet', label: 'Sorbet' },
+  { id: 'coastal', label: 'Coastal' },
+  { id: 'cafe', label: 'Café' },
   { id: 'film', label: 'Film grain' },
   { id: 'lumen', label: 'Lumen glass' },
   { id: 'everyday', label: 'Everyday' },
@@ -1146,63 +1226,63 @@ export const SCENE_PRESETS = [
     },
     controls: ribbonHaloControls,
   },
-  // ---- Afterimage: the user's red, black and white long-exposure grid (eight looks, four of them
+  // ---- Crimson Haze: the user's red, black and white long-exposure grid (eight looks, four of them
   // on a CRT screen).
   {
-    id: 'afterimage',
-    name: 'Afterimage',
-    tags: ['new', 'afterimage', 'film', 'gradient'],
-    state: afterimage(AFTER.AFTERIMAGE, { angle: 130, seed: 4, stretch: 0.6 }),
-    controls: afterimageControls(AFTER.AFTERIMAGE),
+    id: 'crimson-haze',
+    name: 'Crimson Haze',
+    tags: ['new', 'crimson', 'film', 'gradient'],
+    state: crimsonHaze(CRIMSON.CRIMSON_HAZE, { angle: 130, seed: 4, stretch: 0.6 }),
+    controls: crimsonControls(CRIMSON.CRIMSON_HAZE),
   },
   {
     id: 'red-shutter',
     name: 'Red Shutter',
-    tags: ['new', 'afterimage', 'film', 'gradient'],
-    state: afterimage(AFTER.RED_SHUTTER, { angle: 40, seed: 19, stretch: 0.6 }),
-    controls: afterimageControls(AFTER.RED_SHUTTER),
+    tags: ['new', 'crimson', 'film', 'gradient'],
+    state: crimsonHaze(CRIMSON.RED_SHUTTER, { angle: 40, seed: 19, stretch: 0.6 }),
+    controls: crimsonControls(CRIMSON.RED_SHUTTER),
   },
   {
     id: 'pink-static',
     name: 'Pink Static',
-    tags: ['new', 'afterimage', 'film', 'gradient'],
-    state: afterimage(AFTER.PINK_STATIC, { angle: 150, seed: 23, crt: { crt: 0.75, crtMask: 'dots', crtMoire: 0.35 } }),
-    controls: afterimageControls(AFTER.PINK_STATIC),
+    tags: ['new', 'crimson', 'film', 'gradient'],
+    state: crimsonHaze(CRIMSON.PINK_STATIC, { angle: 150, seed: 23, crt: { crt: 0.75, crtMask: 'dots', crtMoire: 0.35 } }),
+    controls: crimsonControls(CRIMSON.PINK_STATIC),
   },
   {
     id: 'signal-flare',
     name: 'Signal Flare',
-    tags: ['new', 'afterimage', 'film', 'gradient'],
-    state: afterimage(AFTER.SIGNAL_FLARE, { angle: 20, seed: 37, crt: { crt: 0.75, crtMask: 'grille', crtScan: 0.25 } }),
-    controls: afterimageControls(AFTER.SIGNAL_FLARE),
+    tags: ['new', 'crimson', 'film', 'gradient'],
+    state: crimsonHaze(CRIMSON.SIGNAL_FLARE, { angle: 20, seed: 37, crt: { crt: 0.75, crtMask: 'grille', crtScan: 0.25 } }),
+    controls: crimsonControls(CRIMSON.SIGNAL_FLARE),
   },
   {
     id: 'cold-burn',
     name: 'Cold Burn',
-    tags: ['new', 'afterimage', 'film', 'gradient'],
-    state: afterimage(AFTER.COLD_BURN, { angle: 140, seed: 7, stretch: 0.6 }),
-    controls: afterimageControls(AFTER.COLD_BURN),
+    tags: ['new', 'crimson', 'film', 'gradient'],
+    state: crimsonHaze(CRIMSON.COLD_BURN, { angle: 140, seed: 7, stretch: 0.6 }),
+    controls: crimsonControls(CRIMSON.COLD_BURN),
   },
   {
     id: 'blush-exposure',
     name: 'Blush Exposure',
-    tags: ['new', 'afterimage', 'film', 'gradient'],
-    state: afterimage(AFTER.BLUSH_EXPOSURE, { angle: 35, seed: 52, stretch: 0.6, soft: 2.6 }),
-    controls: afterimageControls(AFTER.BLUSH_EXPOSURE),
+    tags: ['new', 'crimson', 'film', 'gradient'],
+    state: crimsonHaze(CRIMSON.BLUSH_EXPOSURE, { angle: 35, seed: 52, stretch: 0.6, soft: 2.6 }),
+    controls: crimsonControls(CRIMSON.BLUSH_EXPOSURE),
   },
   {
     id: 'night-transmission',
     name: 'Night Transmission',
-    tags: ['new', 'afterimage', 'film', 'gradient'],
-    state: afterimage(AFTER.NIGHT_TRANSMISSION, { angle: 165, seed: 61, stretch: 0.55, crt: { crt: 0.85, crtMask: 'slot', crtScan: 0.45, crtCurve: 0.35, crtRoll: 0.4 } }),
-    controls: afterimageControls(AFTER.NIGHT_TRANSMISSION),
+    tags: ['new', 'crimson', 'film', 'gradient'],
+    state: crimsonHaze(CRIMSON.NIGHT_TRANSMISSION, { angle: 165, seed: 61, stretch: 0.55, crt: { crt: 0.85, crtMask: 'slot', crtScan: 0.45, crtCurve: 0.35, crtRoll: 0.4 } }),
+    controls: crimsonControls(CRIMSON.NIGHT_TRANSMISSION),
   },
   {
     id: 'scarlet-drift',
     name: 'Scarlet Drift',
-    tags: ['new', 'afterimage', 'film', 'gradient'],
-    state: afterimage(AFTER.SCARLET_DRIFT, { angle: 20, seed: 88, crt: { crt: 0.7, crtMask: 'dots', crtMoire: 0.5 } }),
-    controls: afterimageControls(AFTER.SCARLET_DRIFT),
+    tags: ['new', 'crimson', 'film', 'gradient'],
+    state: crimsonHaze(CRIMSON.SCARLET_DRIFT, { angle: 20, seed: 88, crt: { crt: 0.7, crtMask: 'dots', crtMoire: 0.5 } }),
+    controls: crimsonControls(CRIMSON.SCARLET_DRIFT),
   },
   // ---- Earth backgrounds: calm earth tones with a subtle grain (the user's reference set of ten).
   {
@@ -1288,6 +1368,234 @@ export const SCENE_PRESETS = [
     tags: ['new', 'everyday', 'gradient'],
     state: earthTone(EARTH.BURGUNDY_VELVET),
     controls: earthControls(EARTH.BURGUNDY_VELVET),
+  },
+  // ---- Jewel tones: deep, rich color with a sheen of light, like velvet.
+  {
+    id: 'emerald',
+    name: 'Emerald',
+    tags: ['new', 'jewel', 'everyday', 'gradient'],
+    state: jewelTone(JEWEL.EMERALD, { seed: 33 }),
+    controls: jewelControls(JEWEL.EMERALD),
+  },
+  {
+    id: 'sapphire',
+    name: 'Sapphire',
+    tags: ['new', 'jewel', 'everyday', 'gradient'],
+    state: jewelTone(JEWEL.SAPPHIRE, { seed: 64, angle: 30 }),
+    controls: jewelControls(JEWEL.SAPPHIRE),
+  },
+  {
+    id: 'amethyst',
+    name: 'Amethyst',
+    tags: ['new', 'jewel', 'everyday', 'gradient'],
+    state: jewelTone(JEWEL.AMETHYST, { seed: 52 }),
+    controls: jewelControls(JEWEL.AMETHYST),
+  },
+  {
+    id: 'ruby',
+    name: 'Ruby',
+    tags: ['new', 'jewel', 'everyday', 'gradient'],
+    state: jewelTone(JEWEL.RUBY, { seed: 33, angle: 30 }),
+    controls: jewelControls(JEWEL.RUBY),
+  },
+  {
+    id: 'topaz',
+    name: 'Topaz',
+    tags: ['new', 'jewel', 'everyday', 'gradient'],
+    state: jewelTone(JEWEL.TOPAZ, { seed: 52, angle: 30 }),
+    controls: jewelControls(JEWEL.TOPAZ),
+  },
+  {
+    id: 'peacock',
+    name: 'Peacock',
+    tags: ['new', 'jewel', 'everyday', 'gradient'],
+    state: jewelTone(JEWEL.PEACOCK, { seed: 64 }),
+    controls: jewelControls(JEWEL.PEACOCK),
+  },
+  {
+    id: 'tanzanite',
+    name: 'Tanzanite',
+    tags: ['new', 'jewel', 'everyday', 'gradient'],
+    state: jewelTone(JEWEL.TANZANITE, { seed: 33 }),
+    controls: jewelControls(JEWEL.TANZANITE),
+  },
+  {
+    id: 'onyx',
+    name: 'Onyx',
+    tags: ['new', 'jewel', 'everyday', 'gradient'],
+    state: jewelTone(JEWEL.ONYX, { seed: 64, angle: 30 }),
+    controls: jewelControls(JEWEL.ONYX),
+  },
+  // ---- Sorbet: airy pastels, soft as ice cream.
+  {
+    id: 'strawberry-milk',
+    name: 'Strawberry Milk',
+    tags: ['new', 'sorbet', 'everyday', 'gradient'],
+    state: earthTone(SORBET.STRAWBERRY_MILK),
+    controls: earthControls(SORBET.STRAWBERRY_MILK),
+  },
+  {
+    id: 'peach-sorbet',
+    name: 'Peach Sorbet',
+    tags: ['new', 'sorbet', 'everyday', 'gradient'],
+    state: earthTone(SORBET.PEACH_SORBET),
+    controls: earthControls(SORBET.PEACH_SORBET),
+  },
+  {
+    id: 'pistachio',
+    name: 'Pistachio',
+    tags: ['new', 'sorbet', 'everyday', 'gradient'],
+    state: earthTone(SORBET.PISTACHIO),
+    controls: earthControls(SORBET.PISTACHIO),
+  },
+  {
+    id: 'lavender-milk',
+    name: 'Lavender Milk',
+    tags: ['new', 'sorbet', 'everyday', 'gradient'],
+    state: earthTone(SORBET.LAVENDER_MILK),
+    controls: earthControls(SORBET.LAVENDER_MILK),
+  },
+  {
+    id: 'baby-blue',
+    name: 'Baby Blue',
+    tags: ['new', 'sorbet', 'everyday', 'gradient'],
+    state: earthTone(SORBET.BABY_BLUE),
+    controls: earthControls(SORBET.BABY_BLUE),
+  },
+  {
+    id: 'mint-chip',
+    name: 'Mint Chip',
+    tags: ['new', 'sorbet', 'everyday', 'gradient'],
+    state: earthTone(SORBET.MINT_CHIP),
+    controls: earthControls(SORBET.MINT_CHIP),
+  },
+  {
+    id: 'candy-cloud',
+    name: 'Candy Cloud',
+    tags: ['new', 'sorbet', 'everyday', 'gradient'],
+    state: earthTone(SORBET.CANDY_CLOUD),
+    controls: earthControls(SORBET.CANDY_CLOUD),
+  },
+  {
+    id: 'rainbow-sherbet',
+    name: 'Rainbow Sherbet',
+    tags: ['new', 'sorbet', 'everyday', 'gradient'],
+    state: earthTone(SORBET.RAINBOW_SHERBET),
+    controls: earthControls(SORBET.RAINBOW_SHERBET),
+  },
+  // ---- Coastal: sky, water and sand in soft waving bands.
+  {
+    id: 'sea-glass',
+    name: 'Sea Glass',
+    tags: ['new', 'coastal', 'everyday', 'gradient'],
+    state: coastal(COASTAL.SEA_GLASS),
+    controls: coastalControls(COASTAL.SEA_GLASS),
+  },
+  {
+    id: 'lagoon',
+    name: 'Lagoon',
+    tags: ['new', 'coastal', 'everyday', 'gradient'],
+    state: coastal(COASTAL.LAGOON),
+    controls: coastalControls(COASTAL.LAGOON),
+  },
+  {
+    id: 'sandbar',
+    name: 'Sandbar',
+    tags: ['new', 'coastal', 'everyday', 'gradient'],
+    state: coastal(COASTAL.SANDBAR),
+    controls: coastalControls(COASTAL.SANDBAR),
+  },
+  {
+    id: 'tide',
+    name: 'Tide',
+    tags: ['new', 'coastal', 'everyday', 'gradient'],
+    state: coastal(COASTAL.TIDE),
+    controls: coastalControls(COASTAL.TIDE),
+  },
+  {
+    id: 'coral-reef',
+    name: 'Coral Reef',
+    tags: ['new', 'coastal', 'everyday', 'gradient'],
+    state: coastal(COASTAL.CORAL_REEF),
+    controls: coastalControls(COASTAL.CORAL_REEF),
+  },
+  {
+    id: 'harbor',
+    name: 'Harbor',
+    tags: ['new', 'coastal', 'everyday', 'gradient'],
+    state: coastal(COASTAL.HARBOR),
+    controls: coastalControls(COASTAL.HARBOR),
+  },
+  {
+    id: 'salt-air',
+    name: 'Salt Air',
+    tags: ['new', 'coastal', 'everyday', 'gradient'],
+    state: coastal(COASTAL.SALT_AIR),
+    controls: coastalControls(COASTAL.SALT_AIR),
+  },
+  {
+    id: 'sunset-shore',
+    name: 'Sunset Shore',
+    tags: ['new', 'coastal', 'everyday', 'gradient'],
+    state: coastal(COASTAL.SUNSET_SHORE),
+    controls: coastalControls(COASTAL.SUNSET_SHORE),
+  },
+  // ---- Café: coffee and milk swirled together.
+  {
+    id: 'latte',
+    name: 'Latte',
+    tags: ['new', 'cafe', 'everyday', 'gradient'],
+    state: cafe(CAFE.LATTE, { seed: 7 }),
+    controls: cafeControls(CAFE.LATTE),
+  },
+  {
+    id: 'mocha-mousse',
+    name: 'Mocha Mousse',
+    tags: ['new', 'cafe', 'everyday', 'gradient'],
+    state: cafe(CAFE.MOCHA_MOUSSE, { seed: 33 }),
+    controls: cafeControls(CAFE.MOCHA_MOUSSE),
+  },
+  {
+    id: 'espresso',
+    name: 'Espresso',
+    tags: ['new', 'cafe', 'everyday', 'gradient'],
+    state: cafe(CAFE.ESPRESSO, { seed: 64, angle: 30 }),
+    controls: cafeControls(CAFE.ESPRESSO),
+  },
+  {
+    id: 'caramel',
+    name: 'Caramel',
+    tags: ['new', 'cafe', 'everyday', 'gradient'],
+    state: cafe(CAFE.CARAMEL, { seed: 52 }),
+    controls: cafeControls(CAFE.CARAMEL),
+  },
+  {
+    id: 'chai',
+    name: 'Chai',
+    tags: ['new', 'cafe', 'everyday', 'gradient'],
+    state: cafe(CAFE.CHAI, { seed: 52 }),
+    controls: cafeControls(CAFE.CHAI),
+  },
+  {
+    id: 'matcha-latte',
+    name: 'Matcha Latte',
+    tags: ['new', 'cafe', 'everyday', 'gradient'],
+    state: cafe(CAFE.MATCHA_LATTE, { seed: 33, angle: 150 }),
+    controls: cafeControls(CAFE.MATCHA_LATTE),
+  },
+  {
+    id: 'cinnamon',
+    name: 'Cinnamon',
+    tags: ['new', 'cafe', 'everyday', 'gradient'],
+    state: cafe(CAFE.CINNAMON, { seed: 52, angle: 150 }),
+    controls: cafeControls(CAFE.CINNAMON),
+  },
+  {
+    id: 'pumpkin-spice',
+    name: 'Pumpkin Spice',
+    tags: ['new', 'cafe', 'everyday', 'gradient'],
+    state: cafe(CAFE.PUMPKIN_SPICE, { seed: 33, angle: 150 }),
+    controls: cafeControls(CAFE.PUMPKIN_SPICE),
   },
   // ---- Film grain: the user's four references (a flame, a teal wave, a rose chevron, a moon in
   // static) and cinematic looks of each.

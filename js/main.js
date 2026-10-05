@@ -676,7 +676,9 @@ async function main() {
   // Links from the home page, posts and emails: ?preset=<id> opens a preset (Undo brings your own
   // design back) and ?motion plays it, ?upgrade opens the Pro dialog, ?login the sign-in window.
   const params = new URLSearchParams(location.search);
-  const linked = SCENE_PRESETS.find((p) => p.id === params.get('preset'));
+  const RENAMED = { afterimage: 'crimson-haze' };
+  const wanted = params.get('preset');
+  const linked = SCENE_PRESETS.find((p) => p.id === (RENAMED[wanted] || wanted));
   if (linked) {
     applyPreset(linked);
     if (params.has('motion')) setOutput('motion');

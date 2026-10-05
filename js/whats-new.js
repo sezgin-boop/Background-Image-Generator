@@ -9,8 +9,8 @@ export const RELEASES = [
   {
     id: '2026-10-05',
     date: '2026-10-05',
-    title: 'CRT screens, Afterimage and new Layouts kits',
-    summary: 'Nine clean grid backgrounds, a CRT screen effect, the Afterimage group (red, black and white sweeps, four on a CRT) and ten Earth backgrounds. Three new Layouts kits (creators, wellness, finance) with seamless carousels. Videos keep rendering when you close the Export window or switch tabs. And on phones: a tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, and a Studio button in Layouts.',
+    title: 'CRT screens, color stories and seven new Layouts kits',
+    summary: 'Nine clean grid backgrounds, a CRT screen effect, the Crimson Haze group (red, black and white sweeps, four on a CRT), ten Earth backgrounds and four new color stories: Jewel tones, Sorbet, Coastal and Café. Seven new Layouts kits (creators, UGC, lifestyle, photographers, marketing, wellness, finance) with seamless carousels. Videos keep rendering when you close the Export window or switch tabs. And on phones: a tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, and a Studio button in Layouts.',
     items: [
       {
         icon: 'grid', tone: 'mono', title: 'Grid paper and spec sheets',
@@ -32,17 +32,24 @@ export const RELEASES = [
         try: { type: 'section', id: 'crt', label: 'Open CRT screen' },
       },
       {
-        icon: 'film', tone: 'pink', title: 'Afterimage and Earth backgrounds',
+        icon: 'film', tone: 'pink', title: 'Crimson Haze and Earth backgrounds',
         short: 'Eight red, black and white long-exposure sweeps (four on a CRT), and ten calm earth tones.',
-        text: 'Afterimage is a new group from your reference: bold sweeps of black, white and red smeared like light burned into the eye, under fine grain. Afterimage, Red Shutter, Cold Burn and Blush Exposure, and four on a CRT screen: Pink Static, Signal Flare, Night Transmission and Scarlet Drift. Earth backgrounds are ten calm earth tones with a subtle grain: Stone, Blush Clay, Sage Mist, Dusty Mauve, Desert Sand, Terracotta Clay, Driftwood, Slate, Teal Clay and Cocoa. Plus Butter Yellow and Burgundy Velvet in Everyday.',
-        presets: ['afterimage', 'pink-static', 'signal-flare', 'night-transmission', 'stone', 'terracotta-clay', 'teal-clay', 'cocoa'],
+        text: 'Crimson Haze is a new group from your reference: bold sweeps of black, white and red smeared like light burned into the eye, under fine grain. Crimson Haze, Red Shutter, Cold Burn and Blush Exposure, and four on a CRT screen: Pink Static, Signal Flare, Night Transmission and Scarlet Drift. Earth backgrounds are ten calm earth tones with a subtle grain: Stone, Blush Clay, Sage Mist, Dusty Mauve, Desert Sand, Terracotta Clay, Driftwood, Slate, Teal Clay and Cocoa. Plus Butter Yellow and Burgundy Velvet in Everyday.',
+        presets: ['crimson-haze', 'pink-static', 'signal-flare', 'night-transmission', 'stone', 'terracotta-clay', 'teal-clay', 'cocoa'],
         try: { type: 'preset', id: 'pink-static', label: 'Open Pink Static' },
       },
       {
-        icon: 'layout', tone: 'violet', title: 'Three new Layouts kits',
-        short: 'Creators, Wellness & therapy and Finance & professionals, with the carousel styles people post now.',
-        text: 'Layouts has three new kits. Creators & social media: a note from the Notes app, a search-bar hook, a client chat in message bubbles, scrapbook polaroids, rates and results. Wellness & therapy: gentle reminders, signs, how sessions work, myth vs fact and affirmations. Finance & professionals: a newspaper front page, big numbers, money myths, services and fees, and a film-strip portfolio for photographers. Three carousels are seamless: a line or a strip of film runs across every slide, so people keep swiping to follow it.',
-        try: { type: 'link', href: '/layouts?carousel=crc-pillars&format=ig-carousel', label: 'Try a seamless carousel' },
+        icon: 'palette', tone: 'amber', title: 'Four new color stories',
+        short: 'Calm tone groups like Earth backgrounds: Jewel tones, Sorbet, Coastal and Café, eight each.',
+        text: 'Four new groups of calm backgrounds, eight in each, every one with its own feel. Jewel tones: deep emerald, sapphire, amethyst, ruby, topaz, peacock, tanzanite and onyx, folded like satin with a soft sheen and darker edges. Sorbet: airy pastels, from Strawberry Milk and Pistachio to Candy Cloud and Rainbow Sherbet. Coastal: sky, water and sand in soft bands, from Sea Glass and Lagoon to Harbor and Sunset Shore. Café: coffee and milk folding into each other, from Latte and Mocha Mousse to Espresso, Matcha Latte and Pumpkin Spice. In Customize: each color, how evenly they blend, the velvet edge, waves or swirl, the grain and how they breathe in motion.',
+        presets: ['sapphire', 'emerald', 'candy-cloud', 'rainbow-sherbet', 'lagoon', 'coral-reef', 'latte', 'espresso'],
+        try: { type: 'preset', id: 'sapphire', label: 'Open Sapphire' },
+      },
+      {
+        icon: 'layout', tone: 'violet', title: 'Seven new Layouts kits',
+        short: 'Creators, UGC, lifestyle, photographers, marketing, wellness and finance, with the carousel styles people post now.',
+        text: 'Layouts has seven new kits. Creators & social media: a note from the Notes app, a search-bar hook, a client chat, scrapbook polaroids, rates and results. UGC creators, in pink or black: a media kit, a phone with your video on it, the brands you’ve worked with, rates, ad results and a phone portfolio. Lifestyle & summer: Currently, a day in the life, a postcard, a photo dump and a bucket list. Photographers: a contact sheet with the pick circled, what to wear, packages and open dates. Social media & marketing: an analytics card, a week of posts, the best time to post, case studies and a free audit. Wellness & therapy: gentle reminders, how sessions work and myth vs fact. Finance & professionals: a newspaper front page, big numbers and money myths. Five carousels are seamless: a line, a strip of film or photos taped across the joins run on from slide to slide, so people keep swiping.',
+        try: { type: 'link', href: '/layouts?carousel=lsc-dump&format=ig-carousel', label: 'Try the scrapbook carousel' },
       },
       {
         icon: 'download', tone: 'mint', title: 'Renders keep going in the background',
@@ -580,8 +587,12 @@ export const LATEST = RELEASES[0].id;
 const FEATURES = {
   'grid-marks': '2026-10-05',
   crt: '2026-10-05',
-  afterimage: '2026-10-05',
+  crimson: '2026-10-05',
   earth: '2026-10-05',
+  jewel: '2026-10-05',
+  sorbet: '2026-10-05',
+  coastal: '2026-10-05',
+  cafe: '2026-10-05',
   shadows: '2026-09-30',
   'new-presets': '2026-09-28',
   shape3d: '2026-09-28',

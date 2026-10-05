@@ -1185,7 +1185,7 @@ function setupGallery() {
   const hoverCanvas = { el: null };
   const hover = live(gallery, order[0], { active: false, paint: (src) => hoverCanvas.el && cover(hoverCanvas.el)(src) });
 
-  const SHOWN_CATEGORIES = ['all', 'new', 'afterimage', 'earth', 'everyday', 'clean', '3d', 'neon', 'aura', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
+  const SHOWN_CATEGORIES = ['all', 'new', 'crimson', 'earth', 'jewel', 'sorbet', 'coastal', 'cafe', 'everyday', 'clean', '3d', 'neon', 'aura', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
   const cats = PRESET_CATEGORIES.filter((c) => SHOWN_CATEGORIES.includes(c.id) && (c.id === 'all' || SCENE_PRESETS.some((p) => p.tags?.includes(c.id))));
   cats.forEach((c) => {
     const b = document.createElement('button');
