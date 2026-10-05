@@ -217,15 +217,18 @@ const EARTH_SHOTS = [
   },
   {
     id: '04-studio-move-color',
-    note: 'Teal Clay: drag one of its color points across the canvas and the tones flow with it',
+    note: 'Teal Clay: drag its light, warm color point into the teal and the tones flow with it',
     frames: 190,
     steps: [
-      { at: 4, move: meshPoint(1), dur: 30 },
+      // the light, warm point (bottom right) pulled into the teal, so the color visibly flows
+      { at: 4, move: meshPoint(4), dur: 30 },
+      // the points breathe (drift slowly), so aim again just before pressing
+      { at: 35, move: meshPoint(4), dur: 4 },
       { at: 40, down: true },
-      { at: 42, move: offset(meshPoint(1), -230, 150), dur: 44 },
-      { at: 92, move: offset(meshPoint(1), 210, 60), dur: 50 },
+      { at: 42, move: offset(meshPoint(4), -340, -170), dur: 50 },
+      { at: 98, move: offset(meshPoint(4), 150, -40), dur: 44 },
       { at: 148, up: true },
-      { at: 156, move: offset(meshPoint(1), 120, 120), dur: 26 },
+      { at: 156, move: offset(meshPoint(4), 90, 110), dur: 26 },
     ],
   },
   {
