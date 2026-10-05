@@ -9,9 +9,16 @@ export const RELEASES = [
   {
     id: '2026-10-05',
     date: '2026-10-05',
-    title: 'CRT screens, color stories and seven new Layouts kits',
-    summary: 'Nine clean grid backgrounds, a CRT screen effect, the Crimson Haze group (red, black and white sweeps, four on a CRT), ten Earth backgrounds and four new color stories: Jewel tones, Sorbet, Coastal and Café. Seven new Layouts kits (creators, UGC, lifestyle, photographers, marketing, wellness, finance) with seamless carousels. Videos keep rendering when you close the Export window or switch tabs. And on phones: a tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, and a Studio button in Layouts.',
+    title: 'Ocean Ink, Rusted Horizons, color stories and new Layouts kits',
+    summary: 'Ten watercolor Ocean Ink backgrounds and twelve textured Rusted Horizons, nine clean grid backgrounds, a CRT screen effect, the Crimson Haze group (red, black and white sweeps, four on a CRT), ten Earth backgrounds and nine new color stories: Jewel tones, Sorbet, Coastal, Café, Autumn, Winter frost, Botanical, Quiet neutrals and Y2K chrome. Seven new Layouts kits (creators, UGC, lifestyle, photographers, marketing, wellness, finance) with seamless carousels. Videos keep rendering when you close the Export window or switch tabs. And on phones: a tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, and a Studio button in Layouts.',
     items: [
+      {
+        icon: 'palette', tone: 'blue', title: 'Ocean Ink and Rusted Horizons',
+        short: 'Ten watercolor seas in indigo and teal, and twelve textured bleeds and horizons in rust, ochre and burgundy.',
+        text: 'Ocean Ink is watercolor from your references: washes of teal, indigo and slate on white paper, with dark dry edges where a wash stopped, blooms, pigment settling into the paper and specks of it. Ink Tide, Salt Coast, Sea Foam, Low Tide, Deep Water, Abyss, Rain Front, Glacier, Storm Swell and Night Harbor. In Customize: every color, the kind of wash, its size, wetness, dry edges, blooms, granulation, specks and paper, and how far the washes drift in motion. Rusted Horizons: Rust Bleed, Copper Drip, Ember Dye and Lavender Ash run down in fine vertical drips over scratched, speckled plaster; Magenta Line, Ochre Line, Golden Dusk, Desert Mirage, Burgundy Tide, Olive Fog, Sienna Field and Peach Mist are soft painted horizons on paper. In Customize: the colors, how far they bleed, the drips, softness, texture and grain.',
+        presets: ['ink-tide', 'salt-coast', 'deep-water', 'night-harbor', 'rust-bleed', 'magenta-line', 'golden-dusk', 'ochre-line'],
+        try: { type: 'preset', id: 'salt-coast', label: 'Open Salt Coast' },
+      },
       {
         icon: 'grid', tone: 'mono', title: 'Grid paper and spec sheets',
         short: 'Light dot grids and graph paper, dark technical grids with plus marks, and a sheet lit from above.',
@@ -39,10 +46,10 @@ export const RELEASES = [
         try: { type: 'preset', id: 'pink-static', label: 'Open Pink Static' },
       },
       {
-        icon: 'palette', tone: 'amber', title: 'Four new color stories',
-        short: 'Calm tone groups like Earth backgrounds: Jewel tones, Sorbet, Coastal and Café, eight each.',
-        text: 'Four new groups of calm backgrounds, eight in each, every one with its own feel. Jewel tones: deep emerald, sapphire, amethyst, ruby, topaz, peacock, tanzanite and onyx, folded like satin with a soft sheen and darker edges. Sorbet: airy pastels, from Strawberry Milk and Pistachio to Candy Cloud and Rainbow Sherbet. Coastal: sky, water and sand in soft bands, from Sea Glass and Lagoon to Harbor and Sunset Shore. Café: coffee and milk folding into each other, from Latte and Mocha Mousse to Espresso, Matcha Latte and Pumpkin Spice. In Customize: each color, how evenly they blend, the velvet edge, waves or swirl, the grain and how they breathe in motion.',
-        presets: ['sapphire', 'emerald', 'candy-cloud', 'rainbow-sherbet', 'lagoon', 'coral-reef', 'latte', 'espresso'],
+        icon: 'palette', tone: 'amber', title: 'Nine new color stories',
+        short: 'Tone groups like Earth backgrounds, eight each: Jewel tones, Sorbet, Coastal, Café, Autumn, Winter frost, Botanical, Quiet neutrals and Y2K chrome.',
+        text: 'Four new groups of calm backgrounds, eight in each, every one with its own feel. Jewel tones: deep emerald, sapphire, amethyst, ruby, topaz, peacock, tanzanite and onyx, folded like satin with a soft sheen and darker edges. Sorbet: airy pastels, from Strawberry Milk and Pistachio to Candy Cloud and Rainbow Sherbet. Coastal: sky, water and sand in soft bands, from Sea Glass and Lagoon to Harbor and Sunset Shore. Café: coffee and milk folding into each other, from Latte and Mocha Mousse to Espresso, Matcha Latte and Pumpkin Spice. Then five more: Autumn (pumpkin, maple, ochre, cranberry on fine paper), Winter frost (icy flowing bands, two by night), Botanical (green tones under a big palm, branch or monstera shadow that sways in motion), Quiet neutrals (ivory, oat, linen, greige, taupe) and Y2K chrome (pastel holographic liquid chrome with a glow and a color fringe). In Customize: each color, how evenly they blend, the velvet edge, waves or swirl, the leaf shadow, the bands and flow of the chrome, the grain and how they breathe in motion.',
+        presets: ['sapphire', 'candy-cloud', 'lagoon', 'latte', 'maple-leaf', 'polar-night', 'monstera', 'holo-pearl'],
         try: { type: 'preset', id: 'sapphire', label: 'Open Sapphire' },
       },
       {
@@ -593,6 +600,13 @@ const FEATURES = {
   sorbet: '2026-10-05',
   coastal: '2026-10-05',
   cafe: '2026-10-05',
+  ocean: '2026-10-05',
+  rust: '2026-10-05',
+  autumn: '2026-10-05',
+  frost: '2026-10-05',
+  botanical: '2026-10-05',
+  neutrals: '2026-10-05',
+  y2k: '2026-10-05',
   shadows: '2026-09-30',
   'new-presets': '2026-09-28',
   shape3d: '2026-09-28',
