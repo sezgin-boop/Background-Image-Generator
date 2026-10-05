@@ -1,6 +1,7 @@
 // Cloudflare Pages Function at /api/account/*: Hueloop accounts. People sign in with their email
 // (a 6-digit code or a one-click link, no password), and their account keeps their favorite presets,
-// their free export count (5 a day, 20 a month) and their Pro license, on every device.
+// their saved designs, their free export count (5 a day, 20 a month in the studio; 2 a day in
+// Layouts) and their Pro license, on every device.
 //
 // Settings (Cloudflare → your Pages project → Settings):
 //   DB              a D1 database binding (Bindings → D1 database, variable name DB). The tables are
@@ -13,16 +14,26 @@
 // RESEND_API_KEY are both set; until then the app runs without accounts.
 //
 // Endpoints (JSON): GET me · POST start {email} · POST verify {email, code} or {token} · POST logout
-// · PUT favorites {ids} · POST export {kind} · POST export-release · POST license {key} · DELETE license
+// · PUT favorites {ids} · POST export {kind, app} · POST export-release {app} · POST license {key} · DELETE license
+// (app 'layouts' counts against Layouts' own daily allowance)
+// · GET designs · PUT designs/<id> {name, data} · DELETE designs/<id>
+// · GET brand · PUT brand {brand} (the Layouts brand kit: details, logo, colors, fonts)
+// · POST ai-variation {name, kind, prompt, numbers, colors} (AI variations: see functions/api/ai.js)
 
 import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense, lsApi, notOurs } from '../license.js';
+import { aiOn, aiLimits, cleanSpec, createVariation } from '../ai.js';
 
 const FREE_DAY = 5;
 const FREE_MONTH = 20;
+// Layouts is free to use, with its own allowance of exports a day (Pro: unlimited).
+const FREE_LAYOUT_DAY = 2;
 const CODE_TTL = 15 * 60 * 1000;
 const SESSION_TTL = 60 * 24 * 3600 * 1000;
 const LICENSE_RECHECK = 24 * 3600 * 1000;
 const COOKIE = 'hl_session';
+const MAX_DESIGNS = 100;
+const MAX_DESIGN_SIZE = 60000; // a saved design is a share-link payload, usually 2 to 6 KB
+const MAX_BRAND_SIZE = 420000; // a brand kit with its logo (a picture up to 512 px)
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -36,6 +47,12 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
   'CREATE TABLE IF NOT EXISTS throttle (k TEXT PRIMARY KEY, count INTEGER NOT NULL, reset INTEGER NOT NULL)',
+  `CREATE TABLE IF NOT EXISTS designs (
+    user_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL,
+    PRIMARY KEY (user_id, id))`,
+  'CREATE TABLE IF NOT EXISTS ai_usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
+  'CREATE TABLE IF NOT EXISTS layout_usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
+  'CREATE TABLE IF NOT EXISTS brands (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)',
 ];
 let schemaReady = null;
 function ready(db) {
@@ -95,7 +112,8 @@ async function usageOf(db, user) {
   const d = today();
   const day = await db.prepare('SELECT count FROM usage WHERE user_id = ? AND day = ?').bind(user.id, d).first();
   const month = await db.prepare('SELECT COALESCE(SUM(count), 0) AS n FROM usage WHERE user_id = ? AND day LIKE ?').bind(user.id, `${d.slice(0, 7)}-%`).first();
-  return { day: day?.count || 0, month: month?.n || 0, dayLimit: FREE_DAY, monthLimit: FREE_MONTH };
+  const layout = await db.prepare('SELECT count FROM layout_usage WHERE user_id = ? AND day = ?').bind(user.id, d).first();
+  return { day: day?.count || 0, month: month?.n || 0, dayLimit: FREE_DAY, monthLimit: FREE_MONTH, layoutDay: layout?.count || 0, layoutDayLimit: FREE_LAYOUT_DAY };
 }
 
 /** Find a Pro license bought with this email (needs LS_API_KEY). Returns the key or ''. */
@@ -144,6 +162,7 @@ async function refreshPro(env, db, user, { force = false } = {}) {
 
 async function publicAccount(env, db, user) {
   const pro = !!(user.license_key && user.license_valid);
+  const ai = aiOn(env) ? { on: true, pro, ...(await aiLeft(env, db, user.id, pro)) } : { on: false };
   const instance = user.license_instance || 'account';
   return {
     signedIn: true,
@@ -153,6 +172,7 @@ async function publicAccount(env, db, user) {
     license: pro ? { key: user.license_key, plan: user.license_plan || '', instanceId: instance, token: await signToken(env, user.license_key, instance, user.license_plan || '') } : null,
     favorites: safeList(user.favorites),
     usage: await usageOf(db, user),
+    ai,
   };
 }
 
@@ -255,10 +275,18 @@ async function verify(env, db, request, body) {
   return json(await publicAccount(env, db, user), 200, { 'Set-Cookie': sessionCookie(sid, SESSION_TTL) });
 }
 
-async function reserveExport(env, db, user) {
+async function reserveExport(env, db, user, body = {}) {
   const u = await refreshPro(env, db, user);
   if (u.license_key && u.license_valid) return json({ ok: true, pro: true });
   const usage = await usageOf(db, u);
+  if (body.app === 'layouts') {
+    if (usage.layoutDay >= FREE_LAYOUT_DAY) return json({ ok: false, reason: 'layout-day', usage });
+    await db.batch([
+      db.prepare('INSERT INTO layout_usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1').bind(u.id, today()),
+      db.prepare('UPDATE users SET reserved_at = ? WHERE id = ?').bind(now(), u.id),
+    ]);
+    return json({ ok: true, usage: { ...usage, layoutDay: usage.layoutDay + 1 } });
+  }
   if (usage.day >= FREE_DAY) return json({ ok: false, reason: 'day', usage });
   if (usage.month >= FREE_MONTH) return json({ ok: false, reason: 'month', usage });
   await db.batch([
@@ -269,10 +297,11 @@ async function reserveExport(env, db, user) {
 }
 
 /** A cancelled or failed export gives its count back (once, within 30 minutes). */
-async function releaseExport(db, user) {
+async function releaseExport(db, user, body = {}) {
   if (!user.reserved_at || now() - user.reserved_at > 30 * 60e3) return json({ ok: false });
+  const table = body.app === 'layouts' ? 'layout_usage' : 'usage';
   await db.batch([
-    db.prepare('UPDATE usage SET count = MAX(0, count - 1) WHERE user_id = ? AND day = ?').bind(user.id, today()),
+    db.prepare(`UPDATE ${table} SET count = MAX(0, count - 1) WHERE user_id = ? AND day = ?`).bind(user.id, today()),
     db.prepare('UPDATE users SET reserved_at = 0 WHERE id = ?').bind(user.id),
   ]);
   return json({ ok: true, usage: await usageOf(db, user) });
@@ -308,6 +337,119 @@ async function unlinkLicense(env, db, user) {
   return json({ ok: true, account: await publicAccount(env, db, u) });
 }
 
+// ---------------------------------------------------------------- AI variations
+
+// A day's count per account, and '*' for everyone together (the cap on the daily API bill).
+const aiUsed = async (db, id) => (await db.prepare('SELECT count FROM ai_usage WHERE user_id = ? AND day = ?').bind(id, today()).first())?.count || 0;
+const aiCount = (db, id, delta) => db.prepare('INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, MAX(0, ?)) ON CONFLICT (user_id, day) DO UPDATE SET count = MAX(0, count + ?)').bind(id, today(), delta, delta);
+
+async function aiLeft(env, db, id, pro) {
+  const limit = pro ? aiLimits(env).pro : aiLimits(env).free;
+  return { limit, left: Math.max(0, limit - (await aiUsed(db, id))) };
+}
+
+async function aiVariation(env, db, user, body) {
+  if (!aiOn(env)) return json({ ok: false, reason: 'off', error: 'AI variations aren’t switched on yet.' }, 503);
+  const spec = cleanSpec(body);
+  if (!spec) return json({ ok: false, error: 'Bad request.' }, 400);
+  const u = await refreshPro(env, db, user);
+  const pro = !!(u.license_key && u.license_valid);
+  const limits = aiLimits(env);
+  const { limit, left } = await aiLeft(env, db, u.id, pro);
+  const status = (l) => ({ on: true, pro, limit, left: l });
+  if (left <= 0) {
+    return json({
+      ok: false,
+      reason: pro ? 'limit' : 'free-limit',
+      error: pro ? `You’ve made today’s ${limit} AI variations. More tomorrow.` : `You’ve used today’s ${limit} free AI variations. Pro gives you ${limits.pro} a day.`,
+      ai: status(0),
+    }, 429);
+  }
+  if ((await aiUsed(db, '*')) >= limits.all) return json({ ok: false, reason: 'busy', error: 'AI variations are resting for today. Please try again tomorrow.', ai: status(left) }, 429);
+  // Counted first, so requests sent at the same time can't go over; given back if it fails.
+  await db.batch([aiCount(db, u.id, 1), aiCount(db, '*', 1)]);
+  try {
+    const variation = await createVariation(env, spec);
+    return json({ ok: true, variation, ai: status(left - 1) });
+  } catch (e) {
+    await db.batch([aiCount(db, u.id, -1), aiCount(db, '*', -1)]).catch(() => {});
+    return json({ ok: false, error: e.message || 'AI variations aren’t working right now.', ai: status(left) }, e.status || 502);
+  }
+}
+
+// ---------------------------------------------------------------- saved designs
+
+const designId = (id) => typeof id === 'string' && /^[a-z0-9]{8,32}$/.test(id);
+
+async function listDesigns(db, user) {
+  const { results } = await db.prepare('SELECT id, name, data, updated FROM designs WHERE user_id = ? ORDER BY updated DESC LIMIT ?').bind(user.id, MAX_DESIGNS).all();
+  return json({ ok: true, designs: results || [] });
+}
+
+/** Save a design (new or changed). The data is the design as a share link encodes it. */
+async function putDesign(db, user, id, body) {
+  const name = (typeof body.name === 'string' ? body.name.trim() : '').slice(0, 60) || 'Untitled';
+  const data = typeof body.data === 'string' ? body.data : '';
+  if (!designId(id) || !/^[sj]=[A-Za-z0-9_-]+$/.test(data)) return json({ ok: false, error: 'Bad request.' }, 400);
+  if (data.length > MAX_DESIGN_SIZE) return json({ ok: false, error: 'This design is too large to save.' }, 413);
+  if (await throttled(db, `designs:${user.id}`, 300, 3600e3)) return json({ ok: false, error: 'Too many saves. Please try again in a little while.' }, 429);
+  const exists = await db.prepare('SELECT 1 AS x FROM designs WHERE user_id = ? AND id = ?').bind(user.id, id).first();
+  if (!exists) {
+    const n = await db.prepare('SELECT COUNT(*) AS n FROM designs WHERE user_id = ?').bind(user.id).first();
+    if ((n?.n || 0) >= MAX_DESIGNS) return json({ ok: false, reason: 'full', error: `You have ${MAX_DESIGNS} saved designs. Delete one to save a new one.` }, 409);
+  }
+  const updated = now();
+  await db.prepare(`INSERT INTO designs (user_id, id, name, data, updated) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (user_id, id) DO UPDATE SET name = excluded.name, data = excluded.data, updated = excluded.updated`).bind(user.id, id, name, data, updated).run();
+  return json({ ok: true, design: { id, name, data, updated } });
+}
+
+async function deleteDesign(db, user, id) {
+  if (!designId(id)) return json({ ok: false, error: 'Bad request.' }, 400);
+  await db.prepare('DELETE FROM designs WHERE user_id = ? AND id = ?').bind(user.id, id).run();
+  return json({ ok: true });
+}
+
+// ---------------------------------------------------------------- brand kit
+
+const HEX = /^#[0-9a-f]{6}$/;
+
+/** Only what a brand kit holds, each part checked (the app checks it again when it reads it). */
+function cleanBrand(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = {};
+  for (const k of ['name', 'handle', 'site']) if (typeof v[k] === 'string') out[k] = v[k].slice(0, 60);
+  if (typeof v.logo === 'string' && /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v.logo)) out.logo = v.logo;
+  else out.logo = '';
+  out.colors = Array.isArray(v.colors) ? v.colors.filter((c) => typeof c === 'string' && HEX.test(c.toLowerCase())).map((c) => c.toLowerCase()).slice(0, 6) : [];
+  for (const k of ['heading', 'body']) out[k] = typeof v[k] === 'string' && /^[a-z0-9]{0,20}$/.test(v[k]) ? v[k] : '';
+  for (const k of ['useLogo', 'useColors', 'useFonts']) out[k] = v[k] !== false;
+  out.updated = Number.isFinite(v.updated) ? Math.min(v.updated, now() + 60e3) : now();
+  return out;
+}
+
+async function getBrand(db, user) {
+  const row = await db.prepare('SELECT data FROM brands WHERE user_id = ?').bind(user.id).first();
+  let brand = null;
+  try {
+    brand = row ? JSON.parse(row.data) : null;
+  } catch {
+    brand = null;
+  }
+  return json({ ok: true, brand });
+}
+
+async function putBrand(db, user, body) {
+  const brand = cleanBrand(body.brand);
+  if (!brand) return json({ ok: false, error: 'Bad request.' }, 400);
+  const data = JSON.stringify(brand);
+  if (data.length > MAX_BRAND_SIZE) return json({ ok: false, error: 'This logo is too large to keep with your account.' }, 413);
+  if (await throttled(db, `brand:${user.id}`, 120, 3600e3)) return json({ ok: false, error: 'Too many saves. Please try again in a little while.' }, 429);
+  await db.prepare(`INSERT INTO brands (user_id, data, updated) VALUES (?, ?, ?)
+    ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated`).bind(user.id, data, brand.updated).run();
+  return json({ ok: true, brand });
+}
+
 export async function onRequest({ request, env, params }) {
   if (!fromOwnSite(request)) return json({ ok: false, error: 'Not allowed.' }, 403);
   const route = (Array.isArray(params.path) ? params.path : [params.path]).filter(Boolean).join('/');
@@ -341,7 +483,7 @@ export async function onRequest({ request, env, params }) {
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
   if (route === 'me' && method === 'GET') {
-    if (!user) return json({ signedIn: false, accounts: true });
+    if (!user) return json({ signedIn: false, accounts: true, ai: { on: aiOn(env) } });
     // ?check=1 right after a checkout: look for the new purchase now (at most every 15 seconds).
     const check = new URL(request.url).searchParams.get('check') === '1' && !(user.license_key && user.license_valid) && now() - (user.license_checked || 0) > 15e3;
     return json(await publicAccount(env, db, await refreshPro(env, db, user, { force: check })));
@@ -352,9 +494,15 @@ export async function onRequest({ request, env, params }) {
     await db.prepare('UPDATE users SET favorites = ? WHERE id = ?').bind(JSON.stringify(ids), user.id).run();
     return json({ ok: true, favorites: ids });
   }
-  if (route === 'export' && method === 'POST') return reserveExport(env, db, user);
-  if (route === 'export-release' && method === 'POST') return releaseExport(db, user);
+  if (route === 'export' && method === 'POST') return reserveExport(env, db, user, body);
+  if (route === 'export-release' && method === 'POST') return releaseExport(db, user, body);
   if (route === 'license' && method === 'POST') return linkLicense(env, db, user, body);
   if (route === 'license' && method === 'DELETE') return unlinkLicense(env, db, user);
+  if (route === 'ai-variation' && method === 'POST') return aiVariation(env, db, user, body);
+  if (route === 'designs' && method === 'GET') return listDesigns(db, user);
+  if (route.startsWith('designs/') && method === 'PUT') return putDesign(db, user, route.slice(8), body);
+  if (route.startsWith('designs/') && method === 'DELETE') return deleteDesign(db, user, route.slice(8));
+  if (route === 'brand' && method === 'GET') return getBrand(db, user);
+  if (route === 'brand' && method === 'PUT') return putBrand(db, user, body);
   return json({ ok: false, error: 'Not found.' }, 404);
 }

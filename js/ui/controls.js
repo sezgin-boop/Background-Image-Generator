@@ -1,6 +1,6 @@
 // Bound form controls. Each factory returns { el, sync(state) } and is wired to a store path.
 
-import { h, icon } from './dom.js';
+import { h, icon, newBadge } from './dom.js';
 import { getPath, defaultState } from '../state.js';
 import { isHex, normalizeHex } from '../color.js';
 
@@ -58,9 +58,53 @@ export function keyButton(store, path, meta) {
   };
 }
 
+const MANY_TITLES = {
+  none: 'Animate these colors: keyframe them all at the current time',
+  track: 'Animated. Click to keyframe them all here too',
+  key: 'Keyframed at this time. Click to remove these keyframes',
+};
+
+/**
+ * Keyframe diamond for several paths at once: all of a design's colors (Color variations), or a
+ * color shown once for several paths. Click: key them all here, or remove their keys here.
+ */
+export function keyButtonMany(store, paths, meta) {
+  const b = h('button', { type: 'button', class: 'key-btn', 'data-state': 'none', 'aria-label': 'Keyframe these colors' }, icon('key', 11));
+  b.addEventListener('click', (e) => {
+    e.preventDefault();
+    store.keys?.toggleMany(paths(), meta());
+  });
+  b.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const ps = paths();
+    if (ps.length) store.keys?.menu(b, ps[0], meta());
+  });
+  return {
+    el: b,
+    sync() {
+      const st = store.keys?.statusMany(paths()) || 'none';
+      if (b.dataset.state !== st) {
+        b.dataset.state = st;
+        b.title = MANY_TITLES[st] || MANY_TITLES.track;
+      }
+      return st;
+    },
+  };
+}
+
 function decimals(step) {
   const s = String(step);
   return s.includes('.') ? s.split('.')[1].length : 0;
+}
+
+/**
+ * How far past its usual range a slider goes: a value a preset (or you) set beyond it is never cut
+ * back, and the slider grows to hold it with room to go on. Ranges that start at 0 or above don't
+ * go below 0 by typing; others may go 4 spans past either end.
+ */
+export function sliderLimits(min, max) {
+  const span = max - min;
+  return { lo: min >= 0 ? Math.min(min, 0) : min - span * 4, hi: max + span * 4 };
 }
 
 export function slider(store, { path: rawPath, label, min, max, step = 0.01, unit = '', format, hint, when, integer, def: defValue }) {
@@ -70,6 +114,18 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
   const range = h('input', { type: 'range', min, max, step, 'aria-label': label });
   const num = h('input', { type: 'text', class: 'ctl-num', inputmode: 'decimal', spellcheck: 'false', 'aria-label': `${label} value` });
   const lab = h('label', { class: 'ctl-label', title: hint ? `${hint}\nDouble-click to reset` : 'Double-click to reset' }, label);
+  const limits = sliderLimits(min, max);
+  // The slider's range now: the usual one, grown to hold a value beyond it (half as far again).
+  let lo = min;
+  let hi = max;
+  const snap = (v) => Math.round(v / step) * step;
+  const fit = (v) => {
+    hi = v > max ? Math.min(limits.hi, snap(v + Math.max(v - min, max - min) * 0.5)) : max;
+    lo = v < min ? Math.max(limits.lo, snap(min >= 0 ? v * 0.5 : v - (max - min) * 0.5)) : min;
+    range.min = String(lo);
+    range.max = String(hi);
+  };
+  // Keyframes keep the usual range (their wave sizes come from it); their values may go past it too.
   const keyMeta = () => ({ label, min, max, step, unit });
   const kb = keyButton(store, path, keyMeta);
   if (typeof rawPath === 'string') store.keys?.register(rawPath, keyMeta());
@@ -78,7 +134,7 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
     range);
 
   const clampV = (v) => {
-    const n = Math.min(max, Math.max(min, v));
+    const n = Math.min(limits.hi, Math.max(Math.min(lo, limits.lo), v));
     return integer ? Math.round(n) : n;
   };
   range.addEventListener('input', () => store.set(path(), clampV(parseFloat(range.value)), { commit: false }));
@@ -108,9 +164,13 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
     if (v === undefined) return;
     if (typeof rawPath === 'function') store.keys?.register(path(), keyMeta());
     row.classList.toggle('animated', kb.sync() !== 'none');
-    if (document.activeElement !== range) range.value = v;
+    // Not while it is being dragged: the thumb stays under the finger.
+    if (document.activeElement !== range) {
+      fit(v);
+      range.value = v;
+    }
     if (document.activeElement !== num) num.value = fmt(v);
-    const pct = ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100;
+    const pct = ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * 100;
     range.style.setProperty('--p', `${pct}%`);
   }
   return { el: row, sync, when };
@@ -151,6 +211,22 @@ export function speedSlider(store, { when } = {}) {
   return { el: row, sync, when };
 }
 
+/** A box for words on the design (titles, names, dates), bound to a path. */
+export function textField(store, { path: rawPath, label, when, rows = 1, max = 300 }) {
+  const path = () => resolve(rawPath);
+  const area = h('textarea', { class: 'text-content', rows, maxlength: max, spellcheck: 'false', 'aria-label': label });
+  area.addEventListener('input', () => store.set(path(), area.value, { commit: false }));
+  area.addEventListener('change', () => store.commit());
+  const row = h('div', { class: 'ctl' }, label ? h('label', { class: 'ctl-label' }, label) : null, area);
+  return {
+    el: row,
+    when,
+    sync(state) {
+      if (document.activeElement !== area) area.value = getPath(state, path()) ?? '';
+    },
+  };
+}
+
 export function select(store, { path: rawPath, label, options, when, hint, onChange }) {
   const path = rawPath ? () => resolve(rawPath) : null;
   const sel = h('select', { 'aria-label': label });
@@ -189,7 +265,7 @@ export function segmented(store, { path: rawPath, label, options, when, hint }) 
       o.icon ? icon(o.icon, 14) : null, o.label));
   const row = h('div', { class: 'ctl ctl-seg' },
     label ? h('label', { class: 'ctl-label', title: hint || '' }, label) : null,
-    h('div', { class: 'segmented' }, btns));
+    h('div', { class: options.length > 5 ? 'segmented wrap' : 'segmented' }, btns));
   return {
     el: row,
     when,
@@ -215,22 +291,56 @@ export function toggle(store, { path: rawPath, label, when, hint }) {
   };
 }
 
-export function colorInput({ value, onInput, onChange, label }) {
+// The color input whose browser picker is open. While the preview plays, the panels keep showing
+// the animated values; they leave this one alone, or they would undo the color being picked (on
+// iPhone the picker stays open over the page). It counts as closed after its change event or the
+// next tap anywhere else.
+let openPicker = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', (e) => {
+    if (openPicker && e.target !== openPicker) openPicker = null;
+  }, true);
+}
+
+/**
+ * A color swatch (the browser's picker) with a hex field. `onOpen` runs when the picker opens or
+ * the field is focused, before any change.
+ */
+export function colorInput({ value, onInput, onChange, onOpen, label }) {
   const picker = h('input', { type: 'color', value, 'aria-label': label || 'Color' });
   const swatch = h('span', { class: 'swatch' }, picker);
   const text = h('input', { type: 'text', class: 'hex-input', value, spellcheck: 'false', maxlength: 7, 'aria-label': `${label || 'Color'} hex` });
+  let sent = value;
+  const send = (v) => {
+    sent = v;
+    onInput?.(v);
+  };
+  picker.addEventListener('click', () => {
+    openPicker = picker;
+    onOpen?.();
+  });
   picker.addEventListener('input', () => {
     text.value = picker.value;
     swatch.style.background = picker.value;
-    onInput?.(picker.value);
+    send(picker.value);
   });
-  picker.addEventListener('change', () => onChange?.(picker.value));
+  picker.addEventListener('change', () => {
+    if (openPicker === picker) openPicker = null;
+    // Some browsers only report the color when the picker closes.
+    if (picker.value !== sent) {
+      text.value = picker.value;
+      swatch.style.background = picker.value;
+      send(picker.value);
+    }
+    onChange?.(picker.value);
+  });
+  text.addEventListener('focus', () => onOpen?.());
   const applyText = () => {
     if (isHex(text.value)) {
       const v = normalizeHex(text.value);
       picker.value = v;
       swatch.style.background = v;
-      onInput?.(v);
+      send(v);
       onChange?.(v);
     }
   };
@@ -240,9 +350,11 @@ export function colorInput({ value, onInput, onChange, label }) {
   return {
     el,
     set(v) {
+      if (openPicker === picker) return;
       if (document.activeElement !== text) text.value = v;
       picker.value = v;
       swatch.style.background = v;
+      sent = v;
     },
   };
 }
@@ -254,6 +366,7 @@ export function color(store, { path: rawPath, label, when }) {
     label,
     onInput: (v) => store.set(path(), v, { commit: false }),
     onChange: () => store.commit(),
+    onOpen: () => store.keys?.hold([path()]),
   });
   const kb = keyButton(store, path, () => ({ label }));
   if (typeof rawPath === 'string') store.keys?.register(rawPath, { label });
@@ -312,7 +425,7 @@ export function custom(el, { sync, when } = {}) {
 /**
  * Collapsible panel section. `items` are control objects; returns { el, controls }.
  */
-export function section({ id, title, items, open = true, badge, hint }) {
+export function section({ id, title, items, open = true, badge, hint, fresh = false }) {
   const saved = (() => {
     try {
       return localStorage.getItem(`backdrop:sec:${id}`);
@@ -325,6 +438,7 @@ export function section({ id, title, items, open = true, badge, hint }) {
   const badgeEl = h('span', { class: 'section-badge', hidden: true });
   const head = h('button', { type: 'button', class: 'section-head', 'aria-expanded': String(isOpen), title: hint || '' },
     h('span', { class: 'section-title' }, title),
+    fresh ? newBadge() : null,
     badgeEl,
     icon('chevron', 14));
   const el = h('section', { class: `section${isOpen ? ' open' : ''}`, 'data-id': id }, head, body);

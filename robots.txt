@@ -38,3 +38,5 @@ Disallow: /
 User-agent: *
 Allow: /
 Disallow: /api/
+
+Sitemap: https://hueloop.app/sitemap.xml

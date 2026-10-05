@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" class="lp-html">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Hueloop Layouts — Posts, stories and carousels on animated backgrounds</title>
+  <link rel="canonical" href="https://hueloop.app/layouts">
+  <meta name="description" content="Make Instagram posts, stories, carousels, TikTok, LinkedIn and YouTube layouts on animated Hueloop backgrounds. Add your photos and text, change everything, and export pictures, videos or a PDF.">
+  <meta name="theme-color" content="#0a0a0d">
+  <script>
+    // The theme chosen in js/theme.js, before anything is drawn (so a light theme never flashes dark).
+    try {
+      var t = localStorage.getItem('hueloop:theme');
+      if (t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) {
+        document.documentElement.dataset.theme = 'light';
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#eceef2');
+      }
+    } catch (e) {}
+  </script>
+  <meta property="og:title" content="Hueloop Layouts">
+  <meta property="og:description" content="Posts, stories and carousels on animated backgrounds: templates, your photos, your text.">
+  <meta property="og:image" content="https://hueloop.app/og.jpg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Hueloop">
+  <!-- What iPhone and iPad show while the app opens (made by tools/make-app-icons.mjs) -->
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-2064x2752.png" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1668x2420.png" media="(device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1668x2224.png" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1620x2160.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/icons/splash/splash-1488x2266.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@900&amp;display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/layouts.css">
+</head>
+<body class="lp">
+  <div class="lp-glow" aria-hidden="true"></div>
+  <div class="app lp-app">
+    <header class="topbar glass">
+      <div class="brand">
+        <a class="wordmark" href="/" aria-label="Hueloop home">huelo<span class="wm-o">o<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></span>p</a>
+        <span class="lp-product">Layouts</span>
+        <input id="doc-name" class="doc-name" type="text" maxlength="80" spellcheck="false" aria-label="Layout name">
+      </div>
+      <div class="top-actions">
+        <button id="open-layouts" class="btn small lp-new" type="button" title="Your layouts: open one you made before"><span class="label">Your layouts</span></button>
+        <button id="new-layout" class="btn small lp-new" type="button" title="Start a new layout"><span class="label">New</span></button>
+        <button id="format" class="btn small lp-fmt-btn" type="button" title="Format: where it will be posted"></button>
+        <div class="btn-group">
+          <button id="undo" class="icon-btn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
+          <button id="redo" class="icon-btn" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"></button>
+        </div>
+        <div class="btn-group lp-zoom">
+          <button id="zoom-out" class="icon-btn" type="button" title="Zoom out (−)" aria-label="Zoom out"></button>
+          <button id="zoom-label" class="lp-zoom-label" type="button">100%</button>
+          <button id="zoom-in" class="icon-btn" type="button" title="Zoom in (+)" aria-label="Zoom in"></button>
+        </div>
+        <button id="play" class="icon-btn lp-play" type="button" aria-label="Play or pause the background"></button>
+        <span class="sep"></span>
+        <a class="btn small lp-studio-link" href="/studio" title="Open the background studio"><span class="label">Studio</span></a>
+        <button id="account" class="btn account-btn" type="button" title="Sign in with your email" hidden></button>
+        <button id="pro" class="btn pro-btn" type="button" title="Hueloop Pro"><span class="label">Go Pro</span></button>
+        <button id="preview" class="btn" type="button" title="See it as it will look on a phone (P)"><span class="label">Preview</span></button>
+        <button id="export" class="btn primary" type="button" title="Export pictures, video or PDF (E)"><span class="label">Export</span></button>
+      </div>
+    </header>
+
+    <aside class="panel-left glass" id="panel-left" aria-label="Templates, photos, text, elements, background and layers">
+      <nav class="rail" id="rail" aria-label="Sidebar">
+        <span class="rail-grow"></span>
+      </nav>
+      <div class="panel-views" id="panel-views"></div>
+    </aside>
+
+    <main class="lp-main" id="main">
+      <div class="lp-stage" id="stage"></div>
+      <div class="lp-pagesbar" id="pagesbar" aria-label="Pages"></div>
+    </main>
+
+    <aside class="panel panel-right glass lp-insp" id="panel-right" aria-label="Selected element"></aside>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="fatal">Hueloop needs JavaScript and WebGL 2.</p></noscript>
+  <script type="module" src="/js/layout/app.js"></script>
+</body>
+</html>

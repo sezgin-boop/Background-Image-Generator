@@ -1,6 +1,7 @@
 // Declarative sidebar layout: every section and control, bound to store paths.
 
-import { h, icon } from './dom.js';
+import { h, icon, newBadge, fillOnChange } from './dom.js';
+import { isNew } from '../whats-new.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices, speedSlider } from './controls.js';
 import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
 import { remapTracks, copyTracks, trackJumps } from '../keyframes.js';
@@ -8,9 +9,14 @@ import { gradientEditor } from './gradient-editor.js';
 import { curveEditor } from './curve-editor.js';
 import { SIZE_PRESETS, ALL_SIZES } from '../presets.js';
 import { objectControls } from './objects.js';
+import { shapeControls } from './shapes-panel.js';
+import { shadowControls } from './shadows-panel.js';
 import { customizeControls } from './customize.js';
+import { styleControls } from './style-controls.js';
 import { palettePicker, picturePalettes } from './palette-picker.js';
-import { imageLayerControls, textLayerControls } from './layers-panel.js';
+import { imageLayerControls, textLayerControls, textBlockControls } from './layers-panel.js';
+import { textureControls } from './texture-panel.js';
+import { textureLabel } from '../textures.js';
 
 export const BLEND_OPTIONS = [
   { value: 'normal', label: 'Normal' },
@@ -37,7 +43,19 @@ const MODES = [
   { value: 'diamond', label: 'Diamond', desc: 'Four-sided' },
   { value: 'spiral', label: 'Spiral', desc: 'Twisting arms' },
   { value: 'noise', label: 'Fluid', desc: 'Organic noise field' },
+  { value: 'pools', label: 'Pools', desc: 'Soft pools of color that run together where they meet', fresh: 'pools' },
+  { value: 'sky', label: 'Sky', desc: 'Clouds drifting across a sky', fresh: 'styles' },
+  { value: 'aurora', label: 'Aurora', desc: 'Northern lights over a starry night', fresh: 'styles' },
+  { value: 'flow', label: 'Flow', desc: 'A soft fluid blend of color spots', fresh: 'styles' },
+  { value: 'retro', label: 'Retro', desc: 'Grainy 70s color blobs', fresh: 'styles' },
+  { value: 'mist', label: 'Mist', desc: 'Mountain ranges fading into haze', fresh: 'styles2' },
+  { value: 'watercolor', label: 'Watercolor', desc: 'Washes of paint on paper', fresh: 'styles2' },
+  { value: 'silk', label: 'Silk', desc: 'Draped fabric with a sheen', fresh: 'styles2' },
+  { value: 'skyline', label: 'Skyline', desc: 'A city against the sky', fresh: 'styles2' },
 ];
+const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline'];
+/** Modes whose colors are dots you place on the canvas. */
+const SPOT_MODES = ['mesh', 'flow', 'retro', 'watercolor'];
 
 const is = (...modes) => (s) => modes.includes(s.shape.mode);
 const not = (...modes) => (s) => !modes.includes(s.shape.mode);
@@ -45,10 +63,39 @@ const not = (...modes) => (s) => !modes.includes(s.shape.mode);
 function modeGrid(store) {
   const btns = MODES.map((m) =>
     h('button', { type: 'button', class: 'mode-btn', title: m.desc, 'data-mode': m.value, onclick: () => store.set('shape.mode', m.value) },
-      h('span', { class: `mode-glyph glyph-${m.value}` }), h('span', null, m.label)));
+      h('span', { class: `mode-glyph glyph-${m.value}` }), h('span', null, m.label), m.fresh && isNew(m.fresh) ? newBadge('corner') : null));
   return custom(h('div', { class: 'mode-grid' }, btns), {
     sync: (s) => btns.forEach((b, i) => b.classList.toggle('active', MODES[i].value === s.shape.mode)),
   });
+}
+
+const MAX_POOLS = 6;
+/** Pools mode: add or remove pools, and place and size each one. */
+function poolControls(store) {
+  const count = (s) => (s.shape.pools || []).length;
+  const add = h('button', { type: 'button', class: 'btn small grow', onclick: () => store.update((s) => {
+    const n = count(s);
+    if (n >= MAX_POOLS) return;
+    s.shape.pools = [...(s.shape.pools || []), { x: [0.5, 0.25, 0.75, 0.4, 0.65, 0.15][n], y: [0.5, 0.3, 0.7, 0.75, 0.25, 0.6][n], size: 0.14 }];
+  }, { path: 'shape.pools' }) }, '+ Add pool');
+  const remove = h('button', { type: 'button', class: 'btn small grow', onclick: () => store.update((s) => {
+    if (count(s) > 1) s.shape.pools = s.shape.pools.slice(0, -1);
+  }, { path: 'shape.pools' }) }, 'Remove last');
+  const row = custom(h('div', { class: 'ctl' }, h('div', { class: 'palette-tools' }, add, remove)), {
+    when: is('pools'),
+    sync: (s) => { add.disabled = count(s) >= MAX_POOLS; remove.disabled = count(s) <= 1; },
+  });
+  const per = [];
+  for (let i = 0; i < MAX_POOLS; i++) {
+    const has = (s) => is('pools')(s) && count(s) > i;
+    per.push(
+      subhead(`Pool ${i + 1}`, { when: has }),
+      slider(store, { path: `shape.pools.${i}.x`, label: 'Across', min: -0.2, max: 1.2, step: 0.001, when: has }),
+      slider(store, { path: `shape.pools.${i}.y`, label: 'Down', min: -0.2, max: 1.2, step: 0.001, when: has }),
+      slider(store, { path: `shape.pools.${i}.size`, label: 'Size', min: 0.02, max: 0.8, step: 0.001, when: has }),
+    );
+  }
+  return [row, ...per];
 }
 
 function canvasSize(store) {
@@ -109,17 +156,16 @@ function canvasSize(store) {
   });
 }
 
-export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
+export function buildPanels({ store, ui, getLut, left, right }) {
   const all = [];
+  const secById = new Map();
   const add = (container, sec) => {
     container.append(sec.el);
     all.push(...sec.controls);
+    secById.set(sec.el.dataset.id, { sec, side: container === left ? 'left' : 'right' });
   };
 
-  const presets = custom(presetsEl);
-  add(left, section({ id: 'presets', title: 'Presets', items: [presets] }));
-
-
+  left.append(h('header', { class: 'view-head' }, h('div', { class: 'view-title-row' }, h('h2', { class: 'view-title' }, 'Design'))));
   add(left, section({ id: 'canvas', title: 'Canvas', items: [canvasSize(store)] }));
 
   const ge = gradientEditor(store, ui, getLut);
@@ -143,7 +189,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
         ],
       }),
       subhead('Cinematic palettes', { hint: 'Film-style color looks mapped onto your design by lightness' }),
-      palettePicker(store),
+      palettePicker(store, ui),
       subhead('Colors from a picture', { hint: 'Take a palette from a photo, a screenshot or the image layer' }),
       picturePalettes(store),
     ],
@@ -152,8 +198,9 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   add(left, section({
     id: 'shape', title: 'Shape', items: [
       modeGrid(store),
-      slider(store, { path: 'shape.angle', label: 'Angle', min: 0, max: 360, step: 1, unit: '°', when: not('radial', 'mesh', 'noise') }),
-      slider(store, { path: 'shape.zoom', label: 'Scale', min: 0.1, max: 4, step: 0.01, when: not('mesh') }),
+      ...styleControls(store),
+      slider(store, { path: 'shape.angle', label: 'Angle', min: 0, max: 360, step: 1, unit: '°', when: not('radial', 'mesh', 'noise', 'pools', ...STYLE_ONLY) }),
+      slider(store, { path: 'shape.zoom', label: 'Scale', min: 0.1, max: 4, step: 0.01, when: not('mesh', 'pools', ...STYLE_ONLY) }),
       slider(store, { path: 'shape.twist', label: 'Twist', min: -8, max: 8, step: 0.05, when: is('spiral') }),
       slider(store, { path: 'shape.focalX', label: 'Focal X', min: -0.95, max: 0.95, step: 0.005, when: is('radial'), hint: 'Shifts the inner colors toward one side, like light falling on a ball' }),
       slider(store, { path: 'shape.focalY', label: 'Focal Y', min: -0.95, max: 0.95, step: 0.005, when: is('radial') }),
@@ -175,22 +222,24 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'shape.balance', label: 'X ↔ Y balance', min: 0, max: 1, step: 0.01, when: (s) => s.shape.mode === 'curves' && s.shape.combine === 'average' }),
       slider(store, { path: 'shape.meshSoftness', label: 'Point sharpness', min: 0.5, max: 4, step: 0.05, when: is('mesh'), hint: 'Low = creamy blends, high = defined cells' }),
       note('Drag the color dots on the canvas. Select a stop in Colors to recolor it.', { when: is('mesh') }),
+      note('Each pool is a soft circle of the gradient: the last color at its middle, the first far from it. Where pools come close their colors run together.', { when: is('pools') }),
+      ...poolControls(store),
       slider(store, { path: 'shape.noiseScale', label: 'Noise scale', min: 0.2, max: 6, step: 0.05, when: is('noise') }),
       slider(store, { path: 'shape.noiseDetail', label: 'Noise detail', min: 1, max: 8, step: 1, integer: true, when: is('noise') }),
       slider(store, { path: 'shape.cx', label: 'Focus X', min: 0, max: 1, step: 0.001, when: is('radial', 'conic', 'diamond', 'spiral') }),
       slider(store, { path: 'shape.cy', label: 'Focus Y', min: 0, max: 1, step: 0.001, when: is('radial', 'conic', 'diamond', 'spiral') }),
-      subhead('Mapping'),
+      subhead('Mapping', { when: not(...STYLE_ONLY) }),
       segmented(store, {
-        path: 'shape.wrap', label: 'Edges', hint: 'What happens past the ends of the gradient', options: [
+        path: 'shape.wrap', label: 'Edges', when: not(...STYLE_ONLY), hint: 'What happens past the ends of the gradient', options: [
           { value: 'clamp', label: 'Clamp' },
           { value: 'repeat', label: 'Repeat' },
           { value: 'mirror', label: 'Mirror' },
         ],
       }),
-      slider(store, { path: 'shape.repeat', label: 'Repeat', min: 0.25, max: 10, step: 0.01, unit: '×', when: not('mesh') }),
-      slider(store, { path: 'shape.offset', label: 'Offset', min: -1, max: 1, step: 0.001 }),
-      slider(store, { path: 'shape.bands', label: 'Bands', min: 0, max: 32, step: 1, integer: true, hint: 'Posterize into stripes (0 = off)', when: not('mesh'), format: (v) => (v >= 2 ? String(v) : 'Off') }),
-      slider(store, { path: 'shape.feather', label: 'Band feather', min: 0, max: 1, step: 0.01, when: (s) => s.shape.mode !== 'mesh' && s.shape.bands >= 2 }),
+      slider(store, { path: 'shape.repeat', label: 'Repeat', min: 0.25, max: 10, step: 0.01, unit: '×', when: not('mesh', ...STYLE_ONLY) }),
+      slider(store, { path: 'shape.offset', label: 'Offset', min: -1, max: 1, step: 0.001, when: not(...STYLE_ONLY) }),
+      slider(store, { path: 'shape.bands', label: 'Bands', min: 0, max: 32, step: 1, integer: true, hint: 'Posterize into stripes (0 = off)', when: not(...SPOT_MODES), format: (v) => (v >= 2 ? String(v) : 'Off') }),
+      slider(store, { path: 'shape.feather', label: 'Band feather', min: 0, max: 1, step: 0.01, when: (s) => !SPOT_MODES.includes(s.shape.mode) && s.shape.bands >= 2 }),
     ],
   }));
 
@@ -230,8 +279,16 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
 
   addR(section({
     id: 'customize', title: 'Customize', hint: 'The most important controls for the current preset',
-    badge: (s) => (s.preset ? 'Preset' : ''), items: customizeControls(store),
+    badge: (s) => (s.preset ? 'Preset' : ''), items: customizeControls(store, ui),
   }), { label: 'Customize', active: (s) => !!s.preset });
+
+  // Texture right under Customize, at the top of the right panel: one click from any preset.
+  addR(section({
+    id: 'texture', title: 'Texture', fresh: isNew('texture'),
+    hint: 'Paper, crumpled paper, scratches, dust, old film, canvas or plaster over the whole design',
+    badge: (s) => (s.texture.type !== 'none' && s.texture.amount > 0 ? textureLabel(s.texture.type) : 'Off'),
+    items: textureControls(store),
+  }), { label: 'Texture', active: (s) => s.texture.type !== 'none' && s.texture.amount > 0, fresh: isNew('texture') });
 
   addR(section({
     id: 'objects', title: 'Objects',
@@ -240,16 +297,30 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   }), { label: 'Objects', active: (s) => s.elements.some((e) => e.on) });
 
   addR(section({
+    id: 'shapes', title: 'Shapes', fresh: isNew('shapes'),
+    hint: 'Lines, boxes, circles, brackets and more, drawn over the background',
+    badge: (s) => (s.shapes.length ? `${s.shapes.length}` : 'None'),
+    items: shapeControls(store, ui),
+  }), { label: 'Shapes', active: (s) => s.shapes.some((sh) => sh.on), fresh: isNew('shapes') });
+
+  addR(section({
+    id: 'shadows', title: 'Shadows', fresh: isNew('shadows'),
+    hint: 'Soft shadows of leaves, a window or a shape, falling over the design',
+    badge: (s) => (s.shadows.on && s.shadows.items.length ? `${s.shadows.items.length}` : 'Off'),
+    items: shadowControls(store, ui),
+  }), { label: 'Shadows', active: (s) => s.shadows.on && s.shadows.items.some((it) => it.on), fresh: isNew('shadows') });
+
+  addR(section({
     id: 'image', title: 'Image',
     badge: (s) => (s.image.asset && s.image.on ? (s.image.place === 'over' ? 'On top' : 'Behind glass') : 'Off'),
     items: imageLayerControls(store),
   }), { label: 'Image', active: (s) => !!s.image.asset && s.image.on });
 
   addR(section({
-    id: 'text', title: 'Text',
+    id: 'text', title: 'Text', fresh: isNew('more-text'),
     badge: (s) => (s.text.on ? (s.text.place === 'over' ? 'On top' : 'Behind glass') : 'Off'),
-    items: textLayerControls(store),
-  }), { label: 'Text', active: (s) => s.text.on });
+    items: [...textLayerControls(store), ...textBlockControls(store, ui)],
+  }), { label: 'Text', active: (s) => s.text.on, fresh: isNew('more-text') });
 
   addR(section({
     id: 'warp', title: 'Warp', badge: (s) => (s.distort.warp > 0 || s.distort.liquid > 0 ? 'On' : 'Off'), items: [
@@ -258,7 +329,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'distort.warpScale', label: 'Scale', min: 0.2, max: 6, step: 0.01 }),
       slider(store, { path: 'distort.warpDetail', label: 'Detail', min: 1, max: 8, step: 1, integer: true, hint: 'Noise octaves' }),
       slider(store, { path: 'distort.flow', label: 'Flow', min: 0, max: 1.5, step: 0.01, hint: 'Advects fine detail along the larger currents' }),
-      slider(store, { path: 'distort.warpStretch', label: 'Stretch', min: 0, max: 1.5, step: 0.01, when: (s) => s.distort.warp > 0 || s.distort.liquid > 0, hint: 'Pulls the folds into long strands, like silk, flames or smoke' }),
+      slider(store, { path: 'distort.warpStretch', label: 'Stretch', min: 0, max: 3, step: 0.01, when: (s) => s.distort.warp > 0 || s.distort.liquid > 0, hint: 'Pulls the folds into long strands, like silk, flames or smoke' }),
       slider(store, { path: 'distort.warpStretchAngle', label: 'Stretch direction', min: 0, max: 180, step: 1, unit: '°', when: (s) => (s.distort.warp > 0 || s.distort.liquid > 0) && s.distort.warpStretch > 0 }),
       slider(store, { path: 'distort.seed', label: 'Seed', min: 0, max: 999, step: 1, integer: true }),
       subhead('Blur'),
@@ -349,6 +420,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'glass.maskRefract', label: 'Edge refraction', min: 0, max: 1.5, step: 0.01, when: masked, hint: 'Bends the background along the inside of the edge, like thick liquid glass' }),
       slider(store, { path: 'glass.maskBevel', label: 'Edge width', min: 0.005, max: 0.3, step: 0.001, when: (s) => masked(s) && s.glass.maskRefract > 0 }),
       slider(store, { path: 'glass.maskShadow', label: 'Shadow', min: 0, max: 1, step: 0.01, when: (s) => masked(s) && !s.glass.maskInvert, hint: 'A soft shadow under the pane' }),
+      slider(store, { path: 'glass.maskSheen', label: 'Top light', min: 0, max: 1.5, step: 0.01, when: masked, hint: 'Light from above: the pane glows in its tint along the top and darkens toward the bottom, like dark glass' }),
       note('Drag the square handle on the canvas to move the glass, and the round corner handle to resize it.', { when: masked }),
 
       subhead('Texture', { when: (s) => glassOn(s) && !glassIs('clear')(s) }),
@@ -357,13 +429,19 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'glass.angle', label: 'Angle', min: 0, max: 180, step: 1, unit: '°', when: (s) => glassOn(s) && !glassIs('rings', 'frosted', 'clear')(s) }),
       slider(store, { path: 'glass.curve', label: 'Lens curve', min: 0, max: 1.5, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s), hint: 'Shape of each lens: flat to strongly curved (bubble size for Bubbles)' }),
       slider(store, { path: 'glass.wave', label: 'Wave', min: 0, max: 1.5, step: 0.01, when: glassIs('waves') }),
+      slider(store, { path: 'glass.wave', label: 'Slide', min: 0, max: 1.5, step: 0.01, when: glassIs('reeded'), hint: 'Slides each reed along its length, so the picture steps from reed to reed' }),
       slider(store, { path: 'glass.irregular', label: 'Irregular', min: 0, max: 1, step: 0.01, when: glassIs('ribs', 'waves', 'rings', 'tiles', 'diamonds'), hint: 'Uneven, hand-made widths' }),
+      slider(store, { path: 'glass.irregular', label: 'Uneven slide', min: 0, max: 1, step: 0.01, when: (s) => glassIs('reeded')(s) && s.glass.wave > 0, hint: 'Some reeds slide more than others' }),
+      slider(store, { path: 'glass.tilt', label: 'View angle', min: -1, max: 1, step: 0.01, when: glassIs('reeded'), hint: 'Looks at the reeds from one side: one edge of each reed bends hard, the other gently' }),
       subhead('Light', { when: (s) => glassOn(s) && !glassIs('clear')(s) }),
       slider(store, { path: 'glass.light', label: 'Highlight', min: -1, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s) }),
       slider(store, { path: 'glass.shadow', label: 'Edge shadow', min: 0, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s) }),
       slider(store, { path: 'glass.frost', label: 'Frost', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Frosted, sandblasted scatter' }),
       slider(store, { path: 'glass.dispersion', label: 'Dispersion', min: 0, max: 1, step: 0.01, when: glassOn, hint: 'Rainbow color fringes at the glass edges' }),
       slider(store, { path: 'glass.drift', label: 'Drift', min: -6, max: 6, step: 1, integer: true, unit: '/loop', when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s), hint: 'Glass slides (or shards shimmer) a whole number of times per loop' }),
+      slider(store, { path: 'glass.slideSpeed', label: 'Slide motion', min: -4, max: 4, step: 1, integer: true, unit: '/loop', when: (s) => glassIs('reeded')(s) && s.output === 'motion' && s.glass.wave > 0, hint: 'The slide travels across the reeds as a wave, a whole number of times per loop' }),
+      slider(store, { path: 'glass.sway', label: 'Sway', min: 0, max: 0.15, step: 0.001, when: (s) => glassIs('reeded')(s) && s.output === 'motion', hint: 'The light behind the glass sways in a figure of eight, so its lines roll through the reeds' }),
+      slider(store, { path: 'glass.swayCycles', label: 'Sway cycles', min: 1, max: 4, step: 1, integer: true, unit: '/loop', when: (s) => glassIs('reeded')(s) && s.output === 'motion' && s.glass.sway > 0 }),
       note('Looking for a single glass ball? Add a Lens orb in Objects: it has its own position and motion.', { when: glassOn }),
     ],
   }), { label: 'Glass', active: glassOn });
@@ -374,11 +452,11 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   const hasLayer = (s) => !!lay(s);
   const lt = (...types) => (s) => hasLayer(s) && types.includes(lay(s).type);
   const ltNot = (...types) => (s) => hasLayer(s) && !types.includes(lay(s).type);
-  const LINE_TYPES = ['grid', 'lines', 'waves', 'hex', 'rings', 'perspective', 'crosshatch', 'zigzag', 'triangles', 'contours'];
+  const LINE_TYPES = ['grid', 'lines', 'waves', 'hex', 'rings', 'perspective', 'crosshatch', 'zigzag', 'triangles', 'contours', 'marks'];
   const layerDef = (k) => defaultPatternLayer()[k];
   const LS = (k, o) => slider(store, { path: L(k), def: layerDef(k), ...o });
   addR(section({
-    id: 'pattern', title: 'Pattern', badge: (s) => (s.patterns.length ? `${s.patterns.length} layer${s.patterns.length > 1 ? 's' : ''}` : 'Off'), items: [
+    id: 'pattern', title: 'Pattern', fresh: isNew('grid-marks'), badge: (s) => (s.patterns.length ? `${s.patterns.length} layer${s.patterns.length > 1 ? 's' : ''}` : 'Off'), items: [
       patternLayers(store, ui),
       note('Stack up to 4 pattern layers (grids, dots, lines, contours and more) on any preset.', { when: (s) => !s.patterns.length }),
       select(store, { path: L('type'), label: 'Type', options: PATTERN_TYPES, when: hasLayer }),
@@ -396,6 +474,8 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       LS('offsetX', { label: 'Position X', min: -1200, max: 1200, step: 0.5, unit: 'px', when: ltNot('contours') }),
       LS('offsetY', { label: 'Position Y', min: -1200, max: 1200, step: 0.5, unit: 'px', when: ltNot('contours', 'perspective') }),
       LS('horizon', { label: 'Horizon', min: 0, max: 1, step: 0.005, when: lt('perspective'), hint: 'Height of the horizon line (0 = top)' }),
+      segmented(store, { path: L('markShape'), label: 'Marks', options: MARK_SHAPES, when: lt('marks'), hint: 'What sits where the lines of a grid of this cell size cross' }),
+      LS('markSize', { label: 'Mark size', min: 0.005, max: 0.5, step: 0.001, when: lt('marks'), hint: 'Length of each arm (or a dot\'s radius), as a share of a cell. Add a Grid layer with the same cell size for lines between them' }),
       subhead('Line details', { when: lt('grid', 'lines', 'perspective', 'hex', 'rings', 'crosshatch', 'zigzag', 'triangles', 'waves', 'contours') }),
       LS('subdiv', { label: 'Subdivisions', min: 0, max: 10, step: 1, integer: true, format: (v) => (v >= 2 ? String(v) : 'Off'), when: lt('grid', 'lines', 'perspective'), hint: 'Minor lines inside every cell' }),
       LS('minor', { label: 'Minor line opacity', min: 0, max: 1, step: 0.01, when: (s) => lt('grid', 'lines', 'perspective')(s) && lay(s).subdiv >= 2 }),
@@ -424,7 +504,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   const dotsOn = (s) => s.dots.on;
   const motion = (s) => s.output === 'motion';
   addR(section({
-    id: 'dots', title: 'Dots', badge: (s) => (s.dots.on ? DOT_LAYOUTS.find((d) => d.value === s.dots.layout)?.label : 'Off'), items: [
+    id: 'dots', title: 'Dots', fresh: isNew('dot-wave'), badge: (s) => (s.dots.on ? DOT_LAYOUTS.find((d) => d.value === s.dots.layout)?.label : 'Off'), items: [
       toggle(store, { path: 'dots.on', label: 'Show dots' }),
       choices(store, { path: 'dots.layout', label: 'Layout', columns: 4, options: DOT_LAYOUTS, when: dotsOn }),
       choices(store, { path: 'dots.shape', label: 'Shape', columns: 3, options: DOT_SHAPES, when: dotsOn }),
@@ -448,6 +528,15 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       toggle(store, { path: 'dots.invert', label: 'Bigger dots in light areas', when: (s) => dotsOn(s) && s.dots.halftone > 0 }),
       slider(store, { path: 'dots.matte', label: 'Background dim', min: 0, max: 1, step: 0.01, when: dotsOn, hint: 'Darkens the space between dots. With “From background” it makes an LED-screen look' }),
       slider(store, { path: 'dots.fade', label: 'Edge fade', min: 0, max: 1, step: 0.01, when: dotsOn }),
+      subhead('Wave edge', { when: dotsOn }),
+      segmented(store, { path: 'dots.edge', label: 'Edge', when: dotsOn, hint: 'Dots only below (or above) a wavy line that moves like a sound wave', options: [
+        { value: 'none', label: 'Off' }, { value: 'below', label: 'Dots below' }, { value: 'above', label: 'Dots above' },
+      ] }),
+      slider(store, { path: 'dots.edgeLevel', label: 'Line height', min: 0, max: 1, step: 0.005, when: (s) => dotsOn(s) && s.dots.edge !== 'none', hint: 'Where the line sits: 0 is the top of the canvas, 1 the bottom' }),
+      slider(store, { path: 'dots.edgeHeight', label: 'Wave height', min: 0, max: 0.4, step: 0.001, when: (s) => dotsOn(s) && s.dots.edge !== 'none' }),
+      slider(store, { path: 'dots.edgeDetail', label: 'Wave detail', min: 0.3, max: 12, step: 0.1, when: (s) => dotsOn(s) && s.dots.edge !== 'none', hint: 'Few long swells or many small ripples' }),
+      slider(store, { path: 'dots.edgeSoft', label: 'Edge softness', min: 0, max: 1, step: 0.01, when: (s) => dotsOn(s) && s.dots.edge !== 'none', hint: 'Dots grow smaller toward the line' }),
+      slider(store, { path: 'dots.edgeSpeed', label: 'Wave motion', min: 0, max: 4, step: 1, integer: true, format: (v) => (v > 0 ? `${v}×` : 'Still'), when: (s) => dotsOn(s) && s.dots.edge !== 'none' && motion(s), hint: 'How many times the wave rolls per loop (loops seamlessly)' }),
       subhead('Warp', { when: dotsOn }),
       slider(store, { path: 'dots.warp', label: 'Warp', min: 0, max: 2, step: 0.01, when: dotsOn, hint: 'Bends the rows of dots into smooth, flowing waves' }),
       slider(store, { path: 'dots.warpScale', label: 'Warp size', min: 0.15, max: 4, step: 0.01, when: (s) => dotsOn(s) && s.dots.warp > 0, hint: 'Small values give tight ripples, large values slow, wide bends' }),
@@ -462,7 +551,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'dots.scrollX', label: 'Orbit', min: -8, max: 8, step: 1, integer: true, when: (s) => dotsOn(s) && motion(s) && s.dots.layout === 'radial' }),
       slider(store, { path: 'dots.scrollY', label: 'Scroll Y', min: -8, max: 8, step: 1, integer: true, unit: 'cells', when: (s) => dotsOn(s) && motion(s) && s.dots.layout !== 'radial' }),
     ],
-  }), { label: 'Dots', active: dotsOn });
+  }), { label: 'Dots', active: dotsOn, fresh: isNew('dot-wave') });
 
   // ---- Glitter
   const glitterOn = (s) => s.glitter.amount > 0;
@@ -484,7 +573,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
   }), { label: 'Glitter', active: glitterOn });
 
   addR(section({
-    id: 'texture', title: 'Grain', badge: (s) => (s.effects.grain > 0 || s.effects.stipple > 0 ? 'On' : 'Off'), items: [
+    id: 'grain', title: 'Grain', badge: (s) => (s.effects.grain > 0 || s.effects.stipple > 0 ? 'On' : 'Off'), items: [
       slider(store, { path: 'effects.grain', label: 'Grain', min: 0, max: 1, step: 0.005 }),
       slider(store, { path: 'effects.grainSize', label: 'Grain size', min: 0.5, max: 8, step: 0.1, when: (s) => s.effects.grain > 0 }),
       select(store, { path: 'effects.grainBlend', label: 'Blend', options: BLEND_OPTIONS, when: (s) => s.effects.grain > 0 }),
@@ -498,6 +587,21 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
     ],
   }), { label: 'Grain', active: (s) => s.effects.grain > 0 || s.effects.stipple > 0 });
 
+  const crtOn = (s) => s.effects.crt > 0;
+  addR(section({
+    id: 'crt', title: 'CRT screen', fresh: isNew('crt'), badge: (s) => (crtOn(s) ? CRT_MASKS.find((m) => m.value === s.effects.crtMask)?.label || 'On' : 'Off'), items: [
+      slider(store, { path: 'effects.crt', label: 'Amount', min: 0, max: 1, step: 0.01, format: (v) => (v > 0 ? v.toFixed(2) : 'Off'), hint: 'The design shown on a picture tube, seen up close: red, green and blue phosphors behind a mask' }),
+      segmented(store, { path: 'effects.crtMask', label: 'Mask', when: crtOn, options: CRT_MASKS }),
+      slider(store, { path: 'effects.crtSize', label: 'Mask size', min: 1.5, max: 16, step: 0.1, unit: 'px', when: crtOn, hint: 'One red, green and blue set, in pixels at 1080p (bigger exports scale it up)' }),
+      slider(store, { path: 'effects.crtScan', label: 'Scanlines', min: 0, max: 1, step: 0.01, when: crtOn }),
+      slider(store, { path: 'effects.crtGlow', label: 'Glow', min: 0, max: 1, step: 0.01, when: crtOn, hint: 'Bright parts glow over the mask, as phosphors do; dark parts keep crisp dots' }),
+      slider(store, { path: 'effects.crtFringe', label: 'Color fringe', min: 0, max: 1, step: 0.01, when: crtOn, hint: 'Red, green and blue land slightly apart, like an old tube’s beams' }),
+      slider(store, { path: 'effects.crtCurve', label: 'Curved glass', min: 0, max: 1, step: 0.01, when: crtOn, hint: 'The picture bulges and its corners round off into a dark frame' }),
+      slider(store, { path: 'effects.crtMoire', label: 'Moiré', min: 0, max: 1, step: 0.01, when: crtOn, hint: 'The mask bends in slow waves, like a screen photographed up close' }),
+      slider(store, { path: 'effects.crtRoll', label: 'Rolling bar', min: 0, max: 1, step: 0.01, when: (s) => crtOn(s) && motion(s), hint: 'A brighter band rolls down the screen once a loop' }),
+    ],
+  }), { label: 'CRT', active: crtOn, fresh: isNew('crt') });
+
   addR(section({
     id: 'light', title: 'Light & lens', open: false, items: [
       slider(store, { path: 'effects.glow', label: 'Glow', min: 0, max: 2, step: 0.01, hint: 'Bloom around bright areas' }),
@@ -507,6 +611,11 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'effects.chroma', label: 'Chromatic aberration', min: 0, max: 1, step: 0.005 }),
       slider(store, { path: 'effects.vignette', label: 'Vignette', min: 0, max: 1, step: 0.01 }),
       slider(store, { path: 'effects.vignetteSoft', label: 'Vignette softness', min: 0, max: 1, step: 0.01, when: (s) => s.effects.vignette > 0 }),
+      segmented(store, { path: 'effects.vignetteShape', label: 'Vignette shape', when: (s) => s.effects.vignette > 0, options: [
+        { value: 'round', label: 'Round' },
+        { value: 'frame', label: 'Frame', title: 'Follows the edges of the picture with rounded corners, like light through a film gate' },
+      ] }),
+      slider(store, { path: 'effects.vignetteRound', label: 'Corners', min: 0, max: 1, step: 0.01, when: (s) => s.effects.vignette > 0 && s.effects.vignetteShape === 'frame', hint: 'Low = round like an oval, high = square corners' }),
       subhead('Retro'),
       slider(store, { path: 'effects.dither', label: 'Dither levels', min: 0, max: 16, step: 1, integer: true, format: (v) => (v >= 2 ? String(v) : 'Off'), hint: 'Ordered (Bayer) dithering with N levels per channel' }),
       slider(store, { path: 'effects.ditherScale', label: 'Dither pixel', min: 1, max: 12, step: 0.5, when: (s) => s.effects.dither >= 2 }),
@@ -547,7 +656,7 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       slider(store, { path: 'anim.curveWave', label: 'Curve wave', min: 0, max: 1, step: 0.01, when: cv, hint: 'A travelling wave that bends both curves' }),
       slider(store, { path: 'anim.curveWaveFreq', label: 'Wave count', min: 0.5, max: 8, step: 0.1, when: (s) => cv(s) && s.anim.curveWave > 0 }),
       slider(store, { path: 'anim.curveWaveSpeed', label: 'Wave cycles', min: -6, max: 6, step: 1, integer: true, when: (s) => cv(s) && s.anim.curveWave > 0 }),
-      slider(store, { path: 'anim.meshMotion', label: 'Mesh orbit', min: 0, max: 1, step: 0.01, when: is('mesh') }),
+      slider(store, { path: 'anim.meshMotion', label: 'Mesh orbit', min: 0, max: 1, step: 0.01, when: is(...SPOT_MODES) }),
       slider(store, { path: 'anim.wavesSpeed', label: 'Wave travel', min: -6, max: 6, step: 1, integer: true, when: (s) => s.distort.waves > 0 }),
       slider(store, { path: 'anim.rippleSpeed', label: 'Ripple travel', min: -8, max: 8, step: 1, integer: true, when: (s) => s.distort.ripple > 0 }),
       slider(store, { path: 'anim.hueCycle', label: 'Hue cycle', min: -3, max: 3, step: 1, integer: true, unit: 'turns' }),
@@ -566,12 +675,27 @@ export function buildPanels({ store, ui, getLut, presetsEl, left, right }) {
       type: 'button', class: 'nav-chip',
       onclick: () => {
         sec.open();
-        sec.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        requestAnimationFrame(() => sec.el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
       },
-    }, h('span', { class: 'chip-dot' }), chip.label);
+    }, h('span', { class: 'chip-dot' }), chip.label, chip.fresh ? newBadge('mini') : null);
     return { b, chip, sec };
   });
-  right.prepend(h('nav', { class: 'panel-nav', 'aria-label': 'Effect sections' }, chips.map((c) => c.b)));
+  const nav = h('nav', { class: 'panel-nav', 'aria-label': 'Effect sections' }, chips.map((c) => c.b));
+  right.prepend(nav);
+  // A section brought into view stops just below the chips (they stay on top as it scrolls), not
+  // under them.
+  const navHeight = () => right.style.setProperty('--nav-h', `${nav.offsetHeight}px`);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(navHeight).observe(nav);
+  navHeight();
+
+  /** Open a section by id and bring it into view (the side it lives on is shown first). */
+  ui.openSection = (id) => {
+    const hit = secById.get(id);
+    if (!hit) return;
+    ui.revealPanel?.(hit.side);
+    hit.sec.open();
+    requestAnimationFrame(() => hit.sec.el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
 
   function sync(state) {
     for (const c of all) {
@@ -615,6 +739,7 @@ function keyframeSummary(store, ui) {
 const GLASS_STYLES = [
   { value: 'none', label: 'Off', glyph: 'g-off' },
   { value: 'ribs', label: 'Ribs', glyph: 'g-ribs' },
+  { value: 'reeded', label: 'Reeded', glyph: 'g-reeded', title: 'Reeded glass: each reed magnifies its middle and stretches the light toward its edges' },
   { value: 'waves', label: 'Waves', glyph: 'g-waves' },
   { value: 'rings', label: 'Rings', glyph: 'g-rings' },
   { value: 'tiles', label: 'Tiles', glyph: 'g-tiles' },
@@ -650,6 +775,12 @@ const DOT_SHAPES = [
   { value: 'plus', label: 'Plus', char: '✚' },
 ];
 
+const CRT_MASKS = [
+  { value: 'dots', label: 'Dots', title: 'Shadow mask: red, green and blue dots in triangles, like most TVs' },
+  { value: 'grille', label: 'Grille', title: 'Aperture grille: unbroken upright stripes, like a Trinitron' },
+  { value: 'slot', label: 'Slot', title: 'Slot mask: stripes cut into staggered slots, like an arcade monitor' },
+  { value: 'lcd', label: 'LCD', title: 'A flat screen up close: square pixels of three upright bars' },
+];
 const GLITTER_SHAPES = [
   { value: 'star', label: 'Star', char: '✦' },
   { value: 'star6', label: '6-ray', char: '✶' },
@@ -673,9 +804,16 @@ const PATTERN_TYPES = [
   { value: 'hex', label: 'Hexagons' },
   { value: 'triangles', label: 'Triangles' },
   { value: 'cross', label: 'Plus signs' },
+  { value: 'marks', label: 'Grid marks' },
   { value: 'scanlines', label: 'Scanlines' },
   { value: 'contours', label: 'Contour lines' },
   { value: 'rings', label: 'Rings' },
+];
+
+const MARK_SHAPES = [
+  { value: 'plus', label: '+ Plus' },
+  { value: 'dot', label: '• Dot' },
+  { value: 'x', label: '× Cross' },
 ];
 
 const TYPE_LABEL = Object.fromEntries(PATTERN_TYPES.map((t) => [t.value, t.label]));
@@ -742,17 +880,15 @@ function patternLayers(store, ui) {
     sync(state) {
       const n = state.patterns.length;
       if (ui.patternLayer >= n) ui.patternLayer = Math.max(0, n - 1);
-      tabs.innerHTML = '';
-      state.patterns.forEach((l, i) => {
-        tabs.append(h('button', {
+      fillOnChange(tabs, JSON.stringify([ui.patternLayer, state.patterns.map((l) => [l.type, l.on])]), () => state.patterns.map((l, i) =>
+        h('button', {
           type: 'button', role: 'tab', class: `layer-tab${i === ui.patternLayer ? ' active' : ''}${l.on ? '' : ' muted'}`,
           title: `${TYPE_LABEL[l.type] || l.type}${l.on ? '' : ' (hidden)'}`,
           onclick: () => {
             ui.patternLayer = i;
             store.emit({ path: 'patterns' });
           },
-        }, h('span', { class: 'layer-num' }, String(i + 1)), TYPE_LABEL[l.type] || l.type));
-      });
+        }, h('span', { class: 'layer-num' }, String(i + 1)), TYPE_LABEL[l.type] || l.type)));
       addBtn.disabled = n >= MAX_PATTERN_LAYERS;
       tools.hidden = n === 0;
       dupBtn.disabled = n >= MAX_PATTERN_LAYERS;

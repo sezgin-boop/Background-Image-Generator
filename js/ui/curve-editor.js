@@ -278,7 +278,9 @@ export function curveEditor(store, getLut) {
     el: root,
     sync: () => {
       keyCurve.sync();
-      draw();
+      // Hidden (another panel is open): skip the drawing. It is redrawn when it shows again, as
+      // its size changes then.
+      if (canvas.offsetParent !== null) draw();
     },
     setActive(id) {
       if (active !== id) sel = 1;

@@ -14,19 +14,23 @@ const ACCT_KEY = 'backdrop:license:account';
 const RECHECK_MS = 24 * 3600 * 1000; // ask the license server again after a day
 
 /** Presets that are part of Pro (free users can open and edit them; exports carry a watermark). */
-export const PRO_PRESETS = new Set(SCENE_PRESETS.filter((p) => (p.tags || []).some((t) => ['moodboard', 'chromatic', 'light', 'type'].includes(t))).map((p) => p.id));
+// Pro presets carry `pro: true` (not a category), so moving a preset to another tab never changes
+// whether it is free.
+export const PRO_PRESETS = new Set(SCENE_PRESETS.filter((p) => p.pro).map((p) => p.id));
 
 /** Free images: up to 2× the canvas size, and no side longer than 4K. */
 export const FREE_IMAGE_SCALE = 2;
 export const FREE_IMAGE_SIDE = 3840;
-/** Video resolutions (shorter side) available without Pro: everything up to 1440p. */
-export const FREE_VIDEO_SHORT = [720, 1080, 1440];
+/** Video resolutions (shorter side) available without Pro: 720p and 1080p. */
+export const FREE_VIDEO_SHORT = [720, 1080];
 /** Free videos: up to 30 fps, one loop per file, Standard or High quality. */
 export const FREE_MAX_FPS = 30;
 export const FREE_VIDEO_QUALITY = ['standard', 'high'];
 /** Free exports (images, videos and GIFs) allowed per day and per month. */
 export const FREE_EXPORTS_DAY = 5;
 export const FREE_EXPORTS_MONTH = 20;
+/** Layouts is free to use, with this many exports a day (a whole carousel is one); Pro: unlimited. */
+export const LAYOUT_EXPORTS_DAY = 2;
 
 /** The Pro content a design uses, as short labels (empty for a free design). */
 export function proContent(state) {

@@ -1,5 +1,7 @@
 // Canvas size presets and curated scene presets (partial states merged onto defaults).
 
+import { STYLE_PALETTES, styleStops } from './styles.js';
+
 export const SIZE_PRESETS = [
   { group: 'Desktop', items: [
     { id: 'fhd', label: 'Full HD', w: 1920, h: 1080 },
@@ -44,6 +46,7 @@ const keyed = (path, list, o = {}) => ({ path, mode: 'keys', label: o.label, min
 const C = {
   stop: (i, label) => ({ kind: 'color', path: `gradient.stops.${i}.color`, label }),
   stops: (list, label) => ({ kind: 'color', paths: list.map((i) => `gradient.stops.${i}.color`), label }),
+  colors: (paths, label) => ({ kind: 'color', paths, label }),
   color: (path, label) => ({ kind: 'color', path, label }),
   num: (path, label, min, max, step = 0.01, o = {}) => ({ kind: 'slider', path, label, min, max, step, ...o }),
   int: (path, label, min, max, o = {}) => ({ kind: 'slider', path, label, min, max, step: 1, integer: true, ...o }),
@@ -55,6 +58,22 @@ const C = {
   pointX: (curve, i, label, o = {}) => ({ kind: 'slider', path: `shape.${curve}.${i}.0`, label, min: 0.02, max: 0.98, step: 0.005, ...o }),
 };
 const onMotion = (s) => s.output === 'motion';
+const SOLID_OPTIONS = [['sphere', 'Ball'], ['torus', 'Donut'], ['cube', 'Cube'], ['pill', 'Pill'], ['gem', 'Gem'], ['plus', '+'], ['asterisk', '*'], ['hash', '#'], ['star', '★']].map(([value, label]) => ({ value, label }));
+const MATERIAL_OPTIONS = [['glass', 'Glass'], ['chrome', 'Chrome'], ['clay', 'Clay'], ['iridescent', 'Pearl']].map(([value, label]) => ({ value, label }));
+/**
+ * Customize for the grid presets: a Grid layer (0) and a Grid marks layer (1) of the same cell size.
+ * fine: the grid has fine lines inside each cell; shapes: the marks can be plus signs, dots or
+ * crosses; scroll: the grid can travel up the screen.
+ */
+const GRID_CONTROLS = ({ ground, lines, marks, fine = false, shapes = false, scroll = false }) => [
+  C.stops([0, 1, 2], ground), C.color('patterns.0.color', lines), C.num('patterns.0.opacity', `${lines} strength`, 0, 1),
+  ...(fine ? [C.num('patterns.0.minor', 'Fine lines', 0, 1)] : []),
+  C.color('patterns.1.color', marks), C.num('patterns.1.markSize', marks === 'Dots' ? 'Dot size' : 'Mark size', 0.005, 0.3, 0.001),
+  ...(shapes ? [C.seg('patterns.1.markShape', 'Mark', [['plus', '+ Plus'], ['dot', '• Dot'], ['x', '× Cross']].map(([value, label]) => ({ value, label })))] : []),
+  { kind: 'slider', paths: ['patterns.0.scale', 'patterns.1.scale'], label: 'Grid size', min: 20, max: 600, step: 0.5, unit: 'px' },
+  ...(scroll ? [{ kind: 'slider', paths: ['patterns.0.scrollY', 'patterns.1.scrollY'], label: 'Scroll', min: -6, max: 6, step: 1, integer: true, unit: 'cells', when: onMotion }] : []),
+  ctl.grain,
+];
 const ctl = {
   grain: C.num('effects.grain', 'Grain', 0, 1, 0.005),
   blur: C.num('distort.blur', 'Blur', 0, 1, 0.005),
@@ -81,9 +100,333 @@ const ctl = {
   ],
 };
 
+// Ribbon halos: a particle band (element 0) around a solid core ring (element 1). Size, wobble and
+// motion are set on both together.
+const both = (key) => ['elements.0.' + key, 'elements.1.' + key];
+const ribbonHaloControls = [
+  C.elColor(1, 'color', 'Core'), C.elColor(0, 'glowColor', 'Band'), C.colors(['elements.0.accent', 'elements.1.accent'], 'Haze'), C.stop(0, 'Background'),
+  { kind: 'slider', path: 'elements.0.size', paths: both('size'), label: 'Size', min: 0.05, max: 0.5, step: 0.001 },
+  C.el(0, 'spread', 'Band width', 0, 0.15, 0.001), C.el(0, 'offset', 'Open side', 0, 0.3, 0.001), C.el(0, 'strands', 'Strands', 1, 48, 1, { integer: true }),
+  C.el(0, 'arc', 'Band drawn', 0.2, 1, 0.01, { hint: 'How much of the circle the band goes round (1 closes it)' }),
+  C.el(1, 'arc', 'Core drawn', 0.2, 1, 0.01, { hint: 'How much of the circle the core ring goes round (1 closes it)' }),
+  { kind: 'slider', path: 'elements.0.spiral', paths: both('spiral'), label: 'Spiral', min: -0.6, max: 0.6, step: 0.01, hint: 'An open ring winds outward, so its ends pass each other' },
+  C.el(0, 'dust', 'Particles', 0, 1), C.el(0, 'haze', 'Haze', 0, 2), C.el(1, 'brightness', 'Core', 0, 2),
+  C.head('Motion', onMotion),
+  C.el(0, 'spin', 'Band turns', -4, 4, 1, { integer: true, when: onMotion }), C.el(1, 'spin', 'Core turns', -4, 4, 1, { integer: true, when: onMotion }),
+  C.el(0, 'orbit', 'Particle orbit', -3, 3, 1, { integer: true, when: onMotion, hint: 'Turns the particles make round the ring per loop' }),
+  C.el(0, 'twinkle', 'Twinkle', 0, 1, 0.01, { when: onMotion }),
+  { kind: 'slider', path: 'elements.0.flow', paths: both('flow'), label: 'Twist flow', min: -4, max: 4, step: 1, integer: true, when: onMotion },
+  ctl.speed,
+];
+
+// ---- Film grain: soft, out-of-focus color shapes under heavy grain, each slowly breathing. Four
+// shapes (a licking flame, a glowing wave, a chevron stroke, a moon in static) in several looks.
+// They move by a slow drift of the warp round a small circle (no swirl), so a 12-second loop stays calm.
+const filmDistort = (o) => ({ warp: 0, warpScale: 1, warpDetail: 2, liquid: 0, flow: 0.4, warpStretch: 0, warpStretchAngle: 90, blur: 0, ...o });
+const filmEffects = (o) => ({ grain: 0.22, grainSize: 1, grainMono: true, grainBlend: 'overlay', grainFps: 12, glow: 0, vignette: 0, ...o });
+const filmAnim = (o) => ({ evolve: 0, drift: 0.05, duration: 12, meshMotion: 0, ...o });
+const filmMotion = [
+  C.num('anim.drift', 'Drift', 0, 0.3, 0.005, { when: onMotion, hint: 'How far the shapes drift round per loop (0 keeps them still)' }),
+  C.int('anim.evolve', 'Swirl', 0, 4, { when: onMotion, hint: 'How many times the shapes swirl and settle per loop, on top of the drift' }),
+  ctl.speed,
+];
+const filmFlame = (list, seed) => ({
+  gradient: { space: 'oklab', stops: stops(list) },
+  shape: { mode: 'linear', angle: 90, zoom: 1 },
+  distort: filmDistort({ warp: 0.6, warpScale: 0.5, liquid: 0.5, warpStretch: 0.3, warpStretchAngle: 80, blur: 0.4, seed }),
+  effects: filmEffects(),
+  anim: filmAnim({ drift: 0.05 }),
+});
+const filmFlameControls = [
+  C.stop(1, 'Light'), C.stop(2, 'Flame'), C.stop(3, 'Ember'), C.stops([4, 5, 6], 'Shadow'), C.stop(0, 'Haze'),
+  ctl.warp, ctl.liquid, ctl.blur, ctl.grain, C.int('distort.seed', 'Seed', 0, 999), ...filmMotion,
+];
+const filmWave = (list, seed) => ({
+  gradient: { space: 'oklab', stops: stops(list) },
+  shape: { mode: 'linear', angle: 100, zoom: 1 },
+  distort: filmDistort({ warp: 0.85, warpScale: 0.35, warpDetail: 1, liquid: 0.3, blur: 0.45, seed }),
+  effects: filmEffects(),
+  anim: filmAnim({ drift: 0.04 }),
+});
+const filmWaveControls = [
+  C.stop(3, 'Glow'), C.stops([2, 4], 'Edge'), C.stops([0, 1, 5, 6], 'Deep'), ctl.angle,
+  ctl.warp, ctl.blur, ctl.grain, C.int('distort.seed', 'Seed', 0, 999), ...filmMotion,
+];
+// The chevron: two curves added together, so one gradient band bends into a "<" with a soft apex.
+const filmChevron = ([bg, glow, color, core], o = {}) => {
+  const T = 0.55, w = o.core ?? 0.04, lo = 0.15, hi = 0.1;
+  return {
+    gradient: { space: 'oklab', stops: stops([[0, bg], [T - w - lo, bg], [T - w - lo * 0.55, glow], [T - w - lo * 0.18, color], [T - w, core], [T + w, core],
+      [T + w + hi * 0.18, color], [T + w + hi * 0.55, glow], [T + w + hi, bg], [1, bg]]) },
+    shape: { mode: 'curves', angle: 0, cx: 0.5, cy: 0.5, zoom: 1, combine: 'average', balance: 0.5, curveSmooth: true, wrap: 'clamp', tone: [[0, 0], [1, 1]],
+      curveX: [[0, 0], [0.12, 0.12], [0.38, 0.22], [0.65, 0.42], [1, 0.6]], curveY: [[0, 0.6], [0.28, 0.8], [0.5, 0.94], [0.64, 0.69], [0.79, 0.49], [1, 0.12]] },
+    distort: filmDistort({ warp: 0.04, warpScale: 0.15, warpDetail: 1, liquid: 0.04, blur: 0.55, seed: 5 }),
+    effects: filmEffects({ grain: o.grain ?? 0.42 }),
+    anim: filmAnim({ drift: 0.06, sway: 3 }),
+  };
+};
+const filmChevronControls = [
+  C.stops([4, 5], 'Stroke'), C.stops([3, 6], 'Color'), C.stops([2, 7], 'Glow'), C.stops([0, 1, 8, 9], 'Background'),
+  C.point('curveY', 2, 'Apex reach'), C.pointX('curveY', 2, 'Apex height'), ctl.blur, ctl.grain,
+  C.num('anim.sway', 'Sway', 0, 15, 0.5, { unit: '°', when: onMotion }), ...filmMotion,
+];
+const filmMoon = (list) => ({
+  gradient: { space: 'oklab', stops: stops(list) },
+  shape: { mode: 'radial', cx: 0.45, cy: 0.5, zoom: 1 },
+  distort: filmDistort({ warp: 0.03, warpScale: 0.6, liquid: 0.04, blur: 0.3, seed: 9 }),
+  effects: filmEffects({ grain: 0.9, grainSize: 1.2 }),
+  anim: filmAnim(),
+});
+const filmMoonControls = (n) => [
+  C.stop(0, 'Moon'), C.stops(range(1, n - 1), 'Glow'), C.stop(n - 1, 'Background'),
+  C.num('shape.zoom', 'Size', 0.3, 3), ctl.cx, ctl.cy, C.num('effects.grain', 'Static', 0, 1, 0.005), C.num('effects.grainSize', 'Static size', 0.5, 4),
+  ...filmMotion,
+];
+
+// Pools (the Pools gradient mode): soft round pools of color that run together where they meet, on
+// folded, pebbled paper. Ten stops each: background, haze, glow, ring, middle (two of each).
+const filmPools = (list, pools, o = {}) => ({
+  gradient: { space: 'oklab', stops: stops(list) },
+  shape: { mode: 'pools', pools },
+  distort: filmDistort({ warp: 0.03, warpScale: 0.6, blur: 0.2 }),
+  effects: filmEffects({ grain: 0.12, ...o.e }),
+  texture: { type: 'folded', amount: 0.42, marks: 'light', scale: 0.8, light: -120, tint: 0, seed: 0, flicker: 0, ...o.t },
+  anim: { evolve: 0, drift: 0, meshMotion: 0.3, duration: 12 },
+  // Laid out as a phone wallpaper; on a wider canvas the pools stay together in the middle.
+  objectFrame: 0.52,
+});
+const filmPoolsControls = [
+  C.stops([8, 9], 'Middle'), C.stops([6, 7], 'Ring'), C.stops([4, 5], 'Glow'), C.stops([2, 3], 'Haze'), C.stops([0, 1], 'Background'),
+  C.num('shape.pools.0.size', 'Pool 1', 0.03, 0.6, 0.001), C.num('shape.pools.1.size', 'Pool 2', 0.03, 0.6, 0.001), C.num('shape.pools.2.size', 'Pool 3', 0.03, 0.6, 0.001),
+  C.num('texture.amount', 'Paper', 0, 1), ctl.grain,
+  C.num('anim.meshMotion', 'Wander', 0, 1, 0.01, { when: onMotion, hint: 'How far the pools drift and breathe per loop' }), ctl.speed,
+];
+// ---- Afterimage: bold sweeps of black, white and red smeared like light on a long exposure, under
+// fine grain; some seen on a CRT screen. Mesh points [x, y, color, role] are placed per design and
+// the warp streaks them along the sweep (angle). Customize groups the colors by role.
+const afterimage = (pts, o = {}) => ({
+  gradient: { space: 'oklab', stops: pts.map(([x, y, color], i) => ({ pos: i / (pts.length - 1), color, x, y })) },
+  shape: { mode: 'mesh', meshSoftness: o.soft ?? 2.2, zoom: 1 },
+  distort: filmDistort({ warp: 0.55, warpScale: 0.35, warpDetail: 1, liquid: 0.35, warpStretch: o.stretch ?? 0.5, warpStretchAngle: o.angle ?? 135, blur: 0.32, seed: o.seed ?? 1 }),
+  effects: filmEffects({ grain: 0.2, ...o.crt }),
+  anim: filmAnim({ drift: 0.05, meshMotion: 0.25 }),
+});
+const CRT_MASK_OPTIONS = [['dots', 'Dots'], ['grille', 'Grille'], ['slot', 'Slot'], ['lcd', 'LCD']].map(([value, label]) => ({ value, label }));
+const crtOn = (s) => s.effects.crt > 0;
+/** Colors grouped by role (in order of first use), then the look and a CRT screen. */
+const roleColors = (pts) => {
+  const roles = [];
+  pts.forEach(([, , , role], i) => {
+    const r = roles.find((x) => x[0] === role);
+    if (r) r[1].push(i);
+    else roles.push([role, [i]]);
+  });
+  return roles.map(([label, idx]) => (idx.length > 1 ? C.stops(idx, label) : C.stop(idx[0], label)));
+};
+const afterimageControls = (pts) => [
+  ...roleColors(pts),
+  C.num('distort.warpStretch', 'Streaks', 0, 1, 0.01, { hint: 'How far the colors smear along the sweep' }), ctl.liquid, ctl.blur, ctl.grain,
+  C.num('effects.crt', 'CRT screen', 0, 1, 0.01, { hint: 'Shows the design on a picture tube: red, green and blue phosphors behind a mask' }),
+  { kind: 'segmented', path: 'effects.crtMask', label: 'Mask', options: CRT_MASK_OPTIONS, when: crtOn },
+  C.num('effects.crtSize', 'Mask size', 1.5, 16, 0.1, { unit: 'px', when: crtOn }), C.num('effects.crtScan', 'Scanlines', 0, 1, 0.01, { when: crtOn }),
+  C.num('effects.crtMoire', 'Moiré', 0, 1, 0.01, { when: crtOn }),
+  C.int('distort.seed', 'Seed', 0, 999), ...filmMotion,
+];
+// ---- Earth backgrounds: calm earth-tone gradients (stone, clay, sage, sand, slate, teal, cocoa)
+// with a subtle grain, softly breathing. Mesh points [x, y, color, role] like Afterimage.
+const earthTone = (pts, o = {}) => ({
+  gradient: { space: 'oklab', stops: pts.map(([x, y, color], i) => ({ pos: i / (pts.length - 1), color, x, y })) },
+  shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.3, zoom: 1 },
+  distort: filmDistort({ warp: 0.06, warpScale: 0.6, warpDetail: 1, liquid: 0.04, blur: 0.3, seed: o.seed ?? 3 }),
+  effects: filmEffects({ grain: 0.07, grainBlend: 'softLight', grainFps: 10 }),
+  anim: filmAnim({ drift: 0.03, duration: 14, meshMotion: 0.2 }),
+});
+const earthControls = (pts) => [
+  ...roleColors(pts),
+  C.num('shape.meshSoftness', 'Blend', 0.6, 4, 0.01, { hint: 'Lower blends the colors more evenly' }), ctl.grain,
+  C.num('anim.meshMotion', 'Breathing', 0, 1, 0.01, { when: onMotion, hint: 'How far the tones drift and breathe per loop' }), ctl.speed,
+];
+
+// Afterimage and Earth backgrounds: the mesh points of each design ([x, y, color, role]).
+const K = '#070506';
+const W = '#f6f1ed';
+const AFTER = {
+  AFTERIMAGE: [[0.05, 0.08, '#ff5a1f', 'Flare'], [0.25, 0.28, '#e8141e', 'Red'], [0.7, 0.15, K, 'Black'], [0.9, 0.45, K, 'Black'], [0.55, 0.5, K, 'Black'], [0.15, 0.75, W, 'White'], [0.45, 0.95, W, 'White'], [0.85, 0.95, '#f2eeec', 'White']],
+  RED_SHUTTER: [[0.1, 0.15, K, 'Black'], [0.4, 0.05, K, 'Black'], [0.08, 0.55, K, 'Black'], [0.42, 0.5, W, 'White'], [0.22, 0.92, W, 'White'], [0.72, 0.25, '#ffd5c8', 'Blush'], [0.8, 0.55, '#e8141e', 'Red'], [0.6, 0.9, '#ff2f6a', 'Pink'], [0.98, 0.85, K, 'Black']],
+  PINK_STATIC: [[0.08, 0.1, '#ff2a7a', 'Pink'], [0.3, 0.2, '#c4103e', 'Red'], [0.2, 0.6, K, 'Black'], [0.45, 0.75, K, 'Black'], [0.85, 0.2, W, 'White'], [0.75, 0.6, W, 'White'], [0.95, 0.95, '#f0f2f5', 'White'], [0.55, 0.95, '#b8cbe0', 'Ice']],
+  SIGNAL_FLARE: [[0.15, 0.1, K, 'Black'], [0.5, 0.2, K, 'Black'], [0.9, 0.1, '#ff3a14', 'Flare'], [0.95, 0.45, '#ff7a3a', 'Orange'], [0.3, 0.55, K, 'Black'], [0.15, 0.9, W, 'White'], [0.55, 0.85, W, 'White'], [0.8, 0.75, '#ffe1d2', 'Glow']],
+  COLD_BURN: [[0.05, 0.15, K, 'Black'], [0.1, 0.8, K, 'Black'], [0.3, 0.6, W, 'White'], [0.55, 0.3, W, 'White'], [0.97, 0.03, '#d6ecf4', 'Ice'], [0.92, 0.55, K, 'Black'], [0.7, 0.85, '#e8141e', 'Red'], [0.5, 0.95, '#ff3f7f', 'Pink'], [0.8, 0.25, W, 'White']],
+  BLUSH_EXPOSURE: [[0.08, 0.12, '#ffe6dd', 'Blush'], [0.35, 0.1, W, 'White'], [0.1, 0.55, W, 'White'], [0.45, 0.4, '#ff5a46', 'Coral'], [0.6, 0.62, '#e8141e', 'Red'], [0.85, 0.8, K, 'Black'], [0.4, 0.95, K, 'Black'], [0.95, 0.2, K, 'Black'], [0.7, 0.3, '#ff2f6a', 'Pink']],
+  NIGHT_TRANSMISSION: [[0.1, 0.1, K, 'Black'], [0.5, 0.1, K, 'Black'], [0.95, 0.3, K, 'Black'], [0.1, 0.6, '#d4101c', 'Red'], [0.42, 0.62, '#ff2f6a', 'Pink'], [0.2, 0.98, '#8a0a14', 'Deep red'], [0.72, 0.88, W, 'White'], [0.98, 0.7, '#f3f3f1', 'White'], [0.55, 0.4, K, 'Black']],
+  SCARLET_DRIFT: [[0.05, 0.1, '#ff4a14', 'Flare'], [0.3, 0.2, '#ffb19a', 'Glow'], [0.6, 0.1, W, 'White'], [0.95, 0.2, W, 'White'], [0.2, 0.6, '#e8141e', 'Red'], [0.45, 0.85, '#2a0508', 'Black'], [0.75, 0.7, K, 'Black'], [0.95, 0.95, W, 'White']],
+};
+const EARTH = {
+  STONE: [[0.1, 0.1, '#d2c6bc', 'Shade'], [0.85, 0.2, '#ddd2c9', 'Light'], [0.2, 0.85, '#e3d9d2', 'Light'], [0.9, 0.9, '#ebe2dc', 'Glow'], [0.5, 0.45, '#d8cdc3', 'Light']],
+  BLUSH_CLAY: [[0.1, 0.1, '#fdeee2', 'Light'], [0.9, 0.15, '#fbe0d2', 'Light'], [0.15, 0.9, '#fad8c8', 'Mid'], [0.88, 0.88, '#f6c2ad', 'Deep'], [0.55, 0.5, '#fbdfd1', 'Mid']],
+  SAGE_MIST: [[0.1, 0.1, '#d8d9b6', 'Light'], [0.9, 0.1, '#c7c9a5', 'Mid'], [0.2, 0.9, '#b7b995', 'Mid'], [0.85, 0.85, '#a8ab8a', 'Deep'], [0.5, 0.55, '#c9caa6', 'Mid']],
+  DUSTY_MAUVE: [[0.1, 0.1, '#a88a82', 'Deep'], [0.9, 0.15, '#b49b92', 'Mid'], [0.45, 0.4, '#d7cbc3', 'Light'], [0.15, 0.88, '#b8a59c', 'Mid'], [0.88, 0.85, '#c5b5ab', 'Light']],
+  DESERT_SAND: [[0.1, 0.1, '#e1cfa9', 'Deep'], [0.9, 0.1, '#eadfc4', 'Mid'], [0.2, 0.9, '#efe5cf', 'Light'], [0.85, 0.85, '#f5eedd', 'Light'], [0.55, 0.45, '#e9dcbe', 'Mid']],
+  TERRACOTTA_CLAY: [[0.1, 0.1, '#bd5228', 'Deep'], [0.9, 0.1, '#d27a4f', 'Mid'], [0.15, 0.9, '#d98a63', 'Mid'], [0.85, 0.85, '#e8a681', 'Light'], [0.6, 0.7, '#cf6c3f', 'Deep']],
+  DRIFTWOOD: [[0.05, 0.08, '#3d3532', 'Deep'], [0.45, 0.4, '#5f544e', 'Mid'], [0.95, 0.95, '#a3958a', 'Light'], [0.9, 0.3, '#7a6c63', 'Mid'], [0.3, 0.92, '#6e625b', 'Mid']],
+  SLATE: [[0.1, 0.1, '#76817f', 'Mid'], [0.4, 0.35, '#a2a6a1', 'Light'], [0.9, 0.15, '#6d7978', 'Deep'], [0.15, 0.88, '#6f7a79', 'Deep'], [0.9, 0.9, '#c4bdb6', 'Light']],
+  TEAL_CLAY: [[0.05, 0.05, '#0f5e61', 'Deep'], [0.45, 0.3, '#3b7471', 'Mid'], [0.95, 0.15, '#6f8681', 'Mid'], [0.15, 0.9, '#557d79', 'Mid'], [0.92, 0.92, '#a58f87', 'Light']],
+  COCOA: [[0.05, 0.05, '#5a3923', 'Deep'], [0.5, 0.42, '#7d6150', 'Mid'], [0.95, 0.95, '#b4a59d', 'Light'], [0.92, 0.25, '#94827a', 'Light'], [0.25, 0.92, '#8a6e5c', 'Mid']],
+  // Two trend colors for the Layouts kits (creators, finance): soft butter yellow and deep burgundy.
+  BUTTER_YELLOW: [[0.1, 0.1, '#f9eeb8', 'Light'], [0.9, 0.15, '#f4e29a', 'Mid'], [0.2, 0.9, '#f7e8a8', 'Mid'], [0.88, 0.88, '#efd57f', 'Deep'], [0.5, 0.5, '#faf1c8', 'Light']],
+  BURGUNDY_VELVET: [[0.05, 0.05, '#3d0d16', 'Deep'], [0.5, 0.35, '#5e1622', 'Mid'], [0.95, 0.15, '#7a2232', 'Mid'], [0.2, 0.9, '#4a111c', 'Deep'], [0.92, 0.92, '#9a4a52', 'Light']],
+};
+
+// Light leak: a spectrum running down the frame, seen through a rounded film gate, in color grain.
+// Thirteen stops: top, blue, light, warm, bottom.
+const filmLeak = (list) => ({
+  gradient: { space: 'oklab', stops: stops(list) },
+  shape: { mode: 'linear', angle: 90, zoom: 1 },
+  distort: filmDistort({ warp: 0.04, warpScale: 0.6, blur: 0.25 }),
+  effects: filmEffects({ grain: 0.32, grainMono: false, grainSize: 1.2, vignette: 1, vignetteSoft: 0.1, vignetteShape: 'frame', vignetteRound: 0.05 }),
+  anim: { evolve: 0, drift: 0.05, duration: 12, sway: 2 },
+  tracks: [wave('shape.offset', -0.025, 0.025, { label: 'Light shift', min: -0.5, max: 0.5 })],
+});
+const filmLeakControls = [
+  C.stops([0, 1, 2], 'Top'), C.stops([3, 4], 'Cool'), C.stops([5, 6], 'Light'), C.stops([7, 8, 9], 'Warm'), C.stops([10, 11, 12], 'Bottom'),
+  C.num('effects.vignetteRound', 'Corners', 0, 1), C.num('effects.vignetteSoft', 'Edge', 0, 0.6), ctl.blur, ctl.grain, ctl.speed,
+];
+// Horizon arc: the lit limb of a dark planet, brightest where the light comes from, which glides
+// along it.
+const horizonArc = (el, sky = ['#000000', '#000000']) => ({
+  gradient: { space: 'oklab', stops: stops([[0, sky[0]], [1, sky[1]]]) },
+  shape: { mode: 'linear', angle: 90, zoom: 1 },
+  distort: filmDistort({}),
+  elements: [{ type: 'sun', style: 'eclipse', x: 0.5, y: 1.22, size: 0.75, glowSize: 0.03, glow: 0.15, softness: 0.002, rim: 1.2, rimWidth: 0.0012, arc: 0.12, rimAngle: -90, focus: 1,
+    floatY: 0.008, floatSpeed: 1, color: '#000000', glowColor: '#9ea6b8', rimColor: '#ffffff', ...el }],
+  effects: filmEffects({ grain: 0.02, glow: 0.35, glowThreshold: 0.6, glowRadius: 0.4 }),
+  anim: { evolve: 0, drift: 0, duration: 12 },
+  tracks: [wave('elements.0.rimAngle', -100, -80, { label: 'Light along the arc', min: -180, max: 180 })],
+});
+const horizonArcControls = [
+  C.elColor(0, 'rimColor', 'Line'), C.elColor(0, 'glowColor', 'Glow'), C.stops([0, 1], 'Sky'),
+  C.el(0, 'y', 'Horizon', 0.6, 4, 0.001, { hint: 'Where the planet sits (its middle, below the frame)' }), C.el(0, 'size', 'Planet size', 0.2, 3, 0.001),
+  C.el(0, 'rimWidth', 'Line width', 0.0005, 0.01, 0.0001), C.el(0, 'arc', 'Light spread', 0.02, 1), C.el(0, 'glow', 'Glow', 0, 2), C.el(0, 'flare', 'Flare', 0, 3), ctl.speed,
+];
+// Prism ring: a thin ring pressed into a soft surface, catching the light with rainbow edges as the
+// light goes round it.
+const prismRing = (surface, el = {}, o = {}) => ({
+  gradient: { space: 'oklab', stops: stops(surface) },
+  shape: { mode: 'linear', angle: -25, zoom: 1 },
+  distort: filmDistort({}),
+  elements: [{ type: 'sun', style: 'prism', x: 0.5, y: 0.5, size: 0.22, glowSize: 0.18, glow: 0.18, softness: 0.002, rim: 1.8, rimWidth: 0.007, rimAngle: -120, prism: 1.2, spin: 1,
+    color: '#000000', glowColor: '#ffffff', rimColor: '#fff4e2', ...el }],
+  effects: filmEffects({ grain: 0.03, glow: 0.5, glowThreshold: 0.62, glowRadius: 0.35, ...o.e }),
+  anim: { evolve: 0, drift: 0, duration: 12 },
+});
+const prismRingControls = [
+  C.stops([0, 1, 2], 'Surface'), C.elColor(0, 'rimColor', 'Highlight'), C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.el(0, 'rimWidth', 'Ring width', 0.002, 0.03, 0.0005),
+  C.el(0, 'prism', 'Prism', 0, 3), C.el(0, 'rim', 'Light', 0, 3), C.el(0, 'rimAngle', 'Light from', -180, 180, 1, { unit: '°' }),
+  C.el(0, 'spin', 'Light turns', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+];
+
+// Reeded-glass lumen presets: one glowing ring behind the reeds, in each look.
+const lumenRing = (look) => (x, y, size, o = {}) => ({ type: 'rings', x, y, size, count: 1, arc: 1, ...look, ...o });
+const violetRing = lumenRing({ width: 0.0014, inner: 0.025, outer: 0.006, innerGlow: 1.15, outerGlow: 0.3, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4' });
+const steelRing = lumenRing({ width: 0.0016, inner: 0.035, outer: 0.03, innerGlow: 1.2, outerGlow: 0.25, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e' });
+// Customize for them: the reeds, then how they move.
+const reedMotion = [
+  C.head('Motion', onMotion),
+  C.num('glass.sway', 'Sway', 0, 0.15, 0.001, { when: onMotion, hint: 'The light behind the glass sways in a figure of eight, so its lines roll through the reeds' }),
+  C.int('glass.swayCycles', 'Sway cycles', 1, 4, { when: onMotion }),
+  C.int('glass.slideSpeed', 'Slide motion', -4, 4, { when: (s) => onMotion(s) && s.glass.wave > 0, hint: 'The slide travels across the reeds as a wave' }),
+  C.int('glass.drift', 'Reeds drift', -6, 6, { when: onMotion, hint: 'The reeds glide sideways a whole number of times per loop' }),
+  C.el(0, 'floatY', 'Ring float', 0, 0.1, 0.001, { when: onMotion }),
+  ctl.speed,
+];
+const reedControls = (n) => [
+  C.colors(range(0, n).map((i) => `elements.${i}.glowColor`), 'Glow'), C.colors(range(0, n).map((i) => `elements.${i}.color`), 'Light'),
+  C.stops([0, 1], 'Background'), C.int('glass.count', 'Reeds', 2, 80), C.num('glass.strength', 'Stretch', 0, 3), C.num('glass.curve', 'Edge pull', 0.1, 1.45),
+  C.num('glass.tilt', 'View angle', -1, 1), C.num('glass.wave', 'Slide', 0, 1.5),
+  ...reedMotion,
+];
+
+// ---- Style presets (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): a style, one of its
+// palettes and a few settings.
+const range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
+const DIRS = [{ value: 'up', label: 'Up' }, { value: 'right', label: 'Right' }, { value: 'down', label: 'Down' }, { value: 'left', label: 'Left' }];
+const WASHES = [{ value: 'wet', label: 'Wet wash' }, { value: 'pools', label: 'Pools' }, { value: 'glaze', label: 'Glaze' }];
+const CITIES = [{ value: 'downtown', label: 'Downtown' }, { value: 'towers', label: 'Towers' }, { value: 'oldtown', label: 'Old town' }];
+const STYLE_CONTROLS = {
+  sky: (n) => [
+    C.stop(0, 'Clouds'), C.stops(range(1, n - 1), 'Haze'), C.stop(n - 1, 'Sky'),
+    C.num('style.sky.scale', 'Cloud size', 0, 1), C.num('style.sky.cover', 'Cloud cover', 0, 1), C.num('style.sky.warp', 'Billow', 0, 1.5),
+    C.num('style.sky.wind', 'Wind', 0, 1, 0.01, { when: onMotion }), C.seg('style.sky.direction', 'Direction', DIRS),
+  ],
+  aurora: (n) => [
+    C.stop(0, 'Light'), C.stop(1, 'Glow'), C.stops(range(2, n - 1), 'Haze'), C.stop(n - 1, 'Night'),
+    C.num('style.aurora.fold', 'Fold', 0, 1.5), C.num('style.aurora.height', 'Curtain height', 0, 1), C.num('style.aurora.position', 'Band height', 0, 1),
+    C.num('style.aurora.stars', 'Stars', 0, 1), C.num('style.aurora.drift', 'Drift', 0, 1, 0.01, { when: onMotion }),
+  ],
+  flow: (n) => [
+    ...range(0, n).map((i) => C.stop(i, `Color ${i + 1}`)),
+    C.num('style.flow.scale', 'Scale', 0, 1), C.num('style.flow.distortion', 'Distortion', 0, 1.5), C.num('style.flow.swirl', 'Swirl', -1, 1),
+    C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion }),
+  ],
+  retro: (n) => [
+    C.stop(0, 'Ground'), ...range(1, n).map((i) => C.stop(i, `Blob ${i}`)),
+    C.num('style.retro.size', 'Blob size', 0, 1), C.num('style.retro.softness', 'Softness', 0, 1), ctl.grain,
+    C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion }),
+  ],
+  mist: (n) => [
+    C.stop(0, 'Sun'), C.stop(1, 'Haze'), C.stops(range(2, n - 1), 'Far ranges'), C.stop(n - 1, 'Near range'),
+    C.num('style.mist.ranges', 'Ranges', 1, 8, 1, { integer: true }), C.num('style.mist.peaks', 'Peaks', 0, 1), C.num('style.mist.sharpness', 'Sharp peaks', 0, 1),
+    C.num('style.mist.haze', 'Haze', 0, 1), C.num('style.mist.sun', 'Sun', 0, 1), C.num('style.mist.sunX', 'Sun position', 0, 1),
+    C.num('style.mist.drift', 'Drift', 0, 1, 0.01, { when: onMotion }),
+  ],
+  watercolor: (n) => [
+    C.stop(0, 'Paper'), ...range(1, n).map((i) => C.stop(i, `Paint ${i}`)),
+    C.seg('style.watercolor.wash', 'Wash', WASHES), C.num('style.watercolor.size', 'Wash size', 0, 1), C.num('style.watercolor.wetness', 'Wetness', 0, 1),
+    C.num('style.watercolor.edges', 'Dry edges', 0, 1.5), C.num('style.watercolor.blooms', 'Blooms', 0, 1), C.num('style.watercolor.granulation', 'Granulation', 0, 1),
+    C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion }),
+  ],
+  silk: (n) => [
+    C.stop(0, 'Highlight'), C.stops(range(1, n - 1), 'Fabric'), C.stop(n - 1, 'Shadow'),
+    C.num('style.silk.folds', 'Folds', 0, 1), C.num('style.silk.depth', 'Depth', 0, 1), C.num('style.silk.drape', 'Drape', 0, 1),
+    C.num('style.silk.angle', 'Angle', -90, 90, 1), C.num('style.silk.light', 'Light angle', -180, 180, 1), C.num('style.silk.lustre', 'Lustre', 0, 1),
+    C.num('style.silk.speed', 'Ripple', 0, 4, 1, { integer: true, when: onMotion }),
+  ],
+  skyline: (n) => [
+    C.stop(0, 'Lights'), C.stop(1, 'Horizon'), C.stops(range(2, n - 1), 'Sky & far rows'), C.stop(n - 1, 'Buildings'),
+    C.seg('style.skyline.city', 'City', CITIES), C.num('style.skyline.height', 'Height', 0, 1), C.num('style.skyline.windows', 'Lit windows', 0, 1),
+    C.num('style.skyline.haze', 'Haze', 0, 1), C.num('style.skyline.sun', 'Sun', 0, 1), C.num('style.skyline.water', 'Reflection', 0, 1),
+    C.num('style.skyline.twinkle', 'Twinkle', 0, 4, 1, { integer: true, when: onMotion }),
+  ],
+};
+function styled(id, name, mode, paletteName, style, extra = {}) {
+  const pal = STYLE_PALETTES[mode].find((p) => p.name === paletteName);
+  const { tags = [], effects = {}, shape = {}, anim = {}, seed = 7, spots } = extra;
+  const stops = styleStops(mode, pal.colors).map((st, i) => (spots?.[i] ? { ...st, x: spots[i][0], y: spots[i][1] } : st));
+  return {
+    id, name, tags: ['new', 'styles', ...tags],
+    state: {
+      gradient: { space: 'oklab', stops },
+      shape: { mode, ...shape },
+      style,
+      distort: { warp: 0, liquid: 0, seed },
+      effects: { grain: 0.05, glow: 0.12, glowThreshold: 0.65, vignette: 0.05, ...effects },
+      anim: { evolve: 0, drift: 0, ...anim },
+    },
+    controls: STYLE_CONTROLS[mode](pal.colors.length),
+  };
+}
+
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
+  { id: 'new', label: 'New' },
+  { id: 'afterimage', label: 'Afterimage' },
+  { id: 'earth', label: 'Earth backgrounds' },
+  { id: 'film', label: 'Film grain' },
+  { id: 'lumen', label: 'Lumen glass' },
   { id: 'everyday', label: 'Everyday' },
+  { id: 'clean', label: 'Clean' },
+  { id: 'shadow', label: 'Shadow play' },
+  { id: '3d', label: '3D' },
+  { id: 'styles', label: 'Styles' },
   { id: 'signature', label: 'Signature' },
   { id: 'moodboard', label: 'Moodboard' },
   { id: 'chromatic', label: 'Chromatic' },
@@ -96,6 +439,7 @@ export const PRESET_CATEGORIES = [
   { id: 'gradient', label: 'Gradients' },
   { id: 'glass', label: 'Glass' },
   { id: 'grid', label: 'Grids & lines' },
+  { id: 'neon', label: 'Neon' },
   { id: 'dots', label: 'Dots' },
   { id: 'sparkle', label: 'Sparkle' },
 ];
@@ -105,7 +449,7 @@ export const SCENE_PRESETS = [
   {
     id: 'cloud-dancer',
     name: 'Cloud Dancer',
-    tags: ['everyday', 'gradient'],
+    tags: ['everyday', 'gradient', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#f5f2eb', 0.2, 0.15], [0.3, '#eee7dc', 0.82, 0.22], [0.55, '#e6edf1', 0.3, 0.78], [0.8, '#f7efe5', 0.85, 0.82], [1, '#ece7f1', 0.55, 0.45]]) },
       shape: { mode: 'mesh', meshSoftness: 1.5 },
@@ -118,7 +462,7 @@ export const SCENE_PRESETS = [
   {
     id: 'soft-pastel',
     name: 'Soft Pastel',
-    tags: ['everyday', 'gradient'],
+    tags: ['everyday', 'gradient', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#ffd1dc', 0.15, 0.2], [0.33, '#cfc6ff', 0.85, 0.25], [0.66, '#b9e6ff', 0.25, 0.85], [1, '#ffe7c7', 0.8, 0.8]]) },
       shape: { mode: 'mesh', meshSoftness: 1.3 },
@@ -236,7 +580,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aurora-night',
     name: 'Aurora Night',
-    tags: ['everyday', 'space'],
+    tags: ['space'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#020611'], [0.44, '#03101f'], [0.51, '#0e6656'], [0.555, '#40f0aa'], [0.6, '#1a8a86'], [0.66, '#35287a'], [0.72, '#050b1a'], [1, '#020611']]) },
       shape: { mode: 'noise', zoom: 1, noiseScale: 0.55, noiseDetail: 2, wrap: 'clamp' },
@@ -264,7 +608,7 @@ export const SCENE_PRESETS = [
   {
     id: 'sparko',
     name: 'Sparko',
-    tags: ['everyday', 'sparkle'],
+    tags: ['sparkle'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#1d130b'], [0.4, '#0b0806'], [1, '#000000']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 1.08, zoom: 2.2, wrap: 'clamp' },
@@ -311,7 +655,7 @@ export const SCENE_PRESETS = [
   {
     id: 'brand-wall',
     name: 'Brand Wall',
-    tags: ['everyday', 'grid'],
+    tags: ['everyday', 'gradient'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#081634'], [0.5, '#16357d'], [1, '#2f6ae0']]) },
       shape: { mode: 'linear', angle: 135, wrap: 'clamp' },
@@ -325,7 +669,7 @@ export const SCENE_PRESETS = [
   {
     id: 'slide-deck',
     name: 'Slide Deck',
-    tags: ['everyday', 'gradient'],
+    tags: ['everyday', 'gradient', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#ffffff', 0.25, 0.4], [0.4, '#f4f6fb', 0.55, 0.75], [0.75, '#dbe5ff', 0.92, 0.12], [1, '#bccfff', 1.02, -0.02]]) },
       shape: { mode: 'mesh', meshSoftness: 1.7 },
@@ -352,7 +696,7 @@ export const SCENE_PRESETS = [
   {
     id: 'holiday-lights',
     name: 'Holiday Lights',
-    tags: ['everyday', 'dots'],
+    tags: ['dots', 'sparkle'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#d6283a', 0.18, 0.3], [0.33, '#f2b544', 0.7, 0.2], [0.66, '#1f8a52', 0.3, 0.78], [1, '#f06a3a', 0.82, 0.75]]) },
       shape: { mode: 'mesh', meshSoftness: 1.2 },
@@ -362,6 +706,2217 @@ export const SCENE_PRESETS = [
       anim: { meshMotion: 0.3, evolve: 1, drift: 0 },
     },
     controls: [C.stop(0, 'Red'), C.stop(1, 'Gold'), C.stop(2, 'Green'), C.stop(3, 'Orange'), C.num('dots.size', 'Light size', 0.05, 1.4, 0.005), C.num('dots.density', 'How many', 0.02, 1), C.num('dots.flicker', 'Twinkle', 0, 1, 0.01, { when: onMotion })],
+  },
+  // ---- Styles: one preset each; their other palettes are its color variations
+  styled('blue-sky', 'Blue Sky', 'sky', 'Blue sky', { sky: { scale: 0.5, cover: 0.5, warp: 0.5, wind: 0.35 } }, { tags: ['everyday'] }),
+  styled('northern-lights', 'Northern Lights', 'aurora', 'Northern lights', { aurora: { scale: 0.45, fold: 0.6, height: 0.5, stars: 0.6, drift: 0.4 } }, { tags: ['space'], effects: { grain: 0.05, glow: 0.35, glowThreshold: 0.5 } }),
+  styled('moonstone-flow', 'Moonstone Flow', 'flow', 'Moonstone', { flow: { scale: 0.5, distortion: 0.6, swirl: 0.1, speed: 1 } }, { shape: { meshSoftness: 1.6 }, anim: { meshMotion: 0.25 } }),
+  styled('sunset-pop', 'Sunset Pop', 'retro', 'Sunset pop', { retro: { size: 0.55, softness: 0.6 } }, { anim: { meshMotion: 0.2 }, effects: { grain: 0.28 } }),
+  styled('blue-ridge', 'Blue Ridge', 'mist', 'Blue ridge', { mist: { ranges: 5, horizon: 0.42, peaks: 0.55, sharpness: 0.35, haze: 0.6, sun: 0.5, sunX: 0.68, drift: 0.3 } }, { tags: ['everyday'] }),
+  styled('garden-wash', 'Garden Wash', 'watercolor', 'Garden', { watercolor: { size: 0.35, wetness: 0.5, pigment: 0.8, speed: 1, edges: 0.5, blooms: 0.3, granulation: 0.3, wash: 'wet', tooth: 0.5, warmth: 0.3 } }, { tags: ['everyday'], effects: { grain: 0.02, glow: 0 }, anim: { meshMotion: 0.15 } }),
+  styled('champagne-drape', 'Champagne Drape', 'silk', 'Champagne', { silk: { folds: 0.3, depth: 0.55, drape: 0.4, speed: 1, angle: 20, gather: 0.25, closeup: 0.2, light: -40, lustre: 0.6, highlights: 0.6, weave: 0.15 } }, { tags: ['everyday'] }),
+  styled('city-dusk', 'City Dusk', 'skyline', 'Dusk', { skyline: { height: 0.5, density: 0.5, windows: 0.4, twinkle: 1, horizon: 0.7, haze: 0.5, sun: 0.4, sunX: 0.3, water: 0.6, rows: 3, city: 'downtown' } }, { tags: ['everyday'] }),
+  // ---- Lumen glass: glass lit from within. Stacked glass pills, reeded glass over glowing circles
+  // and nested arches of light (the user's references), and more in the same family.
+  {
+    id: 'lumen-pill-stack',
+    name: 'Pill Stack',
+    tags: ['new', 'lumen', 'glass', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#020203']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{ type: 'pills', x: 0.5, y: 0.511, size: 0.376, sweep: 0.08, sweepSpeed: 1 }],
+      effects: { grain: 0.03, glow: 0, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'accent', 'Glass'), C.el(0, 'count', 'Pills', 1, 12, 1, { integer: true }), C.el(0, 'size', 'Pill width', 0.05, 1.2, 0.001),
+      C.el(0, 'height', 'Pill height', 0.1, 1, 0.005), C.el(0, 'step', 'Spacing', 0.3, 2, 0.005), C.el(0, 'lightPos', 'Light reaches', -0.3, 1.3, 0.005), C.el(0, 'slant', 'Light slant', -1, 1),
+      C.el(0, 'rim', 'Rims', 0, 3), C.el(0, 'rotation', 'Rotation', -180, 180, 0.5, { unit: '°' }),
+    ],
+  },
+  {
+    id: 'lumen-ember-pills',
+    name: 'Ember Pills',
+    tags: ['new', 'lumen', 'glass', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#030000']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'pills', x: 0.506, y: 0.506, size: 0.2625, height: 0.41, depth: 0.04, step: 0.84, color: '#ffe3d6', glowColor: '#ff2a12', accent: '#fa2b03',
+        core: 0.3, shade: 0.02, pale: 0.9, fall: 0.04, lightPos: 0.39, lightSoft: 0.28, glow: 0.5, glowSize: 0.004, reflections: 0.7, sweep: 0.1, sweepSpeed: 1,
+      }],
+      effects: { grain: 0.03, glow: 0.18, glowThreshold: 0.55, glowRadius: 0.3, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'accent', 'Glass'), C.elColor(0, 'glowColor', 'Glow'), C.el(0, 'count', 'Pills', 1, 12, 1, { integer: true }),
+      C.el(0, 'size', 'Pill width', 0.05, 1.2, 0.001), C.el(0, 'step', 'Spacing', 0.3, 2, 0.005), C.el(0, 'lightPos', 'Light reaches', -0.3, 1.3, 0.005), C.el(0, 'pale', 'Paler top', 0, 1),
+      C.el(0, 'glow', 'Glow', 0, 3), ctl.glow,
+    ],
+  },
+  {
+    id: 'lumen-violet-reeds',
+    name: 'Violet Reeds',
+    tags: ['new', 'lumen', 'glass', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#0c0112'], [1, '#16071f']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      // Laid out on a 1:2 phone frame, like the reference, and kept centred on wider canvases.
+      objectFrame: 0.5,
+      elements: [
+        violetRing(0.06, 0.584, 0.296, { floatY: 0.006 }),
+        violetRing(0.9, 0.039, 0.357, { floatX: 0.008 }),
+        violetRing(0.92, 0.5165, 0.1035, { floatY: 0.012 }),
+        violetRing(1.032, 0.877, 0.257, { floatX: 0.006 }),
+        violetRing(0.198, 1.033, 0.15),
+        violetRing(0.06, -0.15, 0.15, { outer: 0.08, outerGlow: 0.8 }),
+      ],
+      // Wide reeds that magnify a slice of what is behind them, seen a little from one side.
+      glass: { style: 'reeded', strength: 0.55, count: 24, angle: 0, curve: 1.2, tilt: 0.35, light: 0.18, shadow: 0.3, wave: 0.1, slideSpeed: 1, sway: 0.03, swayCycles: 1 },
+      effects: { grain: 0.04, glow: 0.2, glowThreshold: 0.45, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: reedControls(6),
+  },
+  {
+    id: 'lumen-steel-reeds',
+    name: 'Steel Reeds',
+    tags: ['new', 'lumen', 'glass'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#020a14'], [1, '#06111d']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      objectFrame: 0.571,
+      elements: [
+        steelRing(0.072, 0.162, 0.339, { floatY: 0.006 }),
+        steelRing(-0.346, 0.18, 0.308, { floatX: 0.008 }),
+        steelRing(0.883, 0.838, 0.3375, { squash: 1.47, floatY: 0.008 }),
+        steelRing(1.073, 0.892, 0.14, { squash: 2.44, floatX: 0.01 }),
+        steelRing(0.448, 0.97, 0.089, { squash: 4.87 }),
+      ],
+      glass: { style: 'reeded', strength: 0.55, count: 21, angle: 0, curve: 1.2, tilt: 0.35, light: 0.18, shadow: 0.3, wave: 0.1, slideSpeed: 1, sway: 0.03, swayCycles: 1 },
+      effects: { grain: 0.04, glow: 0.2, glowThreshold: 0.45, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: reedControls(5),
+  },
+  {
+    id: 'lumen-blue-arches',
+    name: 'Blue Arches',
+    tags: ['new', 'lumen', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000006'], [1, '#0a1430']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'rings', x: 0.5, y: 0.78, size: 0.631, count: 12, gap: 0.129, shrink: 0.14, squash: 1, arc: 1, width: 0.0013,
+        inner: 0.012, outer: 0.011, innerGlow: 1.8, outerGlow: 1.3, line: 1.6, brightness: 1, ramp: 0.6, ends: 1.3, warm: 0.9, flow: 1,
+        color: '#e6fbff', glowColor: '#0a62ee', accent: '#f4f4ff',
+      }],
+      effects: { grain: 0.03, glow: 0.2, glowThreshold: 0.55, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Lines'), C.elColor(0, 'glowColor', 'Glow'), C.elColor(0, 'accent', 'Ends'), C.el(0, 'count', 'Arches', 1, 24, 1, { integer: true }),
+      C.el(0, 'gap', 'Spacing', 0.01, 0.4, 0.001), C.el(0, 'shrink', 'Shrink', 0, 0.6, 0.005), C.el(0, 'y', 'Height', -0.5, 1.5, 0.001), C.el(0, 'size', 'Size', 0.05, 2, 0.001),
+      C.el(0, 'innerGlow', 'Glow', 0, 3), C.el(0, 'ends', 'Bright ends', 0, 3), C.el(0, 'flow', 'Flow', -6, 6, 1, { integer: true, when: onMotion }),
+    ],
+  },
+  {
+    id: 'lumen-halo-tunnel',
+    name: 'Halo Tunnel',
+    tags: ['new', 'lumen', 'neon', 'space'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#06121a', 0.5, 0.5], [1, '#000000', 0.5, 0.5]]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'rings', x: 0.5, y: 0.5, size: 0.95, count: 16, gap: 0.058, squash: 1, nest: 0, arc: 1, width: 0.0012,
+        inner: 0.014, outer: 0.009, innerGlow: 1.0, outerGlow: 0.6, line: 1.3, brightness: 0.9, ramp: 0.85, ends: 0.5, warm: 0.6, flow: 2,
+        color: '#e9fffb', glowColor: '#0fa3b8', accent: '#7f6bff',
+      }],
+      effects: { grain: 0.03, glow: 0.3, glowThreshold: 0.5, vignette: 0.25 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Lines'), C.elColor(0, 'glowColor', 'Glow'), C.elColor(0, 'accent', 'Lower color'), C.el(0, 'count', 'Rings', 1, 24, 1, { integer: true }),
+      C.el(0, 'gap', 'Gap', 0.01, 0.4, 0.001), C.el(0, 'squash', 'Squash', 0.2, 3), C.el(0, 'innerGlow', 'Glow', 0, 3), C.el(0, 'flow', 'Flow', -6, 6, 1, { integer: true, when: onMotion }),
+    ],
+  },
+  {
+    id: 'lumen-amber-arches',
+    name: 'Amber Arches',
+    tags: ['new', 'lumen', 'light'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#050200'], [1, '#1c0d03']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'rings', x: 0.5, y: 0.86, size: 0.7, count: 10, gap: 0.12, shrink: 0.12, squash: 1.2, arc: 1, width: 0.0015,
+        inner: 0.02, outer: 0.012, innerGlow: 1.4, outerGlow: 0.9, line: 1.4, brightness: 1, ramp: 0.7, ends: 1, warm: 0.8, flow: 1,
+        color: '#fff4dc', glowColor: '#e0660f', accent: '#ffd38a',
+      }],
+      effects: { grain: 0.03, glow: 0.25, glowThreshold: 0.55, vignette: 0.1 },
+      texture: { type: 'paper', amount: 0.45, marks: 'both', tint: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Lines'), C.elColor(0, 'glowColor', 'Glow'), C.elColor(0, 'accent', 'Ends'), C.el(0, 'count', 'Arches', 1, 24, 1, { integer: true }),
+      C.el(0, 'gap', 'Gap', 0.01, 0.4, 0.001), C.el(0, 'squash', 'Tall', 0.2, 3), C.el(0, 'innerGlow', 'Glow', 0, 3), C.num('texture.amount', 'Paper', 0, 1),
+    ],
+  },
+  {
+    id: 'lumen-mint-pills',
+    name: 'Mint Pills',
+    tags: ['new', 'lumen', 'glass', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#010605', 0.5, 0.3], [1, '#000000', 0.5, 0.8]]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, zoom: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'pills', x: 0.5, y: 0.5, size: 0.3, count: 5, height: 0.42, depth: 0.04, step: 0.86, taper: -0.06, color: '#e9fff6', glowColor: '#3dffc4', accent: '#18c793',
+        core: 0.35, shade: 0.015, pale: 0.6, lightPos: 0.45, lightSoft: 0.3, slant: 0.3, glow: 0.35, glowSize: 0.006, reflections: 0.6, sweep: 0.25, sweepSpeed: 1, sway: 0.01, swaySpeed: 1,
+      }],
+      effects: { grain: 0.03, glow: 0.3, glowThreshold: 0.5, vignette: 0.1 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'accent', 'Glass'), C.elColor(0, 'glowColor', 'Glow'), C.el(0, 'count', 'Pills', 1, 12, 1, { integer: true }),
+      C.el(0, 'size', 'Pill width', 0.05, 1.2, 0.001), C.el(0, 'step', 'Spacing', 0.3, 2, 0.005), C.el(0, 'sweep', 'Light sweep', 0, 1.5, 0.01, { when: onMotion }), C.el(0, 'sway', 'Sway', 0, 0.2, 0.001, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'lumen-frost-columns',
+    name: 'Frost Columns',
+    tags: ['new', 'lumen', 'glass', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#020611'], [1, '#0a1530']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'pills', x: 0.5, y: 0.5, size: 0.62, count: 6, height: 0.19, depth: 0.02, shelf: 0.22, step: 0.92, taper: 0, rotation: 90, color: '#d9e8ff', glowColor: '#8fbcff', accent: '#3d5f9c',
+        core: 0.4, lightPos: 0.38, lightSoft: 0.3, slant: 0.25, glow: 0.2, glowSize: 0.006, reflections: 0.4, sweep: 0.15, sweepSpeed: 1,
+      }],
+      effects: { grain: 0.03, glow: 0.25, glowThreshold: 0.55, vignette: 0.15 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'accent', 'Glass'), C.elColor(0, 'glowColor', 'Glow'), C.el(0, 'count', 'Columns', 1, 12, 1, { integer: true }),
+      C.el(0, 'size', 'Height', 0.05, 1.2, 0.001), C.el(0, 'step', 'Spacing', 0.3, 2, 0.005), C.el(0, 'rotation', 'Rotation', -180, 180, 0.5, { unit: '°' }), C.el(0, 'sweep', 'Light sweep', 0, 1.5, 0.01, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'lumen-rose-reeds',
+    name: 'Rose Reeds',
+    tags: ['new', 'lumen', 'glass'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#12030a'], [1, '#22070f']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'rings', x: 0.3, y: 1.05, size: 0.55, count: 1, width: 0.0016, inner: 0.05, outer: 0.008, innerGlow: 1.4, outerGlow: 0.6, line: 1.1, color: '#fff0ea', glowColor: '#ff6f86', floatX: 0.02 },
+        { type: 'rings', x: 0.75, y: -0.05, size: 0.45, count: 1, width: 0.0016, inner: 0.05, outer: 0.008, innerGlow: 1.4, outerGlow: 0.6, line: 1.1, color: '#fff0ea', glowColor: '#ffa06a', floatY: 0.015 },
+        { type: 'rings', x: 0.12, y: 0.3, size: 0.1, count: 1, width: 0.0016, inner: 0.03, outer: 0.008, innerGlow: 1.4, outerGlow: 0.6, line: 1.1, color: '#fff0ea', glowColor: '#ff6f86', floatX: 0.03 },
+      ],
+      glass: { style: 'reeded', strength: 4, count: 18, angle: 0, curve: 1.0, light: 0.2, shadow: 0.3, wave: 0.15, irregular: 0.4, slideSpeed: 1, sway: 0.02 },
+      effects: { grain: 0.04, glow: 0.3, glowThreshold: 0.45, vignette: 0.05 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.colors(['elements.0.glowColor', 'elements.2.glowColor'], 'Rose'), C.elColor(1, 'glowColor', 'Peach'), C.colors(['elements.0.color', 'elements.1.color', 'elements.2.color'], 'Light'),
+      C.stops([0, 1], 'Background'), C.int('glass.count', 'Reeds', 2, 80), C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.tilt', 'View angle', -1, 1), C.num('glass.wave', 'Slide', 0, 1.5),
+      ...reedMotion,
+    ],
+  },
+  {
+    id: 'lumen-noir-reeds',
+    name: 'Noir Reeds',
+    tags: ['new', 'lumen', 'glass'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#020202'], [1, '#0b0b0b']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'rings', x: 0.6, y: 1.1, size: 0.62, count: 1, width: 0.0016, inner: 0.07, outer: 0.008, innerGlow: 1.3, outerGlow: 0.5, line: 1.1, color: '#ffffff', glowColor: '#9a9a9a', floatY: 0.015 },
+        { type: 'rings', x: 0.3, y: -0.1, size: 0.5, count: 1, width: 0.0016, inner: 0.07, outer: 0.008, innerGlow: 1.3, outerGlow: 0.5, line: 1.1, color: '#ffffff', glowColor: '#9a9a9a', floatX: 0.02 },
+      ],
+      glass: { style: 'reeded', strength: 4, count: 18, angle: 0, curve: 1.0, light: 0.25, shadow: 0.35, drift: 1, sway: 0.015 },
+      effects: { grain: 0.06, glow: 0.2, glowThreshold: 0.5, vignette: 0.2 },
+      texture: { type: 'film', amount: 0.6, marks: 'light', flicker: 12, shake: 0.3 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.colors(['elements.0.glowColor', 'elements.1.glowColor'], 'Glow'), C.colors(['elements.0.color', 'elements.1.color'], 'Light'), C.int('glass.count', 'Reeds', 2, 80),
+      C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.tilt', 'View angle', -1, 1), C.num('texture.amount', 'Film', 0, 1),
+      ...reedMotion,
+      C.num('texture.flicker', 'Film flicker', 0, 24, 1, { integer: true, when: onMotion }),
+    ],
+  },
+  {
+    id: 'lumen-clay-arches',
+    name: 'Clay Arches',
+    tags: ['new', 'lumen', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#3a1d14'], [1, '#7a3b26']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [{
+        type: 'rings', x: 0.5, y: 0.95, size: 0.75, count: 7, gap: 0.12, squash: 1.1, nest: 1, arc: 1, width: 0.0018,
+        inner: 0.03, outer: 0.006, innerGlow: 0.45, outerGlow: 0.2, line: 1.1, brightness: 0.9, ramp: 0.3, ends: 0, warm: 0,
+        color: '#ffe5cf', glowColor: '#d9714a', accent: '#ffd8b8',
+      }],
+      effects: { grain: 0.02, glow: 0, vignette: 0.1 },
+      texture: { type: 'crumpled', amount: 0.22, marks: 'light', tint: 0, scale: 1.4 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.stops([0, 1], 'Clay'), C.elColor(0, 'color', 'Lines'), C.elColor(0, 'glowColor', 'Glow'), C.el(0, 'count', 'Arches', 1, 24, 1, { integer: true }),
+      C.el(0, 'gap', 'Gap', 0.01, 0.4, 0.001), C.el(0, 'nest', 'Nest', 0, 1), C.num('texture.amount', 'Crumple', 0, 1),
+    ],
+  },
+  // ---- Light & particles, from the user's references: blue beams crossing in grainy light, a
+  // ring of twisting light strands, a violet wave of fine strands, a stippled planet on crosshairs
+  // and a ring of grain. Portrait ones keep their layout on wide canvases (objectFrame).
+  {
+    id: 'blue-crossing',
+    name: 'Blue Crossing',
+    tags: ['new', 'light', 'space'],
+    state: {
+      gradient: { space: 'oklab', stops: [{ pos: 0, color: '#081a42', x: 0.5, y: 0.5 }, { pos: 0.22, color: '#010614', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
+      shape: { mode: 'radial', cx: 0.47, cy: 0.56, zoom: 1 },
+      distort: { warp: 0, liquid: 0, blur: 0.3 },
+      objectFrame: 0.5627,
+      elements: [
+        // A wide soft fan rising to the upper left, then the main beam (a curve through the crossing)
+        // and a thinner one to the right, all blurred into soft light; a warm glow where they cross.
+        { type: 'line', x: 0, y: 0, size: 0.01, core: 1, points: [[0.44, 0.555], [0.36, 0.4], [0.28, 0.2], [0.2, -0.05]], glow: 0.02, rimWidth: 0.04, haze: 0.25, hazeSide: -1, hazeFalloff: 1, reach: 0.6,
+          peak: 0, fadeIn: 0.05, fadeOut: 0.9, intensity: 0.45, rimAmount: 0.5, hazeAmount: 0.5, sway: 0.012, swaySpeed: 1, color: '#a9c8ff', rimColor: '#3f7fec', hazeColor: '#1747b0' },
+        { type: 'line', x: 0, y: 0, size: 0.004, core: 1, points: [[-1.3, 0.88], [-0.05, 0.66], [0.2, 0.61], [0.42, 0.55], [0.56, 0.38], [0.66, 0.12], [0.72, -0.05]], glow: 0.02, rimWidth: 0.02, haze: 0.12, hazeSide: -1, hazeFalloff: 1, reach: 0.6,
+          peak: 0.72, fadeIn: 0.74, fadeOut: 0.4, intensity: 1, rimAmount: 0.6, hazeAmount: 0.5, sway: 0.008, swaySpeed: 1, peakSwing: 0.04, color: '#eaf3ff', rimColor: '#4a8cff', hazeColor: '#1b56d0' },
+        { type: 'line', x: 0, y: 0, size: 0.003, core: 1, points: [[0.4, 0.57], [0.6, 0.47], [0.8, 0.4], [1.05, 0.33], [2.2, 0.08]], glow: 0.02, rimWidth: 0.015, haze: 0.1, hazeSide: 1, hazeFalloff: 1, reach: 0.6,
+          peak: 0.04, fadeIn: 0.08, fadeOut: 0.97, intensity: 0.8, rimAmount: 0.6, hazeAmount: 0.4, sway: 0.014, swaySpeed: 1, color: '#eaf3ff', rimColor: '#4a8cff', hazeColor: '#1b56d0' },
+        { type: 'sun', x: 0.44, y: 0.555, size: 0.004, style: 'sun', glowSize: 0.08, glow: 0.55, softness: 0.01, rim: 0, pulse: 0.15, color: '#fff1e2', glowColor: '#ffc59a', rimColor: '#ffffff' },
+      ],
+      effects: { grain: 0.14, grainFps: 12, glow: 0.35, glowThreshold: 0.5, vignette: 0.3 },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.colors(['elements.1.rimColor', 'elements.2.rimColor', 'elements.0.rimColor'], 'Beams'), C.colors(['elements.0.hazeColor', 'elements.1.hazeColor', 'elements.2.hazeColor'], 'Haze'),
+      C.elColor(3, 'glowColor', 'Crossing'), C.stops([0, 1], 'Background'), C.num('distort.blur', 'Softness', 0, 1), C.num('effects.grain', 'Grain', 0, 0.5, 0.005),
+      C.el(1, 'intensity', 'Main beam', 0, 3), C.el(0, 'intensity', 'Fan', 0, 3), C.el(1, 'sway', 'Sway', 0, 0.1, 0.001, { when: onMotion }), ctl.speed,
+    ],
+  },
+  {
+    id: 'ribbon-halo',
+    name: 'Ribbon Halo',
+    tags: ['new', 'light', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: [{ pos: 0, color: '#06073a', x: 0.5, y: 0.5 }, { pos: 0.6, color: '#020214', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
+      distort: { warp: 0, liquid: 0 },
+      // An open white core ring, and around it a twisting band of see-through strands, shifted to
+      // one side like a tube seen at an angle. Neither closes: each winds a little outward, its ends
+      // fraying, and they turn at different speeds while the particles orbit and twinkle.
+      elements: [
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.2, mode: 'ring', strands: 28, spread: 0.04, twist: 2, width: 0.0018, wobble: 0.05, wobbleCount: 3, haze: 0.3, hazeSize: 0.06,
+          offset: 0.13, offsetAngle: 45, brightness: 0.25, depth: 0.6, wander: 0.4, dust: 0.9, flow: 2, waveSpeed: 2, spin: 1,
+          arc: 0.68, spiral: 0.3, fray: 1, orbit: 1, twinkle: 0.6, color: '#e8e8ff', glowColor: '#5a5aff', accent: '#2e24d8' },
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.2, mode: 'ring', strands: 3, spread: 0.003, twist: 2, width: 0.0035, wobble: 0.03, wobbleCount: 3, haze: 0.45, hazeSize: 0.03,
+          offset: 0, brightness: 0.75, depth: 0, wander: 0.2, dust: 0, flow: 2, waveSpeed: 2, spin: 2,
+          arc: 0.78, gapAngle: 180, spiral: 0.15, color: '#ffffff', glowColor: '#d6d6ff', accent: '#3c34e6' },
+      ],
+      effects: { grain: 0, glow: 0.25, glowThreshold: 0.5, glowRadius: 0.5, vignette: 0 },
+      anim: { evolve: 0, drift: 0, duration: 10 },
+    },
+    controls: ribbonHaloControls,
+  },
+  {
+    id: 'violet-strands',
+    name: 'Violet Strands',
+    tags: ['new', 'light', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.85, mode: 'wave', strands: 44, spread: 0.12, twist: 0.6, phase: 30, width: 0.0012, wave: 0.04, waves: 1.3, haze: 0.28, hazeSize: 0.04,
+          brightness: 0.13, depth: 0.6, fade: 0.95, wander: 0.2, dots: 0, dotCount: 900, flow: 1, waveSpeed: 1, color: '#cdb0ff', glowColor: '#8f5cf5', accent: '#5a22d6' },
+        { type: 'ribbon', x: 0.5, y: 0.53, size: 0.85, mode: 'wave', strands: 44, spread: 0.08, twist: 0.9, phase: 160, width: 0.0012, wave: 0.05, waves: 1.1, haze: 0.12, hazeSize: 0.04,
+          brightness: 0.09, depth: 0.6, fade: 0.95, wander: 0.2, dots: 0, dotCount: 900, flow: -1, waveSpeed: 1, color: '#cdb0ff', glowColor: '#8f5cf5', accent: '#5a22d6' },
+      ],
+      effects: { grain: 0.015, glow: 0.5, glowThreshold: 0.35, glowRadius: 0.6, vignette: 0 },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.colors(['elements.0.color', 'elements.1.color'], 'Light'), C.colors(['elements.0.glowColor', 'elements.1.glowColor'], 'Strands'), C.colors(['elements.0.accent', 'elements.1.accent'], 'Haze'),
+      C.el(0, 'spread', 'Thickness', 0, 0.4, 0.001), C.el(0, 'wave', 'Wave height', 0, 0.3, 0.001), C.el(0, 'twist', 'Twists', 0, 4, 0.05), C.el(0, 'strands', 'Strands', 1, 48, 1, { integer: true }),
+      C.el(0, 'dots', 'Particles', 0, 1), C.num('effects.glow', 'Glow', 0, 2), C.el(0, 'waveSpeed', 'Wave motion', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+    ],
+  },
+  {
+    id: 'stipple-planet',
+    name: 'Stipple Planet',
+    tags: ['new', 'space', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#070b0f'], [1, '#030507']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
+      distort: { warp: 0, liquid: 0 },
+      objectFrame: 0.8,
+      elements: [{ type: 'planet', x: 0.505, y: 0.505, size: 0.325, style: 'plain', lightAngle: -135, lightSide: 0.62, rim: 0.9, atmosphere: 0.3, gloss: 0, tilt: 0, pulse: 0.02,
+        color: '#aaa696', shadowColor: '#000000', rimColor: '#ffffff' }],
+      // Crosshair lines through the middle, long enough for any canvas.
+      shapes: [
+        { kind: 'line', x: 0.5, y: 0.5, w: 1.2, rotation: 90, width: 1.2, color: '#c9ced6', opacity: 0.55, glow: 0 },
+        { kind: 'line', x: 0.5, y: 0.5, w: 4, rotation: 0, width: 1.2, color: '#c9ced6', opacity: 0.55, glow: 0 },
+      ],
+      effects: { grain: 0.03, glow: 0.2, glowThreshold: 0.6, stipple: 0.9, stippleSize: 1, stippleContrast: 0.7, grainFps: 8, vignette: 0.2 },
+      anim: { evolve: 0, drift: 0, duration: 10 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Lit side'), C.elColor(0, 'rimColor', 'Rim'), C.stops([0, 1], 'Background'), C.colors(['shapes.0.color', 'shapes.1.color'], 'Crosshair'),
+      C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.el(0, 'lightAngle', 'Light from', -180, 180, 1, { unit: '°' }), C.el(0, 'atmosphere', 'Dust halo', 0, 2),
+      C.num('effects.stipple', 'Stipple', 0, 1), C.num('effects.stippleContrast', 'Contrast', 0, 1), C.num('shapes.0.opacity', 'Crosshair', 0, 1),
+      C.int('effects.grainFps', 'Speck flicker', 1, 30, { when: onMotion, unit: 'fps' }),
+    ],
+  },
+  {
+    id: 'grain-ring',
+    name: 'Grain Ring',
+    tags: ['new', 'dots', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      objectFrame: 0.707,
+      // Seven soft rings close together make one broad band; the light gathers at the top (ends),
+      // and spin carries it slowly around.
+      elements: [{ type: 'rings', x: 0.5, y: 0.475, size: 0.275, count: 7, gap: 0.06, arc: 1, arcAngle: 90, width: 0.0001, line: 0, inner: 0.02, outer: 0.02, innerGlow: 0.23, outerGlow: 0.23,
+        brightness: 1, ramp: 0, ends: 3, warm: 0, spin: 1, color: '#ffffff', glowColor: '#9a9a9a', accent: '#ffffff' }],
+      effects: { grain: 0, glow: 0, stipple: 1, stippleSize: 1.3, stippleContrast: 0.45, grainFps: 10, vignette: 0 },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.elColor(0, 'glowColor', 'Grain'), C.stops([0, 1], 'Background'), C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.el(0, 'gap', 'Band width', 0.01, 0.15, 0.001),
+      C.el(0, 'ends', 'Lit top', 0, 4), C.num('effects.stippleSize', 'Grain size', 0.5, 6, 0.1), C.num('effects.stippleContrast', 'Contrast', 0, 1),
+      C.el(0, 'spin', 'Light turns', -4, 4, 1, { integer: true, when: onMotion }), C.int('effects.grainFps', 'Grain flicker', 1, 30, { when: onMotion, unit: 'fps' }),
+    ],
+  },
+  {
+    id: 'aqua-strands',
+    name: 'Aqua Strands',
+    tags: ['new', 'light'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000a0d'], [1, '#00161c']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'ribbon', x: 0.5, y: 0.52, size: 0.9, mode: 'wave', strands: 40, spread: 0.1, twist: 1.1, phase: -20, width: 0.0011, wave: 0.07, waves: 1.6, haze: 0.25, hazeSize: 0.05,
+          brightness: 0.14, depth: 0.7, fade: 0.9, wander: 0.3, dots: 0.3, dotCount: 700, flow: 1, waveSpeed: 1, color: '#d9fff8', glowColor: '#2fd6c2', accent: '#06657a' },
+      ],
+      effects: { grain: 0.015, glow: 0.5, glowThreshold: 0.35, glowRadius: 0.6, vignette: 0.2 },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'glowColor', 'Strands'), C.elColor(0, 'accent', 'Haze'), C.stops([0, 1], 'Background'),
+      C.el(0, 'spread', 'Thickness', 0, 0.4, 0.001), C.el(0, 'twist', 'Twists', 0, 4, 0.05), C.el(0, 'dots', 'Particles', 0, 1), C.el(0, 'waveSpeed', 'Wave motion', -4, 4, 1, { integer: true, when: onMotion }), ctl.speed,
+    ],
+  },
+  {
+    id: 'ember-halo',
+    name: 'Ember Halo',
+    tags: ['new', 'light'],
+    state: {
+      gradient: { space: 'oklab', stops: [{ pos: 0, color: '#2a0c02', x: 0.5, y: 0.5 }, { pos: 0.6, color: '#0d0300', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.21, mode: 'ring', strands: 28, spread: 0.04, twist: 3, width: 0.0018, wobble: 0.05, wobbleCount: 4, haze: 0.3, hazeSize: 0.06,
+          offset: 0.12, offsetAngle: -120, brightness: 0.25, depth: 0.6, wander: 0.5, dust: 0.9, flow: -2, waveSpeed: 2, spin: -1,
+          arc: 0.7, gapAngle: 90, spiral: -0.3, fray: 1, orbit: -1, twinkle: 0.7, color: '#fff3dc', glowColor: '#ff7a1a', accent: '#b8400a' },
+        { type: 'ribbon', x: 0.5, y: 0.5, size: 0.21, mode: 'ring', strands: 3, spread: 0.003, twist: 3, width: 0.0035, wobble: 0.03, wobbleCount: 4, haze: 0.45, hazeSize: 0.03,
+          offset: 0, brightness: 0.75, depth: 0, wander: 0.2, dust: 0, flow: -2, waveSpeed: 2, spin: -2,
+          arc: 0.8, gapAngle: 270, spiral: -0.15, color: '#fff3dc', glowColor: '#ffd2a0', accent: '#b8400a' },
+      ],
+      effects: { grain: 0, glow: 0.3, glowThreshold: 0.45, glowRadius: 0.5, vignette: 0.1 },
+      anim: { evolve: 0, drift: 0, duration: 10 },
+    },
+    controls: ribbonHaloControls,
+  },
+  // ---- Afterimage: the user's red, black and white long-exposure grid (eight looks, four of them
+  // on a CRT screen).
+  {
+    id: 'afterimage',
+    name: 'Afterimage',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.AFTERIMAGE, { angle: 130, seed: 4, stretch: 0.6 }),
+    controls: afterimageControls(AFTER.AFTERIMAGE),
+  },
+  {
+    id: 'red-shutter',
+    name: 'Red Shutter',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.RED_SHUTTER, { angle: 40, seed: 19, stretch: 0.6 }),
+    controls: afterimageControls(AFTER.RED_SHUTTER),
+  },
+  {
+    id: 'pink-static',
+    name: 'Pink Static',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.PINK_STATIC, { angle: 150, seed: 23, crt: { crt: 0.75, crtMask: 'dots', crtMoire: 0.35 } }),
+    controls: afterimageControls(AFTER.PINK_STATIC),
+  },
+  {
+    id: 'signal-flare',
+    name: 'Signal Flare',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.SIGNAL_FLARE, { angle: 20, seed: 37, crt: { crt: 0.75, crtMask: 'grille', crtScan: 0.25 } }),
+    controls: afterimageControls(AFTER.SIGNAL_FLARE),
+  },
+  {
+    id: 'cold-burn',
+    name: 'Cold Burn',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.COLD_BURN, { angle: 140, seed: 7, stretch: 0.6 }),
+    controls: afterimageControls(AFTER.COLD_BURN),
+  },
+  {
+    id: 'blush-exposure',
+    name: 'Blush Exposure',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.BLUSH_EXPOSURE, { angle: 35, seed: 52, stretch: 0.6, soft: 2.6 }),
+    controls: afterimageControls(AFTER.BLUSH_EXPOSURE),
+  },
+  {
+    id: 'night-transmission',
+    name: 'Night Transmission',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.NIGHT_TRANSMISSION, { angle: 165, seed: 61, stretch: 0.55, crt: { crt: 0.85, crtMask: 'slot', crtScan: 0.45, crtCurve: 0.35, crtRoll: 0.4 } }),
+    controls: afterimageControls(AFTER.NIGHT_TRANSMISSION),
+  },
+  {
+    id: 'scarlet-drift',
+    name: 'Scarlet Drift',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.SCARLET_DRIFT, { angle: 20, seed: 88, crt: { crt: 0.7, crtMask: 'dots', crtMoire: 0.5 } }),
+    controls: afterimageControls(AFTER.SCARLET_DRIFT),
+  },
+  // ---- Earth backgrounds: calm earth tones with a subtle grain (the user's reference set of ten).
+  {
+    id: 'stone',
+    name: 'Stone',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.STONE),
+    controls: earthControls(EARTH.STONE),
+  },
+  {
+    id: 'blush-clay',
+    name: 'Blush Clay',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.BLUSH_CLAY),
+    controls: earthControls(EARTH.BLUSH_CLAY),
+  },
+  {
+    id: 'sage-mist',
+    name: 'Sage Mist',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.SAGE_MIST),
+    controls: earthControls(EARTH.SAGE_MIST),
+  },
+  {
+    id: 'dusty-mauve',
+    name: 'Dusty Mauve',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.DUSTY_MAUVE),
+    controls: earthControls(EARTH.DUSTY_MAUVE),
+  },
+  {
+    id: 'desert-sand',
+    name: 'Desert Sand',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.DESERT_SAND),
+    controls: earthControls(EARTH.DESERT_SAND),
+  },
+  {
+    id: 'terracotta-clay',
+    name: 'Terracotta Clay',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.TERRACOTTA_CLAY),
+    controls: earthControls(EARTH.TERRACOTTA_CLAY),
+  },
+  {
+    id: 'driftwood',
+    name: 'Driftwood',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.DRIFTWOOD),
+    controls: earthControls(EARTH.DRIFTWOOD),
+  },
+  {
+    id: 'slate',
+    name: 'Slate',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.SLATE),
+    controls: earthControls(EARTH.SLATE),
+  },
+  {
+    id: 'teal-clay',
+    name: 'Teal Clay',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.TEAL_CLAY),
+    controls: earthControls(EARTH.TEAL_CLAY),
+  },
+  {
+    id: 'cocoa',
+    name: 'Cocoa',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.COCOA),
+    controls: earthControls(EARTH.COCOA),
+  },
+  {
+    id: 'butter-yellow',
+    name: 'Butter Yellow',
+    tags: ['new', 'everyday', 'gradient'],
+    state: earthTone(EARTH.BUTTER_YELLOW),
+    controls: earthControls(EARTH.BUTTER_YELLOW),
+  },
+  {
+    id: 'burgundy-velvet',
+    name: 'Burgundy Velvet',
+    tags: ['new', 'everyday', 'gradient'],
+    state: earthTone(EARTH.BURGUNDY_VELVET),
+    controls: earthControls(EARTH.BURGUNDY_VELVET),
+  },
+  // ---- Film grain: the user's four references (a flame, a teal wave, a rose chevron, a moon in
+  // static) and cinematic looks of each.
+  {
+    id: 'ember-veil',
+    name: 'Ember Veil',
+    tags: ['new', 'film', 'gradient'],
+    state: filmFlame([[0, '#8e8b98'], [0.2, '#eedc9a'], [0.38, '#e98a52'], [0.52, '#c7432f'], [0.68, '#4a1a2c'], [0.85, '#2b2448'], [1, '#2e2f63']], 16),
+    controls: filmFlameControls,
+  },
+  {
+    id: 'tidal-glow',
+    name: 'Tidal Glow',
+    tags: ['new', 'film', 'gradient'],
+    state: filmWave([[0, '#13254a'], [0.3, '#16405e'], [0.42, '#2a6f85'], [0.5, '#e3dfb0'], [0.6, '#2a6f85'], [0.75, '#173f5f'], [1, '#13254a']], 3),
+    controls: filmWaveControls,
+  },
+  {
+    id: 'rose-chevron',
+    name: 'Rose Chevron',
+    tags: ['new', 'film', 'gradient'],
+    state: filmChevron(['#d8d4d2', '#e8a7b7', '#e04a78', '#2c1f36']),
+    controls: filmChevronControls,
+  },
+  {
+    id: 'static-moon',
+    name: 'Static Moon',
+    tags: ['new', 'film', 'gradient'],
+    state: filmMoon([[0, '#050505'], [0.22, '#262626'], [0.5, '#8f8f8f'], [1, '#a8a8a8']]),
+    controls: filmMoonControls(4),
+  },
+  {
+    id: 'teal-amber',
+    name: 'Teal & Amber',
+    tags: ['new', 'film', 'gradient'],
+    state: filmFlame([[0, '#0e2f38'], [0.22, '#1f6a72'], [0.4, '#f0b066'], [0.52, '#ffe2b0'], [0.64, '#d9772f'], [0.8, '#40200f'], [1, '#120c0a']], 23),
+    controls: filmFlameControls,
+  },
+  {
+    id: 'neon-noir',
+    name: 'Neon Noir',
+    tags: ['new', 'film', 'gradient', 'neon'],
+    state: filmWave([[0, '#06050c'], [0.3, '#1a0b2e'], [0.42, '#a3206e'], [0.5, '#ffd6ec'], [0.58, '#1f8fa6'], [0.74, '#0a2230'], [1, '#06050c']], 3),
+    controls: filmWaveControls,
+  },
+  {
+    id: 'amber-chevron',
+    name: 'Amber Chevron',
+    tags: ['new', 'film', 'gradient'],
+    state: filmChevron(['#e7dfd2', '#f0bf8c', '#dd6a2a', '#2b1913']),
+    controls: filmChevronControls,
+  },
+  {
+    id: 'midnight-chevron',
+    name: 'Midnight Chevron',
+    tags: ['new', 'film', 'gradient'],
+    state: filmChevron(['#0b0e1c', '#1d3566', '#4a86e0', '#e6f2ff'], { core: 0.025, grain: 0.35 }),
+    controls: filmChevronControls,
+  },
+  {
+    id: 'blood-moon',
+    name: 'Blood Moon',
+    tags: ['new', 'film', 'gradient', 'space'],
+    state: filmMoon([[0, '#050101'], [0.2, '#1c0504'], [0.32, '#b23420'], [0.55, '#6e1a0f'], [1, '#2a0806']]),
+    controls: filmMoonControls(5),
+  },
+  {
+    id: 'dune-haze',
+    name: 'Dune Haze',
+    tags: ['new', 'film', 'gradient'],
+    state: filmFlame([[0, '#3a2416'], [0.2, '#8a5a33'], [0.38, '#d9a066'], [0.5, '#f3d7a6'], [0.64, '#c96f3b'], [0.82, '#4a2a1d'], [1, '#1d120c']], 31),
+    controls: filmFlameControls,
+  },
+  {
+    id: 'moss-film',
+    name: 'Moss Film',
+    tags: ['new', 'film', 'gradient'],
+    state: filmWave([[0, '#0c130f'], [0.3, '#1d2c21'], [0.42, '#4d6a45'], [0.5, '#dcdfb9'], [0.6, '#3d5a3a'], [0.76, '#16211a'], [1, '#0c130f']], 3),
+    controls: filmWaveControls,
+  },
+  {
+    id: 'violet-hour',
+    name: 'Violet Hour',
+    tags: ['new', 'film', 'gradient'],
+    state: filmFlame([[0, '#9a94b6'], [0.2, '#f1d9ea'], [0.38, '#c86fc2'], [0.52, '#7a2f98'], [0.68, '#2c1748'], [0.85, '#161133'], [1, '#1b1b4a']], 17),
+    controls: filmFlameControls,
+  },
+  // ---- The user's next references: soft pools of color on folded paper, a light leak, the lit
+  // limb of a dark planet and a prism ring, each with cinematic looks of its own.
+  {
+    id: 'eclipse-pools',
+    name: 'Eclipse Pools',
+    tags: ['new', 'film', 'gradient'],
+    state: filmPools([[0, '#262431'], [0.03, '#29343f'], [0.11, '#2b5862'], [0.22, '#33615f'], [0.37, '#e8a465'], [0.5, '#f29a57'], [0.66, '#e4523a'], [0.78, '#b4343b'], [0.89, '#3c2537'], [1, '#272336']], [{ x: -0.02, y: 0.27, size: 0.15 }, { x: 0.9, y: 0.57, size: 0.21 }, { x: 0.24, y: 0.7, size: 0.095 }]),
+    controls: filmPoolsControls,
+  },
+  {
+    id: 'sodium-pools',
+    name: 'Sodium Pools',
+    tags: ['new', 'film', 'gradient'],
+    state: filmPools([[0, '#111410'], [0.03, '#171c15'], [0.11, '#2c3626'], [0.22, '#4a5233'], [0.37, '#e3b358'], [0.5, '#f0c46a'], [0.66, '#d2702a'], [0.78, '#9a3e1a'], [0.89, '#2a1a12'], [1, '#1a120d']], [{ x: 0.22, y: 0.28, size: 0.13 }, { x: 0.8, y: 0.58, size: 0.17 }, { x: 0.2, y: 0.83, size: 0.08 }], { t: { type: 'paper', amount: 0.5, marks: 'both' } }),
+    controls: filmPoolsControls,
+  },
+  {
+    id: 'ultraviolet-pools',
+    name: 'Ultraviolet Pools',
+    tags: ['new', 'film', 'gradient', 'neon'],
+    state: filmPools([[0, '#0d0a1d'], [0.03, '#120f2a'], [0.11, '#1d3460'], [0.22, '#2b4f86'], [0.37, '#e27ab6'], [0.5, '#ff9cc8'], [0.66, '#b43aa8'], [0.78, '#6a1f8e'], [0.89, '#1a0c2c'], [1, '#120a22']], [{ x: 0.76, y: 0.27, size: 0.17 }, { x: 0.24, y: 0.55, size: 0.21 }, { x: 0.72, y: 0.82, size: 0.1 }], { t: { type: 'scratched', amount: 0.5, marks: 'light' } }),
+    controls: filmPoolsControls,
+  },
+  {
+    id: 'paper-moons',
+    name: 'Paper Moons',
+    tags: ['new', 'film', 'gradient'],
+    state: filmPools([[0, '#ece4d4'], [0.03, '#e6dccb'], [0.11, '#c8cfc2'], [0.22, '#aebfb8'], [0.37, '#f2b58c'], [0.5, '#ef9168'], [0.66, '#d6533f'], [0.78, '#a63a3a'], [0.89, '#3a2a33'], [1, '#2a2430']], [{ x: 0.22, y: 0.3, size: 0.14 }, { x: 0.7, y: 0.5, size: 0.19 }, { x: 0.36, y: 0.76, size: 0.1 }], { t: { type: 'folded', amount: 0.5, marks: 'both' } }),
+    controls: filmPoolsControls,
+  },
+  {
+    id: 'light-leak',
+    name: 'Light Leak',
+    tags: ['new', 'film', 'gradient'],
+    state: filmLeak([[0, '#1a1733'], [0.08, '#2c2a5a'], [0.18, '#36407a'], [0.27, '#3d5ea0'], [0.35, '#3a9cc0'], [0.43, '#80c7d1'], [0.51, '#d6d0d4'], [0.6, '#ecc9c6'], [0.68, '#f1b98a'], [0.76, '#f2a02c'], [0.84, '#c06512'], [0.91, '#5a2208'], [1, '#22100a']]),
+    controls: filmLeakControls,
+  },
+  {
+    id: 'ember-leak',
+    name: 'Ember Leak',
+    tags: ['new', 'film', 'gradient'],
+    state: filmLeak([[0, '#1a0a0a'], [0.08, '#3a1010'], [0.18, '#6a1a14'], [0.27, '#a8301c'], [0.35, '#e2602a'], [0.43, '#ffa25a'], [0.51, '#ffe0b0'], [0.6, '#fff1dc'], [0.68, '#ffc98a'], [0.76, '#ff9a3c'], [0.84, '#c4481a'], [0.91, '#5a160a'], [1, '#1a0806']]),
+    controls: filmLeakControls,
+  },
+  {
+    id: 'lagoon-leak',
+    name: 'Lagoon Leak',
+    tags: ['new', 'film', 'gradient'],
+    state: filmLeak([[0, '#0c1414'], [0.08, '#12302e'], [0.18, '#1d4a4a'], [0.27, '#2a7a72'], [0.35, '#3fb5a0'], [0.43, '#9fe0c8'], [0.51, '#e2f2e6'], [0.6, '#f4d6e2'], [0.68, '#efa8c8'], [0.76, '#d0508a'], [0.84, '#8a2a5a'], [0.91, '#3a1028'], [1, '#120810']]),
+    controls: filmLeakControls,
+  },
+  {
+    id: 'horizon-arc',
+    name: 'Horizon Arc',
+    tags: ['new', 'space', 'light'],
+    state: horizonArc({}),
+    controls: horizonArcControls,
+  },
+  {
+    id: 'blue-limb',
+    name: 'Blue Limb',
+    tags: ['new', 'space', 'light'],
+    state: horizonArc({ rimColor: '#dff2ff', glowColor: '#2f6bff', glow: 0.5, glowSize: 0.06, arc: 0.2, rim: 1.1 }, ['#03050c', '#000000']),
+    controls: horizonArcControls,
+  },
+  {
+    id: 'solar-rise',
+    name: 'Solar Rise',
+    tags: ['new', 'space', 'light'],
+    state: horizonArc({ rimColor: '#fff0d0', glowColor: '#ff7a1f', glow: 0.5, glowSize: 0.07, arc: 0.16, flare: 0.45, streak: 0.3, streakLength: 0.5, color: '#050302' }, ['#0a0503', '#000000']),
+    controls: horizonArcControls,
+  },
+  {
+    id: 'prism-ring',
+    name: 'Prism Ring',
+    tags: ['new', 'light', 'clean'],
+    state: prismRing([[0, '#bdb6ae'], [0.5, '#aaa9a8'], [1, '#949ba6']]),
+    controls: prismRingControls,
+  },
+  {
+    id: 'prism-noir',
+    name: 'Prism Noir',
+    tags: ['new', 'light', 'clean'],
+    state: prismRing([[0, '#38373d'], [0.5, '#25252a'], [1, '#141418']], { glow: 0.25, rimColor: '#ffffff', prism: 1.5 }),
+    controls: prismRingControls,
+  },
+  {
+    id: 'prism-sand',
+    name: 'Prism Sand',
+    tags: ['new', 'light', 'clean'],
+    state: prismRing([[0, '#ece0cf'], [0.5, '#dccdb8'], [1, '#c4b5a3']], { rimColor: '#fff1dc', prism: 1.0, glow: 0.16 }, { e: { glow: 0.2, glowThreshold: 0.9 } }),
+    controls: prismRingControls,
+  },
+  // ---- The user's latest references: a glass ball at dusk, a voice orb, a spectrum eclipse, an
+  // edge-on black hole in grainy light and a wavy sphere of dots
+  {
+    id: 'dusk-lens',
+    name: 'Dusk Lens',
+    tags: ['new', 'glass'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#283050'], [0.28, '#2f3a5e'], [0.43, '#3f5075'], [0.49, '#62759a'], [0.518, '#aeb3bf'], [0.53, '#d9987a'], [0.536, '#1c1a25'], [0.6, '#16151d'], [1, '#111015']]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'orb', x: 0.5, y: 0.5, size: 0.4, strength: 0.1, curve: 0.5, edge: 0.9, squash: 1, light: 0, shadow: 0, rim: 0.9, rimColor: '#ffe2cf', floatY: 0.012, floatSpeed: 1 },
+      ],
+      effects: { grain: 0.04, glow: 0.12, glowThreshold: 0.6, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Sky'), C.stops([3, 4], 'Horizon light'), C.stop(5, 'Sunset line'), C.stops([6, 7, 8], 'Ground'),
+      C.el(0, 'size', 'Ball size', 0.05, 0.6, 0.001), C.el(0, 'y', 'Ball height', 0, 1, 0.001), C.el(0, 'edge', 'Edge bend', 0, 2), C.el(0, 'strength', 'Magnify', -1, 1.5),
+      C.el(0, 'rim', 'Rim light', 0, 2), C.elColor(0, 'rimColor', 'Rim'),
+    ],
+  },
+  {
+    id: 'voice-orb',
+    name: 'Voice Orb',
+    tags: ['new', 'chromatic'],
+    pro: true,
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#030306'], [1, '#000000']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.2, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'planet', style: 'voice', x: 0.5, y: 0.5, size: 0.3, color: '#ff3d14', shadowColor: '#1a5cff', rimColor: '#ffffff', swirl: 0.8, scale: 1.4, rim: 1, atmosphere: 0, flow: 1, spin: 0, tilt: 0, ribbons: 1, pulse: 0.04, seed: 1 },
+      ],
+      effects: { grain: 0.04, glow: 0.3, glowThreshold: 0.45, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Warm light'), C.elColor(0, 'shadowColor', 'Cool light'), C.elColor(0, 'rimColor', 'Edge light'),
+      C.el(0, 'swirl', 'Wave height', 0, 1), C.el(0, 'scale', 'Ribbon width', 0.2, 2), C.el(0, 'ribbons', 'Brightness', 0, 2), C.el(0, 'rim', 'Rim light', 0, 2),
+      C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.int('elements.0.flow', 'Flow', 0, 4, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'spectrum-eclipse',
+    name: 'Spectrum Eclipse',
+    tags: ['new', 'chromatic', 'space'],
+    pro: true,
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [0.2, '#02030a'], [0.32, '#0a1f6e'], [0.42, '#1552d4'], [0.52, '#3aa0f0'], [0.6, '#9fd0f4'], [0.7, '#d8c8f4'], [0.8, '#f0b6e6'], [0.9, '#ffc0a8'], [1, '#ff9a70']]) },
+      shape: { mode: 'linear', angle: 90, cx: 0.5, cy: 0.52, zoom: 0.78, wrap: 'clamp' },
+      distort: { warp: 0.1, warpScale: 0.8, warpDetail: 2, liquid: 0.04 },
+      elements: [
+        { type: 'sun', style: 'window', x: 0.5, y: 0.52, size: 0.36, color: '#000000', glowColor: '#ff5a1a', rimColor: '#ffe6c8', glow: 1, glowSize: 0.16, softness: 0.02, rim: 0.9, rimWidth: 0.006, arc: 0.22, rimAngle: -90, focus: 0.5, pulse: 0.06 },
+      ],
+      effects: { grain: 0.2, glow: 0.4, glowThreshold: 0.5, chroma: 0.35, soft: 0.15, vignette: 0 },
+      anim: { evolve: 1, drift: 0.05 },
+    },
+    controls: [
+      C.stops([0, 1], 'Top'), C.stops([2, 3], 'Blue'), C.stops([4, 5], 'Sky blue'), C.stops([6, 7], 'Lilac'), C.stops([8, 9], 'Peach'),
+      C.elColor(0, 'glowColor', 'Glow'), C.elColor(0, 'rimColor', 'Rim'), C.el(0, 'glow', 'Glow', 0, 3), C.el(0, 'glowSize', 'Glow size', 0.02, 0.6, 0.005),
+      C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), ctl.grain,
+    ],
+  },
+  {
+    id: 'event-horizon',
+    name: 'Event Horizon',
+    tags: ['new', 'space'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'blackhole', x: 0.46, y: 0.52, size: 0.07, angle: 90, tilt: 0.05, extent: 14, ring: 2.6, arcWidth: 0.12, lens: 0.25, brightness: 1.3, photon: 0.3, streaks: 9, doppler: 0.25, heat: 0.9, spin: 1, color: '#ffa630', midColor: '#e8420c', coolColor: '#3a0500' },
+      ],
+      effects: { grain: 0.1, stipple: 0.75, glow: 0.35, glowThreshold: 0.4, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Hot'), C.elColor(0, 'midColor', 'Glow'), C.elColor(0, 'coolColor', 'Edge'),
+      C.el(0, 'size', 'Size', 0.01, 0.3, 0.001), C.el(0, 'ring', 'Loop size', 1.3, 3.5), C.el(0, 'arcWidth', 'Loop width', 0.02, 0.4, 0.005), C.el(0, 'extent', 'Disk length', 2, 20, 0.1),
+      C.el(0, 'angle', 'Angle', -180, 180, 1, { unit: '°' }), C.num('effects.stipple', 'Speckle', 0, 1),
+    ],
+  },
+  {
+    id: 'wave-sphere',
+    name: 'Wave Sphere',
+    tags: ['new', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
+      shape: { mode: 'linear', angle: 90 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'particles', layout: 'globe', x: 0.5, y: 0.5, size: 0.3, density: 62, spread: 0, dotSize: 0.5, thickness: 0, wave: 1, waveSize: 2.4, edgeTint: 1, color: '#8a4dff', glowColor: '#3b1aa8', accent: '#ff9a1f', backFade: 0.95, rim: 0, brightness: 1.8, spin: 1, speed: 1, twinkle: 0, flicker: 0, lean: 0, tilt: 0, haze: 0 },
+      ],
+      effects: { grain: 0.03, glow: 0.45, glowThreshold: 0.3, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Front'), C.elColor(0, 'accent', 'Folds'), C.elColor(0, 'glowColor', 'Back'),
+      C.el(0, 'wave', 'Waves', 0, 2), C.el(0, 'waveSize', 'Wave size', 0.5, 6, 0.05), C.int('elements.0.density', 'Rows of dots', 10, 120),
+      C.el(0, 'dotSize', 'Dot size', 0.05, 2), C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.int('elements.0.speed', 'Wave speed', 0, 4, { when: onMotion }),
+    ],
+  },
+  // ---- The user's four newest references: a ribbon of fine lines, a grainy green glow, a beam bent
+  // by a glass disc and a quiet field of dots with a moving wave edge
+  {
+    id: 'ember-ribbon',
+    name: 'Ember Ribbon',
+    added: '2026-09-29',
+    tags: ['new', 'moodboard', 'grid'],
+    pro: true,
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#070504'], [0.36, '#0a0605'], [0.42, '#3a0d04'], [0.47, '#c2330a'], [0.5, '#ff6a1a'], [0.53, '#ffb02e'], [0.56, '#ffe28a'], [0.585, '#ffb347'], [0.62, '#5a2206'], [0.68, '#0a0605'], [1, '#070504']]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp', zoom: 1, bendX: 1, curveX: [[0, 0.3], [0.3, 0.72], [0.68, 0.28], [1, 0.62]] },
+      distort: { warp: 0.06, warpScale: 0.5, warpDetail: 1, liquid: 0 },
+      patterns: [layer('contours', { color: '#1a0802', blend: 'multiply', opacity: 0.6, scale: 150, weight: 0.3 })],
+      elements: [
+        { type: 'sparks', x: 0.5, y: 1.02, size: 1, count: 110, rise: 1, speed: 1, dotSize: 0.45, feather: 0.3, glow: 0.3, flare: 0, brightness: 0.7, depth: 0.9, haze: 0, shrink: 0.2, fade: 0.1, twinkle: 2, flicker: 0.5, sway: 0.03, color: '#ffe2b0', glowColor: '#ff8a3a', accent: '#ffd08a' },
+      ],
+      tracks: [
+        wave('shape.curveX.1.1', 0.66, 0.8, { label: 'Ribbon crest', min: 0, max: 1 }),
+        wave('shape.curveX.2.1', 0.34, 0.2, { label: 'Ribbon dip', min: 0, max: 1, phase: 0.25 }),
+      ],
+      effects: { grain: 0.3, glow: 0.35, glowThreshold: 0.5, vignette: 0.3 },
+      anim: { evolve: 0.5, drift: 0 },
+    },
+    controls: [
+      C.stops([4, 5], 'Ribbon'), C.stops([6, 7], 'Ribbon light'), C.stops([2, 3, 8], 'Ribbon edge'), C.stops([0, 1, 9, 10], 'Background'),
+      C.num('patterns.0.scale', 'Lines', 20, 200, 1), C.num('patterns.0.opacity', 'Line depth', 0, 1), C.num('shape.bendX', 'Curve', 0, 2),
+      C.elColor(0, 'color', 'Dust'), C.int('elements.0.count', 'Dust amount', 0, 300), ctl.grain,
+    ],
+  },
+  {
+    id: 'green-glow',
+    name: 'Green Glow',
+    added: '2026-09-29',
+    tags: ['new', 'moodboard', 'aura'],
+    pro: true,
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f4ffd8'], [0.08, '#c6ff9a'], [0.2, '#6fe36a'], [0.38, '#2a9a3c'], [0.6, '#0e3a17'], [0.85, '#050a06'], [1, '#030503']]) },
+      shape: {
+        mode: 'curves', combine: 'add', angle: -10, wrap: 'clamp', zoom: 1,
+        curveX: [[0, 1], [0.2, 0.36], [0.5, 0], [0.8, 0.36], [1, 1]],
+        curveY: [[0, 1], [0.15, 1], [0.25, 0.55], [0.35, 0.2], [0.5, 0], [0.65, 0.2], [0.75, 0.55], [0.85, 1], [1, 1]],
+      },
+      distort: { warp: 0.05, warpScale: 0.6, warpDetail: 2, liquid: 0 },
+      tracks: [wave('shape.angle', -14, -6, { label: 'Tilt', min: -180, max: 180 })],
+      effects: { grain: 0.45, glow: 0.3, glowThreshold: 0.5, vignette: 0.2 },
+      anim: { evolve: 1, drift: 0.05 },
+    },
+    controls: [
+      C.stops([0, 1], 'Core'), C.stop(2, 'Glow'), C.stop(3, 'Outer glow'), C.stops([4, 5, 6], 'Background'),
+      C.num('shape.zoom', 'Glow size', 0.3, 2.5), ctl.angle, ctl.warp, ctl.grain,
+    ],
+  },
+  {
+    id: 'glass-beam',
+    name: 'Glass Beam',
+    added: '2026-09-29',
+    tags: ['new', 'moodboard', 'glass'],
+    pro: true,
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#2a2928'], [0.3, '#4a2418'], [0.6, '#d23c18'], [0.85, '#ff5e24'], [1, '#ff8a4a']]) },
+      shape: {
+        mode: 'curves', combine: 'multiply', angle: 35, wrap: 'clamp', zoom: 1,
+        curveX: [[0, 0], [0.3, 0.03], [0.42, 0.55], [0.5, 1], [0.58, 0.6], [0.7, 0.03], [1, 0]],
+        curveY: [[0, 1], [0.62, 1], [0.68, 0.15], [0.8, 0.1], [0.86, 1], [1, 1]],
+      },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'orb', x: 0.56, y: 0.48, size: 0.26, squash: 1, strength: 0.45, curve: 0.1, edge: 2.2, light: 0, shadow: 0, rim: 0.25, rimColor: '#ffd2b8', floatY: 0.02, floatSpeed: 1 },
+      ],
+      effects: { grain: 0.32, glow: 0.4, glowThreshold: 0.45, vignette: 0.1 },
+      anim: { evolve: 0, drift: 0, sway: 4, swaySpeed: 1 },
+    },
+    controls: [
+      C.stops([3, 4], 'Beam'), C.stop(2, 'Beam edge'), C.stops([0, 1], 'Background'), ctl.angle,
+      C.el(0, 'size', 'Disc size', 0.05, 0.6, 0.001), C.el(0, 'edge', 'Edge bend', 0, 4), C.el(0, 'strength', 'Refraction', -1, 2),
+      C.el(0, 'x', 'Disc X', 0, 1, 0.001), C.el(0, 'y', 'Disc Y', 0, 1, 0.001), C.el(0, 'rim', 'Rim light', 0, 2), ctl.grain, ctl.sway,
+    ],
+  },
+  {
+    id: 'dot-horizon',
+    name: 'Dot Horizon',
+    added: '2026-09-29',
+    tags: ['new', 'clean', 'dots', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f2f1ea'], [1, '#ecebe4']]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      dots: { on: true, layout: 'grid', shape: 'circle', colorMode: 'solid', color: '#8a887f', blend: 'normal', opacity: 0.9, spacing: 12, size: 0.42, softness: 0.05, edge: 'below', edgeLevel: 0.52, edgeHeight: 0.07, edgeDetail: 2.4, edgeSpeed: 1, edgeSoft: 0.12 },
+      effects: { grain: 0.02, glow: 0, vignette: 0 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.color('dots.color', 'Dots'), C.stops([0, 1], 'Background'),
+      C.seg('dots.edge', 'Dots', [{ value: 'below', label: 'Below the wave' }, { value: 'above', label: 'Above the wave' }]),
+      C.num('dots.edgeLevel', 'Line height', 0, 1, 0.005), C.num('dots.edgeHeight', 'Wave height', 0, 0.4, 0.005), C.num('dots.edgeDetail', 'Wave detail', 0.3, 12, 0.05),
+      C.num('dots.edgeSoft', 'Edge softness', 0, 1), C.int('dots.edgeSpeed', 'Wave motion', 0, 4, { when: onMotion }),
+      C.num('dots.spacing', 'Dot spacing', 4, 60, 0.5, { unit: 'px' }), C.num('dots.size', 'Dot size', 0.05, 1.2, 0.005),
+    ],
+  },
+  // ---- Shadow play: a calm wall with soft shadows falling over it, as if the light came through
+  // palm fronds, leaves, a window or blinds. The shadows sway and loop; their softness gives depth.
+  {
+    id: 'palm-grid',
+    name: 'Palm Grid',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ffffff'], [0.55, '#f1f1f0'], [1, '#d4d4d3']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.15 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.035, grainBlend: 'softLight', glow: 0, vignette: 0.28, vignetteSoft: 0.75 },
+      patterns: [{ type: 'grid', color: '#a0a0a0', blend: 'multiply', opacity: 0.55, scale: 82, weight: 0.05, dash: 0.6, fade: 0.95 }],
+      dots: { on: true, layout: 'grid', color: '#a6a6a6', blend: 'normal', opacity: 0.9, spacing: 82, size: 0.13, offsetX: 41, offsetY: 41, fade: 0.95 },
+      shadows: { on: true, color: '#16181c', strength: 0.62, items: [
+        { type: 'window', x: 0.62, y: 0.42, size: 2.0, rotation: -16, blur: 0.12, opacity: 0.32, count: 2, spread: 0.35, skew: 0.4, sway: 0 },
+        { type: 'palm', x: -0.03, y: -0.05, size: 0.66, rotation: 132, blur: 0.02, opacity: 0.8, sway: 0.45, count: 2, spread: 0.55, seed: 2 },
+        { type: 'palm', x: 1.05, y: 1.02, size: 0.6, rotation: -45, blur: 0.034, opacity: 0.7, sway: 0.5, count: 2, spread: 0.6, seed: 5 },
+        { type: 'shape', shape: 'hash', x: 0.1, y: 0.87, size: 0.5, rotation: -4, blur: 0.04, opacity: 1.45, sway: 0.1 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.seg('shadows.items.3.shape', 'In front', [['hash', '#'], ['plus', '+'], ['circle', '●'], ['star', '★'], ['ring', '○']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.3.blur', 'Front softness', 0, 0.15, 0.001), C.num('shadows.items.1.blur', 'Palm softness', 0, 0.12, 0.001),
+      C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }),
+      C.colors(['patterns.0.color', 'dots.color'], 'Grid'), C.num('patterns.0.opacity', 'Grid', 0, 1), ctl.grain,
+    ],
+  },
+  {
+    id: 'window-light',
+    name: 'Window Light',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f6ede2'], [0.6, '#eadccb'], [1, '#d3c1ac']]) },
+      shape: { mode: 'radial', cx: 0.62, cy: 0.35, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.05, grainBlend: 'softLight', glow: 0, vignette: 0.3, vignetteSoft: 0.8 },
+      shadows: { on: true, color: '#5a4636', strength: 0.7, light: '#ffe9c9', glow: 0.35, items: [
+        { type: 'window', x: 0.6, y: 0.4, size: 1.05, rotation: -12, blur: 0.03, opacity: 0.9, count: 2, spread: 0.35, skew: 0.45, sway: 0 },
+        { type: 'branch', x: 1.02, y: -0.02, size: 0.75, rotation: -140, blur: 0.012, opacity: 0.85, count: 2, spread: 0.45, sway: 0.6, seed: 4 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.color('shadows.light', 'Sunlight'), C.num('shadows.glow', 'Warmth', 0, 1),
+      C.num('shadows.strength', 'Shadow strength', 0, 1), C.num('shadows.items.0.skew', 'Slant of the light', -1, 1), C.num('shadows.items.0.blur', 'Window softness', 0, 0.15, 0.001),
+      C.int('shadows.items.0.count', 'Panes', 1, 4), C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'monstera-blinds',
+    name: 'Monstera Blinds',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f1f3ec'], [0.6, '#e3e8dc'], [1, '#c9d1c0']]) },
+      shape: { mode: 'radial', cx: 0.4, cy: 0.4, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.25, vignetteSoft: 0.8 },
+      shadows: { on: true, color: '#26302a', strength: 0.55, light: '#fff8e8', glow: 0.25, items: [
+        { type: 'blinds', x: 0.45, y: 0.42, size: 1.6, rotation: -20, blur: 0.018, opacity: 0.75, count: 5, skew: 0.35, sway: 0 },
+        { type: 'monstera', x: 0.96, y: 1.05, size: 0.72, rotation: -30, blur: 0.01, opacity: 1.1, count: 2, spread: 0.55, sway: 0.35, seed: 3 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 14 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.int('shadows.items.0.count', 'Slats', 1, 10), C.num('shadows.items.0.rotation', 'Blinds angle', -90, 90, 0.5, { unit: '°' }),
+      C.num('shadows.items.1.blur', 'Leaf softness', 0, 0.12, 0.001), C.num('shadows.items.1.size', 'Leaf size', 0.2, 1.5),
+      C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'noir-blinds',
+    name: 'Noir Blinds',
+    added: '2026-09-30',
+    tags: ['new', 'shadow'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#8a8680'], [0.6, '#5d5a57'], [1, '#2a2927']]) },
+      shape: { mode: 'radial', cx: 0.55, cy: 0.38, scale: 1.1 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.1, grainBlend: 'overlay', glow: 0.15, glowThreshold: 0.6, vignette: 0.45, vignetteSoft: 0.7 },
+      shadows: { on: true, color: '#070708', strength: 0.88, light: '#ffcf8f', glow: 0.55, items: [
+        { type: 'blinds', x: 0.55, y: 0.45, size: 1.25, rotation: -24, blur: 0.012, opacity: 1, count: 6, skew: 0.5, sway: 0 },
+        { type: 'palm', x: 0.02, y: 1.06, size: 0.7, rotation: 20, blur: 0.02, opacity: 1, count: 3, spread: 0.5, sway: 0.5, seed: 8 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.light', 'Light'), C.num('shadows.glow', 'Warmth', 0, 1), C.num('shadows.strength', 'Darkness', 0, 1),
+      C.int('shadows.items.0.count', 'Slats', 1, 10), C.num('shadows.items.0.skew', 'Slant of the light', -1, 1),
+      C.num('shadows.items.1.blur', 'Palm softness', 0, 0.12, 0.001), C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'golden-palms',
+    name: 'Golden Palms',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ffe3c4'], [0.5, '#f6c69a'], [1, '#e39a6e']]) },
+      shape: { mode: 'radial', cx: 0.7, cy: 0.25, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.05, grainBlend: 'softLight', glow: 0.1, glowThreshold: 0.7, vignette: 0.3, vignetteSoft: 0.8 },
+      shadows: { on: true, color: '#6a3322', strength: 0.55, light: '#fff0d8', glow: 0.2, items: [
+        { type: 'palm', x: 1.03, y: -0.05, size: 0.82, rotation: -128, blur: 0.018, opacity: 0.9, count: 2, spread: 0.6, sway: 0.5, seed: 11 },
+        { type: 'palm', x: -0.05, y: 0.62, size: 0.65, rotation: 70, blur: 0.04, opacity: 0.7, count: 2, spread: 0.5, sway: 0.4, seed: 6 },
+        { type: 'window', x: 0.5, y: 0.55, size: 2.2, rotation: -20, blur: 0.12, opacity: 0.35, count: 1, spread: 0.3, skew: 0.35, sway: 0 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Sunset'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.num('shadows.items.0.blur', 'Near palm softness', 0, 0.12, 0.001), C.num('shadows.items.1.blur', 'Far palm softness', 0, 0.12, 0.001),
+      C.num('shadows.items.0.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'shadow-geometry',
+    name: 'Shadow Geometry',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f7f7f7'], [0.6, '#ececed'], [1, '#d5d6d9']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.035, grainBlend: 'softLight', glow: 0, vignette: 0.25, vignetteSoft: 0.8 },
+      dots: { on: true, layout: 'grid', color: '#b4b5b9', blend: 'normal', opacity: 0.9, spacing: 36, size: 0.1, fade: 0.8 },
+      shadows: { on: true, color: '#1a1c22', strength: 0.6, items: [
+        { type: 'shape', shape: 'plus', x: 0.8, y: 0.2, size: 0.34, rotation: 12, blur: 0.012, opacity: 0.9, sway: 0.3, seed: 1 },
+        { type: 'shape', shape: 'ring', x: 0.18, y: 0.35, size: 0.42, rotation: 0, blur: 0.05, opacity: 0.7, sway: 0.2, seed: 3 },
+        { type: 'shape', shape: 'circle', x: 0.72, y: 0.82, size: 0.5, rotation: 0, blur: 0.08, opacity: 0.6, sway: 0.2, seed: 5 },
+        { type: 'shape', shape: 'star', x: 0.28, y: 0.78, size: 0.24, rotation: -10, blur: 0.022, opacity: 1.2, sway: 0.4, seed: 7 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      ...[0, 1, 2, 3].map((i) => C.seg(`shadows.items.${i}.shape`, `Shape ${i + 1}`, [['plus', '+'], ['ring', '○'], ['circle', '●'], ['star', '★'], ['hash', '#'], ['bar', '│']].map(([value, label]) => ({ value, label })))),
+      C.color('dots.color', 'Dots'), ctl.grain,
+    ],
+  },
+  {
+    id: 'arch-light',
+    name: 'Arch Light',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'warm'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f7eee2'], [0.55, '#ecdcc7'], [1, '#cfb699']]) },
+      shape: { mode: 'radial', cx: 0.6, cy: 0.36, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.28, vignetteSoft: 0.8 },
+      shadows: { on: true, color: '#5b4330', strength: 0.7, light: '#ffe6c2', glow: 0.35, items: [
+        { type: 'arch', x: 0.54, y: 0.5, size: 0.46, rotation: -10, blur: 0.03, opacity: 0.75, count: 1, spread: 0.3, skew: 0.3, sway: 0 },
+        { type: 'branch', x: 1.02, y: -0.03, size: 0.72, rotation: -135, blur: 0.014, opacity: 0.85, count: 2, spread: 0.4, sway: 0.5, seed: 6 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.color('shadows.light', 'Sunlight'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.int('shadows.items.0.count', 'Arches', 1, 4), C.num('shadows.items.0.size', 'Window size', 0.2, 1.2), C.num('shadows.items.0.skew', 'Slant of the light', -1, 1),
+      C.num('shadows.items.0.blur', 'Window softness', 0, 0.12, 0.001), C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'sun-arcade',
+    name: 'Sun Arcade',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'warm'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f8dcc8'], [0.55, '#ecbd9f'], [1, '#c98c6c']]) },
+      shape: { mode: 'radial', cx: 0.42, cy: 0.3, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.28, vignetteSoft: 0.8 },
+      shadows: { on: true, color: '#6a2f1e', strength: 0.72, light: '#ffe2bd', glow: 0.4, items: [
+        { type: 'arch', x: 0.52, y: 0.48, size: 0.58, rotation: -18, blur: 0.028, opacity: 0.95, count: 3, spread: 0.5, skew: 0.5, sway: 0 },
+        { type: 'palm', x: -0.05, y: 1.05, size: 0.62, rotation: 40, blur: 0.02, opacity: 0.75, count: 3, spread: 0.6, sway: 0.45, seed: 3 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.color('shadows.light', 'Sunlight'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.int('shadows.items.0.count', 'Arches', 1, 4), C.num('shadows.items.0.spread', 'Pillars', 0, 1), C.num('shadows.items.0.skew', 'Slant of the light', -1, 1),
+      C.num('shadows.items.0.rotation', 'Angle', -60, 60, 0.5, { unit: '°' }), C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'garden-trellis',
+    name: 'Garden Trellis',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f4f6f0'], [0.55, '#e5eadf'], [1, '#c8d0be']]) },
+      shape: { mode: 'radial', cx: 0.55, cy: 0.4, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.28, vignetteSoft: 0.8 },
+      shadows: { on: true, color: '#2c3828', strength: 0.6, light: '#fff8e6', glow: 0.2, items: [
+        { type: 'window', x: 0.6, y: 0.42, size: 2.0, rotation: -12, blur: 0.12, opacity: 0.3, count: 2, spread: 0.35, skew: 0.35, sway: 0 },
+        { type: 'lattice', x: 0.42, y: 0.6, size: 0.58, rotation: 6, blur: 0.03, opacity: 0.65, count: 4, spread: 0.45, sway: 0.1 },
+        { type: 'branch', x: -0.02, y: 0.12, size: 0.62, rotation: 120, blur: 0.01, opacity: 0.9, count: 3, spread: 0.5, sway: 0.5, seed: 9 },
+        { type: 'branch', x: 1.02, y: 0.98, size: 0.5, rotation: -60, blur: 0.03, opacity: 0.6, count: 2, spread: 0.45, sway: 0.5, seed: 3 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.int('shadows.items.1.count', 'Trellis slats', 2, 10), C.num('shadows.items.1.size', 'Trellis size', 0.2, 1.2), C.num('shadows.items.1.blur', 'Trellis softness', 0, 0.12, 0.001),
+      C.num('shadows.items.2.size', 'Vine', 0.2, 1.2), C.num('shadows.items.2.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'moon-arch',
+    name: 'Moon Arch',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'dark'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#6d86b8'], [0.55, '#4b628f'], [1, '#2a3858']]) },
+      shape: { mode: 'radial', cx: 0.55, cy: 0.42, scale: 1.1 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.45, vignetteSoft: 0.8 },
+      dots: { on: true, layout: 'grid', color: '#9fb4dc', blend: 'normal', opacity: 0.5, spacing: 40, size: 0.09, fade: 0.8 },
+      shadows: { on: true, color: '#070a12', strength: 0.8, light: '#dbe7ff', glow: 0.3, items: [
+        { type: 'arch', x: 0.54, y: 0.5, size: 0.48, rotation: -10, blur: 0.028, opacity: 1.3, count: 1, spread: 0.3, skew: 0.3, sway: 0 },
+        { type: 'palm', x: 1.03, y: -0.02, size: 0.6, rotation: -130, blur: 0.02, opacity: 0.9, count: 2, spread: 0.55, sway: 0.4, seed: 2 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Moonlight'), C.color('shadows.color', 'Night'), C.num('shadows.items.0.opacity', 'Darkness', 0, 1.5),
+      C.int('shadows.items.0.count', 'Arches', 1, 4), C.num('shadows.items.0.size', 'Window size', 0.2, 1.2), C.num('shadows.items.0.skew', 'Slant of the light', -1, 1),
+      C.color('dots.color', 'Dots'), C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'blush-shapes',
+    name: 'Blush Shapes',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#fcf1ee'], [0.55, '#f5ddd9'], [1, '#e3bdb8']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.22, vignetteSoft: 0.8 },
+      dots: { on: true, layout: 'grid', color: '#d8a8a2', blend: 'normal', opacity: 0.85, spacing: 34, size: 0.1, fade: 0.8 },
+      shadows: { on: true, color: '#5a2230', strength: 0.5, items: [
+        { type: 'shape', shape: 'asterisk', x: 0.74, y: 0.22, size: 0.22, rotation: 10, blur: 0.008, opacity: 1.0, sway: 0.35, seed: 1 },
+        { type: 'shape', shape: 'circle', x: 0.22, y: 0.36, size: 0.4, rotation: 0, blur: 0.09, opacity: 0.6, sway: 0.2, seed: 3 },
+        { type: 'shape', shape: 'pill', x: 0.3, y: 0.82, size: 0.3, rotation: -25, blur: 0.018, opacity: 0.9, sway: 0.3, seed: 5 },
+        { type: 'shape', shape: 'triangle', x: 0.8, y: 0.6, size: 0.26, rotation: 8, blur: 0.035, opacity: 0.8, sway: 0.25, seed: 7 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      ...[0, 1, 2, 3].map((i) => C.seg(`shadows.items.${i}.shape`, `Shape ${i + 1}`, [['asterisk', '✱'], ['triangle', '▲'], ['pill', '⬬'], ['circle', '●'], ['plus', '+'], ['star', '★']].map(([value, label]) => ({ value, label })))),
+      C.color('dots.color', 'Dots'), ctl.grain,
+    ],
+  },
+  {
+    id: 'depth-marks',
+    name: 'Depth Marks',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ffffff'], [0.55, '#f1f1f0'], [1, '#d6d6d5']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.15 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.28, vignetteSoft: 0.8 },
+      patterns: [{ type: 'grid', color: '#a0a0a0', blend: 'multiply', opacity: 0.5, scale: 82, weight: 0.05, dash: 0.6, fade: 0.95 }],
+      shadows: { on: true, color: '#16181c', strength: 0.62, items: [
+        { type: 'shape', shape: 'hash', x: 0.8, y: 0.2, size: 0.2, rotation: 6, blur: 0.004, opacity: 1.2, sway: 0.2, seed: 1 },
+        { type: 'shape', shape: 'hash', x: 0.25, y: 0.42, size: 0.34, rotation: -8, blur: 0.022, opacity: 1.0, sway: 0.2, seed: 3 },
+        { type: 'shape', shape: 'hash', x: 0.72, y: 0.86, size: 0.66, rotation: 12, blur: 0.06, opacity: 0.8, sway: 0.15, seed: 5 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      ...[['0', 'Near'], ['1', 'Middle'], ['2', 'Far']].map(([i, label]) => C.seg(`shadows.items.${i}.shape`, label, [['hash', '#'], ['plus', '+'], ['asterisk', '✱'], ['star', '★'], ['ring', '○']].map(([value, l]) => ({ value, label: l })))),
+      C.num('shadows.items.2.blur', 'Far softness', 0, 0.15, 0.001), C.colors(['patterns.0.color'], 'Grid'), C.num('patterns.0.opacity', 'Grid', 0, 1), ctl.grain,
+    ],
+  },
+  {
+    id: 'blueprint-palms',
+    name: 'Blueprint Palms',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#6b93e6'], [0.55, '#4a74cf'], [1, '#2a4f9f']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.4, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.35, vignetteSoft: 0.8 },
+      patterns: [{ type: 'grid', color: '#e3ecff', blend: 'normal', opacity: 0.4, scale: 150, weight: 0.03, subdiv: 5, minor: 0.4, fade: 0.9 }],
+      shadows: { on: true, color: '#0c1d52', strength: 0.5, items: [
+        { type: 'palm', x: -0.03, y: -0.04, size: 0.6, rotation: 128, blur: 0.008, opacity: 0.75, count: 2, spread: 0.5, sway: 0.45, seed: 4 },
+        { type: 'palm', x: 1.04, y: 1.04, size: 0.66, rotation: -48, blur: 0.05, opacity: 0.75, count: 3, spread: 0.6, sway: 0.5, seed: 8 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Paper'), C.color('patterns.0.color', 'Lines'), C.num('patterns.0.opacity', 'Grid', 0, 1),
+      C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.num('shadows.items.1.blur', 'Far palm softness', 0, 0.12, 0.001), C.num('shadows.items.0.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  // Detailed silhouettes (ferns, pampas, tulips, a wine glass…) and objects floating over grid paper.
+  {
+    id: 'fern-depth',
+    name: 'Fern Depth',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#fbfbf7'], [0.55, '#eef0e8'], [1, '#d3d8c8']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      patterns: [{ type: 'grid', color: '#9aa38d', blend: 'multiply', opacity: 0.4, scale: 120, weight: 0.03, subdiv: 4, minor: 0.35, fade: 0.9 }],
+      shadows: { on: true, color: '#1c2418', strength: 0.6, items: [
+        { type: 'stamp', stamp: 'fern', x: 0.78, y: 0.42, size: 1.25, rotation: -14, blur: 0.075, opacity: 0.55, sway: 0.3 },
+        { type: 'stamp', stamp: 'fern', x: 0.3, y: 0.66, size: 0.85, rotation: 16, blur: 0.03, opacity: 0.8, sway: 0.4 },
+        { type: 'stamp', stamp: 'fern', x: 0.62, y: 0.86, size: 0.5, rotation: -6, blur: 0.006, opacity: 1.1, sway: 0.5 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Paper'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.seg('shadows.items.2.stamp', 'Near plant', [['fern', 'Fern'], ['eucalyptus', 'Eucalyptus'], ['olive', 'Olive'], ['grass', 'Grass']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.0.blur', 'Far softness', 0, 0.15, 0.001), C.color('patterns.0.color', 'Grid'), C.num('patterns.0.opacity', 'Grid strength', 0, 1),
+      C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'floating-plus',
+    name: 'Floating Plus',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'grid', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ffffff'], [0.55, '#f2f2f0'], [1, '#d8d8d6']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      patterns: [{ type: 'grid', color: '#a8a8a8', blend: 'multiply', opacity: 0.45, scale: 60, weight: 0.04, fade: 0.9 }],
+      elements: [
+        { type: 'shape3d', shape: 'plus', material: 'clay', x: 0.44, y: 0.44, size: 0.17, yaw: 18, tilt: 16, roll: 10, spin: 0, rock: 8, rockSpeed: 1, floatY: 0.012, floatSpeed: 1, perspective: 0.45, lightAngle: 135, specular: 0.6, rim: 0.3, shadow: 0.5, thickness: 0.5, color: '#3456f5', rimColor: '#eef2ff', accent: '#9fb2ff' },
+      ],
+      // Its own shadow on the paper, and two more plus marks farther off: bigger and softer.
+      shadows: { on: true, color: '#141a33', strength: 0.55, items: [
+        { type: 'shape', shape: 'plus', x: 0.52, y: 0.555, size: 0.3, rotation: 10, blur: 0.035, opacity: 0.8, sway: 0.1, seed: 1 },
+        { type: 'shape', shape: 'plus', x: 0.84, y: 0.14, size: 0.46, rotation: -14, blur: 0.055, opacity: 0.45, sway: 0.2, seed: 3 },
+        { type: 'shape', shape: 'plus', x: 0.14, y: 0.88, size: 0.66, rotation: 22, blur: 0.075, opacity: 0.4, sway: 0.15, seed: 5 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Object'), C.seg('elements.0.material', 'Material', MATERIAL_OPTIONS), C.stops([0, 1, 2], 'Paper'),
+      C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.color('patterns.0.color', 'Grid'), C.num('patterns.0.opacity', 'Grid strength', 0, 1), ctl.grain,
+    ],
+  },
+  {
+    id: 'glass-ring',
+    name: 'Glass Ring',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'grid', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f7f9fc'], [0.55, '#eaeef4'], [1, '#c9d2de']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      patterns: [{ type: 'grid', color: '#8fa0b8', blend: 'multiply', opacity: 0.4, scale: 96, weight: 0.03, subdiv: 4, minor: 0.35, fade: 0.9 }],
+      elements: [
+        { type: 'shape3d', shape: 'torus', material: 'glass', x: 0.46, y: 0.43, size: 0.24, yaw: 0, tilt: 10, roll: 0, spin: 0, rock: 5, rockSpeed: 1, perspective: 0.5, refraction: 0.95, reflection: 0.55, frost: 0.03, absorb: 0.18, thickness: 0.4, iridescence: 0.25, specular: 1.2, rim: 0.5, shadow: 0.2, color: '#eef2ff', rimColor: '#ffffff', accent: '#9fc4ff' },
+      ],
+      // Glass lets some light through, so its shadow on the paper is a light one.
+      shadows: { on: true, color: '#1a2440', strength: 0.5, items: [
+        { type: 'shape', shape: 'ring', x: 0.555, y: 0.57, size: 0.44, rotation: 0, blur: 0.045, opacity: 0.42, sway: 0, seed: 1 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.el(0, 'iridescence', 'Rainbow', 0, 1), C.elColor(0, 'accent', 'Glass tint'), C.stops([0, 1, 2], 'Paper'),
+      C.color('shadows.color', 'Shadow'), C.num('shadows.items.0.opacity', 'Shadow', 0, 1.5),
+      C.color('patterns.0.color', 'Grid'), C.num('patterns.0.opacity', 'Grid strength', 0, 1), ctl.grain,
+    ],
+  },
+  {
+    id: 'eucalyptus-calm',
+    name: 'Eucalyptus',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f1f4ef'], [0.55, '#dde5dc'], [1, '#b3c1b2']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      dots: { on: true, layout: 'grid', color: '#9aab99', blend: 'normal', opacity: 0.8, spacing: 34, size: 0.1, fade: 0.8 },
+      shadows: { on: true, color: '#18241c', strength: 0.55, light: '#fbfff4', glow: 0.2, items: [
+        { type: 'stamp', stamp: 'eucalyptus', x: 0.1, y: 0.2, size: 0.85, rotation: 150, blur: 0.008, opacity: 1, sway: 0.5 },
+        { type: 'stamp', stamp: 'eucalyptus', x: 0.62, y: 0.5, size: 1.3, rotation: -160, blur: 0.08, opacity: 0.45, sway: 0.3 },
+        { type: 'stamp', stamp: 'eucalyptus', x: 0.9, y: 0.86, size: 0.9, rotation: -30, blur: 0.03, opacity: 0.75, sway: 0.45 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.seg('shadows.items.0.stamp', 'Near sprig', [['eucalyptus', 'Eucalyptus'], ['olive', 'Olive'], ['ginkgo', 'Ginkgo'], ['fern', 'Fern']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.1.blur', 'Far softness', 0, 0.15, 0.001), C.color('dots.color', 'Dots'), C.num('dots.opacity', 'Dots strength', 0, 1),
+      C.num('shadows.items.0.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'pampas-hour',
+    name: 'Pampas Hour',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'warm', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ffe9d2'], [0.5, '#f7c9a2'], [1, '#d99470']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      // Low golden-hour sun through blinds, pampas plumes in a vase near the wall.
+      shadows: { on: true, color: '#5a2c16', strength: 0.55, light: '#ffd9a8', glow: 0.4, items: [
+        { type: 'blinds', x: 0.55, y: 0.42, size: 1.7, rotation: -24, blur: 0.04, opacity: 0.6, count: 7, spread: 0.45, skew: 0.35, sway: 0 },
+        { type: 'stamp', stamp: 'pampas', x: 0.3, y: 0.62, size: 1.0, rotation: 8, blur: 0.012, opacity: 0.9, sway: 0.5 },
+        { type: 'stamp', stamp: 'pampas', x: 0.82, y: 0.7, size: 0.9, rotation: -12, blur: 0.06, opacity: 0.55, sway: 0.4 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.color('shadows.light', 'Sunlight'), C.num('shadows.glow', 'Warm light', 0, 1), C.num('shadows.items.0.opacity', 'Blinds', 0, 1.5),
+      C.seg('shadows.items.1.stamp', 'Near plant', [['pampas', 'Pampas'], ['grass', 'Grass'], ['bouquet', 'Bouquet'], ['fern', 'Fern']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'tulip-still',
+    name: 'Tulip Still Life',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#fdeeee'], [0.55, '#f5d9d8'], [1, '#dcb2b0']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      shadows: { on: true, color: '#4a1e24', strength: 0.5, light: '#fff1e8', glow: 0.25, items: [
+        { type: 'window', x: 0.6, y: 0.4, size: 1.9, rotation: -14, blur: 0.1, opacity: 0.35, count: 2, spread: 0.35, skew: 0.4, sway: 0 },
+        { type: 'stamp', stamp: 'tulips', x: 0.42, y: 0.66, size: 0.7, rotation: 4, blur: 0.01, opacity: 0.9, sway: 0.3 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.seg('shadows.items.1.stamp', 'Vase', [['tulips', 'Tulips'], ['bouquet', 'Bouquet'], ['pampas', 'Pampas']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.1.blur', 'Softness', 0, 0.1, 0.001), C.num('shadows.items.0.opacity', 'Window', 0, 1.5), C.color('shadows.light', 'Sunlight'), ctl.grain,
+    ],
+  },
+  {
+    id: 'vine-wall',
+    name: 'Vine Wall',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f2f5ec'], [0.55, '#dfe7d4'], [1, '#b9c7a8']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      // Trailing vines hang from the top at three depths.
+      shadows: { on: true, color: '#1c2a16', strength: 0.55, light: '#f6ffe0', glow: 0.2, items: [
+        { type: 'stamp', stamp: 'pothos', x: 0.18, y: 0.3, size: 0.7, rotation: 0, blur: 0.008, opacity: 1, sway: 0.4 },
+        { type: 'stamp', stamp: 'pothos', x: 0.55, y: 0.38, size: 0.9, rotation: 4, blur: 0.035, opacity: 0.75, sway: 0.35 },
+        { type: 'stamp', stamp: 'pothos', x: 0.88, y: 0.3, size: 1.2, rotation: -5, blur: 0.08, opacity: 0.5, sway: 0.3 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.num('shadows.items.2.blur', 'Far softness', 0, 0.15, 0.001), C.color('shadows.light', 'Light'), C.num('shadows.glow', 'Tint the light', 0, 1),
+      C.num('shadows.items.0.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'meadow-dusk',
+    name: 'Meadow Dusk',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'warm'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ffd9b8', 0.5, 0.1], [0.5, '#f6a88e'], [1, '#b8648a', 0.5, 0.95]]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      shadows: { on: true, color: '#3a1030', strength: 0.6, light: '#ffe6c0', glow: 0.3, items: [
+        { type: 'stamp', stamp: 'grass', x: 0.7, y: 0.74, size: 1.1, rotation: -4, blur: 0.06, opacity: 0.55, sway: 0.5 },
+        { type: 'stamp', stamp: 'grass', x: 0.26, y: 0.84, size: 0.8, rotation: 6, blur: 0.01, opacity: 0.95, sway: 0.7 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stop(0, 'Sky'), C.stop(1, 'Glow'), C.stop(2, 'Ground'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.num('shadows.items.0.blur', 'Far softness', 0, 0.15, 0.001), C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'fan-palm-noon',
+    name: 'Fan Palm Noon',
+    added: '2026-09-30',
+    tags: ['new', 'shadow', 'warm'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f6c7a8'], [0.5, '#e7a07a'], [1, '#b8674a']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      // Noon sun on terracotta: a sharp fan palm close to the wall and a soft one behind it.
+      shadows: { on: true, color: '#3e150a', strength: 0.55, light: '#ffe0b8', glow: 0.3, items: [
+        { type: 'stamp', stamp: 'fanpalm', x: 0.78, y: 0.34, size: 1.3, rotation: -20, blur: 0.07, opacity: 0.55, sway: 0.3 },
+        { type: 'stamp', stamp: 'fanpalm', x: 0.26, y: 0.62, size: 0.9, rotation: 18, blur: 0.008, opacity: 0.95, sway: 0.45 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1), C.color('shadows.light', 'Sunlight'),
+      C.seg('shadows.items.1.stamp', 'Near leaf', [['fanpalm', 'Fan palm'], ['banana', 'Banana'], ['monstera', 'Monstera']].map(([value, label]) => ({ value, label }))),
+      C.num('shadows.items.0.blur', 'Far softness', 0, 0.15, 0.001), C.num('shadows.items.1.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.grain,
+    ],
+  },
+  {
+    id: 'wine-hour',
+    name: 'Wine Hour',
+    added: '2026-09-30',
+    tags: ['new', 'shadow'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ecdfec'], [0.55, '#cfb9d3'], [1, '#8d7398']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'softLight', glow: 0, vignette: 0.26, vignetteSoft: 0.8 },
+      // Evening light through a window: one glass close to the wall, one farther off.
+      shadows: { on: true, color: '#26122e', strength: 0.55, light: '#ffe2c4', glow: 0.4, items: [
+        { type: 'window', x: 0.66, y: 0.36, size: 2.2, rotation: -18, blur: 0.09, opacity: 0.45, count: 2, spread: 0.3, skew: 0.5, sway: 0 },
+        { type: 'stamp', stamp: 'glass', x: 0.38, y: 0.62, size: 0.62, rotation: 4, blur: 0.006, opacity: 0.95, sway: 0.08 },
+        { type: 'stamp', stamp: 'glass', x: 0.66, y: 0.58, size: 0.8, rotation: -10, blur: 0.05, opacity: 0.55, sway: 0.08 },
+      ] },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Wall'), C.color('shadows.color', 'Shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+      C.color('shadows.light', 'Evening light'), C.num('shadows.glow', 'Warm light', 0, 1), C.num('shadows.items.0.opacity', 'Window', 0, 1.5),
+      C.num('shadows.items.2.blur', 'Far glass softness', 0, 0.15, 0.001), ctl.grain,
+    ],
+  },
+  // ---- Grid paper and spec sheets (the user's references: a light dot-grid canvas and a dark
+  // technical grid with plus marks and a lit panel). A Grid layer and a Grid marks layer share one
+  // cell size, so the marks sit where its lines cross; "Grid size" moves both.
+  {
+    id: 'dot-grid',
+    name: 'Dot Grid',
+    added: '2026-10-05',
+    tags: ['new', 'clean', 'grid', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f4f4f4'], [0.6, '#f2f2f2'], [1, '#e9e9e9']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.03, grainBlend: 'softLight', glow: 0, vignette: 0.1, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#7a7a7a', blend: 'multiply', opacity: 0.1, scale: 80.5, subdiv: 14, minor: 0.6, weight: 0.03 }),
+        layer('marks', { markShape: 'dot', markSize: 0.022, color: '#a3a3a3', blend: 'normal', opacity: 0.85, scale: 80.5, weight: 0.05, glow: 0.12 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Paper', lines: 'Lines', marks: 'Dots', fine: true }),
+  },
+  {
+    id: 'engineer-paper',
+    name: 'Engineer Paper',
+    added: '2026-10-05',
+    tags: ['new', 'clean', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#fbfdfd'], [0.6, '#f7fafa'], [1, '#e9f0f1']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.03, grainBlend: 'softLight', glow: 0, vignette: 0.12, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#5d9fbd', blend: 'multiply', opacity: 0.32, scale: 100, subdiv: 5, minor: 0.42, weight: 0.05 }),
+        layer('marks', { markShape: 'plus', markSize: 0.05, color: '#3f86a8', blend: 'multiply', opacity: 0.55, scale: 100, weight: 0.08 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Paper', lines: 'Ink', marks: 'Marks', fine: true, shapes: true }),
+  },
+  {
+    id: 'dot-journal',
+    name: 'Dot Journal',
+    added: '2026-10-05',
+    tags: ['new', 'clean', 'dots', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f8f4ec'], [0.6, '#f4efe4'], [1, '#e8e0d0']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.05, grainBlend: 'softLight', glow: 0, vignette: 0.14, vignetteSoft: 0.8 },
+      texture: { type: 'paper', amount: 0.35, scale: 1, marks: 'light', tint: 0 },
+      patterns: [
+        layer('marks', { markShape: 'dot', markSize: 0.045, color: '#8f8576', blend: 'multiply', opacity: 0.7, scale: 48, weight: 0.05 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Paper'), C.color('patterns.0.color', 'Dots'), C.num('patterns.0.opacity', 'Dot strength', 0, 1),
+      C.num('patterns.0.markSize', 'Dot size', 0.005, 0.2, 0.001), C.num('patterns.0.scale', 'Spacing', 16, 200, 0.5, { unit: 'px' }),
+      C.num('texture.amount', 'Paper texture', 0, 1), ctl.grain,
+    ],
+  },
+  {
+    id: 'plus-grid',
+    name: 'Plus Grid',
+    added: '2026-10-05',
+    tags: ['new', 'clean', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f6f6f7'], [0.6, '#f1f1f3'], [1, '#e2e2e6']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.03, grainBlend: 'softLight', glow: 0, vignette: 0.16, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#8a8a94', blend: 'multiply', opacity: 0.08, scale: 120, subdiv: 6, minor: 0.7, weight: 0.03 }),
+        layer('marks', { markShape: 'plus', markSize: 0.045, color: '#6e6e78', blend: 'multiply', opacity: 0.75, scale: 120, weight: 0.1 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Paper', lines: 'Lines', marks: 'Marks', fine: true, shapes: true }),
+  },
+  {
+    id: 'spec-sheet',
+    name: 'Spec Sheet',
+    added: '2026-10-05',
+    tags: ['new', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#151515'], [1, '#121212']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.05, grainBlend: 'overlay', glow: 0, vignette: 0.12, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#ffffff', blend: 'normal', opacity: 0.07, scale: 326.7, weight: 0.1 }),
+        layer('marks', { markShape: 'plus', markSize: 0.033, color: '#c8c8c8', blend: 'normal', opacity: 0.9, scale: 326.7, weight: 0.12 }),
+      ],
+      // The sheet: dark glass lit from above, with a fine light edge and a dark line around it.
+      glass: { style: 'clear', maskShape: 'card', maskW: 0.5, maskH: 0.707, maskRadius: 0.001, maskTint: 0, maskTintColor: '#ffffff', maskRim: 0, maskShadow: 0.35, maskSheen: 0.7, maskRefract: 0, dispersion: 0 },
+      shapes: [
+        { kind: 'rect', x: 0.5, y: 0.5, w: 0.5038, h: 0.7108, color: '#000000', width: 1.8, opacity: 0.7, glow: 0 },
+        { kind: 'rect', x: 0.5, y: 0.5, w: 0.5, h: 0.707, color: '#8c8c8c', width: 1.8, opacity: 1, glow: 0 },
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      ...GRID_CONTROLS({ ground: 'Background', lines: 'Lines', marks: 'Marks', shapes: true }),
+      C.color('shapes.1.color', 'Sheet edge'), C.num('glass.maskSheen', 'Top light', 0, 1.5), C.num('glass.maskShadow', 'Sheet shadow', 0, 1),
+    ],
+  },
+  {
+    id: 'crosshair-grid',
+    name: 'Crosshair Grid',
+    added: '2026-10-05',
+    tags: ['new', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#181818'], [0.6, '#131313'], [1, '#0c0c0c']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.05, grainBlend: 'overlay', glow: 0, vignette: 0.25, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#ffffff', blend: 'normal', opacity: 0.07, scale: 216, subdiv: 4, minor: 0.35, weight: 0.1, scrollY: -1 }),
+        layer('marks', { markShape: 'plus', markSize: 0.045, color: '#cfcfcf', blend: 'normal', opacity: 0.85, scale: 216, weight: 0.12, scrollY: -1 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 16 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Background', lines: 'Lines', marks: 'Marks', fine: true, shapes: true, scroll: true }),
+  },
+  {
+    id: 'night-blueprint',
+    name: 'Night Blueprint',
+    added: '2026-10-05',
+    tags: ['new', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#10233f'], [0.6, '#0b1a31'], [1, '#060f1f']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, scale: 1.25 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.05, grainBlend: 'overlay', glow: 0.25, glowThreshold: 0.55, vignette: 0.3, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#6fa8ff', blend: 'screen', opacity: 0.16, scale: 180, subdiv: 6, minor: 0.35, weight: 0.08 }),
+        layer('marks', { markShape: 'plus', markSize: 0.05, color: '#9cd0ff', blend: 'screen', opacity: 0.9, scale: 180, weight: 0.12, glow: 0.15 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Paper', lines: 'Lines', marks: 'Marks', fine: true, shapes: true, scroll: true }),
+  },
+  {
+    id: 'white-spec-sheet',
+    name: 'White Spec Sheet',
+    added: '2026-10-05',
+    tags: ['new', 'clean', 'grid', 'glass'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#efefef'], [0.6, '#ebebeb'], [1, '#dcdcdc']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, scale: 1.25 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.03, grainBlend: 'softLight', glow: 0, vignette: 0.12, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#7c7c7c', blend: 'multiply', opacity: 0.16, scale: 326.7, weight: 0.08 }),
+        layer('marks', { markShape: 'plus', markSize: 0.033, color: '#555555', blend: 'multiply', opacity: 0.85, scale: 326.7, weight: 0.12 }),
+      ],
+      // A white card resting on the grey page, with a soft shadow and a fine grey edge.
+      glass: { style: 'clear', maskShape: 'card', maskW: 0.5, maskH: 0.707, maskRadius: 0.001, maskTint: 0.55, maskTintColor: '#ffffff', maskRim: 0, maskShadow: 0.22, maskSheen: 0, maskRefract: 0, dispersion: 0 },
+      shapes: [{ kind: 'rect', x: 0.5, y: 0.5, w: 0.5, h: 0.707, color: '#c9c9c9', width: 1.8, opacity: 1, glow: 0 }],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      ...GRID_CONTROLS({ ground: 'Background', lines: 'Lines', marks: 'Marks', shapes: true }),
+      C.color('shapes.0.color', 'Sheet edge'), C.num('glass.maskTint', 'Sheet', 0, 1), C.num('glass.maskShadow', 'Sheet shadow', 0, 1),
+    ],
+  },
+  {
+    id: 'dark-dot-grid',
+    name: 'Dark Dot Grid',
+    added: '2026-10-05',
+    tags: ['new', 'grid', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#1a1a1c'], [0.6, '#151517'], [1, '#0d0d0f']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'overlay', glow: 0, vignette: 0.2, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#ffffff', blend: 'normal', opacity: 0.035, scale: 80.5, subdiv: 14, minor: 0.6, weight: 0.03 }),
+        layer('marks', { markShape: 'dot', markSize: 0.024, color: '#8a8a8e', blend: 'normal', opacity: 0.85, scale: 80.5, weight: 0.05, glow: 0.12 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Background', lines: 'Lines', marks: 'Dots', fine: true }),
+  },
+  // ---- Clean: calm backgrounds with drawn lines and marks, and 3D objects that catch the light
+  {
+    id: 'blue-signal',
+    name: 'Blue Signal',
+    tags: ['new', 'space'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([
+        [0, '#000000', 0.53, 0.64], [0.07, '#000000', 0.53, 0.98], [0.13, '#000000', 0.3, 0.84], [0.2, '#000000', 0.74, 0.8],
+        [0.27, '#000000', 0, 0.98], [0.33, '#000000', 0, 0.08], [0.4, '#15171d', 0.36, -0.02], [0.47, '#040509', 0.82, -0.03],
+        [0.53, '#01020a', 1.02, 0.2], [0.6, '#15181f', 0.1, 0.6], [0.67, '#2c313c', 0.24, 0.3], [0.73, '#2a3350', 0.44, 0.19],
+        [0.8, '#11308a', 0.64, 0.19], [0.87, '#0e2f99', 0.82, 0.36], [0.93, '#123aa8', 0.91, 0.63], [1, '#061c66', 0.96, 0.92],
+      ]) },
+      shape: { mode: 'mesh', meshSoftness: 1.6 },
+      distort: { warp: 0.05, warpScale: 0.6, warpDetail: 2, liquid: 0 },
+      elements: [
+        { type: 'halo', x: 0.53, y: 1, size: 0.72, squash: 1, tilt: 0, head: 20, direction: -1, trail: 0.55, lead: 0.1, width: 0.07, spread: 0.06, glow: 1.1, brightness: 0.25, tailLevel: 0.55, drift: 0, outward: 0.4, pulse: 0.08, color: '#6f9bff', glowColor: '#1f5cff', tailColor: '#8a92a6' },
+      ],
+      shapes: [
+        { kind: 'line', x: 0.215, y: 0.395, w: 0.1, width: 1, opacity: 0.55, glow: 0.3, anim: 'pulse', animAmount: 0.35 },
+        { kind: 'cross', x: 0.165, y: 0.395, w: 0.014, h: 0.014, width: 1, opacity: 0.7, glow: 0.4, gap: 0 },
+        { kind: 'line', x: 0.855, y: 0.5, w: 0.08, width: 1, opacity: 0.5, glow: 0.3, anim: 'pulse', animAmount: 0.35, animCycles: 2 },
+        { kind: 'cross', x: 0.9, y: 0.5, w: 0.012, h: 0.012, width: 1, opacity: 0.7, glow: 0.4, gap: 0, anim: 'blink', animAmount: 0.05, seed: 4 },
+        { kind: 'corners', x: 0.73, y: 0.27, w: 0.24, h: 0.16, width: 1, opacity: 0.35, glow: 0.2, corner: 0.12 },
+        { kind: 'line', x: 0.36, y: 0.815, w: 0.13, width: 1, opacity: 0.3, glow: 0.2 },
+        { kind: 'corners', x: 0.6, y: 0.76, w: 0.16, h: 0.1, width: 1, opacity: 0.28, glow: 0.2, corner: 0.15 },
+      ],
+      effects: { grain: 0.12, glow: 0.2, glowThreshold: 0.55, vignette: 0.2 },
+      anim: { meshMotion: 0.12, evolve: 0.6, drift: 0.05 },
+    },
+    controls: [
+      C.elColor(0, 'glowColor', 'Arc'), C.elColor(0, 'tailColor', 'Arc fade'), C.stops([10, 11], 'Haze'), C.stops([12, 13, 14], 'Blue haze'),
+      C.el(0, 'size', 'Arc size', 0.1, 1.5, 0.001), C.el(0, 'x', 'Arc X', 0, 1, 0.001), C.el(0, 'glow', 'Arc light', 0, 3), C.el(0, 'width', 'Arc width', 0.005, 0.2, 0.001),
+      C.colors([0, 1, 2, 3, 4, 5, 6].map((i) => `shapes.${i}.color`), 'Marks'), ctl.grain,
+    ],
+  },
+  // More in the spirit of Blue Signal: a calm background with its own set of marks and objects
+  {
+    id: 'radar-sweep',
+    name: 'Radar Sweep',
+    added: '2026-09-29',
+    tags: ['new', 'grid', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#0c2e29'], [0.5, '#061715'], [1, '#020807']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.4, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      shapes: [
+        { kind: 'circle', x: 0.5, y: 0.5, w: 0.28, h: 0.28, color: '#7dffd6', width: 1, opacity: 0.4, glow: 0.3 },
+        { kind: 'circle', x: 0.5, y: 0.5, w: 0.56, h: 0.56, color: '#7dffd6', width: 1, opacity: 0.28, glow: 0.2, dash: 5 },
+        { kind: 'circle', x: 0.5, y: 0.5, w: 0.84, h: 0.84, color: '#7dffd6', width: 1, opacity: 0.18, glow: 0.2 },
+        { kind: 'line', x: 0.5, y: 0.5, w: 1.1, h: 0.02, color: '#7dffd6', width: 1, opacity: 0.14, glow: 0 },
+        { kind: 'line', x: 0.5, y: 0.5, w: 1.1, h: 0.02, rotation: 90, color: '#7dffd6', width: 1, opacity: 0.14, glow: 0 },
+        { kind: 'arc', x: 0.5, y: 0.5, w: 0.84, h: 0.84, span: 50, color: '#7dffd6', width: 2, opacity: 0.85, glow: 1, anim: 'spin', animAmount: 1 },
+        { kind: 'cross', x: 0.64, y: 0.36, w: 0.022, h: 0.022, color: '#c8fff0', width: 1.4, opacity: 0.9, glow: 0.35, gap: 0, anim: 'blink', animAmount: 0.3, seed: 3 },
+        { kind: 'cross', x: 0.37, y: 0.64, w: 0.016, h: 0.016, color: '#c8fff0', width: 1.2, opacity: 0.8, glow: 0.35, gap: 0, anim: 'blink', animAmount: 0.4, seed: 8 },
+        { kind: 'corners', x: 0.5, y: 0.5, w: 1.5, h: 0.9, color: '#7dffd6', width: 1, opacity: 0.22, glow: 0.2, corner: 0.05 },
+        { kind: 'line', x: 0.14, y: 0.12, w: 0.1, color: '#7dffd6', width: 1, opacity: 0.4, glow: 0.2, anim: 'pulse', animAmount: 0.5 },
+      ],
+      effects: { grain: 0.1, glow: 0.3, glowThreshold: 0.5, vignette: 0.35 },
+      anim: { evolve: 0, drift: 0, duration: 8 },
+    },
+    controls: [
+      C.colors([0, 1, 2, 3, 4, 5, 8, 9].map((i) => `shapes.${i}.color`), 'Lines'), C.colors([6, 7].map((i) => `shapes.${i}.color`), 'Targets'),
+      C.stop(0, 'Center'), C.stops([1, 2], 'Background'), C.num('shapes.5.span', 'Sweep width', 5, 180, 1, { unit: '°' }), C.num('shapes.5.glow', 'Sweep glow', 0, 2), ctl.speed, ctl.grain,
+    ],
+  },
+  {
+    id: 'plus-field',
+    name: 'Plus Field',
+    added: '2026-09-29',
+    tags: ['new', 'clean', 'glass', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#ebe7ff', 0.15, 0.2], [0.33, '#cfdaff', 0.85, 0.15], [0.66, '#f4e4f6', 0.2, 0.85], [1, '#dbe9ff', 0.85, 0.85]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.4 },
+      distort: { warp: 0.08, warpScale: 0.7, warpDetail: 2, liquid: 0 },
+      elements: [
+        { type: 'shape3d', shape: 'plus', material: 'glass', x: 0.5, y: 0.5, size: 0.2, yaw: 0, tilt: 14, roll: 8, spin: 0, rock: 10, rockSpeed: 1, perspective: 0.45, refraction: 0.9, reflection: 0.5, frost: 0.03, absorb: 0.15, thickness: 0.45, iridescence: 0.3, specular: 1.2, rim: 0.5, shadow: 0.25, color: '#f2f4ff', rimColor: '#ffffff', accent: '#b9c4ff' },
+      ],
+      shapes: [
+        { kind: 'cross', x: 0.16, y: 0.22, w: 0.03, h: 0.03, color: '#6d6fb8', width: 1.6, opacity: 0.55, glow: 0, gap: 0, anim: 'drift', animAmount: 0.4 },
+        { kind: 'cross', x: 0.3, y: 0.7, w: 0.022, h: 0.022, color: '#6d6fb8', width: 1.4, opacity: 0.45, glow: 0, gap: 0, anim: 'drift', animAmount: 0.4 },
+        { kind: 'cross', x: 0.78, y: 0.2, w: 0.026, h: 0.026, color: '#6d6fb8', width: 1.4, opacity: 0.5, glow: 0, gap: 0, anim: 'drift', animAmount: 0.4 },
+        { kind: 'cross', x: 0.86, y: 0.62, w: 0.034, h: 0.034, color: '#6d6fb8', width: 1.6, opacity: 0.55, glow: 0, gap: 0, anim: 'drift', animAmount: 0.4 },
+        { kind: 'cross', x: 0.66, y: 0.84, w: 0.018, h: 0.018, color: '#6d6fb8', width: 1.2, opacity: 0.4, glow: 0, gap: 0, anim: 'drift', animAmount: 0.4 },
+        { kind: 'cross', x: 0.1, y: 0.52, w: 0.018, h: 0.018, color: '#6d6fb8', width: 1.2, opacity: 0.4, glow: 0, gap: 0, anim: 'drift', animAmount: 0.4 },
+        { kind: 'cross', x: 0.42, y: 0.12, w: 0.016, h: 0.016, color: '#6d6fb8', width: 1.2, opacity: 0.35, glow: 0, gap: 0, anim: 'drift', animAmount: 0.4 },
+        { kind: 'line', x: 0.2, y: 0.88, w: 0.14, color: '#6d6fb8', width: 1, opacity: 0.35, glow: 0 },
+        { kind: 'line', x: 0.82, y: 0.1, w: 0.1, color: '#6d6fb8', width: 1, opacity: 0.35, glow: 0 },
+      ],
+      tracks: [wave('elements.0.yaw', -28, 28, { label: 'Turn', min: -180, max: 180 })],
+      effects: { grain: 0.05, grainBlend: 'softLight', glow: 0.12, glowThreshold: 0.7, vignette: 0 },
+      anim: { meshMotion: 0.25, evolve: 1, drift: 0.08 },
+    },
+    controls: [
+      C.seg('elements.0.shape', 'Shape', SOLID_OPTIONS), C.seg('elements.0.material', 'Material', MATERIAL_OPTIONS),
+      C.el(0, 'size', 'Size', 0.05, 0.5, 0.001), C.el(0, 'iridescence', 'Rainbow', 0, 1),
+      C.colors(range(0, 9).map((i) => `shapes.${i}.color`), 'Marks'), C.stop(0, 'Lilac'), C.stop(1, 'Sky'), C.stop(2, 'Pink'), C.stop(3, 'Blue'),
+    ],
+  },
+  {
+    id: 'asterisk-pop',
+    name: 'Asterisk Pop',
+    added: '2026-09-29',
+    tags: ['new', 'clean', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#fff6ea'], [0.6, '#fbe8d4'], [1, '#f2d7bd']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, zoom: 1.6, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'shape3d', shape: 'asterisk', material: 'clay', x: 0.55, y: 0.5, size: 0.2, yaw: 0, tilt: 14, roll: 0, spin: 0, rock: 10, rockSpeed: 1, lightAngle: 135, specular: 0.6, rim: 0.3, shadow: 0.5, thickness: 0.5, color: '#ff7a45', rimColor: '#fff1e6', accent: '#ffc2a3' },
+      ],
+      shapes: [
+        { kind: 'squiggle', x: 0.22, y: 0.8, w: 0.3, h: 0.05, waves: 4, color: '#2d2a32', width: 2.4, glow: 0, sketch: 1, opacity: 0.85, anim: 'boil', animAmount: 0.2, seed: 3 },
+        { kind: 'arrow', x: 0.27, y: 0.3, w: 0.2, h: 0.08, rotation: 22, color: '#2d2a32', width: 2.2, glow: 0, sketch: 1, opacity: 0.85, anim: 'draw', animAmount: 1, seed: 5 },
+        { kind: 'star', x: 0.82, y: 0.24, w: 0.09, h: 0.09, sides: 5, color: '#ffb627', width: 2.2, glow: 0, sketch: 1, opacity: 0.95, anim: 'boil', animAmount: 0.2, seed: 9 },
+        { kind: 'star', x: 0.13, y: 0.5, w: 0.05, h: 0.05, sides: 4, color: '#4a7dff', width: 2, glow: 0, sketch: 1, opacity: 0.9, anim: 'boil', animAmount: 0.2, seed: 2 },
+        { kind: 'circle', x: 0.84, y: 0.74, w: 0.12, h: 0.12, color: '#4a7dff', width: 2.2, glow: 0, sketch: 1, opacity: 0.85, anim: 'boil', animAmount: 0.2, seed: 7 },
+        { kind: 'cross', x: 0.7, y: 0.14, w: 0.03, h: 0.03, rotation: 45, color: '#2d2a32', width: 2, glow: 0, sketch: 1, opacity: 0.8, gap: 0, anim: 'boil', animAmount: 0.2, seed: 11 },
+      ],
+      tracks: [wave('elements.0.yaw', -28, 28, { label: 'Turn', min: -180, max: 180 })],
+      effects: { grain: 0.14, grainBlend: 'softLight', glow: 0, vignette: 0.06 },
+      anim: { evolve: 0, drift: 0, duration: 8 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Asterisk'), C.seg('elements.0.shape', 'Shape', SOLID_OPTIONS), C.el(0, 'size', 'Size', 0.05, 0.5, 0.001),
+      C.stops([0, 1, 2], 'Paper'), C.colors([0, 1, 5].map((i) => `shapes.${i}.color`), 'Ink'), C.color('shapes.2.color', 'Yellow pen'), C.colors([3, 4].map((i) => `shapes.${i}.color`), 'Blue pen'),
+      C.el(0, 'lightAngle', 'Light angle', 0, 360, 1, { unit: '°' }), ctl.grain,
+    ],
+  },
+  {
+    id: 'hash-night',
+    name: 'Hash Night',
+    added: '2026-09-29',
+    tags: ['new', '3d', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#0a0614', 0.2, 0.2], [0.33, '#1c0c3a', 0.8, 0.25], [0.66, '#07040f', 0.3, 0.85], [1, '#2c1050', 0.85, 0.85]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.5 },
+      distort: { warp: 0.05, warpScale: 0.6, warpDetail: 2, liquid: 0 },
+      elements: [
+        { type: 'shape3d', shape: 'hash', material: 'chrome', x: 0.5, y: 0.5, size: 0.22, yaw: 0, tilt: 16, roll: 0, spin: 0, rock: 8, rockSpeed: 1, perspective: 0.45, reflection: 0.9, specular: 1.4, rim: 0.7, shadow: 0.3, thickness: 0.5, color: '#e9e3ff', rimColor: '#9ff3ff', accent: '#ff5ad1' },
+      ],
+      shapes: [
+        { kind: 'line', x: 0.18, y: 0.3, w: 0.16, color: '#ff4fd8', width: 1.5, opacity: 0.8, glow: 0.9, anim: 'pulse', animAmount: 0.4 },
+        { kind: 'line', x: 0.82, y: 0.7, w: 0.16, color: '#4ff3ff', width: 1.5, opacity: 0.8, glow: 0.9, anim: 'pulse', animAmount: 0.4, animCycles: 2 },
+        { kind: 'corners', x: 0.5, y: 0.5, w: 0.6, h: 0.6, color: '#ffffff', width: 1, opacity: 0.25, glow: 0.2, corner: 0.1 },
+        { kind: 'cross', x: 0.22, y: 0.74, w: 0.02, h: 0.02, color: '#4ff3ff', width: 1.4, opacity: 0.9, glow: 0.7, gap: 0, anim: 'blink', animAmount: 0.2, seed: 2 },
+        { kind: 'cross', x: 0.8, y: 0.26, w: 0.02, h: 0.02, color: '#ff4fd8', width: 1.4, opacity: 0.9, glow: 0.7, gap: 0, anim: 'blink', animAmount: 0.2, seed: 5 },
+        { kind: 'line', x: 0.5, y: 0.92, w: 0.3, color: '#ffffff', width: 1, opacity: 0.18, glow: 0, dash: 4, anim: 'dash' },
+      ],
+      tracks: [wave('elements.0.yaw', -28, 28, { label: 'Turn', min: -180, max: 180 })],
+      effects: { grain: 0.1, glow: 0.45, glowThreshold: 0.5, vignette: 0.3 },
+      anim: { meshMotion: 0.15, evolve: 0.6, drift: 0.05 },
+    },
+    controls: [
+      C.seg('elements.0.shape', 'Shape', SOLID_OPTIONS), C.seg('elements.0.material', 'Material', MATERIAL_OPTIONS), C.el(0, 'size', 'Size', 0.05, 0.5, 0.001),
+      C.elColor(0, 'accent', 'Reflection'), C.elColor(0, 'rimColor', 'Edge light'),
+      C.colors(['shapes.0.color', 'shapes.4.color'], 'Pink neon'), C.colors(['shapes.1.color', 'shapes.3.color'], 'Cyan neon'), C.stops([1, 3], 'Glow'), C.stops([0, 2], 'Background'),
+    ],
+  },
+  {
+    id: 'star-drift',
+    name: 'Star Drift',
+    added: '2026-09-29',
+    tags: ['new', 'space', '3d', 'sparkle'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#22306a'], [0.5, '#0e1638'], [1, '#05081a']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, zoom: 1.5, wrap: 'clamp' },
+      distort: { warp: 0.06, warpScale: 0.7, warpDetail: 2, liquid: 0 },
+      elements: [
+        { type: 'shape3d', shape: 'star', material: 'clay', x: 0.5, y: 0.5, size: 0.21, yaw: 0, tilt: 12, roll: 0, spin: 0, rock: 10, rockSpeed: 1, perspective: 0.4, thickness: 0.5, specular: 0.9, rim: 0.7, shadow: 0, lightAngle: 130, color: '#ffc94d', rimColor: '#fff6d8', accent: '#fff0b0', floatY: 0.015 },
+      ],
+      shapes: [
+        { kind: 'star', x: 0.16, y: 0.22, w: 0.04, h: 0.04, sides: 4, color: '#ffe9b0', width: 1.2, opacity: 0.85, glow: 0.8, anim: 'blink', animAmount: 0.25, seed: 1 },
+        { kind: 'star', x: 0.84, y: 0.3, w: 0.05, h: 0.05, sides: 4, color: '#ffe9b0', width: 1.2, opacity: 0.85, glow: 0.8, anim: 'blink', animAmount: 0.25, seed: 4 },
+        { kind: 'star', x: 0.26, y: 0.78, w: 0.03, h: 0.03, sides: 4, color: '#ffe9b0', width: 1, opacity: 0.8, glow: 0.8, anim: 'blink', animAmount: 0.25, seed: 7 },
+        { kind: 'star', x: 0.74, y: 0.82, w: 0.035, h: 0.035, sides: 4, color: '#ffe9b0', width: 1, opacity: 0.8, glow: 0.8, anim: 'blink', animAmount: 0.25, seed: 9 },
+        { kind: 'star', x: 0.62, y: 0.12, w: 0.025, h: 0.025, sides: 4, color: '#ffe9b0', width: 1, opacity: 0.7, glow: 0.8, anim: 'blink', animAmount: 0.25, seed: 12 },
+        { kind: 'star', x: 0.08, y: 0.56, w: 0.025, h: 0.025, sides: 4, color: '#ffe9b0', width: 1, opacity: 0.7, glow: 0.8, anim: 'blink', animAmount: 0.25, seed: 15 },
+        { kind: 'arc', x: 0.5, y: 0.5, w: 0.62, h: 0.62, span: 120, color: '#c9d4ff', width: 1, opacity: 0.35, glow: 0.4, anim: 'spin', animAmount: 1 },
+      ],
+      tracks: [wave('elements.0.yaw', -28, 28, { label: 'Turn', min: -180, max: 180 })],
+      effects: { grain: 0.06, glow: 0.35, glowThreshold: 0.5, vignette: 0.25 },
+      anim: { evolve: 1, drift: 0.1 },
+    },
+    controls: [
+      C.seg('elements.0.shape', 'Shape', SOLID_OPTIONS), C.seg('elements.0.material', 'Material', MATERIAL_OPTIONS), C.el(0, 'size', 'Size', 0.05, 0.5, 0.001),
+      C.elColor(0, 'color', 'Star'), C.elColor(0, 'rimColor', 'Edge light'),
+      C.colors(range(0, 6).map((i) => `shapes.${i}.color`), 'Stars'), C.color('shapes.6.color', 'Orbit'), C.stop(0, 'Glow'), C.stops([1, 2], 'Night'),
+    ],
+  },
+  {
+    id: 'swiss-grid',
+    name: 'Swiss Grid',
+    added: '2026-09-29',
+    tags: ['new', 'clean', 'grid', 'everyday', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f5f4ef'], [1, '#eceae4']]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      patterns: [layer('grid', { scale: 60, weight: 0.04, opacity: 0.4, blend: 'multiply', color: '#c4c1b6' })],
+      elements: [
+        { type: 'shape3d', shape: 'sphere', material: 'clay', x: 0.72, y: 0.62, size: 0.075, spin: 0, floatY: 0.012, floatSpeed: 1, lightAngle: 135, specular: 0.5, rim: 0.2, shadow: 0.5, color: '#e8412c', rimColor: '#ffe6df', accent: '#ff9b86' },
+      ],
+      shapes: [
+        { kind: 'rect', x: 0.3, y: 0.44, w: 0.34, h: 0.52, color: '#141414', width: 1.5, opacity: 0.9, glow: 0 },
+        { kind: 'line', x: 0.66, y: 0.24, w: 0.4, color: '#141414', width: 1.5, opacity: 0.9, glow: 0, anim: 'draw', animAmount: 0.6 },
+        { kind: 'line', x: 0.6, y: 0.29, w: 0.28, color: '#141414', width: 1.5, opacity: 0.45, glow: 0, anim: 'draw', animAmount: 0.4 },
+        { kind: 'circle', x: 0.72, y: 0.62, w: 0.3, h: 0.3, color: '#e8412c', width: 2.5, opacity: 0.95, glow: 0 },
+        { kind: 'cross', x: 0.9, y: 0.12, w: 0.03, h: 0.03, color: '#141414', width: 1.4, opacity: 0.8, glow: 0, gap: 0 },
+        { kind: 'cross', x: 0.1, y: 0.9, w: 0.03, h: 0.03, color: '#141414', width: 1.4, opacity: 0.8, glow: 0, gap: 0 },
+        { kind: 'line', x: 0.3, y: 0.78, w: 0.34, color: '#e8412c', width: 3, opacity: 0.95, glow: 0 },
+      ],
+      effects: { grain: 0.06, grainBlend: 'softLight', glow: 0, vignette: 0 },
+      anim: { evolve: 0, drift: 0, duration: 10 },
+    },
+    controls: [
+      C.colors([0, 1, 2, 4, 5].map((i) => `shapes.${i}.color`), 'Ink'), C.colors(['shapes.3.color', 'shapes.6.color', 'elements.0.color'], 'Accent'),
+      C.stops([0, 1], 'Paper'), C.color('patterns.0.color', 'Grid'), C.num('patterns.0.scale', 'Grid size', 10, 200, 1, { unit: 'px' }), C.num('patterns.0.opacity', 'Grid strength', 0, 1),
+      C.seg('elements.0.shape', 'Object', SOLID_OPTIONS), ctl.grain,
+    ],
+  },
+  {
+    id: 'orbit-lines',
+    name: 'Orbit Lines',
+    added: '2026-09-29',
+    tags: ['new', 'space'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#05070f', 0.2, 0.2], [0.33, '#0b1330', 0.8, 0.2], [0.66, '#150d1c', 0.2, 0.85], [1, '#3a1d0c', 0.85, 0.9]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.6 },
+      distort: { warp: 0.04, warpScale: 0.6, warpDetail: 2, liquid: 0 },
+      elements: [
+        { type: 'sun', style: 'sun', x: 0.5, y: 0.5, size: 0.035, glowSize: 0.3, glow: 0.9, softness: 0.01, rim: 0, color: '#fff1d0', glowColor: '#ff8a2a', rimColor: '#ffd9a8', pulse: 0.05 },
+      ],
+      shapes: [
+        { kind: 'circle', x: 0.5, y: 0.5, w: 0.5, h: 0.16, rotation: -14, color: '#ffd9a8', width: 1, opacity: 0.45, glow: 0.2 },
+        { kind: 'circle', x: 0.5, y: 0.5, w: 0.92, h: 0.28, rotation: -14, color: '#ffd9a8', width: 1, opacity: 0.32, glow: 0.2 },
+        { kind: 'circle', x: 0.5, y: 0.5, w: 1.36, h: 0.42, rotation: -14, color: '#ffd9a8', width: 1, opacity: 0.18, glow: 0.2 },
+        { kind: 'circle', x: 0.745, y: 0.44, w: 0.014, h: 0.014, color: '#ffe8c8', width: 7, opacity: 0.95, glow: 0.8, anim: 'drift', animAmount: 0.3 },
+        { kind: 'circle', x: 0.14, y: 0.69, w: 0.02, h: 0.02, color: '#9fc0ff', width: 9, opacity: 0.9, glow: 0.8, anim: 'drift', animAmount: 0.3 },
+        { kind: 'circle', x: 0.36, y: 0.552, w: 0.011, h: 0.011, color: '#ffe8c8', width: 6, opacity: 0.9, glow: 0.8, anim: 'drift', animAmount: 0.3 },
+        { kind: 'cross', x: 0.14, y: 0.18, w: 0.016, h: 0.016, color: '#ffd9a8', width: 1.2, opacity: 0.8, glow: 0.5, gap: 0, anim: 'blink', animAmount: 0.3, seed: 6 },
+        { kind: 'cross', x: 0.88, y: 0.84, w: 0.016, h: 0.016, color: '#ffd9a8', width: 1.2, opacity: 0.8, glow: 0.5, gap: 0, anim: 'blink', animAmount: 0.3, seed: 10 },
+      ],
+      effects: { grain: 0.12, glow: 0.3, glowThreshold: 0.5, vignette: 0.25 },
+      anim: { meshMotion: 0.12, evolve: 0.6, drift: 0.05 },
+    },
+    controls: [
+      C.elColor(0, 'glowColor', 'Sun'), C.el(0, 'glowSize', 'Sun glow', 0.02, 0.6, 0.005),
+      C.colors([0, 1, 2, 6, 7].map((i) => `shapes.${i}.color`), 'Orbits'), C.colors([3, 5].map((i) => `shapes.${i}.color`), 'Moons'), C.color('shapes.4.color', 'Blue moon'),
+      C.stops([0, 1], 'Night'), C.stop(3, 'Warm corner'), ctl.grain,
+    ],
+  },
+  {
+    id: 'hud-frame',
+    name: 'HUD Frame',
+    added: '2026-09-29',
+    tags: ['new', 'grid', '3d', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#0f3038'], [0.55, '#071a20'], [1, '#030a0d']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.5, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      patterns: [layer('scanlines', { scale: 6, weight: 0.3, opacity: 0.08, blend: 'overlay', color: '#000000' })],
+      elements: [
+        { type: 'shape3d', shape: 'cube', material: 'glass', x: 0.5, y: 0.5, size: 0.13, yaw: 35, tilt: 25, roll: 0, spin: 1, perspective: 0.45, refraction: 0.9, reflection: 0.6, frost: 0.02, absorb: 0.2, thickness: 0.35, specular: 1.3, rim: 0.8, shadow: 0, color: '#c8f7ff', rimColor: '#b0fbff', accent: '#6fe8ff' },
+      ],
+      shapes: [
+        { kind: 'corners', x: 0.5, y: 0.5, w: 0.46, h: 0.46, color: '#7fe9ff', width: 1.3, opacity: 0.7, glow: 0.5, corner: 0.14 },
+        { kind: 'corners', x: 0.5, y: 0.5, w: 1.62, h: 0.86, color: '#7fe9ff', width: 1, opacity: 0.3, glow: 0.2, corner: 0.05 },
+        { kind: 'arc', x: 0.5, y: 0.5, w: 0.34, h: 0.34, span: 90, color: '#7fe9ff', width: 1.5, opacity: 0.6, glow: 0.6, anim: 'spin', animAmount: 1 },
+        { kind: 'arc', x: 0.5, y: 0.5, w: 0.62, h: 0.62, span: 40, color: '#7fe9ff', width: 1, opacity: 0.35, glow: 0.4, anim: 'spin', animAmount: -1 },
+        { kind: 'line', x: 0.16, y: 0.16, w: 0.12, color: '#7fe9ff', width: 1, opacity: 0.5, glow: 0.3, dash: 3, anim: 'dash' },
+        { kind: 'line', x: 0.84, y: 0.84, w: 0.12, color: '#7fe9ff', width: 1, opacity: 0.5, glow: 0.3, dash: 3, anim: 'dash' },
+        { kind: 'rect', x: 0.86, y: 0.16, w: 0.08, h: 0.035, color: '#7fe9ff', width: 1, opacity: 0.45, glow: 0.3, anim: 'pulse', animAmount: 0.5 },
+        { kind: 'cross', x: 0.14, y: 0.84, w: 0.02, h: 0.02, color: '#c8fbff', width: 1.2, opacity: 0.9, glow: 0.3, gap: 0, anim: 'blink', animAmount: 0.3, seed: 4 },
+      ],
+      effects: { grain: 0.08, glow: 0.35, glowThreshold: 0.5, vignette: 0.35 },
+      anim: { evolve: 0.5, drift: 0, duration: 10 },
+    },
+    controls: [
+      C.colors(range(0, 7).map((i) => `shapes.${i}.color`), 'Lines'), C.color('shapes.7.color', 'Target'),
+      C.seg('elements.0.shape', 'Object', SOLID_OPTIONS), C.seg('elements.0.material', 'Material', MATERIAL_OPTIONS), C.el(0, 'size', 'Object size', 0.03, 0.4, 0.001),
+      C.stop(0, 'Center'), C.stops([1, 2], 'Background'), C.num('patterns.0.opacity', 'Scanlines', 0, 0.5), ctl.grain,
+    ],
+  },
+  {
+    id: 'sketchbook',
+    name: 'Sketchbook',
+    tags: ['new', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#fbf8f1'], [0.6, '#f3eee3'], [1, '#e7e0d1']]) },
+      shape: { mode: 'radial', cx: 0.45, cy: 0.35, zoom: 1.8, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      shapes: [
+        { kind: 'circle', x: 0.3, y: 0.36, w: 0.3, h: 0.27, color: '#26262e', width: 2.4, glow: 0, sketch: 1, opacity: 0.9, anim: 'boil', animAmount: 0.2, seed: 2 },
+        { kind: 'arrow', x: 0.6, y: 0.34, w: 0.24, h: 0.08, rotation: -18, color: '#26262e', width: 2.2, glow: 0, sketch: 1, opacity: 0.9, anim: 'draw', animAmount: 1, seed: 5 },
+        { kind: 'star', x: 0.82, y: 0.26, w: 0.11, h: 0.11, sides: 5, color: '#e0a526', width: 2.2, glow: 0, sketch: 1, opacity: 0.95, anim: 'boil', animAmount: 0.2, seed: 9 },
+        { kind: 'squiggle', x: 0.66, y: 0.72, w: 0.44, h: 0.06, waves: 4, color: '#e2553d', width: 2.6, glow: 0, sketch: 1, opacity: 0.9, anim: 'draw', animAmount: 1, seed: 3 },
+        { kind: 'rect', x: 0.24, y: 0.74, w: 0.3, h: 0.16, rotation: -4, radius: 0.01, color: '#26262e', width: 2, glow: 0, sketch: 1, opacity: 0.85, anim: 'boil', animAmount: 0.2, seed: 7 },
+        { kind: 'cross', x: 0.47, y: 0.56, w: 0.035, h: 0.035, rotation: 45, color: '#2f6fdf', width: 2.4, glow: 0, sketch: 1, opacity: 0.9, gap: 0, anim: 'boil', animAmount: 0.2, seed: 11 },
+        { kind: 'line', x: 0.3, y: 0.55, w: 0.18, h: 0.02, color: '#26262e', width: 1.8, glow: 0, sketch: 1, opacity: 0.7, anim: 'boil', animAmount: 0.2, seed: 13 },
+      ],
+      effects: { grain: 0.16, grainBlend: 'softLight', glow: 0, vignette: 0.08 },
+      anim: { evolve: 0, drift: 0, duration: 8 },
+    },
+    controls: [
+      C.stops([0, 1], 'Paper'), C.colors([0, 1, 4, 6].map((i) => `shapes.${i}.color`), 'Ink'), C.color('shapes.3.color', 'Red pen'), C.color('shapes.2.color', 'Yellow pen'), C.color('shapes.5.color', 'Blue pen'),
+      C.num('shapes.0.sketch', 'Hand-drawn', 0, 2), C.num('shapes.0.width', 'Line width', 0.5, 8, 0.1, { unit: 'px' }), ctl.grain,
+    ],
+  },
+  {
+    id: 'glass-donut',
+    name: 'Glass Donut',
+    tags: ['new', 'clean', 'glass', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f6dff5', 0.12, 0.18], [0.33, '#cfe0ff', 0.85, 0.2], [0.66, '#ffe2c9', 0.2, 0.85], [1, '#d6f3ea', 0.86, 0.82]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.4 },
+      distort: { warp: 0.12, warpScale: 0.7, warpDetail: 2, liquid: 0 },
+      elements: [
+        { type: 'shape3d', shape: 'torus', material: 'glass', x: 0.5, y: 0.5, size: 0.24, yaw: -40, tilt: 30, roll: 0, spin: 1, perspective: 0.5, refraction: 0.95, reflection: 0.55, frost: 0.03, absorb: 0.18, thickness: 0.4, iridescence: 0.25, specular: 1.2, rim: 0.5, shadow: 0.25, color: '#eef2ff', rimColor: '#ffffff', accent: '#b9c8ff' },
+      ],
+      effects: { grain: 0.05, grainBlend: 'softLight', glow: 0.15, glowThreshold: 0.7, vignette: 0 },
+      anim: { meshMotion: 0.3, evolve: 1, drift: 0.1 },
+    },
+    controls: [
+      C.seg('elements.0.shape', 'Shape', SOLID_OPTIONS), C.seg('elements.0.material', 'Material', MATERIAL_OPTIONS),
+      C.el(0, 'size', 'Size', 0.05, 0.5, 0.001), C.el(0, 'thickness', 'Thickness', 0.1, 0.9), C.el(0, 'refraction', 'Refraction', 0, 2), C.el(0, 'iridescence', 'Rainbow', 0, 1),
+      C.stop(0, 'Pink'), C.stop(1, 'Sky'), C.stop(2, 'Peach'), C.stop(3, 'Mint'),
+    ],
+  },
+  {
+    id: 'chrome-pill',
+    name: 'Chrome Pill',
+    tags: ['new', 'clean', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f4f6f9'], [0.45, '#d5dbe3'], [0.7, '#9aa4b2'], [1, '#4d5563']]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0.04, warpScale: 0.6, warpDetail: 2, liquid: 0 },
+      elements: [
+        { type: 'shape3d', shape: 'pill', material: 'chrome', x: 0.5, y: 0.5, size: 0.26, yaw: 30, tilt: 0, roll: 55, spin: 1, tumble: 0, perspective: 0.45, reflection: 0.9, specular: 1.4, rim: 0.4, shadow: 0.35, thickness: 0.42, color: '#e9eef5', rimColor: '#ffffff', accent: '#a9c4ff' },
+      ],
+      effects: { grain: 0.04, glow: 0.12, glowThreshold: 0.75, vignette: 0.12 },
+      anim: { evolve: 0.5, drift: 0.05 },
+    },
+    controls: [
+      C.seg('elements.0.shape', 'Shape', SOLID_OPTIONS), C.seg('elements.0.material', 'Material', MATERIAL_OPTIONS),
+      C.el(0, 'size', 'Size', 0.05, 0.5, 0.001), C.el(0, 'tilt', 'Tilt', -90, 90, 1, { unit: '°' }), C.el(0, 'roll', 'Roll', -90, 90, 1, { unit: '°' }), C.el(0, 'tumble', 'Tumble', 0, 2, 1, { integer: true, when: onMotion }),
+      C.stop(0, 'Sky'), C.stop(2, 'Floor'), C.stop(3, 'Ground'), C.elColor(0, 'color', 'Tint'),
+    ],
+  },
+  {
+    id: 'clay-pair',
+    name: 'Clay Pair',
+    tags: ['new', 'clean', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f4ebdf', 0.2, 0.2], [0.5, '#ecdfcf', 0.8, 0.3], [1, '#e2d2bf', 0.5, 0.9]]) },
+      shape: { mode: 'mesh', meshSoftness: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      elements: [
+        { type: 'shape3d', shape: 'sphere', material: 'clay', x: 0.42, y: 0.56, size: 0.15, spin: 0, floatY: 0.02, floatSpeed: 1, lightAngle: 135, specular: 0.6, rim: 0.3, shadow: 0.55, color: '#f0a489', rimColor: '#fff3ea', accent: '#ffd3c2' },
+        { type: 'shape3d', shape: 'cube', material: 'clay', x: 0.6, y: 0.5, size: 0.12, yaw: 35, tilt: 24, roll: 8, spin: 1, lightAngle: 135, specular: 0.6, rim: 0.3, shadow: 0.55, color: '#8fb6d9', rimColor: '#f1f7ff', accent: '#c6dcf0' },
+      ],
+      effects: { grain: 0.06, grainBlend: 'softLight', glow: 0, vignette: 0.06 },
+      anim: { meshMotion: 0.2, evolve: 0.5, drift: 0.05 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Ball'), C.elColor(1, 'color', 'Cube'), C.stops([0, 1, 2], 'Background'),
+      C.seg('elements.1.shape', 'Second shape', SOLID_OPTIONS), C.el(0, 'size', 'Ball size', 0.03, 0.4, 0.001), C.el(1, 'size', 'Cube size', 0.03, 0.4, 0.001),
+      C.el(0, 'shadow', 'Shadows', 0, 1), C.el(0, 'lightAngle', 'Light angle', 0, 360, 1, { unit: '°' }),
+    ],
+  },
+  {
+    id: 'soap-orb',
+    name: 'Soap Orb',
+    tags: ['new', 'bubbles', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#2b1f52'], [0.35, '#120d26'], [0.7, '#07060f'], [1, '#030307']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.4, wrap: 'clamp' },
+      distort: { warp: 0.1, warpScale: 0.7, warpDetail: 2, liquid: 0.04 },
+      elements: [
+        { type: 'shape3d', shape: 'sphere', material: 'iridescent', x: 0.5, y: 0.5, size: 0.27, spin: 1, perspective: 0.4, refraction: 0.5, reflection: 0.8, iridescence: 1, thickness: 0.42, specular: 1.3, rim: 0.8, shadow: 0, lightAngle: 130, color: '#ffffff', rimColor: '#e6dcff', accent: '#8ff0ff', floatY: 0.015 },
+      ],
+      effects: { grain: 0.06, glow: 0.35, glowThreshold: 0.5, vignette: 0.25 },
+      anim: { evolve: 1, drift: 0.1 },
+    },
+    controls: [
+      C.el(0, 'size', 'Size', 0.05, 0.5, 0.001), C.el(0, 'iridescence', 'Rainbow', 0, 1), C.el(0, 'reflection', 'Reflection', 0, 1.5), C.el(0, 'rim', 'Edge light', 0, 2),
+      C.elColor(0, 'accent', 'Film'), C.elColor(0, 'rimColor', 'Edge'), C.stop(0, 'Glow'), C.stops([2, 3], 'Background'),
+    ],
+  },
+  {
+    id: 'gem-light',
+    name: 'Gem Light',
+    tags: ['new', 'glass', '3d'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#5d8bff'], [0.22, '#2542b8'], [0.55, '#0b1238'], [1, '#03040b']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.42, zoom: 1.5, wrap: 'clamp' },
+      distort: { warp: 0.06, warpScale: 0.6, warpDetail: 2, liquid: 0 },
+      elements: [
+        { type: 'shape3d', shape: 'gem', material: 'glass', x: 0.5, y: 0.5, size: 0.23, yaw: 10, tilt: 12, roll: 0, spin: 1, perspective: 0.5, refraction: 1.3, reflection: 0.7, frost: 0.02, absorb: 0.3, specular: 1.6, rim: 0.7, shadow: 0, iridescence: 0.15, color: '#d8e4ff', rimColor: '#ffffff', accent: '#9fc0ff' },
+      ],
+      effects: { grain: 0.06, glow: 0.4, glowThreshold: 0.55, chroma: 0.1, vignette: 0.3 },
+      anim: { evolve: 0.6, drift: 0.05 },
+    },
+    controls: [
+      C.seg('elements.0.shape', 'Shape', SOLID_OPTIONS), C.el(0, 'size', 'Size', 0.05, 0.5, 0.001), C.el(0, 'refraction', 'Refraction', 0, 2), C.el(0, 'absorb', 'Color depth', 0, 1),
+      C.elColor(0, 'color', 'Glass'), C.stop(0, 'Light'), C.stop(1, 'Glow'), C.stops([2, 3], 'Background'), ctl.glow,
+    ],
+  },
+  {
+    id: 'editorial-circle',
+    name: 'Editorial',
+    tags: ['new', 'clean'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#efe9df'], [0.55, '#e4dccf'], [1, '#cfc4b3']]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0.05, warpScale: 0.6, warpDetail: 2, liquid: 0 },
+      shapes: [
+        { kind: 'circle', x: 0.5, y: 0.5, w: 0.56, h: 0.56, color: '#3a342c', width: 1.5, glow: 0, opacity: 0.75 },
+        { kind: 'line', x: 0.5, y: 0.5, w: 1.1, h: 0.02, color: '#3a342c', width: 1, glow: 0, opacity: 0.45 },
+        { kind: 'cross', x: 0.5, y: 0.5, w: 0.03, h: 0.03, color: '#3a342c', width: 1.2, glow: 0, opacity: 0.7, gap: 0 },
+        { kind: 'arc', x: 0.5, y: 0.5, w: 0.72, h: 0.72, span: 80, rotation: -130, color: '#b8573a', width: 2, glow: 0, opacity: 0.85, anim: 'spin', animAmount: 0.5 },
+        { kind: 'cross', x: 0.14, y: 0.16, w: 0.024, h: 0.024, color: '#3a342c', width: 1.2, glow: 0, opacity: 0.65, gap: 0 },
+        { kind: 'cross', x: 0.86, y: 0.84, w: 0.024, h: 0.024, color: '#3a342c', width: 1.2, glow: 0, opacity: 0.65, gap: 0 },
+      ],
+      effects: { grain: 0.12, grainBlend: 'softLight', glow: 0, vignette: 0.1 },
+      anim: { evolve: 0.5, drift: 0.05 },
+    },
+    controls: [
+      C.stops([0, 1], 'Paper'), C.stop(2, 'Shade'), C.colors([0, 1, 2, 4, 5].map((i) => `shapes.${i}.color`), 'Lines'), C.color('shapes.3.color', 'Accent'),
+      C.num('shapes.0.w', 'Circle size', 0.05, 1.2, 0.001), C.num('shapes.3.span', 'Accent length', 10, 360, 1, { unit: '°' }), ctl.grain,
+    ],
+  },
+  {
+    id: 'neon-outline',
+    name: 'Neon Outline',
+    tags: ['new', 'neon'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#1a0f2e'], [0.5, '#0a0714'], [1, '#040308']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.6, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      shapes: [
+        { kind: 'rect', x: 0.44, y: 0.47, w: 0.34, h: 0.34, radius: 0.04, rotation: 12, color: '#ff3db8', width: 3, glow: 1, opacity: 1, anim: 'drift', animAmount: 0.6 },
+        { kind: 'circle', x: 0.58, y: 0.54, w: 0.3, h: 0.3, color: '#3de0ff', width: 3, glow: 1, opacity: 1, anim: 'drift', animAmount: 0.6 },
+        { kind: 'cross', x: 0.76, y: 0.3, w: 0.03, h: 0.03, rotation: 45, color: '#ffe45c', width: 2.4, glow: 0.8, opacity: 0.9, gap: 0, anim: 'pulse', animAmount: 0.6, animCycles: 2 },
+      ],
+      effects: { grain: 0.06, glow: 0.6, glowThreshold: 0.3, glowRadius: 0.6, vignette: 0.3 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.color('shapes.0.color', 'Square'), C.color('shapes.1.color', 'Circle'), C.color('shapes.2.color', 'Spark'), C.stops([0, 1, 2], 'Background'),
+      C.num('shapes.0.width', 'Line width', 0.5, 12, 0.1, { unit: 'px' }), C.num('shapes.0.glow', 'Neon glow', 0, 2), ctl.glow,
+    ],
+  },
+  {
+    id: 'soft-horizon',
+    name: 'Soft Horizon',
+    tags: ['new', 'clean', 'gradient'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f6d7c3'], [0.45, '#f2b9a6'], [0.62, '#e7a9a8'], [0.63, '#aebbd8'], [1, '#8c9dc6']]) },
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0.04, warpScale: 0.6, warpDetail: 2, liquid: 0 },
+      shapes: [
+        { kind: 'circle', x: 0.5, y: 0.47, w: 0.24, h: 0.24, color: '#ffffff', width: 1.4, glow: 0.3, opacity: 0.85, anim: 'pulse', animAmount: 0.3 },
+        { kind: 'line', x: 0.5, y: 0.625, w: 2.4, h: 0.02, color: '#ffffff', width: 1.2, glow: 0.2, opacity: 0.7 },
+      ],
+      effects: { grain: 0.08, grainBlend: 'softLight', glow: 0.1, glowThreshold: 0.7, vignette: 0.05 },
+      anim: { evolve: 0.6, drift: 0.05 },
+    },
+    controls: [
+      C.stop(0, 'Sky'), C.stop(1, 'Sunset'), C.stops([3, 4], 'Water'), C.colors(['shapes.0.color', 'shapes.1.color'], 'Lines'),
+      C.num('shapes.0.w', 'Sun size', 0.02, 0.8, 0.001), C.num('shapes.0.y', 'Sun height', 0, 1, 0.001), C.num('shapes.1.y', 'Horizon', 0, 1, 0.001), ctl.grain,
+    ],
+  },
+  {
+    id: 'studio-gray',
+    name: 'Studio Gray',
+    tags: ['new', 'clean', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#e4e5e7'], [0.35, '#c9cbcf'], [0.7, '#9a9da3'], [1, '#62656c']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.3, zoom: 2.2, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.07, grainBlend: 'softLight', glow: 0, vignette: 0.15 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [C.stop(0, 'Light'), C.stop(1, 'Backdrop'), C.stop(3, 'Floor'), C.num('shape.zoom', 'Light size', 0.4, 5), ctl.cx, ctl.cy, ctl.vignette, ctl.grain],
+  },
+  {
+    id: 'blueprint-lines',
+    name: 'Blueprint',
+    tags: ['new', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#1a5ab8'], [0.55, '#0e3f8f'], [1, '#0a2c68']]) },
+      shape: { mode: 'radial', cx: 0.4, cy: 0.35, zoom: 2, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      patterns: [{ type: 'grid', color: '#ffffff', blend: 'screen', opacity: 0.1, scale: 44, weight: 0.05, subdiv: 4, minor: 0.35 }],
+      shapes: [
+        { kind: 'circle', x: 0.62, y: 0.46, w: 0.42, h: 0.42, color: '#ffffff', width: 1.4, glow: 0.1, opacity: 0.85 },
+        { kind: 'circle', x: 0.62, y: 0.46, w: 0.24, h: 0.24, color: '#ffffff', width: 1, glow: 0, opacity: 0.6, dash: 6, anim: 'spin', animAmount: 0.3 },
+        { kind: 'cross', x: 0.62, y: 0.46, w: 0.05, h: 0.05, color: '#ffffff', width: 1, glow: 0, opacity: 0.8, gap: 0.3 },
+        { kind: 'line', x: 0.62, y: 0.73, w: 0.42, h: 0.02, color: '#ffffff', width: 1, glow: 0, opacity: 0.6, dash: 4 },
+        { kind: 'rect', x: 0.24, y: 0.62, w: 0.22, h: 0.3, color: '#ffffff', width: 1.2, glow: 0, opacity: 0.7, anim: 'draw', animAmount: 1 },
+        { kind: 'polygon', x: 0.24, y: 0.62, w: 0.12, h: 0.12, sides: 6, color: '#ffffff', width: 1, glow: 0, opacity: 0.55 },
+        { kind: 'corners', x: 0.5, y: 0.5, w: 1.5, h: 0.86, corner: 0.06, color: '#ffffff', width: 1, glow: 0, opacity: 0.5 },
+      ],
+      effects: { grain: 0.08, glow: 0.1, glowThreshold: 0.7, vignette: 0.25 },
+      anim: { evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.stops([0, 1], 'Paper'), C.stop(2, 'Edge'), C.colors([0, 1, 2, 3, 4, 5, 6].map((i) => `shapes.${i}.color`), 'Lines'), C.color('patterns.0.color', 'Grid'),
+      C.num('patterns.0.opacity', 'Grid strength', 0, 0.5), C.num('patterns.0.scale', 'Grid size', 8, 160, 1, { unit: 'px' }),
+    ],
   },
   // ---- Signature set: curve-driven designs that show off the X/Y curve engine
   {
@@ -441,6 +2996,7 @@ export const SCENE_PRESETS = [
     id: 'aqua-chrome',
     name: 'Aqua Chrome',
     tags: ['moodboard', 'gradient'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#3c4b56'], [0.15, '#7d8e9a'], [0.32, '#d0dde6'], [0.45, '#f7fafc'], [0.5, '#3b4952'], [0.54, '#f7fafc'], [0.68, '#dde7ee'], [0.85, '#9eb0bd'], [1, '#6f808c']]) },
       shape: { mode: 'curves', combine: 'average', balance: 0.5, wrap: 'clamp', curveX: [[0, 1], [0.25, 0.5], [0.5, 0], [0.75, 0.5], [1, 1]], curveY: [[0, 0.4], [0.25, 0.1], [0.5, 1], [0.75, 0.1], [1, 0.4]] },
@@ -454,6 +3010,7 @@ export const SCENE_PRESETS = [
     id: 'black-ribbons',
     name: 'Black Ribbons',
     tags: ['moodboard', 'glass'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#030303'], [0.35, '#141416'], [0.55, '#5a4630'], [0.62, '#e8c890'], [0.68, '#fff8e8'], [0.72, '#a8d4f8'], [0.76, '#4a4a52'], [0.85, '#141416'], [1, '#030303']]) },
       shape: { mode: 'spiral', cx: 1.3, cy: 1.05, zoom: 1, twist: 6, wrap: 'mirror', repeat: 1 },
@@ -468,6 +3025,7 @@ export const SCENE_PRESETS = [
     id: 'light-flutes',
     name: 'Light Flutes',
     tags: ['moodboard', 'glass'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#05080f'], [0.42, '#0b1422'], [0.47, '#6f96bb'], [0.5, '#ffffff'], [0.53, '#6f96bb'], [0.58, '#0b1422'], [1, '#05080f']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp', zoom: 1 },
@@ -482,6 +3040,7 @@ export const SCENE_PRESETS = [
     id: 'blue-satin',
     name: 'Blue Satin',
     tags: ['moodboard', 'gradient'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#02050a'], [0.3, '#0a1a2c'], [0.45, '#1c4a75'], [0.55, '#5da3d6'], [0.61, '#b4def7'], [0.67, '#4f95cc'], [0.8, '#12304c'], [1, '#02050a']]) },
       shape: { mode: 'linear', angle: 10, wrap: 'clamp', zoom: 1 },
@@ -495,6 +3054,7 @@ export const SCENE_PRESETS = [
     id: 'aura-ring',
     name: 'Aura Ring',
     tags: ['moodboard', 'glass'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#050505'], [0.55, '#070707'], [0.62, '#8a1a10'], [0.68, '#ff3a1c'], [0.74, '#ff6a1c'], [0.8, '#e0401a'], [0.88, '#1b9aa6'], [1, '#0a4750']]) },
       shape: { mode: 'curves', combine: 'average', balance: 0.5, wrap: 'clamp', curveX: [[0, 0], [0.15, 0.55], [0.5, 1], [0.85, 0.55], [1, 0]], curveY: [[0, 0], [0.18, 0.2], [0.42, 1], [0.66, 0.2], [0.8, 0], [1, 0]] },
@@ -509,6 +3069,7 @@ export const SCENE_PRESETS = [
     id: 'teal-eclipse',
     name: 'Teal Eclipse',
     tags: ['moodboard', 'glass'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#101a1e'], [0.38, '#16242a'], [0.45, '#2e3f3f'], [0.48, '#e2451a'], [0.5, '#ff8a3a'], [0.52, '#e2451a'], [0.55, '#2e3f3f'], [0.62, '#16242a'], [1, '#0e1618']]) },
       shape: { mode: 'linear', angle: 30, cx: 0.42, cy: 0.47, wrap: 'clamp', zoom: 1, offset: -0.035 },
@@ -523,6 +3084,7 @@ export const SCENE_PRESETS = [
     id: 'sliced-sun',
     name: 'Sliced Sun',
     tags: ['moodboard', 'glass'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#fff6e6'], [0.3, '#ffc48f'], [0.6, '#f47a2c'], [0.78, '#b8481a'], [0.84, '#1d1716'], [1, '#161212']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.45, zoom: 0.62, wrap: 'clamp' },
@@ -537,6 +3099,7 @@ export const SCENE_PRESETS = [
     id: 'red-lens',
     name: 'Red Lens',
     tags: ['moodboard', 'glass'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#2a2624'], [0.4, '#2d2825'], [0.46, '#6a2212'], [0.5, '#ff4a1c'], [0.54, '#6a2212'], [0.6, '#2d2825'], [1, '#262220']]) },
       shape: { mode: 'linear', angle: 35, cx: 0.5, cy: 0.5, wrap: 'clamp', zoom: 1, offset: 0.04 },
@@ -551,6 +3114,7 @@ export const SCENE_PRESETS = [
     id: 'led-waves',
     name: 'LED Waves',
     tags: ['moodboard', 'dots'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [0.6, '#030406'], [0.75, '#1d2a40'], [0.86, '#8e98a6'], [0.94, '#ece6dc'], [1, '#fff8ee']]) },
       shape: { mode: 'linear', angle: 110, wrap: 'mirror', repeat: 4.5, zoom: 1 },
@@ -568,6 +3132,7 @@ export const SCENE_PRESETS = [
     id: 'ember-mirror',
     name: 'Ember Mirror',
     tags: ['moodboard', 'gradient'],
+    pro: true,
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#e8ad6e'], [0.12, '#f2923f'], [0.26, '#ee5f25'], [0.36, '#dc3419'], [0.45, '#7a140c'], [0.52, '#260808'], [0.62, '#170405'], [0.65, '#8a2012'], [0.672, '#ee7a44'], [0.69, '#f5b070'], [0.72, '#5e7468'], [0.75, '#285558'], [0.82, '#163a40'], [0.92, '#0e262c'], [1, '#0b1d22']]) },
       shape: { mode: 'radial', cx: -0.106, cy: 0.034, zoom: 1.22, wrap: 'clamp' },
@@ -585,6 +3150,7 @@ export const SCENE_PRESETS = [
     id: 'silver-halo',
     name: 'Silver Halo',
     tags: ['moodboard', 'space'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#030303']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -611,6 +3177,7 @@ export const SCENE_PRESETS = [
     id: 'crimson-wave',
     name: 'Crimson Wave',
     tags: ['moodboard', 'gradient'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [0.26, '#000000'], [0.38, '#2a0006'], [0.5, '#9c0014'], [0.64, '#cc001a'], [1, '#d8041e']]) },
       shape: {
@@ -637,7 +3204,8 @@ export const SCENE_PRESETS = [
   {
     id: 'neon-arcs',
     name: 'Neon Arcs',
-    tags: ['moodboard', 'grid'],
+    tags: ['moodboard', 'grid', 'neon'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#180904'], [0.6, '#241008'], [1, '#2d150b']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.6 },
@@ -660,6 +3228,7 @@ export const SCENE_PRESETS = [
     id: 'ember-edge',
     name: 'Ember Edge',
     tags: ['moodboard', 'type'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#24220f'], [0.3, '#1a160a'], [0.55, '#170b06'], [1, '#120705']]) },
       shape: { mode: 'linear', angle: 0, cx: 0.5, cy: 0.5, zoom: 1 },
@@ -684,6 +3253,7 @@ export const SCENE_PRESETS = [
     id: 'stipple-smoke',
     name: 'Stipple Smoke',
     tags: ['moodboard', 'thermal'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#060606'], [0.3, '#080808'], [0.42, '#262626'], [0.49, '#d0d0d0'], [0.5, '#ffffff'], [0.56, '#626262'], [0.72, '#161616'], [1, '#060606']]) },
       shape: { mode: 'noise', zoom: 1, noiseScale: 0.5, noiseDetail: 2, wrap: 'clamp' },
@@ -701,6 +3271,7 @@ export const SCENE_PRESETS = [
     id: 'molten-silk',
     name: 'Molten Silk',
     tags: ['moodboard', 'thermal'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#030000'], [0.3, '#140100'], [0.4, '#7a1000'], [0.46, '#dc3a08'], [0.5, '#ffb050'], [0.54, '#ff7418'], [0.6, '#a81c00'], [0.7, '#250300'], [1, '#030000']]) },
       shape: { mode: 'linear', angle: 0, cx: 0.5, cy: 0.5, zoom: 1.3, wrap: 'clamp' },
@@ -717,48 +3288,57 @@ export const SCENE_PRESETS = [
     id: 'particle-sphere',
     name: 'Particle Sphere',
     tags: ['moodboard', 'space'],
+    pro: true,
     state: {
-      gradient: { stops: stops([[0, '#000000'], [1, '#07070a']]) },
+      gradient: { stops: stops([[0, '#000000'], [1, '#000000']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.5 },
       distort: { warp: 0, liquid: 0 },
+      // A 3D shell of white dots turning around its vertical axis: rows from pole to pole hold the
+      // same number of dots, so they crowd at the poles and the rim, and the far side shows through.
       elements: [{
-        type: 'particles', x: 0.5, y: 0.5, size: 0.3, layout: 'sphere', density: 80, spread: 0.02, dotSize: 0.26, squash: 1, tilt: 0,
-        brightness: 1.6, haze: 0.25, twinkle: 2, flicker: 0.35, spin: 1, seed: 3, color: '#ffffff', glowColor: '#e6ecff', accent: '#ffffff',
+        type: 'particles', x: 0.5, y: 0.5, size: 0.27, layout: 'globe', density: 80, spread: 0.85, dotSize: 0.42, thickness: 0.1,
+        backFade: 0.15, rim: 1, lean: 12, squash: 1, tilt: 0, brightness: 1.65, haze: 0, twinkle: 0, flicker: 0, spin: 1, seed: 3,
+        color: '#ffffff', glowColor: '#c9ccd4', accent: '#ffffff',
       }],
-      effects: { glow: 0.35, glowThreshold: 0.55, grain: 0.04, vignette: 0.2 },
-      anim: { evolve: 0, drift: 0 },
+      effects: { glow: 0, grain: 0, vignette: 0 },
+      anim: { duration: 30, evolve: 0, drift: 0 },
     },
     controls: [
-      C.elColor(0, 'color', 'Specks'), C.elColor(0, 'glowColor', 'Rim specks'), C.stop(1, 'Background'),
-      C.el(0, 'size', 'Size', 0.05, 1, 0.001), C.el(0, 'density', 'Density', 6, 120, 1, { integer: true }), C.el(0, 'spread', 'Fill', 0.02, 1, 0.005),
-      C.el(0, 'dotSize', 'Speck size', 0.05, 1), C.el(0, 'haze', 'Haze', 0, 3), C.int('elements.0.spin', 'Spin', -6, 6, { when: onMotion }),
+      C.elColor(0, 'color', 'Dots'), C.elColor(0, 'glowColor', 'Far side'), C.stops([0, 1], 'Background'),
+      C.el(0, 'size', 'Size', 0.05, 0.6, 0.001), C.int('elements.0.density', 'Rows', 12, 120), C.el(0, 'spread', 'Scatter', 0.02, 1, 0.005),
+      C.el(0, 'dotSize', 'Dot size', 0.05, 1.5), C.el(0, 'thickness', 'Shell depth', 0, 0.6, 0.005), C.el(0, 'rim', 'Rim light', 0, 1),
+      C.el(0, 'backFade', 'Back fade', 0, 1), C.el(0, 'brightness', 'Brightness', 0, 4), C.el(0, 'lean', 'Lean', -90, 90, 0.5, { unit: '°' }),
+      C.int('elements.0.spin', 'Turns per loop', -6, 6, { when: onMotion }),
     ],
   },
   {
     id: 'deep-spotlight',
     name: 'Deep Spotlight',
     tags: ['moodboard', 'light'],
+    pro: true,
     state: {
-      gradient: { stops: stops([[0, '#0b2a8a'], [0.35, '#061a5a'], [0.7, '#030d33'], [1, '#02081f']]) },
-      shape: { mode: 'radial', cx: 0.5, cy: -0.05, zoom: 2.2 },
-      distort: { warp: 0.08, warpScale: 1, liquid: 0 },
+      gradient: { stops: stops([[0, '#0a1a33'], [0.35, '#061022'], [0.7, '#030914'], [1, '#02060d']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0, zoom: 2.2 },
+      distort: { warp: 0, liquid: 0, blur: 0.2 },
+      // A narrow, soft-edged cone from a small source: white-hot near it, deep blue below, fading out.
       elements: [{
-        type: 'beams', x: 0.5, y: -0.06, size: 1.2, angle: 90, spread: 17, count: 1, sharpness: 0, fog: 0.7, fogScale: 1.6,
-        brightness: 1.1, falloff: 1.2, dust: 0.15, glow: 1.4, speed: 1, seed: 2, color: '#9cc8ff', hazeColor: '#2a5bff', glowColor: '#e6f1ff',
+        type: 'beams', x: 0.5, y: -0.02, size: 0.5, angle: 90, spread: 10, soften: 1, count: 18, sharpness: 0, fog: 0.3, fogScale: 2,
+        brightness: 7, falloff: 2.6, dust: 0.15, glow: 0.5, speed: 1, seed: 2, color: '#5aa8ff', hazeColor: '#1f5fe0', glowColor: '#e6f3ff',
       }],
-      effects: { glow: 0.5, glowThreshold: 0.45, grain: 0.07, vignette: 0.4 },
+      effects: { glow: 0.55, glowThreshold: 0.45, grain: 0.16, vignette: 0.35 },
       anim: { evolve: 1, drift: 0.1 },
     },
     controls: [
-      C.elColor(0, 'color', 'Light'), C.elColor(0, 'hazeColor', 'Fog'), C.stops([0, 1], 'Glow'), C.stops([2, 3], 'Background'),
-      C.el(0, 'spread', 'Beam width', 2, 60, 0.5, { unit: '°' }), C.el(0, 'x', 'Source X', 0, 1, 0.001), C.el(0, 'brightness', 'Brightness', 0, 4),
-      C.el(0, 'fog', 'Fog', 0, 1), C.el(0, 'dust', 'Dust', 0, 2),
+      C.elColor(0, 'color', 'Light'), C.elColor(0, 'hazeColor', 'Fog color'), C.elColor(0, 'glowColor', 'Source'), C.stops([0, 1], 'Glow'), C.stops([2, 3], 'Background'),
+      C.el(0, 'spread', 'Beam width', 2, 60, 0.5, { unit: '°' }), C.el(0, 'size', 'Reach', 0.1, 2, 0.005), C.el(0, 'soften', 'Soft edges', 0, 1),
+      C.el(0, 'x', 'Source X', 0, 1, 0.001), C.el(0, 'brightness', 'Brightness', 0, 10), C.el(0, 'fog', 'Fog', 0, 1), C.el(0, 'dust', 'Dust', 0, 2),
     ],
   },
   {
     id: 'ink-bloom',
     name: 'Ink Bloom',
     tags: ['moodboard', 'gradient'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#050505'], [0.3, '#0b0b0b'], [0.42, '#2e2e2e'], [0.5, '#a8a8a8'], [0.58, '#cfcfcf'], [1, '#dadada']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 0.62, wrap: 'clamp' },
@@ -775,6 +3355,7 @@ export const SCENE_PRESETS = [
     id: 'light-prism',
     name: 'Light Prism',
     tags: ['moodboard', 'light'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#07080c'], [0.6, '#040508'], [1, '#020203']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.35, zoom: 1.6 },
@@ -795,11 +3376,147 @@ export const SCENE_PRESETS = [
     ],
   },
 
+  // ---- Glowing objects from the user's GIFs: prism orb, light slab, ember vortex, blue moon, prism streaks
+  {
+    id: 'prism-orb',
+    name: 'Prism Orb',
+    tags: ['chromatic', 'space'],
+    pro: true,
+    state: {
+      // The gradient's first color is the background; the rest colors the wedges of light in the orb.
+      gradient: { space: 'oklab', stops: stops([[0, '#020203'], [0.28, '#1a2a45'], [0.33, '#a9b9cc'], [0.5, '#ece6d8'], [0.64, '#f7f3ea'], [0.76, '#cdd6e2'], [0.88, '#f5eddc'], [0.925, '#f2a53c'], [0.955, '#ffc766'], [0.975, '#faf2e2'], [1, '#fff8ea']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 60, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0, blur: 0.05 },
+      // A crystal ball: a fan of light fills its upper part (the side facing the light) and turns
+      // slowly; the lower part is dark glass.
+      elements: [{
+        type: 'planet', x: 0.5, y: 0.5, size: 0.36, style: 'prism', scale: 0.55, swirl: 0.5, lightAngle: -100, lightSide: 0.35, rim: 0.7, atmosphere: 0.04,
+        gloss: 0.05, reflect: 1, tilt: 0, flow: 1, spin: 1, seed: 5, fan: 0.5, color: '#f2efe6', shadowColor: '#0e2146', rimColor: '#9fc2ee',
+      }],
+      effects: { grain: 0.08, glow: 0.45, glowThreshold: 0.6, vignette: 0.2, chroma: 0.15 },
+      anim: { duration: 40, evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.stops([3, 4, 6, 9, 10], 'Prism light'), C.stops([2, 5], 'Cool light'), C.stops([7, 8], 'Amber flare'), C.elColor(0, 'shadowColor', 'Dark glass'), C.elColor(0, 'rimColor', 'Rim'), C.stop(0, 'Background'),
+      C.el(0, 'size', 'Size', 0.05, 0.8, 0.001), C.el(0, 'fan', 'Lit part', 0.05, 1), C.el(0, 'lightAngle', 'Light direction', -180, 180, 1, { unit: '°' }), C.el(0, 'scale', 'Wedges', 0.1, 2),
+      C.int('elements.0.seed', 'Pattern', 0, 99), C.el(0, 'swirl', 'Ripple', 0, 1), C.el(0, 'rim', 'Rim light', 0, 3), C.num('effects.chroma', 'Chromatic edge', 0, 1, 0.005),
+      C.int('elements.0.spin', 'Turns per loop', -6, 6, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'light-slab',
+    name: 'Light Slab',
+    tags: ['chromatic', 'light'],
+    pro: true,
+    state: {
+      gradient: { stops: stops([[0, '#030a10'], [1, '#010306']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.4 },
+      distort: { warp: 0, liquid: 0 },
+      // A 3D block of dots in vertical columns (the particles' Slab layout): glowing edges, hollow
+      // faces that fold gently, and dust streaming off it.
+      elements: [{
+        type: 'particles', layout: 'slab', x: 0.49, y: 0.47, size: 0.25, density: 160, spread: 0.55, dotSize: 0.3, boxW: 0.8, boxH: 1.2, boxD: 0.45, yaw: 34,
+        fold: 0.22, stream: 2.4, speed: 1, rim: 1, backFade: 0.5, lean: 10, squash: 1, tilt: 0, brightness: 3.4, haze: 0, twinkle: 0, flicker: 0, spin: 0, seed: 3,
+        color: '#e4f6ff', glowColor: '#4d9fd6', accent: '#c8ecff',
+      }],
+      effects: { grain: 0.06, glow: 1, glowThreshold: 0.3, vignette: 0.3, chroma: 0.5 },
+      anim: { duration: 30, evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'color', 'Front'), C.elColor(0, 'glowColor', 'Back'), C.elColor(0, 'accent', 'Edge sparkle'), C.stop(0, 'Background'),
+      C.el(0, 'size', 'Size', 0.05, 0.8, 0.001), C.el(0, 'yaw', 'Turn', -180, 180, 0.5, { unit: '°' }), C.el(0, 'fold', 'Fold', 0, 0.6, 0.005),
+      C.el(0, 'spread', 'Streaming dots', 0, 1, 0.005), C.el(0, 'stream', 'Stream distance', 0, 4), C.el(0, 'rim', 'Edge light', 0, 1), C.el(0, 'brightness', 'Brightness', 0, 5),
+      C.num('effects.chroma', 'Chromatic edge', 0, 1, 0.005), C.int('elements.0.spin', 'Turns per loop', -6, 6, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'ember-vortex',
+    name: 'Ember Vortex',
+    tags: ['moodboard', 'space'],
+    pro: true,
+    state: {
+      gradient: { stops: stops([[0, '#000000'], [0.1, '#050101'], [0.2, '#3d0804'], [0.3, '#1c0302'], [0.5, '#030000'], [1, '#000000']]) },
+      shape: { mode: 'radial', cx: 0.485, cy: 0.49, zoom: 1, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      // Six comet rings of fire around one center, each spiraling inward as its trail fades.
+      elements: [0, 1, 2, 3, 4, 5].map((i) => ({
+        type: 'halo', x: 0.485, y: 0.49, size: [0.22, 0.18, 0.245, 0.155, 0.205, 0.13][i], squash: [0.95, 0.9, 0.97, 0.92, 0.93, 0.96][i],
+        tilt: [0, 20, -15, 40, -30, 10][i], head: [20, 140, 260, 80, 200, 320][i], direction: 1,
+        trail: 0.75, lead: 0.05, width: 0.003, spread: 0.3, glow: 1.25, brightness: 1.35, tailLevel: 0.6, drift: [-0.5, -0.42, -0.55, -0.35, -0.48, -0.3][i], outward: 0.4,
+        color: i === 5 ? '#f4e6ff' : '#fff0c2', glowColor: i === 3 ? '#ffb43c' : '#ff6414', tailColor: '#a3140a', spin: 1,
+      })),
+      effects: { grain: 0.08, glow: 0.35, glowThreshold: 0.4, vignette: 0.3 },
+      anim: { duration: 14, evolve: 0, drift: 0 },
+    },
+    controls: [
+      { kind: 'color', paths: [0, 1, 2, 3, 4, 5].map((i) => `elements.${i}.color`), label: 'Core' },
+      { kind: 'color', paths: [0, 1, 2, 4, 5].map((i) => `elements.${i}.glowColor`), label: 'Flame' },
+      C.elColor(3, 'glowColor', 'Gold ring'),
+      { kind: 'color', paths: [0, 1, 2, 3, 4, 5].map((i) => `elements.${i}.tailColor`), label: 'Embers' },
+      C.stops([2, 3], 'Red haze'),
+      C.el(2, 'size', 'Outer ring', 0.05, 0.5, 0.001), C.el(0, 'spread', 'Trail spread', 0, 1.5, 0.005), C.el(0, 'brightness', 'Brightness', 0, 5),
+      C.num('effects.glow', 'Glow', 0, 2),
+    ],
+  },
+  {
+    id: 'blue-moon',
+    name: 'Blue Moon',
+    tags: ['chromatic', 'space'],
+    pro: true,
+    state: {
+      gradient: { stops: stops([[0, '#02080b'], [1, '#000000']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.3, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0, blur: 0.2 },
+      elements: [
+        { type: 'sun', style: 'ring', x: 0.5, y: 0.51, size: 0.34, glowColor: '#062a33', rimColor: '#0c4652', glow: 0.3, glowSize: 0.09, rim: 0.2, rimWidth: 0.06, arc: 1, softness: 0.05 },
+        // One broad band, tilted, so the moon is ice-white on one side and deep blue on the other; it drifts as the surface turns.
+        {
+          type: 'planet', x: 0.5, y: 0.51, size: 0.22, style: 'swirl', scale: 0.1, swirl: 0.5, lightAngle: -135, lightSide: 0.2, rim: 0.3, atmosphere: 0.35,
+          gloss: 0, tilt: -40, flow: 1, spin: 1, seed: 4, color: '#d8fbff', shadowColor: '#2458e0', rimColor: '#48c8ff',
+        },
+      ],
+      effects: { grain: 0.12, glow: 0.5, glowThreshold: 0.5, vignette: 0.2 },
+      anim: { duration: 20, evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(1, 'color', 'Ice'), C.elColor(1, 'shadowColor', 'Deep blue'), C.elColor(1, 'rimColor', 'Edge glow'), C.elColor(0, 'rimColor', 'Halo ring'), C.stop(0, 'Background'),
+      C.el(1, 'size', 'Moon size', 0.05, 0.6, 0.001), C.el(0, 'size', 'Ring size', 0.05, 0.8, 0.001), C.el(1, 'swirl', 'Swirl', 0, 3), C.int('elements.1.seed', 'Pattern', 0, 99),
+      C.el(1, 'atmosphere', 'Atmosphere', 0, 1), C.num('distort.blur', 'Softness', 0, 1, 0.005), C.int('elements.1.spin', 'Turns per loop', -6, 6, { when: onMotion }),
+    ],
+  },
+  {
+    id: 'prism-streaks',
+    name: 'Prism Streaks',
+    tags: ['chromatic', 'light'],
+    pro: true,
+    state: {
+      gradient: { stops: stops([[0, '#02050f'], [0.6, '#010208'], [1, '#000000']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.4, wrap: 'clamp' },
+      distort: { warp: 0, liquid: 0 },
+      // Sharp blades of prism light reaching out from a dark center line, steeper toward the right.
+      elements: [{
+        type: 'streaks', x: 0.5, y: 0.45, size: 0.92, count: 22, length: 0.46, width: 0.038, angle: 10, fan: 20, jitter: 10, bend: 0.1,
+        sharpness: 0.7, dispersion: 1, haze: 0.3, brightness: 3, depth: 0.7, speed: 1, travel: 0.5, gap: 0.02, shimmer: 0.25, seed: 13,
+        color: '#fff4e6', glowColor: '#2a6bff', accent: '#ffa23f',
+      }],
+      effects: { grain: 0.1, glow: 0.5, glowThreshold: 0.5, vignette: 0.35 },
+      anim: { duration: 16, evolve: 0, drift: 0 },
+    },
+    controls: [
+      C.elColor(0, 'glowColor', 'Blue'), C.elColor(0, 'color', 'Core'), C.elColor(0, 'accent', 'Prism edge'), C.stops([0, 1], 'Background'),
+      C.el(0, 'angle', 'Angle', -60, 60, 0.5, { unit: '°' }), C.el(0, 'fan', 'Fan', -60, 60, 0.5, { unit: '°' }), C.int('elements.0.count', 'Amount', 1, 48),
+      C.el(0, 'length', 'Length', 0.05, 1.2, 0.005), C.el(0, 'width', 'Thickness', 0.003, 0.12, 0.001), C.el(0, 'sharpness', 'Sharpness', 0, 1),
+      C.el(0, 'dispersion', 'Prism split', 0, 1), C.el(0, 'depth', 'Focus depth', 0, 1), C.el(0, 'brightness', 'Brightness', 0, 5),
+      C.int('elements.0.seed', 'Pattern', 0, 99), C.int('elements.0.speed', 'Passes per loop', 0, 6, { when: onMotion }),
+    ],
+  },
+
   // ---- Chromatic: prism light, chrome and lit spheres (the user's chromatic references)
   {
     id: 'marble-planet',
     name: 'Marble Planet',
     tags: ['chromatic', 'space'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#101428'], [1, '#05060d']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.6 },
@@ -814,6 +3531,7 @@ export const SCENE_PRESETS = [
     id: 'smoke-contour',
     name: 'Smoke Contour',
     tags: ['chromatic', 'thermal'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#8a8a8a'], [0.2, '#6a6a6a'], [0.3, '#a8a8a8'], [0.335, '#0a0a0a'], [0.37, '#2e2e2e'], [0.48, '#101010'], [0.62, '#030303'], [1, '#000000']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.48, zoom: 0.85, wrap: 'clamp' },
@@ -828,6 +3546,7 @@ export const SCENE_PRESETS = [
     id: 'dot-sphere',
     name: 'Dot Sphere',
     tags: ['chromatic', 'space'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#020202']]) },
       shape: { mode: 'radial', zoom: 1.5 },
@@ -842,21 +3561,32 @@ export const SCENE_PRESETS = [
     id: 'blue-ring-smear',
     name: 'Frosted Ring',
     tags: ['chromatic', 'glass'],
+    pro: true,
     state: {
-      gradient: { stops: stops([[0, '#06162a'], [1, '#020912']]) },
+      gradient: { stops: stops([[0, '#051224'], [1, '#01060d']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.4 },
       distort: { warp: 0, liquid: 0 },
-      elements: [{ type: 'sun', style: 'ring', x: 0.5, y: 0.5, size: 0.19, glowSize: 0.3, glow: 0.9, rim: 1.2, rimWidth: 0.08, arc: 0.5, rimAngle: -90, focus: 0.5, softness: 0.06, color: '#d8f2ff', glowColor: '#2f8fd0', rimColor: '#bfe8ff' }],
-      glass: { style: 'ribs', strength: 2.6, count: 30, angle: 0, curve: 1.5, irregular: 1, light: 0.05, shadow: 0.05, frost: 0.3, drift: 1 },
-      effects: { grain: 0.1, glow: 0.5, glowThreshold: 0.4, soft: 0.15, vignette: 0.4 },
+      // A dim ring of light with two bright spots, top and bottom, seen through fluted glass.
+      elements: [
+        { type: 'sun', style: 'ring', x: 0.5, y: 0.5, size: 0.215, glowSize: 0.2, glow: 0.16, rim: 0.5, rimWidth: 0.075, arc: 1, rimAngle: -90, focus: 0.6, softness: 0.15, color: '#d8f2ff', glowColor: '#12476e', rimColor: '#5fb2e0' },
+        { type: 'sun', style: 'sun', x: 0.468, y: 0.29, size: 0.02, glowSize: 1.8, glow: 0.85, softness: 0.8, rim: 0, color: '#e6f8ff', glowColor: '#8fd2f2', rimColor: '#e6f8ff' },
+        { type: 'sun', style: 'sun', x: 0.482, y: 0.708, size: 0.02, glowSize: 1.8, glow: 0.72, softness: 0.8, rim: 0, color: '#e6f8ff', glowColor: '#8fd2f2', rimColor: '#e6f8ff' },
+      ],
+      glass: { style: 'ribs', strength: 2.4, count: 34, angle: 0, curve: 1.2, irregular: 1, light: 0.03, shadow: 0.03, frost: 0.3, drift: 1 },
+      effects: { grain: 0.12, glow: 0.4, glowThreshold: 0.45, soft: 0.25, vignette: 0.45 },
       anim: { evolve: 0, drift: 0 },
     },
-    controls: [C.elColor(0, 'color', 'Ring'), C.elColor(0, 'glowColor', 'Glow'), C.stop(0, 'Background'), C.el(0, 'size', 'Ring size', 0.05, 0.6, 0.001), C.num('glass.strength', 'Smear', 0, 4), C.int('glass.count', 'Streaks', 4, 80), C.num('glass.frost', 'Frost', 0, 1), C.int('glass.drift', 'Drift', -4, 4, { when: onMotion })],
+    controls: [
+      C.elColor(0, 'rimColor', 'Ring'), { kind: 'color', paths: ['elements.1.glowColor', 'elements.2.glowColor'], label: 'Light spots' }, C.stop(0, 'Background'),
+      C.el(0, 'size', 'Ring size', 0.05, 0.6, 0.001), C.el(0, 'rim', 'Ring brightness', 0, 3), C.el(1, 'glow', 'Top spot', 0, 3), C.el(2, 'glow', 'Bottom spot', 0, 3),
+      C.num('glass.strength', 'Smear', 0, 4), C.int('glass.count', 'Streaks', 4, 80), C.num('glass.frost', 'Frost', 0, 1), C.int('glass.drift', 'Drift', -4, 4, { when: onMotion }),
+    ],
   },
   {
     id: 'sliced-moon',
     name: 'Sliced Moon',
     tags: ['chromatic', 'space'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#030307']]) },
       shape: { mode: 'radial', zoom: 1.5 },
@@ -871,6 +3601,7 @@ export const SCENE_PRESETS = [
     id: 'chromatic-eclipse',
     name: 'Chromatic Eclipse',
     tags: ['chromatic', 'gradient'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [0.6, '#000000'], [0.7, '#1c0a52'], [0.8, '#3a24e0'], [0.87, '#2a86ff'], [0.93, '#46dcff'], [0.985, '#ffffff'], [1, '#ffffff']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.52, zoom: 0.5, wrap: 'clamp', focalX: 0, focalY: -0.85 },
@@ -885,6 +3616,7 @@ export const SCENE_PRESETS = [
     id: 'chrome-ribbons',
     name: 'Chrome Ribbons',
     tags: ['chromatic', 'light'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [0.3, '#08080a'], [0.55, '#34363e'], [0.68, '#7c8292'], [0.75, '#ffb676'], [0.79, '#ffffff'], [0.82, '#8ab8ff'], [0.86, '#3a3e4a'], [0.93, '#060608'], [1, '#000000']]) },
       shape: { mode: 'radial', cx: 1.35, cy: 1.1, zoom: 1.2, wrap: 'mirror', repeat: 4.5 },
@@ -898,6 +3630,7 @@ export const SCENE_PRESETS = [
     id: 'liquid-prism',
     name: 'Liquid Prism',
     tags: ['chromatic', 'light'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [0.2, '#07070a'], [0.34, '#2a2e3a'], [0.44, '#7a8090'], [0.475, '#ffa050'], [0.49, '#fff4e0'], [0.5, '#ffffff'], [0.51, '#9ad6ff'], [0.525, '#6a5aff'], [0.56, '#2a2c38'], [0.68, '#08080b'], [1, '#000000']]) },
       shape: { mode: 'noise', zoom: 1, noiseScale: 0.6, noiseDetail: 2, wrap: 'mirror', repeat: 3 },
@@ -911,6 +3644,7 @@ export const SCENE_PRESETS = [
     id: 'prism-leak',
     name: 'Prism Leak',
     tags: ['chromatic', 'light'],
+    pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#23262a'], [0.38, '#23262a'], [0.43, '#1c2c8a'], [0.46, '#2a60ff'], [0.49, '#48dcff'], [0.51, '#eaffda'], [0.53, '#ffd24a'], [0.56, '#ff7a1a'], [0.6, '#3a2418'], [0.66, '#262724'], [1, '#262724']]) },
       shape: { mode: 'linear', angle: 45, cx: 0.55, cy: 0.55, zoom: 0.9, wrap: 'clamp' },
@@ -924,6 +3658,7 @@ export const SCENE_PRESETS = [
     id: 'diamond-eclipse',
     name: 'Diamond Eclipse',
     tags: ['chromatic', 'space'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#050912'], [1, '#010204']]) },
       shape: { mode: 'radial', cx: 0.4, cy: 0.52, zoom: 1.4 },
@@ -940,6 +3675,7 @@ export const SCENE_PRESETS = [
     id: 'rainbow-flame',
     name: 'Rainbow Flame',
     tags: ['chromatic', 'light'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#000000']]) },
       shape: { mode: 'linear', angle: 90 },
@@ -959,6 +3695,7 @@ export const SCENE_PRESETS = [
     id: 'comet-light',
     name: 'Comet Light',
     tags: ['space', 'moodboard'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#020306']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -985,6 +3722,7 @@ export const SCENE_PRESETS = [
     id: 'eclipse',
     name: 'Eclipse',
     tags: ['space', 'moodboard'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#050202']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -1089,6 +3827,7 @@ export const SCENE_PRESETS = [
     id: 'apple-silver',
     name: 'Apple Silver',
     tags: ['bubbles', 'moodboard'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#7d878f'], [1, '#d7dce0']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -1111,6 +3850,7 @@ export const SCENE_PRESETS = [
     id: 'apple-white',
     name: 'Apple White',
     tags: ['bubbles', 'moodboard'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#bbbbbb'], [1, '#eeeeee']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -1180,7 +3920,7 @@ export const SCENE_PRESETS = [
   {
     id: 'soap-bubbles',
     name: 'Soap Bubbles',
-    tags: ['bubbles', 'sparkle'],
+    tags: ['bubbles'],
     state: {
       gradient: { stops: stops([[0, '#12203a'], [0.5, '#0a1224'], [1, '#04070f']]) },
       shape: { mode: 'radial', cx: 0.4, cy: 0.35, zoom: 1.3, wrap: 'clamp' },
@@ -1334,7 +4074,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-arctic',
     name: 'Arctic Frost',
-    tags: ['aura'],
+    tags: ['aura', 'clean', 'everyday'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#f7fbff'], [0.35, '#d4ecff'], [0.62, '#96c8ff'], [0.85, '#5a82d8'], [1, '#3f64b8']]) },
       shape: { mode: 'linear', angle: 100, zoom: 1.05, wrap: 'clamp' },
@@ -1364,7 +4104,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-neon-skyline',
     name: 'Neon Skyline',
-    tags: ['aura'],
+    tags: ['aura', 'neon'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#0a3444'], [0.35, '#0e7490'], [0.58, '#22d3ee'], [0.68, '#eafcff'], [0.76, '#e879f9'], [0.9, '#6d28d9'], [1, '#1a0a3a']]) },
       shape: { mode: 'linear', angle: 90, zoom: 1.05, wrap: 'clamp' },
@@ -1527,7 +4267,7 @@ export const SCENE_PRESETS = [
       anim: { evolve: 1, drift: 0.1 },
       tracks: [wave('shape.zoom', 1.6, 1.85, { label: 'Halo size', min: 0.1, max: 4 })],
     },
-    controls: [C.stop(1, 'Halo'), C.stop(2, 'Magenta'), C.stop(4, 'Space'), C.num('shape.zoom', 'Halo size', 0.3, 4), ctl.cx, ctl.cy, C.num('dots.density', 'Stars', 0.02, 1)],
+    controls: [C.stop(1, 'Halo'), C.stop(2, 'Magenta'), C.stop(3, 'Space'), C.num('shape.zoom', 'Halo size', 0.3, 4), ctl.cx, ctl.cy, C.num('dots.density', 'Stars', 0.02, 1)],
   },
   {
     id: 'aura-galactic-bloom',
@@ -1667,7 +4407,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-neon-grid',
     name: 'Neon Grid',
-    tags: ['aura', 'grid'],
+    tags: ['grid', 'neon'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#5b2a9e'], [0.25, '#2a1450'], [0.6, '#0e0a18'], [1, '#0a0810']]) },
       shape: { mode: 'radial', cx: 0.45, cy: 0.62, zoom: 1.5, wrap: 'clamp' },
@@ -1682,7 +4422,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-radar',
     name: 'Radar',
-    tags: ['aura', 'grid'],
+    tags: ['grid'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#1f6b50'], [0.2, '#0f3d2e'], [0.55, '#06140f'], [1, '#040806']]) },
       shape: { mode: 'radial', cx: 0.62, cy: 0.35, zoom: 1.6, wrap: 'clamp' },
@@ -1749,7 +4489,7 @@ export const SCENE_PRESETS = [
   {
     id: 'peach-mesh',
     name: 'Peach Mesh',
-    tags: ['gradient'],
+    tags: ['gradient', 'clean', 'everyday'],
     state: {
       gradient: { stops: stops([[0, '#ffcfb3', 0.1, 0.15], [0.3, '#ff9eaa', 0.85, 0.2], [0.55, '#c9b6ff', 0.6, 0.55], [0.8, '#ffe8c2', 0.15, 0.85], [1, '#ff8f7a', 0.9, 0.9]]) },
       shape: { mode: 'mesh', meshSoftness: 1.4 },
@@ -1801,7 +4541,7 @@ export const SCENE_PRESETS = [
   {
     id: 'mint-fog',
     name: 'Mint Fog',
-    tags: ['gradient'],
+    tags: ['gradient', 'clean', 'everyday'],
     state: {
       gradient: { stops: stops([[0, '#e8fff5', 0.2, 0.25], [0.35, '#9ee6cf', 0.8, 0.3], [0.7, '#c9e4ff', 0.35, 0.75], [1, '#f6f3ff', 0.85, 0.85]]) },
       shape: { mode: 'mesh', meshSoftness: 1.2 },
@@ -2054,7 +4794,7 @@ export const SCENE_PRESETS = [
   {
     id: 'synthwave',
     name: 'Synthwave Grid',
-    tags: ['grid'],
+    tags: ['grid', 'neon'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#0d0221'], [0.35, '#2a0a4a'], [0.6, '#ff2a6d'], [0.78, '#ff9e3d'], [1, '#ffe66d']]) },
       shape: { mode: 'linear', angle: 270, wrap: 'clamp', zoom: 1.3, bands: 0 },
@@ -2086,7 +4826,7 @@ export const SCENE_PRESETS = [
   {
     id: 'graph-paper',
     name: 'Graph Paper',
-    tags: ['grid'],
+    tags: ['grid', 'clean'],
     state: {
       gradient: { stops: stops([[0, '#fbfaf6'], [0.6, '#f3efe4'], [1, '#e9e2d0']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.4, zoom: 1.6, wrap: 'clamp' },
@@ -2114,7 +4854,7 @@ export const SCENE_PRESETS = [
   {
     id: 'neon-tokyo',
     name: 'Neon Tokyo',
-    tags: ['grid', 'gradient'],
+    tags: ['grid', 'gradient', 'neon'],
     state: {
       gradient: { stops: stops([[0, '#07010f'], [0.3, '#ff1f8e'], [0.55, '#1a0540'], [0.8, '#00f0ff'], [1, '#07010f']]) },
       shape: { mode: 'conic', angle: -90, cy: 0.62, wrap: 'mirror', repeat: 2 },
@@ -2261,7 +5001,8 @@ export const SCENE_PRESETS = [
   {
     id: 'stardust-ring',
     name: 'Stardust Ring',
-    tags: ['space', 'light'],
+    tags: ['space', 'sparkle'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#020308'], [0.6, '#0a0f24'], [1, '#1b1542']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.55, zoom: 1.7 },
@@ -2286,7 +5027,8 @@ export const SCENE_PRESETS = [
   {
     id: 'galaxy',
     name: 'Galaxy',
-    tags: ['space', 'light'],
+    tags: ['space', 'sparkle'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#010105'], [0.55, '#0b0820'], [1, '#221036']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.5 },
@@ -2309,6 +5051,7 @@ export const SCENE_PRESETS = [
     id: 'god-rays',
     name: 'God Rays',
     tags: ['light'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#02080b'], [0.5, '#0b2530'], [1, '#1f4c52']]) },
       shape: { mode: 'linear', angle: 90 },
@@ -2329,7 +5072,8 @@ export const SCENE_PRESETS = [
   {
     id: 'stage-lights',
     name: 'Stage Lights',
-    tags: ['light'],
+    tags: ['light', 'neon'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#050208'], [0.6, '#12061f'], [1, '#2a0b35']]) },
       shape: { mode: 'linear', angle: 90 },
@@ -2359,7 +5103,8 @@ export const SCENE_PRESETS = [
   {
     id: 'chrome-drop',
     name: 'Chrome Drop',
-    tags: ['light', 'aura'],
+    tags: ['light', 'aura', '3d'],
+    pro: true,
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#2a1450', 0.15, 0.15], [0.35, '#ff6fb1', 0.8, 0.25], [0.7, '#ffb08a', 0.25, 0.8], [1, '#b9a6ff', 0.85, 0.85]]) },
       shape: { mode: 'mesh', meshSoftness: 1.1 },
@@ -2380,7 +5125,8 @@ export const SCENE_PRESETS = [
   {
     id: 'liquid-metal',
     name: 'Liquid Metal',
-    tags: ['light'],
+    tags: ['light', '3d'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#08080a'], [0.6, '#17171b'], [1, '#2c2c33']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.45, zoom: 1.4 },
@@ -2403,6 +5149,7 @@ export const SCENE_PRESETS = [
     id: 'frosted-title',
     name: 'Frosted Title',
     tags: ['type', 'glass'],
+    pro: true,
     state: {
       gradient: { stops: stops([[0, '#12072e', 0.08, 0.1], [0.25, '#ff4f8b', 0.3, 0.3], [0.45, '#6a3df0', 0.78, 0.22], [0.65, '#ffb35c', 0.68, 0.8], [0.85, '#23c8d8', 0.2, 0.82], [1, '#12072e', 0.93, 0.95]]) },
       shape: { mode: 'mesh', meshSoftness: 1.7 },
@@ -2422,6 +5169,7 @@ export const SCENE_PRESETS = [
     id: 'lock-screen',
     name: 'Lock Screen',
     tags: ['type', 'aura'],
+    pro: true,
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#1a0b3d', 0.2, 0.12], [0.4, '#6d4bff', 0.85, 0.3], [0.7, '#ff7eb3', 0.2, 0.75], [1, '#ffd2a1', 0.8, 0.9]]) },
       shape: { mode: 'mesh', meshSoftness: 1.3 },

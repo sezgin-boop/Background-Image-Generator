@@ -1,15 +1,20 @@
-// Export dialog: image (+ wallpaper pack), video (MP4 / WebM / GIF), live wallpaper, code and project tabs.
+// Export dialog: make a post (sized for each app), image (+ wallpaper pack), video (MP4 / WebM / GIF),
+// live wallpaper, code and project tabs.
 
 import { h, icon, toast, downloadBlob, slug } from './dom.js';
 import { addAsset, persistAsset, assetUrls, usedAssets } from '../layers.js';
 import {
-  exportImage, exportVideo, exportGif, exportPack, exportHTML, outputSize, sizeForShortSide, videoSupport, videoBitrate, PACK_SIZES,
-  renderPixels, renderThumbnail,
+  exportImage, exportVideo, exportGif, exportPack, exportHTML, exportFigmaSVG, exportPaletteCard, outputSize, sizeForShortSide, videoSupport,
+  videoBitrate, PACK_SIZES, renderPixels, renderThumbnail,
 } from '../export.js';
+import { luminance } from '../color-names.js';
 import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS } from '../codegen.js';
-import { encodeShare, hydrate } from '../state.js';
+import { encodeShare, hydrate, clone } from '../state.js';
+import { startJob } from './background-job.js';
 import { proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT, FREE_MAX_FPS, FREE_VIDEO_QUALITY, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
+import { ALL_SIZES } from '../presets.js';
+import { PLATFORMS, ALL_PLATFORMS, ratioLabel, recommendedLength, lengthOptions, brandMark, BRAND_BG } from '../social.js';
 
 const PREFS_KEY = 'backdrop:export';
 
@@ -18,8 +23,11 @@ function loadPrefs() {
     tab: 'image', format: 'png', scale: 1, quality: 0.92,
     vformat: 'mp4', vshort: 1080, fps: 30, loops: 1, vquality: 'high', gifWidth: 640, gifFps: 20,
     wmax: 2560, wfps: 60, pack: ['desktop4k', 'laptop', 'phone', 'tablet'],
+    wkind: 'wallpaper', pageHeadline: 'Make something beautiful', pageText: 'A few words about what you do, over a background that moves.', pageButton: 'Get started', pageLink: '#',
+    cardTheme: 'light',
     codeFmt: 'css', aiTarget: 'image', codeAnim: true,
     shape: 'canvas', shapeW: 1080, shapeH: 1350,
+    post: '', postKind: 'video', postLen: 0,
   };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
@@ -99,7 +107,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const isPro = () => (pro ? pro.isPro() : true);
   // Free users keep the settings they chose, but exports use the largest free option.
   const effScale = () => (isPro() ? prefs.scale : Math.min(prefs.scale, FREE_IMAGE_SCALE));
-  const effShort = () => (isPro() || FREE_VIDEO_SHORT.includes(prefs.vshort) ? prefs.vshort : 1440);
+  const effShort = () => (isPro() || FREE_VIDEO_SHORT.includes(prefs.vshort) ? prefs.vshort : Math.max(...FREE_VIDEO_SHORT));
   const effFps = () => (isPro() ? prefs.fps : Math.min(prefs.fps, FREE_MAX_FPS));
   const effLoops = () => (isPro() ? prefs.loops : 1);
   const effQuality = () => (isPro() || FREE_VIDEO_QUALITY.includes(prefs.vquality) ? prefs.vquality : 'high');
@@ -133,6 +141,15 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const get = (k) => () => prefs[k];
   let busy = false;
   let abort = null;
+  // A video, GIF or pack render: it keeps going when the window is closed (see background-job.js).
+  let job = null;
+  // The preview rests while this window is open on a render (the render gets the graphics chip) and
+  // plays again once it's closed: the render goes on behind while you work.
+  const syncBusy = () => setBusy?.(busy && !backdrop.hidden);
+  function startRender(label) {
+    job = startJob({ label, onShow: () => open(), onCancel: () => abort?.abort() });
+    closeBtn.disabled = false;
+  }
 
   // ---- Free exports: 5 a day and 20 a month, counted with the account (Pro is unlimited).
   const quotaNotes = [];
@@ -153,6 +170,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       el.textContent = text;
       el.hidden = !text;
     }
+    syncPlan();
   }
   /** Count a free export before it starts. Resolves with a ticket, or null when it can't go ahead. */
   async function beginExport(kind) {
@@ -224,14 +242,17 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const box = h('div', { class: 'shape-preview' }, img);
     const view = { sg, wIn, hIn, custom, img, box, key: '' };
     shapeViews.push(view);
-    return h('div', { class: 'field' },
-      h('div', { class: 'field-label' }, 'Shape', h('span', { class: 'field-hint' }, 'the design is re-fitted; check the preview')),
-      sg.el, custom, box);
+    return {
+      box,
+      field: h('div', { class: 'field' },
+        h('div', { class: 'field-label' }, 'Shape', h('span', { class: 'field-hint' }, 'the design is re-fitted; check the preview')),
+        sg.el, custom),
+    };
   }
   function refreshShapes(visibleOnly) {
     const s = shaped(store.state);
     const { width: cw, height: ch } = s.canvas;
-    const k = Math.min(220 / cw, 150 / ch);
+    const k = Math.min(460 / cw, 210 / ch);
     const tw = Math.max(8, Math.round(cw * k));
     const th = Math.max(8, Math.round(ch * k));
     for (const v of shapeViews) {
@@ -253,19 +274,278 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     }
   }
 
+  // ---- Make a post: pick where it's going; the size, file type and loop length follow. The design
+  // is re-fitted to that shape (like the Shape setting), so the canvas itself doesn't change.
+  let postView = 'grid';
+  const curPlatform = () => ALL_PLATFORMS.find((p) => p.id === prefs.post) || null;
+  const curKind = () => {
+    const p = curPlatform();
+    return p && p.kinds.includes(prefs.postKind) ? prefs.postKind : p?.kinds[0] || 'video';
+  };
+  const curLen = () => {
+    const p = curPlatform();
+    const d = store.state.anim.duration;
+    return p && lengthOptions(p, d).includes(prefs.postLen) ? prefs.postLen : p ? recommendedLength(p, d) : d;
+  };
+  /** The design as it goes out for place `p`: its shape, and for a video its loop length. */
+  function postState(p, kind) {
+    const s = store.state;
+    const st = { ...s, canvas: { ...s.canvas, preset: 'custom', width: p.w, height: p.h } };
+    if (kind === 'video') st.anim = { ...s.anim, duration: curLen() };
+    return st;
+  }
+  // Keyframes that end on a different look play backward every other loop: two loops make the
+  // video end where it starts, so the app's replay has no jump.
+  const bounces = (s) => s.anim.keyBounce !== false && s.tracks.some((tr) => tr.on !== false && trackJumps(tr));
+  const badge = (p, size = 30) => {
+    const el = h('span', { class: 'post-badge', style: { width: `${size}px`, height: `${size}px`, background: p.brand ? BRAND_BG[p.brand] : '' } });
+    if (p.brand) el.innerHTML = brandMark(p.brand);
+    else el.append(icon(p.icon, Math.round(size * 0.55)));
+    return el;
+  };
+  const kindText = (p) => (p.kinds.length > 1 ? 'video or image' : p.kinds[0]);
+  const postCards = new Map();
+  function pickPlatform(id) {
+    const p = ALL_PLATFORMS.find((x) => x.id === id);
+    if (!p) return;
+    prefs.post = id;
+    prefs.postLen = 0;
+    // A moving design makes a video wherever the place takes one; a Still design, an image.
+    const want = store.state.output === 'still' ? 'image' : 'video';
+    prefs.postKind = p.kinds.includes(want) ? want : p.kinds[0];
+    postView = 'detail';
+    save();
+    update();
+    body.scrollTop = 0;
+  }
+  const postGrid = h('div', { class: 'post-pick' },
+    h('p', { class: 'lead' }, 'Where is it going? Pick a place, and the size, length and file type are set for you.'),
+    PLATFORMS.map((g) => h('div', { class: 'post-group' },
+      h('div', { class: 'post-group-label' }, g.group),
+      h('div', { class: 'post-grid' }, g.items.map((p) => {
+        const b = h('button', { type: 'button', class: 'post-card', onclick: () => pickPlatform(p.id) },
+          badge(p),
+          h('span', { class: 'post-card-text' }, h('span', { class: 'post-name' }, p.name), h('span', { class: 'post-meta' }, `${ratioLabel(p.w, p.h)} · ${kindText(p)}`)));
+        postCards.set(p.id, b);
+        return b;
+      })))));
+  const postBadge = h('span', { class: 'post-head-badge' });
+  const postTitle = h('b', { class: 'post-title' });
+  const postSize = h('span', { class: 'post-size' });
+  const postImg = h('img', { class: 'post-thumb', alt: '' });
+  const postPreview = h('div', { class: 'post-preview' }, postImg);
+  const postKind = seg([{ value: 'video', label: [icon('film', 14), 'Video'] }, { value: 'image', label: [icon('image', 14), 'Image'] }], curKind, (v) => {
+    prefs.postKind = v;
+    save();
+    update();
+  });
+  const fPostKind = field('Type', postKind.el);
+  const lenWrap = h('div', { class: 'segmented wrap' });
+  const fPostLen = field('Length', lenWrap, 'plays on repeat without a jump');
+  let lenKey = '';
+  function renderLen(p) {
+    const d = store.state.anim.duration;
+    const rec = recommendedLength(p, d);
+    const cur = curLen();
+    const key = `${p.id}|${d}|${cur}`;
+    if (key === lenKey) return;
+    lenKey = key;
+    lenWrap.replaceChildren(...lengthOptions(p, d).map((v) => h('button', {
+      type: 'button', class: `seg-btn${v === cur ? ' active' : ''}`, title: v === rec ? 'Best for this place' : Math.abs(v - d) < 0.05 ? 'Your design’s own loop' : '',
+      onclick: () => {
+        prefs.postLen = v;
+        save();
+        update();
+      },
+    }, `${v} s`, v === rec ? h('span', { class: 'post-best' }, 'best') : null)));
+  }
+  const postInfo = h('div', { class: 'out-size' });
+  const postNote = h('p', { class: 'note' });
+  const postProText = h('span');
+  const postPro = h('p', { class: 'note pro-note', hidden: true }, postProText, ' ',
+    h('button', { type: 'button', class: 'link-btn', onclick: () => pro?.upgrade('Pro exports Pro presets, pictures and text without the watermark.') }, 'Remove it with Pro'));
+  const postStill = h('div', { class: 'still-notice' },
+    h('p', { class: 'lead' }, 'This design is set to Still. Switch to Motion to make a video, or choose Image.'),
+    h('button', { type: 'button', class: 'btn primary wide', onclick: () => { onSwitchToMotion?.(); update(); } }, icon('motion', 16), 'Switch to Motion'));
+  const postProgress = progressUI();
+  const postBtnLabel = h('span');
+  const postBtn = h('button', { type: 'button', class: 'btn primary wide post-go', onclick: doPost }, icon('download', 16), postBtnLabel);
+  const postCancel = h('button', { type: 'button', class: 'btn wide', hidden: true, onclick: () => abort?.abort() }, 'Cancel');
+  const postEdit = h('button', { type: 'button', class: 'link-btn', onclick: editInShape }, 'Edit the design in this shape');
+  const postDetail = h('div', { class: 'post-detail', hidden: true },
+    h('div', { class: 'post-top' },
+      h('button', { type: 'button', class: 'link-btn post-back', onclick: () => { postView = 'grid'; update(); } }, '← All places'),
+      h('div', { class: 'post-title-row' }, postBadge, h('div', { class: 'post-title-text' }, postTitle, postSize))),
+    postPreview, fPostKind, fPostLen, postStill, postNote, postPro, quotaNote(),
+    h('p', { class: 'note' }, 'Your design is fitted to this shape. ', postEdit, ' to move things around first.'));
+  const postTab = h('div', { class: 'tab-pane' }, postGrid, postDetail);
+  const postFoot = h('div', { class: 'export-foot' }, postProgress.el,
+    h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, postInfo), h('div', { class: 'foot-actions' }, postCancel, postBtn)));
+  let postThumbKey = '';
+
+  function updatePost() {
+    const p = curPlatform();
+    const detail = postView === 'detail' && !!p;
+    postGrid.hidden = detail;
+    postDetail.hidden = !detail;
+    postCards.forEach((b, id) => b.classList.toggle('active', id === prefs.post));
+    if (!detail) return;
+    const s = store.state;
+    const pro_ = isPro();
+    const kind = curKind();
+    const video = kind === 'video';
+    const still = s.output === 'still';
+    postBadge.replaceChildren(badge(p, 38));
+    postTitle.textContent = p.name;
+    postSize.textContent = `${p.w} × ${p.h} · ${ratioLabel(p.w, p.h)}`;
+    fPostKind.hidden = p.kinds.length < 2;
+    postKind.refresh();
+    fPostLen.hidden = !video || still;
+    if (video) renderLen(p);
+    postStill.hidden = !(video && still);
+    postBtn.disabled = busy || (video && still);
+    postBtnLabel.textContent = `Download for ${p.name}`;
+    const ps = postState(p, kind);
+    if (video) {
+      const len = curLen();
+      const loops = bounces(s) ? 2 : 1;
+      const vs = sizeForShortSide(ps, 1080);
+      const mb = (videoBitrate(vs.width, vs.height, 30, 'high') * len * loops) / 8 / 1048576;
+      postInfo.textContent = `${vs.width} × ${vs.height} · MP4 · ${(len * loops).toFixed(len * loops % 1 ? 1 : 0)} s · 30 fps · up to ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+      const d = s.anim.duration;
+      const k = d / len;
+      postNote.textContent = (Math.abs(len - d) > 0.05
+        ? `Your design loops every ${+d.toFixed(1)} s, so at ${len} s it moves ${k > 1 ? `${k.toFixed(1)}× faster` : `${(1 / k).toFixed(1)}× slower`}. `
+        : '')
+        + (loops > 1 ? 'Your keyframes play forward, then backward, so the video holds two loops. ' : '')
+        + 'Apps play it on repeat, and the end joins the start seamlessly.';
+    } else {
+      const is = outputSize(ps, 1, { max: pro_ ? undefined : FREE_IMAGE_SIDE });
+      postInfo.textContent = `${is.width} × ${is.height} · ${p.png ? 'PNG' : 'JPG'}`;
+      postNote.textContent = still ? '' : `The frame at ${(getLoopT() * s.anim.duration).toFixed(1)} s. Pause and scrub the timeline to pick another moment.`;
+    }
+    const uses = proContent(s);
+    postPro.hidden = pro_ || !uses.length;
+    postProText.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free ${video ? 'videos' : 'images'} carry a small “Made with Hueloop” mark.` : '';
+    // The preview, in the place's shape.
+    const k = Math.min(420 / p.w, 230 / p.h);
+    const tw = Math.max(8, Math.round(p.w * k));
+    const th = Math.max(8, Math.round(p.h * k));
+    const key = `${store.rev}|${p.id}|${getLoopT().toFixed(3)}`;
+    if (key !== postThumbKey && postPreview.offsetParent) {
+      postThumbKey = key;
+      postImg.style.width = `${tw}px`;
+      postImg.style.height = `${th}px`;
+      try {
+        postImg.src = renderThumbnail(postState(p, 'image'), tw * 2, th * 2, getLoopT());
+      } catch {
+        postPreview.hidden = true;
+      }
+    }
+  }
+
+  async function doPost() {
+    const p = curPlatform();
+    if (!p) return;
+    const video = curKind() === 'video';
+    if (video && store.state.output === 'still') return;
+    const ticket = await beginExport(video ? 'video' : 'image');
+    if (!ticket) return;
+    let saved = false;
+    setWorking(true);
+    const free = !isPro();
+    const watermark = free && proContent(store.state).length > 0;
+    const name = `${slug(store.state.name)}-${p.id}`;
+    try {
+      if (video) {
+        abort = new AbortController();
+        postProgress.start();
+        postCancel.hidden = false;
+        postBtn.hidden = true;
+        // A copy: the design can be edited while it renders.
+        const st = clone(postState(p, 'video'));
+        startRender(`Rendering for ${p.name}`);
+        const res = await exportVideo(st, {
+          container: 'mp4', short: 1080, fps: 30, quality: 'high', loops: bounces(st) ? 2 : 1, watermark,
+          onProgress: (v) => {
+            postProgress.set(v);
+            job?.set(v);
+          },
+          signal: abort.signal,
+        });
+        saved = await downloadBlob(res.blob, `${name}.${res.ext}`);
+        const mb = (res.blob.size / 1048576).toFixed(1);
+        if (saved && res.ext === 'mp4' && !String(res.codec).startsWith('avc1')) {
+          toast(`Saved MP4 (${mb} MB) using VP9: this browser can’t encode H.264, and some apps may not accept it. Chrome, Edge or Safari make one every app takes.`, { ms: 8000 });
+        } else if (saved) toast(`Ready for ${p.name} · ${res.width} × ${res.height} ${res.ext.toUpperCase()} · ${mb} MB`);
+      } else {
+        const res = await exportImage(postState(p, 'image'), getLoopT(), {
+          format: p.png ? 'png' : 'jpeg', scale: 1, quality: 0.95, maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark,
+        });
+        saved = await downloadBlob(res.blob, `${name}.${res.ext}`);
+        if (saved) toast(`Ready for ${p.name} · ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') toast('Export cancelled');
+      else {
+        console.error(e);
+        toast(e.message || 'Export failed', { error: true, ms: 5000 });
+      }
+    } finally {
+      postProgress.stop();
+      postCancel.hidden = true;
+      postBtn.hidden = false;
+      abort = null;
+      job?.end(saved ? 'Video saved' : null);
+      job = null;
+      setWorking(false);
+      if (!saved) await account?.releaseExport(ticket);
+      syncQuota();
+      update();
+    }
+  }
+
+  /** Set the canvas to the place's size, so the design can be adjusted in that shape. */
+  function editInShape() {
+    const p = curPlatform();
+    if (!p) return;
+    const known = ALL_SIZES.find((z) => z.w === p.w && z.h === p.h);
+    store.update((s) => {
+      s.canvas.width = p.w;
+      s.canvas.height = p.h;
+      s.canvas.preset = known ? known.id : 'custom';
+    }, { path: 'canvas' });
+    store.commit();
+    close();
+    toast(`Canvas set to ${p.name} (${p.w} × ${p.h}). Make a post again when it’s ready.`, { ms: 4500 });
+  }
+
   // ---- Image tab
-  const imgFormat = seg([{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }, { value: 'webp', label: 'WebP' }], get('format'), set('format'));
+  const imgFormat = seg([
+    { value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }, { value: 'webp', label: 'WebP' },
+    { value: 'svg', label: 'SVG for Figma', title: 'Separate layers for Figma: the picture, your text as real text and, with Pro, an editable gradient' },
+  ], get('format'), set('format'));
+  const svgNote = h('p', { class: 'note' });
   const imgScale = seg([1, 2, 3, 4].map((v) => ({ value: v, label: `${v}×` })), effScale,
     guard(set('scale'), (v) => v <= FREE_IMAGE_SCALE, 'Images at 3× and 4× (up to 8K) are part of Pro.'));
   const scaleMarks = proMarks(imgScale, (v) => v > FREE_IMAGE_SCALE);
   const qRange = h('input', { type: 'range', min: 0.5, max: 1, step: 0.01, 'aria-label': 'Quality' });
-  qRange.value = prefs.quality;
+  const qVal = h('span', { class: 'field-value' });
+  /** The slider's filled part and the number follow the value. */
+  const syncQuality = () => {
+    if (document.activeElement !== qRange) qRange.value = prefs.quality;
+    qRange.style.setProperty('--p', `${((prefs.quality - 0.5) / 0.5) * 100}%`);
+    qVal.textContent = `${Math.round(prefs.quality * 100)}%`;
+  };
   qRange.addEventListener('input', () => set('quality')(parseFloat(qRange.value)));
-  const qField = field('Quality', qRange);
+  const qField = h('div', { class: 'field' }, h('div', { class: 'field-label field-label-row' }, 'Quality', h('span', { class: 'field-hint' }, 'JPG and WebP'), qVal), qRange);
   const imgSize = h('div', { class: 'out-size' });
   const frameNote = h('p', { class: 'note' });
   const imgPro = h('p', { class: 'note pro-note', hidden: true });
   const imgBtn = h('button', { type: 'button', class: 'btn primary wide', onclick: doImage }, icon('download', 16), 'Download image');
+  const copyBtn = h('button', { type: 'button', class: 'btn', title: 'Copy the image (PNG) to paste into Figma, Slack, Docs or a chat', onclick: copyImage }, icon('copy', 16), 'Copy');
+  const cardTheme = seg([{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], get('cardTheme'), set('cardTheme'));
+  const cardBtn = h('button', { type: 'button', class: 'btn wide', onclick: doCard }, icon('palette', 16), 'Download palette card');
 
   const packChips = PACK_SIZES.map((p) => {
     const b = h('button', {
@@ -280,22 +560,30 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const packProgress = progressUI();
   const packLock = h('span', { class: 'pro-chip' }, 'PRO');
   const packBtn = h('button', { type: 'button', class: 'btn wide', onclick: needPro('The wallpaper pack is part of Pro.', doPack) }, icon('download', 16), 'Download pack (.zip)', packLock);
+  const imgShape = shapeField();
   const imageTab = h('div', { class: 'tab-pane' },
+    imgShape.box,
     field('Format', imgFormat.el),
-    shapeField(),
+    imgShape.field,
     field('Resolution', imgScale.el),
     qField,
-    imgSize,
+    svgNote,
     frameNote,
     imgPro,
     quotaNote(),
-    imgBtn,
     h('div', { class: 'pane-divider' }),
     h('div', { class: 'field' },
       h('div', { class: 'field-label' }, 'Wallpaper pack', h('span', { class: 'field-hint' }, 'same design, sized for each screen')),
       h('div', { class: 'pack-grid' }, packChips.map((c) => c.b))),
     packProgress.el,
-    packBtn);
+    packBtn,
+    h('div', { class: 'pane-divider' }),
+    h('div', { class: 'field' },
+      h('div', { class: 'field-label' }, 'Palette card', h('span', { class: 'field-hint' }, 'the design and its colors with names, codes and contrast, to share')),
+      cardTheme.el),
+    cardBtn);
+  const imageFoot = h('div', { class: 'export-foot' },
+    h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, imgSize), h('div', { class: 'foot-actions' }, copyBtn, imgBtn)));
 
   // ---- Video tab
   const vFormat = seg([
@@ -304,7 +592,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     { value: 'gif', label: 'GIF', title: 'Animated GIF — for slides, email and chat' },
   ], get('vformat'), set('vformat'));
   const vShort = seg([720, 1080, 1440, 2160].map((v) => ({ value: v, label: v === 2160 ? '4K' : `${v}p` })), effShort,
-    guard(set('vshort'), (v) => FREE_VIDEO_SHORT.includes(v), '4K videos are part of Pro.'));
+    guard(set('vshort'), (v) => FREE_VIDEO_SHORT.includes(v), 'Videos in 1440p and 4K are part of Pro.'));
   const shortMarks = proMarks(vShort, (v) => !FREE_VIDEO_SHORT.includes(v));
   const vFps = seg([24, 25, 30, 50, 60].map((v) => ({ value: v, label: `${v}` })), effFps,
     guard(set('fps'), (v) => v <= FREE_MAX_FPS, 'Videos at 50 and 60 fps are part of Pro.'));
@@ -331,34 +619,55 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const cancelBtn = h('button', { type: 'button', class: 'btn wide', hidden: true, onclick: () => abort?.abort() }, 'Cancel');
   const support = videoSupport();
   const vNote = h('p', { class: 'note' });
-  const vPro = h('p', { class: 'note pro-note', hidden: true },
-    'Free videos and GIFs carry a small “Made with Hueloop” mark. ',
-    h('button', { type: 'button', class: 'link-btn', onclick: () => pro?.upgrade('Pro removes the watermark from videos and GIFs.') }, 'Remove it with Pro'));
+  // Free videos and GIFs have no watermark, unless the design uses Pro content (like images).
+  const vProText = h('span');
+  const vPro = h('p', { class: 'note pro-note', hidden: true }, vProText, ' ',
+    h('button', { type: 'button', class: 'link-btn', onclick: () => pro?.upgrade('Pro exports Pro presets, pictures and text without the watermark.') }, 'Remove it with Pro'));
   const stillNotice = h('div', { class: 'still-notice' },
     h('p', { class: 'lead' }, 'This design is set to Still, so it has no animation to record.'),
     h('button', { type: 'button', class: 'btn primary wide', onclick: () => { onSwitchToMotion?.(); update(); } }, icon('motion', 16), 'Switch to Motion'));
+  const vShape = shapeField();
   const videoControls = h('div', { class: 'tab-stack' },
-    field('Format', vFormat.el), shapeField(), fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
-    vInfo, vNote, vPro, quotaNote(), vProgress.el, vBtn, cancelBtn);
+    vShape.box, field('Format', vFormat.el), vShape.field, fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
+    vNote, vPro, quotaNote());
   const videoTab = h('div', { class: 'tab-pane' }, stillNotice, videoControls);
+  const videoFoot = h('div', { class: 'export-foot' }, vProgress.el,
+    h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, vInfo), h('div', { class: 'foot-actions' }, cancelBtn, vBtn)));
 
   // ---- Live wallpaper tab
   const wMax = seg([{ value: 1920, label: '1080p' }, { value: 2560, label: '1440p' }, { value: 3840, label: '4K' }], get('wmax'), set('wmax'));
   const wFps = seg([{ value: 30, label: '30 fps' }, { value: 60, label: '60 fps' }], get('wfps'), set('wfps'));
   const wallReason = 'Live wallpapers are part of Pro.';
   const wallLock = h('span', { class: 'pro-chip' }, 'PRO');
+  const wKind = seg([
+    { value: 'wallpaper', label: 'Wallpaper', title: 'Just the design, full screen' },
+    { value: 'page', label: 'Web page', title: 'A headline, a line of text and a button over the live design' },
+  ], get('wkind'), set('wkind'));
+  const pageInput = (key, label, max) => {
+    const el = h('input', { type: 'text', class: 'text-input', maxlength: max, 'aria-label': label, value: prefs[key] });
+    el.addEventListener('input', () => set(key)(el.value));
+    return field(label, el);
+  };
+  const pageFields = h('div', { class: 'tab-stack page-fields' },
+    pageInput('pageHeadline', 'Headline', 90), pageInput('pageText', 'Text', 200), pageInput('pageButton', 'Button', 40), pageInput('pageLink', 'Button link', 300),
+    h('p', { class: 'note' }, 'The text turns white or dark to stay readable on your design. Open the file in any editor to change it later.'));
   const wallTab = h('div', { class: 'tab-pane' },
     h('p', { class: 'lead' }, 'A single, self-contained HTML file that renders your background live on the GPU — infinitely, at any screen size, in a few hundred KB.'),
+    field('Make', wKind.el),
+    pageFields,
     field('Max resolution', wMax.el),
     field('Frame-rate cap', wFps.el),
     h('ul', { class: 'uses' },
       h('li', null, h('b', null, 'Windows'), ' — Lively Wallpaper or Wallpaper Engine (web wallpaper)'),
       h('li', null, h('b', null, 'macOS'), ' — Plash, or any “web page as wallpaper” app'),
       h('li', null, h('b', null, 'Streaming & signage'), ' — OBS browser source, lobby screens, kiosks'),
-      h('li', null, h('b', null, 'Websites'), ' — host it and embed with an <iframe> as a hero background')),
-    h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn wide', onclick: needPro(wallReason, () => doHTML(true)) }, icon('eye', 16), 'Preview'),
-      h('button', { type: 'button', class: 'btn primary wide', onclick: needPro(wallReason, () => doHTML(false)) }, icon('code', 16), 'Download .html', wallLock)));
+      h('li', null, h('b', null, 'Websites'), ' — host it and embed with an <iframe> as a hero background')));
+  const wallFoot = h('div', { class: 'export-foot' },
+    h('div', { class: 'foot-row' },
+      h('div', { class: 'foot-info' }, 'One .html file · renders live on the GPU'),
+      h('div', { class: 'foot-actions' },
+        h('button', { type: 'button', class: 'btn', onclick: needPro(wallReason, () => doHTML(true)) }, icon('eye', 16), 'Preview'),
+        h('button', { type: 'button', class: 'btn primary', onclick: needPro(wallReason, () => doHTML(false)) }, icon('download', 16), 'Download .html', wallLock))));
 
   // ---- Code tab: the design as CSS, Tailwind, SVG, React, SwiftUI, Flutter, tokens, an embed or an AI prompt
   const codeFmt = seg(CODE_FORMATS.map((f) => ({ value: f.value, label: f.label })), get('codeFmt'), set('codeFmt'));
@@ -372,22 +681,40 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const fAi = field('For', aiTarget.el);
   const fAnim = field('Motion', codeAnim.el, 'CSS animation');
   const codeEl = h('code');
-  const codeBox = h('pre', { class: 'code-box', tabindex: '0', 'aria-label': 'Generated code' }, codeEl);
-  // Free users see the start of the code; copying and downloading it is part of Pro.
+  const blurEl = h('code', { class: 'code-blur', 'aria-hidden': 'true' });
+  const codeBox = h('pre', { class: 'code-box', tabindex: '0', 'aria-label': 'Generated code' }, codeEl, blurEl);
+  // Free users see the start of the code clearly and the rest blurred; copying and downloading it
+  // is part of Pro.
   const codeReason = 'Copying code and AI prompts is part of Pro.';
   const codeLock = h('div', { class: 'code-lock', hidden: true },
-    h('p', null, 'Copy and download the full code and AI prompts with Pro.'),
+    h('span', { class: 'code-lock-icon' }, icon('lock', 16)),
+    h('p', null, h('b', null, 'The full code is in Pro'), h('span', null, 'Copy or download it, and every AI prompt.')),
     h('button', { type: 'button', class: 'btn primary', onclick: () => pro?.upgrade(codeReason) }, icon('sparkles', 15), 'Unlock with Pro'));
   const codeWrap = h('div', { class: 'code-wrap' }, codeBox, codeLock);
   const copyLock = h('span', { class: 'pro-chip' }, 'PRO');
   const dlLock = h('span', { class: 'pro-chip' }, 'PRO');
+  const promptLock = h('span', { class: 'pro-chip' }, 'PRO');
   const codeMarks = (on) => {
     copyLock.hidden = on;
     dlLock.hidden = on;
+    promptLock.hidden = on;
   };
-  const codePreview = (text) => {
-    const lines = text.split('\n').slice(0, 9).join('\n');
-    return lines.length < text.length ? `${lines.slice(0, 420)}\n…` : text;
+  // The clear part, and the next lines for the blur. Those are scrambled (same shape, other
+  // letters), so the full code isn't in the page.
+  const CLEAR_LINES = 5;
+  const scramble = (text) => text.replace(/[a-z]/g, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)])
+    .replace(/[A-Z]/g, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.floor(Math.random() * 26)])
+    .replace(/[0-9]/g, () => String(Math.floor(Math.random() * 10)));
+  // Code: the first lines, each cut short (one long line can hold a whole gradient). A prompt is
+  // prose, so only its first few words stay clear.
+  const codePreview = (text, prose) => {
+    if (prose) {
+      const cut = text.slice(0, 64).replace(/\s+\S*$/, '');
+      return { clear: `${cut}…\n`, blurred: scramble(text.slice(cut.length, cut.length + 900)) };
+    }
+    const lines = text.split('\n');
+    const clear = lines.slice(0, CLEAR_LINES).map((l) => (l.length > 64 ? `${l.slice(0, 64)}…` : l)).join('\n');
+    return { clear: `${clear}\n`, blurred: scramble(lines.slice(CLEAR_LINES, CLEAR_LINES + 14).join('\n')) };
   };
   const codeNote = h('p', { class: 'note' });
   const CODE_NOTES = {
@@ -401,37 +728,50 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     embed: 'A hero section with your design moving behind the content, using the live wallpaper (or a video) with a CSS fallback.',
     ai: 'Paste it into your favorite AI generator. Each model reads prompts a little differently, so treat it as a starting point.',
   };
-  let codeCache = { key: '', text: '' };
-  function codeText() {
+  // The design sampled once per edit and moment; each format is written from it.
+  let modelCache = { key: '', m: null };
+  const codeCache = new Map();
+  function codeModel() {
     const s = store.state;
-    const key = `${store.rev}|${prefs.codeFmt}|${prefs.aiTarget}|${prefs.codeAnim}|${getLoopT().toFixed(3)}`;
-    if (codeCache.key === key) return codeCache.text;
-    let text;
-    try {
+    const key = `${store.rev}|${getLoopT().toFixed(3)}`;
+    if (modelCache.key !== key) {
       const g = gridFor(s.canvas.width / s.canvas.height);
       const px = renderPixels(s, g.cols * 16, g.rows * 16, getLoopT());
-      const m = buildModel(s, sampleGrid(px.data, px.width, px.height, g.cols, g.rows));
-      text = generate(prefs.codeFmt, s, m, { animate: prefs.codeAnim, aiTarget: prefs.aiTarget, slugName: slug(s.name) });
+      modelCache = { key, m: buildModel(s, sampleGrid(px.data, px.width, px.height, g.cols, g.rows)) };
+      codeCache.clear();
+    }
+    return modelCache.m;
+  }
+  function codeText(fmt = prefs.codeFmt) {
+    const s = store.state;
+    let m;
+    try {
+      m = codeModel();
+    } catch (e) {
+      return `Couldn’t create the code: ${e.message}`;
+    }
+    const key = `${fmt}|${prefs.aiTarget}|${prefs.codeAnim}`;
+    if (codeCache.has(key)) return codeCache.get(key);
+    let text;
+    try {
+      text = generate(fmt, s, m, { animate: prefs.codeAnim, aiTarget: prefs.aiTarget, slugName: slug(s.name) });
     } catch (e) {
       text = `Couldn’t create the code: ${e.message}`;
     }
-    codeCache = { key, text };
+    codeCache.set(key, text);
     return text;
   }
-  async function copyCode() {
-    const text = codeText();
+  async function copyText(text, done) {
     try {
       await navigator.clipboard.writeText(text);
-      toast(prefs.codeFmt === 'ai' ? 'Prompt copied' : 'Code copied');
+      toast(done);
     } catch {
-      const range = document.createRange();
-      range.selectNodeContents(codeEl);
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-      toast('Press Ctrl+C (⌘C) to copy');
+      window.prompt('Copy this:', text);
     }
   }
+  const AI_FOR = { image: 'image AI (ChatGPT, Gemini, Firefly, Flux)', midjourney: 'Midjourney', video: 'video AI (Sora, Veo, Runway, Kling)' };
+  const copyCode = () => copyText(codeText(), prefs.codeFmt === 'ai' ? 'Prompt copied' : 'Code copied');
+  const copyPrompt = () => copyText(codeText('ai'), `Prompt for ${AI_FOR[prefs.aiTarget]?.split(' (')[0] || 'AI'} copied`);
   function downloadCode() {
     const f = CODE_FORMATS.find((x) => x.value === prefs.codeFmt) || CODE_FORMATS[0];
     const name = prefs.codeFmt === 'ai' ? `${slug(store.state.name)}-prompt.txt` : prefs.codeFmt === 'react' ? 'HueloopBackground.jsx'
@@ -442,10 +782,17 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const codeTab = h('div', { class: 'tab-pane' },
     h('p', { class: 'lead' }, 'Use your design in code: websites, apps, design tools and AI image or video generators.'),
     field('Format', codeFmt.el), fAi, fAnim, codeWrap,
-    h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn primary wide', onclick: needPro(codeReason, copyCode) }, icon('copy', 16), 'Copy', copyLock),
-      h('button', { type: 'button', class: 'btn wide', onclick: needPro(codeReason, downloadCode) }, icon('download', 16), 'Download', dlLock)),
     codeNote);
+  // "Copy prompt" works from every format: an AI prompt that describes this design.
+  const copyLabel = h('span', null, 'Copy');
+  const promptBtn = h('button', { type: 'button', class: 'btn prompt-btn', onclick: needPro(codeReason, copyPrompt) }, icon('sparkles', 16), 'Copy prompt', promptLock);
+  const codeFoot = h('div', { class: 'export-foot' },
+    h('div', { class: 'foot-row' },
+      h('div', { class: 'foot-info' }),
+      h('div', { class: 'foot-actions' },
+        h('button', { type: 'button', class: 'btn', onclick: needPro(codeReason, downloadCode) }, icon('download', 16), 'Download', dlLock),
+        promptBtn,
+        h('button', { type: 'button', class: 'btn primary', onclick: needPro(codeReason, copyCode) }, icon('copy', 16), copyLabel, copyLock))));
 
   // ---- Project tab
   const nameInput = h('input', { type: 'text', class: 'text-input', maxlength: 60, 'aria-label': 'Project name' });
@@ -488,40 +835,120 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     h('p', { class: 'note' }, 'Share links contain the whole design — anyone who opens one gets an editable copy. Your latest work is also autosaved in this browser.'));
 
   const tabs = [
-    { id: 'image', label: 'Image', icon: 'image', el: imageTab },
-    { id: 'video', label: 'Video', title: 'Video (MP4, WebM) and GIF', icon: 'film', el: videoTab },
-    { id: 'wallpaper', label: 'Live wallpaper', icon: 'monitor', el: wallTab },
-    { id: 'code', label: 'Code', icon: 'code', el: codeTab },
-    { id: 'project', label: 'Project', icon: 'file', el: projectTab },
+    { id: 'post', label: 'Make a post', desc: 'Instagram, TikTok, YouTube…', title: 'Sized for Instagram, TikTok, YouTube and more', icon: 'send', el: postTab, foot: postFoot },
+    { id: 'image', label: 'Image', desc: 'PNG, JPG or WebP, up to 8K', icon: 'image', el: imageTab, foot: imageFoot },
+    { id: 'video', label: 'Video & GIF', desc: 'Seamless MP4, WebM or GIF', title: 'Video (MP4, WebM) and GIF', icon: 'film', el: videoTab, foot: videoFoot },
+    { id: 'wallpaper', label: 'Live wallpaper', desc: 'Wallpaper or web page', icon: 'monitor', el: wallTab, foot: wallFoot },
+    { id: 'code', label: 'Code', desc: 'CSS, React, SwiftUI, AI prompts', icon: 'code', el: codeTab, foot: codeFoot },
+    { id: 'project', label: 'Project', desc: 'Share link or .json file', icon: 'file', el: projectTab, foot: null },
   ];
-  const tabBtns = tabs.map((t) => h('button', { type: 'button', class: 'tab', role: 'tab', title: t.title || '', onclick: () => set('tab')(t.id) }, icon(t.icon, 15), t.label));
+  const tabBtns = tabs.map((t) => h('button', { type: 'button', class: `tab xnav-item xnav-${t.id}`, role: 'tab', title: t.title || '', onclick: () => set('tab')(t.id) },
+    h('span', { class: 'xnav-icon' }, icon(t.icon, 17)),
+    h('span', { class: 'xnav-text' }, h('b', null, t.label), h('small', null, t.desc))));
   const body = h('div', { class: 'tab-body' }, tabs.map((t) => t.el));
-  const closeBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Close (Esc)', onclick: () => close() }, icon('close', 16));
-  const dialog = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'export-title' },
-    h('header', { class: 'modal-head' }, h('h2', { id: 'export-title' }, 'Export'), closeBtn),
-    h('nav', { class: 'tabs', role: 'tablist' }, tabBtns),
-    body);
+  const feet = h('div', { class: 'export-feet' }, tabs.map((t) => t.foot).filter(Boolean));
+  const closeBtn = h('button', { type: 'button', class: 'icon-btn export-close', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => close() }, icon('close', 16));
+  const titleEl = h('h2', { id: 'export-title', class: 'export-title' }, 'Export');
+  const subEl = h('p', { class: 'export-sub' });
+  const docEl = h('span', { class: 'export-doc' });
+
+  // The plan card at the foot of the sidebar: exports left today, or Pro.
+  const planTitle = h('b');
+  const planText = h('span');
+  const planBtn = h('button', { type: 'button', class: 'btn small primary' });
+  const planCard = h('div', { class: 'export-plan' }, h('span', { class: 'export-plan-icon' }, icon('sparkles', 15)), h('div', { class: 'export-plan-text' }, planTitle, planText), planBtn);
+  planBtn.addEventListener('click', () => {
+    if (account?.enabled && !account.signedIn && !isPro()) account.requestSignIn?.();
+    else pro?.upgrade('Unlimited exports, 4K video, 8K images, code and every Pro preset.');
+  });
+  function syncPlan() {
+    const pro_ = isPro();
+    planCard.classList.toggle('is-pro', pro_);
+    planBtn.hidden = pro_;
+    if (pro_) {
+      planTitle.textContent = 'Hueloop Pro';
+      planText.textContent = 'Unlimited exports, 4K 60 fps video and 8K images.';
+    } else if (account?.enabled && !account.signedIn) {
+      planTitle.textContent = 'Free plan';
+      planText.textContent = `Sign in to export: ${FREE_EXPORTS_DAY} free exports a day, ${FREE_EXPORTS_MONTH} a month.`;
+      planBtn.textContent = 'Sign in';
+    } else {
+      const left = account?.remaining?.();
+      planTitle.textContent = 'Free plan';
+      planText.textContent = left ? `${left.day} of ${FREE_EXPORTS_DAY} exports left today · ${left.month} this month` : `${FREE_EXPORTS_DAY} exports a day, up to 1080p video.`;
+      planBtn.textContent = 'Upgrade to Pro';
+    }
+  }
+
+  const dialog = h('div', { class: 'modal export-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'export-title' },
+    h('aside', { class: 'export-side' },
+      h('div', { class: 'export-side-head' }, h('span', { class: 'export-kicker' }, 'Export'), docEl),
+      h('nav', { class: 'tabs xnav', role: 'tablist', 'aria-label': 'Export as' }, tabBtns),
+      planCard),
+    h('section', { class: 'export-main' },
+      h('header', { class: 'export-head' }, h('div', { class: 'export-head-text' }, titleEl, subEl), closeBtn),
+      body,
+      feet));
   const backdrop = h('div', { class: 'modal-backdrop', hidden: true }, dialog);
   backdrop.addEventListener('pointerdown', (e) => {
-    if (e.target === backdrop && !busy) close();
+    if (e.target === backdrop) close();
   });
   document.body.append(backdrop);
 
+  const SUBS = {
+    post: 'Pick where it’s going: the size, length and file type are set for you.',
+    image: 'A still frame with every effect, at full resolution.',
+    video: 'Rendered frame by frame, so the loop is perfectly smooth.',
+    wallpaper: 'Your background, running live on any screen.',
+    code: 'Use your design in websites, apps, design tools and AI generators.',
+    project: 'Keep an editable copy, or send it to someone.',
+  };
+
   function update() {
-    tabBtns.forEach((b, i) => b.classList.toggle('active', tabs[i].id === prefs.tab));
-    tabs.forEach((t) => (t.el.hidden = t.id !== prefs.tab));
-    [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps, codeFmt, aiTarget, codeAnim].forEach((x) => x.refresh());
+    tabBtns.forEach((b, i) => {
+      b.classList.toggle('active', tabs[i].id === prefs.tab);
+      b.setAttribute('aria-selected', String(tabs[i].id === prefs.tab));
+    });
+    tabs.forEach((t) => {
+      t.el.hidden = t.id !== prefs.tab;
+      if (t.foot) t.foot.hidden = t.id !== prefs.tab;
+    });
+    const tab = tabs.find((t) => t.id === prefs.tab) || tabs[0];
+    titleEl.textContent = tab.label;
+    subEl.textContent = SUBS[tab.id] || '';
+    docEl.textContent = store.state.name;
+    syncPlan();
+    [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps, wKind, cardTheme, codeFmt, aiTarget, codeAnim].forEach((x) => x.refresh());
+    pageFields.hidden = prefs.wkind !== 'page';
     if (prefs.tab === 'code') {
       fAi.hidden = prefs.codeFmt !== 'ai';
       fAnim.hidden = !['css', 'react'].includes(prefs.codeFmt) || store.state.output !== 'motion';
       codeBox.classList.toggle('wrap', prefs.codeFmt === 'ai');
-      codeEl.textContent = isPro() ? codeText() : codePreview(codeText());
+      if (isPro()) {
+        codeEl.textContent = codeText();
+        blurEl.textContent = '';
+      } else {
+        const { clear, blurred } = codePreview(codeText(), prefs.codeFmt === 'ai');
+        codeEl.textContent = clear;
+        blurEl.textContent = blurred;
+      }
       codeLock.hidden = isPro();
       codeWrap.classList.toggle('locked', !isPro());
       codeNote.textContent = CODE_NOTES[prefs.codeFmt] || '';
+      const isAi = prefs.codeFmt === 'ai';
+      promptBtn.hidden = isAi;
+      promptBtn.title = `Copy a prompt that describes this design, for ${AI_FOR[prefs.aiTarget] || 'AI image and video tools'}`;
+      copyLabel.textContent = isAi ? 'Copy prompt' : 'Copy code';
     }
+    if (prefs.tab === 'post') updatePost();
+    postFoot.hidden = prefs.tab !== 'post' || postView !== 'detail' || !curPlatform();
     const s = store.state;
-    qField.hidden = prefs.format === 'png';
+    qField.hidden = prefs.format === 'png' || prefs.format === 'svg';
+    svgNote.hidden = prefs.format !== 'svg';
+    svgNote.textContent = isPro()
+      ? 'Opens in Figma as separate layers: the picture, your text as real text, and an editable vector gradient under the picture (hide the picture to edit it).'
+      : 'Opens in Figma as separate layers: the picture and your text as real text. Pro adds an editable vector gradient layer.';
+    syncQuality();
     const pro_ = isPro();
     [scaleMarks, shortMarks, fpsMarks, loopMarks, qualityMarks, ...shapeMarks, codeMarks].forEach((f) => f(pro_));
     packLock.hidden = pro_;
@@ -533,7 +960,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const uses = proContent(s);
     imgPro.hidden = pro_ || !uses.length;
     imgPro.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free images carry a small watermark.` : '';
-    vPro.hidden = pro_;
+    imgBtn.lastChild.textContent = prefs.format === 'svg' ? 'Download SVG' : 'Download image';
+    vPro.hidden = pro_ || !uses.length;
+    vProText.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free videos and GIFs carry a small “Made with Hueloop” mark.` : '';
     frameNote.textContent = s.output === 'still'
       ? 'Exports the still frame shown in the preview, with every effect, at full resolution.'
       : `Exports the frame at ${(getLoopT() * s.anim.duration).toFixed(1)} s, with every effect, at full resolution. Pause and scrub the timeline to pick another moment.`;
@@ -543,6 +972,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const isGif = prefs.vformat === 'gif';
     stillNotice.hidden = s.output !== 'still';
     videoControls.hidden = s.output === 'still';
+    if (prefs.tab === 'video') videoFoot.hidden = s.output === 'still';
     fShort.hidden = isGif;
     fFps.hidden = isGif;
     fQuality.hidden = isGif;
@@ -578,9 +1008,10 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
 
   function setWorking(on) {
     busy = on;
-    setBusy?.(on);
-    [imgBtn, vBtn, packBtn].forEach((b) => (b.disabled = on));
-    closeBtn.disabled = on;
+    syncBusy();
+    [imgBtn, copyBtn, cardBtn, vBtn, packBtn, postBtn].forEach((b) => (b.disabled = on));
+    // An image is quick: the window stays until it's done. A render can be left to run (job).
+    closeBtn.disabled = on && !job;
   }
 
   async function doImage() {
@@ -590,10 +1021,10 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     setWorking(true);
     try {
       const free = !isPro();
-      const res = await exportImage(shaped(store.state), getLoopT(), {
-        format: prefs.format, scale: effScale(), quality: prefs.quality,
-        maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0,
-      });
+      const opts = { scale: effScale(), maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0 };
+      const res = prefs.format === 'svg'
+        ? { ...(await exportFigmaSVG(shaped(store.state), getLoopT(), { ...opts, model: free ? null : codeModel() })), ext: 'svg' }
+        : await exportImage(shaped(store.state), getLoopT(), { ...opts, format: prefs.format, quality: prefs.quality });
       saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}.${res.ext}`);
       if (saved) toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
     } catch (e) {
@@ -607,19 +1038,92 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     }
   }
 
+  /** The web page's words, and whether dark or white text reads better on this design. */
+  function pageSpec() {
+    const px = renderPixels(store.state, 48, 27, getLoopT()).data;
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += luminance([px[i] / 255, px[i + 1] / 255, px[i + 2] / 255]);
+    const avg = sum / (px.length / 4);
+    // White text wins unless the design is light (contrast with white < contrast with black).
+    const ink = (1.05 / (avg + 0.05)) < ((avg + 0.05) / 0.05) ? 'dark' : 'light';
+    return { headline: prefs.pageHeadline, text: prefs.pageText, button: prefs.pageButton, link: prefs.pageLink, ink };
+  }
+
+  /** Copy a PNG of the design to the clipboard (counts as an image export). */
+  async function copyImage() {
+    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+      toast('Copying images isn’t supported in this browser. Use Download instead.', { error: true });
+      return;
+    }
+    let ticket = null;
+    let size = null;
+    // The clipboard write starts right away (Safari needs it inside the click); the image follows.
+    const png = (async () => {
+      ticket = await beginExport('image');
+      if (!ticket) throw new Error('cancelled');
+      const free = !isPro();
+      const res = await exportImage(shaped(store.state), getLoopT(), {
+        format: 'png', scale: effScale(), maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0,
+      });
+      size = res;
+      return res.blob;
+    })();
+    setWorking(true);
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      toast(`Copied ${size.width} × ${size.height} PNG`);
+    } catch (e) {
+      if (ticket) await account?.releaseExport(ticket);
+      if (e.message !== 'cancelled') toast('Could not copy the image. Use Download instead.', { error: true });
+    } finally {
+      setWorking(false);
+      syncQuota();
+    }
+  }
+
+  async function doCard() {
+    setWorking(true);
+    try {
+      const free = !isPro();
+      const res = await exportPaletteCard(store.state, getLoopT(), { theme: prefs.cardTheme, watermark: free && proContent(store.state).length > 0 });
+      if (await downloadBlob(res.blob, `${slug(store.state.name)}-palette.png`)) toast('Saved palette card');
+    } catch (e) {
+      console.error(e);
+      toast(e.message || 'Palette card failed', { error: true });
+    } finally {
+      setWorking(false);
+    }
+  }
+
   async function doPack() {
     setWorking(true);
     packProgress.start();
+    const st = clone(store.state);
+    const name = `${slug(st.name)}-wallpapers.zip`;
+    abort = new AbortController();
+    startRender('Making the wallpaper pack');
+    let saved = false;
     try {
-      const res = await exportPack(store.state, getLoopT(), { ids: prefs.pack, format: prefs.format, quality: prefs.quality, onProgress: (p) => packProgress.set(p) });
-      if (await downloadBlob(res.blob, `${slug(store.state.name)}-wallpapers.zip`)) {
-        toast(`Saved ${res.count} wallpapers · ${(res.blob.size / 1048576).toFixed(1)} MB`);
-      }
+      const res = await exportPack(st, getLoopT(), {
+        ids: prefs.pack, format: prefs.format, quality: prefs.quality, signal: abort.signal,
+        onProgress: (p) => {
+          packProgress.set(p);
+          job?.set(p);
+        },
+      });
+      saved = await downloadBlob(res.blob, name);
+      if (saved) toast(`Saved ${res.count} wallpapers · ${(res.blob.size / 1048576).toFixed(1)} MB`);
     } catch (e) {
-      console.error(e);
-      toast(e.message || 'Pack export failed', { error: true });
+      if (e.name === 'AbortError') toast('Export cancelled');
+      else {
+        console.error(e);
+        toast(e.message || 'Pack export failed', { error: true });
+      }
     } finally {
       packProgress.stop();
+      abort = null;
+      job?.end(saved ? 'Pack saved' : null);
+      job = null;
       setWorking(false);
       update();
     }
@@ -635,13 +1139,22 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     cancelBtn.hidden = false;
     vBtn.hidden = true;
     const isGif = prefs.vformat === 'gif';
+    // A copy: the design can be edited while it renders.
+    const st = clone(shaped(store.state));
+    const fps = isGif ? prefs.gifFps : effFps();
+    startRender(isGif ? 'Rendering GIF' : 'Rendering video');
     try {
-      const opts = { loops: effLoops(), watermark: !isPro(), onProgress: (p) => vProgress.set(p), signal: abort.signal };
+      const opts = {
+        loops: effLoops(), watermark: !isPro() && proContent(st).length > 0, signal: abort.signal,
+        onProgress: (p) => {
+          vProgress.set(p);
+          job?.set(p);
+        },
+      };
       const res = isGif
-        ? await exportGif(shaped(store.state), { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
-        : await exportVideo(shaped(store.state), { ...opts, container: prefs.vformat, short: effShort(), fps: effFps(), quality: effQuality() });
-      const fps = isGif ? prefs.gifFps : effFps();
-      saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
+        ? await exportGif(st, { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
+        : await exportVideo(st, { ...opts, container: prefs.vformat, short: effShort(), fps, quality: effQuality() });
+      saved = await downloadBlob(res.blob, `${slug(st.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
       const mb = (res.blob.size / 1048576).toFixed(1);
       if (!saved) {
         // The save was declined or failed; downloadBlob already said why.
@@ -663,6 +1176,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       cancelBtn.hidden = true;
       vBtn.hidden = false;
       abort = null;
+      job?.end(saved ? (isGif ? 'GIF saved' : 'Video saved') : null);
+      job = null;
       setWorking(false);
       if (!saved) await account?.releaseExport(ticket);
       syncQuota();
@@ -674,7 +1189,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const win = preview ? window.open('about:blank', '_blank') : null;
     let blob;
     try {
-      blob = await exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps, loopT: getLoopT() });
+      blob = await exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps, loopT: getLoopT(), page: prefs.wkind === 'page' ? pageSpec() : null });
     } catch (e) {
       win?.close();
       toast(e.message || 'Could not build the live wallpaper', { error: true, ms: 5000 });
@@ -688,8 +1203,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       } else window.open(url, '_blank', 'noopener');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } else {
-      if (await downloadBlob(blob, `${slug(store.state.name)}-live.html`)) {
-        toast(`Saved live wallpaper · ${(blob.size / 1024).toFixed(0)} KB`);
+      const page = prefs.wkind === 'page';
+      if (await downloadBlob(blob, `${slug(store.state.name)}-${page ? 'page' : 'live'}.html`)) {
+        toast(`Saved ${page ? 'web page' : 'live wallpaper'} · ${(blob.size / 1024).toFixed(0)} KB`);
       }
     }
   }
@@ -708,17 +1224,29 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
 
   let lastFocus = null;
   function open(tab) {
-    if (tab) prefs.tab = tab;
+    // While a render runs, the window opens where it is, to show it.
+    if (job) {
+      job.pill(false);
+      tab = null;
+    } else if (tab) prefs.tab = tab;
+    // The Export button opens a regular export tab, even after a post was made.
+    else if (prefs.tab === 'post') prefs.tab = store.state.output === 'still' ? 'image' : 'video';
+    // "Make a post" starts from the list of places, with the last one picked highlighted.
+    if (tab === 'post') postView = 'grid';
     lastFocus = document.activeElement;
     backdrop.hidden = false;
+    syncBusy();
     update();
     requestAnimationFrame(() => backdrop.classList.add('show'));
     tabBtns.find((_, i) => tabs[i].id === prefs.tab)?.focus();
   }
   function close() {
-    if (busy) return;
+    // A render goes on with the window closed; an image or a copy is done in a moment.
+    if (busy && !job) return;
     backdrop.classList.remove('show');
     backdrop.hidden = true;
+    syncBusy();
+    job?.pill(true);
     lastFocus?.focus?.();
   }
   document.addEventListener('keydown', (e) => {
@@ -734,5 +1262,5 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     if (!backdrop.hidden) update();
   });
 
-  return { open, close, copyLink, get isOpen() { return !backdrop.hidden; } };
+  return { open, close, copyLink, copyImage, get isOpen() { return !backdrop.hidden; } };
 }

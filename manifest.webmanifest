@@ -1,0 +1,29 @@
+{
+  "id": "/app",
+  "name": "Hueloop",
+  "short_name": "Hueloop",
+  "description": "Animated backgrounds, wallpapers and social posts: design them in the Studio, lay out posts in Layouts.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a0d",
+  "theme_color": "#0a0a0d",
+  "categories": ["design", "graphics", "photo", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Studio", "short_name": "Studio", "description": "Design an animated background", "url": "/studio", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Layouts", "short_name": "Layouts", "description": "Make a post, story or carousel", "url": "/layouts", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "screenshots": [
+    { "src": "/icons/screens/phone-layouts.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Layouts: posts, stories and carousels on your background" },
+    { "src": "/icons/screens/phone-studio.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "The Studio: animated backgrounds" },
+    { "src": "/icons/screens/wide-studio.jpg", "sizes": "1280x800", "type": "image/jpeg", "form_factor": "wide", "label": "The Studio on a computer" }
+  ]
+}

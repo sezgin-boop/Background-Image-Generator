@@ -10,6 +10,10 @@ import { hueShifter } from './variations.js';
 import { animate, normalizeTracks } from './keyframes.js';
 import { PRO } from './config.js';
 import { PRO_PRESETS } from './pro.js';
+import { RELEASES, formatDate } from './whats-new.js';
+import { canInstall, install, onInstallChange, offerBanner } from './app-install.js';
+import { icon } from './ui/dom.js';
+import { staticThumb } from './preset-thumbs.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -25,9 +29,9 @@ function presetState(id) {
   return s;
 }
 
-/** Calls fn(true/false) as the element comes into and goes out of view. */
-function watch(el, fn, rootMargin = '0px') {
-  const io = new IntersectionObserver((entries) => entries.forEach((e) => fn(e.isIntersecting)), { rootMargin });
+/** Calls fn(true/false) as the element comes into and goes out of view (at least `ratio` of it shown). */
+function watch(el, fn, rootMargin = '0px', ratio = 0) {
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => fn(e.isIntersecting && e.intersectionRatio >= ratio - 0.001)), { rootMargin, threshold: [0, ratio] });
   io.observe(el);
 }
 
@@ -66,6 +70,9 @@ function tileRenderer() {
   if (shared === undefined) {
     try {
       shared = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+      // Small tiles of many different presets: one build of the shaders with every feature serves
+      // them all once it's ready (the hero and the big sections use smaller, faster ones).
+      shared.preferAll = true;
     } catch {
       shared = null;
       document.documentElement.classList.add('no-gl');
@@ -128,6 +135,22 @@ function nextThumb() {
 
 /** Paint a thumbnail (or, without WebGL, the preset's colors) onto a canvas. */
 function paintThumb(canvas, id) {
+  // Most presets have a ready-made picture: nothing to draw.
+  const ready = !thumbs.has(id) && staticThumb(byId.get(id));
+  if (ready) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (!thumbs.has(id)) thumbs.set(id, img);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.onerror = () => paintDrawn(canvas, id);
+    img.src = ready;
+    return;
+  }
+  paintDrawn(canvas, id);
+}
+function paintDrawn(canvas, id) {
   if (!tileRenderer()) {
     const stops = byId.get(id).state.gradient?.stops || [];
     canvas.style.background = `linear-gradient(135deg, ${stops.map((s) => s.color).join(', ') || '#222, #111'})`;
@@ -244,6 +267,12 @@ function drawHero(now) {
     return;
   }
   heroBg.classList.add('live');
+  if (!hero.drawn) {
+    // Build the all-features shaders in the background (where the browser can), so the next
+    // backgrounds show at once while their own faster ones are built.
+    const r = hero.r;
+    setTimeout(() => r?.prewarm(), 1500);
+  }
   hero.drawn = true;
   hero.last = now;
   heroReady();
@@ -260,36 +289,39 @@ function advanceHero(now) {
   if (fill >= 1 && !reduced) showHero(hero.i + 1);
 }
 
-// ---- Closing section: Ring of Fire fills the whole screen behind the last call to action. It has
-// its own renderer (set up as the section comes near) so it's as sharp as the hero.
+// ---- Large live backgrounds (the closing section, the Motion graphics card). Each has its own
+// renderer, set up as it comes near, so it's as sharp as the hero.
 
-const final = { r: null, canvas: $('#final-canvas'), state: null, visible: false, drawn: false, last: 0 };
-function setupFinal() {
-  watch($('.final'), (v) => {
-    final.visible = v;
-    if (v && final.r === null) {
+const bigs = [];
+function bigLive(section, canvas, id, { speed = 1, offset = 0 } = {}) {
+  const b = { r: null, canvas, id, state: null, speed, offset, visible: false, drawn: false, last: 0 };
+  watch(section, (v) => {
+    b.visible = v;
+    if (v && b.r === null) {
       try {
-        final.r = new Renderer(final.canvas);
-        final.state = presetState('ring-of-fire');
+        b.r = new Renderer(canvas);
+        b.state = presetState(id);
       } catch {
-        final.r = false;
+        b.r = false;
       }
     }
     wake();
   }, '600px');
+  bigs.push(b);
+  return b;
 }
-function drawFinal(now) {
-  if (final.drawn && now - final.last < quality().heroMs) return;
+function drawBig(b, now) {
+  if (b.drawn && now - b.last < quality().heroMs) return;
   try {
-    if (!renderFull(final.r, final.canvas, final.state, now, 0.55, 0.3)) return;
+    if (!renderFull(b.r, b.canvas, b.state, now, b.speed, b.offset)) return;
   } catch (e) {
     console.warn('Render failed', e);
-    final.r = false;
+    b.r = false;
     return;
   }
-  final.drawn = true;
-  final.last = now;
-  final.canvas.classList.add('live');
+  b.drawn = true;
+  b.last = now;
+  b.canvas.classList.add('live');
 }
 
 // ---- The animation loop (idle while nothing is on screen)
@@ -307,8 +339,9 @@ function tick(now) {
     drawHero(now);
     busy = !reduced;
   }
-  if (final.r && final.visible) {
-    drawFinal(now);
+  for (const b of bigs) {
+    if (!b.r || !b.visible) continue;
+    drawBig(b, now);
     busy = busy || !reduced;
   }
   for (const t of lives) {
@@ -328,6 +361,7 @@ function tick(now) {
 // ---- Scroll: the hero sinks back as the page slides over it; nav and "How it works" follow
 
 const nav = $('#nav');
+const statsEl = $('.stats');
 const howTrack = $('.how-track');
 const pinned = matchMedia('(min-width: 1000px) and (min-height: 620px)');
 let scrollQueued = false;
@@ -340,6 +374,10 @@ function onScroll() {
   if (covered !== hero.covered) {
     hero.covered = covered;
     wake();
+  }
+  if (!reduced) {
+    const r = statsEl.getBoundingClientRect();
+    statsEl.style.setProperty('--sx', clamp((innerHeight - r.top) / (innerHeight + r.height), 0, 1).toFixed(4));
   }
   howScroll();
 }
@@ -360,6 +398,20 @@ $$('#nav-links a').forEach((a) => a.addEventListener('click', () => {
   nav.classList.remove('open');
   $('#nav-menu').setAttribute('aria-expanded', 'false');
 }));
+
+// ---- Hueloop as an app: "Get the app" (menu, FAQ, footer) where this browser can add it
+
+function setupApp() {
+  const links = $$('[data-get-app]');
+  const sync = (ok) => links.forEach((a) => (a.hidden = !ok));
+  links.forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    install();
+  }));
+  sync(canInstall());
+  onInstallChange(sync);
+  offerBanner();
+}
 
 // ---- Reveal on scroll, with a small stagger inside each group
 
@@ -394,7 +446,7 @@ function countUp(el) {
   requestAnimationFrame(step);
 }
 
-// ---- How it works: four steps. On large screens the section is pinned and scrolling moves
+// ---- How it works: five steps. On large screens the section is pinned and scrolling moves
 // through the steps; on small screens each step has its own box.
 
 const steps = $$('.step');
@@ -442,11 +494,12 @@ function setupHow() {
     how.stageVisible = v;
     syncScenes();
   });
+  // On phones each box starts once most of it is on screen, so its opening is seen.
   scenes.forEach((s, i) => watch(s, (v) => {
     how.sceneVisible[i] = v;
     syncScenes();
-  }));
-  how.controllers = [pickScene(), tuneScene(), playScene(), exportScene()];
+  }, '0px', 0.6));
+  how.controllers = [pickScene(), tuneScene(), playScene(), postScene(), exportScene()];
   const onLayout = () => {
     if (pinned.matches) howScroll();
     else {
@@ -556,7 +609,7 @@ function pickScene() {
   };
 }
 
-// Scene 2: the colors sweep through the moods, then a light's curve is dragged into new shapes.
+// Scene 2: a light's curve is dragged into new shapes, then the colors sweep through the moods.
 function tuneScene() {
   const scene = $('.scene-tune');
   const paint = cover($('.scene-canvas', scene));
@@ -609,6 +662,16 @@ function tuneScene() {
     $('.ce-handles', svg).append(c);
     return c;
   });
+  /** The dashed path and its points, over the picture (720 × 450 view box). */
+  function drawGuide(pts) {
+    const px = pts.map(([x, y]) => [x * 720, y * 450]);
+    handles.forEach((c, j) => {
+      c.setAttribute('cx', px[j][0].toFixed(1));
+      c.setAttribute('cy', px[j][1].toFixed(1));
+    });
+    pathEl.setAttribute('d', throughPoints(px));
+  }
+  drawGuide(start);
   const DRAG = 3;
   handles[DRAG].classList.add('hot');
   const ROUTE = [start[DRAG], [0.66, 0.2], [0.27, 0.3], [0.58, 0.58], start[DRAG]];
@@ -621,18 +684,13 @@ function tuneScene() {
     const [a, b] = [ROUTE[i], ROUTE[i + 1]];
     const pts = state.elements[0].points;
     pts[DRAG] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-    const px = pts.map(([x, y]) => [x * 720, y * 450]);
-    handles.forEach((c, j) => {
-      c.setAttribute('cx', px[j][0].toFixed(1));
-      c.setAttribute('cy', px[j][1].toFixed(1));
-    });
-    pathEl.setAttribute('d', throughPoints(px));
+    drawGuide(pts);
     const r = scene.getBoundingClientRect();
     cursor.style.transform = `translate(${(pts[DRAG][0] * r.width).toFixed(1)}px, ${(pts[DRAG][1] * r.height).toFixed(1)}px)`;
   }
 
-  const phase = { name: 'colors', start: 0 };
-  const tile = live(scene, COLOR_ID, {
+  const phase = { name: 'curves', start: 0 };
+  const tile = live(scene, CURVE_ID, {
     active: false,
     paint,
     update: (state, now) => (phase.name === 'colors' ? colors(state, now) : curves(state, now)),
@@ -646,7 +704,7 @@ function tuneScene() {
   }
   async function play(gen) {
     for (;;) {
-      for (const [name, ms] of [['colors', 3800], ['curves', 7600]]) {
+      for (const [name, ms] of [['curves', 7600], ['colors', 3800]]) {
         setPhase(name);
         scene.classList.remove('fading');
         if (!(await pause(run, gen, ms))) return;
@@ -758,7 +816,181 @@ function playScene() {
   return { on: false, start: () => { tile.active = true; wake(); }, stop: () => { tile.active = false; } };
 }
 
-// Scene 4: a cinematic eclipse on a laptop that opens and a phone that rises, while the exports
+// Scene 4: a post in Layouts. 3D letters on a sunlit wall get deeper, other templates are picked,
+// and the page turns into a story and a square. The walls are stills of shadow presets and the
+// words are the page's own, so this scene costs no rendering at all.
+const el = (tag, cls = '', text = '') => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+const POST_LOOKS = [
+  { wall: 'palm-grid', cls: 'pw-wall-letters', words: ['Because'], depth: 0.1, side: '#141519' },
+  { wall: 'window-light', cls: 'pw-paper', label: 'Sunday notes', words: ['Slow', 'mornings'], depth: 0.35, side: '#d6d0c6' },
+  { wall: 'golden-palms', cls: 'pw-floating', words: ['Hello', 'summer'], depth: 0 },
+];
+/**
+ * Letters standing off the wall: their sides stacked away from the light, then their shadow.
+ * Always the same number of layers, so a change of depth is a smooth CSS transition.
+ */
+function letters3d(look, depth) {
+  const at = (x, y) => `${x.toFixed(4)}em ${y.toFixed(4)}em`;
+  const d = depth * 0.1;
+  const layers = [];
+  for (let i = 1; i <= 8; i++) layers.push(`${at((d * i * 0.84) / 8, (d * i) / 8)} 0 ${look.side || 'transparent'}`);
+  if (look.side) layers.push(`${at(d * 0.84 + 0.012, d + 0.015)} 0.03em rgba(0, 0, 0, 0.34)`, `${at(d * 0.84 + 0.05, d + 0.06)} 0.1em rgba(0, 0, 0, 0.2)`);
+  else layers.push(`${at(0.02, 0.025)} 0.02em rgba(60, 20, 0, 0.28)`, `${at(0.12, 0.15)} 0.14em rgba(60, 20, 0, 0.22)`);
+  return layers.join(', ');
+}
+function postWords(look) {
+  const w = el('div', `pw-words ${look.cls}`);
+  if (look.label) w.append(el('small', '', look.label));
+  const b = el('b');
+  look.words.forEach((t, i) => b.append(...(i ? [el('br'), t] : [t])));
+  b.style.textShadow = letters3d(look, look.depth);
+  w.append(b);
+  return w;
+}
+function postScene() {
+  const scene = $('.scene-post');
+  const rail = $('#post-rail');
+  const board = $('#post-board');
+  const page = $('#post-page');
+  const cursor = $('#post-cursor');
+  const fmts = $$('#post-fmts span');
+  const knob = $('#post-depth');
+  const RATIO = { post: 4 / 5, story: 9 / 16, square: 1 };
+  const walls = POST_LOOKS.map(() => el('img', 'pw-wall'));
+  const blocks = POST_LOOKS.map(postWords);
+  page.append(...walls, ...blocks);
+  const minis = POST_LOOKS.map((look) => {
+    const m = el('div', 'post-mini');
+    const img = el('img', 'pw-wall on');
+    const w = postWords(look);
+    w.classList.add('on');
+    m.append(img, w);
+    rail.append(m);
+    return m;
+  });
+  const run = { gen: 0 };
+  let look = 0;
+  let fmt = 'post';
+  let loaded = false;
+  if (reduced) cursor.style.display = 'none';
+
+  function load() {
+    loaded = true;
+    POST_LOOKS.forEach((l, i) => {
+      walls[i].src = `/samples/wall-${l.wall}.webp`;
+      $('img', minis[i]).src = walls[i].src;
+    });
+    // Only the letters these words need, from the fonts of the Layouts text styles.
+    const text = [...new Set(POST_LOOKS.flatMap((l) => l.words).join(''))].join('');
+    const link = el('link');
+    link.rel = 'stylesheet';
+    link.href = `https://fonts.googleapis.com/css2?family=Nunito:wght@900&family=Fraunces:wght@800&family=DM+Serif+Display&display=swap&text=${encodeURIComponent(text)}`;
+    document.head.append(link);
+  }
+  function setLook(i) {
+    look = i;
+    walls.forEach((w, j) => w.classList.toggle('on', j === i));
+    blocks.forEach((b, j) => b.classList.toggle('on', j === i));
+    minis.forEach((m, j) => m.classList.toggle('picked', j === i));
+    setDepth(POST_LOOKS[i].depth);
+  }
+  function setDepth(v) {
+    knob.style.setProperty('--v', v);
+    $('b', blocks[look]).style.textShadow = letters3d(POST_LOOKS[look], v);
+  }
+  function setFormat(f) {
+    fmt = f;
+    const r = board.getBoundingClientRect();
+    let hh = r.height * 0.96;
+    let w = hh * RATIO[f];
+    if (w > r.width * 0.96) {
+      w = r.width * 0.96;
+      hh = w / RATIO[f];
+    }
+    page.style.width = `${Math.round(w)}px`;
+    page.style.height = `${Math.round(hh)}px`;
+    fmts.forEach((s) => s.classList.toggle('on', s.dataset.f === f));
+  }
+  addEventListener('resize', () => loaded && setFormat(fmt));
+
+  const shown = (e) => e.offsetParent !== null;
+  const rectIn = (e) => {
+    const a = e.getBoundingClientRect();
+    const b = scene.getBoundingClientRect();
+    return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
+  };
+  const moveCursor = (x, y) => (cursor.style.transform = `translate(${x}px, ${y}px)`);
+  // Point at something and click it (things hidden on small screens are clicked unseen).
+  async function tap(gen, target) {
+    if (shown(target)) {
+      const r = rectIn(target);
+      moveCursor(r.x + r.w * 0.6, r.y + r.h * 0.55);
+      if (!(await pause(run, gen, 950))) return false;
+      target.classList.add('hot');
+      cursor.classList.remove('tap');
+      void cursor.offsetWidth;
+      cursor.classList.add('tap');
+      setTimeout(() => target.classList.remove('hot'), 380);
+    }
+    return pause(run, gen, 250);
+  }
+  // Drag the 3D depth slider: the letters come off the wall. The cursor, the slider and the
+  // letters' sides all move by CSS transitions of the same length.
+  async function deepen(gen, from, to) {
+    const r = rectIn(knob.parentElement);
+    const at = (v) => shown(knob) && moveCursor(r.x + r.w * v - 4, r.y + r.h / 2 - 4);
+    at(from);
+    if (!(await pause(run, gen, 950))) return false;
+    scene.classList.add('deepen');
+    at(to);
+    setDepth(to);
+    const ok = await pause(run, gen, 1400);
+    scene.classList.remove('deepen');
+    return ok;
+  }
+  async function play(gen) {
+    for (;;) {
+      setLook(0);
+      setFormat('post');
+      if (!(await pause(run, gen, 1100))) return;
+      if (!(await deepen(gen, 0.1, 0.6))) return;
+      if (!(await pause(run, gen, 900))) return;
+      const steps = [[minis[1], () => setLook(1)], [fmts[1], () => setFormat('story')], [minis[2], () => setLook(2)], [fmts[2], () => setFormat('square')]];
+      for (const [target, act] of steps) {
+        if (!(await tap(gen, target))) return;
+        act();
+        if (!(await pause(run, gen, 1700))) return;
+      }
+      if (!(await tap(gen, minis[0]))) return;
+    }
+  }
+  return {
+    on: false,
+    start() {
+      if (!loaded) load();
+      run.gen++;
+      if (reduced) {
+        setLook(0);
+        setFormat('post');
+        setDepth(0.6);
+        return;
+      }
+      const r = rectIn(board);
+      moveCursor(r.x + r.w * 0.7, r.y + r.h * 0.8);
+      play(run.gen);
+    },
+    stop() {
+      run.gen++;
+    },
+  };
+}
+
+// Scene 5: a cinematic eclipse on a laptop that opens and a phone that rises, while the exports
 // finish one by one.
 function exportScene() {
   const scene = $('.scene-export');
@@ -826,8 +1058,60 @@ function exportScene() {
 
 // ---- Features: a live tile, and code that types itself
 
+// Layouts: a story, a post and a thumbnail (pictures of real templates) on a sunlit wall that
+// moves, trading their templates every few seconds.
+function setupPostsTile() {
+  const fan = $('#posts-fan');
+  if (!fan) return;
+  if (byId.has('window-light')) live($('#feature-posts'), 'window-light', { paint: cover($('#feature-posts')), speed: 0.6 });
+  const SETS = [
+    ['ig-story-shadow-word', 'ig-post-paper-letters', 'yt-thumb-big-number'],
+    ['ig-story-announce', 'ig-post-big-quote', 'yt-thumb-wd-big-date'],
+    ['ig-story-paper-letters', 'ig-post-shadow-word', 'yt-thumb-minimal'],
+  ];
+  const cards = ['pf-story', 'pf-post', 'pf-wide'].map((cls, j) => {
+    const f = el('figure', `pf ${cls}`);
+    const imgs = SETS.map((set) => {
+      const img = el('img');
+      img.alt = '';
+      img.decoding = 'async';
+      img.dataset.src = `/templates/img/${set[j]}.webp`;
+      f.append(img);
+      return img;
+    });
+    fan.append(f);
+    return imgs;
+  });
+  let k = 0;
+  let timer = 0;
+  let loaded = false;
+  const show = (n) => cards.forEach((imgs, j) => setTimeout(() => imgs.forEach((img, q) => img.classList.toggle('on', q === n)), j * 380));
+  watch(fan, (v) => {
+    clearInterval(timer);
+    if (!v) return;
+    if (!loaded) {
+      loaded = true;
+      cards.flat().forEach((img) => (img.src = img.dataset.src));
+      show(k);
+    }
+    if (!reduced) timer = setInterval(() => show((k = (k + 1) % SETS.length)), 3800);
+  }, '100px');
+}
+
 function setupFeatures() {
   live($('#feature-canvas'), 'liquid-prism', { paint: cover($('#feature-canvas')), speed: 0.3 });
+  setupPostsTile();
+  // The 3D tile keeps its object to the right of the words.
+  if (byId.has('gem-light')) {
+    live($('#feature-3d'), 'gem-light', {
+      paint: cover($('#feature-3d')), speed: 0.5,
+      prepare: (st) => {
+        st.elements.forEach((el) => (el.x = 0.72));
+        st.shape.cx = 0.72;
+        return st;
+      },
+    });
+  }
 
   const SNIPPETS = [
     ['CSS', '.hero {\n  background:\n    radial-gradient(at 22% 30%, #7c5cff 0, transparent 55%),\n    radial-gradient(at 80% 70%, #ff5e8a 0, transparent 50%),\n    #0b0b12;\n}'],
@@ -884,7 +1168,7 @@ function setupFeatures() {
 // ---- Templates gallery
 
 const FEATURED = [
-  'aura-phantom-arc', 'kaleido-bloom', 'black-hole', 'liquid-chrome', 'aurora-night', 'candy-swirl',
+  'voice-orb', 'dusk-lens', 'spectrum-eclipse', 'wave-sphere', 'aura-phantom-arc', 'kaleido-bloom', 'black-hole', 'liquid-chrome', 'aurora-night', 'candy-swirl',
   'ring-of-fire', 'teal-eclipse', 'lava', 'aura-iris-halo', 'sparko', 'blue-satin', 'prism-leak',
   'rainbow-flame', 'molten-silk', 'particle-sphere', 'liquid-prism', 'chromatic-eclipse',
   'aura-galactic-bloom', 'aura-sakura', 'aura-rainbow-flare', 'aurora', 'aura-neon-rain', 'apple-magnify',
@@ -901,7 +1185,7 @@ function setupGallery() {
   const hoverCanvas = { el: null };
   const hover = live(gallery, order[0], { active: false, paint: (src) => hoverCanvas.el && cover(hoverCanvas.el)(src) });
 
-  const SHOWN_CATEGORIES = ['all', 'everyday', 'aura', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
+  const SHOWN_CATEGORIES = ['all', 'new', 'afterimage', 'earth', 'everyday', 'clean', '3d', 'neon', 'aura', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
   const cats = PRESET_CATEGORIES.filter((c) => SHOWN_CATEGORIES.includes(c.id) && (c.id === 'all' || SCENE_PRESETS.some((p) => p.tags?.includes(c.id))));
   cats.forEach((c) => {
     const b = document.createElement('button');
@@ -940,6 +1224,12 @@ function setupGallery() {
       pro.className = 'card-pro';
       pro.textContent = 'PRO';
       a.append(pro);
+    }
+    if (p.tags?.includes('new')) {
+      const fresh = document.createElement('span');
+      fresh.className = 'card-new';
+      fresh.textContent = 'NEW';
+      a.append(fresh);
     }
     let painted = false;
     watch(a, (v) => {
@@ -1000,10 +1290,296 @@ function setupGallery() {
   });
 }
 
+// ---- What's new: the latest presets playing on a stage (pick one, or let them take turns), and
+// the changelog from js/whats-new.js: the latest release's highlights (its first items), the rest
+// of it and the older releases behind Show more.
+
+const NEWS_PICKS = 5; // with the "+N more" tile, three even rows of two
+const NEWS_HIGHLIGHTS = 6;
+/** The page keeps each change to a line: its short text, or its first sentence. */
+const firstSentence = (t) => (String(t).match(/^.*?[.!?](?=\s|$)/) || [t])[0];
+
+function setupNews() {
+  const stage = $('#news-canvas');
+  const picksEl = $('#news-picks');
+  const list = $('#news-list');
+  if (!stage || !list) return;
+  const ids = (RELEASES.find((r) => r.items.some((it) => it.presets?.length))?.items.find((it) => it.presets?.length)?.presets || []).filter((id) => byId.has(id)).slice(0, NEWS_PICKS);
+  const nameEl = $('#news-name');
+  const openEl = $('#news-open');
+  let current = 0;
+  let timer = 0;
+  const player = ids.length ? live(stage, ids[0], { paint: cover(stage), speed: 0.7 }) : null;
+  const picks = ids.map((id, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'news-pick';
+    b.setAttribute('role', 'tab');
+    const c = document.createElement('canvas');
+    c.width = 240;
+    c.height = 150;
+    const label = document.createElement('span');
+    label.textContent = byId.get(id).name;
+    b.append(c, label);
+    b.addEventListener('click', () => {
+      show(i);
+      restart();
+    });
+    let painted = false;
+    watch(b, (v) => {
+      if (v && !painted) {
+        painted = true;
+        paintThumb(c, id);
+      }
+    }, '200px');
+    picksEl.append(b);
+    return b;
+  });
+  const fresh = SCENE_PRESETS.filter((p) => p.tags?.includes('new')).length;
+  if (fresh > ids.length) {
+    const all = document.createElement('a');
+    all.className = 'news-pick news-all';
+    all.href = '#templates';
+    all.innerHTML = `<b>+${fresh - ids.length}</b><span>more new presets</span>`;
+    all.addEventListener('click', () => $$('#filters .filter').find((b) => b.textContent === 'New')?.click());
+    picksEl.append(all);
+  }
+  function show(i) {
+    current = (i + ids.length) % ids.length;
+    const id = ids[current];
+    player?.setPreset(id);
+    nameEl.textContent = byId.get(id).name;
+    openEl.href = studioLink(id);
+    picks.forEach((b, k) => {
+      b.classList.toggle('on', k === current);
+      b.setAttribute('aria-selected', String(k === current));
+    });
+    wake();
+  }
+  function restart() {
+    clearInterval(timer);
+    if (!reduced) timer = setInterval(() => show(current + 1), 7000);
+  }
+  if (ids.length) {
+    show(0);
+    watch(stage, (v) => (v ? restart() : clearInterval(timer)));
+  }
+
+  const extra = [];
+  RELEASES.forEach((r, ri) => {
+    const rel = document.createElement('article');
+    rel.className = `news-release${ri === 0 ? ' latest' : ''}`;
+    if (ri > 0) {
+      rel.hidden = true;
+      extra.push(rel);
+    }
+    const head = document.createElement('header');
+    head.innerHTML = `<time datetime="${r.date}">${formatDate(r.date)}</time>${ri === 0 ? '<span class="news-latest">Latest</span>' : ''}`;
+    const h3 = document.createElement('h3');
+    h3.textContent = r.title;
+    const grid = document.createElement('div');
+    grid.className = 'news-items';
+    r.items.forEach((it, k) => {
+      const item = document.createElement('div');
+      item.className = `news-item tone-${it.tone || 'violet'}`;
+      if (ri === 0 && k >= NEWS_HIGHLIGHTS) {
+        item.hidden = true;
+        extra.push(item);
+      }
+      const ic = document.createElement('span');
+      ic.className = 'news-icon';
+      ic.append(icon(it.icon || 'sparkles', 18));
+      const body = document.createElement('div');
+      const t = document.createElement('h4');
+      t.textContent = it.title;
+      const d = document.createElement('p');
+      d.textContent = it.short || firstSentence(it.text);
+      body.append(t, d);
+      item.append(ic, body);
+      grid.append(item);
+    });
+    rel.append(head, h3, grid);
+    list.append(rel);
+  });
+  const more = $('#news-more');
+  more.hidden = !extra.length;
+  more.addEventListener('click', () => {
+    const open = more.getAttribute('aria-expanded') !== 'true';
+    extra.forEach((el) => (el.hidden = !open));
+    more.setAttribute('aria-expanded', String(open));
+    more.textContent = open ? 'Show less' : 'Show more';
+    // Closing brings the section's top back into view rather than leaving you far below it.
+    if (!open) list.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+  });
+}
+
+// ---- What's next: the Motion graphics card is drawn onto the page like a frame in a design tool
+// (a cursor drags it out, with its size shown), then its content animates in like motion graphics.
+
+/**
+ * The composition in the motion graphics card: four UI scenes (a kinetic title, a message thread,
+ * a Dynamic Island export and a lower third) play one after another, like clips on the timeline
+ * under them. Runs only while the card is on screen.
+ */
+function mographReel(card) {
+  const comp = $('.mg-comp', card);
+  const scenes = $$('.mg-scene', comp);
+  const clips = $$('.tl-clip', comp);
+  const head = $('.tl-head', comp);
+  const pct = $('.isl-pct', comp);
+  const LENGTHS = [4.4, 5.8, 5.4, 4.6];
+  const OUT = 0.55;
+  clips.forEach((c, i) => c.style.setProperty('--d', LENGTHS[i]));
+  const smooth = (x) => x * x * (3 - 2 * x);
+  let i = -1;
+  let sceneStart = 0;
+  let pausedAt = 0;
+  let raf = 0;
+  let running = false;
+  function show(n, now) {
+    scenes.forEach((s, k) => k !== n && s.classList.remove('on', 'play', 'out'));
+    clips.forEach((c, k) => c.classList.toggle('on', k === n));
+    const s = scenes[n];
+    s.classList.remove('play', 'out');
+    void s.offsetWidth; // restart its animations
+    s.classList.add('on', 'play');
+    i = n;
+    sceneStart = now;
+  }
+  function tick(now) {
+    raf = requestAnimationFrame(tick);
+    let t = (now - sceneStart) / 1000;
+    if (t >= LENGTHS[i]) {
+      show((i + 1) % scenes.length, now);
+      t = 0;
+    } else if (t >= LENGTHS[i] - OUT) scenes[i].classList.add('out');
+    const c = clips[i];
+    head.style.transform = `translateX(${c.offsetLeft + c.offsetWidth * Math.min(1, t / LENGTHS[i]) - 1}px)`;
+    // The island's percentage follows its progress bar (1.2 s to 3.1 s into the scene).
+    if (i === 2) pct.textContent = `${Math.round(smooth(Math.min(1, Math.max(0, (t - 1.2) / 1.9))) * 100)}%`;
+  }
+  if (reduced) {
+    // One still frame: the message thread, finished.
+    scenes[1].classList.add('on', 'play');
+    clips[1].classList.add('on');
+    requestAnimationFrame(() => (head.style.transform = `translateX(${clips[1].offsetLeft + clips[1].offsetWidth * 0.8}px)`));
+    return { start() {}, stop() {} };
+  }
+  return {
+    start() {
+      if (running) return;
+      running = true;
+      comp.classList.remove('paused');
+      const now = performance.now();
+      if (i < 0) show(0, now);
+      else sceneStart += now - pausedAt;
+      raf = requestAnimationFrame(tick);
+    },
+    stop() {
+      if (!running) return;
+      running = false;
+      cancelAnimationFrame(raf);
+      pausedAt = performance.now();
+      comp.classList.add('paused');
+    },
+  };
+}
+
+function setupMograph() {
+  const card = $('#mograph');
+  const reel = mographReel(card);
+  // For automated checks, on a local copy only.
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.hueloopHome = { reel };
+  bigLive(card, $('.mg-bg', card), 'aura-aurora-mesh', { speed: 0.5 });
+  // Letters of the title, for the kinetic type
+  const title = $('.mg-title', card);
+  const text = title.textContent;
+  title.setAttribute('aria-label', text);
+  title.textContent = '';
+  [...text].forEach((c, i) => {
+    const span = document.createElement('span');
+    span.className = 'ch';
+    span.setAttribute('aria-hidden', 'true');
+    span.textContent = c;
+    span.style.setProperty('--i', i);
+    title.append(span);
+  });
+  $$('.mg-chips span', card).forEach((el, i) => el.style.setProperty('--i', i));
+  if (reduced) {
+    card.classList.add('live');
+    return;
+  }
+  // The reel plays while the card is on screen, once the frame has been drawn.
+  let onScreen = false;
+  watch(card, (v) => {
+    onScreen = v;
+    if (card.classList.contains('live')) (v ? reel.start() : reel.stop());
+  }, '80px');
+  card.classList.add('armed');
+  const marquee = $('.mg-marquee', card);
+  const size = $('.mg-size', card);
+  const cursor = $('.mg-cursor', card);
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const frames = (ms, fn) => new Promise((resolve) => {
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms);
+      fn(k);
+      if (k < 1) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
+  });
+  const at = (x, y) => (cursor.style.transform = `translate(${x}px, ${y}px)`);
+  let played = false;
+  async function play() {
+    played = true;
+    const W = card.offsetWidth;
+    const H = card.offsetHeight;
+    // The cursor comes in to the top-left corner...
+    await frames(600, (k) => {
+      const e = ease(k);
+      at(-60 + 60 * e, -50 + 50 * e);
+      cursor.style.opacity = String(k);
+    });
+    await wait(150);
+    card.classList.add('dragging');
+    // ...and drags out the frame, its size counting up beside it.
+    await frames(1400, (k) => {
+      const e = ease(k);
+      marquee.style.setProperty('--w', `${W * e}px`);
+      marquee.style.setProperty('--h', `${H * e}px`);
+      size.textContent = `${Math.round(W * e)} × ${Math.round(H * e)}`;
+      at(W * e, H * e);
+    });
+    card.classList.add('placed');
+    await wait(450);
+    card.classList.add('live');
+    if (onScreen) reel.start();
+    await frames(700, (k) => at(W - 60 * ease(k), H + 24 * ease(k)));
+    cursor.style.opacity = '0';
+    await wait(700);
+    card.classList.add('settled');
+  }
+  watch(card, (v) => {
+    if (v && !played) play();
+  }, '0px', 0.55);
+}
+
 // ---- Pricing, from the store settings in js/config.js
 
 function setupPricing() {
   $$('[data-price="monthly"]').forEach((el) => (el.textContent = PRO.priceMonthly));
+  // The monthly plan's tag ("Launch price") and, if set, an earlier price crossed out.
+  $$('[data-price-was="monthly"]').forEach((el) => {
+    el.textContent = PRO.priceMonthlyWas || '';
+    el.hidden = !PRO.priceMonthlyWas;
+  });
+  $$('[data-price-deal]').forEach((el) => {
+    el.textContent = PRO.priceMonthlyTag || '';
+    el.hidden = !PRO.priceMonthlyTag;
+  });
   $$('[data-price="lifetime"]').forEach((el) => (el.textContent = PRO.priceLifetime));
   $$('[data-checkout]').forEach((a) => {
     const url = a.dataset.checkout === 'monthly' ? PRO.checkoutMonthly : PRO.checkoutLifetime;
@@ -1045,8 +1621,11 @@ function start() {
   heroIntro();
   setupHow();
   setupFeatures();
+  setupNews();
   setupGallery();
-  setupFinal();
+  bigLive($('.final'), $('#final-canvas'), 'ring-of-fire', { speed: 0.55, offset: 0.3 });
+  setupMograph();
+  setupApp();
   onScroll();
   wake();
 }

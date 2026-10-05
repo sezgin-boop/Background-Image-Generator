@@ -1,0 +1,228 @@
+// Controls for the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): the
+// style's own palettes as small live previews, and a few plain sliders for how it looks and moves.
+
+import { h, icon, toast } from './dom.js';
+import { slider, segmented, note, custom } from './controls.js';
+import { STYLE_MODES, STYLE_INFO, STYLE_PALETTES, applyStylePalette, surpriseStyle } from '../styles.js';
+import { clone } from '../state.js';
+import { renderThumbnailAsync } from '../export.js';
+
+const is = (...modes) => (s) => modes.includes(s.shape.mode);
+const motion = (s) => s.output === 'motion';
+
+/** Until its preview is drawn, a palette shows as a soft blend of its colors. */
+export function swatchCss(colors) {
+  return `linear-gradient(135deg, ${colors.map((c, i) => `${c} ${Math.round((i / Math.max(1, colors.length - 1)) * 100)}%`).join(', ')})`;
+}
+
+const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 30));
+const cancelIdle = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : clearTimeout(id));
+// Previews kept while the page is open, by style, palette and the style's settings (the newest
+// few hundred; older ones are let go).
+const previewCache = new Map();
+function cachePreview(key, url) {
+  previewCache.set(key, url);
+  if (previewCache.size > 240) previewCache.delete(previewCache.keys().next().value);
+}
+
+/**
+ * The style's palettes, each as a small preview of the design in those colors (what a click
+ * gives). Previews are drawn one at a time when the browser is idle, only while they are on
+ * screen, and again a moment after the style's settings change.
+ */
+function paletteChips(store, mode) {
+  const list = STYLE_PALETTES[mode];
+  const imgs = [];
+  const btns = list.map((p) => {
+    const img = h('img', { alt: '', decoding: 'async', draggable: 'false' });
+    img.addEventListener('load', () => img.classList.add('ready'));
+    imgs.push(img);
+    return h('button', {
+      type: 'button', class: 'style-chip', title: `${p.name}: use these colors`,
+      onclick: () => store.update((s) => applyStylePalette(s, mode, p), { path: 'gradient.stops' }),
+    }, h('span', { class: 'style-thumb', style: { background: swatchCss(p.colors) } }, img, h('span', { class: 'style-check' }, icon('check', 11))),
+    h('span', { class: 'style-chip-name' }, p.name));
+  });
+  const el = h('div', { class: 'ctl style-chips' }, btns);
+
+  let drawnKey = '';
+  let queue = [];
+  let job = 0;
+  let wait = 0;
+  // What the previews depend on besides the colors: the style's settings, the color spots and seed.
+  const lookKey = (st) => JSON.stringify([st.style?.[mode], st.gradient.stops.map((x) => [x.pos, x.x, x.y]), st.distort.seed, st.canvas.width / st.canvas.height > 1]);
+  const onScreen = () => el.isConnected && el.offsetParent !== null;
+
+  let gen = 0;
+  function drawNext() {
+    job = 0;
+    const next = queue.shift();
+    if (!next || !onScreen()) return;
+    const { i, key, base } = next;
+    const mine = gen;
+    const show = (url) => {
+      if (url && mine === gen && imgs[i].getAttribute('src') !== url) imgs[i].src = url;
+      if (mine === gen && queue.length) job = idle(drawNext);
+    };
+    if (previewCache.has(key)) {
+      show(previewCache.get(key));
+      return;
+    }
+    let pending;
+    try {
+      const st = clone(base);
+      applyStylePalette(st, mode, list[i]);
+      pending = renderThumbnailAsync(st, 160, 100);
+    } catch (e) {
+      pending = Promise.reject(e);
+    }
+    pending
+      .then((url) => {
+        cachePreview(key, url);
+        show(url);
+      })
+      .catch(() => show(''));
+  }
+  function refresh() {
+    wait = 0;
+    const state = store.state;
+    if (!onScreen() || state.shape.mode !== mode) return;
+    const look = lookKey(state);
+    if (look === drawnKey) return;
+    drawnKey = look;
+    // A light copy: just the style and its colors, without objects, marks, text or pictures.
+    const base = clone(state);
+    base.elements = [];
+    base.shapes = [];
+    base.tracks = [];
+    base.text.on = false;
+    base.image.on = false;
+    base.canvas.width = 1600;
+    base.canvas.height = 1000;
+    queue = list.map((p, i) => ({ i, key: `${mode}:${p.name}:${look}`, base }));
+    gen++;
+    if (job) cancelIdle(job);
+    job = idle(drawNext);
+  }
+  const later = (ms) => {
+    clearTimeout(wait);
+    wait = setTimeout(refresh, ms);
+  };
+  if (window.IntersectionObserver) new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && later(120)).observe(el);
+
+  return custom(el, {
+    when: is(mode),
+    sync(state) {
+      const now = state.gradient.stops.map((st) => st.color.toLowerCase()).join();
+      btns.forEach((b, i) => b.classList.toggle('active', list[i].colors.map((c) => c.toLowerCase()).join() === now));
+      if (lookKey(store.state) !== drawnKey) later(drawnKey ? 700 : 150);
+    },
+  });
+}
+
+const cycles = (off) => (v) => (v > 0 ? `${v}×` : off);
+const offOr = (v) => (v > 0 ? v.toFixed(2) : 'Off');
+
+/** "New Sky": another of the style's palettes with new settings and a new seed. */
+function surpriseButton(store, mode) {
+  const el = h('div', { class: 'ctl style-surprise' },
+    h('button', { type: 'button', class: 'btn small', title: `A new ${STYLE_INFO[mode].label.toLowerCase()}: another palette, new settings and a new seed`, onclick: () => {
+      let pal = null;
+      store.update((s) => { pal = surpriseStyle(s); }, { path: '*' });
+      store.commit();
+      if (pal) toast(`${STYLE_INFO[mode].label} · ${pal.name}`);
+    } }, icon('dice', 14), `Surprise: a new ${STYLE_INFO[mode].label.toLowerCase()}`));
+  return custom(el, { when: is(mode) });
+}
+
+const DIRECTIONS = [
+  { value: 'up', label: 'Up' }, { value: 'right', label: 'Right' }, { value: 'down', label: 'Down' }, { value: 'left', label: 'Left' },
+];
+
+export function styleControls(store) {
+  const R = (mode, key, o) => slider(store, { path: `style.${mode}.${key}`, when: is(mode), ...o });
+  return [
+    ...STYLE_MODES.map((m) => note(STYLE_INFO[m].hint, { when: is(m) })),
+    ...STYLE_MODES.map((m) => paletteChips(store, m)),
+    ...STYLE_MODES.map((m) => surpriseButton(store, m)),
+    // Sky
+    R('sky', 'scale', { label: 'Cloud size', min: 0, max: 1, step: 0.01 }),
+    R('sky', 'cover', { label: 'Cloud cover', min: 0, max: 1, step: 0.01, hint: 'How much of the sky the clouds fill' }),
+    R('sky', 'warp', { label: 'Billow', min: 0, max: 1.5, step: 0.01, hint: 'How much the clouds curl and billow' }),
+    R('sky', 'softness', { label: 'Softness', min: 0, max: 1, step: 0.01 }),
+    R('sky', 'horizon', { label: 'Horizon light', min: 0, max: 1, step: 0.01, hint: 'Where the sky turns lighter toward the bottom' }),
+    R('sky', 'wind', { label: 'Wind', min: 0, max: 1, step: 0.01, when: (s) => is('sky')(s) && motion(s), hint: 'How far the clouds drift in one loop' }),
+    segmented(store, { path: 'style.sky.direction', label: 'Direction', when: (s) => is('sky')(s) && motion(s), options: DIRECTIONS }),
+    R('sky', 'speed', { label: 'Change', min: 0, max: 4, step: 1, integer: true, when: (s) => is('sky')(s) && motion(s), hint: 'How many times the clouds change shape per loop', format: (v) => (v > 0 ? `${v}×` : 'Off') }),
+    // Aurora
+    R('aurora', 'scale', { label: 'Size', min: 0, max: 1, step: 0.01 }),
+    R('aurora', 'fold', { label: 'Fold', min: 0, max: 1.5, step: 0.01, hint: 'How much the band of light curves' }),
+    R('aurora', 'height', { label: 'Curtain height', min: 0, max: 1, step: 0.01 }),
+    R('aurora', 'position', { label: 'Band height', min: 0, max: 1, step: 0.01, hint: 'Where the band of light sits' }),
+    R('aurora', 'stars', { label: 'Stars', min: 0, max: 1, step: 0.01 }),
+    segmented(store, { path: 'style.aurora.direction', label: 'Rises', when: is('aurora'), options: DIRECTIONS }),
+    R('aurora', 'drift', { label: 'Drift', min: 0, max: 1, step: 0.01, when: (s) => is('aurora')(s) && motion(s), hint: 'How far the curtains travel along the band in one loop' }),
+    R('aurora', 'speed', { label: 'Dance', min: 0, max: 4, step: 1, integer: true, when: (s) => is('aurora')(s) && motion(s), hint: 'How many times the rays shimmer and change per loop', format: (v) => (v > 0 ? `${v}×` : 'Off') }),
+    // Flow
+    R('flow', 'scale', { label: 'Scale', min: 0, max: 1, step: 0.01 }),
+    R('flow', 'distortion', { label: 'Distortion', min: 0, max: 1.5, step: 0.01 }),
+    R('flow', 'swirl', { label: 'Swirl', min: -1, max: 1, step: 0.01, hint: 'Twists the colors around the focus point' }),
+    slider(store, { path: 'shape.meshSoftness', label: 'Blend', min: 0.5, max: 4, step: 0.05, when: is('flow'), hint: 'Low = creamy blends, high = more defined spots' }),
+    R('flow', 'speed', { label: 'Speed', min: 0, max: 4, step: 1, integer: true, when: (s) => is('flow')(s) && motion(s), hint: 'How many times the flow changes per loop', format: (v) => (v > 0 ? `${v}×` : 'Still') }),
+    // Retro
+    R('retro', 'size', { label: 'Blob size', min: 0, max: 1, step: 0.01 }),
+    R('retro', 'softness', { label: 'Softness', min: 0, max: 1, step: 0.01 }),
+    // Flow and Retro: the spots drift around
+    slider(store, { path: 'anim.meshMotion', label: 'Drift', min: 0, max: 1, step: 0.01, when: (s) => is('flow', 'retro')(s) && motion(s), hint: 'How far the color spots wander over a loop' }),
+    slider(store, { path: 'effects.grain', label: 'Grain', min: 0, max: 1, step: 0.005, when: is('retro') }),
+    // Mist
+    R('mist', 'ranges', { label: 'Ranges', min: 1, max: 8, step: 1, integer: true, hint: 'How many mountain ranges, one behind another' }),
+    R('mist', 'horizon', { label: 'Horizon', min: 0.1, max: 0.9, step: 0.01, hint: 'How much of the picture is sky' }),
+    R('mist', 'peaks', { label: 'Peaks', min: 0, max: 1, step: 0.01, hint: 'How tall the mountains rise' }),
+    R('mist', 'sharpness', { label: 'Sharp peaks', min: 0, max: 1, step: 0.01, hint: 'Rolling hills at 0, jagged peaks at 1' }),
+    R('mist', 'haze', { label: 'Haze', min: 0, max: 1, step: 0.01, hint: 'Mist between the ranges; far ranges fade into it' }),
+    R('mist', 'sun', { label: 'Sun', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The size of the sun (or moon)' }),
+    R('mist', 'sunX', { label: 'Sun position', min: 0, max: 1, step: 0.01, when: (s) => is('mist')(s) && s.style.mist.sun > 0 }),
+    R('mist', 'drift', { label: 'Drift', min: 0, max: 1, step: 0.01, when: (s) => is('mist')(s) && motion(s), hint: 'How far the ranges and the mist drift in one loop; nearer ranges move faster' }),
+    // Watercolor
+    segmented(store, { path: 'style.watercolor.wash', label: 'Wash', when: is('watercolor'), hint: 'Wet wash bleeds softly, Pools dries with dark edges, Glaze lays smooth, even color', options: [
+      { value: 'wet', label: 'Wet wash' }, { value: 'pools', label: 'Pools' }, { value: 'glaze', label: 'Glaze' },
+    ] }),
+    R('watercolor', 'size', { label: 'Wash size', min: 0, max: 1, step: 0.01 }),
+    R('watercolor', 'wetness', { label: 'Wetness', min: 0, max: 1, step: 0.01, hint: 'How far the paint bleeds and how ragged its edges are' }),
+    R('watercolor', 'pigment', { label: 'Pigment', min: 0.2, max: 1.6, step: 0.01, hint: 'How strong the paint is' }),
+    R('watercolor', 'edges', { label: 'Dry edges', min: 0, max: 1.5, step: 0.01, hint: 'Darker paint where each wash dried' }),
+    R('watercolor', 'blooms', { label: 'Blooms', min: 0, max: 1, step: 0.01, hint: 'Pale flowers where water ran back into the paint' }),
+    R('watercolor', 'granulation', { label: 'Granulation', min: 0, max: 1, step: 0.01, hint: 'Pigment settling into the grain of the paper' }),
+    R('watercolor', 'tooth', { label: 'Paper tooth', min: 0, max: 1, step: 0.01, hint: 'The paper\'s texture' }),
+    R('watercolor', 'warmth', { label: 'Paper warmth', min: 0, max: 1, step: 0.01 }),
+    R('watercolor', 'speed', { label: 'Bleed', min: 0, max: 4, step: 1, integer: true, when: (s) => is('watercolor')(s) && motion(s), hint: 'How many times the paint shifts per loop', format: cycles('Still') }),
+    slider(store, { path: 'anim.meshMotion', label: 'Drift', min: 0, max: 1, step: 0.01, when: (s) => is('watercolor')(s) && motion(s), hint: 'How far the washes wander over a loop' }),
+    // Silk
+    R('silk', 'folds', { label: 'Folds', min: 0, max: 1, step: 0.01, hint: 'Fewer, wider folds or many fine ones' }),
+    R('silk', 'depth', { label: 'Depth', min: 0, max: 1, step: 0.01, hint: 'How deep the folds are' }),
+    R('silk', 'drape', { label: 'Drape', min: 0, max: 1, step: 0.01, hint: 'How much the folds bend and billow' }),
+    R('silk', 'gather', { label: 'Gather', min: 0, max: 1, step: 0.01, hint: 'The folds gather together toward the top' }),
+    R('silk', 'angle', { label: 'Angle', min: -90, max: 90, step: 1, unit: '°' }),
+    R('silk', 'closeup', { label: 'Close-up', min: 0, max: 1, step: 0.01 }),
+    R('silk', 'light', { label: 'Light angle', min: -180, max: 180, step: 1, unit: '°' }),
+    R('silk', 'lustre', { label: 'Lustre', min: 0, max: 1, step: 0.01, hint: 'Soft satin at 0, glossy silk at 1' }),
+    R('silk', 'highlights', { label: 'Highlights', min: 0, max: 1.5, step: 0.01 }),
+    R('silk', 'weave', { label: 'Weave', min: 0, max: 1, step: 0.01, hint: 'A fine woven texture' }),
+    R('silk', 'speed', { label: 'Ripple', min: 0, max: 4, step: 1, integer: true, when: (s) => is('silk')(s) && motion(s), hint: 'How many times the folds roll past per loop', format: cycles('Still') }),
+    // Skyline
+    segmented(store, { path: 'style.skyline.city', label: 'City', when: is('skyline'), options: [
+      { value: 'downtown', label: 'Downtown' }, { value: 'towers', label: 'Towers' }, { value: 'oldtown', label: 'Old town' },
+    ] }),
+    R('skyline', 'rows', { label: 'Rows', min: 1, max: 3, step: 1, integer: true, hint: 'Rows of buildings, the far ones fading into haze' }),
+    R('skyline', 'height', { label: 'Height', min: 0, max: 1, step: 0.01 }),
+    R('skyline', 'density', { label: 'Density', min: 0, max: 1, step: 0.01, hint: 'Fewer, wider buildings or many narrow ones' }),
+    R('skyline', 'windows', { label: 'Lit windows', min: 0, max: 1, step: 0.01, format: offOr }),
+    R('skyline', 'horizon', { label: 'Ground line', min: 0.3, max: 0.95, step: 0.01, hint: 'Where the city stands' }),
+    R('skyline', 'haze', { label: 'Haze', min: 0, max: 1, step: 0.01 }),
+    R('skyline', 'sun', { label: 'Sun', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The size of the sun (or moon)' }),
+    R('skyline', 'sunX', { label: 'Sun position', min: 0, max: 1, step: 0.01, when: (s) => is('skyline')(s) && s.style.skyline.sun > 0 }),
+    R('skyline', 'water', { label: 'Reflection', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Water under the city that mirrors it' }),
+    R('skyline', 'twinkle', { label: 'Twinkle', min: 0, max: 4, step: 1, integer: true, when: (s) => is('skyline')(s) && motion(s), hint: 'How many times some windows switch on and off per loop', format: cycles('Off') }),
+  ];
+}

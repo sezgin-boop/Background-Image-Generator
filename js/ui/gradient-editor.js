@@ -21,6 +21,7 @@ export function gradientEditor(store, ui, getLut) {
       if (st) store.set(`gradient.stops.${ui.selectedStop}.color`, v, { commit: false });
     },
     onChange: () => store.commit(),
+    onOpen: () => store.keys?.hold([`gradient.stops.${ui.selectedStop}.color`]),
   });
   const posInput = h('input', { type: 'text', class: 'ctl-num pos-num', inputmode: 'decimal', 'aria-label': 'Stop position' });
   posInput.addEventListener('change', () => {
@@ -40,6 +41,8 @@ export function gradientEditor(store, ui, getLut) {
     h('span', { class: 'pos-wrap' }, posInput, h('span', { class: 'ctl-unit' }, '%')),
     delBtn);
 
+  // Changes to all the stops at once: animated colors and positions become keys at the playhead.
+  const keyed = (fn) => (store.keys?.applyMany ?? store.update.bind(store))(fn, { path: 'gradient.stops' });
   const harmonySel = h('select', { 'aria-label': 'Harmony' }, HARMONIES.map((o) => h('option', { value: o.id }, o.label)));
   const tools = h('div', { class: 'grad-tools' },
     h('div', { class: 'select-wrap grow' }, harmonySel, icon('chevron', 14)),
@@ -50,19 +53,19 @@ export function gradientEditor(store, ui, getLut) {
         const [, , hue] = hexToOklch(base);
         const n = store.state.gradient.stops.length;
         const colors = harmonyPalette(harmonySel.value, hue, n);
-        store.update((s) => {
+        keyed((s) => {
           [...s.gradient.stops].sort((a, b) => a.pos - b.pos).forEach((st, i) => (st.color = colors[i]));
-        }, { path: 'gradient.stops' });
+        });
       },
     }, 'Apply'),
-    h('button', { type: 'button', class: 'icon-btn', title: 'Random palette from this harmony', onclick: () => store.update((s) => randomizeColors(s, harmonySel.value), { path: 'gradient.stops' }) }, icon('dice', 15)),
-    h('button', { type: 'button', class: 'icon-btn', title: 'Reverse gradient', onclick: () => store.update((s) => s.gradient.stops.forEach((st) => (st.pos = 1 - st.pos)), { path: 'gradient.stops' }) }, icon('reverse', 15)),
+    h('button', { type: 'button', class: 'icon-btn', title: 'Random palette from this harmony', onclick: () => keyed((s) => randomizeColors(s, harmonySel.value)) }, icon('dice', 15)),
+    h('button', { type: 'button', class: 'icon-btn', title: 'Reverse gradient', onclick: () => keyed((s) => s.gradient.stops.forEach((st) => (st.pos = 1 - st.pos))) }, icon('reverse', 15)),
     h('button', {
       type: 'button', class: 'icon-btn', title: 'Distribute stops evenly',
-      onclick: () => store.update((s) => {
+      onclick: () => keyed((s) => {
         const sorted = [...s.gradient.stops].sort((a, b) => a.pos - b.pos);
         sorted.forEach((st, i) => (st.pos = i / (sorted.length - 1)));
-      }, { path: 'gradient.stops' }),
+      }),
     }, icon('distribute', 15)));
 
   const root = h('div', { class: 'ctl ctl-gradient' }, wrap, inspector, tools);

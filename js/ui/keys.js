@@ -6,6 +6,7 @@ import { animate, trackValue, kindOf, keyablePath, waveShape, pathSeed, MAX_TRAC
 import { getPath } from '../state.js';
 import { hexToOklch, oklchToHex } from '../color.js';
 import { TYPE_LABEL } from './objects.js';
+import { SHAPE_LABEL } from './shapes-panel.js';
 
 const clone = (v) => (Array.isArray(v) ? v.map((p) => (Array.isArray(p) ? [...p] : p)) : v);
 
@@ -25,6 +26,10 @@ export function pathGroup(state, path) {
     return `${TYPE_LABEL[el?.type] || 'Object'} ${+p[1] + 1}`;
   }
   if (p[0] === 'gradient' && p[1] === 'stops') return `Color stop ${+p[2] + 1}`;
+  if (p[0] === 'shapes') {
+    const sh = state.shapes?.[+p[1]];
+    return `${SHAPE_LABEL[sh?.kind] || 'Shape'} ${+p[1] + 1}`;
+  }
   if (p[0] === 'patterns') return `Pattern ${+p[1] + 1}`;
   if (p[0] === 'distort' && /^(warp|liquid|warpScale|warpDetail|flow|seed|blur|blurFocus)$/.test(p[1])) return 'Warp';
   return GROUPS[p[0]] || humanize(p[0]);
@@ -93,11 +98,13 @@ export function createKeys({ store, ui }) {
     return tr;
   }
 
-  // Edits to an animated setting become keys at the current time.
+  // Edits to an animated setting become keys at the current time. While the preview plays, it
+  // stops on the moment shown first (see ui.hold), so the key lands where the change was seen.
   store.keyHook = (path, value) => {
     const tr = find(path);
     if (!tr || tr.on === false) return false;
     if (kindOf(value) !== kindOf(getPath(store.state, path))) return false;
+    ui.hold?.();
     const t = now();
     if (tr.mode === 'wave') {
       const w = tr.wave;
@@ -133,6 +140,7 @@ export function createKeys({ store, ui }) {
   /** Key button: add a key here, or remove the key under the playhead. */
   function toggle(path, m) {
     if (!keyablePath(path)) return;
+    ui.hold?.();
     let tr = find(path);
     const value = getPath(display(), path);
     if (value === undefined) return;
@@ -159,6 +167,7 @@ export function createKeys({ store, ui }) {
   /** Oscillate a setting around its current value. */
   function addWave(path, m) {
     if (!keyablePath(path)) return;
+    ui.hold?.();
     const value = getPath(display(), path);
     const kind = kindOf(value);
     if (kind !== 'num' && kind !== 'color') {
@@ -301,8 +310,107 @@ export function createKeys({ store, ui }) {
     menuEl.style.top = `${r.bottom + mr.height + 8 > window.innerHeight ? r.top - mr.height - 4 : r.bottom + 4}px`;
   }
 
+  /** Every color in the design that can be animated: "gradient.stops.0.color", "elements.1.color"... */
+  function colorPaths(state = store.state) {
+    const out = [];
+    const walk = (v, path) => {
+      if (kindOf(v) === 'color') {
+        if (keyablePath(path)) out.push(path);
+      } else if (v && typeof v === 'object') {
+        for (const [k, x] of Object.entries(v)) walk(x, path ? `${path}.${k}` : k);
+      }
+    };
+    for (const [k, v] of Object.entries(state)) if (k !== 'tracks') walk(v, k);
+    return out;
+  }
+
+  /** One button for several settings (all the colors, or a color shown once for several paths). */
+  function statusMany(paths) {
+    const st = paths.map(status);
+    if (st.every((x) => x === 'none')) return 'none';
+    return st.some((x) => x === 'key') ? 'key' : 'track';
+  }
+
+  /** Key them all at the current time, or take their keys here away. */
+  function toggleMany(paths, m) {
+    ui.hold?.();
+    const view = display();
+    const ok = paths.filter((p) => keyablePath(p) && getPath(view, p) !== undefined);
+    if (!ok.length) return;
+    const st = statusMany(ok);
+    const t = now();
+    if (st === 'key') {
+      for (const p of ok) {
+        const tr = find(p);
+        if (!tr || tr.mode === 'wave') continue;
+        const i = keyAt(tr, t);
+        if (i >= 0) tr.keys.splice(i, 1);
+        if (!tr.keys.length) store.state.tracks = store.state.tracks.filter((x) => x !== tr);
+      }
+      changed();
+      return;
+    }
+    const fresh = ok.filter((p) => !find(p));
+    if (store.state.tracks.length + fresh.length > MAX_TRACKS) {
+      toast(`Up to ${MAX_TRACKS} settings can be animated: this would be ${store.state.tracks.length + fresh.length}.`);
+      return;
+    }
+    for (const p of ok) {
+      // Each gets its own name in the keyframe editor ("Color stop 2 · Color"), not the button's.
+      const tr = find(p) || newTrack(p, ok.length > 1 ? undefined : m);
+      if (!tr || tr.mode === 'wave') continue;
+      const i = keyAt(tr, t);
+      if (i >= 0) tr.keys[i].v = clone(getPath(view, p));
+      else insertKey(tr, t, getPath(view, p));
+    }
+    changed();
+    if (st === 'none') toast(m?.hint || 'Keyframe added. Move the playhead, then change the color to animate it.', { ms: 4200 });
+  }
+
+  /**
+   * A change to many settings at once (a color variation, a palette, a harmony): the animated ones
+   * become keys at the current time, as if each were changed by hand; the others just change.
+   */
+  function applyMany(fn, opts = {}) {
+    const s = store.state;
+    if (!s.tracks.length) return store.update(fn, opts);
+    const next = structuredClone(s);
+    fn(next);
+    const changes = {};
+    let same = true;
+    const walk = (a, b, path) => {
+      if (!same) return;
+      if (b && typeof b === 'object' && kindOf(b) === 'other') {
+        if (!a || typeof a !== 'object' || Array.isArray(a) !== Array.isArray(b) || (Array.isArray(b) && a.length !== b.length)) {
+          same = false;
+          return;
+        }
+        for (const k of Object.keys(b)) walk(a[k], b[k], path ? `${path}.${k}` : k);
+        return;
+      }
+      if (path && (find(path) || JSON.stringify(a) !== JSON.stringify(b))) changes[path] = b;
+    };
+    for (const k of Object.keys(next)) if (k !== 'tracks') walk(s[k], next[k], k);
+    // Stops added or taken away: the change is too big to key; it just happens.
+    if (!same) return store.update(fn, opts);
+    store.setMany(changes, opts);
+  }
+
+  /** About to edit these settings (a color picker opening): if one is animated, stop on this moment. */
+  function hold(paths) {
+    if (paths.some((p) => {
+      const tr = find(p);
+      return tr && tr.on !== false;
+    })) ui.hold?.();
+  }
+
   const controller = {
     meta,
+    hold,
+    colorPaths,
+    statusMany,
+    toggleMany,
+    applyMany,
     display,
     find,
     status,

@@ -38,7 +38,7 @@ export function randomScene(state) {
   randomizeColors(s);
 
   const sh = s.shape;
-  sh.mode = pick(['curves', 'curves', 'mesh', 'mesh', 'linear', 'radial', 'noise', 'noise', 'conic', 'spiral', 'diamond']);
+  sh.mode = pick(['curves', 'curves', 'mesh', 'mesh', 'linear', 'radial', 'noise', 'noise', 'conic', 'spiral', 'diamond', 'flow', 'retro', 'silk']);
   sh.angle = Math.round(range(0, 360));
   sh.cx = round(range(0.2, 0.8));
   sh.cy = round(range(0.2, 0.8));

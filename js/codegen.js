@@ -148,12 +148,16 @@ function objectLayers(state) {
       layers.push({ x: el.x, y: el.y, r: R * 1.01, stops: [{ color: el.type === 'planet' && el.lightSide > 1 ? dark : light, a: 1, pos: 0 }, { color: mid, a: 1, pos: 0.7 }, { color: dark, a: 1, pos: 0.93 }, { color: rim, a: 1, pos: 0.975 }, { color: rim, a: 0, pos: 1 }] });
     } else if (el.type === 'halo') {
       layers.push({ x: el.x, y: el.y, r: R * 1.2, stops: [{ color: el.glowColor || el.color, a: 0, pos: 0 }, { color: el.glowColor || el.color, a: 0, pos: 0.7 }, { color: el.color, a: 1, pos: 0.83 }, { color: el.glowColor || el.color, a: 0, pos: 1 }] });
+    } else if (el.type === 'streaks') {
+      // A soft glow in the streaks' color; the streaks themselves need the live version.
+      layers.push({ x: el.x, y: el.y, r: Math.max(0.2, (el.size || 1) * 0.6), stops: [{ color: el.glowColor, a: 0.35, pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
+      skipped.add('light streaks');
     } else if (el.type === 'sparks') {
       // The warm glow the sparks rise from; the sparks themselves need the live version.
       if (el.haze > 0) layers.push({ x: el.x, y: el.y, r: Math.max(0.1, (el.rise || 0.8) * 0.45), stops: [{ color: el.glowColor, a: Math.min(0.7, el.haze * 0.35), pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
       skipped.add('sparks');
     } else {
-      skipped.add({ orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams' }[el.type] || 'objects');
+      skipped.add({ orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams', shape3d: '3D shapes', rings: 'light rings', pills: 'glass stacks', ribbon: 'light ribbons' }[el.type] || 'objects');
     }
   }
   // Stops must run from 0 to 1 in order (SwiftUI and Flutter reject anything else).
@@ -190,6 +194,7 @@ export function buildModel(state, samples) {
   if ((d.warp || 0) + (d.liquid || 0) > 0.2) notes.push('warp');
   if (state.text?.on) notes.push('text');
   if (state.image?.on && state.image.asset) notes.push('the image layer');
+  if ((state.shapes || []).some((sh) => sh.on !== false)) notes.push('drawn shapes');
   let model;
   const native = gradientOnly(state) || !samples;
   const [layers, skipped] = native ? objectLayers(state) : [[], []];
@@ -391,7 +396,8 @@ export function toTailwind(m) {
 
 // ------------------------------------------------------------------ SVG
 
-export function toSVG(m) {
+/** The SVG version of a design model: its <defs> entries and its drawing, as lines of markup. */
+export function svgParts(m) {
   const W = m.width;
   const H = m.height;
   const stops = (list, scale = 1) => list.map((q) => `      <stop offset="${r3(clamp01(q.pos / scale))}" stop-color="${q.color}"/>`).join('\n');
@@ -440,6 +446,13 @@ export function toSVG(m) {
     defs.push('    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>');
     body.push(`  <rect width="${W}" height="${H}" filter="url(#grain)" opacity="${r2(m.grain * 0.6)}" style="mix-blend-mode:overlay"/>`);
   }
+  return { defs, body };
+}
+
+export function toSVG(m) {
+  const W = m.width;
+  const H = m.height;
+  const { defs, body } = svgParts(m);
   return `${header(m, 'html')}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice">\n  <defs>\n${defs.join('\n')}\n  </defs>\n${body.join('\n')}\n</svg>\n`;
 }
 
@@ -642,33 +655,51 @@ function where(x, y) {
 const PATTERN_WORDS = {
   grid: 'a thin grid', perspective: 'a glowing perspective grid floor', lines: 'fine parallel lines', crosshatch: 'crosshatched lines', waves: 'wavy lines',
   zigzag: 'zigzag lines', dots: 'a dot pattern', halftone: 'a halftone dot texture', checker: 'a checkerboard', diamonds: 'a diamond pattern',
-  hex: 'a hexagon grid', triangles: 'a triangle grid', cross: 'small plus signs', scanlines: 'CRT scanlines', rings: 'glowing concentric arcs', contours: 'topographic contour lines',
+  hex: 'a hexagon grid', triangles: 'a triangle grid', cross: 'small plus signs', marks: 'small marks where the lines of a grid cross', scanlines: 'CRT scanlines', rings: 'glowing concentric arcs', contours: 'topographic contour lines',
 };
 const GLASS_WORDS = {
-  ribs: 'seen through vertical fluted (reeded) glass', waves: 'seen through wavy glass', rings: 'seen through concentric ring glass', tiles: 'seen through glass tiles',
+  ribs: 'seen through vertical fluted (reeded) glass', reeded: 'seen through tall reeded glass slats that stretch the light into stepped, curving bands', waves: 'seen through wavy glass', rings: 'seen through concentric ring glass', tiles: 'seen through glass tiles',
   hex: 'seen through hexagonal glass cells', diamonds: 'seen through prismatic faceted glass', bubbles: 'seen through bubbled glass', shards: 'seen through shattered glass shards',
   frosted: 'behind frosted glass', clear: 'behind a clear glass pane', orb: 'with a glass lens sphere',
+};
+
+const SHAPE_WORDS = {
+  line: 'lines', arrow: 'arrows', rect: 'rectangles', circle: 'circles', corners: 'corner brackets', cross: 'small crosses',
+  polygon: 'polygons', star: 'stars', squiggle: 'squiggles', arc: 'arcs',
 };
 
 function objectWords(el) {
   switch (el.type) {
     case 'sun': {
-      const base = el.style === 'eclipse' ? 'a solar eclipse with a thin bright rim' : el.style === 'ring' ? 'a glowing ring of light' : `a glowing ${colorName(el.color)} sun`;
+      const base = el.style === 'eclipse' ? 'a solar eclipse with a thin bright rim' : el.style === 'ring' ? 'a glowing ring of light'
+        : el.style === 'window' ? `a round window onto the gradient, ringed by a soft ${colorName(el.glowColor)} halo in a dark sky` : `a glowing ${colorName(el.color)} sun`;
       return base + (el.flare > 0.2 ? ' and a diamond-ring flare' : '') + (el.streak > 0.2 ? ', with an anamorphic lens-flare streak' : '');
     }
-    case 'orb': return 'a clear glass lens sphere refracting the background';
+    case 'orb': return el.edge > 0.4 ? 'a clear crystal ball that curls the horizon light around its rim' : 'a clear glass lens sphere refracting the background';
     case 'blackhole': return 'a black hole with a glowing, lensed accretion disk';
     case 'bubble': return el.style === 'soap' ? 'iridescent soap bubbles' : el.style === 'bowl' ? 'a glossy Apple-style glass bowl' : 'a glossy glass sphere';
     case 'line': return el.rainbow > 0.2 ? 'a curving streak of prismatic rainbow light' : `a thin curving line of ${colorName(el.color)} light with a soft glow`;
     case 'halo': return 'a thin elliptical ring of light fading into a smoky trail';
-    case 'particles': return el.layout === 'sphere' ? 'a sphere made of tiny glowing particles' : el.layout === 'spiral' ? 'a spiral galaxy of glowing particles' : el.layout === 'rays' ? 'bursts of glowing particles' : el.layout === 'disc' ? 'a disc of glowing particles' : 'a ring of glowing particles';
-    case 'beams': return `soft ${colorName(el.color)} light rays shining through haze`;
+    case 'particles': return el.layout === 'globe' && el.wave > 0.2 ? `a sphere of tiny ${colorName(el.color)} dots rippling like cloth, its folds glowing ${colorName(el.accent)}` : el.layout === 'slab' ? 'a glowing 3D block made of columns of tiny particles, with dust streaming off it' : el.layout === 'globe' ? 'a 3D globe made of tiny white dots' : el.layout === 'sphere' ? 'a sphere made of tiny glowing particles' : el.layout === 'spiral' ? 'a spiral galaxy of glowing particles' : el.layout === 'rays' ? 'bursts of glowing particles' : el.layout === 'disc' ? 'a disc of glowing particles' : 'a ring of glowing particles';
+    case 'beams': return el.soften > 0.5 && el.spread < 20 ? `a narrow ${colorName(el.color)} spotlight shining down from a small bright source` : `soft ${colorName(el.color)} light rays shining through haze`;
     case 'blob': return 'a liquid chrome blob with mirror reflections';
     case 'planet': {
-      const surf = el.style === 'dots' ? 'a surface of tiny dots' : el.style === 'chrome' ? 'a mirror-chrome surface' : el.style === 'plain' ? 'a smooth matte surface' : 'swirling marbled bands';
+      if (el.style === 'voice') return `a dark glass orb with ribbons of ${colorName(el.color)} and ${colorName(el.shadowColor)} light flowing through its middle, like a voice assistant`;
+      const surf = el.style === 'dots' ? 'a surface of tiny dots' : el.style === 'chrome' ? 'a mirror-chrome surface' : el.style === 'plain' ? 'a smooth matte surface' : el.style === 'prism' ? 'wedges of light fanning out like a crystal ball splitting light' : 'swirling marbled bands';
       return `a 3D sphere with ${surf}${el.lightSide > 1 ? ', lit from behind as a thin crescent' : ''}${el.gap > 0 ? ', sliced by a thin gap' : ''}`;
     }
+    case 'streaks': return `sharp diagonal streaks of ${colorName(el.glowColor)} light with white cores and ${colorName(el.accent)} prism edges, fanning out from a dark center line`;
     case 'sparks': return `${el.feather > 0.6 ? 'soft, out-of-focus' : 'tiny glowing'} ${colorName(el.color)} sparks rising from the bottom${el.flare > 0.3 ? ', glinting like little stars' : ''}${el.haze > 0.3 ? ` above a warm ${colorName(el.glowColor)} glow` : ''}`;
+    case 'shape3d': {
+      const solid = { sphere: 'sphere', torus: 'torus (donut)', cube: 'rounded cube', pill: 'capsule', cylinder: 'cylinder', gem: 'faceted gem', cone: 'cone', blob: 'organic blob', plus: 'plus sign', asterisk: 'asterisk', hash: 'hash sign (#)', star: 'five-pointed star' }[el.shape] || 'shape';
+      const mat = { glass: 'clear glass 3D', chrome: 'mirror-chrome 3D', clay: `matte ${colorName(el.color)} clay 3D`, iridescent: 'iridescent pearly 3D' }[el.material] || '3D';
+      return `a floating ${mat} ${solid}${el.material === 'glass' ? ' refracting the background' : ''}${el.shadow > 0.2 ? ' with a soft contact shadow' : ''}`;
+    }
+    case 'rings': return el.count > 1
+      ? `${el.count} nested ${el.arc < 1 || el.nest > 0.5 ? 'arches' : 'rings'} of thin ${colorName(el.color)} light, each glowing ${colorName(el.glowColor)} toward the middle`
+      : `a large circle with a thin ${colorName(el.color)} rim of light glowing ${colorName(el.glowColor)} inward`;
+    case 'ribbon': return `${el.mode === 'ring' ? 'a ring' : 'a flowing wave'} of ${el.strands} fine ${colorName(el.glowColor)} strands of light twisting around one another, brightening to ${colorName(el.color)} where they cross${el.dots > 0.3 ? ', drawn as fine particles' : ''}${el.haze > 0.2 ? ` in a soft ${colorName(el.accent)} haze` : ''}`;
+    case 'pills': return `a stack of ${el.count} glossy glass pills seen from slightly above, lit from one side in ${colorName(el.color)} fading into ${colorName(el.accent)} and black, with bright thin rims${el.glow > 0.2 ? ` and a ${colorName(el.glowColor)} glow` : ''}`;
     default: return '';
   }
 }
@@ -701,6 +732,14 @@ export function aiPrompt(state, m, target = 'image') {
     curves: 'sweeping curved bands of light',
     mesh: 'a soft mesh gradient of blurred color blobs',
     noise: 'flowing, organic shapes',
+    sky: 'a bright sky with soft, fluffy clouds drifting across it, lighter toward the horizon',
+    aurora: 'northern lights: curtains of glowing light rising from a folding band over a dark, starry night sky',
+    flow: 'a soft, flowing fluid blend of colors, like silk in water',
+    retro: 'big soft retro color blobs on a plain ground, 1970s poster style',
+    mist: 'layered mountain ranges one behind another, fading into soft mist and haze toward a glowing sky with a low sun',
+    watercolor: 'loose watercolor washes on textured paper, with soft bleeding edges, darker dried edges and pigment granulation',
+    silk: 'draped silk fabric in soft flowing folds, with a glossy sheen and bright highlights along the folds',
+    skyline: 'a city skyline silhouette against the sky, with rows of buildings fading into haze, lit windows and a reflection in the water',
   };
   const parts = [`${shapeWords[s.mode] || 'an abstract gradient'} in ${colors}`];
   if (s.bands >= 2) parts.push(`posterized into ${Math.round(s.bands)} soft layered bands`);
@@ -713,12 +752,24 @@ export function aiPrompt(state, m, target = 'image') {
   if (d.mirror !== 'off') parts.push('mirrored symmetrically');
   const objs = (state.elements || []).filter((el) => el.on !== false).map(objectWords).filter(Boolean);
   if (objs.length) parts.push(`featuring ${[...new Set(objs)].join(', ')}`);
+  const drawn = (state.shapes || []).filter((sh) => sh.on !== false);
+  if (drawn.length) {
+    const kinds = [...new Set(drawn.map((sh) => SHAPE_WORDS[sh.kind]).filter(Boolean))].slice(0, 4);
+    const hand = drawn.some((sh) => sh.sketch > 0.3);
+    const glow = drawn.some((sh) => sh.glow > 0.6);
+    parts.push(`with ${hand ? 'hand-drawn doodles' : glow ? 'glowing neon outlines' : 'thin minimal line marks'} (${kinds.join(', ')}) in ${[...new Set(drawn.map((sh) => colorName(sh.color)))].slice(0, 2).join(' and ')}`);
+  }
   if (state.glass.style !== 'none') parts.push(state.glass.maskShape === 'card' ? 'with a frosted glass card in the middle' : GLASS_WORDS[state.glass.style] || 'behind glass');
   const pats = (state.patterns || []).filter((l) => l.on && PATTERN_WORDS[l.type]).map((l) => `${PATTERN_WORDS[l.type]} in ${colorName(l.color)}`);
   if (pats.length) parts.push(`overlaid with ${[...new Set(pats)].join(' and ')}${(state.patterns || []).some((l) => l.on && l.warp > 0.2) ? ' that bend and flow' : ''}`);
   if (state.dots.on) parts.push(state.dots.layout === 'scatter' && state.dots.softness > 0.4 ? 'with soft round bokeh lights' : state.dots.colorMode === 'image' ? 'as an LED dot-matrix screen' : 'with a fine dot pattern');
   if (state.glitter.amount > 0) parts.push('sprinkled with tiny sparkling stars');
   const fx = [];
+  const tex = state.texture?.type !== 'none' && state.texture?.amount > 0.15 ? {
+    paper: 'printed on fine textured paper', crumpled: 'printed on crumpled, creased paper', scratched: 'a scratched, worn surface texture',
+    dusty: 'dust specks and hairs like an old scan', film: 'old film scratches, dust and flicker', canvas: 'woven canvas texture', plaster: 'rough plaster wall texture',
+  }[state.texture.type] : '';
+  if (tex) fx.push(tex);
   if (e.stipple > 0.3) fx.push('stippled, grainy speck texture');
   else if (e.grain > 0.05) fx.push('fine film grain');
   if (e.glow > 0.3) fx.push('soft bloom');
@@ -741,6 +792,7 @@ export function aiPrompt(state, m, target = 'image') {
     const mv = [];
     if (a.evolve > 0 || a.drift > 0) mv.push('the colors slowly flow and morph');
     if (s.mode === 'mesh' && a.meshMotion > 0) mv.push('the color blobs drift and orbit');
+    if (s.mode === 'pools' && a.meshMotion > 0) mv.push('the pools of color wander and breathe');
     if (a.cycle) mv.push('colors travel through the gradient');
     if (a.rotate) mv.push('the whole gradient slowly rotates');
     if (a.sway) mv.push('the light sways gently');
@@ -748,6 +800,7 @@ export function aiPrompt(state, m, target = 'image') {
       if (el.spin) mv.push(`the ${el.type === 'planet' ? 'sphere' : el.type === 'particles' ? 'particles' : 'object'} slowly spins`);
       if (el.floatX || el.floatY) mv.push('objects float slowly');
       if (el.pulse) mv.push('the light breathes softly');
+      if (el.type === 'streaks' && el.speed > 0) mv.push('streaks of light slide outward and fade in and out');
       if (el.type === 'sparks') mv.push(`sparks drift upward${el.sway > 0.01 ? ', swaying gently' : ''} and fade out as they rise`);
     });
     if (state.tracks?.some((tr) => tr.on !== false)) mv.push('the scene gradually changes over the loop');

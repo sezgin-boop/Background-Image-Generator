@@ -4,7 +4,10 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16 };
+  static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
+  static WASHES = { wet: 0, pools: 1, glaze: 2 };
+  static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
   static BLENDS = {
@@ -14,27 +17,279 @@ export class Renderer {
   static PATTERNS = {
     none: 0, dots: 1, grid: 2, lines: 3, checker: 4, waves: 5, hex: 6, cross: 7,
     halftone: 8, scanlines: 9, contours: 10, rings: 11, perspective: 12, crosshatch: 13,
-    zigzag: 14, triangles: 15, diamonds: 16,
+    zigzag: 14, triangles: 15, diamonds: 16, marks: 17,
   };
-  static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10 };
+  static GRID_MARKS = { plus: 0, dot: 1, x: 2 };
+  static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10, reeded: 11 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
-  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11 };
-  static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3 };
+  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12, shape3d: 13, rings: 14, pills: 15, ribbon: 16 };
+  static SOLIDS = { sphere: 0, torus: 1, cube: 2, pill: 3, cylinder: 4, gem: 5, cone: 6, blob: 7, plus: 8, asterisk: 9, hash: 10, star: 11 };
+  static MATERIALS = { glass: 0, chrome: 1, clay: 2, iridescent: 3 };
+  static SHAPES = { line: 1, arrow: 2, rect: 3, circle: 4, corners: 5, cross: 6, polygon: 7, star: 8, squiggle: 9, arc: 10 };
+  static MAX_SHAPES = 16;
+  static PLANET_STYLES = { swirl: 0, dots: 1, plain: 2, chrome: 3, prism: 4, voice: 5 };
   static MAX_LINES = 4;
-  static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4 };
-  static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2 };
+  static PARTICLE_LAYOUTS = { ring: 0, disc: 1, spiral: 2, rays: 3, sphere: 4, globe: 5, slab: 6 };
+  static SUN_STYLES = { sun: 0, eclipse: 1, ring: 2, window: 3, prism: 4 };
+  // In Safari (and every browser on iPhone and iPad) frames are read straight back, as text colors
+  // are: the way known to work there. Elsewhere a background read that comes back empty switches
+  // to them too (see readPixelsAsync).
+  static plainReads = /^Apple/.test(globalThis.navigator?.vendor || '');
+  static asyncReadBroken = false;
+  // The shaders with every feature (see allReady): checked the first time they draw a frame, and
+  // never used again where they fail to build or draw differently from a design's own.
+  static allChecked = false;
+  static allBroken = false;
   static BUBBLE_STYLES = { bowl: 0, sphere: 1, soap: 2 };
   static MIRRORS = { off: 0, down: 1, up: 2, right: 3, left: 4, twin: 5 };
   static MAX_EL = 6;
+  // Every #define the shaders know (see _features), sorted.
+  static ALL_FEATURES = {
+    scene: ['ELEMENTS', 'GLASS', 'SHAPES', 'SPRITES_BEHIND', 'STYLE_MODES', ...Array.from({ length: 16 }, (_, i) => `EL_${i + 1}`)].sort(),
+    post: ['BLUR', 'CRT', 'DITHER', 'DOTS', 'EL_1', 'EL_DISP', 'GLASS', 'GLITTER', 'PATTERNS', 'SHADOWS', 'SPRITES_OVER', 'STIPPLE', 'TEXTURE'].sort(),
+  };
   static LINE_SEGS = 48;
+  // CRT masks, and how much each is brightened to make up for the light its gaps hold back.
+  static CRT_MASKS = { dots: 0, grille: 1, slot: 2, lcd: 3 };
+  static CRT_GAIN = [4.334, 2.356, 2.805, 4.115];
   static DOT_LAYOUTS = { grid: 0, hex: 1, scatter: 2, radial: 3 };
+  static SHADOWS = { palm: 1, branch: 2, monstera: 3, window: 4, blinds: 5, shape: 6, arch: 7, lattice: 8, stamp: 9, picture: 10 };
+  // Detailed silhouettes for shadows, drawn once into a texture array (see drawStamp). The pivot is
+  // what they sway from: 1 their foot (plants, vases), -1 their top (a hanging lamp), 0 their middle.
+  static STAMPS = [
+    { id: 'fern', label: 'Fern', group: 'plant', pivot: 1 },
+    { id: 'pampas', label: 'Pampas', group: 'plant', pivot: 1 },
+    { id: 'eucalyptus', label: 'Eucalyptus', group: 'plant', pivot: 1 },
+    { id: 'olive', label: 'Olive', group: 'plant', pivot: 1 },
+    { id: 'banana', label: 'Banana', group: 'plant', pivot: 1 },
+    { id: 'fanpalm', label: 'Fan palm', group: 'plant', pivot: 1 },
+    { id: 'monstera', label: 'Monstera', group: 'plant', pivot: 1 },
+    { id: 'pothos', label: 'Vine', group: 'plant', pivot: -1 },
+    { id: 'grass', label: 'Grass', group: 'plant', pivot: 1 },
+    { id: 'ginkgo', label: 'Ginkgo', group: 'plant', pivot: 1 },
+    { id: 'tulips', label: 'Tulips', group: 'object', pivot: 1 },
+    { id: 'bouquet', label: 'Bouquet', group: 'object', pivot: 1 },
+    { id: 'grille', label: 'Grille', group: 'object', pivot: 0 },
+    { id: 'lace', label: 'Lace', group: 'object', pivot: -1 },
+    { id: 'lamp', label: 'Lamp', group: 'object', pivot: -1 },
+    { id: 'glass', label: 'Wineglass', group: 'object', pivot: 1 },
+  ];
+  static STAMP_PICS = 4; // layers after the stamps, for your own pictures as shadows
+  static SHADOW_SHAPES = { hash: 0, plus: 1, circle: 2, ring: 3, star: 4, bar: 5, asterisk: 6, triangle: 7, pill: 8, arch: 9 };
+  static MAX_SHADOWS = 6;
   static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5 };
   static GLITTER_SHAPES = { star: 0, star6: 1, cross: 2, dot: 3, diamond: 4, bokeh: 5 };
+  static TEXTURES = { paper: 1, crumpled: 2, scratched: 3, dusty: 4, film: 5, canvas: 6, plaster: 7, folded: 8 };
+  static MARKS = { light: 0, dark: 1, both: 2 };
 
   static VERT = `#version 300 es
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+  // Globe particles: a real 3D shell of dots turning around its vertical axis, drawn as points over
+  // the scene (additively, before glow and grain). Rows of equal latitude steps hold the same number
+  // of dots, so they crowd at the poles and the rim, like a point-cloud globe. Each point comes from
+  // its index: row, column, then hashed jitter, radial scatter, size and twinkle.
+  // Slab (F.x = 1): the same points make a block of dots in vertical columns, like a cube of
+  // particles: its edges gather light, its faces fold gently, and some dots stream off and fade.
+  // A: x, y, radius, opacity. B: rows, jitter (slab: share of dots streaming off), dot size (px),
+  // thickness. C: spin, twinkle phase, lean, roll. D: brightness, back fade, squash, seed.
+  // E: flicker, point size cap, rim light (slab: edge light). F: layout (0 globe, 1 slab), width,
+  // height, depth. G: fold phase, stream time, fold, stream distance.
+  static GLOBE_VERT = `#version 300 es
+precision highp float;
+uniform float u_aspect;
+uniform vec4 u_A;
+uniform vec4 u_B;
+uniform vec4 u_C;
+uniform vec4 u_D;
+uniform vec4 u_E;
+uniform vec4 u_F;
+uniform vec4 u_G;
+uniform vec3 u_c1;
+uniform vec3 u_c2;
+uniform vec3 u_c3;
+out vec3 v_col;
+out float v_size;
+const float PI = 3.14159265;
+const float TAU = 6.2831853;
+vec4 rnd(uint x) {
+  uvec4 v = uvec4(x, x * 747796405u + 2891336453u, x ^ 0x9e3779b9u, x * 2654435769u + 1u);
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  v ^= v >> 16u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  return vec4(v) / 4294967296.0;
+}
+void hide() {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  gl_PointSize = 0.0;
+  v_col = vec3(0.0);
+  v_size = 1.0;
+}
+void slab() {
+  uint sd = uint(u_D.w) * 2246822519u;
+  vec4 h = rnd(uint(gl_VertexID) + sd);
+  vec4 g = rnd(uint(gl_VertexID) * 3266489917u + sd + 374761393u);
+  vec4 e = rnd(uint(gl_VertexID) * 668265263u + sd + 2654435761u);
+  vec3 B = max(u_F.yzw, vec3(0.02)) * 0.5;
+  // Columns across the faces, so the dots line up in vertical dotted lines.
+  float cs = 2.0 * max(B.x, B.z) / max(8.0, floor(u_B.x * 0.22));
+  vec3 P;
+  float onEdge = 0.0;
+  float faceGain = 1.0;
+  if (g.x < 0.25 * u_E.z) {
+    // On one of the twelve edges.
+    float k = floor(g.y * 12.0);
+    float t = h.x * 2.0 - 1.0;
+    vec2 s2 = vec2(mod(k, 2.0), mod(floor(k / 2.0), 2.0)) * 2.0 - 1.0;
+    if (k < 4.0) P = vec3(s2.x * B.x, t * B.y, s2.y * B.z);
+    else if (k < 8.0) P = vec3(t * B.x, s2.x * B.y, s2.y * B.z);
+    else P = vec3(s2.x * B.x, s2.y * B.y, t * B.z);
+    // Edges are a little thick, so they glow like bundles of light; upright ones are brightest.
+    P += (e.xyz - 0.5) * 0.16 * max(B.x, B.z);
+    onEdge = k < 4.0 ? 1.0 : 0.6;
+  } else {
+    // On a face, chosen by its area.
+    float aF = B.x * B.y, aS = B.z * B.y, aT = B.x * B.z;
+    float r = h.w * (aF + aS + aT);
+    float sg = h.z < 0.5 ? -1.0 : 1.0;
+    float cx = clamp((floor((h.x * 2.0 - 1.0) * B.x / cs) + 0.5) * cs, -B.x, B.x);
+    vec2 f2;
+    if (r < aF) { P = vec3(cx, (h.y * 2.0 - 1.0) * B.y, sg * B.z); f2 = vec2(B.x - abs(P.x), B.y - abs(P.y)); }
+    else if (r < aF + aS) { P = vec3(sg * B.x, (h.y * 2.0 - 1.0) * B.y, clamp((floor((h.x * 2.0 - 1.0) * B.z / cs) + 0.5) * cs, -B.z, B.z)); f2 = vec2(B.z - abs(P.z), B.y - abs(P.y)); }
+    else { P = vec3(cx, sg * B.y, (h.y * 2.0 - 1.0) * B.z); f2 = vec2(B.x - abs(P.x), B.z - abs(P.z)); }
+    // Faces glow near their borders and fade toward the middle, like a hollow frame of light.
+    faceGain = 0.15 + 0.85 * exp(-min(f2.x, f2.y) / (0.18 * min(B.x, B.y)));
+  }
+  // Fold: the faces bend in a slow wave (whole cycles per loop).
+  P.z += u_G.z * sin(P.x * 3.1 + P.y * 2.3 + u_G.x);
+  P.x += u_G.z * 0.5 * sin(P.y * 2.7 - u_G.x + 1.3);
+  // Turn around the vertical axis, then lean toward the viewer.
+  float cy = cos(u_C.x), sy = sin(u_C.x);
+  P = vec3(P.x * cy + P.z * sy, P.y, -P.x * sy + P.z * cy);
+  float cl = cos(u_C.z), sl = sin(u_C.z);
+  P = vec3(P.x, P.y * cl - P.z * sl, P.y * sl + P.z * cl);
+  vec2 q = vec2(P.x, P.y * u_D.z);
+  float cr = cos(u_C.w), sr = sin(u_C.w);
+  q = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
+  // Streaming: some dots leave the slab down and to the side and fade, a whole number of times
+  // per loop, so the loop is seamless.
+  float life = 0.0;
+  float fadeS = 1.0;
+  if (e.x < u_B.y) {
+    life = fract(u_G.y + e.y);
+    vec2 dir = normalize(vec2((e.z < 0.6 ? -0.7 : 0.9) + (e.w - 0.5) * 0.8, -0.8 + (g.w - 0.5) * 0.9));
+    q += dir * life * u_G.w * (0.5 + e.w);
+    fadeS = smoothstep(0.0, 0.06, life) * pow(1.0 - life, 1.6) * 0.7;
+  }
+  vec2 sc = vec2(u_A.x + q.x * u_A.z, u_A.y - q.y * u_A.z);
+  gl_Position = vec4(sc.x / (u_aspect * 0.5), -sc.y / 0.5, 0.0, 1.0);
+  float nz = clamp(P.z / max(max(B.x, B.z), 0.01), -1.0, 1.0);
+  float front = 0.5 + 0.5 * nz;
+  float fade = mix(1.0 - u_D.y, 1.0, front) * fadeS;
+  fade *= onEdge > 0.0 ? 1.0 + 1.6 * u_E.z * onEdge : 0.8 * faceGain;
+  // A key light from the left: the left side of the block is brighter.
+  fade *= mix(0.6, 1.4, 0.5 - 0.5 * clamp(q.x / max(max(B.x, B.z), 0.01), -1.0, 1.0));
+  float px = u_B.z * (0.45 + 0.9 * h.w) * (life > 0.0 ? 0.8 : 1.0);
+  float size = clamp(px, 1.4, u_E.y);
+  gl_PointSize = size * 2.0 + 1.0;
+  v_size = size;
+  float tw = 1.0 - u_E.x * (0.5 + 0.5 * sin(u_C.y * (1.0 + floor(g.x * 3.0)) + g.y * TAU));
+  float gain = u_D.x * fade * tw * min(1.0, (px * px) / (size * size)) * u_A.w;
+  vec3 c = mix(u_c2, u_c1, front);
+  if (onEdge > 0.5 && g.z > 0.8) c = u_c3;
+  v_col = c * gain * (0.4 + 0.6 * fract(g.w * 7.13 + h.x * 3.1));
+}
+// Globe waves (G.z amount, G.w size, G.x phase): the shell bulges and folds like cloth, in whole
+// cycles per loop.
+float waveAt(vec3 d) {
+  float F = u_G.w;
+  float t = u_G.x;
+  return u_G.z * 0.17 * (0.6 * sin(dot(d, vec3(2.1, 1.3, 0.7)) * F + t)
+    + 0.4 * sin(dot(d, vec3(-0.9, 2.3, 1.1)) * F * 1.3 - t + 1.7)
+    + 0.3 * sin(dot(d, vec3(1.2, -0.6, 2.2)) * F * 0.8 + 2.0 * t + 0.6));
+}
+vec3 globeAt(float phi, float lam, float rr) {
+  vec3 d = vec3(cos(phi) * sin(lam), sin(phi), cos(phi) * cos(lam));
+  return d * (rr + (u_G.z > 0.0 ? waveAt(d) : 0.0));
+}
+void main() {
+  if (u_F.x > 0.5) {
+    slab();
+    return;
+  }
+  float rows = u_B.x;
+  float cols = rows * 2.0;
+  float id = float(gl_VertexID);
+  float k = floor(id / cols);
+  float j = id - k * cols;
+  uint sd = uint(u_D.w) * 2246822519u;
+  vec4 h = rnd(uint(gl_VertexID) + sd);
+  vec4 g = rnd(uint(gl_VertexID) * 3266489917u + sd + 374761393u);
+  float jit = u_B.y;
+  float phi = -PI * 0.5 + (k + 0.5 + (h.x - 0.5) * jit) / rows * PI;
+  float lam = (j + 0.5 + (h.y - 0.5) * jit) / cols * TAU + u_C.x;
+  // Rows near the poles lose some dots, so the poles gather light without turning into white blobs.
+  if (g.w > mix(1.0, sqrt(cos(phi)), 0.12)) {
+    hide();
+    return;
+  }
+  float rr = 1.0 + (h.z - 0.5) * u_B.w;
+  vec3 P = globeAt(phi, lam, rr);
+  // The surface normal (the waves tilt it), from two nearby points on the shell.
+  vec3 Nw = P / max(length(P), 0.001);
+  if (u_G.z > 0.0) {
+    vec3 tp = globeAt(phi + 0.01, lam, rr) - P;
+    vec3 tl = globeAt(phi, lam + 0.01, rr) - P;
+    vec3 n = cross(tl, tp);
+    Nw = dot(n, P) < 0.0 ? -n : n;
+    Nw /= max(length(Nw), 1e-6);
+  }
+  // Lean: tip the north pole toward the viewer.
+  float cl = cos(u_C.z), sl = sin(u_C.z);
+  P = vec3(P.x, P.y * cl - P.z * sl, P.y * sl + P.z * cl);
+  Nw = vec3(Nw.x, Nw.y * cl - Nw.z * sl, Nw.y * sl + Nw.z * cl);
+  vec2 q = vec2(P.x, P.y * u_D.z);
+  float cr = cos(u_C.w), sr = sin(u_C.w);
+  q = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
+  vec2 sc = vec2(u_A.x + q.x * u_A.z, u_A.y - q.y * u_A.z);
+  gl_Position = vec4(sc.x / (u_aspect * 0.5), -sc.y / 0.5, 0.0, 1.0);
+  float nz = u_G.z > 0.0 ? Nw.z : P.z / max(rr, 0.001);
+  float front = 0.5 + 0.5 * (u_G.z > 0.0 ? clamp(P.z, -1.0, 1.0) : nz);
+  float fade = mix(1.0 - u_D.y, 1.0, front);
+  // Rim light: dots facing you thin out and dots near the outline gather, on both sides. Each dot
+  // fades in smoothly as it turns toward the outline (its own threshold), so nothing pops.
+  float edge = pow(1.0 - abs(nz), 1.2);
+  float t = fract(h.x * 13.7 + h.y * 5.3);
+  fade *= mix(1.0, smoothstep(t - 0.12, t + 0.12, 0.03 + 1.1 * edge) * (0.55 + 0.6 * edge), u_E.z);
+  float px = u_B.z * (0.45 + 0.9 * h.w);
+  float size = clamp(px, 1.4, u_E.y);
+  gl_PointSize = size * 2.0 + 1.0;
+  v_size = size;
+  float tw = 1.0 - u_E.x * (0.5 + 0.5 * sin(u_C.y * (1.0 + floor(g.x * 3.0)) + g.y * TAU));
+  // Dots smaller than about a pixel get dimmer instead of smaller.
+  float gain = u_D.x * fade * tw * min(1.0, (px * px) / (size * size)) * u_A.w;
+  vec3 c = mix(u_c2, u_c1, front);
+  // Edge color: dots turned away from you (the folds and the outline) take the accent color.
+  if (u_E.w > 0.0) c = mix(c, u_c3, u_E.w * smoothstep(0.05, 0.85, 1.0 - abs(nz)));
+  else if (g.z > 0.92) c = u_c3;
+  v_col = c * gain * (0.35 + 0.65 * fract(g.w * 7.13 + h.x * 3.1));
+}`;
+
+  static GLOBE_FRAG = `#version 300 es
+precision highp float;
+in vec3 v_col;
+in float v_size;
+out vec4 o;
+void main() {
+  float d = length(gl_PointCoord - 0.5) * (v_size * 2.0 + 1.0);
+  float s = v_size * 0.5;
+  float I = exp(-(d * d) / (s * s) * 1.4);
+  if (I < 0.004) discard;
+  o = vec4(v_col * I, 0.0);
 }`;
 
   static COMMON = `#version 300 es
@@ -180,12 +435,14 @@ uniform int u_glassStyle;
 uniform vec4 u_glassA;      // strength, count, angle, curve
 uniform vec4 u_glassB;      // light, shadow, frost, irregular
 uniform vec4 u_glassC;      // wave, drift (cells), dispersion, shimmer phase
+uniform vec4 u_glassD;      // reeded: view angle, slide phase, sway (x, y)
 uniform vec2 u_glassCenter;
 // Glass mask: limits the glass to a shape. Scene units, y down.
 uniform vec4 u_maskA;       // shape (0 none, 1 card, 2 circle, 3 band, 4 split), feather, invert, corner radius
 uniform vec4 u_maskB;       // center x, center y, half width, half height
 uniform vec4 u_maskC;       // cos(angle), sin(angle), edge width, edge refraction
 uniform vec4 u_maskD;       // frost blur (px), tint, rim light, shadow
+uniform vec4 u_maskE;       // top light
 uniform vec3 u_maskTint;
 uniform vec3 u_maskRim;
 
@@ -330,6 +587,24 @@ Glass glassAt(vec2 p) {
     g.disp = rot(ang) * ((tilt * 0.6 + c1 * 0.5 * curve) * k / cs);
     g.local = tilt * 1.4;
     g.edge = 1.0 - smoothstep(0.0, 0.14, e);
+  } else if (st == 11) {
+    // Reeded: each reed magnifies what is behind its middle and stretches it toward its edges
+    // (a tan profile: flat in the middle, steep at the edges), seeing k reeds wide. The view angle
+    // looks at the reeds from one side: one edge of each reed bends hard, the other gently. Wave
+    // slides each reed along its length, by a wave across them (travelling with the slide phase)
+    // and (irregular) a little at random. Sway moves the whole scene behind the glass.
+    float x = dot(p, dir) * n + drift;
+    float id = floor(x);
+    float f = fract(x) - 0.5;
+    float a = clamp(curve, 0.05, 1.45) * 0.66;
+    float b = -u_glassD.x * 0.22;
+    float ae = a * 0.5 / (0.5 + abs(b));
+    float sx = (tan((f + b) * PI * ae) - tan(b * PI * ae)) / tan(PI * a * 0.5) * 0.5 * k;
+    float sp = u_glassD.y;
+    float slide = u_glassC.x * (0.6 * sin(id * 0.83 + 1.3 + sp) + 0.4 * sin(id * 2.17 + 0.4 + sp) + irr * (hash22(vec2(id, 7.1)).x - 0.5) * 2.0);
+    g.disp = dir * ((sx - f) / n) + perp * (slide * 0.12) + u_glassD.zw;
+    g.local = vec2(f, 0.0);
+    g.edge = abs(2.0 * f);
   } else if (st == 9) {
     vec2 cellp = floor(p * n * 22.0);
     g.disp = (hash22(cellp) - 0.5) * k * 0.05;
@@ -349,6 +624,7 @@ uniform vec4 u_elB[6];
 uniform vec4 u_elC[6];
 uniform vec4 u_elD[6];
 uniform vec4 u_elE[6];   // extra settings: sun (streak, streak length), planet (slice position, dot size)
+uniform vec4 u_elF[6];   // more extra settings: glass stack (light core, dark tint)
 
 // Refraction by lens orbs and light bending around black holes. With forDispersion, orbs are
 // weighted by their dispersion so the post pass can split colors along the same field.
@@ -361,15 +637,22 @@ vec2 lensField(vec2 p, bool forDispersion) {
     vec4 B = u_elB[i];
     vec2 d = p - A.xy;
     float R = max(A.z, 0.003);
+#ifdef EL_1
     if (t == 1) {
       float x = length(vec2(d.x, d.y / max(B.z, 0.05))) / R;
       if (x < 1.0) {
-        vec2 v = -d * B.x * (1.0 + B.y) * sqrt(max(1.0 - x * x, 0.0)) * A.w;
+        // Edge bend (D.x): the glass bends light hardest near its rim, pulling what is behind the
+        // middle out to the edge, like a thin crystal ball.
+        vec2 v = (-d * B.x * (1.0 + B.y) * sqrt(max(1.0 - x * x, 0.0)) - d * u_elD[i].x * pow(x, 4.0)) * A.w;
         acc += forDispersion ? v * B.w : v;
       }
-    } else if (t == 3 && !forDispersion) {
+    }
+#endif
+#ifdef EL_3
+    if (t == 3 && !forDispersion) {
       acc -= d * B.x * R * R / max(dot(d, d), R * R) * A.w;
     }
+#endif
   }
   return acc;
 }
@@ -400,6 +683,7 @@ uniform int u_meshCount;
 uniform vec2 u_meshPos[16];
 uniform float u_meshT[16];
 uniform float u_meshPow;
+uniform vec4 u_style[4];  // settings of the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline); [3]: loop time, its angle
 uniform vec2 u_seed;
 uniform vec4 u_warp;      // amount, scale, octaves, liquid
 uniform vec2 u_warpStretch; // amount, angle
@@ -422,6 +706,8 @@ uniform vec3 u_elC1[6];
 uniform vec3 u_elC2[6];
 uniform vec3 u_elC3[6];
 uniform sampler2D u_lineTex;
+uniform sampler2D u_shapeTex;
+uniform int u_shapeCount;
 
 float lutCoord(float t) { return (clamp(t, 0.0, 1.0) * 1023.0 + 0.5) / 1024.0; }
 vec3 gradAt(float t) { return texture(u_grad, vec2(lutCoord(t), 0.5)).rgb; }
@@ -486,7 +772,8 @@ vec3 sunEl(vec3 col, vec2 p, float rimW, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E,
   float arcM = full ? 1.0 : exp(-pow(da / (max(C.y, 0.02) * PI), 2.0));
   float arcW = full ? 1.0 : exp(-pow(da / (min(max(C.y, 0.02) * 2.2, 1.0) * PI), 2.0));
   float gs = max(B.y, 0.01);
-  float out_ = style == 2 ? abs(r - 1.0) : max(r - 1.0, 0.0);
+  // Window (3): the glow runs out into the sky and a little way into the opening.
+  float out_ = style == 2 ? abs(r - 1.0) : style == 3 ? (r > 1.0 ? r - 1.0 : (1.0 - r) * 2.2) : max(r - 1.0, 0.0);
   float glowF = exp(-out_ / gs) * mix(1.0, 0.25 + 0.75 * arcW, D.w);
   vec3 glow = c2 * B.z * glowF;
   glow += c2 * B.z * 0.6 * exp(-out_ / (gs * 0.18)) * mix(1.0, arcW, D.w);
@@ -507,6 +794,26 @@ vec3 sunEl(vec3 col, vec2 p, float rimW, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E,
     res += glow;
     res = mix(res, c1, disc);
     res += rim * (0.45 + 0.55 * step(1.0, r));
+  } else if (style == 3) {
+    // Window: the design shows through a round opening in a sky of the disc color.
+    res = mix(c1, col, disc) + glow + rim;
+  } else if (style == 4) {
+    // Prism: a thin raised ring pressed into the surface, lit from the rim angle. The slopes turned
+    // toward the light catch it as a white line whose edges split a little, warm toward the light
+    // and blue away from it (E.z), as through a lens; the slopes turned away fall into soft shade.
+    vec2 Ld = vec2(cos(C.z), sin(C.z));
+    float face = dot(d / max(length(d), 1e-5), Ld);
+    float w = max(rimW, 0.0015) / R + soft * 0.3;
+    float x0 = (r - 1.0) / w;
+    float sh = min(2.0 * x0 * exp(-x0 * x0) * face, 0.0) * C.x;
+    vec3 xc = x0 - E.z * 0.7 * vec3(1.0, 0.45, -1.0) * sign(face);
+    vec3 hl = max(2.0 * xc * exp(-xc * xc) * face, 0.0) * C.x;
+    res = col * (1.0 + sh * 0.85) + hl * mix(c3, vec3(1.0), 0.3) * 1.2;
+    // A broad, soft fall of light and shade round it, as if the ring were raised from the surface:
+    // light added on the lit side, the surface darkened (never below black) on the other.
+    float spread = exp(-abs(r - 1.0) / gs);
+    res += c2 * B.z * spread * max(face, 0.0);
+    res *= 1.0 - min(B.z * spread * max(-face, 0.0) * 1.5, 0.9);
   } else {
     res += glow + c3 * C.x * exp(-abs(r - 1.0) / rw) * mix(0.35, 1.3, arcM);
   }
@@ -538,7 +845,7 @@ vec3 heatRamp(float e, vec3 hot, vec3 mid, vec3 cool) {
 
 // Black hole. B: lens, tilt, disk extent, ring size. C: brightness, streaks, doppler, spin phase.
 // D: angle, photon ring, heat. Colors: hot, mid, cool.
-vec3 holeEl(vec3 col, vec2 p, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, vec3 c3) {
+vec3 holeEl(vec3 col, vec2 p, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
   float R = max(A.z, 0.002);
   vec2 q = rot(-D.x) * (p - A.xy) / R;
   float r = length(q);
@@ -556,6 +863,16 @@ vec3 holeEl(vec3 col, vec2 p, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, 
   float tL = (length(ql) - 1.1) / max(lowOut - 1.1, 1e-3);
   float archL = step(0.0, tL) * smoothstep(1.02, 0.82, tL) * (0.7 + 0.3 * (1.0 - tL)) * smoothstep(0.0, 0.08, tL) * (1.0 - up) * 0.9;
   float tb = max(tU, 0.0) * up + max(tL, 0.0) * (1.0 - up);
+  if (E.x > 0.0) {
+    // Thin arcs (E.x wide): a wide loop over the disk and a tight ring hugging the shadow below.
+    float aw = E.x;
+    vec2 qa = q + vec2(0.0, (ring - 1.0) * 0.55);
+    float ra = 1.0 + (ring - 1.0) * 1.15;
+    float la = length(vec2(qa.x / 1.05, qa.y));
+    archU = exp(-pow((la - ra) / aw, 2.0)) * smoothstep(0.04, -0.04, q.y);
+    archL = exp(-pow((length(q - vec2(0.0, 0.04)) - 1.1) / (aw * 0.8), 2.0)) * (1.0 - up) * 0.95;
+    tb = 0.35 + 0.3 * sin(ang * 2.0);
+  }
   float arch = archU + archL;
   float rd = length(vec2(q.x, q.y / tilt));
   float td = (rd - 1.4) / (ext - 1.4);
@@ -564,8 +881,8 @@ vec3 holeEl(vec3 col, vec2 p, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, 
   float e = arch * holeTex(tb * 1.2, ang, C.y, C.w) + disk * holeTex(q.y / (tilt * ext) * 3.0, 0.0, C.y * 0.5, C.w) * 0.9 + archU * 0.0;
   e *= clamp(1.0 - C.z * q.x / max(max(r, rd * 0.5), 1e-3), 0.12, 2.2);
   e += D.y * 0.8 * exp(-abs(r - 1.0) / 0.008);
-  float E = e * C.x;
-  vec3 em = heatRamp(sat(E * 0.5 * D.z), c1, c2, c3) * E;
+  float Em = e * C.x;
+  vec3 em = heatRamp(sat(Em * 0.5 * D.z), c1, c2, c3) * Em;
   vec3 res = col * (1.0 - shadow) + em;
   return mix(col, res, A.w);
 }
@@ -769,6 +1086,13 @@ vec3 particlesEl(vec3 col, vec2 p, float seed, float flicker, vec4 A, vec4 B, ve
   float r = length(q);
   if (r > 1.9) return col;
   int arr = int(B.x + 0.5);
+  // Globe and slab: the dots are real 3D points drawn after the scene (see GLOBE_VERT); only their
+  // haze here.
+  if (arr >= 5) {
+    if (D.y <= 0.0) return col;
+    float shell = r < 1.0 ? 0.25 + 0.75 * pow(r, 6.0) : exp(-(r - 1.0) * 14.0);
+    return col + mix(c1, c2, 0.5) * D.y * 0.1 * shell * D.x * A.w;
+  }
   float cw = max(B.y, 0.008);
   float th = atan(q.y, q.x) - C.x;
   float dotR = min(max(B.w, 0.05) * cw * R, cw * R * min(1.0, squash) * 0.45);
@@ -811,7 +1135,8 @@ vec3 beamsEl(vec3 col, vec2 p, float seed, vec4 A, vec4 B, vec4 C, vec4 D, vec3 
   float reach = max(A.z, 0.01);
   float a = mod(atan(d.y, d.x) - B.x + PI, TAU) - PI;
   float u = a / max(B.y, 0.01);
-  float cone = exp(-pow(abs(u), 6.0));
+  // Soft edges: from a crisp-edged cone to a soft, spotlight-like fall-off at the sides.
+  float cone = exp(-pow(abs(u), mix(6.0, 1.6, sat(D.w))));
   vec2 g;
   float n = 0.7 * psrd(vec2(u * B.z, seed * 5.3), C.z, g) + 0.3 * psrd(vec2(u * B.z * 2.3, seed * 5.3 + 7.1), C.z * 2.0, g);
   float shafts = pow(sat(0.5 + 0.8 * n), 1.0 + B.w * 5.0);
@@ -993,9 +1318,537 @@ float loopNoise(vec2 uv, float period, float alpha) {
   return mix(psrd(vec2(x, uv.y), alpha, g), psrd(vec2(x - period, uv.y), alpha, g), t);
 }
 
+#ifdef STYLE_MODES
+// ---- Style modes. Each returns a position in the gradient (0 = its first color, 1 = its last),
+// so palettes, color variations and code export work with them like any other mode.
+
+float styleFbm(vec2 p, float alpha, int oct) {
+  float sum = 0.0, amp = 0.5;
+  vec2 g;
+  for (int i = 0; i < 6; i++) {
+    if (i >= oct) break;
+    sum += amp * psrd(p, alpha * float(i + 1), g);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p;
+    amp *= 0.5;
+  }
+  return sum;
+}
+
+// Wind that loops: the field slides L along dir over one loop while a copy one loop behind fades
+// in, so the last frame is the first again. Dividing by the blend's length keeps the contrast.
+float windField(vec2 s, vec2 dir, float L, float lt, float alpha, int oct) {
+  float a = styleFbm(s - dir * L * lt, alpha, oct);
+  float b = styleFbm(s - dir * L * (lt - 1.0), alpha, oct);
+  return (a * (1.0 - lt) + b * lt) / sqrt((1.0 - lt) * (1.0 - lt) + lt * lt);
+}
+
+// Sky: drifting clouds over a sky that gets lighter toward the horizon. The first color is the
+// clouds' light side, the last the top of the sky.
+// [0] scale, warp, wind, speed (cycles). [1] wind angle, cover, horizon, softness.
+float skyT(vec2 p) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  float lt = u_style[3].x;
+  float alpha = u_style[3].y * S0.w;
+  float sc = mix(3.4, 0.7, S0.x) / max(u_zoom, 0.05);
+  vec2 dir = vec2(cos(S1.x), sin(S1.x));
+  vec2 s = p * sc + u_seed * 0.05;
+  float L = S0.z * 1.4 * sc;
+  vec2 wv = vec2(windField(s * 0.5 + vec2(1.7, 9.2), dir, L * 0.5, lt, alpha, 3),
+                 windField(s * 0.5 + vec2(8.3, 2.8), dir, L * 0.5, lt, alpha, 3));
+  vec2 sw = s + wv * S0.y * 0.5;
+  float n = windField(sw, dir, L, lt, alpha, 5) * 0.8 + 0.5;
+  float soft = 0.2 + S1.w * 0.35;
+  float lo = 0.64 - S1.y * 0.45;
+  float dens = smoothstep(lo, lo + soft, n);
+  // Light from above: cloud above a point shades it.
+  float na = windField(sw + vec2(0.0, -0.22) * sc * 0.25, dir, L, lt, alpha, 3) * 0.8 + 0.5;
+  float shade = smoothstep(lo, lo + soft * 1.4, na) * dens;
+  float cloudT = mix(0.0, 0.34, shade);
+  float skyTop = 1.0 - 0.52 * smoothstep(-0.55, 0.75, p.y + (S1.z - 0.5) * 0.7);
+  return mix(skyTop, cloudT, dens);
+}
+
+// Aurora: curtains of light rising from a folding band, over a night sky with stars. The first
+// color is the brightest light, the last the night.
+// [0] scale, fold, drift, speed (cycles). [1] direction, curtain height, stars, band height.
+float auroraT(vec2 p) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  float lt = u_style[3].x;
+  float alpha = u_style[3].y * S0.w;
+  vec2 q = rot(-S1.x - PI * 0.5) * p;
+  float sc = mix(2.6, 0.7, S0.x) / max(u_zoom, 0.05);
+  float x = q.x * sc + u_seed.x * 0.1;
+  float L = S0.z * 2.0;
+  vec2 ex = vec2(1.0, 0.0);
+  float path = windField(vec2(x * 0.3, 3.1), ex, L * 0.3, lt, alpha, 3);
+  float yb = 0.25 - S1.w * 0.5 + S0.y * 0.6 * path + 0.05 * q.x;
+  float h = yb - q.y;
+  float Hc = 0.06 + S1.y * 0.42;
+  float rx = x * 4.5 + 2.5 * path;
+  float rays = pow(clamp(0.5 + 0.9 * windField(vec2(rx, h * 1.2 * sc), ex, L * 4.5, lt, alpha * 2.0, 3), 0.0, 1.0), 1.6);
+  rays *= 0.72 + 0.28 * windField(vec2(rx * 3.1, h * 2.0 * sc + 7.0), ex, L * 13.95, lt, alpha * 3.0, 2);
+  float prof = smoothstep(-0.035, 0.04, h) * exp(-max(h, 0.0) / Hc) + 0.35 * exp(-max(-h, 0.0) / 0.035) * (1.0 - smoothstep(-0.03, 0.03, h));
+  float I = prof * (0.04 + 1.6 * rays);
+  float h2 = yb - 0.1 - 0.07 * path - q.y;
+  float prof2 = smoothstep(-0.02, 0.03, h2) * exp(-max(h2, 0.0) / (Hc * 1.4));
+  float rays2 = pow(clamp(0.5 + 0.8 * windField(vec2(rx * 0.6 + 11.0, h2 * sc), ex, L * 4.2, lt, alpha * 2.0, 2), 0.0, 1.0), 2.0);
+  I = max(I, prof2 * rays2 * 0.7);
+  I *= 0.6 + 0.6 * windField(vec2(x * 0.8, 9.3), ex, L * 0.8, lt, alpha, 2);
+  // A soft glow around the curtains.
+  I += 0.2 * exp(-abs(h - Hc * 0.3) / (Hc * 0.8)) * rays;
+  float t = 1.0 - clamp(I, 0.0, 1.0) * 0.96;
+  t = min(t, 1.0 - 0.1 * smoothstep(-0.2, 0.7, p.y));
+  if (S1.z > 0.0) {
+    vec2 sp = p * 140.0;
+    vec2 cell = floor(sp);
+    vec2 hs = hash22(cell + 17.0);
+    if (hs.x < 0.06 * S1.z + 0.005) {
+      vec2 pos = cell + 0.25 + 0.5 * hash22(cell + 5.3);
+      float dd = length(sp - pos);
+      float tw = 0.6 + 0.4 * sin(TAU * lt * (1.0 + floor(hs.y * 3.0)) + hs.y * 20.0);
+      float star = exp(-dd * dd * 14.0) * tw * (0.45 + 0.55 * hs.y) * (1.0 - clamp(I * 2.0, 0.0, 1.0));
+      t = mix(t, 0.0, clamp(star * S1.z * 1.4, 0.0, 1.0));
+    }
+  }
+  return t;
+}
+
+// Flow: the color spots, pulled through a double warp and a swirl around the focus point.
+// [0] scale, distortion, swirl, speed (cycles).
+vec2 flowWarp(vec2 p) {
+  vec4 S0 = u_style[0];
+  float alpha = u_style[3].y * S0.w;
+  float sc = mix(1.8, 0.35, S0.x);
+  vec2 s = p * sc + u_seed * 0.05;
+  vec2 w = vec2(styleFbm(s, alpha, 2), styleFbm(s + vec2(5.2, 1.3), alpha, 2));
+  vec2 w2 = vec2(styleFbm(s + 1.5 * w + vec2(1.7, 9.2), alpha, 2), styleFbm(s + 1.5 * w + vec2(8.3, 2.8), alpha, 2));
+  vec2 q = p + (w * 0.7 + w2 * 0.4) * S0.y * 0.55;
+  vec2 dc = q - u_center;
+  return u_center + rot(S0.z * 5.0 * exp(-dot(dc, dc) * 3.0)) * dc;
+}
+
+// Mist: mountain ranges one behind the other, fading into haze, with a sun. Colors run from the sun
+// (first) through the haze and the top of the sky to the nearest range (last).
+// [0] ranges, horizon, peaks, sharpness. [1] haze, sun size, sun across, drift.
+float mistRidge(float x, float row, float sharp, float L, float lt) {
+  float n = windField(vec2(x, row * 7.31 + u_seed.x * 0.1), vec2(1.0, 0.0), L, lt, 0.0, 4);
+  float rolling = n * 0.75 + 0.5;
+  if (sharp <= 0.0) return rolling;
+  // Sharp peaks come from their own noise, so they never cancel the rolling hills out.
+  float n2 = windField(vec2(x * 1.15 + 17.3, row * 4.1 + 40.0), vec2(1.0, 0.0), L * 1.15, lt, 0.0, 4);
+  float r = clamp(1.0 - abs(n2) * 1.25, 0.0, 1.0);
+  float big = windField(vec2(x * 0.35 + 3.7, row * 2.9), vec2(1.0, 0.0), L * 0.35, lt, 0.0, 2) * 0.9 + 0.5;
+  return mix(rolling, r * r * 0.65 + 0.35 * big, sharp);
+}
+float mistT(vec2 p) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  float lt = u_style[3].x;
+  int N = int(clamp(S0.x, 1.0, 8.0) + 0.5);
+  float z = max(u_zoom, 0.05);
+  float hz = -0.5 + clamp(S0.y, 0.05, 0.95);
+  float aa = 1.5 / u_res.y;
+  // Sky: the haze color at the horizon, the sky's own color higher up, and the sun.
+  float t = mix(0.25, 0.5, smoothstep(hz, hz - 0.85, p.y));
+  float glow = 0.0;
+  if (S1.y > 0.0) {
+    float sr = 0.02 + 0.08 * S1.y;
+    vec2 sp = vec2((S1.z - 0.5) * u_aspect * 0.9, hz - 0.06 - 0.12 * S1.y);
+    float sd = length(p - sp);
+    glow = exp(-max(sd - sr, 0.0) / (0.06 + sr * 3.0));
+    t = mix(t * (1.0 - 0.8 * glow), 0.0, smoothstep(sr + aa, sr - aa, sd));
+  }
+  t = mix(t, 0.25, S1.x * 0.6 * exp(-abs(p.y - hz) / 0.06));
+  // Ranges from the nearest back, until one covers the point completely.
+  float acc = 0.0, cov = 0.0;
+  float span = 0.5 - hz;
+  for (int j = 0; j < 8; j++) {
+    if (j >= N) break;
+    int k = N - 1 - j;
+    float f = (float(k) + 1.0) / float(N);
+    float base = hz + span * float(k) / float(N) * 1.02;
+    float amp = S0.z * (0.07 + 0.3 * f) * mix(1.0, 0.7, span);
+    float fr = mix(4.2, 1.5, f) / z;
+    float L = S1.w * (0.25 + 1.5 * f) * fr * 0.35;
+    float top = base - amp * mistRidge(p.x * fr, float(k), S0.w, L, lt);
+    float c = smoothstep(top - aa, top + aa, p.y);
+    if (c <= 0.0) continue;
+    // Each range is darkest along its ridge and sinks into mist toward its foot.
+    float tk = mix(0.62, 1.0, f);
+    tk = mix(tk, 0.25, S1.x * (1.0 - f) * 0.85);
+    tk = mix(tk, 0.0, glow * S1.x * (1.0 - f) * 0.5);
+    float wisp = windField(vec2(p.x * 2.2 / z, p.y * 9.0 + float(k) * 3.7), vec2(1.0, 0.0), L * 1.5 + S1.w * 2.0, lt, 0.0, 3);
+    float gap = span / float(N) * 1.6 + 0.02;
+    float below = mix(p.y - top, p.y - (base - amp * 0.45), 0.7);
+    float fog = S1.x * smoothstep(0.0, gap, below) * clamp(0.7 + 0.8 * wisp, 0.0, 1.0) * (1.0 - 0.55 * f);
+    tk = mix(tk, 0.25, fog);
+    acc += (1.0 - cov) * c * tk;
+    cov += (1.0 - cov) * c;
+    if (cov > 0.999) break;
+  }
+  return acc + (1.0 - cov) * t;
+}
+
+// Silk: fabric draped in folds, lit from one side, with a sheen. Colors run from the highlights
+// (first) to the deepest shadows in the folds (last).
+// [0] folds, depth, drape, speed (cycles). [1] angle, gather, close-up, light angle. [2] lustre, highlights, weave.
+float silkH(vec2 q, float alpha, float lt, float fr) {
+  vec4 S0 = u_style[0];
+  float g = u_style[1].y;
+  float x = q.x * mix(1.0, 0.35, g * smoothstep(0.8, -0.8, q.y));
+  float n = styleFbm(q * 0.75 + u_seed * 0.05, alpha, 3);
+  float ph = x * fr + S0.z * 3.5 * n + q.y * S0.z * 1.5;
+  float Tt = TAU * lt * S0.w;
+  return 0.6 * sin(ph + Tt) + 0.28 * sin(ph * 2.0 + 1.3 + 2.5 * n - Tt) + 0.12 * sin(ph * 3.0 + 4.1 + Tt * 2.0) + S0.z * 0.7 * n;
+}
+float silkT(vec2 p) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  float lt = u_style[3].x;
+  float alpha = u_style[3].y * S0.w;
+  float z = max(u_zoom, 0.05) * mix(1.0, 2.6, S1.z);
+  vec2 q = rot(S1.x) * p / z;
+  float fr = mix(8.0, 40.0, S0.x);
+  float e = 0.0015 / z;
+  float h0 = silkH(q, alpha, lt, fr);
+  float hx = silkH(q + vec2(e, 0.0), alpha, lt, fr);
+  float hy = silkH(q + vec2(0.0, e), alpha, lt, fr);
+  float hs = (0.1 + 1.1 * S0.y) / fr;
+  vec3 n = normalize(vec3(-(hx - h0) / e * hs, -(hy - h0) / e * hs, 1.0));
+  vec3 L = normalize(vec3(cos(S1.w - S1.x), sin(S1.w - S1.x), 0.75));
+  float diff = clamp(dot(n, L) * 0.6 + 0.4, 0.0, 1.0);
+  diff *= diff;
+  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  float spec = pow(max(dot(n, H), 0.0), mix(6.0, 90.0, S2.x)) * S2.y * mix(0.7, 1.5, S2.x);
+  float ao = 0.55 + 0.45 * smoothstep(-1.2, 1.0, h0);
+  float B = (0.06 + 0.9 * diff) * ao + spec;
+  if (S2.z > 0.0) {
+    vec2 wq = rot(S1.x) * p * u_res.y * 1.7;
+    B *= 1.0 + S2.z * 0.07 * sin(wq.x) * sin(wq.y);
+  }
+  return 1.0 - clamp(B, 0.0, 1.0);
+}
+
+// Skyline: a city against the sky in up to three rows fading into haze, with lit windows and an
+// optional reflection in water. Colors run from the sun and the windows (first) through the sky to
+// the nearest buildings (last).
+// [0] height, density, windows, twinkle (cycles). [1] horizon, haze, sun, water. [2] rows, city (0 downtown, 1 towers, 2 old town), sun across.
+float cityTop(float x, float row, float city, out vec4 bld) {
+  float cell = floor(x);
+  float top = 0.0;
+  bld = vec4(0.0);
+  for (int o = -1; o <= 1; o++) {
+    float c = cell + float(o);
+    vec2 h1 = hash22(vec2(c * 1.13 + 0.5, row * 17.0 + 3.1));
+    vec2 h2 = hash22(vec2(c * 0.71 + 71.3, row * 5.0 + 9.7));
+    float cx = c + 0.5 + (h1.x - 0.5) * 0.5;
+    float hw, hh;
+    if (city < 0.5) { hw = 0.3 + 0.45 * h1.y; hh = 0.22 + 0.78 * pow(h2.x, 1.6); }
+    else if (city < 1.5) { hw = 0.18 + 0.3 * h1.y; hh = 0.3 + 0.9 * pow(h2.x, 1.3); }
+    else { hw = 0.38 + 0.35 * h1.y; hh = 0.12 + 0.22 * h2.x; }
+    float u = (x - cx) / hw;
+    if (abs(u) >= 1.0) continue;
+    float au = abs(u);
+    float roof = 0.0;
+    float kind = h2.y;
+    if (city < 0.5) {
+      if (kind < 0.25) roof = au < 0.6 ? hh * 0.12 : 0.0;
+      else if (kind < 0.42) roof = au < 0.06 ? hh * 0.3 : 0.0;
+      else if (kind < 0.55) roof = hh * 0.1 * (1.0 - au);
+    } else if (city < 1.5) {
+      if (kind < 0.45) roof = hh * 0.35 * max(1.0 - au / 0.7, 0.0);
+      else if (kind < 0.7) roof = au < 0.05 ? hh * 0.25 : (au < 0.55 ? hh * 0.06 : 0.0);
+    } else {
+      if (kind < 0.55) roof = hw * 0.18 * (1.0 - au);
+      else if (kind < 0.75) roof = hw * 0.35 * sqrt(max(1.0 - u * u / 0.3, 0.0));
+      else if (kind < 0.85) roof = au < 0.1 ? hh * 2.2 * (1.0 - au / 0.1) : 0.0;
+    }
+    float ht = hh + roof;
+    if (ht > top) {
+      top = ht;
+      bld = vec4(cx - hw, 2.0 * hw, hh, c);
+    }
+  }
+  return top;
+}
+float skylineScene(vec2 p, float lt) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  float z = max(u_zoom, 0.05);
+  float gy = -0.5 + clamp(S1.x, 0.2, 0.95);
+  float aa = 1.5 / u_res.y;
+  float t = mix(0.25, 0.5, smoothstep(gy, gy - 0.9, p.y));
+  if (S1.z > 0.0) {
+    float sr = 0.025 + 0.08 * S1.z;
+    vec2 sp = vec2((S2.z - 0.5) * u_aspect * 0.9, gy - 0.1 - 0.14 * S1.z);
+    float sd = length(p - sp);
+    float glow = exp(-max(sd - sr, 0.0) / (0.07 + sr * 3.0));
+    t = mix(t * (1.0 - 0.7 * glow), 0.0, smoothstep(sr + aa, sr - aa, sd));
+  }
+  int R = int(clamp(S2.x, 1.0, 3.0) + 0.5);
+  float acc = 0.0, cov = 0.0;
+  for (int j = 0; j < 3; j++) {
+    if (j >= R) break;
+    int k = R - 1 - j;
+    float f = (float(k) + 1.0) / float(R);
+    float dens = mix(16.0, 7.0, f) * (0.55 + 0.9 * S0.y) / z;
+    float H = (0.1 + 0.55 * S0.x) * mix(1.15, 0.8, f) * (R == 1 ? 0.9 : 1.0);
+    vec4 bld;
+    float x = p.x * dens + float(k) * 37.7 + u_seed.x;
+    float top = gy - H * cityTop(x, float(k), S2.y, bld);
+    float c = smoothstep(top - aa, top + aa, p.y);
+    if (c <= 0.0) continue;
+    float tk = mix(0.72, 1.0, f);
+    tk = mix(tk, 0.25, S1.y * (1.0 - f) * 0.75);
+    tk = mix(tk, 0.28, S1.y * 0.55 * smoothstep(gy - 0.1, gy, p.y) * (1.0 - 0.4 * f));
+    // Windows: a grid on each building's face, some lit, a few turning on and off.
+    if (S0.z > 0.0) {
+      float ws = mix(0.006, 0.011, f) / z * (S2.y > 1.5 ? 1.4 : 1.0);
+      float bw = bld.y / dens;
+      float ncol = floor(bw / ws);
+      float nrow = floor(H * bld.z / (ws * 1.35));
+      vec2 wc = vec2(((x - bld.x) / dens - (bw - ncol * ws) * 0.5) / ws, (gy - p.y) / (ws * 1.35));
+      vec2 wi = floor(wc);
+      vec2 wf = fract(wc);
+      if (wi.x >= 1.0 && wi.x <= ncol - 2.0 && wi.y >= 1.0 && wi.y <= nrow - 2.0) {
+        vec2 wh = hash22(wi + bld.w * 13.1 + float(k) * 91.0);
+        vec2 wh2 = hash22(wi * 1.7 + bld.w * 31.0 + 5.0);
+        float lit = step(wh.x, S0.z * 0.75);
+        if (S0.w > 0.0 && wh2.x < 0.3) lit = step(0.5, fract(wh2.y + lt * S0.w * (1.0 + floor(wh.y * 2.0)))) * step(wh.x, 0.9);
+        float mx = smoothstep(0.18, 0.28, wf.x) * smoothstep(0.82, 0.72, wf.x) * smoothstep(0.2, 0.32, wf.y) * smoothstep(0.85, 0.73, wf.y);
+        tk = mix(tk, 0.03 + 0.1 * wh.y, lit * mx * mix(0.55, 1.0, f));
+      }
+    }
+    acc += (1.0 - cov) * c * tk;
+    cov += (1.0 - cov) * c;
+    if (cov > 0.999) break;
+  }
+  return acc + (1.0 - cov) * t;
+}
+// Pools: soft round pools of color (centers and sizes in u_meshPos / u_meshT) whose light adds up, so
+// where two come close their outer colors run together. 0 far from all of them, 1 at a center.
+float poolsT(vec2 p) {
+  float f = 0.0;
+  for (int i = 0; i < 16; i++) {
+    if (i >= u_meshCount) break;
+    vec2 dd = (p - u_meshPos[i]) / max(u_meshT[i], 0.01);
+    f += exp(-dot(dd, dd));
+  }
+  return clamp(f, 0.0, 1.0);
+}
+float skylineT(vec2 p) {
+  vec4 S1 = u_style[1];
+  float lt = u_style[3].x;
+  float gy = -0.5 + clamp(S1.x, 0.2, 0.95);
+  if (p.y <= gy) return skylineScene(p, lt);
+  float d = p.y - gy;
+  if (S1.w <= 0.0) return 1.0;
+  // Water: the city mirrored, broken up by ripples, darker further down.
+  float rip = sin(d * 260.0 / (0.25 + d * 3.0) + TAU * lt * 2.0) * 0.5 + 0.5 * sin(p.x * 9.0 + d * 90.0 - TAU * lt);
+  float rx = rip * S1.w * 0.006 * (0.4 + d * 6.0);
+  float r = skylineScene(vec2(p.x + rx, gy - d * (1.0 + 0.15 * S1.w)), lt);
+  float dark = mix(1.0, r, S1.w * 0.85) ;
+  return mix(dark, 1.0, clamp(0.12 + d * 1.2, 0.0, 0.7) * (1.0 - 0.4 * S1.w));
+}
+
+// Watercolor: each color after the first is a wash of pigment around its dot, glazed over paper
+// (the first color) like real paint: pigment darkens what is under it, settles unevenly, pools at
+// its dry edges, blooms and granulates into the paper's grain.
+// [0] size, wetness, pigment, speed (cycles). [1] dry edges, blooms, granulation, wash (0 wet, 1 pools, 2 glaze). [2] paper tooth, paper warmth.
+float paperNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash22(i).x, b = hash22(i + vec2(1.0, 0.0)).x, c = hash22(i + vec2(0.0, 1.0)).x, d = hash22(i + 1.0).x;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+vec3 watercolor(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  float alpha = u_style[3].y * S0.w;
+  int wash = int(S1.w + 0.5);
+  float wet = S0.y;
+  float z = max(u_zoom, 0.05);
+  vec3 col = gradAt(curveAt(wrapT(u_meshT[0] + u_offset), 2.0));
+  col *= mix(vec3(1.0), vec3(1.0, 0.95, 0.84), S2.y);
+  // The paper's grain, fine and at the scale of the paint.
+  vec2 pp = p * u_res.y / 4.0;
+  float grain = paperNoise(pp) * 0.45 + paperNoise(pp * 0.3 + 7.0) * 0.35 + paperNoise(pp * 0.08 + 3.0) * 0.2;
+  float R = (0.12 + 0.5 * S0.x) / z;
+  vec2 s = p * 2.0 / z + u_seed * 0.05;
+  vec2 w = vec2(styleFbm(s, alpha, 3), styleFbm(s + vec2(5.2, 1.3), alpha, 3));
+  float soft = wash == 0 ? 0.06 + 0.3 * wet : (wash == 1 ? 0.012 + 0.04 * wet : 0.15 + 0.3 * wet);
+  float roughK = (wash == 2 ? 0.07 : 0.16) + 0.28 * wet;
+  float rimK = wash == 1 ? 1.5 : (wash == 2 ? 0.35 : 0.9);
+  float mottK = wash == 2 ? 0.25 : (wash == 1 ? 0.8 : 0.55);
+  float total = 0.0;
+  for (int i = 1; i < 16; i++) {
+    if (i >= u_meshCount) break;
+    float fi = float(i);
+    vec2 q = p + w * (0.08 + 0.3 * wet) * R * 3.0;
+    float rough = styleFbm(q / R * 1.3 + fi * 3.7, alpha, 3) + 0.35 * styleFbm(q / R * 7.0 + fi * 1.9, alpha, 2);
+    float d = length(q - u_meshPos[i]) / R + rough * roughK;
+    float f = 1.0 - d;
+    float cov = smoothstep(-soft, soft * 0.5, f);
+    if (cov <= 0.0) continue;
+    float mott = styleFbm(q / R * 0.9 + fi * 9.1 + 2.0, alpha, 3);
+    float dens = S0.z * (0.7 + mottK * mott) * mix(1.0, 0.8, smoothstep(0.0, 0.6, f));
+    // Dry edge: pigment gathers where the wash stopped.
+    float rim = exp(-max(f, 0.0) / (wash == 1 ? 0.045 : 0.08)) * smoothstep(-soft * 0.4, soft * 0.2, f);
+    dens += S1.x * rim * rimK;
+    // Blooms: water pushed back into the drying wash, pale inside with a crinkled dark rim.
+    if (S1.y > 0.0) {
+      vec2 bs = q / R * 2.2 + fi * 13.1;
+      vec2 cell = floor(bs);
+      float bd = 9.0;
+      for (int by = -1; by <= 1; by++) {
+        for (int bx = -1; bx <= 1; bx++) {
+          vec2 cc = cell + vec2(float(bx), float(by));
+          vec2 hh = hash22(cc + 3.3);
+          if (hh.x > S1.y * 0.6) continue;
+          vec2 pos = cc + 0.2 + 0.6 * hash22(cc + 9.1);
+          bd = min(bd, length(bs - pos) / (0.25 + 0.3 * hh.y) + rough * 0.9);
+        }
+      }
+      float inner = smoothstep(1.0, 0.6, bd);
+      float ring = exp(-abs(bd - 1.0) / 0.07);
+      dens = dens * (1.0 - 0.7 * inner * S1.y) + 0.7 * ring * S1.y * cov;
+    }
+    dens *= 1.0 + S1.z * (grain - 0.5) * 1.1;
+    vec3 pig = gradAt(curveAt(wrapT(u_meshT[i] + u_offset), 2.0));
+    col *= pow(max(pig, vec3(0.003)), vec3(max(dens, 0.0) * cov));
+    total += dens * cov;
+  }
+  col *= 1.0 - S2.x * 0.14 * (grain - 0.5) * 2.0;
+  tv = clamp(total * 0.5, 0.0, 1.0);
+  return max(col, 0.0);
+}
+
+#endif
+
+// Light streaks: sharp blades of prism light in rows, each split into an orange upper edge, a white
+// core and a blue lower edge, in two groups with a dark seam between them. Their tilt grows from left
+// to right (the fan). Each blade slides outward along itself and fades in and out a whole number of
+// times per loop, so the loop is seamless. M.z seed, M.w loop time (0-1).
+// A: x, y, size (the height of the area; its width follows the canvas), opacity.
+// B: count (on a 16:9 canvas), length, width, angle. C: fan, jitter, bend, sharpness. D: dispersion, haze, brightness, depth.
+// E: passes per loop, travel, gap, shimmer. Colors: core, lower edge and haze, upper edge.
+vec3 streaksEl(vec3 col, vec2 p, float seed, float t, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
+  float H = max(A.z, 0.05);
+  float W = H * u_aspect;
+  vec2 d0 = p - A.xy;
+  // The amount is for a widescreen canvas; narrower ones get fewer, so they look as busy.
+  int n = int(clamp(B.x * sqrt(clamp(u_aspect / 1.7778, 0.25, 4.0)), 1.0, 48.0) + 0.5);
+  float L0 = max(B.y, 0.02);
+  float w0 = max(B.z, 0.0005);
+  float cyc = floor(max(E.x, 0.0) + 0.5);
+  float g = sat(E.z) * W * 0.5;
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 48; i++) {
+    if (i >= n) break;
+    float fi = float(i);
+    vec2 h1 = hash22(vec2(fi * 1.37 + seed * 7.1, seed * 3.3 + 0.7));
+    vec2 h2 = hash22(vec2(fi * 2.11 + 11.3, seed * 5.7 + fi * 0.3));
+    vec2 h3 = hash22(h1 * 91.7 + h2 * 13.1);
+    // Depth: some blades are out of focus, longer, wider, softer and dimmer.
+    float soft = sat(D.w) * smoothstep(0.25, 1.0, h2.x * 0.5 + h3.y * 0.5);
+    float L = L0 * (0.55 + 0.9 * h2.x) * (1.0 + soft * 0.4);
+    float hl = L * 0.5;
+    // Rows from top to bottom, taking turns on the left and the right of the seam.
+    float side = mod(fi, 2.0) < 0.5 ? -1.0 : 1.0;
+    float y = ((fi + 0.5 + 1.4 * (h1.x - 0.5)) / float(n) - 0.5) * H;
+    // Each blade starts near the seam and reaches outward, like light split around a center line.
+    float xc = side * (g + hl * (0.45 + 0.7 * h3.y) + h1.y * 0.8 * max(W * 0.5 - g - hl, 0.0));
+    float ang = B.w + C.x * 0.5 * xc / max(W * 0.5, 1e-3) + C.y * (h3.x - 0.5);
+    vec2 dir = vec2(cos(ang), sin(ang));
+    // Life: it slides outward and fades in and out, cyc times per loop (still when cyc is 0).
+    float ph = cyc > 0.0 ? fract(t * cyc + h2.y) : 0.5;
+    float life = cyc > 0.0 ? sin(PI * ph) : 1.0;
+    vec2 q = d0 - vec2(xc, y) - dir * side * (ph - 0.5) * E.y * L;
+    float u = dot(q, dir);
+    if (abs(u) > hl) continue;
+    float v = dot(q, vec2(-dir.y, dir.x));
+    float wi = w0 * (0.6 + 0.8 * h3.y) * (1.0 + soft * 1.5);
+    float uu = u / hl;
+    v -= C.z * hl * 0.25 * uu * uu;
+    if (abs(v) > wi * 14.0 + 0.02) continue;
+    // Brightest toward the outer end, fading gently toward the seam and to a point at the tip.
+    float s = uu * side;
+    float env = pow(max(1.0 - s * s, 0.0), 1.3) * (0.55 + 0.45 * s) * 1.6;
+    float hw = wi * (0.55 + 0.45 * min(env, 1.0));
+    // Across it: a hard upper edge and a softer fall below.
+    float k = v / hw;
+    float sh = mix(2.0, 12.0, sat(C.w) * (1.0 - soft) * (1.0 - soft));
+    float mask = k < 0.0 ? exp(-pow(-k, sh)) : exp(-pow(k / 0.7, 2.0));
+    // The light splits like a prism: orange at the upper edge, a hot white core, then blue below.
+    // Dispersion sets how wide the orange edge is (none at 0: a white edge).
+    float dsp = sat(D.x);
+    vec3 spec = mix(c3, c1, smoothstep(-1.0 + 0.35 * dsp, -0.98 + 0.5 * dsp, k));
+    spec = mix(spec, c2, smoothstep(-0.3, -0.02, k));
+    // A hot core under the orange edge; the blue below stays saturated.
+    float lit = mix(1.0, 0.75, smoothstep(-0.1, 0.5, k)) + (1.0 - soft) * 0.6 * exp(-pow((k + 0.42) / 0.18, 2.0));
+    // Out-of-focus blades are a soft glow: blue, or orange for some (more with a wider prism split).
+    vec3 glowC = h2.y < 0.4 * dsp ? c3 : c2;
+    vec3 bc = mix(spec * lit, glowC * lit * 0.9, smoothstep(0.0, 0.35, soft));
+    float hz = exp(-pow(v / (hw * 2.5 + 0.003), 2.0)) * D.y * 0.3;
+    float I = pow(env, 1.5) * life * (0.2 + 1.3 * h3.x * h3.x) / (1.0 + soft * 3.0);
+    float tw = 1.0 - sat(E.w) * (0.5 + 0.5 * sin(TAU * (t * max(cyc, 1.0) * 2.0 + h1.x)));
+    // A faint orange spill just above the sharp edge.
+    float spill = k < -1.0 ? exp(-pow((-k - 1.0) / 0.6, 2.0)) * 0.3 * dsp * (1.0 - soft) : 0.0;
+    acc += (bc * mask + c3 * spill + c2 * hz) * I * tw;
+  }
+  return col + acc * D.z * A.w;
+}
+
 // Planet: a lit 3D sphere with a flowing surface. M: type, flow phase, seed, spin.
-// B: style (swirl, dots, plain, chrome), pattern scale, swirl, wobble. C: light angle, light side, rim, atmosphere.
-// D: tilt, gap, gloss, use the gradient. E: gap position, dot size. Colors: light, dark, rim.
+// B: style (swirl, dots, plain, chrome, prism), pattern scale, swirl, wobble. C: light angle, light side, rim, atmosphere.
+// D: tilt, gap, gloss, use the gradient. E: gap position, dot size, lit part (prism). Colors: light, dark, rim.
+// Voice orb: a dark glass ball with ribbons of colored light flowing through its middle, pinched
+// at the sides: a warm one above (c1, red into orange), a cool one below (c2, cyan into blue) and a
+// white thread between; the rim catches their colors (c3 on the right). Swirl sets how high they
+// wave, scale how wide they are, E.w how bright; M.y is the flow phase (whole cycles per loop).
+vec3 voiceOrb(vec3 col, vec2 s2, vec3 N, float r, float px, vec4 M, vec4 B, vec4 C, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
+  float x = s2.x, y = s2.y;
+  float env = sqrt(max(1.0 - x * x, 0.0));
+  float ph = M.y;
+  float amp = 0.04 + 0.22 * sat(B.z);
+  float wid = 0.05 + 0.12 * sat(B.y * 0.5);
+  float gain = max(E.w, 0.0);
+  vec3 warmHi = mix(c1, vec3(1.0, 0.72, 0.3), 0.6);
+  vec3 coolHi = mix(c2, vec3(0.5, 0.95, 1.0), 0.65);
+  float sh = M.z * 1.3;
+  // Two sheets of light that fold past each other: the warm one glows upward from a bright lower
+  // edge, the cool one downward from a bright upper edge.
+  float yw = env * (-0.02 + amp * sin(x * 2.3 + ph + 0.5 + sh) + 0.04 * sin(x * 5.1 - ph + sh));
+  float yc = env * (0.02 + amp * 0.85 * sin(x * 2.3 + ph + 1.7 + sh) + 0.04 * sin(x * 4.7 + ph + 1.1 + sh));
+  float ew = 0.035 * env + 0.004;
+  float dw = y - yw;
+  float warm = dw < 0.0 ? exp(-pow(dw / (wid * env + 0.01), 2.0)) : exp(-pow(dw / ew, 2.0));
+  vec3 warmC = mix(c1, warmHi, exp(-pow(max(-dw, 0.0) / (wid * 0.35 * env + 0.005), 2.0)));
+  float dc = y - yc;
+  float cool = dc > 0.0 ? exp(-pow(dc / (wid * env + 0.01), 2.0)) : exp(-pow(dc / ew, 2.0));
+  vec3 coolC = mix(c2, coolHi, exp(-pow(max(dc, 0.0) / (wid * 0.35 * env + 0.005), 2.0)));
+  // Where the sheets meet they burn white.
+  float meet = exp(-abs(yw - yc) / 0.03) * exp(-pow((y - 0.5 * (yw + yc)) / (0.012 + 0.012 * env), 2.0));
+  vec3 light = (warmC * warm + coolC * cool) * pow(env, 0.7) * 1.35 + mix(vec3(1.0), c3, 0.3) * meet * 0.9 * env;
+  // A soft glow of their colors inside the glass.
+  light += (c1 * exp(-abs(y - yw + 0.1) / 0.22) + c2 * exp(-abs(y - yc - 0.1) / 0.22)) * 0.06 * env;
+  vec3 c = col * 0.06 + light * gain;
+  // Rim: brightest on the lower left in the sheets' colors, white on the right, faint on top.
+  float a = atan(y, x);
+  float fr = pow(1.0 - N.z, 3.0);
+  float edgeLine = exp(-(1.0 - min(r, 1.0)) / (0.012 + px));
+  float dl = abs(mod(a - 2.5 + PI, TAU) - PI);
+  float drr = abs(mod(a - 0.15 + PI, TAU) - PI);
+  vec3 rimC = mix(c1, c2, smoothstep(-0.2, 0.5, y)) * (0.05 + 0.95 * exp(-dl * dl / 0.9)) + c3 * 0.4 * exp(-drr * drr / 0.3);
+  c += rimC * C.z * (fr * 0.35 + edgeLine * 0.45);
+  return c;
+}
+
 vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
   float R = max(A.z, 0.003);
   vec2 q = rot(-D.x) * (p - A.xy) / R;
@@ -1014,6 +1867,7 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   if (cov <= 0.0) return outc;
   vec2 s2 = q / wob;
   vec3 N = vec3(s2, sqrt(max(1.0 - dot(s2, s2), 0.0)));
+  if (st == 5) return mix(outc, voiceOrb(outc, s2, N, r, px, M, B, C, E, c1, c2, c3), cov * A.w);
   // Surface coordinates: longitude turns with the spin, latitude runs pole to pole.
   float lon = atan(N.x, N.z) + M.w;
   float lat = asin(clamp(N.y, -1.0, 1.0));
@@ -1021,6 +1875,7 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   float P = TAU * sc;
   vec2 uv = vec2(lon, lat) * sc + M.z * 1.7;
   float v;
+  vec3 prismC = vec3(0.0);
   if (st == 1) {
     // Dotted mesh: dots on latitude rings, spaced evenly around each ring.
     float rows = floor(6.0 + sc * 10.0);
@@ -1036,6 +1891,34 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     v = 1.0 - smoothstep(dotR - w, dotR + w, dr);
   } else if (st == 2) {
     v = 0.5 + 0.25 * loopNoise(uv * 1.5, P * 1.5, M.y);
+  } else if (st == 4) {
+    // Prism: wedges of light fanning out from a point just above the middle, like a crystal ball
+    // splitting light. Each wedge has its own brightness (and, with "use the gradient", its own
+    // color from the gradient); a thin bright seam runs along one side of each.
+    vec2 f = s2 + vec2(0.0, 0.06);
+    float n = floor(5.0 + sc * 7.0);
+    // One whole turn per spin, so the wedges line up again where the loop starts.
+    float fa = (atan(f.y, f.x) + M.w) / TAU * n + M.z * 0.37;
+    float wi = mod(floor(fa), n);
+    float wf = fract(fa);
+    vec2 hw = hash22(vec2(wi, M.z + 3.7));
+    float body = mix(0.45, 1.0, smoothstep(0.0, 0.07, wf) * smoothstep(1.0, 0.9, wf));
+    float seam = exp(-pow(wf / 0.025, 2.0)) * (0.3 + 0.7 * hw.y);
+    float rr = length(f);
+    // Light ripples outward along each wedge (swirl sets how strongly); one ripple per flow, so it loops.
+    float rip = 0.25 * sat(B.z);
+    float radial = smoothstep(0.02, 0.45, rr) * (1.0 - rip + rip * sin(rr * 7.0 + hw.x * 6.0 - M.y));
+    float shimmer = 0.85 + 0.15 * sin(M.y + hw.x * TAU);
+    // Fine lines along each wedge, like light through cut glass.
+    float fine = 0.82 + 0.18 * sin(wf * TAU * 6.0 + hw.x * 11.0 + rr * 5.0);
+    // Lit part: the fan fills only the side facing the light (1 = all around); the wedges turn
+    // under it, so the lit side stays put while the pattern moves.
+    float half_ = sat(E.z) * PI;
+    float da = abs(mod(atan(f.y, f.x) - C.x + PI, TAU) - PI);
+    float lit = E.z >= 0.999 ? 1.0 : 1.0 - smoothstep(half_ - 0.14, half_ + 0.14, da);
+    v = sat((mix(0.55, 1.0, hw.x) * body * radial * fine + seam) * shimmer) * mix(0.02, 1.0, lit);
+    // Wedge colors come from the brighter part of the gradient (its start is the background).
+    prismC = mix(c2, gradAt(mix(0.3, 1.0, hw.y)), v) * (1.0 + 0.9 * v);
   } else {
     // Bands around the planet, pushed into swirls by looping noise.
     vec2 wv = vec2(loopNoise(uv + vec2(0.0, 3.3), P, M.y), loopNoise(uv + vec2(0.0, 8.1), P, M.y));
@@ -1049,6 +1932,8 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     vec3 Rv = vec3(2.0 * N.z * N.xy, 2.0 * N.z * N.z - 1.0);
     float e = 0.5 + 0.45 * Rv.y + 0.2 * Rv.x + B.z * 0.15 * (v - 0.5);
     base = mix(mix(c2, c1, sat(fract(e * sc) * 1.2)), gradAt(sat(e)), D.w);
+  } else if (st == 4) {
+    base = mix(base, prismC, D.w);
   } else {
     base = mix(base, gradAt(v), D.w);
   }
@@ -1065,21 +1950,767 @@ vec3 planetEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   return mix(outc, c, cov * A.w);
 }
 
+// ---- 3D objects (type 13): a raymarched solid that refracts (glass), mirrors (chrome) or catches
+// the light of the design around it (clay), so it sits in the background instead of on top of it.
+// M: type, shape, seed, material. A: x, y, size, opacity. B: yaw, pitch, roll, perspective.
+// C: refraction, reflection, frost, tint depth. D: light angle, specular, rim, contact shadow.
+// E: thickness / roundness, twist, bumps, iridescence. c1 tint, c2 highlight, c3 rim light.
+vec4 o3N[6];   // world normal and coverage of each 3D object at this pixel (set by obj3dField)
+vec2 o3X[6];   // distance through the object, facing (n·v)
+
+mat3 rot3(vec3 a) {
+  float cy = cos(a.x), sy = sin(a.x), cp = cos(a.y), sp = sin(a.y), cr = cos(a.z), sr = sin(a.z);
+  mat3 Ry = mat3(cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy);
+  mat3 Rx = mat3(1.0, 0.0, 0.0, 0.0, cp, sp, 0.0, -sp, cp);
+  mat3 Rz = mat3(cr, sr, 0.0, -sr, cr, 0.0, 0.0, 0.0, 1.0);
+  return Rx * Ry * Rz;
+}
+
+// Symbols (plus, asterisk, hash, star) are built from rounded bars, blended where they meet.
+float sdBar(vec3 q, vec3 b, float r) {
+  vec3 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r;
+}
+float smin3(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+float sdStar2(vec2 p, float r, float rf) {
+  const vec2 k1 = vec2(0.809016994375, -0.587785252292);
+  const vec2 k2 = vec2(-0.809016994375, -0.587785252292);
+  p.x = abs(p.x);
+  p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+  p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+  p.x = abs(p.x);
+  p.y -= r;
+  vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+  float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+}
+float sdSymbol(vec3 q, int shp, float th) {
+  float w = 0.13 + th * 0.12;
+  float r = w * 0.85;
+  if (shp == 8) return smin3(sdBar(q, vec3(0.92, w, w), r), sdBar(q, vec3(w, 0.92, w), r), 0.06);
+  if (shp == 9) {
+    float d = sdBar(q, vec3(w * 0.9, 0.95, w * 0.9), r * 0.9);
+    vec3 a = q; a.xy = rot(1.0472) * a.xy;
+    d = smin3(d, sdBar(a, vec3(w * 0.9, 0.95, w * 0.9), r * 0.9), 0.06);
+    a = q; a.xy = rot(-1.0472) * a.xy;
+    return smin3(d, sdBar(a, vec3(w * 0.9, 0.95, w * 0.9), r * 0.9), 0.06);
+  }
+  if (shp == 10) {
+    float v = w * 0.8;
+    vec3 s = q; s.x -= q.y * 0.14;
+    float d = sdBar(s - vec3(0.3, 0.0, 0.0), vec3(v, 0.95, v), v * 0.85);
+    d = smin3(d, sdBar(s + vec3(0.3, 0.0, 0.0), vec3(v, 0.95, v), v * 0.85), 0.05);
+    d = smin3(d, sdBar(q - vec3(0.0, 0.3, 0.0), vec3(0.9, v, v), v * 0.85), 0.05);
+    return smin3(d, sdBar(q + vec3(0.0, 0.3, 0.0), vec3(0.9, v, v), v * 0.85), 0.05);
+  }
+  float rr = 0.06 + th * 0.08;
+  vec2 e = vec2(sdStar2(q.xy + vec2(0.0, 0.08), 0.98, 0.46) + rr, abs(q.z) - (0.12 + th * 0.14));
+  return min(max(e.x, e.y), 0.0) + length(max(e, 0.0)) - rr;
+}
+
+float sd3(vec3 q, int shp, vec4 E, float seed) {
+  if (E.y != 0.0) q.xz = rot(E.y * q.y * 1.6) * q.xz;
+  float th = clamp(E.x, 0.02, 1.0);
+  float d;
+  if (shp == 1) d = length(vec2(length(q.xy) - 0.7, q.z)) - th * 0.42;
+  else if (shp == 2) {
+    float r = th * 0.34;
+    vec3 b = abs(q) - vec3(0.64 - r);
+    d = length(max(b, 0.0)) + min(max(b.x, max(b.y, b.z)), 0.0) - r;
+  } else if (shp == 3) {
+    vec3 c = q;
+    c.y -= clamp(c.y, -0.52, 0.52);
+    d = length(c) - (0.16 + th * 0.3);
+  } else if (shp == 4) {
+    float rb = th * 0.26;
+    vec2 dd = vec2(length(q.xz) - 0.68 + rb, abs(q.y) - 0.58 + rb);
+    d = min(max(dd.x, dd.y), 0.0) + length(max(dd, 0.0)) - rb;
+  } else if (shp == 5) {
+    vec3 a = abs(q);
+    d = (a.x + a.y + a.z - 1.02) * 0.57735 - th * 0.06;
+  } else if (shp == 6) {
+    vec2 k = vec2(length(q.xz), q.y + 0.08);
+    float hh = 0.62, r1 = 0.72, r2 = 0.02;
+    vec2 k1 = vec2(r2, hh), k2 = vec2(r2 - r1, 2.0 * hh);
+    vec2 ca = vec2(k.x - min(k.x, k.y < 0.0 ? r1 : r2), abs(k.y) - hh);
+    vec2 cb = k - k1 + k2 * clamp(dot(k1 - k, k2) / dot(k2, k2), 0.0, 1.0);
+    float s = (cb.x < 0.0 && ca.y < 0.0) ? -1.0 : 1.0;
+    d = s * sqrt(min(dot(ca, ca), dot(cb, cb))) - th * 0.05;
+  } else if (shp >= 8) d = sdSymbol(q, shp, th);
+  else d = length(q) - (shp == 7 ? 0.86 : 0.95);
+  float bz = E.z * 0.09 + (shp == 7 ? 0.07 : 0.0);
+  if (bz > 0.0) d += bz * sin(q.x * 4.3 + seed) * sin(q.y * 4.7 + seed * 1.7) * sin(q.z * 4.1 + seed * 2.3);
+  return d;
+}
+
+/** Trace object i through this pixel: fills o3N[i] (normal, coverage) and o3X[i]. */
+void trace3(int i, vec2 p, float px) {
+  o3N[i] = vec4(0.0);
+  o3X[i] = vec2(0.0);
+  vec4 A = u_elA[i];
+  vec4 B = u_elB[i];
+  vec4 E = u_elE[i];
+  float s = max(A.z, 0.004);
+  vec2 q2 = (p - A.xy) / s;
+  q2.y = -q2.y;
+  if (dot(q2, q2) > 4.4) return;
+  float D = mix(14.0, 2.6, clamp(B.w, 0.0, 1.0));
+  vec3 ro = vec3(0.0, 0.0, D);
+  vec3 rd = normalize(vec3(q2, -D));
+  float b = dot(ro, rd);
+  float h = b * b - (dot(ro, ro) - 2.2);
+  if (h < 0.0) return;
+  h = sqrt(h);
+  float t = max(-b - h, 0.0);
+  float tf = -b + h;
+  mat3 R = rot3(B.xyz);
+  int shp = int(u_elM[i].y + 0.5);
+  float seed = u_elM[i].z;
+  float k = (E.y != 0.0 || E.z > 0.0 || shp == 7 || shp == 6 || shp >= 8) ? 0.6 : 0.92;
+  float minD = 1e9;
+  float tMin = t;
+  bool hit = false;
+  for (int j = 0; j < 80; j++) {
+    float dd = sd3((ro + rd * t) * R, shp, E, seed);
+    if (dd < minD) { minD = dd; tMin = t; }
+    if (dd < 0.0008) { hit = true; break; }
+    t += dd * k;
+    if (t > tf) break;
+  }
+  float pxo = px / s;
+  float cov = hit ? 1.0 : 1.0 - smoothstep(0.0, pxo * 1.6, minD);
+  if (cov <= 0.0) return;
+  if (!hit) t = tMin;
+  vec3 x = (ro + rd * t) * R;
+  vec2 e = vec2(0.0012, 0.0);
+  vec3 n = normalize(vec3(
+    sd3(x + e.xyy, shp, E, seed) - sd3(x - e.xyy, shp, E, seed),
+    sd3(x + e.yxy, shp, E, seed) - sd3(x - e.yxy, shp, E, seed),
+    sd3(x + e.yyx, shp, E, seed) - sd3(x - e.yyx, shp, E, seed)));
+  n = R * n;
+  // How far the ray travels inside (for glass tint).
+  float tt = t + 0.02;
+  for (int j = 0; j < 20; j++) {
+    float dd = sd3((ro + rd * tt) * R, shp, E, seed);
+    if (dd > 0.0 || tt > tf) break;
+    tt += max(-dd * 0.9, 0.025);
+  }
+  o3N[i] = vec4(n, cov);
+  o3X[i] = vec2(tt - t, clamp(dot(n, -rd), 0.0, 1.0));
+}
+
+/** How the 3D objects bend the design behind them: glass refracts it, chrome mirrors what is around. */
+vec2 obj3dField(vec2 p, float px) {
+  vec2 acc = vec2(0.0);
+  for (int i = 0; i < 6; i++) {
+    if (i >= u_elCount) break;
+    o3N[i] = vec4(0.0);
+    if (int(u_elM[i].x + 0.5) != 13) continue;
+    trace3(i, p, px);
+    vec4 H = o3N[i];
+    if (H.w <= 0.0) continue;
+    int mat = int(u_elM[i].w + 0.5);
+    vec4 C = u_elC[i];
+    float s = u_elA[i].z;
+    vec2 off = vec2(0.0);
+    if (mat == 1) {
+      vec3 r = reflect(vec3(0.0, 0.0, -1.0), H.xyz);
+      off = vec2(r.x, -r.y) * C.y * s * 1.3;
+    } else if (mat != 2) {
+      vec3 r = refract(vec3(0.0, 0.0, -1.0), H.xyz, 1.0 / (1.0 + 0.6 * C.x));
+      off = vec2(r.x, -r.y) * C.x * s * (0.7 + 0.5 * o3X[i].x);
+    }
+    acc += off * H.w * u_elA[i].w;
+  }
+  return acc;
+}
+
+vec3 obj3dEl(vec3 col, int i, vec2 lp) {
+  vec4 H = o3N[i];
+  vec4 A = u_elA[i];
+  vec4 C = u_elC[i];
+  vec4 D = u_elD[i];
+  vec4 E = u_elE[i];
+  float s = max(A.z, 0.004);
+  // A soft contact shadow on the background under the object.
+  if (D.w > 0.0) {
+    vec2 q = (lp - A.xy) / s;
+    float sh = exp(-pow(q.x / 1.0, 2.0) - pow((q.y - 1.08) / 0.17, 2.0)) + 0.35 * exp(-pow(q.x / 1.5, 2.0) - pow((q.y - 1.0) / 0.4, 2.0));
+    col *= 1.0 - clamp(sh * D.w * 0.7, 0.0, 0.9) * (1.0 - H.w) * A.w;
+  }
+  if (H.w <= 0.0) return col;
+  int mat = int(u_elM[i].w + 0.5);
+  vec3 n = H.xyz;
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  float ndv = o3X[i].y;
+  float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
+  vec3 L = normalize(vec3(cos(D.x), sin(D.x), 0.9));
+  vec3 Hh = normalize(L + V);
+  float rough = clamp(C.z, 0.0, 1.0);
+  float spec = pow(max(dot(n, Hh), 0.0), mix(240.0, 14.0, rough)) * D.y * mix(1.0, 0.3, rough);
+  vec3 Rr = reflect(-V, n);
+  vec3 env = gradAt(clamp(0.5 - 0.48 * Rr.y, 0.0, 1.0));
+  float diff = max(dot(n, L), 0.0);
+  vec3 c1 = u_elC1[i], c2 = u_elC2[i], c3 = u_elC3[i];
+  vec3 c;
+  if (mat == 2) {
+    vec3 bounce = mix(col, env, 0.5);
+    c = c1 * (0.06 + 0.94 * diff) + c1 * bounce * 0.5 * (1.0 - 0.6 * diff);
+    c *= 0.72 + 0.28 * ndv;
+    c += c2 * spec * 0.3;
+  } else if (mat == 1) {
+    // Polished metal: the design around it, a bright sky above its horizon and a darker ground below.
+    float horizon = smoothstep(-0.28, 0.12, Rr.y);
+    vec3 m = mix(col, env, 0.45 + 0.3 * rough) * c1;
+    m *= mix(0.22, 1.2, horizon);
+    c = m + env * c1 * fres * 0.55;
+    c += c2 * (spec * 1.8 + pow(max(dot(Rr, L), 0.0), mix(60.0, 8.0, rough)) * 0.35 * D.y);
+  } else {
+    float absorb = 1.0 - exp(-o3X[i].x * C.w * 2.5);
+    vec3 tint = mix(vec3(1.0), c1, absorb);
+    c = mix(col, mix(col, env, 0.55), rough * 0.7) * tint;
+    c = mix(c, env * 1.1 + 0.015, clamp(fres * C.y, 0.0, 1.0));
+    float ir = (mat == 3 ? 0.75 : 0.0) + E.w;
+    if (ir > 0.0) {
+      vec3 film = 0.5 + 0.5 * cos(TAU * (ndv * 1.8 + u_elM[i].z * 0.071 + vec3(0.0, 0.33, 0.67)));
+      c = mix(c, c * (0.55 + film * 1.1) + film * 0.04, clamp(ir, 0.0, 1.0));
+    }
+    c += c2 * spec;
+  }
+  c += c3 * D.z * pow(1.0 - ndv, 2.6);
+  return mix(col, max(c, 0.0), H.w * A.w);
+}
+
+#ifdef EL_14
+// ---- Light rings (type 14): one ring of light or many nested ones, each a bright line whose glow
+// falls inward (and a little outward), like the lit edge of a glass disc. A: center, outer radius,
+// opacity. flow: how far the rings have moved out (0..1 of a gap; they loop). B: count, gap (share of
+// the radius), squash, rotation. C: line width, inner glow reach, outer glow reach, brightness.
+// D: arc (share of the circle), its middle (radians), inner rings brighter, ends brighter.
+// E: line, inner glow, outer glow, warm ends. F: nest (0: the rings share their middle; 1: smaller
+// rings sit lower, all touching at the bottom), shrink (above 0: arches, their tops evenly spaced by
+// gap, each smaller than the last by this share). Colors: line, glow, accent.
+vec3 ringsEl(vec3 col, vec2 p, float flow, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec3 c1, vec3 c2, vec3 c3) {
+  vec2 q0 = rot(-B.w) * (p - A.xy);
+  float sq = max(B.z, 0.05);
+  float R = max(A.z, 0.002);
+  int n = int(B.x + 0.5);
+  float gap = B.y * R;
+  bool full = D.x >= 0.999;
+  float w = max(C.x, 0.7 / u_res.y);
+  float gi = max(C.y, 1e-4), go = max(C.z, 1e-4);
+  vec3 acc = vec3(0.0);
+  int m = flow > 0.0 ? n + 1 : n;
+  for (int k = 0; k < 25; k++) {
+    if (k >= m) break;
+    float u = float(k) - flow;
+    float rk, cy;
+    if (F.y > 0.0) {
+      rk = R * pow(1.0 - F.y, u);
+      cy = (u * gap + rk - R) * sq;
+    } else {
+      rk = R - u * gap;
+      cy = F.x * u * gap * sq;
+    }
+    if (rk <= 0.0) break;
+    // Each ring around its own middle: with nest (or shrink), smaller rings sit lower.
+    vec2 qk = vec2(q0.x, (q0.y - cy) / sq);
+    float d = length(qk) - rk;
+    if (d > go * 9.0 || -d > gi * 9.0) continue;
+    float da = abs(mod(atan(qk.y, qk.x) - D.y + PI, TAU) - PI) / PI;
+    float arcM = full ? 1.0 : 1.0 - smoothstep(D.x * 0.75, D.x, da);
+    float ends = full ? smoothstep(0.28, 0.62, da) : pow(clamp(da / max(D.x, 0.01), 0.0, 1.0), 2.0);
+    // Rings moving out fade away past the outer edge and fade in at the inner one.
+    float fade = smoothstep(-1.0, 0.0, u) * (1.0 - smoothstep(float(n - 1), float(n), u));
+    float t = n > 1 ? clamp(u / float(n - 1), 0.0, 1.0) : 1.0;
+    float bk = mix(1.0, 0.12 + 0.88 * sqrt(t), D.z) * fade * arcM * (1.0 + D.w * ends * 1.5);
+    float line = exp(-d * d / (w * w)) + 0.3 * exp(-abs(d) / (w * 3.5));
+    float g = d < 0.0 ? exp(d / gi) * E.y : exp(-d / go) * E.z;
+    acc += (c1 * line * E.x + mix(c2, c3, clamp(ends * E.w, 0.0, 1.0)) * g) * bk;
+  }
+  return col + acc * C.w * A.w;
+}
+#endif
+
+#ifdef EL_15
+float sdRBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// ---- Glass stack (type 15): glass pills stacked one over another, lit from one side, each a slab
+// with a lit rim and its thickness showing below; upper ones in front. A: center, pill width,
+// opacity. M: count, sway phase, roundness. B: pill height (share of its width), thickness (share of
+// the width), step (share of the pill height), taper. C: light position (0 left .. 1 right), light
+// softness, slant, glow. D: glow size, rim, reflections, body. E: paler top pill, sway, _, rotation.
+// F: light edge (how far across the light color reaches, as a share of the light position), dark
+// tint, shelf (share of the height), fall (lower pills catch less light). Colors: light, glow, body.
+vec3 pillRamp(float ue, vec4 C, float k, vec3 dark, vec3 body, vec3 light) {
+  float L = smoothstep(C.x + C.y, C.x - C.y, ue);
+  float c = k * C.x;
+  float Lc = smoothstep(c + max(0.02, c * 0.5), c - max(0.02, c * 0.5), ue);
+  return mix(mix(dark, body, pow(L, 1.6)), light, Lc);
+}
+
+vec3 pillsEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec3 c1, vec3 c2, vec3 c3) {
+  float px = 1.0 / u_res.y;
+  vec2 q = rot(-E.w) * (p - A.xy);
+  int n = int(M.y + 0.5);
+  float W = max(A.z, 0.01);
+  float h = W * B.x;
+  float dep = W * B.y;
+  float pitch = h * B.z;
+  vec3 res = col;
+  vec3 rimC = mix(c1, c2, 0.35);
+  float near = 1e3, nearL = 0.0, cov = 0.0;
+  for (int j = 11; j >= 0; j--) {
+    if (j >= n) continue;
+    float t = n > 1 ? float(j) / float(n - 1) : 0.0;
+    float wi = W * (1.0 - B.w * t);
+    vec2 o = q - vec2(E.y * sin(M.z + float(j) * 0.9), (float(j) - float(n - 1) * 0.5) * pitch - dep * 0.5);
+    float rk = min(h * 0.5 * M.w, min(wi, h) * 0.5);
+    float sA = sdRBox(o, vec2(wi * 0.5, h * 0.5), rk);
+    float sU = sdRBox(o - vec2(0.0, dep * 0.5), vec2(wi * 0.5, h * 0.5 + dep * 0.5), rk);
+    float u = (o.x + wi * 0.5) / wi;
+    float v = (o.y + h * 0.5) / h;
+    if (sU < near) {
+      near = sU;
+      nearL = smoothstep(C.x + C.y + 0.25, C.x - C.y - 0.1, clamp(u + F.w * t, 0.0, 1.0));
+    }
+    float cU = 1.0 - smoothstep(-px, px, sU);
+    if (sU > 10.0 * px + 0.004) continue;
+    float inA = 1.0 - smoothstep(-px, px, sA);
+    // Lower pills catch a little less of the light (fall): as if it came from above.
+    float ue = u + C.z * (v - 0.5) + F.w * t;
+    vec3 body = mix(c3, mix(c3, c1, 0.55), E.x * exp(-float(j) * 1.6));
+    vec3 dark = res * (1.0 - D.w) + body * F.y;
+    // The top face: light falling from one side across it.
+    vec3 face = pillRamp(ue, C, F.x, dark, body, c1);
+    // Through the glass, the slab's bottom shows as a lighter shelf along the bottom of the face,
+    // curving up into the ends, with a soft lit edge.
+    float sS = sdRBox(o + vec2(0.0, h * F.z), vec2(wi * 0.5, h * 0.5), rk);
+    float onShelf = smoothstep(-px, px, sS);
+    float Ls = smoothstep(C.x + C.y, C.x - C.y, u - C.z * 0.1 + F.w * t);
+    face = mix(face, pillRamp(u - C.z * 0.1 + 0.015 + F.w * t, C, F.x, dark, body, c1), onShelf);
+    face += mix(body, c1, 0.5) * exp(-abs(sS) / (2.5 * px)) * step(0.0, o.y + h * 0.3) * 0.3 * (0.2 + 0.8 * Ls);
+    // Its thin edge below catches the light a little further across.
+    float Lw = smoothstep(C.x + C.y + 0.06, C.x - C.y, u + F.w * t);
+    vec3 wall = pillRamp(u - 0.03 + F.w * t, C, F.x, dark, body, c1) * 0.85;
+    vec3 pc = mix(wall, face, inA);
+    // Soft curved reflections inside the far end.
+    if (D.z > 0.0) {
+      vec2 od = o - vec2(wi * 0.5 - rk, 0.0);
+      float dd = length(od);
+      float cy_ = od.y / max(dd, 1e-5);
+      float win = smoothstep(0.1, 0.5, od.x / max(dd, 1e-5)) * smoothstep(-0.9, -0.5, cy_) * (1.0 - smoothstep(0.2, 0.6, cy_));
+      float aw = 4.0 * px + rk * 0.02;
+      float arcs = exp(-abs(dd - rk * 0.6) / aw) + 0.8 * exp(-abs(dd - rk * 0.74) / aw) + 0.5 * exp(-abs(dd - rk * 0.86) / aw);
+      pc += mix(body, c1, 0.6) * arcs * win * D.z * 0.22 * inA * (1.0 - onShelf * 0.5);
+    }
+    // Lit rims: around the whole pill (brightest along the bottom), along the bottom of the face,
+    // with a glint where the far end curves under.
+    float Lr = smoothstep(1.05, 0.25, u + F.w * t);
+    float below = step(0.0, o.y);
+    float rim = exp(-abs(sU) / (1.1 * px)) * (mix(0.45, 0.85, below) * (0.45 + 0.55 * Lr) + 0.4 * smoothstep(0.7, 0.95, u) * below)
+      + exp(-abs(sA) / (1.1 * px)) * below * 0.45 * (0.3 + 0.7 * Lw);
+    pc += rimC * rim * D.y;
+    res = mix(res, pc, cU);
+    res += rimC * exp(-max(sU, 0.0) / (2.5 * px + 0.0004)) * 0.045 * D.y * (1.0 - cU) * (0.4 + 0.6 * Lr);
+    cov = max(cov, cU);
+  }
+  res += c2 * exp(-max(near, 0.0) / max(D.x, 1e-4)) * C.w * (0.3 + 0.7 * nearL) * (1.0 - cov);
+  return mix(col, res, A.w);
+}
+#endif
+
+// ---- Drawn shapes: outlines over the background (lines, arrows, boxes, circles, brackets, crosses,
+// polygons, stars, squiggles and arcs), clean or hand-drawn. Four texels per shape:
+// A center x, y, half width, half height · B angle, half stroke, opacity, kind ·
+// C sketch, glow, dash count, dash offset · D reveal, seed, shape setting, color (24-bit RGB).
+float segDist(vec2 p, vec2 a, vec2 b, out float h) {
+  vec2 pa = p - a, ba = b - a;
+  h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-10), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+/** Distance to the outline (x) and how far along it this point is, 0..1 (y). */
+vec2 shapeDist(int kind, vec2 q, vec2 b, float prm, float ext) {
+  float h;
+  if (kind == 1) return vec2(segDist(q, vec2(-b.x - ext, 0.0), vec2(b.x + ext, 0.0), h), h);
+  if (kind == 2) {
+    float d = segDist(q, vec2(-b.x - ext, 0.0), vec2(b.x, 0.0), h);
+    float u = h * 0.8;
+    float a = max(b.x * 2.0 * clamp(prm, 0.04, 0.6), 0.004);
+    float h2;
+    float d2 = segDist(vec2(q.x, abs(q.y)), vec2(b.x, 0.0), vec2(b.x - a, a * 0.62), h2);
+    if (d2 < d) { d = d2; u = 0.8 + 0.2 * h2; }
+    return vec2(d, u);
+  }
+  if (kind == 3) {
+    if (prm > 0.0 && ext <= 0.0) {
+      float r = clamp(prm, 0.0, 1.0) * min(b.x, b.y);
+      vec2 dq = abs(q) - b + r;
+      float sd = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0) - r;
+      return vec2(abs(sd), fract(atan(q.x * b.y, -q.y * b.x) / TAU + 1.0));
+    }
+    vec2 c0 = vec2(-b.x, -b.y), c1 = vec2(b.x, -b.y), c2 = vec2(b.x, b.y), c3 = vec2(-b.x, b.y);
+    vec2 ex = vec2(ext, 0.0), ey = vec2(0.0, ext);
+    float best = segDist(q, c0 - ex, c1 + ex, h);
+    float u = h * 0.25;
+    float d = segDist(q, c1 - ey, c2 + ey, h);
+    if (d < best) { best = d; u = 0.25 + h * 0.25; }
+    d = segDist(q, c2 + ex, c3 - ex, h);
+    if (d < best) { best = d; u = 0.5 + h * 0.25; }
+    d = segDist(q, c3 + ey, c0 - ey, h);
+    if (d < best) { best = d; u = 0.75 + h * 0.25; }
+    return vec2(best, u);
+  }
+  if (kind == 4) {
+    vec2 bb = max(b, vec2(1e-4));
+    float k0 = length(q / bb);
+    float k1 = length(q / (bb * bb));
+    return vec2(abs(k0 * (k0 - 1.0) / max(k1, 1e-6)), fract(atan(q.x / bb.x, -q.y / bb.y) / TAU + 1.0));
+  }
+  if (kind == 5 || kind == 6) {
+    vec2 a = abs(q);
+    float h2;
+    float d1;
+    float d2;
+    if (kind == 5) {
+      float L = clamp(prm, 0.02, 0.5) * 2.0 * min(b.x, b.y);
+      d1 = segDist(a, b + vec2(ext, 0.0), vec2(b.x - L, b.y), h);
+      d2 = segDist(a, b + vec2(0.0, ext), vec2(b.x, b.y - L), h2);
+    } else {
+      float g = clamp(prm, 0.0, 0.9);
+      d1 = segDist(a, vec2(g * b.x, 0.0), vec2(b.x + ext, 0.0), h);
+      d2 = segDist(a, vec2(0.0, g * b.y), vec2(0.0, b.y + ext), h2);
+    }
+    return d1 < d2 ? vec2(d1, h) : vec2(d2, h2);
+  }
+  if (kind == 7 || kind == 8) {
+    bool star = kind == 8;
+    int n = int(clamp(prm, 3.0, 12.0) + 0.5);
+    int m = star ? n * 2 : n;
+    float best = 1e9;
+    float u = 0.0;
+    vec2 prev = vec2(0.0, -b.y);
+    for (int k = 1; k <= 24; k++) {
+      if (k > m) break;
+      float a = -PI * 0.5 + TAU * float(k) / float(m);
+      float r = star && (k % 2 == 1) ? 0.45 : 1.0;
+      vec2 v = vec2(cos(a) * b.x, sin(a) * b.y) * r;
+      float d = segDist(q, prev, v, h);
+      if (d < best) { best = d; u = (float(k - 1) + h) / float(m); }
+      prev = v;
+    }
+    return vec2(best, u);
+  }
+  if (kind == 9) {
+    float w = max(b.x, 1e-4);
+    float kk = PI * max(prm, 0.5) / w;
+    float x = clamp(q.x, -w, w);
+    float f = b.y * sin(kk * x);
+    float fp = b.y * kk * cos(kk * x);
+    float d = abs(q.x) > w ? length(q - vec2(x, f)) : abs(q.y - f) / sqrt(1.0 + fp * fp);
+    return vec2(d, (x / w + 1.0) * 0.5);
+  }
+  vec2 bb = max(b, vec2(1e-4));
+  vec2 c = q / bb;
+  float span = clamp(prm, 0.05, TAU);
+  float ang = atan(c.x, -c.y);
+  float hs = span * 0.5;
+  if (abs(ang) <= hs) return vec2(abs(length(c) - 1.0) * min(bb.x, bb.y), (ang + hs) / span);
+  vec2 e1 = vec2(sin(hs), -cos(hs)) * bb;
+  vec2 e2 = vec2(-sin(hs), -cos(hs)) * bb;
+  float d1 = length(q - e1);
+  float d2 = length(q - e2);
+  return d1 < d2 ? vec2(d1, 1.0) : vec2(d2, 0.0);
+}
+
+vec3 drawShapes(vec3 col, vec2 p, float px) {
+  for (int i = 0; i < 16; i++) {
+    if (i >= u_shapeCount) break;
+    vec4 A = texelFetch(u_shapeTex, ivec2(0, i), 0);
+    vec4 B = texelFetch(u_shapeTex, ivec2(1, i), 0);
+    vec4 C = texelFetch(u_shapeTex, ivec2(2, i), 0);
+    vec4 D = texelFetch(u_shapeTex, ivec2(3, i), 0);
+    vec2 d0 = p - A.xy;
+    float reach = length(A.zw) + B.y * 3.0 + 0.03 + C.y * 0.1 + C.x * 0.03;
+    if (dot(d0, d0) > reach * reach) continue;
+    float ca = cos(B.x), sa = sin(B.x);
+    vec2 q = vec2(ca * d0.x + sa * d0.y, -sa * d0.x + ca * d0.y);
+    int kind = int(B.w + 0.5);
+    float sk = C.x;
+    float seed = D.y;
+    vec2 qa = q;
+    vec2 qb = q;
+    if (sk > 0.0) {
+      float amt = sk * 0.0045;
+      qa = q + amt * vec2(sin(q.y * 31.0 + seed) + 0.5 * sin(q.x * 57.0 + seed * 1.7), sin(q.x * 29.0 + seed * 2.1) + 0.5 * sin(q.y * 61.0 + seed * 0.7));
+      qb = q + amt * vec2(sin(q.y * 27.0 + seed + 4.0) + 0.5 * sin(q.x * 49.0 + seed * 1.3), sin(q.x * 33.0 + seed * 2.9) + 0.5 * sin(q.y * 53.0 + seed * 0.3)) + vec2(0.0012, -0.0009) * sk;
+    }
+    vec2 da = shapeDist(kind, qa, A.zw, D.z, sk * 0.016);
+    float hwS = max(B.y, px * 0.5);
+    float thin = clamp(B.y * 2.0 / px, 0.35, 1.0);
+    float aa = px * 0.75;
+    float u = da.y;
+    float hwv = sk > 0.0 ? hwS * (0.8 + 0.35 * sin(u * 37.0 + seed) * sin(u * 11.0 + seed * 3.0)) : hwS;
+    float a = 1.0 - smoothstep(hwv - aa, hwv + aa, da.x);
+    float gd = da.x;
+    if (sk > 0.0) {
+      vec2 db = shapeDist(kind, qb, A.zw, D.z, sk * 0.01);
+      a = max(a, (1.0 - smoothstep(hwS * 0.7 - aa, hwS * 0.7 + aa, db.x)) * 0.55 * min(sk, 1.0));
+      gd = min(gd, db.x);
+    }
+    // Drawn on over the loop, and dashes (which can run along the outline).
+    float m = D.x >= 0.999 ? 1.0 : 1.0 - smoothstep(D.x - 0.004, D.x + 0.004, u);
+    if (C.z > 0.0) {
+      float sx = sin(TAU * (u * C.z - C.w));
+      float e = min(fwidth(u * C.z) * TAU + 1e-3, 0.5);
+      m *= smoothstep(-0.2 - e, -0.2 + e, sx);
+    }
+    a *= thin * m;
+    float g = C.y > 0.0 ? exp(-max(gd - hwS, 0.0) / (0.003 + C.y * 0.016)) * C.y * 0.9 * m : 0.0;
+    float cc = D.w;
+    vec3 sc = srgbToLin(vec3(floor(cc / 65536.0), mod(floor(cc / 256.0), 256.0), mod(cc, 256.0)) / 255.0);
+    col = mix(col, sc, clamp(a, 0.0, 1.0) * B.z) + sc * g * B.z;
+  }
+  return col;
+}
+
+#ifdef EL_16
+// ---- Light ribbon (type 16): fine strands of light twisting around one another, as a wave across
+// the canvas or around a ring. Where the strands cross or bunch up their light adds up and turns
+// from the strand color to the core color, so the ribbon reads as a turning band of light.
+// M: mode (0 wave, 1 ring), twist phase, wave phase. A: center, size (half the length, or the ring
+// radius), opacity. B: strands, thickness (half), twists, strand width. C: wave height, waves,
+// wobble, wobble count (a ring: particle orbit, twinkle, wobble, wobble count). D: haze, haze size,
+// particles, particles along. E: brightness, offset, offset angle, rotation. F: depth, end fade (a
+// ring: frayed ends), wander, dust. G (a ring): arc drawn, gap angle, spiral, loop phase. Colors:
+// core, strands, haze.
+uniform vec4 u_elG[6];
+
+float ribbonDots(float along, float gapW, float d, float w) {
+  float f = (fract(along) - 0.5) * gapW;
+  return exp(-(f * f + d * d) / (w * w * 1.6)) * 1.6;
+}
+
+// A cloud of fine particles: a soft dot, a pixel or so across, somewhere in a cell of a small grid,
+// each a little brighter or dimmer. Where the light is faint (density low) fewer cells hold a dot,
+// each brighter, so faint haze reads as scattered specks rather than grain. Its average is about 1,
+// so light drawn through it keeps its strength.
+float ribbonGrain(vec2 g, float density) {
+  vec2 c = floor(g);
+  vec2 h = hash22(c + 0.5);
+  vec2 h2 = hash22(c + 17.3);
+  float keep = mix(0.12, 1.0, clamp(density, 0.0, 1.0));
+  if (h2.x > keep) return 0.0;
+  vec2 f = fract(g) - (0.25 + 0.5 * h);
+  return exp(-dot(f, f) * 9.0) * (0.5 + h.x) * 2.85 / keep;
+}
+
+// The same cloud laid out in rings of cells around a ring's middle, so it can orbit: each ring of
+// cells turns round 1 or 2 times the orbit per loop (whole turns, so the loop is seamless), and each
+// speck can twinkle a whole number of times per loop.
+float ribbonOrbitGrain(vec2 q, float cs, float ph, float orbit, float twinkle, float density) {
+  float r = length(q) / cs;
+  float row = floor(r);
+  float nC = max(6.0, floor(TAU * (row + 0.5)));
+  float k = orbit * (1.0 + floor(hash22(vec2(row, 3.7)).x * 2.0));
+  float u = fract(atan(q.y, q.x) / TAU - k * ph / TAU) * nC;
+  vec2 c = vec2(mod(floor(u), nC), row);
+  vec2 h = hash22(c + 0.5);
+  vec2 h2 = hash22(c + 17.3);
+  float keep = mix(0.12, 1.0, clamp(density, 0.0, 1.0));
+  if (h2.x > keep) return 0.0;
+  vec2 f = vec2(fract(u), fract(r)) - (0.25 + 0.5 * h);
+  float tw = 1.0 - twinkle * 0.5 * (1.0 + sin(ph * (1.0 + floor(h2.y * 3.0)) + h.y * TAU));
+  return exp(-dot(f, f) * 9.0) * (0.5 + h.x) * 2.85 / keep * tw;
+}
+
+vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec4 G, vec3 c1, vec3 c2, vec3 c3) {
+  float px = 1.0 / u_res.y;
+  vec2 q = rot(-E.w) * (p - A.xy);
+  float L = max(A.z, 0.01);
+  int n = int(B.x + 0.5);
+  float sp = B.y;
+  float tw = B.z;
+  // Strands thinner than a pixel are drawn a pixel wide and dimmer, so they look the same at any size.
+  float w = max(B.w, 0.8 * px);
+  float wk = B.w / w;
+  float acc = 0.0;
+  float dv0 = 0.0;   // distance from the middle of the ribbon
+  float band = 0.0;  // how wide the ribbon is there
+  float fade = 1.0;
+  float hzEnv = 1.0;  // how much of the haze is left where a ring opens
+  float hs0 = sp + D.y + w;
+  float hazeReach = hs0 * (F.w > 0.0 ? 4.5 : 3.2) + E.y * L;
+  // Only near the strands is each one worked out; further out there is only haze.
+  float wander = F.z * 0.35;
+  // Particles turn into plain lines when they would sit closer than a few pixels.
+  float dots = D.z;
+  if (M.y < 0.5) {
+    // Across the canvas: x runs along the ribbon, the middle follows a wave.
+    float x = q.x / L;
+    fade = 1.0 - F.y * smoothstep(0.3, 1.0, abs(x));
+    if (fade <= 0.0) return col;
+    float a = C.y * PI * x + M.w;
+    float dc = C.x * C.y * PI / L * cos(a);
+    dv0 = q.y - C.x * sin(a);
+    if (abs(dv0) > hazeReach + abs(C.x) * 0.2) return col;
+    float tA = tw * PI * x + M.z;
+    float ct = cos(tA);
+    float st = sin(tA);
+    float thick = sp * (1.0 - 0.4 * F.y * x * x);
+    band = thick * abs(ct);
+    float slope0 = abs(dc) + thick * (tw * PI + wander * 2.3 * PI) / L;
+    if (abs(dv0) < thick * (1.0 + wander) + w * 5.0 * sqrt(1.0 + slope0 * slope0)) {
+      float gapW = 2.0 * L / max(D.w, 1.0);
+      dots *= smoothstep(2.5 * px, 5.0 * px, gapW);
+      // Each strand's own wander is a sine shifted by 1.7 radians per strand: turn it step by step.
+      float wa = 2.3 * PI * x + M.z;
+      vec2 sc = vec2(sin(wa), cos(wa));
+      const float c17 = -0.12884449;   // cos 1.7
+      const float s17 = 0.99166481;    // sin 1.7
+      for (int i = 0; i < 48; i++) {
+        if (i >= n) break;
+        float s = n > 1 ? float(i) / float(n - 1) * 2.0 - 1.0 : 0.0;
+        float off = thick * (s * ct + wander * sc.x);
+        float slope = dc + thick * (-s * st * tw * PI + wander * 2.3 * PI * sc.y) / L;
+        float d = (dv0 - off) * inversesqrt(1.0 + slope * slope);
+        sc = vec2(sc.x * c17 + sc.y * s17, sc.y * c17 - sc.x * s17);
+        if (abs(d) > w * 5.0) continue;
+        float line = exp(-d * d / (w * w));
+        if (dots > 0.0) line = mix(line, ribbonDots(q.x / gapW + float(i) * 0.618, gapW, d, w), dots);
+        // The edges of the band catch more light, like the rim of a turning sheet.
+        acc += line * (1.0 + F.x * 0.7 * s * st) * (1.0 + 1.5 * pow(abs(s), 8.0));
+      }
+    }
+  } else {
+    // Around a ring: each strand is a ring of its own, shifted a little toward the offset angle,
+    // its radius twisting in and out and wobbling.
+    vec2 sh = vec2(cos(E.z), sin(E.z)) * E.y * L;
+    float th0 = atan(q.y, q.x);
+    float rw = L * (1.0 + C.z * sin(C.w * th0 + M.w));
+    // An open ring (G.x < 1) is drawn from one side of its gap round to the other, its ends tapering
+    // (and fraying, strand by strand); a spiral (G.z) carries it outward along the way, so the ends
+    // pass each other instead of meeting.
+    float at = 0.5;
+    float open = G.x < 0.999 ? 1.0 : 0.0;
+    float taper = 0.16;
+    if (open > 0.0) {
+      float gap = TAU * (1.0 - G.x);
+      at = (mod(th0 - G.y, TAU) - 0.5 * gap) / (TAU * max(G.x, 0.05));
+      rw += G.z * L * (at - 0.5);
+      hzEnv = smoothstep(-taper, 1.5 * taper, at) * smoothstep(1.0 + taper, 1.0 - 1.5 * taper, at);
+    }
+    dv0 = length(q) - rw;
+    if (abs(dv0) > hazeReach || hzEnv <= 0.0) return col;
+    band = sp;
+    if (abs(dv0) < sp * (1.0 + wander) + E.y * L + w * 5.0 + L * C.z * 0.2 && at > -0.1 && at < 1.1) {
+      float gapW = TAU * L / max(D.w, 1.0);
+      dots *= smoothstep(2.5 * px, 5.0 * px, gapW);
+      for (int i = 0; i < 48; i++) {
+        if (i >= n) break;
+        float s = n > 1 ? float(i) / float(n - 1) * 2.0 - 1.0 : 0.0;
+        float env = 1.0;
+        float fan = 1.0;
+        if (open > 0.0) {
+          vec2 fr = hash22(vec2(float(i), 5.1)) * F.y * 0.22;
+          env = smoothstep(fr.x, fr.x + taper, at) * smoothstep(1.0 - fr.y, 1.0 - fr.y - taper, at);
+          if (env <= 0.0) continue;
+          // Toward the ends the strands spread apart, like a ribbon coming loose.
+          fan = 1.0 + F.y * 1.5 * (1.0 - env);
+        }
+        vec2 qi = q - sh * (s * 0.5 + 0.5);
+        // The strands are shifted only a little, so the angle around the middle serves for all.
+        float tA = tw * th0 + M.z;
+        float R = rw + sp * fan * (s * cos(tA) + wander * sin(2.0 * th0 + float(i) * 1.7 + M.z));
+        float d = length(qi) - R;
+        if (abs(d) > w * 5.0) continue;
+        float line = exp(-d * d / (w * w));
+        if (dots > 0.0) line = mix(line, ribbonDots(th0 / TAU * D.w + float(i) * 0.618, gapW, d, w), dots);
+        acc += line * env * (1.0 + F.x * 0.7 * s * sin(tA));
+      }
+    }
+  }
+  acc *= fade * wk;
+  // A soft haze around the ribbon.
+  float hs = band + D.y + w;
+  float hz = exp(-dv0 * dv0 / (hs * hs)) * fade;
+  // A ring's haze spills mostly outward; inside it stays darker.
+  if (M.y > 0.5) hz *= mix(0.35, 1.0, smoothstep(-hs, 0.3 * hs, dv0)) * hzEnv;
+  float b = E.x * A.w;
+  vec3 lineC = mix(c2, c1, smoothstep(0.7, 3.0, acc));
+  // Particles (F.w): the haze and the thin, see-through strands turn into a cloud of fine specks
+  // that turns with a ring; where the strands gather into a bright core they stay solid.
+  if (F.w > 0.0) {
+    float pg;
+    if (M.y > 0.5 && (C.x != 0.0 || C.y > 0.0)) pg = ribbonOrbitGrain(q, 2.2 * px, G.w, C.x, C.y, hz * 1.6 + acc);
+    else pg = ribbonGrain((M.y < 0.5 ? q : rot(-E.z) * q) / (2.2 * px), hz * 1.6 + acc);
+    acc *= mix(1.0, pg, F.w * (1.0 - smoothstep(1.2, 3.5, acc)));
+    hz *= mix(1.0, pg, F.w);
+  }
+  col += lineC * acc * b + c3 * hz * D.x * A.w;
+  return col;
+}
+#endif
+
 vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
   for (int i = 0; i < 6; i++) {
     if (i >= u_elCount) break;
     int t = int(u_elM[i].x + 0.5);
+#ifdef EL_1
     if (t == 1) col = orbEl(col, lp, u_elA[i], u_elB[i], u_elC[i], u_elC1[i], u_elC2[i]);
-    else if (t == 2) col = sunEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 3) col = holeEl(col, pe, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 4) col = bubbleEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 5) col = lineEl(col, pe, int(u_elM[i].y + 0.5), u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 6) col = haloEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 7) col = particlesEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 8) col = beamsEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 9) col = blobEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 10) col = planetEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
-    else if (t == 11) col = sparksEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_2
+    if (t == 2) col = sunEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_3
+    if (t == 3) col = holeEl(col, pe, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_4
+    if (t == 4) col = bubbleEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_5
+    if (t == 5) col = lineEl(col, pe, int(u_elM[i].y + 0.5), u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_6
+    if (t == 6) col = haloEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_7
+    if (t == 7) col = particlesEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_8
+    if (t == 8) col = beamsEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_9
+    if (t == 9) col = blobEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_10
+    if (t == 10) col = planetEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_11
+    if (t == 11) col = sparksEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_12
+    if (t == 12) col = streaksEl(col, pe, u_elM[i].z, u_elM[i].w, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_13
+    if (t == 13) col = obj3dEl(col, i, lp);
+#endif
+#ifdef EL_14
+    if (t == 14) col = ringsEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_15
+    if (t == 15) col = pillsEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_16
+    if (t == 16) col = ribbonEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elG[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
   }
   return col;
 }
@@ -1095,6 +2726,7 @@ void main() {
   G.inside = 0.0;
   G.edge = 0.0;
   G.local = vec2(0.0);
+#ifdef GLASS
   if (u_glassStyle > 0) {
     vec2 gm = glassMask(p);
     G = glassAt(p);
@@ -1103,10 +2735,16 @@ void main() {
     vec2 bevel = maskBevel(p, gm.y);
     p += G.disp + bevel;
   }
+#endif
 
   // Lens objects sit in front of the scene; everything behind them is refracted.
   vec2 lp = p;
-  if (u_elCount > 0) p += lensField(lp, false);
+#if defined(EL_1) || defined(EL_3)
+  p += lensField(lp, false);
+#endif
+#ifdef EL_13
+  p += obj3dField(lp, 1.0 / u_res.y);
+#endif
   vec2 po = p;
   if (u_mirror.x > 0.5) p = mirrorP(p);
 
@@ -1189,13 +2827,26 @@ void main() {
   vec3 col;
   float tv;
 
-  if (u_mode == 6) {
+  if (u_mode == 6 || u_mode == 10 || u_mode == 11) {
     vec3 lab = vec3(0.0);
     float wsum = 0.0, tsum = 0.0;
+#ifdef STYLE_MODES
+    vec2 pm = u_mode == 10 ? flowWarp(p) : p;
+    // Retro: the first color is the ground; the others are soft blobs on it ([0] size, softness).
+    float rr = 0.1 + 0.42 * u_style[0].x;
+    float rk = mix(5.0, 1.3, u_style[0].y);
+#else
+    vec2 pm = p;
+#endif
     for (int i = 0; i < 16; i++) {
       if (i >= u_meshCount) break;
-      vec2 dd = p - u_meshPos[i];
+      vec2 dd = pm - u_meshPos[i];
+#ifdef STYLE_MODES
+      float w = u_mode == 11 ? (i == 0 ? 0.22 : 6.0 * exp(-pow(length(dd) / rr, rk)))
+        : 1.0 / (pow(dot(dd, dd), u_meshPow) + 1e-7);
+#else
       float w = 1.0 / (pow(dot(dd, dd), u_meshPow) + 1e-7);
+#endif
       float ti = curveAt(wrapT(u_meshT[i] + u_offset), 2.0);
       lab += w * linToOklab(gradAt(ti));
       wsum += w;
@@ -1203,6 +2854,10 @@ void main() {
     }
     col = max(oklabToLin(lab / wsum), 0.0);
     tv = tsum / wsum;
+#ifdef STYLE_MODES
+  } else if (u_mode == 13) {
+    col = watercolor(p, tv);
+#endif
   } else {
     float t;
     if (u_mode == 0) {
@@ -1247,6 +2902,20 @@ void main() {
       else if (u_combine == 8) t = cy < 0.5 ? 2.0 * cx * cy : 1.0 - 2.0 * (1.0 - cx) * (1.0 - cy);
       else if (u_combine == 9) t = cy < 0.5 ? cx - (1.0 - 2.0 * cy) * cx * (1.0 - cx) : cx + (2.0 * cy - 1.0) * (sqrt(max(cx, 0.0)) - cx);
       else t = cx + cy - 2.0 * cx * cy;
+#ifdef STYLE_MODES
+    } else if (u_mode == 8) {
+      t = skyT(p);
+    } else if (u_mode == 9) {
+      t = auroraT(p);
+    } else if (u_mode == 12) {
+      t = mistT(p);
+    } else if (u_mode == 14) {
+      t = silkT(p);
+    } else if (u_mode == 15) {
+      t = skylineT(p);
+    } else if (u_mode == 16) {
+      t = poolsT(p);
+#endif
     } else {
       t = 0.5 + 0.9 * fbm(d / u_zoom * u_noiseScale + u_seed + vec2(3.1, 7.7), u_evolve, u_noiseDetail, u_flow);
     }
@@ -1257,27 +2926,43 @@ void main() {
   }
 
   // Layers placed behind the glass: refracted by glass and lenses, optionally warped too.
+#ifdef SPRITES_BEHIND
   for (int i = 0; i < 2; i++) {
     if (abs(u_sprB[i].w - 1.0) > 0.5) continue;
     vec4 sc = spriteSample(i, u_sprC[i].y > 0.5 ? p : po);
     if (sc.a * u_sprB[i].z <= 0.0) continue;
     col = srgbToLin(spriteOver(i, linToSrgb(clamp(col, 0.0, 1.0)), sc));
   }
+#endif
 
+  // Drawn shapes sit on the background, behind the objects (and refracted by glass and lenses).
+#ifdef SHAPES
+  if (u_shapeCount > 0) col = drawShapes(col, po, 1.0 / u_res.y);
+#endif
+
+#ifdef ELEMENTS
   if (u_elCount > 0) col = drawElements(col, pe, lp);
+#endif
 
+#ifdef GLASS
   if (u_glassStyle > 0 && u_glassStyle != 10 && G.inside > 0.0) {
-    bool oneD = u_glassStyle <= 3;
+    bool oneD = u_glassStyle <= 3 || u_glassStyle == 11;
     float directional = oneD ? G.local.x * 0.9 : dot(G.local, vec2(-0.75, -0.75));
     float hl = pow(clamp(G.edge, 0.0, 1.0), 10.0) * 0.8;
     vec3 gc = col * (1.0 + u_glassB.x * (directional + hl - 0.1));
     gc *= 1.0 - u_glassB.y * smoothstep(0.55, 1.0, G.edge) * 0.8;
+    if (u_glassStyle == 11) {
+      // A hairline where two reeds meet: faint over the dark, bright where it crosses light.
+      float px = (1.0 - G.edge) * 0.5 * u_res.y / max(u_glassA.y, 1.0);
+      gc += max(u_glassB.x, 0.0) * exp(-px * px * 0.8) * (col * 1.6 + vec3(0.02));
+    }
     if (u_glassStyle == 7) {
       vec2 sp = G.local * 2.0 - vec2(-0.38, -0.42);
       gc += max(u_glassB.x, 0.0) * 0.9 * exp(-dot(sp, sp) * 26.0);
     }
     col = mix(col, gc, clamp(G.inside, 0.0, 1.0));
   }
+#endif
 
   outColor = vec4(max(col, 0.0), tv);
 }`;
@@ -1313,6 +2998,17 @@ uniform vec4 u_patC[4];   // subdivisions, minor opacity, dash, glow
 uniform vec4 u_patD[4];   // horizon, scrollX, scrollY, _
 uniform vec4 u_patE[4];   // warp amount, warp size, warp phase, _
 uniform vec3 u_patColor[4];
+#ifdef SHADOWS
+uniform int u_shCount;
+uniform int u_shType[6];
+uniform vec4 u_shA[6];    // x, y (0-1, down), size (share of the height), rotation
+uniform vec4 u_shB[6];    // blur (share of the height), darkness, sway (radians), wind phase
+uniform vec4 u_shC[6];    // seed, count, spread, skew
+uniform vec4 u_shD[6];    // shape kind (a stamp's layer), leaf width (a stamp's pivot), _, _
+uniform mediump sampler2DArray u_shStamps; // detailed silhouettes and your pictures (red: coverage)
+uniform vec3 u_shColor;   // the color of full shadow (the picture is multiplied toward it)
+uniform vec4 u_shLight;   // lit areas: tint, amount
+#endif
 uniform int u_dotsOn;
 uniform int u_dotsLayout;
 uniform int u_dotsShape;
@@ -1325,10 +3021,18 @@ uniform vec4 u_dotsD;     // flicker, flicker speed, wave, wave phase
 uniform vec4 u_dotsE;     // density, matte, wave frequency, invert halftone
 uniform vec2 u_dotsScroll;
 uniform vec4 u_dotsW;     // warp amount, warp size, warp phase, _
+uniform vec4 u_dotsF;     // wave edge: side (0 off, 1 dots below, 2 above), level, height, detail
+uniform vec2 u_dotsG;     // wave edge: phase (whole turns per loop), softness
 uniform vec3 u_dotsColor;
-uniform vec2 u_vignette;  // amount, softness
+uniform vec4 u_vignette;  // amount, softness, shape (0 round, 1 frame), frame roundness
 uniform vec2 u_dither;    // levels, scale
 uniform vec3 u_stipple;   // amount, dot size, contrast
+#ifdef CRT
+uniform vec4 u_crt;       // amount, mask pitch (device px), scanlines, glow
+uniform vec4 u_crt2;      // color fringe, curvature, moire, rolling bar
+uniform vec2 u_crt3;      // scanline spacing (device px), 1 / the mask's mean (keeps the brightness)
+uniform int u_crtMask;    // 0 shadow mask (dots), 1 aperture grille, 2 slot mask, 3 LCD
+#endif
 uniform vec2 u_blur;      // radius (px), focus falloff
 uniform vec4 u_split;     // shadow tint ab, highlight tint ab (OKLab)
 uniform vec2 u_split2;    // amount, balance
@@ -1346,6 +3050,246 @@ vec4 hash4(ivec2 c, uint seed) {
   uint e = pcg(d);
   return vec4(uvec4(a, b, d, e)) / 4294967295.0;
 }
+
+#ifdef TEXTURE
+// ---- Texture over everything: paper, crumpled paper, scratches, dust, old film, canvas, plaster.
+// Worked out per pixel at 1080p pixel units (pp), so a texture looks the same at any export size.
+uniform vec4 u_tex;    // type, amount, scale, seed
+uniform vec4 u_tex2;   // marks (0 light, 1 dark, 2 both), tint, light angle (radians), frame
+uniform vec2 u_tex3;   // where it has moved to (drift and shake, 1080p pixels)
+uniform vec3 u_texColor;
+
+float tH(vec2 c, uint s) {
+  ivec2 i = ivec2(floor(c)) + 65536;
+  return float(pcg(uint(i.x) * 1597334677u ^ pcg(uint(i.y) + s))) / 4294967295.0;
+}
+vec2 tH2(vec2 c, uint s) { return vec2(tH(c, s), tH(c, s + 911u)); }
+float tNoise(vec2 p, uint s) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(tH(i, s), tH(i + vec2(1.0, 0.0), s), f.x), mix(tH(i + vec2(0.0, 1.0), s), tH(i + vec2(1.0, 1.0), s), f.x), f.y);
+}
+float tFbm(vec2 p, uint s, int oct) {
+  float a = 0.5, v = 0.0, n = 0.0;
+  for (int i = 0; i < 5; i++) {
+    if (i >= oct) break;
+    v += a * tNoise(p, s + uint(i) * 101u);
+    n += a;
+    p = p * 2.03 + vec2(17.1, 9.7);
+    a *= 0.5;
+  }
+  return v / n;
+}
+// Scratches: straight, slightly bent segments, one or none per cell, around a main direction
+// (spread: how far they turn from it), length up to the cell size, width w pixels.
+float tScratches(vec2 q, float cell, float p, float ang, float spread, float w, uint s) {
+  vec2 ci = floor(q / cell);
+  float acc = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 id = ci + vec2(float(i), float(j));
+      vec4 h = vec4(tH2(id, s), tH2(id, s + 57u));
+      if (h.z > p) continue;
+      vec2 ctr = (id + h.xy) * cell;
+      float a = ang + (fract(h.w * 17.3) - 0.5) * spread;
+      vec2 dir = vec2(cos(a), sin(a));
+      vec2 d = q - ctr;
+      float half_ = cell * (0.15 + 0.85 * h.w) * 0.5;
+      float along = dot(d, dir);
+      float bend = (fract(h.x * 31.7) - 0.5) * 0.004 * along * along / max(half_, 1.0);
+      float across = dot(d, vec2(-dir.y, dir.x)) - bend;
+      float t = along / half_;
+      if (abs(t) > 1.0) continue;
+      float ww = w * (0.6 + 0.8 * fract(h.y * 7.1)) * (1.0 - 0.5 * t * t);
+      float v = exp(-across * across / (ww * ww)) * (1.0 - t * t) * (0.45 + 0.55 * fract(h.z * 13.1 + h.w));
+      acc = max(acc, v);
+    }
+  }
+  return acc;
+}
+// Specks: in cells of size cell, one speck with chance p, radius between r0 and r1 (pixels); sgn
+// tells light ones from dark ones.
+float tSpecks(vec2 q, float cell, float p, float r0, float r1, uint s, out float sgn) {
+  vec2 ci = floor(q / cell);
+  float acc = 0.0;
+  sgn = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 id = ci + vec2(float(i), float(j));
+      vec4 h = vec4(tH2(id, s), tH2(id, s + 77u));
+      if (h.z > p) continue;
+      vec2 ctr = (id + 0.15 + 0.7 * h.xy) * cell;
+      float r = mix(r0, r1, pow(h.w, 4.0));
+      vec2 d = q - ctr;
+      // Bigger specks a little irregular, like real dust.
+      float rr = r * (1.0 + min(r * 0.04, 0.18) * sin(atan(d.y, d.x) * 2.0 + h.x * 20.0));
+      float v = (1.0 - smoothstep(rr - 0.55, rr + 0.55, length(d))) * min(1.0, 0.45 + r * 0.35);
+      if (v > acc) { acc = v; sgn = fract(h.w * 13.7 + h.x * 3.1); }
+    }
+  }
+  return acc;
+}
+// Hairs: short thin curls, in cells.
+float tHairs(vec2 q, float cell, float p, uint s) {
+  vec2 ci = floor(q / cell);
+  float acc = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 id = ci + vec2(float(i), float(j));
+      vec4 h = vec4(tH2(id, s), tH2(id, s + 31u));
+      if (h.z > p) continue;
+      vec2 ctr = (id + h.xy) * cell;
+      float R = cell * (0.06 + 0.14 * h.w);
+      vec2 d = q - ctr;
+      float a = atan(d.y, d.x);
+      float span = 0.7 + 1.3 * fract(h.w * 7.3);
+      float da = abs(mod(a - h.x * TAU + PI, TAU) - PI);
+      float wob = R * 0.12 * sin(a * 3.0 + h.y * 9.0);
+      float v = exp(-pow(length(d) - R - wob, 2.0) / 0.22) * (1.0 - smoothstep(span * 0.6, span, da));
+      acc = max(acc, v);
+    }
+  }
+  return acc;
+}
+// Voronoi facets, each a low tent around its point: x, y its slope, z the distance to its edge.
+vec3 tFacets(vec2 q, uint s) {
+  vec2 ip = floor(q), fp = fract(q);
+  float d1 = 8.0, d2 = 8.0;
+  vec2 id1 = vec2(0.0), r1 = vec2(0.0);
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 o = vec2(float(i), float(j));
+      vec2 r = o + 0.1 + 0.8 * tH2(ip + o, s) - fp;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; id1 = ip + o; r1 = r; } else if (d < d2) d2 = d;
+    }
+  }
+  vec2 tilt = tH2(id1, s + 3u) - 0.5;
+  return vec3(tilt * 0.7 + r1 / (length(r1) + 0.25) * 0.35, sqrt(d2) - sqrt(d1));
+}
+// Value noise looked at from two angles, so its grid never shows.
+float tSmooth(vec2 p, uint s) { return 0.5 * (tNoise(p, s) + tNoise(rot(0.7) * p + 31.4, s + 3u)); }
+
+/** The texture at pp: relief (-1..1, soft light), light marks and dark marks (0..1). */
+void textureAt(vec2 pp, out float relief, out float lightM, out float darkM) {
+  int type = int(u_tex.x + 0.5);
+  float sc = max(u_tex.z, 0.2);
+  vec2 q = pp / sc;
+  uint s = uint(u_tex.w) * 7919u + 1u;
+  uint fs = s + uint(u_tex2.w) * 104729u;
+  // With flicker, dust and film scatter only their marks anew; any other texture boils whole.
+  if (type != 4 && type != 5) s = fs;
+  vec2 L = vec2(cos(u_tex2.z), sin(u_tex2.z));
+  relief = 0.0;
+  lightM = 0.0;
+  darkM = 0.0;
+  float sg;
+  if (type == 1) {
+    // Paper: a fine tooth, fibres in every direction and a soft, faint mottling.
+    float tooth = tSmooth(q * 0.7, s) - 0.5;
+    float grain = tSmooth(q * 0.25, s + 1u) - 0.5;
+    float fib = tScratches(q, 34.0, 0.55, 0.0, 6.3, 0.45, s + 9u) * 0.6 + tScratches(q + 11.0, 18.0, 0.4, 1.0, 6.3, 0.35, s + 12u) * 0.4;
+    float mottle = tFbm(rot(0.5) * q / 110.0, s + 20u, 3) - 0.5;
+    relief = tooth * 0.5 + grain * 0.45 + mottle * 0.55 + fib * 0.3;
+  } else if (type == 2) {
+    // Crumpled paper: facets of three sizes that each catch the light their own way, with creases.
+    vec3 a = tFacets(q / 260.0, s);
+    vec3 b = tFacets(rot(0.9) * q / 110.0 + 13.7, s + 40u);
+    vec3 c = tFacets(rot(2.1) * q / 46.0 + 5.1, s + 80u);
+    vec2 n = a.xy * 1.0 + b.xy * 0.6 + c.xy * 0.35;
+    float cr = (1.0 - smoothstep(0.0, 0.03, a.z)) * 0.5 + (1.0 - smoothstep(0.0, 0.045, b.z)) * 0.3 + (1.0 - smoothstep(0.0, 0.06, c.z)) * 0.15;
+    relief = dot(n, L) * 1.4 - cr * 0.5 + (tSmooth(q * 0.7, s + 2u) - 0.5) * 0.25 + (tFbm(q / 300.0, s + 6u, 2) - 0.5) * 0.4;
+    lightM = cr * 0.25 * smoothstep(-0.1, 0.4, dot(n, L));
+  } else if (type == 3) {
+    // Scratches: fine hairlines across scuffed patches, and a few long deep ones.
+    float scuff = smoothstep(0.4, 0.75, tFbm(q / 180.0, s + 3u, 3));
+    float fine = max(max(tScratches(q, 48.0, 0.85, 0.6, 0.5, 0.38, s), tScratches(q + 31.0, 36.0, 0.7, 2.3, 0.9, 0.35, s + 4u)), tScratches(q + 17.0, 26.0, 0.6, 0.65, 0.3, 0.32, s + 6u) * scuff) * (0.25 + 0.9 * scuff);
+    float deep = max(tScratches(q, 260.0, 0.45, 0.5, 0.4, 0.7, s + 8u), tScratches(q + 97.0, 200.0, 0.3, 2.4, 0.6, 0.6, s + 12u));
+    float sp = tSpecks(q, 30.0, 0.08, 0.4, 1.4, s + 16u, sg);
+    lightM = clamp(fine * 0.75 + deep * 0.9 + sp * step(0.5, sg) * 0.7, 0.0, 1.0);
+    darkM = clamp(tScratches(q + 53.0, 150.0, 0.35, 0.9, 0.9, 0.6, s + 21u) * 0.8 + sp * step(sg, 0.5) * 0.6, 0.0, 1.0);
+    relief = (tSmooth(q * 0.6, s + 2u) - 0.5) * 0.2 + (scuff - 0.3) * 0.2;
+  } else if (type == 4) {
+    // Dust: specks big and small, a few hairs, faint smudges.
+    float a = tSpecks(q, 26.0, 0.24, 0.45, 3.2, fs, sg);
+    float sg2;
+    float a2 = tSpecks(q + 7.3, 11.0, 0.08, 0.4, 0.9, fs + 50u, sg2);
+    float hair = tHairs(q, 220.0, 0.3, fs + 90u);
+    float sm = tFbm(q / 160.0, s + 5u, 3) - 0.5;
+    lightM = clamp(a * step(0.4, sg) + a2 * step(0.3, sg2) * 0.8 + hair * step(0.5, fract(sg * 7.0)) * 0.8, 0.0, 1.0);
+    darkM = clamp(a * step(sg, 0.4) + a2 * step(sg2, 0.3) * 0.8 + hair * 0.6, 0.0, 1.0);
+    relief = sm * 0.4 + (tSmooth(q * 0.8, s + 6u) - 0.5) * 0.15;
+  } else if (type == 5) {
+    // Old film: vertical scratches that jump between frames, dust, hairs and a flicker.
+    float sc0 = 0.0;
+    float W = u_res.x / u_unit / sc;
+    for (int k = 0; k < 7; k++) {
+      vec2 h = tH2(vec2(float(k), u_tex2.w), s + 13u);
+      if (h.y > 0.75) continue;
+      float x = h.x * W + 2.5 * sin(q.y / 190.0 + h.x * 40.0);
+      float wv = 0.6 + 1.4 * fract(h.y * 9.1);
+      float run = smoothstep(0.3, 0.55, tNoise(vec2(float(k) * 3.0 + u_tex2.w * 0.61, q.y / 260.0), s + uint(k)));
+      sc0 += exp(-pow(q.x - x, 2.0) / (wv * wv)) * run * (0.55 + 0.45 * h.y);
+    }
+    float a = tSpecks(q, 36.0, 0.12, 0.5, 3.4, fs + 7u, sg);
+    float hair = tHairs(q, 300.0, 0.22, fs + 40u);
+    lightM = clamp(sc0 + a * step(0.45, sg) + hair * 0.7, 0.0, 1.0);
+    darkM = clamp(sc0 * 0.6 + a * step(sg, 0.45) + hair * 0.6, 0.0, 1.0);
+    float flick = (tH(vec2(u_tex2.w, 3.0), s + 17u) - 0.5) * 0.45;
+    relief = flick + (tFbm(q / 320.0 + u_tex2.w * 0.37, s + 19u, 2) - 0.5) * 0.45 + (tSmooth(q * 0.8, fs + 3u) - 0.5) * 0.15;
+  } else if (type == 6) {
+    // Canvas: threads woven over and under, each a little uneven.
+    float P = 5.0;
+    vec2 c = q / P;
+    vec2 f = fract(c) - 0.5;
+    float par = mod(floor(c.x) + floor(c.y), 2.0);
+    float warp = cos(f.x * PI), weft = cos(f.y * PI);
+    float th = (par > 0.5 ? warp : weft) * (0.82 + 0.36 * tNoise(c * vec2(1.0, 0.1) + par * 9.0, s));
+    float lit = (par > 0.5 ? -f.x * L.x : -f.y * L.y) * 1.2;
+    relief = (th - 0.62) * 1.1 + lit * 0.45 + (tFbm(q / 60.0, s + 3u, 2) - 0.5) * 0.4;
+  } else if (type == 7) {
+    // Plaster: soft clouds of tone, trowel strokes and small pits.
+    float big = tFbm(q / 220.0, s, 4) - 0.5;
+    float mid = tFbm(rot(0.4) * q / 26.0, s + 5u, 3) - 0.5;
+    float trowel = tFbm(rot(0.6) * q * vec2(0.004, 0.022), s + 9u, 2) - 0.5;
+    float pit = tSpecks(q, 16.0, 0.22, 0.5, 1.8, s + 30u, sg);
+    relief = big * 0.9 + mid * 0.55 + trowel * 0.6 - pit * 0.25 + (tSmooth(q * 0.8, s + 2u) - 0.5) * 0.2;
+    darkM = pit * 0.55;
+  } else if (type == 8) {
+    // Folded: a pebbled, embossed paper, folded once down and twice across. Each fold is a soft
+    // ridge with a worn, whitish line along it where the ink has cracked, and a few flecks.
+    vec3 f = tFacets(q / 7.0, s + 5u);
+    relief = dot(f.xy, L) * 0.7 + (tSmooth(q * 0.35, s + 2u) - 0.5) * 0.3 + (tFbm(q / 240.0, s + 6u, 3) - 0.5) * 0.35;
+    vec2 WH = u_res / u_unit / sc;
+    vec2 hh = tH2(vec2(3.0, 7.0), s + 61u);
+    float fx = WH.x * (0.42 + 0.22 * hh.x);
+    float fy1 = WH.y * (0.36 + 0.1 * hh.y), fy2 = WH.y * (0.68 + 0.08 * fract(hh.x * 7.3));
+    float worn = 0.0;
+    float edge = 0.0;
+    for (int k = 0; k < 3; k++) {
+      float dd = k == 0 ? q.x - fx : q.y - (k == 1 ? fy1 : fy2);
+      float along = k == 0 ? q.y : q.x;
+      dd += 1.5 * sin(along / 140.0 + float(k) * 2.0);
+      // One side of the ridge faces the light, the other turns away.
+      vec2 nrm = k == 0 ? vec2(sign(dd), 0.0) : vec2(0.0, sign(dd));
+      edge += exp(-abs(dd) / 4.0) * dot(nrm, L) * 0.7;
+      float wear = smoothstep(0.35, 0.8, tNoise(vec2(along / 22.0, float(k) * 9.0), s + 70u));
+      worn = max(worn, exp(-dd * dd / 1.1) * (0.2 + 0.55 * wear));
+      float sgk;
+      float fl = tSpecks(vec2(dd * 3.0, along), 14.0, 0.25, 0.4, 1.6, s + 90u + uint(k), sgk);
+      worn = max(worn, fl * exp(-dd * dd / 30.0) * 0.9);
+    }
+    relief += edge;
+    lightM = clamp(worn, 0.0, 1.0);
+    float sgd;
+    darkM = tSpecks(q, 40.0, 0.06, 0.4, 1.2, s + 120u, sgd) * 0.5;
+  }
+  // Which marks show: light ones, dark ones, or both.
+  float mk = u_tex2.x;
+  if (mk < 0.5) darkM = 0.0;
+  else if (mk < 1.5) { darkM = max(darkM, lightM); lightM = 0.0; }
+}
+#endif
 
 vec3 blurAt(vec2 uv, float lod) {
   lod = min(lod, u_lodMax);
@@ -1516,6 +3460,22 @@ float patLayer(int t, vec2 pp, float tval, vec3 base, vec4 A, vec4 B, vec4 C, ve
     m = max(lineG(c.y, hw.y, glow), max(lineG(dot(c, vec2(0.8660254, 0.5)), hw.y, glow), lineG(dot(c, vec2(-0.8660254, 0.5)), hw.y, glow)));
   } else if (t == 16) {
     m = aaStep(0.0, sin((c.x + c.y) * PI * 0.7071068) * sin((c.x - c.y) * PI * 0.7071068));
+  } else if (t == 17) {
+    // Marks where the lines of a grid of the same size cross: plus signs, dots or x crosses
+    // (C.x), C.y of a cell across each arm (or the dot's radius), drawn with the line width.
+    vec2 f = (fract(c + 0.5) - 0.5) * cell;
+    float r = max(C.y * min(cell.x, cell.y), 0.5);
+    float hl = 0.5 * pxW;
+    float d;
+    if (C.x > 0.5 && C.x < 1.5) {
+      d = length(f) - r;
+    } else {
+      vec2 a = abs(C.x > 1.5 ? rot(0.785398) * f : f);
+      d = min(max(a.x - hl, a.y - r), max(a.y - hl, a.x - r));
+    }
+    float fw = max(fwidth(c.x) * cell.x, 1e-4);
+    m = 1.0 - smoothstep(-fw, fw, d);
+    if (glow > 0.0) m = max(m, glow * 0.75 * exp(-max(d, 0.0) / ((0.02 + glow * 0.12) * min(cell.x, cell.y))));
   }
   return m * edgeFade(pp, B.w);
 }
@@ -1530,7 +3490,322 @@ float dotSD(vec2 d, float r, int shape) {
   return length(d) - r;
 }
 
+// Wave edge: 1 where a dot is on the dots' side of a wavy line that moves like a quiet sound wave,
+// 0 beyond it, shrinking the dots near it. cpp: dot center (design px).
+float dotEdge(vec2 cpp) {
+  vec2 c = cpp * u_unit / u_res;
+  float x = c.x * u_aspect * u_dotsF.w;
+  float ph = u_dotsG.x;
+  float w = 0.5 * sin(x * 2.1 + ph) + 0.3 * sin(x * 4.7 - 2.0 * ph + 1.7) + 0.2 * sin(x * 9.3 + 3.0 * ph + 4.2);
+  w *= 0.55 + 0.45 * sin(c.x * u_aspect * 1.7 - ph + 0.6);
+  float d = (c.y - (u_dotsF.y - u_dotsF.z * w)) * (u_dotsF.x > 1.5 ? -1.0 : 1.0);
+  return smoothstep(0.0, max(u_dotsG.y * 0.08, 0.002), d);
+}
+
 // Evaluate one dot. dd: offset from the dot center (design px); cpp: dot center (design px).
+#ifdef SHADOWS
+// ---- Shadows: palm fronds, branches, leaves, window light, blinds and shapes, cast soft on the
+// picture. Each is a signed distance (negative inside what casts the shadow), so blur is only the
+// width of its soft edge, and it stays sharp at any size.
+
+float shBox(vec2 p, vec2 b) {
+  vec2 d = abs(p) - b;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+// A leaf blade from a to b, widest mid of the way along, pointed at both ends.
+float shBlade(vec2 p, vec2 a, vec2 b, float w, float mid) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  float prof = h < mid ? sqrt(h / mid) : sqrt((1.0 - h) / (1.0 - mid));
+  return length(pa - ba * h) - w * prof;
+}
+float shHash(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
+
+// One frond (or branch) in its own space: base at the origin, reaching up (-y) to length 1.
+// n leaves on both sides (alt: taking turns), at ang to the stem, fluttering with wind.
+float shLeafLen(float si, float leafLen) {
+  return leafLen * pow(sin(3.14159 * (0.06 + 0.94 * min(si * 1.05, 1.0))), 0.55) * (1.0 - 0.3 * si);
+}
+float shFrond(vec2 q, float seed, float n, float leafLen, float leafW, float ang, float bend, float wind, float flutter, bool alt) {
+  float s = clamp(-q.y, 0.0, 1.0);
+  vec2 r = vec2(q.x - bend * s * s, q.y);
+  float d = q.y > 0.0 ? length(q) : q.y < -1.0 ? length(q - vec2(bend, -1.0)) : abs(r.x);
+  d -= 0.007 * (1.15 - s);
+  float side = r.x < 0.0 ? -1.0 : 1.0;
+  float s0 = alt ? 0.12 : 0.1;
+  float ds = (1.0 - s0) / max(n - 1.0, 1.0);
+  // Which leaves can reach this point: the one whose line runs through here, and its neighbours.
+  // Estimated three times over, as the stem bends and leaves lean and droop less toward the tip
+  // (a leaf droops, so its line runs at slope (cos a - 0.22 L) / sin a from where it grows).
+  float est = s;
+  for (int it = 0; it < 3; it++) {
+    float se = clamp(est, 0.0, 1.0);
+    float ae = ang * (1.0 - 0.28 * se);
+    float Le = shLeafLen(se, leafLen);
+    float D = abs(q.x - bend * se * se);
+    est = -q.y - D * (cos(ae) - 0.22 * Le) / max(sin(ae), 0.2);
+  }
+  float i0 = clamp(floor((est - s0) / ds + 0.5), 0.0, n - 1.0);
+  for (int k = -5; k <= 5; k++) {
+    float i = i0 + float(k);
+    if (i < 0.0 || i > n - 1.0) continue;
+    if (alt && ((mod(i, 2.0) < 0.5 ? 1.0 : -1.0) != side)) continue;
+    float si = s0 + i * ds;
+    float a = ang * (1.0 - 0.28 * si) + flutter * sin(wind * 1.7 + i * 0.9 + seed * 3.0);
+    float L = shLeafLen(si, leafLen) * (0.85 + 0.3 * shHash(i + seed * 7.0));
+    vec2 A = vec2(bend * si * si, -si);
+    vec2 dir = vec2(side * sin(a), -cos(a));
+    // The leaf droops a little: its tip bends back.
+    vec2 B = A + dir * L + vec2(0.0, 0.22 * L * L);
+    d = min(d, shBlade(q, A, B, leafW * L, alt ? 0.45 : 0.3));
+  }
+  return d;
+}
+
+// A monstera leaf: heart shaped, with deep slits from the edge toward the middle and long holes
+// beside the midrib; its stem at the origin, the leaf reaching up.
+float shMonstera(vec2 q, float seed) {
+  vec2 c = q - vec2(0.0, -0.58);
+  float wx = 0.43 * (1.0 + 0.16 * clamp(c.y / 0.46, -1.0, 1.0));
+  float e = (length(vec2(c.x / wx, c.y / 0.47)) - 1.0) * 0.42;
+  e = max(e, -(length(c - vec2(0.0, 0.48)) - 0.075));
+  float cut = 1e3;
+  for (int k = 0; k < 5; k++) {
+    float y0 = -0.32 + float(k) * 0.15 + 0.02 * (shHash(float(k) + seed) - 0.5);
+    for (int sd = 0; sd < 2; sd++) {
+      float side = sd == 0 ? -1.0 : 1.0;
+      vec2 a = vec2(side * 0.075, y0 + 0.03);
+      vec2 b = vec2(side * 0.62, y0 - 0.2);
+      vec2 pa = c - a, ba = b - a;
+      float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+      cut = min(cut, length(pa - ba * h) - (0.008 + 0.03 * h));
+      // A long hole between the slits, near the midrib.
+      if (k < 4) {
+        vec2 d = c - vec2(side * 0.22, y0 + 0.05);
+        vec2 dir = normalize(vec2(side * 0.545, -0.23));
+        vec2 e2 = vec2(dot(d, dir), dot(d, vec2(-dir.y, dir.x)));
+        cut = min(cut, (length(e2 / vec2(0.06, 0.017)) - 1.0) * 0.017);
+      }
+    }
+  }
+  e = max(e, -cut);
+  vec2 st = q - vec2(0.0, clamp(q.y, -0.12, 0.25));
+  return min(e, length(st) - 0.012);
+}
+
+// Light through a window (panes), or blinds: negative inside the light.
+float shWindow(vec2 q, float cols, float gap, bool blinds, float slats) {
+  vec2 hw = vec2(0.5, 0.62);
+  float d = shBox(q, hw);
+  if (blinds) {
+    float f = fract((q.y + hw.y) * slats) - 0.5;
+    d = max(d, (abs(f) - 0.28) / slats);
+  } else {
+    float cw = 2.0 * hw.x / max(cols, 1.0);
+    float fx = (q.x + hw.x) / cw;
+    float bx = abs(fx - floor(fx + 0.5)) * cw - gap * 0.5;
+    if (fx > 0.5 && fx < cols - 0.5) d = max(d, -bx);
+    d = max(d, -(abs(q.y) - gap * 0.5));
+  }
+  return d;
+}
+
+// One arched opening (a half circle on a rectangle) of half-width r, its top at y = -0.62.
+float shArchOpening(vec2 p, float r) {
+  float spring = r - 0.62;
+  return min(shBox(p - vec2(0.0, (spring + 0.62) * 0.5), vec2(r, (0.62 - spring) * 0.5)), length(p - vec2(0.0, spring)) - r);
+}
+
+// Light through arched openings (negative in the light): one is an arched window with a cross of
+// bars; more side by side are an arcade, with pillars between them.
+float shArch(vec2 q, float n, float frame) {
+  float W = 1.0 / n;
+  float r = max(W * 0.5 - frame * 0.5, 0.02);
+  float i = clamp(floor((q.x + 0.5) / W), 0.0, n - 1.0);
+  float d = 1e3;
+  // This bay and its neighbours, so the distance is right near the pillars too.
+  for (int k = -1; k <= 1; k++) {
+    float j = i + float(k);
+    if (j < 0.0 || j > n - 1.0) continue;
+    d = min(d, shArchOpening(vec2(q.x + 0.5 - (j + 0.5) * W, q.y), r));
+  }
+  if (n < 1.5) {
+    float bar = frame * 0.18 + 0.012;
+    d = max(d, -(abs(q.x) - bar));
+    d = max(d, -(abs(q.y - (r - 0.62)) - bar));
+  }
+  return d;
+}
+
+// A garden trellis: slats crossing on the diagonal, in a panel with a frame.
+float shLattice(vec2 q, float n, float w) {
+  float panel = shBox(q, vec2(0.5, 0.62));
+  float s = n * 1.2;
+  vec2 u = rot(0.7853982) * q * s;
+  vec2 f = 0.5 - abs(fract(u) - 0.5);
+  float slats = min(f.x, f.y) / s - w;
+  return min(max(slats, panel), abs(panel) - w * 1.4);
+}
+
+float shShape(vec2 q, float kind) {
+  if (kind < 0.5) {
+    q.x += 0.16 * q.y;
+    float v = min(shBox(q - vec2(-0.17, 0.0), vec2(0.075, 0.5)), shBox(q - vec2(0.17, 0.0), vec2(0.075, 0.5)));
+    float hz = min(shBox(q - vec2(0.0, -0.17), vec2(0.5, 0.075)), shBox(q - vec2(0.0, 0.17), vec2(0.5, 0.075)));
+    return min(v, hz);
+  }
+  if (kind < 1.5) return min(shBox(q, vec2(0.5, 0.14)), shBox(q, vec2(0.14, 0.5)));
+  if (kind < 2.5) return length(q) - 0.5;
+  if (kind < 3.5) return abs(length(q) - 0.4) - 0.1;
+  if (kind < 4.5) {
+    // A five-pointed star, point up.
+    vec2 p = vec2(abs(q.x), -q.y);
+    const vec2 k1 = vec2(0.809016994, -0.587785252);
+    const vec2 k2 = vec2(-0.809016994, -0.587785252);
+    p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+    p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+    p.x = abs(p.x);
+    p.y -= 0.5;
+    vec2 ba = 0.45 * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+    float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, 0.5);
+    return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+  }
+  if (kind < 5.5) return shBox(q, vec2(0.08, 0.7));
+  if (kind < 6.5) {
+    // An asterisk: three rounded bars.
+    float d = 1e3;
+    for (int i = 0; i < 3; i++) {
+      vec2 p = rot(float(i) * 1.0471976) * q;
+      d = min(d, length(vec2(p.x, max(abs(p.y) - 0.4, 0.0))) - 0.1);
+    }
+    return d;
+  }
+  if (kind < 7.5) {
+    // A triangle, point up, its corners a little round.
+    const float k = 1.7320508;
+    float r = 0.44;
+    vec2 p = vec2(abs(q.x) - r, -q.y + r / k);
+    if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) / 2.0;
+    p.x -= clamp(p.x, -2.0 * r, 0.0);
+    return -length(p) * sign(p.y) - 0.03;
+  }
+  if (kind < 8.5) return length(vec2(max(abs(q.x) - 0.3, 0.0), q.y)) - 0.2;
+  // An arch, like a doorway.
+  vec2 p = q - vec2(0.0, 0.05);
+  return min(shBox(p - vec2(0.0, 0.21), vec2(0.32, 0.21)), length(p) - 0.32);
+}
+
+// Distance to a monstera, window, blinds, arch, trellis or shape shadow (the quick kinds).
+float shCheap(int t, vec2 qk, vec4 B, vec4 C, vec4 D) {
+  if (t == 3) {
+    float dk = 1e3;
+    float n = max(C.y, 1.0);
+    for (int j = 0; j < 3; j++) {
+      if (float(j) >= n) break;
+      float fj = n > 1.0 ? float(j) / (n - 1.0) - 0.5 : 0.0;
+      vec2 fq = rot(fj * C.z * 2.0 + B.z * 0.5 * sin(B.w + float(j) * 2.1)) * qk;
+      float sc = 1.0 - 0.25 * float(j);
+      dk = min(dk, shMonstera((fq - vec2(fj * 0.2, 0.0)) / sc, C.x + float(j)) * sc);
+    }
+    return dk;
+  }
+  if (t == 4 || t == 5) {
+    vec2 w = vec2(qk.x + C.w * qk.y, qk.y);
+    return shWindow(w, max(C.y, 1.0), 0.03 + C.z * 0.08, t == 5, 6.0 + C.y * 2.0);
+  }
+  if (t == 7) return shArch(vec2(qk.x + C.w * qk.y, qk.y), max(C.y, 1.0), 0.02 + C.z * 0.1);
+  if (t == 8) return shLattice(qk, max(C.y, 1.0), 0.004 + C.z * 0.02);
+  return shShape(qk, D.x);
+}
+
+// A detailed silhouette (a layer of the stamp array) at q (-0.5..0.5 across it), blurred over su
+// (a share of its size): mip levels for the wide blur, five taps to round it.
+float shStamp(vec2 q, float layer, float su) {
+  vec2 uv = q + 0.5;
+  float reach = su * 0.6 + 0.003;
+  if (uv.x < -reach || uv.y < -reach || uv.x > 1.0 + reach || uv.y > 1.0 + reach) return 0.0;
+  float lod = clamp(log2(max(su * 256.0, 1.0)), 0.0, 6.0);
+  float c = textureLod(u_shStamps, vec3(uv, layer), lod).r * 2.0;
+  for (int k = 0; k < 4; k++) {
+    float a = float(k) * 1.5707963 + 0.785398;
+    c += textureLod(u_shStamps, vec3(uv + vec2(cos(a), sin(a)) * su * 0.5, layer), lod).r;
+  }
+  // What reaches its square's edge (a stem, a frame) fades out there, as softly as the rest.
+  vec2 e = smoothstep(vec2(-su * 0.6 - 0.002), vec2(su * 0.6 + 0.002), min(uv, 1.0 - uv));
+  return c / 6.0 * e.x * e.y;
+}
+
+/** How much of the light is blocked at p (height units, centred, y down): 0 lit, 1 in full shadow. */
+float shadowAt(vec2 p) {
+  float lit = 1.0;
+  for (int i = 0; i < 6; i++) {
+    if (i >= u_shCount) break;
+    vec4 A = u_shA[i], B = u_shB[i], C = u_shC[i], D = u_shD[i];
+    int t = u_shType[i];
+    vec2 c = (A.xy - 0.5) * vec2(u_aspect, 1.0);
+    float size = max(A.z, 0.02);
+    vec2 q = rot(-(A.w + B.z * sin(B.w + C.x))) * (p - c) / size;
+    float soft = max(B.x, 1.5 / u_res.y);
+    float d;
+    bool light = false;
+    if (t >= 9) {
+      // A detailed silhouette or your picture: it sways from its foot, its top or its middle.
+      vec2 piv = vec2(0.0, 0.5 * D.y);
+      vec2 qs = rot(-B.z * sin(B.w + C.x)) * (rot(-A.w) * (p - c) / size - piv) + piv;
+      lit *= 1.0 - clamp(shStamp(qs, D.x, soft / size) * B.y, 0.0, 1.0);
+      continue;
+    }
+    if (t == 1 || t == 2) {
+      // A palm (fronds fanned out from one base) or a leafy branch.
+      bool palm = t == 1;
+      float n = max(C.y, 1.0);
+      d = 1e3;
+      for (int j = 0; j < 5; j++) {
+        if (float(j) >= n) break;
+        float fj = n > 1.0 ? float(j) / (n - 1.0) - 0.5 : 0.0;
+        float h = shHash(float(j) + C.x * 13.0);
+        float ang = fj * C.z * 2.2 + (h - 0.5) * 0.25 + B.z * 0.6 * sin(B.w * 1.3 + float(j) * 1.7);
+        float len = 1.0 - 0.22 * abs(fj) * 2.0 - 0.1 * h;
+        vec2 fq = rot(ang) * q / len;
+        if (dot(fq + vec2(0.0, 0.5), fq + vec2(0.0, 0.5)) > 2.6) continue;
+        float bend = (h - 0.5) * 0.5 + fj * 0.35;
+        float dd = palm
+          ? shFrond(fq, C.x + float(j), 21.0, 0.5, 0.04 * D.y, 0.82, bend, B.w + float(j), B.z * 0.9, false)
+          : shFrond(fq, C.x + float(j), 12.0, 0.26, 0.34 * D.y, 0.7, bend * 0.6, B.w + float(j), B.z * 0.7, true);
+        d = min(d, dd * len);
+      }
+    } else {
+      // Leaves, windows, blinds and shapes are quick to draw: twelve samples over the blur make a
+      // true soft shadow (a wide blur on a thin bar fades it, rather than showing its corners).
+      // Away from an edge every sample agrees, so one sample decides (a slant stretches distances).
+      light = t == 4 || t == 5 || t == 7;
+      float d0 = shCheap(t, q, B, C, D) * size;
+      float cov;
+      if (abs(d0) > soft * 1.7 * (1.0 + abs(C.w))) {
+        cov = d0 < 0.0 ? 1.0 : 0.0;
+      } else {
+        cov = 0.0;
+        float st = soft / size;
+        for (int k = 0; k < 12; k++) {
+          // Samples on a spiral over a disc as wide as the blur.
+          float fk = float(k);
+          vec2 o = sqrt((fk + 0.5) / 12.0) * vec2(cos(fk * 2.39996), sin(fk * 2.39996)) * st * 0.9;
+          cov += 1.0 - smoothstep(-soft * 0.75, soft * 0.75, shCheap(t, q + o, B, C, D) * size);
+        }
+        cov /= 12.0;
+      }
+      if (light) cov = 1.0 - cov;
+      lit *= 1.0 - clamp(clamp(cov, 0.0, 1.0) * B.y, 0.0, 1.0);
+      continue;
+    }
+    float cov = 1.0 - smoothstep(-soft, soft, d * size);
+    if (light) cov = 1.0 - cov;
+    lit *= 1.0 - clamp(clamp(cov, 0.0, 1.0) * B.y, 0.0, 1.0);
+  }
+  return 1.0 - lit;
+}
+#endif
+
 vec4 dotEval(vec2 dd, vec2 cpp, vec4 h, float baseR, vec2 focus) {
   vec2 tc = vec2(cpp.x * u_unit / u_res.x, 1.0 - cpp.y * u_unit / u_res.y);
   vec3 scol = linToSrgb(clamp(textureLod(u_scene, clamp(tc, 0.0, 1.0), 0.0).rgb, 0.0, 1.0));
@@ -1544,11 +3819,13 @@ vec4 dotEval(vec2 dd, vec2 cpp, vec4 h, float baseR, vec2 focus) {
     float wv = 0.5 + 0.5 * sin(length(cpp - focus) / 1080.0 * u_dotsE.z * TAU - u_dotsD.w);
     r *= mix(1.0, wv, u_dotsD.z);
   }
-  float bright = 1.0;
+  float ef = u_dotsF.x > 0.5 ? dotEdge(cpp) : 1.0;
+  r *= ef;
+  float bright = smoothstep(0.0, 0.35, ef);
   if (u_dotsD.x > 0.0) {
     float k = floor(h.x * 3.0) + 1.0;
     float fl = 0.5 + 0.5 * sin(u_phase * u_dotsD.y * k + h.y * TAU);
-    bright = mix(1.0, fl * fl, u_dotsD.x);
+    bright *= mix(1.0, fl * fl, u_dotsD.x);
   }
   float sd = dotSD(dd, r, u_dotsShape);
   float aa = 0.75 / u_unit + u_dotsC.y * r;
@@ -1557,10 +3834,56 @@ vec4 dotEval(vec2 dd, vec2 cpp, vec4 h, float baseR, vec2 focus) {
   return vec4(c, a);
 }
 
+#ifdef CRT
+// ---- CRT: a picture tube seen up close. Its phosphor mask (red, green and blue dots or stripes),
+// scanlines, glow, curved glass. px: device pixels (y up), P: one red-green-blue triad, in px.
+vec3 crtStripes(float x) {
+  vec3 c = 0.5 + 0.5 * cos(TAU * (x - vec3(0.0, 1.0, 2.0) / 3.0));
+  return c * sqrt(c); // lit stripes a little narrower than the dark gaps between them
+}
+vec3 crtMask(vec2 px, float P) {
+  vec2 q = px / P;
+  if (u_crtMask == 1) return crtStripes(q.x); // aperture grille: unbroken stripes
+  if (u_crtMask == 0) {
+    // Shadow mask: rows of dots, every other row shifted half a triad, so the dots sit in triangles.
+    float row = floor(q.y * 2.0);
+    float fy = fract(q.y * 2.0);
+    float v = 0.5 - 0.5 * cos(TAU * fy);
+    return crtStripes(q.x + 0.5 * mod(row, 2.0)) * pow(v, 0.8);
+  }
+  if (u_crtMask == 2) {
+    // Slot mask: stripes cut into slots, each triad's slots half a slot down from its neighbour's.
+    float f = fract(q.y + 0.5 * mod(floor(q.x), 2.0));
+    return crtStripes(q.x) * smoothstep(0.0, 0.16, min(f, 1.0 - f));
+  }
+  // LCD: a square pixel of three upright bars, with thin gaps between pixels.
+  vec3 t = fract(q.x - vec3(0.0, 1.0, 2.0) / 3.0);
+  vec3 bar = smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.27, 0.32, t));
+  float fy = fract(q.y);
+  return bar * smoothstep(0.0, 0.1, min(fy, 1.0 - fy));
+}
+#endif
+
 void main() {
   vec2 tuv = gl_FragCoord.xy / u_res;
   vec2 uv = vec2(tuv.x, 1.0 - tuv.y);
   vec2 pp = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) / u_unit;
+#ifdef CRT
+  // Curved glass: the picture bulges out and the corners round off into the dark bezel.
+  float crtScreen = 1.0;
+  if (u_crt.x > 0.0 && u_crt2.y > 0.0) {
+    vec2 c = tuv * 2.0 - 1.0;
+    float k = u_crt2.y;
+    c *= 1.0 + vec2(0.07, 0.1) * k * (c.yx * c.yx) + 0.04 * k * dot(c, c);
+    float rad = 0.05 + 0.1 * k;
+    vec2 qd = abs(c) - vec2(1.0 - rad);
+    float sd = length(max(qd, 0.0)) + min(max(qd.x, qd.y), 0.0) - rad;
+    crtScreen = (1.0 - smoothstep(-2.5 / u_res.y, 0.0, sd)) * (1.0 - 0.22 * k * pow(dot(c, c) * 0.5, 1.5));
+    tuv = c * 0.5 + 0.5;
+    uv = vec2(tuv.x, 1.0 - tuv.y);
+    pp = uv * u_res / u_unit;
+  }
+#endif
   vec2 half_ = u_res / u_unit * 0.5;
   vec2 focus = u_centerUv * u_res / u_unit;
 
@@ -1569,17 +3892,26 @@ void main() {
   float tval = sc.a;
 
   float brad = u_blur.x;
+#ifdef BLUR
   if (brad > 0.0 && u_blur.y > 0.0) {
     vec2 fo = (uv - u_centerUv) * vec2(u_aspect, 1.0);
     brad *= mix(1.0, smoothstep(0.04, 0.75, length(fo)), u_blur.y);
   }
   bool blurred = brad > 0.5;
   if (blurred) col = blurHQ(tuv, brad);
+#else
+  bool blurred = false;
+#endif
 
   vec2 split = vec2(0.0);
   if (u_chroma > 0.0) split += (tuv - 0.5) * u_chroma;
+#ifdef CRT
+  // Misconverged beams: red lands a little right of green, blue a little left.
+  if (u_crt.x > 0.0 && u_crt2.x > 0.0) split.x += u_crt2.x * u_crt.x * 0.9 * u_unit / u_res.x;
+#endif
   vec2 sp0 = (uv - 0.5) * vec2(u_aspect, 1.0);
   vec2 gmask = vec2(0.0, 1.0);
+#ifdef GLASS
   if (u_glassStyle > 0) {
     gmask = glassMask(sp0);
     if (u_glassC.z > 0.0) {
@@ -1588,20 +3920,32 @@ void main() {
       split += vec2(dd.x / u_aspect, -dd.y) * u_glassC.z * 1.6;
     }
   }
+#endif
+#ifdef EL_DISP
   if (u_elDisp > 0.0) {
     vec2 ld = lensField(sp0, true);
     split += vec2(ld.x / u_aspect, -ld.y) * 1.6;
   }
+#endif
   if (split != vec2(0.0)) {
     col.r = blurred ? blurHQ(tuv + split, brad).r : textureLod(u_scene, tuv + split, 0.0).r;
     col.b = blurred ? blurHQ(tuv - split, brad).b : textureLod(u_scene, tuv - split, 0.0).b;
   }
 
   // Glass pane: frosted blur and tint inside the mask, a lit rim along its edge, a soft shadow below.
+#ifdef GLASS
   if (u_glassStyle > 0) {
     float m = gmask.x;
     if (u_maskD.x > 0.5 && m > 0.001) col = mix(col, blurHQ(tuv, max(u_maskD.x, brad)), m);
     if (u_maskD.y > 0.0) col = mix(col, u_maskTint, u_maskD.y * m);
+    if (u_maskE.x > 0.0 && u_maskA.x > 0.5 && m > 0.001) {
+      // Top light: the pane lit from above, glowing in its tint along the top and darker than the
+      // room toward the bottom, like a sheet of dark glass.
+      vec2 d0 = sp0 - u_maskB.xy;
+      float ly = (-u_maskC.y * d0.x + u_maskC.x * d0.y) / max(u_maskB.w, 1e-4);
+      float t = clamp(ly * 0.5 + 0.5, 0.0, 1.0);
+      col = col * (1.0 - u_maskE.x * 0.55 * t * m) + u_maskTint * u_maskE.x * 0.026 * pow(1.0 - t, 1.5) * m;
+    }
     if (u_maskA.x > 0.5) {
       float d = gmask.y;
       if (u_maskD.z > 0.0) {
@@ -1618,6 +3962,7 @@ void main() {
       }
     }
   }
+#endif
 
   if (u_soft > 0.0) {
     float lod = u_soft * 5.0;
@@ -1647,13 +3992,16 @@ void main() {
   g = clamp((g - 0.5) * u_adj.y + 0.5 + u_adj.z, 0.0, 1.0);
 
   // Pattern layers, bottom to top.
+#ifdef PATTERNS
   for (int i = 0; i < 4; i++) {
     if (i >= u_patCount) break;
     float m = clamp(patLayer(u_patType[i], warpPP(pp, u_patE[i]), tval, g, u_patA[i], u_patB[i], u_patC[i], u_patD[i]), 0.0, 1.0);
     g = mix(g, blendMode(g, u_patColor[i], u_patBlend[i]), m * u_patA[i].w);
   }
+#endif
 
   // Dots layer.
+#ifdef DOTS
   if (u_dotsOn == 1) {
     float sp = max(u_dotsA.x, 2.0);
     float cov = 0.0;
@@ -1704,13 +4052,32 @@ void main() {
     if (u_dotsE.y > 0.0) g *= 1.0 - u_dotsE.y * (1.0 - cov);
     g = mix(g, blendMode(g, dcol, u_dotsBlend), clamp(cov, 0.0, 1.0) * u_dotsC.x);
   }
+#endif
+
+  // Shadows (leaves, window light, shapes) fall over everything drawn so far.
+#ifdef SHADOWS
+  if (u_shCount > 0) {
+    float occ = shadowAt(sp0);
+    g *= mix(vec3(1.0), u_shColor, occ);
+    if (u_shLight.w > 0.0) g = min(g * mix(vec3(1.0), u_shLight.rgb, (1.0 - occ) * u_shLight.w), 1.0);
+  }
+#endif
 
   if (u_vignette.x > 0.0) {
-    vec2 vv = (uv - 0.5) * vec2(u_aspect, 1.0) / (0.5 * length(vec2(u_aspect, 1.0)));
     float inner = mix(0.85, 0.05, u_vignette.y);
-    g *= 1.0 - smoothstep(inner, 1.3, length(vv)) * u_vignette.x;
+    float vd;
+    if (u_vignette.z > 0.5) {
+      // Frame: follows the edges of the picture, its corners rounded, like light through a film gate.
+      vec2 e = abs(uv - 0.5) * 2.0;
+      float n = mix(2.0, 12.0, u_vignette.w);
+      vd = pow(pow(e.x, n) + pow(e.y, n), 1.0 / n) * 0.93;
+    } else {
+      vd = length((uv - 0.5) * vec2(u_aspect, 1.0) / (0.5 * length(vec2(u_aspect, 1.0))));
+    }
+    g *= 1.0 - smoothstep(inner, u_vignette.z > 0.5 ? 1.12 : 1.3, vd) * u_vignette.x;
   }
 
+#ifdef GLITTER
   if (u_glitter.x > 0.0) {
     float cell = max(u_glitter.y, 2.0);
     vec2 gp = pp / cell;
@@ -1763,14 +4130,33 @@ void main() {
     vec3 tint = mix(u_glitterColor, clamp(g * 1.5 + 0.1, 0.0, 1.0), u_glitter2.x);
     g = 1.0 - (1.0 - g) * (1.0 - clamp(acc * u_glitter2.z * tint, 0.0, 1.0));
   }
+#endif
 
   // Layers placed on top of everything (before grain, so they sit in the same film).
+#ifdef SPRITES_OVER
   for (int i = 0; i < 2; i++) {
     if (abs(u_sprB[i].w - 2.0) > 0.5) continue;
     g = spriteOver(i, g, spriteSample(i, sp0));
   }
+#endif
+
+  // Texture: relief as soft light (with a touch on black too), light marks screened, dark ones
+  // multiplied, and the paper's tone.
+#ifdef TEXTURE
+  if (u_tex.y > 0.0) {
+    float rl, lm, dm;
+    textureAt(pp + u_tex3, rl, lm, dm);
+    float amt = u_tex.y;
+    rl = clamp(rl, -1.0, 1.0);
+    g = clamp(mix(g, blendMode(g, vec3(0.5 + 0.5 * rl), 9), amt) + rl * amt * 0.035, 0.0, 1.0);
+    g = 1.0 - (1.0 - g) * (1.0 - clamp(lm * amt, 0.0, 1.0) * mix(vec3(1.0), u_texColor, 0.3));
+    g *= 1.0 - clamp(dm * amt, 0.0, 1.0) * 0.85;
+    if (u_tex2.y > 0.0) g = mix(g, g * u_texColor, u_tex2.y);
+  }
+#endif
 
   // Stipple: the picture redrawn as random specks, dense in the light and sparse in the dark.
+#ifdef STIPPLE
   if (u_stipple.x > 0.0) {
     float cell = max(1.0, u_stipple.y * u_unit);
     vec4 h = hash4(ivec2(floor(gl_FragCoord.xy / cell)), uint(u_frame) * 104729u + 29u);
@@ -1779,6 +4165,43 @@ void main() {
     vec3 ink = min(g / max(lum, 0.04), vec3(1.0)) * mix(0.75, 1.0, h.y);
     g = mix(g, ink * on, u_stipple.x);
   }
+#endif
+
+  // CRT: the picture as lit phosphors behind a mask, with scanlines; bright parts glow over the gaps.
+#ifdef CRT
+  if (u_crt.x > 0.0) {
+    float P = u_crt.y;
+    // The mask is flat on the screen (the picture behind it may be curved): steady, without rings.
+    vec2 px = gl_FragCoord.xy;
+    vec2 mp = px;
+    if (u_crt2.z > 0.0) {
+      // Moire: the mask drifts out of line in broad, slow waves, like a screen photographed up close.
+      vec2 wp = px / u_unit;
+      mp += u_crt2.z * P * 0.3 * vec2(
+        sin(wp.y * 0.0085 + 1.6 * sin(wp.x * 0.0052 + u_phase)),
+        sin(wp.x * 0.0071 + 1.3 * sin(wp.y * 0.0061 - u_phase)));
+    }
+    float lum = dot(g, vec3(0.2126, 0.7152, 0.0722));
+    // How much light each phosphor lets through (1 on average); bright parts glow over the gaps.
+    vec3 t = mix(vec3(1.0), crtMask(mp, P) * u_crt3.y, 1.0 - u_crt.w * smoothstep(0.1, 1.0, lum));
+    // Each phosphor exposes its color: where it passes more light it saturates toward its own
+    // color, never past white, so reds stay red and whites stay white.
+    vec3 lit = 1.0 - pow(1.0 - clamp(g, 0.0, 0.999), t);
+    if (u_crt.z > 0.0) {
+      // Scanlines: the beam's lines are wider where the picture is bright (its average light kept).
+      float e = mix(2.4, 0.6, lum);
+      float sl = pow(0.5 + 0.5 * cos(TAU * px.y / u_crt3.x), e);
+      lit *= mix(1.0, (0.25 + sl) / (0.25 + mix(0.346, 0.6, lum)), u_crt.z);
+    }
+    g = mix(g, min(lit, 1.0), u_crt.x);
+    if (u_crt2.w > 0.0) {
+      // A brighter band rolls down the screen once a loop.
+      float b = fract(uv.y - u_phase / TAU) - 0.5;
+      g *= 1.0 + u_crt2.w * u_crt.x * (0.28 * exp(-b * b * 60.0) - 0.04);
+    }
+    g *= crtScreen;
+  }
+#endif
 
   if (u_grain.x > 0.0) {
     float cell = max(1.0, u_grain.y * u_unit);
@@ -1787,11 +4210,13 @@ void main() {
     g = mix(g, blendMode(g, n, u_grainBlend), u_grain.x);
   }
 
+#ifdef DITHER
   if (u_dither.x >= 2.0) {
     float levels = u_dither.x - 1.0;
     vec2 dp = floor(gl_FragCoord.xy / max(1.0, u_dither.y * u_unit));
     g = floor(g * levels + bayer8(dp)) / levels;
   }
+#endif
 
   vec4 dn = hash4(ivec2(gl_FragCoord.xy), 3u + uint(u_frame));
   g += (dn.x + dn.y - 1.0) / 255.0;
@@ -1817,8 +4242,17 @@ void main() {
       gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
       ...gl.getParameter(gl.MAX_VIEWPORT_DIMS),
     );
-    this.sceneProg = this._program(Renderer.VERT, Renderer.SCENE);
-    this.postProg = this._program(Renderer.VERT, Renderer.POST);
+    // Shader variants: the scene and post shaders are built for each design with only the features
+    // it uses (see _features): the style modes, each kind of object, drawn shapes, glass, pictures
+    // and text, patterns, dots, glitter... A GPU sets aside what the heaviest code in a shader needs
+    // for every pixel, even code that a design never runs, so one shader with everything in it made
+    // simple designs several times slower. Built variants are kept; a new one is compiled in the
+    // background where the browser allows it (see _variant).
+    this.variants = { scene: new Map(), post: new Map() };
+    this.parallel = gl.getExtension('KHR_parallel_shader_compile');
+    this.globeProg = null;
+    this.globes = [];
+    this.pointMax = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)?.[1] || 64;
     this.vao = gl.createVertexArray();
 
     const L = Renderer.LUT;
@@ -1828,11 +4262,12 @@ void main() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, L, 3, 0, gl.RED, gl.FLOAT, null);
     this.target = null;
     this.meshPos = new Float32Array(32);
+    this.styleData = new Float32Array(16);
     this.meshT = new Float32Array(16);
     const M = Renderer.MAX_EL;
     this.el = {
       M: new Float32Array(M * 4), A: new Float32Array(M * 4), B: new Float32Array(M * 4),
-      C: new Float32Array(M * 4), D: new Float32Array(M * 4), E: new Float32Array(M * 4),
+      C: new Float32Array(M * 4), D: new Float32Array(M * 4), E: new Float32Array(M * 4), F: new Float32Array(M * 4), G: new Float32Array(M * 4),
       c1: new Float32Array(M * 3), c2: new Float32Array(M * 3), c3: new Float32Array(M * 3),
       pts: new Float32Array(64 * Renderer.MAX_LINES * 2), count: 0, disp: 0,
     };
@@ -1841,6 +4276,14 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 64, Renderer.MAX_LINES, 0, gl.RG, gl.FLOAT, null);
+    // Drawn shapes: four RGBA texels of settings per shape (texture unit 5, scene pass).
+    this.shapeTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.shapeTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 4, Renderer.MAX_SHAPES, 0, gl.RGBA, gl.FLOAT, null);
+    this.shapeData = new Float32Array(16 * Renderer.MAX_SHAPES);
+    this.shapeCount = 0;
     // Image and text layers: textures on units 3 and 4 in both passes.
     this.sprTex = [0, 1].map(() => {
       const t = gl.createTexture();
@@ -1854,6 +4297,7 @@ void main() {
     });
     this.sprInfo = [null, null];
     this.spr = { A: new Float32Array(8), B: new Float32Array(8), C: new Float32Array(8), tint: new Float32Array(6) };
+    this.sh = { type: new Int32Array(6), A: new Float32Array(24), B: new Float32Array(24), C: new Float32Array(24), D: new Float32Array(24) };
     this.pat = {
       type: new Int32Array(4),
       blend: new Int32Array(4),
@@ -1864,6 +4308,647 @@ void main() {
       E: new Float32Array(16),
       color: new Float32Array(12),
     };
+  }
+
+  /**
+   * Draw a detailed silhouette (see STAMPS) into a square canvas of side S, in white on
+   * transparent: where it is opaque, it casts a shadow. Also used for the pickers' previews.
+   */
+  static drawStamp(ctx, id, S = 512) {
+    let seed = 0;
+    for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => {
+      seed = (seed + 0x6d2b79f5) >>> 0;
+      let t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const k = S / 512;
+    ctx.save();
+    ctx.scale(k, k);
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#fff';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // A leaf from (x, y) pointing at angle a (0 = up), length l, half width w; bulge: where it is widest (0..1).
+    const leaf = (x, y, a, l, w, bulge = 0.45, tipRound = 0) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(w * 1.3, -l * bulge * 0.6, w * (1 + tipRound), -l * (bulge + 0.35), 0, -l);
+      ctx.bezierCurveTo(-w * (1 + tipRound), -l * (bulge + 0.35), -w * 1.3, -l * bulge * 0.6, 0, 0);
+      ctx.fill();
+      ctx.restore();
+    };
+    const stem = (pts, w0, w1 = w0) => {
+      // A tapering stem along a polyline.
+      for (let i = 0; i < pts.length - 1; i++) {
+        ctx.lineWidth = w0 + (w1 - w0) * (i / (pts.length - 1));
+        ctx.beginPath();
+        ctx.moveTo(pts[i][0], pts[i][1]);
+        ctx.lineTo(pts[i + 1][0], pts[i + 1][1]);
+        ctx.stroke();
+      }
+    };
+    // Points along a quadratic curve.
+    const curve = (x0, y0, cx, cy, x1, y1, n = 40) => Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n;
+      return [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y1];
+    });
+    const dir = (pts, i) => {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      return Math.atan2(b[0] - a[0], -(b[1] - a[1]));
+    };
+    switch (id) {
+      case 'fern': {
+        // A fern frond: pinnae along a gently curved rachis, with gaps between them, each a narrow
+        // blade with a scalloped edge.
+        const rach = curve(256, 508, 236, 260, 276, 14, 80);
+        stem(rach, 6, 1.5);
+        const n = 17;
+        for (let i = 1; i < n; i++) {
+          const t = i / n;
+          const idx = Math.round(t * 80);
+          const p = rach[idx];
+          const a = dir(rach, idx);
+          const len = (t < 0.22 ? 70 + t * 450 : 190 * (1 - t) + 14) * (0.92 + rnd() * 0.12);
+          for (const side of [-1, 1]) {
+            const pa = a + side * (1.3 - t * 0.45);
+            leaf(p[0], p[1], pa, len, len * 0.045 + 1.5, 0.4);
+            const m = Math.max(2, Math.round(len / 7.5));
+            for (let j = 0; j < m; j++) {
+              const u = (j + 0.5) / m;
+              const qx = p[0] + Math.sin(pa) * len * u;
+              const qy = p[1] - Math.cos(pa) * len * u;
+              const ll = (1 - u * 0.7) * 9.5 + 2.5;
+              leaf(qx, qy, pa - 1.05, ll, ll * 0.5, 0.45, 0.6);
+              leaf(qx, qy, pa + 1.05, ll, ll * 0.5, 0.45, 0.6);
+            }
+          }
+        }
+        break;
+      }
+      case 'pampas': {
+        for (let s = 0; s < 3; s++) {
+          const x1 = 170 + s * 90 + (rnd() - 0.5) * 30;
+          const y1 = 40 + s * 30 * (s === 1 ? -0.3 : 1);
+          const pts = curve(256 + (s - 1) * 8, 505, 250 + (s - 1) * 30, 300, x1, y1, 60);
+          stem(pts, 4, 2.5);
+          // The plume: fine strands over the top 45% of the stem.
+          ctx.globalAlpha = 0.55;
+          for (let i = 0; i < 700; i++) {
+            const t = 0.55 + rnd() * 0.45;
+            const idx = Math.round(t * 60);
+            const p = pts[idx];
+            const a = dir(pts, idx);
+            const env = Math.sin(Math.PI * (t - 0.55) / 0.45) ** 0.6;
+            const side = rnd() < 0.5 ? -1 : 1;
+            const sa = a + side * (0.25 + rnd() * 0.5);
+            const l = (18 + rnd() * 42) * env + 4;
+            ctx.lineWidth = 1.2 + rnd() * 1.4;
+            ctx.beginPath();
+            ctx.moveTo(p[0], p[1]);
+            ctx.quadraticCurveTo(p[0] + Math.sin(sa) * l * 0.6, p[1] - Math.cos(sa) * l * 0.6, p[0] + Math.sin(sa + side * 0.2) * l, p[1] - Math.cos(sa + side * 0.2) * l);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+        break;
+      }
+      case 'eucalyptus': {
+        const pts = curve(250, 505, 200, 260, 290, 30, 60);
+        stem(pts, 5, 2);
+        for (let i = 0; i < 13; i++) {
+          const t = 0.08 + i * 0.07;
+          const idx = Math.round(t * 60);
+          const p = pts[idx];
+          const a = dir(pts, idx);
+          const side = i % 2 ? 1 : -1;
+          const r = 30 - t * 14 + rnd() * 6;
+          const px = p[0] + Math.sin(a + side * 1.25) * (r * 0.95 + 6);
+          const py = p[1] - Math.cos(a + side * 1.25) * (r * 0.95 + 6);
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(p[0], p[1]);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(px, py, r, r * 0.92, a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'olive': {
+        const pts = curve(90, 470, 250, 330, 440, 70, 60);
+        stem(pts, 5, 2);
+        for (let i = 0; i < 16; i++) {
+          const t = 0.06 + i * 0.058;
+          const idx = Math.round(t * 60);
+          const p = pts[idx];
+          const a = dir(pts, idx);
+          for (const side of [-1, 1]) {
+            if (rnd() < 0.15) continue;
+            leaf(p[0], p[1], a + side * (0.55 + rnd() * 0.3), 70 + rnd() * 25 - t * 20, 8 + rnd() * 2, 0.5);
+          }
+        }
+        leaf(pts[60][0], pts[60][1], dir(pts, 59), 60, 8, 0.5);
+        break;
+      }
+      case 'banana': {
+        ctx.save();
+        ctx.translate(256, 500);
+        ctx.rotate(0.12);
+        stem([[0, 0], [0, -70]], 12, 10);
+        ctx.beginPath();
+        ctx.moveTo(0, -60);
+        ctx.bezierCurveTo(120, -110, 125, -380, 8, -480);
+        ctx.bezierCurveTo(-110, -390, -125, -120, 0, -60);
+        ctx.fill();
+        // Tears from the edge towards the midrib.
+        ctx.globalCompositeOperation = 'destination-out';
+        for (let i = 0; i < 16; i++) {
+          const y = -100 - i * 22 - rnd() * 10;
+          const side = rnd() < 0.5 ? -1 : 1;
+          const g = 1.5 + rnd() * 3;
+          ctx.lineWidth = g;
+          ctx.beginPath();
+          ctx.moveTo(side * 4, y + 6);
+          ctx.lineTo(side * 140, y - 30 - rnd() * 20);
+          ctx.stroke();
+        }
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, -70);
+        ctx.quadraticCurveTo(4, -280, 8, -470);
+        ctx.stroke();
+        ctx.restore();
+        break;
+      }
+      case 'fanpalm': {
+        // A fan palm leaf: stiff segments radiating from the top of the stalk, their tips drooping.
+        stem([[256, 510], [256, 300]], 9, 7);
+        const cx = 256;
+        const cy = 300;
+        const n = 34;
+        for (let i = 0; i < n; i++) {
+          const a = -1.75 + (3.5 * i) / (n - 1);
+          const l = 150 + Math.cos(a * 0.8) * 70 + rnd() * 16;
+          const droop = Math.sign(a) * (0.15 + Math.abs(a) * 0.12);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(a);
+          ctx.beginPath();
+          ctx.moveTo(-3, 0);
+          ctx.lineTo(-9, -l * 0.62);
+          ctx.quadraticCurveTo(-6 + droop * 40, -l * 0.9, droop * 60, -l);
+          ctx.quadraticCurveTo(6 + droop * 40, -l * 0.88, 9, -l * 0.62);
+          ctx.lineTo(3, 0);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'monstera': {
+        ctx.save();
+        ctx.translate(256, 488);
+        ctx.rotate(-0.12);
+        stem([[0, 30], [0, -70]], 11, 9);
+        // A heart-shaped blade, notched where the stalk meets it and pointed at the tip.
+        ctx.beginPath();
+        ctx.moveTo(0, -60);
+        ctx.bezierCurveTo(-40, -20, -205, -40, -210, -210);
+        ctx.bezierCurveTo(-212, -360, -100, -455, 30, -462);
+        ctx.bezierCurveTo(150, -440, 214, -340, 206, -210);
+        ctx.bezierCurveTo(200, -50, 40, -20, 0, -60);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'destination-out';
+        // Splits open at the edge and narrow towards the midrib, with holes by the midrib.
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 7; i++) {
+            const t = i / 6;
+            const y = -95 - t * 330;
+            const tilt = -24 - t * 30;
+            const r = 250;
+            ctx.beginPath();
+            ctx.moveTo(side * 44, y);
+            ctx.quadraticCurveTo(side * 130, y + tilt * 0.5, side * r, y + tilt - 26);
+            ctx.lineTo(side * r, y + tilt + 12);
+            ctx.quadraticCurveTo(side * 130, y + tilt * 0.5 + 16, side * 44, y + 6);
+            ctx.closePath();
+            ctx.fill();
+            if (i > 0 && i < 6) {
+              ctx.beginPath();
+              ctx.ellipse(side * 30, y + 24, 6, 13, side * 0.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        ctx.restore();
+        break;
+      }
+      case 'pothos': {
+        for (let v = 0; v < 3; v++) {
+          const x0 = 140 + v * 120;
+          const pts = Array.from({ length: 41 }, (_, i) => [x0 + Math.sin(i * 0.35 + v) * 26, 6 + i * (11 + v * 1.2)]);
+          stem(pts, 2.5, 2);
+          for (let i = 3; i < 40; i += 4) {
+            const p = pts[i];
+            const side = (i / 4) % 2 ? 1 : -1;
+            const size = 34 + rnd() * 10 - i * 0.2;
+            ctx.save();
+            ctx.translate(p[0], p[1]);
+            ctx.rotate(side * (1.9 + rnd() * 0.4));
+            // A heart-shaped leaf on a short petiole.
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, -10);
+            ctx.stroke();
+            ctx.translate(0, -10);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(-size * 0.7, size * 0.1, -size * 0.6, -size * 0.8, 0, -size);
+            ctx.bezierCurveTo(size * 0.6, -size * 0.8, size * 0.7, size * 0.1, 0, 0);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        break;
+      }
+      case 'grass': {
+        for (let i = 0; i < 38; i++) {
+          const x = 256 + (rnd() - 0.5) * 110;
+          const h = 220 + rnd() * 270;
+          const bend = (rnd() - 0.5) * 260;
+          const w = 5 + rnd() * 5;
+          ctx.beginPath();
+          ctx.moveTo(x - w, 510);
+          ctx.quadraticCurveTo(x + bend * 0.3, 510 - h * 0.6, x + bend, 510 - h);
+          ctx.quadraticCurveTo(x + bend * 0.3 + w * 0.6, 510 - h * 0.6, x + w, 510);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'ginkgo': {
+        const pts = curve(120, 490, 230, 300, 400, 60, 60);
+        stem(pts, 5, 2);
+        for (let i = 0; i < 11; i++) {
+          const t = 0.1 + i * 0.085;
+          const idx = Math.round(t * 60);
+          const p = pts[idx];
+          const a = dir(pts, idx) + (i % 2 ? 1 : -1) * (0.8 + rnd() * 0.4);
+          const l = 70 + rnd() * 20;
+          ctx.save();
+          ctx.translate(p[0], p[1]);
+          ctx.rotate(a);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -l * 0.45);
+          ctx.stroke();
+          // A fan with a notch in the middle.
+          ctx.translate(0, -l * 0.45);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-l * 0.5, -l * 0.5);
+          ctx.quadraticCurveTo(-l * 0.25, -l * 0.72, -4, -l * 0.62);
+          ctx.lineTo(0, -l * 0.5);
+          ctx.lineTo(4, -l * 0.62);
+          ctx.quadraticCurveTo(l * 0.25, -l * 0.72, l * 0.5, -l * 0.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        break;
+      }
+      case 'tulips': {
+        // Vase.
+        ctx.beginPath();
+        ctx.moveTo(220, 505);
+        ctx.bezierCurveTo(170, 500, 175, 400, 215, 370);
+        ctx.lineTo(225, 330);
+        ctx.lineTo(287, 330);
+        ctx.lineTo(297, 370);
+        ctx.bezierCurveTo(337, 400, 342, 500, 292, 505);
+        ctx.closePath();
+        ctx.fill();
+        const heads = [[150, 90], [215, 55], [285, 45], [350, 85], [395, 150], [110, 160]];
+        heads.forEach(([hx, hy], i) => {
+          const pts = curve(236 + i * 8, 340, (236 + hx) / 2 + (rnd() - 0.5) * 60, 220, hx, hy + 40, 30);
+          stem(pts, 5, 4);
+          const a = dir(pts, 29);
+          ctx.save();
+          ctx.translate(hx, hy + 40);
+          ctx.rotate(a);
+          // A tulip cup: three petals.
+          ctx.beginPath();
+          ctx.moveTo(-22, -4);
+          ctx.bezierCurveTo(-30, -40, -20, -58, -12, -62);
+          ctx.lineTo(-4, -44);
+          ctx.lineTo(0, -66);
+          ctx.lineTo(4, -44);
+          ctx.lineTo(12, -62);
+          ctx.bezierCurveTo(20, -58, 30, -40, 22, -4);
+          ctx.quadraticCurveTo(0, 8, -22, -4);
+          ctx.fill();
+          ctx.restore();
+        });
+        leaf(230, 335, -0.45, 170, 18, 0.35);
+        leaf(282, 335, 0.5, 150, 16, 0.35);
+        break;
+      }
+      case 'bouquet': {
+        // A slim bottle with dried grasses and little flowers.
+        ctx.beginPath();
+        ctx.moveTo(232, 505);
+        ctx.bezierCurveTo(205, 505, 205, 440, 222, 400);
+        ctx.lineTo(236, 330);
+        ctx.lineTo(276, 330);
+        ctx.lineTo(290, 400);
+        ctx.bezierCurveTo(307, 440, 307, 505, 280, 505);
+        ctx.closePath();
+        ctx.fill();
+        for (let i = 0; i < 14; i++) {
+          const a = -0.9 + (1.8 * i) / 13 + (rnd() - 0.5) * 0.15;
+          const len = 230 + rnd() * 90;
+          const x1 = 256 + Math.sin(a) * len;
+          const y1 = 335 - Math.cos(a) * len;
+          const pts = curve(256, 340, 256 + Math.sin(a) * len * 0.4, 335 - Math.cos(a) * len * 0.6, x1, y1, 24);
+          stem(pts, 2.5, 1.5);
+          if (i % 3 === 0) {
+            // A wheat ear.
+            for (let j = 0; j < 9; j++) {
+              const p = pts[24 - j];
+              const d = dir(pts, 24 - j);
+              leaf(p[0], p[1], d - 0.5, 16, 5, 0.5, 0.4);
+              leaf(p[0], p[1], d + 0.5, 16, 5, 0.5, 0.4);
+            }
+          } else {
+            // A spray of tiny flowers.
+            for (let j = 0; j < 7; j++) {
+              const p = pts[16 + (j % 8)];
+              const r = 4 + rnd() * 5;
+              const ox = (rnd() - 0.5) * 34;
+              const oy = (rnd() - 0.5) * 34;
+              ctx.lineWidth = 1.3;
+              ctx.beginPath();
+              ctx.moveTo(p[0], p[1]);
+              ctx.lineTo(p[0] + ox, p[1] + oy);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(p[0] + ox, p[1] + oy, r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        break;
+      }
+      case 'grille': {
+        // A Moroccan grille: interlocking quatrefoils in a frame.
+        ctx.lineWidth = 11;
+        const c = 64;
+        for (let y = 0; y <= 512; y += c) {
+          for (let x = 0; x <= 512; x += c) {
+            ctx.beginPath();
+            ctx.arc(x, y + c / 2, c / 2, -Math.PI / 2, Math.PI / 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x + c, y + c / 2, c / 2, Math.PI / 2, (Math.PI * 3) / 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x + c / 2, y, c / 2, 0, Math.PI);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x + c / 2, y + c, c / 2, Math.PI, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillRect(20, 20, 472, 472);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.lineWidth = 16;
+        ctx.strokeRect(20, 20, 472, 472);
+        break;
+      }
+      case 'lace': {
+        // A lace panel: a fine net with flowers.
+        ctx.globalAlpha = 0.5;
+        ctx.lineWidth = 1.6;
+        for (let i = -512; i < 1024; i += 14) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i + 512, 512);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(i + 512, 0);
+          ctx.lineTo(i, 512);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        const flower = (x, y, r) => {
+          for (let p = 0; p < 6; p++) {
+            const a = (p / 6) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.ellipse(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.42, r * 0.26, a, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.beginPath();
+          ctx.arc(x, y, r * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(x, y, r * 1.12, 0, Math.PI * 2);
+          ctx.stroke();
+        };
+        for (let y = 64; y < 512; y += 128) for (let x = (y / 128) % 2 ? 128 : 64; x < 512; x += 128) flower(x, y, 38);
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillRect(12, 12, 488, 488);
+        ctx.globalCompositeOperation = 'source-over';
+        // A scalloped hem at the bottom.
+        for (let x = 12; x < 500; x += 40) {
+          ctx.beginPath();
+          ctx.arc(x + 20, 488, 20, 0, Math.PI);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'lamp': {
+        stem([[256, 0], [256, 250]], 4, 4);
+        ctx.beginPath();
+        ctx.moveTo(240, 250);
+        ctx.lineTo(272, 250);
+        ctx.lineTo(272, 268);
+        ctx.bezierCurveTo(360, 280, 420, 330, 430, 400);
+        ctx.lineTo(82, 400);
+        ctx.bezierCurveTo(92, 330, 152, 280, 240, 268);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'glass': {
+        // A wine glass: light passes through the bowl, the rim and stem are darker.
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(170, 60);
+        ctx.bezierCurveTo(160, 200, 190, 280, 256, 290);
+        ctx.bezierCurveTo(322, 280, 352, 200, 342, 60);
+        ctx.closePath();
+        ctx.globalAlpha = 0.45;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 9;
+        ctx.stroke();
+        ctx.restore();
+        // A bright caustic where the bowl focuses the light.
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.ellipse(256, 238, 40, 18, 0, 0, Math.PI * 2);
+        ctx.globalAlpha = 0.8;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        stem([[256, 288], [256, 450]], 9, 7);
+        ctx.beginPath();
+        ctx.ellipse(256, 455, 80, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+    }
+    ctx.restore();
+}
+
+  /** The texture array of silhouettes (drawn the first time a shadow needs one), with picture layers after them. */
+  _stampTex() {
+    if (this.stampTex) return this.stampTex;
+    const R = Renderer;
+    const gl = this.gl;
+    const S = 512;
+    const t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.R8, S, S, R.STAMPS.length + R.STAMP_PICS);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const mask = new Uint8Array(S * S);
+    R.STAMPS.forEach((st, i) => {
+      ctx.clearRect(0, 0, S, S);
+      R.drawStamp(ctx, st.id, S);
+      const d = ctx.getImageData(0, 0, S, S).data;
+      for (let j = 0; j < mask.length; j++) mask[j] = d[j * 4 + 3];
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, S, S, 1, gl.RED, gl.UNSIGNED_BYTE, mask);
+    });
+    mask.fill(0);
+    for (let i = 0; i < R.STAMP_PICS; i++) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, R.STAMPS.length + i, S, S, 1, gl.RED, gl.UNSIGNED_BYTE, mask);
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.activeTexture(gl.TEXTURE0);
+    this.stampTex = t;
+    this.shPics = [];
+    return t;
+  }
+
+  hasShadowPicture(id) {
+    return !!this.shPics && this.shPics.includes(id);
+  }
+
+  /**
+   * Make a picture cast a shadow: it goes into a picture layer (the oldest is reused when all are
+   * taken). A picture with a transparent background casts the shape of what is in it; on a plain
+   * background, what stands out from the background does.
+   */
+  setShadowPicture(id, source) {
+    const R = Renderer;
+    const gl = this.gl;
+    this._stampTex();
+    let slot = this.shPics.indexOf(id);
+    if (slot < 0) {
+      if (this.shPics.length >= R.STAMP_PICS) this.shPics.shift();
+      this.shPics.push(id);
+      slot = this.shPics.length - 1;
+    }
+    // Layers follow the list's order, so all of them are written again (at most four).
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.stampTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    this.shPicSrc = this.shPicSrc || new Map();
+    this.shPicSrc.set(id, source);
+    this.shPics.forEach((pid, i) => {
+      const src = this.shPicSrc.get(pid);
+      if (src) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, R.STAMPS.length + i, S, S, 1, gl.RED, gl.UNSIGNED_BYTE, R.pictureMask(ctx, src, S));
+    });
+    for (const k of [...this.shPicSrc.keys()]) if (!this.shPics.includes(k)) this.shPicSrc.delete(k);
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  /** A picture as a shadow mask of side S (fitted, centred), from its transparency or its contrast with its background. */
+  static pictureMask(ctx, src, S) {
+    const w = src.naturalWidth || src.width;
+    const h = src.naturalHeight || src.height;
+    const k = (S * 0.96) / Math.max(w, h, 1);
+    ctx.clearRect(0, 0, S, S);
+    ctx.drawImage(src, (S - w * k) / 2, (S - h * k) / 2, w * k, h * k);
+    const d = ctx.getImageData(0, 0, S, S).data;
+    const n = S * S;
+    const out = new Uint8Array(n);
+    // Inside the picture's own box, how many pixels are see-through?
+    const x0 = Math.ceil((S - w * k) / 2) + 1;
+    const y0 = Math.ceil((S - h * k) / 2) + 1;
+    const x1 = Math.floor((S + w * k) / 2) - 2;
+    const y1 = Math.floor((S + h * k) / 2) - 2;
+    let clear = 0;
+    let all = 0;
+    for (let y = y0; y <= y1; y += 4) {
+      for (let x = x0; x <= x1; x += 4) {
+        all++;
+        if (d[(y * S + x) * 4 + 3] < 200) clear++;
+      }
+    }
+    if (clear > all * 0.03) {
+      for (let i = 0; i < n; i++) out[i] = d[i * 4 + 3];
+      return out;
+    }
+    // A plain background: its brightness from the picture's edge, and each pixel's difference from it.
+    const lum = (i) => (d[i * 4] * 0.2126 + d[i * 4 + 1] * 0.7152 + d[i * 4 + 2] * 0.0722) / 255;
+    let bg = 0;
+    let m = 0;
+    for (let x = x0; x <= x1; x += 2) {
+      bg += lum(y0 * S + x) + lum(y1 * S + x);
+      m += 2;
+    }
+    for (let y = y0; y <= y1; y += 2) {
+      bg += lum(y * S + x0) + lum(y * S + x1);
+      m += 2;
+    }
+    bg /= Math.max(1, m);
+    let far = 0.05;
+    for (let i = 0; i < n; i += 3) if (d[i * 4 + 3] > 200) far = Math.max(far, Math.abs(lum(i) - bg));
+    for (let i = 0; i < n; i++) {
+      if (d[i * 4 + 3] < 128) continue;
+      const v = Math.min(1, Math.max(0, (Math.abs(lum(i) - bg) / far - 0.12) / 0.6));
+      out[i] = Math.round(v * v * (3 - 2 * v) * 255);
+    }
+    return out;
   }
 
   /**
@@ -1918,7 +5003,12 @@ void main() {
     }
     const tx = state.text;
     const ti = this.sprInfo[1];
-    if (tx && tx.on && ti && ti.fontPx) {
+    if (tx && tx.on && ti && ti.full) {
+      // All the text drawn over the whole canvas, at full height and the canvas's own shape.
+      S.A.set([0, 0, ti.aspect / 2, 0.5], 4);
+      S.B.set([1, 0, tx.opacity ?? 1, place(tx.place)], 4);
+      S.C.set([R.BLENDS[tx.blend] ?? 0, tx.distort ? 1 : 0, 0, 0], 4);
+    } else if (tx && tx.on && ti && ti.fontPx) {
       const unit = Math.max(0.005, tx.size || 0.1) / ti.fontPx;
       const a = ((tx.rotation || 0) * Math.PI) / 180;
       S.A.set([((tx.x ?? 0.5) - 0.5) * aspect, (tx.y ?? 0.5) - 0.5, (ti.w * unit) / 2, (ti.h * unit) / 2], 4);
@@ -1963,27 +5053,133 @@ void main() {
     return [1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s2, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s2];
   }
 
-  /** Animated position, size and phase of an object (canvas uv; size in canvas heights). */
-  static elementPose(el, i, loopT) {
+  /**
+   * How object positions stretch across the canvas. Objects are placed across the width of the
+   * frame they were laid out for (state.objectFrame, width / height; 0 = the canvas itself), kept
+   * centred, so a layout made for a phone keeps its shape on a wide canvas: x is scaled about the
+   * middle by this much.
+   */
+  static objectScale(state, aspect) {
+    const f = state?.objectFrame || 0;
+    return f > 0 && aspect > 0 ? f / aspect : 1;
+  }
+
+  /**
+   * Animated position, size and phase of an object (canvas uv; size in canvas heights). fx is
+   * objectScale: x is placed across the object frame, centred in the canvas.
+   */
+  static elementPose(el, i, loopT, fx = 1) {
     const ph = loopT * Math.PI * 2;
     const fs = Math.round(el.floatSpeed || 1);
     const off = i * 1.37;
     return {
-      x: el.x + (el.floatX || 0) * Math.sin(ph * fs + off),
+      x: 0.5 + (el.x + (el.floatX || 0) * Math.sin(ph * fs + off) - 0.5) * fx,
       y: el.y + (el.floatY || 0) * Math.cos(ph * fs + off),
       size: el.size * (1 + (el.pulse || 0) * 0.5 * Math.sin(ph * Math.round(el.pulseSpeed || 1))),
       spin: Math.round(el.spin || 0) * ph,
     };
   }
 
-  /** Control points of a light line after its offset and sway motion (canvas uv). */
-  static linePoints(el, loopT) {
+  /**
+   * A drawn shape at this moment: its position (canvas uv), angle (radians), opacity, how much of
+   * it is drawn (0..1) and how far its dashes have travelled. Every motion is whole cycles per loop.
+   */
+  static shapePose(sh, i, loopT) {
+    const ph = loopT * Math.PI * 2;
+    const cyc = Math.max(1, Math.round(sh.animCycles || 1));
+    const amt = sh.animAmount ?? 0.5;
+    const out = { x: sh.x, y: sh.y, rot: ((sh.rotation || 0) * Math.PI) / 180, opacity: sh.opacity ?? 1, reveal: 1, dash: 0, seed: 0 };
+    const sm = (a, b, v) => {
+      const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    switch (sh.anim) {
+      case 'draw': {
+        // Draws itself in, holds, then fades before the next pass.
+        const f = (loopT * cyc) % 1;
+        out.reveal = sm(0, 0.35 + 0.3 * (1 - amt), f);
+        out.opacity *= 1 - sm(0.84, 1, f);
+        break;
+      }
+      case 'pulse':
+        out.opacity *= 1 - amt * (0.5 - 0.5 * Math.cos(ph * cyc));
+        break;
+      case 'blink': {
+        const k = Math.floor(loopT * cyc * 8);
+        const r = Math.abs(Math.sin((k + 1) * 12.9898 + (sh.seed || 0) * 78.233 + i) * 43758.5453) % 1;
+        out.opacity *= r < 0.25 + 0.5 * amt ? 0.15 : 1;
+        break;
+      }
+      case 'drift':
+        out.x += (amt * 0.03 * Math.cos(ph * cyc + i * 1.3)) / 1.7778;
+        out.y += amt * 0.03 * Math.sin(ph * cyc + i * 1.3);
+        break;
+      case 'spin':
+        out.rot += ph * cyc * (amt < 0 ? -1 : 1);
+        break;
+      case 'dash':
+        out.dash = loopT * cyc * 4;
+        break;
+      case 'boil': {
+        // Redraws the hand-drawn wobble a few times a second, like a cartoon line; a whole number of
+        // steps per loop so the last frame leads back into the first.
+        const n = Math.max(2, Math.round(4 + 12 * amt)) * cyc;
+        out.seed = (Math.floor(loopT * n) % n) * 7.31;
+        break;
+      }
+      default:
+    }
+    return out;
+  }
+
+  /** Pack the drawn shapes into their settings texture (four texels per shape). */
+  _packShapes(state, loopT, aspect) {
+    const R = Renderer;
+    const D = this.shapeData;
+    const list = (state.shapes || []).filter((s) => s.on && R.SHAPES[s.kind]).slice(0, R.MAX_SHAPES);
+    D.fill(0);
+    list.forEach((sh, i) => {
+      const pose = R.shapePose(sh, i, loopT);
+      const hw = Math.max(0.0005, (sh.w || 0) / 2);
+      const hh = Math.max(0.0005, (sh.h || 0) / 2);
+      const kind = R.SHAPES[sh.kind];
+      const prm = { rect: sh.radius || 0, arrow: sh.corner ?? 0.2, corners: sh.corner ?? 0.22, cross: sh.gap || 0, polygon: sh.sides || 6, star: sh.sides || 5, squiggle: sh.waves || 3, arc: ((sh.span ?? 270) * Math.PI) / 180 }[sh.kind] ?? 0;
+      // Dashes: a whole number of them around the outline, so closed shapes join up.
+      const per = {
+        line: 2 * hw, arrow: 2.4 * hw, squiggle: 2 * hw * (1 + 0.6 * hh / Math.max(hw, 1e-3) * (sh.waves || 3)), rect: 4 * (hw + hh),
+        corners: 2 * (sh.corner ?? 0.22) * Math.min(hw, hh) * 2, cross: hw + hh,
+        circle: Math.PI * (3 * (hw + hh) - Math.sqrt((3 * hw + hh) * (hw + 3 * hh))),
+        polygon: 2 * Math.PI * Math.max(hw, hh), star: 3.2 * Math.PI * Math.max(hw, hh),
+        arc: ((sh.span ?? 270) / 360) * Math.PI * (hw + hh),
+      }[sh.kind] ?? 1;
+      const dashes = sh.dash > 0 ? Math.max(1, Math.round(per / ((2 * sh.dash) / 1080))) : 0;
+      const [r, g, b] = R.hex(sh.color).map((v) => Math.round(v * 255));
+      D.set([(pose.x - 0.5) * aspect, pose.y - 0.5, hw, hh], i * 16);
+      D.set([pose.rot, Math.max(0.1, sh.width || 1) / 2160, Math.max(0, pose.opacity), kind], i * 16 + 4);
+      D.set([Math.max(0, sh.sketch || 0), Math.max(0, sh.glow || 0), dashes, pose.dash], i * 16 + 8);
+      D.set([pose.reveal, ((sh.seed || 0) % 97) * 1.7 + i * 3.1 + pose.seed, prm, r * 65536 + g * 256 + b], i * 16 + 12);
+    });
+    this.shapeCount = list.length;
+  }
+
+  _setShapes(p) {
+    const gl = this.gl;
+    this._int(p, 'u_shapeCount', this.shapeCount);
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, this.shapeTex);
+    if (this.shapeCount) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, this.shapeCount, gl.RGBA, gl.FLOAT, this.shapeData.subarray(0, this.shapeCount * 16));
+    this._int(p, 'u_shapeTex', 5);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  /** Control points of a light line after its offset and sway motion (canvas uv; fx as in elementPose). */
+  static linePoints(el, loopT, fx = 1) {
     const ph = loopT * Math.PI * 2;
     const sw = el.sway || 0;
     const k = Math.round(el.swaySpeed || 1);
     const pose = Renderer.elementPose({ ...el, x: 0, y: 0 }, 0, loopT);
     return (el.points || []).map(([x, y], i) => [
-      x + el.x + pose.x + sw * 0.6 * Math.sin(ph * k + i * 1.9),
+      0.5 + (x + el.x + pose.x + sw * 0.6 * Math.sin(ph * k + i * 1.9) - 0.5) * fx,
       y + el.y + pose.y + sw * Math.cos(ph * k + i * 2.3),
     ]);
   }
@@ -2040,6 +5236,199 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return tex;
+  }
+
+  /** Start building a program without waiting for it (see _programReady / _finishProgram). */
+  _startProgram(vs, fs) {
+    const gl = this.gl;
+    const make = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      return sh;
+    };
+    const prog = gl.createProgram();
+    const v = make(gl.VERTEX_SHADER, vs);
+    const f = make(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(prog, v);
+    gl.attachShader(prog, f);
+    gl.linkProgram(prog);
+    return { prog, shaders: [v, f], locs: new Map(), done: false };
+  }
+
+  /** True once a program started by _startProgram can be used without waiting. */
+  _programReady(p) {
+    if (p.done) return true;
+    if (!this.parallel) return false;
+    if (!this.gl.getProgramParameter(p.prog, this.parallel.COMPLETION_STATUS_KHR)) return false;
+    this._finishProgram(p);
+    return true;
+  }
+
+  /** Wait for a program (if it's still being built) and check it. */
+  _finishProgram(p) {
+    if (p.done) return p;
+    const gl = this.gl;
+    if (!gl.getProgramParameter(p.prog, gl.LINK_STATUS)) {
+      const log = p.shaders.map((sh) => gl.getShaderInfoLog(sh)).filter(Boolean).join('\n');
+      throw new Error('Shader build failed: ' + (log || gl.getProgramInfoLog(p.prog)));
+    }
+    p.shaders.forEach((sh) => {
+      gl.detachShader(p.prog, sh);
+      gl.deleteShader(sh);
+    });
+    p.shaders = [];
+    p.done = true;
+    return p;
+  }
+
+  /** The scene or post shader built with these features (sorted #define names). */
+  _variant(kind, defs) {
+    const map = this.variants[kind];
+    const key = defs.join(' ');
+    let v = map.get(key);
+    if (!v) {
+      const src = (kind === 'scene' ? Renderer.SCENE : Renderer.POST)
+        .replace('#version 300 es\n', `#version 300 es\n${defs.map((d) => `#define ${d}\n`).join('')}`);
+      v = this._startProgram(Renderer.VERT, src);
+      v.defs = defs;
+      map.set(key, v);
+    }
+    if (this._programReady(v)) return v;
+    if (this.parallel) {
+      // Still being built in the background: meanwhile use a built one that has every feature this
+      // design needs (the extra ones stay off). It takes over once it's ready, a frame or so later.
+      let best = null;
+      for (const o of map.values()) {
+        if (o.all && Renderer.allBroken) continue;
+        if (o.done && defs.every((d) => o.defs.includes(d)) && (!best || o.defs.length < best.defs.length)) best = o;
+      }
+      if (best) return best;
+    }
+    return this._finishProgram(v);
+  }
+
+  /**
+   * Build, in the background, the versions of the shaders with every feature, so any design can be
+   * shown at once while its own smaller version is built. Only where the browser can build shaders
+   * without making the page wait.
+   */
+  prewarm() {
+    if (!this.parallel) return;
+    for (const kind of ['scene', 'post']) {
+      const defs = Renderer.ALL_FEATURES[kind];
+      const key = defs.join(' ');
+      if (this.variants[kind].has(key)) continue;
+      const src = (kind === 'scene' ? Renderer.SCENE : Renderer.POST)
+        .replace('#version 300 es\n', `#version 300 es\n${defs.map((d) => `#define ${d}\n`).join('')}`);
+      const v = this._startProgram(Renderer.VERT, src);
+      v.defs = defs;
+      v.all = true;
+      this.variants[kind].set(key, v);
+    }
+  }
+
+  /**
+   * With `preferAll` on, designs are drawn with the versions of the shaders that have every feature
+   * once those are built in the background: one build then serves every design, which suits small
+   * pictures such as thumbnails of many presets. Until then (and in browsers that can't build shaders
+   * in the background) each design uses its own, smaller version.
+   */
+  allReady() {
+    if (!this.parallel || Renderer.allBroken) return false;
+    this.prewarm();
+    try {
+      return ['scene', 'post'].every((kind) => {
+        const v = this.variants[kind].get(Renderer.ALL_FEATURES[kind].join(' '));
+        return !v || this._programReady(v);
+      });
+    } catch (err) {
+      // Too big for this GPU: each design keeps its own, smaller version.
+      console.warn(err);
+      Renderer.allBroken = true;
+      return false;
+    }
+  }
+
+  /**
+   * The first time the shaders with every feature draw a frame, it is drawn again with the design's
+   * own and the two compared. Where they differ (a GPU that can't run the big version, or a setting
+   * left over from another design) the big version is never used again, and the frame left on the
+   * canvas is the right one.
+   */
+  _checkAll(state, loopT, size) {
+    const { width, height } = size;
+    const all = this.readPixelsNow(width, height);
+    this.preferAll = false;
+    try {
+      this.render(state, loopT, size);
+    } finally {
+      this.preferAll = true;
+    }
+    const own = this.readPixelsNow(width, height);
+    let diff = 0;
+    let light = 0;
+    for (let i = 0; i < own.length; i += 4) {
+      diff += Math.abs(all[i] - own[i]) + Math.abs(all[i + 1] - own[i + 1]) + Math.abs(all[i + 2] - own[i + 2]);
+      light += own[i] + own[i + 1] + own[i + 2];
+    }
+    const n = (own.length / 4) * 3;
+    if (diff / n > 4) {
+      console.warn('The shaders with every feature draw wrong here; using each design\'s own');
+      Renderer.allBroken = true;
+    } else if (light / n > 8) {
+      Renderer.allChecked = true; // (a dark frame tells little: checked again next time)
+    }
+  }
+
+  /** Which shader features this frame uses (after the objects, pictures and shapes are packed). */
+  _features(state) {
+    const R = Renderer;
+    this.usedAll = this.preferAll && this.allReady();
+    if (this.usedAll) return R.ALL_FEATURES;
+    const scene = [];
+    const post = [];
+    if ((R.MODES[state.shape.mode] ?? 0) >= 8) scene.push('STYLE_MODES');
+    const E = this.el;
+    if (E.count) {
+      scene.push('ELEMENTS');
+      const types = new Set();
+      for (let i = 0; i < E.count; i++) types.add(Math.round(E.M[i * 4]));
+      types.forEach((t) => scene.push(`EL_${t}`));
+      if (E.disp > 0) post.push('EL_DISP', 'EL_1');
+    }
+    if (this.shapeCount > 0) scene.push('SHAPES');
+    const S = this.spr.B;
+    if (S[3] === 1 || S[7] === 1) scene.push('SPRITES_BEHIND');
+    if (S[3] === 2 || S[7] === 2) post.push('SPRITES_OVER');
+    if (R.glassStyle(state.glass) > 0) {
+      scene.push('GLASS');
+      post.push('GLASS');
+    }
+    const e = state.effects;
+    if ((state.distort.blur || 0) > 0) post.push('BLUR');
+    if ((state.patterns || []).some((l) => l.on && l.type !== 'none' && R.PATTERNS[l.type])) post.push('PATTERNS');
+    if (state.dots?.on) post.push('DOTS');
+    if (R.shadowItems(state).length) post.push('SHADOWS');
+    if ((state.glitter?.amount || 0) > 0) post.push('GLITTER');
+    if ((e.stipple || 0) > 0) post.push('STIPPLE');
+    if ((e.crt || 0) > 0) post.push('CRT');
+    if ((e.dither || 0) >= 2) post.push('DITHER');
+    if (R.TEXTURES[state.texture?.type] && state.texture.amount > 0) post.push('TEXTURE');
+    return { scene: scene.sort(), post: [...new Set(post)].sort() };
+  }
+
+  /** The shadows a design casts (none when the layer is off). */
+  static shadowItems(state) {
+    const S = state.shadows;
+    if (!S?.on || !Array.isArray(S.items)) return [];
+    return S.items.filter((it) => it && it.on !== false && Renderer.SHADOWS[it.type] && (it.opacity ?? 1) > 0).slice(0, Renderer.MAX_SHADOWS);
+  }
+
+  /** The glass style number the shaders use (0 when there is no glass). */
+  static glassStyle(G) {
+    const style = Renderer.GLASS[G.style] ?? 0;
+    return G.strength > 0 || G.style === 'frosted' || G.style === 'clear' ? style : 0;
   }
 
   _program(vs, fs) {
@@ -2139,9 +5528,178 @@ void main() {
     this.target = { w, h, tex, fbo, levels };
   }
 
+  /**
+   * Start reading a tiny copy of the last frame (one of the scene's mip levels, about 64 pixels
+   * wide) without waiting for the GPU: the pixels land in a buffer and pollSmall() hands them over
+   * a frame or two later. Copying the canvas itself into a 2D canvas would read back the whole
+   * full-size frame and stall until the GPU is done, many times a second.
+   * Returns false when a read is still on its way or reading isn't possible.
+   */
+  grabSmall() {
+    const gl = this.gl;
+    if (this.small?.sync || !this.target || this.smallOff) return false;
+    try {
+      const { w, h, tex, levels } = this.target;
+      let lvl = 0;
+      while (lvl < levels - 1 && (w >> (lvl + 1)) >= 48 && (h >> (lvl + 1)) >= 16) lvl++;
+      const sw = Math.max(1, w >> lvl);
+      const sh = Math.max(1, h >> lvl);
+      const float = this.floatTargets;
+      if (!this.smallFbo) {
+        this.smallFbo = gl.createFramebuffer();
+        this.smallPbo = gl.createBuffer();
+      }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.smallFbo);
+      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, lvl);
+      if (float && this.smallType === undefined) {
+        // Read half floats as they are stored when the GPU offers that (no conversion on the way).
+        const half = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) === gl.RGBA && gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.HALF_FLOAT;
+        this.smallType = half ? gl.HALF_FLOAT : gl.FLOAT;
+      }
+      const type = float ? this.smallType : gl.UNSIGNED_BYTE;
+      const bytes = sw * sh * 4 * (type === gl.FLOAT ? 4 : type === gl.HALF_FLOAT ? 2 : 1);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.smallPbo);
+      if (this.smallBytes !== bytes) {
+        gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
+        this.smallBytes = bytes;
+      }
+      gl.readPixels(0, 0, sw, sh, gl.RGBA, type, 0);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      this.small = { sync, w: sw, h: sh, type };
+      return true;
+    } catch {
+      this.smallOff = true;
+      return false;
+    }
+  }
+
+  /** The tiny frame started by grabSmall once the GPU has it ({ w, h, data } as sRGB bytes), else null. */
+  pollSmall() {
+    const gl = this.gl;
+    const s = this.small;
+    if (!s?.sync) return null;
+    const st = gl.clientWaitSync(s.sync, 0, 0);
+    if (st === gl.TIMEOUT_EXPIRED) return null;
+    gl.deleteSync(s.sync);
+    this.small = null;
+    if (st === gl.WAIT_FAILED) return null;
+    const n = s.w * s.h * 4;
+    const raw = s.type === gl.FLOAT ? new Float32Array(n) : s.type === gl.HALF_FLOAT ? new Uint16Array(n) : new Uint8Array(n);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.smallPbo);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    if (s.type === gl.UNSIGNED_BYTE) return { w: s.w, h: s.h, data: raw };
+    // The scene is kept in linear light: encode it as sRGB like the screen shows it.
+    const half = (hv) => {
+      const e = (hv >> 10) & 31;
+      const f = hv & 1023;
+      const v = e === 0 ? f / 16777216 : e === 31 ? 65504 : 2 ** (e - 15) * (1 + f / 1024);
+      return hv & 32768 ? -v : v;
+    };
+    const data = new Uint8ClampedArray(n);
+    for (let i = 0; i < n; i++) {
+      if ((i & 3) === 3) {
+        data[i] = 255;
+        continue;
+      }
+      const v = Math.min(1, Math.max(0, s.type === gl.HALF_FLOAT ? half(raw[i]) : raw[i]));
+      data[i] = 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+    }
+    return { w: s.w, h: s.h, data };
+  }
+
+  /**
+   * The pixels of the frame just drawn (top row first, RGBA bytes), read in the background: the
+   * promise settles a frame or so later, once the GPU is done, instead of making the page wait.
+   * It settles to null when that read came back empty: the frame may have been drawn over since,
+   * so draw it again and use readPixelsNow (as is done from then on).
+   */
+  readPixelsAsync(width, height) {
+    const gl = this.gl;
+    if (Renderer.plainReads || Renderer.asyncReadBroken || gl.isContextLost()) return Promise.resolve(this.readPixelsNow(width, height));
+    const buf = gl.createBuffer();
+    const bytes = width * height * 4;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return new Promise((resolve) => {
+      const failed = () => {
+        Renderer.asyncReadBroken = true;
+        resolve(null);
+      };
+      const poll = () => {
+        if (gl.isContextLost()) return failed();
+        const st = gl.clientWaitSync(sync, 0, 0);
+        if (st === gl.TIMEOUT_EXPIRED) {
+          setTimeout(poll, 8);
+          return;
+        }
+        gl.deleteSync(sync);
+        if (st === gl.WAIT_FAILED) {
+          gl.deleteBuffer(buf);
+          failed();
+          return;
+        }
+        const raw = new Uint8Array(bytes);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        gl.deleteBuffer(buf);
+        // The canvas has no alpha channel, so every pixel read is opaque: any other means the read failed.
+        if (!Renderer.allOpaque(raw)) {
+          failed();
+          return;
+        }
+        resolve(Renderer.flipRows(raw, width, height));
+      };
+      setTimeout(poll, 0);
+    });
+  }
+
+  /** The pixels of the frame just drawn, read straight away (top row first, RGBA bytes). */
+  readPixelsNow(width, height) {
+    const gl = this.gl;
+    const raw = new Uint8Array(width * height * 4);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+    return Renderer.flipRows(raw, width, height);
+  }
+
+  /** WebGL rows start at the bottom: the same pixels with the top row first. */
+  static flipRows(raw, width, height) {
+    const out = new Uint8ClampedArray(raw.length);
+    const row = width * 4;
+    for (let y = 0; y < height; y++) out.set(raw.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+    return out;
+  }
+
+  static allOpaque(px) {
+    for (let i = 3; i < px.length; i += 4) if (px[i] !== 255) return false;
+    return true;
+  }
+
   /** Mesh point positions (canvas uv, animated) — also used by the editor overlay. */
   static meshPoints(state, loopT) {
     const phase = loopT * Math.PI * 2;
+    if (state.shape.mode === 'pools') {
+      // Each pool wanders on its own small loop and breathes a little (whole cycles per loop).
+      const amp = (state.anim.meshMotion || 0) * 0.08;
+      return (state.shape.pools || []).slice(0, 16).map((pl, i) => {
+        const ph = i * 2.39996;
+        return {
+          x: pl.x + amp * Math.cos(phase * (1 + (i % 2)) + ph),
+          y: pl.y + amp * Math.sin(phase + ph * 1.3),
+          t: Math.max(0.01, pl.size * (1 + (state.anim.meshMotion || 0) * 0.12 * Math.sin(phase + ph * 0.7))),
+        };
+      });
+    }
     const amp = (state.anim.meshMotion || 0) * 0.22;
     return state.gradient.stops.slice(0, 16).map((s, i) => {
       const k1 = (1 + (i % 2)) * (i % 3 === 1 ? -1 : 1);
@@ -2155,21 +5713,72 @@ void main() {
     });
   }
 
+  /** The style modes' settings: four vec4s (see skyT, auroraT, flowWarp, the Retro blobs, mistT, watercolor, silkT and skylineT). */
+  _setStyle(p, state, loopT) {
+    const R = Renderer;
+    const S = this.styleData;
+    S.fill(0);
+    const st = state.style || {};
+    const rad = Math.PI / 180;
+    const cyc = (v) => Math.max(0, Math.round(v ?? 1));
+    const mode = state.shape.mode;
+    if (mode === 'sky' && st.sky) {
+      const k = st.sky;
+      S.set([k.scale, k.warp, k.wind, cyc(k.speed)], 0);
+      S.set([(R.STYLE_DIRS[k.direction] ?? 0) * rad, k.cover, k.horizon, k.softness ?? 0.5], 4);
+    } else if (mode === 'aurora' && st.aurora) {
+      const k = st.aurora;
+      S.set([k.scale, k.fold, k.drift, cyc(k.speed)], 0);
+      S.set([(R.STYLE_DIRS[k.direction] ?? -90) * rad, k.height, k.stars, k.position ?? 0.5], 4);
+    } else if (mode === 'flow' && st.flow) {
+      const k = st.flow;
+      S.set([k.scale, k.distortion, k.swirl, cyc(k.speed)], 0);
+    } else if (mode === 'retro' && st.retro) {
+      const k = st.retro;
+      S.set([k.size, k.softness, 0, 0], 0);    } else if (mode === 'mist' && st.mist) {
+      const k = st.mist;
+      S.set([k.ranges, k.horizon, k.peaks, k.sharpness], 0);
+      S.set([k.haze, k.sun, k.sunX, k.drift], 4);
+    } else if (mode === 'watercolor' && st.watercolor) {
+      const k = st.watercolor;
+      S.set([k.size, k.wetness, k.pigment, cyc(k.speed)], 0);
+      S.set([k.edges, k.blooms, k.granulation, R.WASHES[k.wash] ?? 0], 4);
+      S.set([k.tooth, k.warmth, 0, 0], 8);
+    } else if (mode === 'silk' && st.silk) {
+      const k = st.silk;
+      S.set([k.folds, k.depth, k.drape, cyc(k.speed)], 0);
+      S.set([k.angle * rad, k.gather, k.closeup, k.light * rad], 4);
+      S.set([k.lustre, k.highlights, k.weave, 0], 8);
+    } else if (mode === 'skyline' && st.skyline) {
+      const k = st.skyline;
+      S.set([k.height, k.density, k.windows, cyc(k.twinkle)], 0);
+      S.set([k.horizon, k.haze, k.sun, k.water], 4);
+      S.set([k.rows, R.CITIES[k.city] ?? 0, k.sunX, 0], 8);
+    }
+    S.set([loopT, loopT * Math.PI * 2, 0, 0], 12);
+    this._arr(p, 'u_style', S, 4);
+  }
+
   _setGlass(p, state, loopT, center, aspect, height) {
     const R = Renderer;
     const G = state.glass;
-    const style = R.GLASS[G.style] ?? 0;
     const phase = loopT * Math.PI * 2;
-    this._int(p, 'u_glassStyle', G.strength > 0 || G.style === 'frosted' || G.style === 'clear' ? style : 0);
+    this._int(p, 'u_glassStyle', R.glassStyle(G));
     this._set(p, 'u_glassA', G.strength, Math.max(1, G.count), (G.angle * Math.PI) / 180, G.curve);
     this._set(p, 'u_glassB', G.light, G.shadow, G.frost, G.irregular);
     this._set(p, 'u_glassC', G.wave, (G.drift || 0) * loopT, G.dispersion, (G.drift || 0) * phase);
+    // Reeded glass: the slide wave travels a whole number of times per loop, and the scene behind
+    // sways along a figure of eight, back where it started at the end of the loop.
+    const sw = G.sway || 0;
+    const sc = Math.max(1, Math.round(G.swayCycles || 1));
+    this._set(p, 'u_glassD', G.tilt || 0, phase * Math.round(G.slideSpeed || 0), sw * Math.sin(phase * sc), sw * 0.45 * Math.sin(phase * sc * 2));
     this._set(p, 'u_glassCenter', center[0], center[1]);
     const ma = ((G.maskAngle || 0) * Math.PI) / 180;
     this._set(p, 'u_maskA', R.MASKS[G.maskShape] ?? 0, Math.max(G.maskFeather || 0, 1.5 / height), G.maskInvert ? 1 : 0, G.maskRadius || 0);
     this._set(p, 'u_maskB', ((G.maskX ?? 0.5) - 0.5) * aspect, (G.maskY ?? 0.5) - 0.5, (G.maskW ?? 1) / 2, (G.maskH ?? 0.6) / 2);
     this._set(p, 'u_maskC', Math.cos(ma), Math.sin(ma), G.maskBevel ?? 0.04, G.maskRefract || 0);
     this._set(p, 'u_maskD', (G.maskBlur || 0) * 0.06 * height, G.maskTint || 0, G.maskRim || 0, G.maskShadow || 0);
+    this._set(p, 'u_maskE', G.maskSheen || 0, 0, 0, 0);
     this._set(p, 'u_maskTint', ...R.lin(G.maskTintColor || '#ffffff'));
     this._set(p, 'u_maskRim', ...R.lin(G.maskRimColor || '#ffffff'));
   }
@@ -2184,11 +5793,13 @@ void main() {
     let n = 0;
     let lines = 0;
     E.disp = 0;
+    this.globes = [];
+    const fx = R.objectScale(state, aspect);
     for (const el of list) {
       if (n >= R.MAX_EL) break;
       if (el.type === 'line' && lines >= R.MAX_LINES) continue;
       const i = n++;
-      const pose = R.elementPose(el, i, loopT);
+      const pose = R.elementPose(el, i, loopT, fx);
       const X = (pose.x - 0.5) * aspect;
       const Y = pose.y - 0.5;
       const v4 = (arr, a, b, c, d) => arr.set([a, b, c, d], i * 4);
@@ -2197,11 +5808,13 @@ void main() {
       v4(E.M, R.ELEMENTS[el.type], el.type === 'line' ? lines : 0, mz, 0);
       v4(E.A, X, Y, Math.max(0.0005, pose.size), el.opacity);
       v4(E.E, 0, 0, 0, 0);
+      v4(E.F, 0, 0, 0, 0);
+      v4(E.G, 0, 0, 0, 0);
       switch (el.type) {
         case 'orb':
           v4(E.B, el.strength, el.curve, el.squash, el.dispersion);
           v4(E.C, el.light, el.shadow, el.rim, el.tint);
-          v4(E.D, 0, 0, 0, 0);
+          v4(E.D, el.edge || 0, 0, 0, 0);
           col(E.c1, el.color);
           col(E.c2, el.rimColor);
           col(E.c3, el.rimColor);
@@ -2211,7 +5824,7 @@ void main() {
           v4(E.B, R.SUN_STYLES[el.style] ?? 0, el.glowSize, el.glow, el.softness);
           v4(E.C, el.rim, el.arc, el.rimAngle * rad + pose.spin, el.flare);
           v4(E.D, Math.round(el.rays), el.raysAmount, pose.spin, el.focus);
-          v4(E.E, el.streak || 0, el.streakLength ?? 0.35, 0, 0);
+          v4(E.E, el.streak || 0, el.streakLength ?? 0.35, el.prism ?? 0.6, 0);
           col(E.c1, el.color);
           col(E.c2, el.glowColor);
           col(E.c3, el.rimColor);
@@ -2220,6 +5833,7 @@ void main() {
           v4(E.B, el.lens, el.tilt, el.extent, el.ring);
           v4(E.C, el.brightness, el.streaks, el.doppler, pose.spin);
           v4(E.D, el.angle * rad, el.photon, el.heat, 0);
+          v4(E.E, el.arcWidth || 0, 0, 0, 0);
           col(E.c1, el.color);
           col(E.c2, el.midColor);
           col(E.c3, el.coolColor);
@@ -2242,10 +5856,21 @@ void main() {
           col(E.c3, el.tailColor);
           break;
         case 'particles':
+          if (el.layout === 'globe' || el.layout === 'slab') this.globes.push({ el, X, Y, size: pose.size, spin: pose.spin, ph, loopT });
           v4(E.M, 7, 0, el.seed || 0, el.flicker || 0);
           v4(E.B, R.PARTICLE_LAYOUTS[el.layout] ?? 0, 1 / Math.max(4, el.density || 40), el.spread, el.dotSize);
           v4(E.C, pose.spin, ph * Math.round(el.twinkle || 0), Math.max(1, Math.round(el.arms || 1)), el.twist);
           v4(E.D, el.brightness, el.haze, el.squash, (el.tilt || 0) * rad);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
+        case 'streaks':
+          v4(E.M, 12, 0, el.seed || 0, loopT);
+          v4(E.B, el.count, el.length, el.width, (el.angle || 0) * rad);
+          v4(E.C, (el.fan || 0) * rad, (el.jitter || 0) * rad, el.bend, el.sharpness);
+          v4(E.D, el.dispersion, el.haze, el.brightness, el.depth);
+          v4(E.E, Math.max(0, Math.round(el.speed ?? 1)), el.travel, el.gap, el.shimmer);
           col(E.c1, el.color);
           col(E.c2, el.glowColor);
           col(E.c3, el.accent);
@@ -2264,7 +5889,7 @@ void main() {
           v4(E.M, 8, 0, el.seed || 0, 0);
           v4(E.B, el.angle * rad, Math.min(120, Math.max(1, el.spread)) * rad, el.count, el.sharpness);
           v4(E.C, el.fog, el.fogScale, ph * Math.round(el.speed || 0), el.glow);
-          v4(E.D, el.brightness, el.falloff, el.dust, 0);
+          v4(E.D, el.brightness, el.falloff, el.dust, el.soften || 0);
           col(E.c1, el.color);
           col(E.c2, el.hazeColor);
           col(E.c3, el.glowColor);
@@ -2283,13 +5908,71 @@ void main() {
           v4(E.B, R.PLANET_STYLES[el.style] ?? 0, el.scale, el.swirl, el.wobble);
           v4(E.C, (el.lightAngle || 0) * rad, el.lightSide, el.rim, el.atmosphere);
           v4(E.D, (el.tilt || 0) * rad, el.gap, el.gloss, el.reflect);
-          v4(E.E, el.gapPos || 0, el.dotSize ?? 0.4, 0, 0);
+          v4(E.E, el.gapPos || 0, el.dotSize ?? 0.4, el.fan ?? 1, el.ribbons ?? 1);
           col(E.c1, el.color);
           col(E.c2, el.shadowColor);
           col(E.c3, el.rimColor);
           break;
+        case 'shape3d': {
+          // Turns (spin, tumble) and rocking are whole cycles per loop, so the loop is seamless.
+          const rock = (el.rock || 0) * rad * Math.sin(ph * Math.max(1, Math.round(el.rockSpeed || 1)));
+          v4(E.M, 13, R.SOLIDS[el.shape] ?? 0, el.seed || 0, R.MATERIALS[el.material] ?? 0);
+          v4(E.B, (el.yaw || 0) * rad + pose.spin, (el.tilt || 0) * rad + rock, (el.roll || 0) * rad + Math.round(el.tumble || 0) * ph, el.perspective ?? 0.45);
+          v4(E.C, el.refraction ?? 0.6, el.reflection ?? 0.6, el.frost || 0, el.absorb ?? 0.25);
+          v4(E.D, (el.lightAngle ?? 135) * rad, el.specular ?? 1, el.rim ?? 0.5, el.shadow ?? 0);
+          v4(E.E, el.thickness ?? 0.42, el.twist || 0, el.bumps || 0, el.iridescence || 0);
+          col(E.c1, el.color);
+          col(E.c2, el.rimColor);
+          col(E.c3, el.accent);
+          break;
+        }
+        case 'rings': {
+          // Rings flowing outward move a whole number of gaps per loop, so the loop is seamless.
+          const flow = ((loopT * Math.round(el.flow || 0)) % 1 + 1) % 1;
+          v4(E.M, 14, 0, flow, 0);
+          v4(E.B, Math.max(1, Math.min(24, Math.round(el.count || 1))), el.gap ?? 0.08, el.squash ?? 1, (el.rotation || 0) * rad + pose.spin);
+          v4(E.C, el.width ?? 0.002, el.inner ?? 0.05, el.outer ?? 0.012, el.brightness ?? 1);
+          v4(E.D, el.arc ?? 1, (el.arcAngle ?? -90) * rad, el.ramp || 0, el.ends || 0);
+          v4(E.E, el.line ?? 1, el.innerGlow ?? 0.8, el.outerGlow ?? 0.4, el.warm || 0);
+          v4(E.F, el.nest || 0, Math.min(0.9, Math.max(0, el.shrink || 0)), 0, 0);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
+        }
+        case 'ribbon': {
+          // Every motion is whole cycles per loop; around a ring the twists, wobbles and particles
+          // come in whole numbers so the ring closes on itself.
+          const ring = el.mode === 'ring';
+          v4(E.M, 16, ring ? 1 : 0, ph * Math.round(el.flow || 0) + (el.phase || 0) * rad, ph * Math.round(el.waveSpeed || 0));
+          v4(E.B, Math.max(1, Math.min(48, Math.round(el.strands ?? 16))), el.spread ?? 0.06, ring ? Math.round(el.twist ?? 2) : el.twist ?? 1.5, el.width ?? 0.0012);
+          // A ring has no wave or end fade: those slots carry its particle orbit, twinkle and frayed ends.
+          if (ring) v4(E.C, Math.round(el.orbit || 0), el.twinkle || 0, el.wobble || 0, Math.round(el.wobbleCount ?? 3));
+          else v4(E.C, el.wave ?? 0.08, el.waves ?? 1.5, el.wobble || 0, Math.round(el.wobbleCount ?? 3));
+          v4(E.D, el.haze ?? 0.3, el.hazeSize ?? 0.04, el.dots || 0, Math.max(1, Math.round(el.dotCount ?? 220)));
+          v4(E.E, el.brightness ?? 1, el.offset || 0, (el.offsetAngle ?? 45) * rad + pose.spin, (el.rotation || 0) * rad);
+          v4(E.F, el.depth ?? 0.5, ring ? el.fray ?? 0.5 : el.fade ?? 0.8, el.wander ?? 0.3, el.dust || 0);
+          v4(E.G, Math.max(0.05, Math.min(1, el.arc ?? 1)), (el.gapAngle ?? 0) * rad + pose.spin, el.spiral || 0, ph);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
+        }
+        case 'pills': {
+          const sweep = (el.sweep || 0) * 0.5 * Math.sin(ph * Math.round(el.sweepSpeed || 1));
+          v4(E.M, 15, Math.max(1, Math.min(12, Math.round(el.count || 1))), ph * Math.round(el.swaySpeed || 1), el.corner ?? 1);
+          v4(E.B, el.height ?? 0.36, el.depth ?? 0.06, el.step ?? 0.93, el.taper || 0);
+          v4(E.C, (el.lightPos ?? 0.42) + sweep, Math.max(0.01, el.lightSoft ?? 0.2), el.slant || 0, el.glow ?? 0.3);
+          v4(E.D, el.glowSize ?? 0.03, el.rim ?? 1, el.reflections || 0, el.body ?? 0.92);
+          v4(E.E, el.pale || 0, el.sway || 0, 0, (el.rotation || 0) * rad + pose.spin);
+          v4(E.F, el.core ?? 0.68, el.shade || 0, el.shelf ?? 0.18, el.fall || 0);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
+        }
         case 'line': {
-          const pts = R.splinePolyline(R.linePoints(el, loopT), aspect);
+          const pts = R.splinePolyline(R.linePoints(el, loopT, fx), aspect);
           pts.forEach(([x, y], k) => E.pts.set([x, y], (lines * 64 + k) * 2));
           lines++;
           const swing = (el.peakSwing || 0) * Math.sin(ph * Math.round(el.swaySpeed || 1));
@@ -2319,6 +6002,8 @@ void main() {
     this._arr(p, 'u_elC', E.C, 4);
     this._arr(p, 'u_elD', E.D, 4);
     this._arr(p, 'u_elE', E.E, 4);
+    this._arr(p, 'u_elF', E.F, 4);
+    this._arr(p, 'u_elG', E.G, 4);
     this._arr(p, 'u_elC1', E.c1, 3);
     this._arr(p, 'u_elC2', E.c2, 3);
     this._arr(p, 'u_elC3', E.c3, 3);
@@ -2354,8 +6039,15 @@ void main() {
       offset += s.wrap === 'clamp' ? Math.sin(phase * a.cycle) * 0.25 : a.cycle * (s.wrap === 'mirror' ? 2 : 1) * loopT;
     }
 
+    // Objects, pictures and shapes first: the shaders are chosen by what the design uses.
+    this._packElements(state, loopT, aspect);
+    this._packSprites(state, aspect);
+    this._packShapes(state, loopT, aspect);
+    const feat = this._features(state);
+
     // ---- Scene pass
-    const sp = this.sceneProg;
+    const sp = this._variant('scene', feat.scene);
+    this.curScene = sp;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fbo);
     gl.viewport(0, 0, width, height);
     gl.useProgram(sp.prog);
@@ -2396,8 +6088,10 @@ void main() {
     const pts = R.meshPoints(state, loopT);
     this.meshPos.fill(0);
     this.meshT.fill(0);
+    // Pools keep their layout on canvases wider than their object frame (centred in it).
+    const poolFx = s.mode === 'pools' ? R.objectScale(state, aspect) : 1;
     pts.forEach((pt, i) => {
-      this.meshPos[i * 2] = (pt.x - 0.5) * aspect;
+      this.meshPos[i * 2] = (pt.x - 0.5) * aspect * poolFx;
       this.meshPos[i * 2 + 1] = pt.y - 0.5;
       this.meshT[i] = pt.t;
     });
@@ -2405,6 +6099,7 @@ void main() {
     this._arr(sp, 'u_meshPos', this.meshPos, 2);
     this._arr(sp, 'u_meshT', this.meshT, 1);
     this._set(sp, 'u_meshPow', s.meshSoftness);
+    this._setStyle(sp, state, loopT);
 
     const seed = d.seed || 0;
     this._set(sp, 'u_seed', ((seed * 12.9898) % 97) + 0.5, ((seed * 78.233) % 89) + 0.5);
@@ -2412,7 +6107,8 @@ void main() {
     this._set(sp, 'u_warpStretch', d.warpStretch || 0, (d.warpStretchAngle ?? 90) * rad);
     this._set(sp, 'u_burst', d.burst || 0, d.burstSpikes ?? 12, d.burstSharp ?? 0.5);
     this._set(sp, 'u_flow', d.flow);
-    this._set(sp, 'u_evolve', (a.evolve || 0) * phase);
+    // Whole noise-flow cycles per loop, so the last frame leads back into the first.
+    this._set(sp, 'u_evolve', Math.max(0, Math.round(a.evolve || 0)) * phase);
     const drift = (a.drift || 0) * 1.5;
     this._set(sp, 'u_drift', Math.cos(phase) * drift, Math.sin(phase) * drift);
     this._set(sp, 'u_swirl', d.swirl * Math.PI * 2, d.swirlRadius);
@@ -2436,19 +6132,19 @@ void main() {
     this._set(sp, 'u_mirror', mode, mline, d.mirrorStretch || 1);
     this._set(sp, 'u_mirrorAngle', ((d.mirrorAngle || 0) * Math.PI) / 180);
 
-    this._packElements(state, loopT, aspect);
     this._setElements(sp, true);
     this._setGlass(sp, state, loopT, center, aspect, height);
-    this._packSprites(state, aspect);
     this._setSprites(sp);
+    this._setShapes(sp);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (this.globes.length) this._drawGlobes(aspect, unit);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.target.tex);
     gl.generateMipmap(gl.TEXTURE_2D);
 
     // ---- Post pass
-    const pp = this.postProg;
+    const pp = this._variant('post', feat.post);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, width, height);
     gl.useProgram(pp.prog);
@@ -2471,6 +6167,33 @@ void main() {
     this._set(pp, 'u_adj2', adj.hue * rad + (a.hueCycle || 0) * phase, adj.temperature);
     this._set(pp, 'u_grain', e.grain, e.grainSize, e.grainMono ? 1 : 0, 0);
     this._int(pp, 'u_grainBlend', R.BLENDS[e.grainBlend] ?? 3);
+    if (feat.post.includes('TEXTURE')) {
+      const T = state.texture;
+      // Marks scattered anew `flicker` times a second (a whole number of times per loop).
+      const frames = T.flicker > 0 ? Math.max(1, Math.round((a.duration || 10) * T.flicker)) : 0;
+      const frame = frames ? Math.floor(loopT * frames) % frames : 0;
+      // Drift: round a circle a whole number of times per loop; shake: a jitter that changes as
+      // often as the marks do (12 times a second when they stay still); pulse: the amount breathes.
+      const dr = (T.drift || 0) * 120;
+      const dc = Math.round(T.driftCycles || 1);
+      let ox = dr * Math.cos(phase * dc);
+      let oy = dr * Math.sin(phase * dc);
+      if (T.shake > 0) {
+        const sf = frames || Math.max(1, Math.round((a.duration || 10) * 12));
+        const k = Math.floor(loopT * sf) % sf;
+        const h = (n) => {
+          const x = Math.sin(n * 127.1 + k * 311.7 + (T.seed || 0) * 74.7) * 43758.5453;
+          return x - Math.floor(x) - 0.5;
+        };
+        ox += h(1) * T.shake * 10;
+        oy += h(2) * T.shake * 10;
+      }
+      const amount = T.amount * (1 - (T.pulse || 0) * 0.5 * (1 - Math.cos(phase * Math.round(T.pulseCycles || 1))));
+      this._set(pp, 'u_tex', R.TEXTURES[T.type] ?? 0, R.TEXTURES[T.type] ? amount : 0, T.scale, Math.round(T.seed || 0));
+      this._set(pp, 'u_tex2', R.MARKS[T.marks] ?? 0, T.tint || 0, ((T.light ?? 135) * Math.PI) / 180, frame);
+      this._set(pp, 'u_tex3', ox, oy);
+      this._set(pp, 'u_texColor', ...R.lin(T.color || '#f3e9d6'));
+    }
     this._setGlass(pp, state, loopT, center, aspect, height);
     this._setSprites(pp);
     this._setElements(pp, false);
@@ -2497,7 +6220,8 @@ void main() {
       P.blend[i] = R.BLENDS[l.blend] ?? 3;
       P.A.set([l.scale, l.aspect, l.weight, l.opacity * pulse], i * 4);
       P.B.set([l.rotation * rad + (l.spin || 0) * phase, l.offsetX, l.offsetY, l.fade], i * 4);
-      P.C.set([l.subdiv >= 2 ? Math.round(l.subdiv) : 0, l.minor, l.dash, l.glow], i * 4);
+      if (l.type === 'marks') P.C.set([R.GRID_MARKS[l.markShape] ?? 0, l.markSize ?? 0.05, 0, l.glow], i * 4);
+      else P.C.set([l.subdiv >= 2 ? Math.round(l.subdiv) : 0, l.minor, l.dash, l.glow], i * 4);
       P.D.set([l.horizon, (l.scrollX || 0) * loopT, (l.scrollY || 0) * loopT, 0], i * 4);
       P.E.set([l.warp || 0, l.warpScale || 1, Math.round(l.warpSpeed || 0) * phase, 0], i * 4);
       P.color.set(R.hex(l.color), i * 3);
@@ -2527,12 +6251,104 @@ void main() {
       this._set(pp, 'u_dotsScroll', (dt.scrollX || 0) * loopT, (dt.scrollY || 0) * loopT * (dt.layout === 'hex' ? 2 : 1));
       this._set(pp, 'u_dotsColor', ...R.hex(dt.color));
       this._set(pp, 'u_dotsW', dt.warp || 0, dt.warpScale || 1, Math.round(dt.warpSpeed || 0) * phase, 0);
+      this._set(pp, 'u_dotsF', dt.edge === 'below' ? 1 : dt.edge === 'above' ? 2 : 0, dt.edgeLevel ?? 0.5, dt.edgeHeight ?? 0.08, dt.edgeDetail ?? 3);
+      this._set(pp, 'u_dotsG', Math.round(dt.edgeSpeed || 0) * phase, dt.edgeSoft ?? 0.2);
     }
 
-    this._set(pp, 'u_vignette', e.vignette, e.vignetteSoft);
+    const shItems = R.shadowItems(state);
+    // Set shadows or not: the shaders with every feature have these whatever the design uses, and
+    // keep the last design's values. A texture array left on unit 0 (the scene's) stops the draw.
+    this._int(pp, 'u_shStamps', 6);
+    this._int(pp, 'u_shCount', shItems.length);
+    if (shItems.length) {
+      const H = this.sh;
+      const S = state.shadows;
+      const k = Math.min(1, Math.max(0, S.strength ?? 0.6));
+      shItems.forEach((it, i) => {
+        H.type[i] = R.SHADOWS[it.type];
+        H.A.set([it.x ?? 0.5, it.y ?? 0.5, it.size ?? 0.8, (it.rotation || 0) * rad], i * 4);
+        // Sway loops with the design: a whole number of gusts per loop.
+        // Darkness: the layer's strength, times each one's opacity (up to 1.5, for something
+        // close to the wall that is darker than the rest).
+        H.B.set([it.blur ?? 0.02, Math.min(1.5, it.opacity ?? 1) * k, (it.sway || 0) * 0.14, Math.round(it.speed ?? 1) * phase + (it.seed || 0) * 2.1], i * 4);
+        H.C.set([it.seed || 0, it.count ?? 3, it.spread ?? 0.5, it.skew || 0], i * 4);
+        H.D.set([R.SHADOW_SHAPES[it.shape] ?? 0, it.leaf ?? 1, 0, 0], i * 4);
+        if (it.type === 'stamp') {
+          const si = Math.max(0, R.STAMPS.findIndex((st) => st.id === it.stamp));
+          H.D.set([si, R.STAMPS[si].pivot, 0, 0], i * 4);
+        } else if (it.type === 'picture') {
+          // Your picture, once it is in a layer (until then it casts nothing).
+          const layer = this.shPics ? this.shPics.indexOf(it.asset) : -1;
+          H.D.set([R.STAMPS.length + Math.max(0, layer), 0, 0, 0], i * 4);
+          if (layer < 0) H.B[i * 4 + 1] = 0;
+        }
+      });
+      if (shItems.some((it) => it.type === 'stamp' || it.type === 'picture')) {
+        gl.activeTexture(gl.TEXTURE6);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, this._stampTex());
+        gl.activeTexture(gl.TEXTURE0);
+      }
+      this._arr(pp, 'u_shType', H.type, 0);
+      this._arr(pp, 'u_shA', H.A, 4);
+      this._arr(pp, 'u_shB', H.B, 4);
+      this._arr(pp, 'u_shC', H.C, 4);
+      this._arr(pp, 'u_shD', H.D, 4);
+      this._set(pp, 'u_shColor', ...R.hex(S.color || '#1e222b'));
+      this._set(pp, 'u_shLight', ...R.hex(S.light || '#ffffff'), S.glow || 0);
+    }
+
+    this._set(pp, 'u_vignette', e.vignette, e.vignetteSoft, e.vignetteShape === 'frame' ? 1 : 0, e.vignetteRound ?? 0.35);
     this._set(pp, 'u_dither', e.dither >= 2 ? Math.round(e.dither) : 0, e.ditherScale);
     this._set(pp, 'u_stipple', e.stipple || 0, e.stippleSize || 1, e.stippleContrast || 0);
+    if (feat.post.includes('CRT')) this._setCrt(pp, e, unit);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (this.usedAll && !Renderer.allChecked && !Renderer.allBroken) this._checkAll(state, loopT, { width, height });
+  }
+
+  /**
+   * CRT uniforms. The mask's pitch is in 1080p pixels like grain, but never under 4.5 screen pixels:
+   * finer than that, red, green and blue can't be told apart and a small preview would shimmer.
+   */
+  _setCrt(pp, e, unit) {
+    const R = Renderer;
+    const type = R.CRT_MASKS[e.crtMask] ?? 0;
+    const P = Math.max(4.5, (e.crtSize || 6) * unit);
+    this._set(pp, 'u_crt', e.crt, P, e.crtScan ?? 0.35, e.crtGlow ?? 0.5);
+    this._set(pp, 'u_crt2', e.crtFringe || 0, e.crtCurve || 0, e.crtMoire || 0, e.crtRoll || 0);
+    this._set(pp, 'u_crt3', Math.max(2, P * (type === 0 ? 1 : 1.25)), R.CRT_GAIN[type]);
+    this._int(pp, 'u_crtMask', type);
+  }
+
+  /** Globe particles: points added over the scene (before glow and grain). */
+  _drawGlobes(aspect, unit) {
+    const gl = this.gl;
+    this.globeProg ||= this._program(Renderer.GLOBE_VERT, Renderer.GLOBE_FRAG);
+    const gp = this.globeProg;
+    const rad = Math.PI / 180;
+    gl.useProgram(gp.prog);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.FUNC_ADD);
+    // Add light; keep the scene's alpha (it carries the field for contour lines).
+    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+    this._set(gp, 'u_aspect', aspect);
+    for (const { el, X, Y, size, spin, ph, loopT } of this.globes) {
+      const slab = el.layout === 'slab';
+      const rows = Math.max(4, Math.min(160, Math.round(el.density || 60)));
+      this._set(gp, 'u_A', X, Y, Math.max(0.0005, size), el.opacity ?? 1);
+      this._set(gp, 'u_B', rows, Math.min(1, Math.max(0, el.spread ?? 0.8)), Math.max(0.05, el.dotSize ?? 0.5) * 6 * unit, el.thickness ?? 0.05);
+      this._set(gp, 'u_C', spin + (slab ? (el.yaw || 0) * rad : 0), ph * Math.round(el.twinkle || 0), (el.lean || 0) * rad, (el.tilt || 0) * rad);
+      this._set(gp, 'u_D', el.brightness ?? 1, el.backFade ?? 0.45, Math.max(0.2, el.squash ?? 1), Math.round(el.seed || 0) + 1);
+      this._set(gp, 'u_E', el.flicker || 0, Math.max(2, Math.min(this.pointMax / 2 - 1, 40 * unit)), el.rim ?? 0, slab ? 0 : el.edgeTint || 0);
+      const passes = Math.max(0, Math.round(el.speed ?? 1));
+      this._set(gp, 'u_F', slab ? 1 : 0, el.boxW ?? 0.8, el.boxH ?? 1, el.boxD ?? 0.35);
+      this._set(gp, 'u_G', ph * passes, loopT * passes, slab ? el.fold ?? 0 : el.wave || 0, slab ? el.stream ?? 0.8 : el.waveSize ?? 2.5);
+      this._set(gp, 'u_c1', ...Renderer.lin(el.color || '#ffffff'));
+      this._set(gp, 'u_c2', ...Renderer.lin(el.glowColor || el.color || '#ffffff'));
+      this._set(gp, 'u_c3', ...Renderer.lin(el.accent || el.color || '#ffffff'));
+      gl.drawArrays(gl.POINTS, 0, rows * rows * 2);
+    }
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.curScene.prog);
   }
 
   dispose() {
@@ -2544,8 +6360,9 @@ void main() {
     gl.deleteTexture(this.gradTex);
     gl.deleteTexture(this.curveTex);
     gl.deleteTexture(this.lineTex);
-    gl.deleteProgram(this.sceneProg.prog);
-    gl.deleteProgram(this.postProg.prog);
+    gl.deleteTexture(this.shapeTex);
+    for (const map of Object.values(this.variants)) for (const v of map.values()) gl.deleteProgram(v.prog);
+    if (this.globeProg) gl.deleteProgram(this.globeProg.prog);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }

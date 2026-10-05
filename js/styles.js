@@ -1,0 +1,186 @@
+// Style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline): what each is, its own
+// palettes, and applying one.
+//
+// Sky and Aurora read their colors from the gradient from light to dark: the first color is the
+// clouds (or the brightest light), the last the top of the sky (or the night). Flow and Retro place
+// each color as a spot you can drag on the canvas; in Retro the first color is the ground and the
+// others are soft blobs on it.
+//
+// Mist and Skyline run from the light (the sun, and the windows) through the haze at the horizon and
+// the top of the sky to the nearest mountains or buildings. Silk runs from its highlights to the
+// deepest folds. In Watercolor the first color is the paper and each other color is a wash of
+// pigment around its own dot on the canvas.
+
+export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline'];
+
+export const STYLE_INFO = {
+  sky: { label: 'Sky', hint: 'Soft clouds drifting over a sky that gets lighter toward the horizon. Colors run from the clouds to the top of the sky.' },
+  aurora: { label: 'Aurora', hint: 'Curtains of light rising from a folding band over a starry night. Colors run from the brightest light to the night.' },
+  flow: { label: 'Flow', hint: 'A soft fluid blend. Each color is a spot: drag the dots on the canvas to place them.' },
+  retro: { label: 'Retro', hint: 'Soft, grainy blobs of color on a ground, like a 70s poster. The first color is the ground; drag the dots to move the blobs.' },
+  mist: { label: 'Mist', hint: 'Mountain ranges one behind another, fading into haze under a low sun. Colors run from the sun and the haze to the nearest range.' },
+  watercolor: { label: 'Watercolor', hint: 'Washes of paint on paper. The first color is the paper; every other color is a wash around its dot: drag the dots to move the paint.' },
+  silk: { label: 'Silk', hint: 'Fabric draped in soft folds with a sheen. Colors run from the highlights to the deepest folds.' },
+  skyline: { label: 'Skyline', hint: 'A city against the sky with lit windows and a reflection in the water. Colors run from the sun and windows through the sky to the nearest buildings.' },
+};
+
+const P = (name, colors) => ({ name, colors });
+
+export const STYLE_PALETTES = {
+  sky: [
+    P('Blue sky', ['#ffffff', '#e6f2ff', '#b3d9ff', '#80b3ff', '#3d7ce0']),
+    P('Rose dusk', ['#fff4ef', '#ffd6c9', '#f7a8a8', '#b07fb3', '#4a4a8c']),
+    P('Golden hour', ['#fffaf0', '#ffe6b3', '#ffc27a', '#f28c5c', '#6b5b95']),
+    P('Night sky', ['#c8d3f0', '#7d8fc4', '#3d4f8f', '#1c2656', '#0a0f2c']),
+    P('Storm', ['#e8ebef', '#b9c2cc', '#7f8c99', '#4c5866', '#262e38']),
+    P('Cherry blossom', ['#ffffff', '#ffe9f2', '#ffc7dd', '#f59ec0', '#b98ad6']),
+    P('Mint', ['#ffffff', '#e3fbf4', '#aef0dc', '#6fd6c0', '#2f9ca3']),
+    P('Coral', ['#fff8f2', '#ffdcc8', '#ffb59c', '#f2837a', '#8c5a8f']),
+    P('Grape', ['#f6ecff', '#d9c2f0', '#a98bd6', '#6e5aa8', '#2e2660']),
+    P('Deep sea', ['#e8fbff', '#9fe3f2', '#4fb4d6', '#1f6fa8', '#0b2e5c']),
+    P('Ink', ['#f2f2f2', '#c4c7cc', '#8a9099', '#4d535c', '#1a1d22']),
+    P('Crimson', ['#fff0e8', '#ffc2a8', '#f2785c', '#b83a4a', '#4a1830']),
+  ],
+  aurora: [
+    P('Northern lights', ['#eafff4', '#4be8a0', '#2e6e80', '#16224d', '#0a1030']),
+    P('Violet veil', ['#f6ecff', '#c79bff', '#7a4fd6', '#2a1f5c', '#0c0a24']),
+    P('Polar dawn', ['#fff4ea', '#ffb3c7', '#8fd6e8', '#27466e', '#0b1428']),
+    P('Pink curtain', ['#fff0f6', '#ff7ab8', '#b0408f', '#2c1540', '#0d0716']),
+    P('Emerald', ['#f0fff4', '#7dffa8', '#1fbf7a', '#0c3f3a', '#04131a']),
+    P('Glacier', ['#f2fdff', '#9ff0ff', '#3fb8d6', '#123f66', '#050f24']),
+    P('Solar storm', ['#fff6e0', '#ffd166', '#ff6b6b', '#3d1f5c', '#0d061c']),
+    P('Ghost', ['#ffffff', '#d6e0e6', '#8a9aa8', '#2a323d', '#0b0e12']),
+  ],
+  flow: [
+    P('Moonstone', ['#eaf4fc', '#1e50a2', '#f09199', '#895b8a']),
+    P('Opal', ['#fdf6ff', '#bfe9f2', '#f6c3e0', '#c9b6f2']),
+    P('Lagoon', ['#e9fbf7', '#12a7b8', '#0d4c7a', '#7fe0d0']),
+    P('Emerald', ['#f0fff6', '#1f9e6e', '#0b4d3c', '#8fe3b5']),
+    P('Solar flare', ['#fff3d6', '#ff8a3d', '#e8455c', '#7a1e44']),
+    P('Orchid', ['#fbf0ff', '#b36bd6', '#6a2c91', '#f2a6d8']),
+    P('Peach glow', ['#fff5ec', '#ffb38a', '#f07c7c', '#ffd7b3']),
+    P('Electric tide', ['#e6f3ff', '#2f6bff', '#00d1ff', '#1a1360']),
+    P('Sunset', ['#ffe9c7', '#ff9b54', '#e0476f', '#512b58']),
+    P('Mint ice', ['#f3fffb', '#a6f0dc', '#5cc6d6', '#dff7ff']),
+    P('Midnight bloom', ['#1a1433', '#5d2e8c', '#e0508f', '#0b0a1f']),
+    P('Rose gold', ['#fff2ec', '#e8b4a0', '#b86b77', '#f7d9c4']),
+  ],
+  retro: [
+    P('Sunset pop', ['#fff1cf', '#f09199', '#ee7800', '#824880']),
+    P('Vaporwave', ['#fdeaff', '#ff71ce', '#01cdfe', '#b967ff']),
+    P('Seventies', ['#f6e7c8', '#e2a33a', '#c4532b', '#6b3e26']),
+    P('Miami', ['#fff4ec', '#ff6f91', '#00c2c7', '#ffc75f']),
+    P('Cosmic', ['#1b1034', '#ff5e9a', '#7b61ff', '#ffb26b']),
+    P('Peach', ['#fff4ea', '#ffc4a3', '#ff8f7a', '#f7d6a0']),
+    P('Harvest', ['#f4efd9', '#a3a95f', '#6b7045', '#e0b36a']),
+    P('Bubblegum', ['#fff0f7', '#ff9ccd', '#a6e3ff', '#ffe066']),
+  ],
+  mist: [
+    P('Blue ridge', ['#fffaf0', '#e3ebf2', '#b7cadd', '#7890a8', '#2c3f55']),
+    P('Dawn', ['#fff1dc', '#fbd9c6', '#e0aab4', '#8f6f98', '#3a3558']),
+    P('Pine', ['#fbfbf2', '#dde6da', '#b3cbbe', '#5f8577', '#1f3a33']),
+    P('Desert', ['#fff4df', '#f8dcb8', '#efbe92', '#b06c52', '#4d2b2b']),
+    P('Ink wash', ['#fbfaf6', '#e6e3dc', '#c9c6bf', '#6e6b67', '#1e1e1f']),
+    P('Lavender', ['#fff8f0', '#ece2f6', '#c9b8e6', '#7f6cae', '#342c5c']),
+    P('Sunset', ['#fff3c9', '#ffd29e', '#f4a07e', '#9c5270', '#3b2445']),
+    P('Moonlight', ['#f7f3de', '#8ea2c8', '#4f6594', '#26355f', '#0c1430']),
+    P('Autumn', ['#fff6e3', '#f6dcb4', '#e7b27e', '#955035', '#3d2016']),
+    P('Glacier', ['#ffffff', '#e4f3f8', '#b4d8e6', '#5f93b0', '#1f4a63']),
+  ],
+  watercolor: [
+    P('Garden', ['#fbf7ef', '#f2a7b5', '#8cc7a1', '#7fa8de']),
+    P('Sea glass', ['#f8f8f2', '#9fd8d0', '#6aa9cf', '#c9e3a8']),
+    P('Peony', ['#fdf8f3', '#f4a6b8', '#e8718d', '#f7d08a']),
+    P('Indigo', ['#f9f7f1', '#8aa4d6', '#4460ad', '#b8c9e8']),
+    P('Autumn', ['#fbf6ea', '#eaa65f', '#c85a3e', '#9a9447']),
+    P('Lavender', ['#fbf8f4', '#bca6e2', '#8b76cb', '#e7b7d8']),
+    P('Citrus', ['#fdfaf0', '#ffd45c', '#ff9a4d', '#9ccf6a']),
+    P('Earth', ['#f7f1e3', '#caa47b', '#8c6b4e', '#7c9a7b']),
+    P('Sunset', ['#fdf6ee', '#ffb38a', '#f07190', '#8a70d2']),
+    P('Ink & rose', ['#fbf8f4', '#4a5878', '#e59aa8', '#c9d3e6']),
+  ],
+  silk: [
+    P('Champagne', ['#fffaf2', '#f1dfc4', '#cfae86', '#8a6a4a', '#2e2116']),
+    P('Midnight', ['#e9eefc', '#8fa2d6', '#3f4f94', '#1a2250', '#070b1f']),
+    P('Rose', ['#fff3f5', '#f6c1cc', '#d97a92', '#8c3552', '#30101d']),
+    P('Emerald', ['#effff7', '#9fe0c0', '#2f9c73', '#0f4a38', '#041a14']),
+    P('Pearl', ['#ffffff', '#eceef2', '#c4c8d0', '#80858f', '#34373d']),
+    P('Crimson', ['#fff1ec', '#ff9a8a', '#d0303f', '#6b0f22', '#23050c']),
+    P('Gold', ['#fffbe8', '#ffe39a', '#d9a53c', '#7a5212', '#281a05']),
+    P('Onyx', ['#f4f4f4', '#9a9a9a', '#3d3d3d', '#161616', '#050505']),
+    P('Lilac', ['#fbf6ff', '#dccaf2', '#a488d0', '#5a4285', '#1f1633']),
+    P('Teal', ['#ecfdff', '#9fe0e8', '#2f97a8', '#0f4650', '#04171b']),
+  ],
+  skyline: [
+    P('Dusk', ['#ffe3a3', '#ffa27c', '#9a6fb0', '#4a3a6e', '#1a1430']),
+    P('Night city', ['#ffd98a', '#4a5a96', '#1c2750', '#141b3a', '#070a18']),
+    P('Morning', ['#fffaf0', '#fde7cb', '#a9c8e8', '#7d90a8', '#3a4658']),
+    P('Neon', ['#ffe3f5', '#ff5fa8', '#4a1f7a', '#2a1648', '#0d0618']),
+    P('Golden', ['#fff3c4', '#ffc86b', '#e58c6c', '#7a4a5a', '#2b1a26']),
+    P('Fog', ['#ffffff', '#e8eaed', '#c7cdd4', '#8a939d', '#3f4650']),
+    P('Rain', ['#f4e6c4', '#95abc0', '#56697d', '#2f3d4c', '#141c24']),
+    P('Mint dawn', ['#fffdf2', '#d9f5ea', '#94d2ca', '#4f7f8a', '#1f3640']),
+  ],
+};
+
+/** Where a style's color spots sit when a palette brings a new number of colors. */
+const SPOTS = {
+  flow: [[0.85, 0.88], [0.62, 0.28], [0.18, 0.55], [0.9, 0.1], [0.35, 0.9], [0.1, 0.12], [0.5, 0.5], [0.7, 0.62]],
+  retro: [[0.5, 0.5], [0.84, 0.3], [0.8, 0.9], [0.12, 0.14], [0.3, 0.82], [0.55, 0.12], [0.1, 0.55], [0.95, 0.6]],
+  watercolor: [[0.5, 0.5], [0.3, 0.38], [0.66, 0.6], [0.52, 0.28], [0.2, 0.72], [0.8, 0.3], [0.44, 0.78], [0.86, 0.8]],
+};
+
+/** A gradient from a style palette, keeping the spots where they were when the count matches. */
+export function styleStops(mode, colors, current = []) {
+  const n = colors.length;
+  const spots = SPOTS[mode] || SPOTS.flow;
+  return colors.map((color, i) => {
+    const keep = current.length === n ? current[i] : null;
+    const [x, y] = keep ? [keep.x, keep.y] : spots[i % spots.length];
+    return { pos: n > 1 ? +(i / (n - 1)).toFixed(4) : 0, color, x, y };
+  });
+}
+
+/** Switch the design to a style mode with one of its palettes (mutates). */
+export function applyStylePalette(state, mode, palette) {
+  state.shape.mode = mode;
+  state.gradient.stops = styleStops(mode, palette.colors, state.gradient.stops);
+  state.palette = '';
+  state.variation = '';
+}
+
+// ---- Surprise within a style: another of its palettes and new settings, kept within ranges that
+// always look good, and a new seed (a different sky, range of mountains or city).
+const pickOf = (rand, arr) => arr[Math.floor(rand() * arr.length)];
+const SURPRISE = {
+  sky: (r, k, pick) => ({ ...k, scale: r(0.25, 0.75), warp: r(0.2, 0.9), wind: r(0.2, 0.7), cover: r(0.3, 0.75), horizon: r(0.3, 0.7), softness: r(0.3, 0.7), direction: pick(['right', 'right', 'left', 'up']) }),
+  aurora: (r, k) => ({ ...k, scale: r(0.3, 0.7), fold: r(0.3, 1), drift: r(0.2, 0.6), height: r(0.3, 0.8), stars: r(0.3, 0.9), position: r(0.35, 0.65) }),
+  flow: (r, k) => ({ ...k, scale: r(0.3, 0.7), distortion: r(0.3, 1), swirl: r(-0.4, 0.4) }),
+  retro: (r, k) => ({ ...k, size: r(0.4, 0.7), softness: r(0.4, 0.8) }),
+  mist: (r, k, pick, rand) => ({ ...k, ranges: Math.round(r(3, 7)), horizon: r(0.3, 0.55), peaks: r(0.4, 0.8), sharpness: r(0.1, 0.8), haze: r(0.4, 0.85), sun: rand() < 0.25 ? 0 : r(0.3, 0.7), sunX: r(0.15, 0.85) }),
+  watercolor: (r, k, pick) => ({ ...k, wash: pick(['wet', 'wet', 'pools', 'glaze']), size: r(0.25, 0.5), wetness: r(0.3, 0.7), pigment: r(0.65, 1), edges: r(0.3, 1), blooms: r(0, 0.7), granulation: r(0.2, 0.6) }),
+  silk: (r, k) => ({ ...k, folds: r(0.15, 0.6), depth: r(0.4, 0.8), drape: r(0.2, 0.7), angle: Math.round(r(-60, 60)), gather: r(0, 0.6), closeup: r(0, 0.4), light: Math.round(r(-120, 60)), lustre: r(0.3, 0.9), highlights: r(0.4, 0.9) }),
+  skyline: (r, k, pick, rand) => ({ ...k, city: pick(['downtown', 'downtown', 'towers', 'oldtown']), rows: Math.round(r(2, 3)), height: r(0.35, 0.7), density: r(0.3, 0.7), windows: r(0.2, 0.7), horizon: r(0.62, 0.8), haze: r(0.3, 0.8), sun: rand() < 0.4 ? 0 : r(0.3, 0.7), sunX: r(0.15, 0.85), water: rand() < 0.3 ? 0 : r(0.4, 0.9) }),
+};
+
+/** A new take on the current style (mutates). Returns the palette used, or null outside a style. */
+export function surpriseStyle(state, rand = Math.random) {
+  const mode = state.shape.mode;
+  if (!STYLE_MODES.includes(mode)) return null;
+  const list = STYLE_PALETTES[mode];
+  const now = state.gradient.stops.map((st) => st.color.toLowerCase()).join();
+  const others = list.filter((p) => p.colors.map((c) => c.toLowerCase()).join() !== now);
+  const pal = pickOf(rand, others.length ? others : list);
+  applyStylePalette(state, mode, pal);
+  if (SPOTS[mode]) {
+    state.gradient.stops.forEach((st) => {
+      st.x = +(0.15 + rand() * 0.7).toFixed(3);
+      st.y = +(0.15 + rand() * 0.7).toFixed(3);
+    });
+  }
+  const r = (a, b) => +(a + rand() * (b - a)).toFixed(3);
+  state.style ||= {};
+  state.style[mode] = SURPRISE[mode](r, state.style[mode] || {}, (arr) => pickOf(rand, arr), rand);
+  state.distort.seed = Math.floor(rand() * 1000);
+  return pal;
+}

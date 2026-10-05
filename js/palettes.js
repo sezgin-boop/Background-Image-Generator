@@ -67,6 +67,20 @@ export const PALETTES = [
   { id: 'ink', name: 'Blue Ink', group: 'mono', colors: ['#050608', '#1a1d24', '#3c4250', '#8a90a0', '#e8eaf0'], keep: 0.8 },
   { id: 'warm-grey', name: 'Warm Grey', group: 'mono', colors: ['#100e0c', '#34302b', '#6f675d', '#b4ab9f', '#f3eee6'], keep: 0.8 },
   { id: 'noir-blue', name: 'Noir Blue', group: 'mono', colors: ['#03050a', '#0f1a2e', '#2b3f63', '#7d8fb3', '#e6ecf8'], keep: 0.8 },
+  { id: 'film-noir', name: 'Film Noir', group: 'mono', colors: ['#000000', '#262626', '#6b6b6b', '#bdbdbd', '#ffffff'], keep: 0.8, isNew: true },
+  { id: 'hard-mono', name: 'Hard Contrast', group: 'mono', colors: ['#000000', '#0d0d0d', '#454545', '#e3e3e3', '#ffffff'], keep: 0.45, isNew: true },
+  { id: 'graphite', name: 'Graphite', group: 'mono', colors: ['#08090a', '#1c1d20', '#393c41', '#6f7379', '#c3c6ca'], keep: 0.75, isNew: true },
+  { id: 'pearl', name: 'Pearl', group: 'mono', colors: ['#6e6c6a', '#a19e9a', '#cfccc7', '#ebe9e5', '#fbfaf8'], keep: 0.8, isNew: true },
+  { id: 'selenium', name: 'Selenium', group: 'mono', colors: ['#050607', '#22262a', '#5a6066', '#aab0b4', '#f1f3f2'], keep: 0.8, isNew: true },
+  { id: 'cyanotype', name: 'Cyanotype', group: 'mono', colors: ['#02101f', '#0a2d55', '#1f5c98', '#7da6cf', '#e8f1f8'], keep: 0.75, isNew: true },
+  { id: 'charcoal-cream', name: 'Charcoal & Cream', group: 'mono', colors: ['#141210', '#2c2824', '#5e564d', '#cfc4b2', '#f7f1e6'], keep: 0.8, isNew: true },
+  { id: 'mocha-mono', name: 'Mocha', group: 'mono', colors: ['#120c08', '#33241a', '#6b4e3a', '#b0937a', '#efe2d4'], keep: 0.8, isNew: true },
+  { id: 'gold-mono', name: 'Gold Leaf', group: 'mono', colors: ['#120d05', '#3a2b10', '#7a5c24', '#c9a764', '#f7ecd0'], keep: 0.75, isNew: true },
+  { id: 'sage-mono', name: 'Sage', group: 'mono', colors: ['#0c100d', '#232b25', '#4e5c51', '#96a497', '#e6ede6'], keep: 0.8, isNew: true },
+  { id: 'slate-mono', name: 'Slate', group: 'mono', colors: ['#07090c', '#1c232b', '#44505d', '#8d99a6', '#e9eef2'], keep: 0.8, isNew: true },
+  { id: 'teal-mono', name: 'Deep Teal', group: 'mono', colors: ['#030b0d', '#0d2a30', '#1f5a63', '#6fa3a9', '#dff0f1'], keep: 0.75, isNew: true },
+  { id: 'rose-mono', name: 'Dusty Rose', group: 'mono', colors: ['#140c0e', '#382329', '#6e4a52', '#b6939a', '#f4e6e8'], keep: 0.8, isNew: true },
+  { id: 'plum-mono', name: 'Plum', group: 'mono', colors: ['#0e0812', '#2a1a36', '#553a6b', '#9d86b0', '#efe6f5'], keep: 0.8, isNew: true },
 
   { id: 'ironbow', name: 'Ironbow', group: 'thermal', colors: ['#000000', '#1c0a6e', '#8f0f8a', '#e0301f', '#ff9b00', '#fff066', '#ffffff'], keep: 0 },
   { id: 'thermal-rainbow', name: 'Rainbow Heat', group: 'thermal', colors: ['#000030', '#0020ff', '#00d8ff', '#30ff40', '#ffff00', '#ff2400', '#ffffff'], keep: 0 },
@@ -95,11 +109,55 @@ function toHex([L, a, b]) {
 /** Every color in an object's color fields (element colors live under these keys). */
 const ELEMENT_COLOR_KEYS = ['color', 'glowColor', 'rimColor', 'midColor', 'coolColor', 'shadowColor', 'accent', 'hazeColor', 'tailColor'];
 
+// Palettes applied one after another all start from the design's own colors (the ones it had
+// before the first of them), so they replace each other instead of stacking up and drifting
+// darker. Once a color is changed by hand, the colors as they are become the new starting point.
+let paletteChain = null; // { base: snapshot, after: JSON of the colors the last palette left }
+function colorSnapshot(state) {
+  const a = state.adjust || {};
+  return {
+    stops: state.gradient.stops.map((s) => s.color),
+    els: (state.elements || []).map((el) => ELEMENT_COLOR_KEYS.map((k) => el[k])),
+    shapes: (state.shapes || []).map((s) => s.color),
+    tracks: (state.tracks || []).map((tr) => ({ keys: (tr.keys || []).map((k) => (typeof k.v === 'string' ? k.v : null)), from: tr.wave?.from, to: tr.wave?.to })),
+    grade: [a.split, a.shadowTint, a.highlightTint],
+  };
+}
+function restoreSnapshot(state, snap) {
+  state.gradient.stops.forEach((s, i) => (s.color = snap.stops[i]));
+  (state.elements || []).forEach((el, i) => ELEMENT_COLOR_KEYS.forEach((k, j) => {
+    if (typeof snap.els[i]?.[j] === 'string') el[k] = snap.els[i][j];
+  }));
+  (state.shapes || []).forEach((s, i) => {
+    if (typeof snap.shapes[i] === 'string') s.color = snap.shapes[i];
+  });
+  (state.tracks || []).forEach((tr, i) => {
+    const t = snap.tracks[i];
+    if (!t) return;
+    (tr.keys || []).forEach((k, j) => {
+      if (typeof t.keys[j] === 'string') k.v = t.keys[j];
+    });
+    if (tr.wave) {
+      if (typeof t.from === 'string') tr.wave.from = t.from;
+      if (typeof t.to === 'string') tr.wave.to = t.to;
+    }
+  });
+  if (state.adjust) [state.adjust.split, state.adjust.shadowTint, state.adjust.highlightTint] = snap.grade;
+}
+
 /**
  * Recolor a state with a palette (mutates). Gradient stops and object colors are mapped by their
  * lightness onto the palette, keeping a share of the original lightness so the design holds.
  */
 export function applyPalette(state, palette, { grade = true } = {}) {
+  const now = JSON.stringify(colorSnapshot(state));
+  if (paletteChain && paletteChain.after === now) restoreSnapshot(state, paletteChain.base);
+  else paletteChain = { base: colorSnapshot(state), after: '' };
+  recolor(state, palette, grade);
+  paletteChain.after = JSON.stringify(colorSnapshot(state));
+}
+
+function recolor(state, palette, grade) {
   const labs = palette.colors.map(lab);
   const keep = palette.keep ?? DEFAULT_KEEP[palette.group] ?? 0.6;
   const stops = [...state.gradient.stops].sort((a, b) => a.pos - b.pos);
@@ -127,17 +185,19 @@ export function applyPalette(state, palette, { grade = true } = {}) {
   for (const el of state.elements || []) {
     for (const k of ELEMENT_COLOR_KEYS) if (typeof el[k] === 'string') el[k] = map(el[k]);
   }
+  for (const sh of state.shapes || []) if (typeof sh.color === 'string') sh.color = map(sh.color);
   // Animated colors: recolor every key and wave color the same way.
   for (const tr of state.tracks || []) {
     const m = tr.path.match(/^gradient\.stops\.(\d+)\.color$/);
     const isEl = /^elements\.\d+\.(\w+)$/.test(tr.path) && ELEMENT_COLOR_KEYS.includes(tr.path.split('.')[2]);
-    if (!m && !isEl) continue;
+    const isShape = /^shapes\.\d+\.color$/.test(tr.path);
+    if (!m && !isEl && !isShape) continue;
     const pos = m ? state.gradient.stops[+m[1]]?.pos : undefined;
-    const recolor = (v) => (typeof v === 'string' && v.startsWith('#') ? map(v, pos) : v);
-    tr.keys.forEach((k) => (k.v = recolor(k.v)));
+    const re = (v) => (typeof v === 'string' && v.startsWith('#') ? map(v, pos) : v);
+    tr.keys.forEach((k) => (k.v = re(k.v)));
     if (tr.wave) {
-      tr.wave.from = recolor(tr.wave.from);
-      tr.wave.to = recolor(tr.wave.to);
+      tr.wave.from = re(tr.wave.from);
+      tr.wave.to = re(tr.wave.to);
     }
   }
   if (grade) {

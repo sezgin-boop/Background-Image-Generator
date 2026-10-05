@@ -1,0 +1,41 @@
+// Layouts: kits for a line of work (a niche). Each has its own templates and carousels (in the
+// shared TEMPLATES and CAROUSELS lists, marked with `niche`), backgrounds that suit it, fonts,
+// sample pictures, the kinds of posts it needs (tags) and what a new layout starts from.
+
+import { BEAUTY_BGS, BEAUTY_FONTS, BEAUTY_SAMPLES, BEAUTY_TEMPLATES, BEAUTY_CAROUSELS } from './niche-beauty.js';
+import { SALON, SALON_TEMPLATES, SALON_CAROUSELS } from './niche-salon.js';
+import { FOOD, FOOD_TEMPLATES, FOOD_CAROUSELS } from './niche-food.js';
+import { FITNESS, FITNESS_TEMPLATES, FITNESS_CAROUSELS } from './niche-fitness.js';
+import { REALESTATE, REALESTATE_TEMPLATES, REALESTATE_CAROUSELS } from './niche-realestate.js';
+import { FASHION, FASHION_TEMPLATES, FASHION_CAROUSELS } from './niche-fashion.js';
+import { WEDDING, WEDDING_TEMPLATES, WEDDING_CAROUSELS } from './niche-wedding.js';
+import { BUSINESS, BUSINESS_TEMPLATES, BUSINESS_CAROUSELS } from './niche-business.js';
+import { TRAVEL, TRAVEL_TEMPLATES, TRAVEL_CAROUSELS } from './niche-travel.js';
+import { CREATOR, CREATOR_TEMPLATES, CREATOR_CAROUSELS } from './niche-creator.js';
+import { WELLNESS, WELLNESS_TEMPLATES, WELLNESS_CAROUSELS } from './niche-wellness.js';
+import { FINANCE, FINANCE_TEMPLATES, FINANCE_CAROUSELS } from './niche-finance.js';
+
+export const NICHES = [
+  {
+    id: 'beauty', name: 'Beauty & makeup', icon: 'sparkles',
+    blurb: 'For makeup artists, skincare brands, salons, lash and brow studios and nail techs.',
+    tags: [
+      { id: 'all', label: 'All' },
+      { id: 'launch', label: 'Launches & offers' },
+      { id: 'results', label: 'Before & after' },
+      { id: 'services', label: 'Prices & booking' },
+      { id: 'tips', label: 'Tips & tutorials' },
+      { id: 'social', label: 'Reviews & giveaways' },
+    ],
+    bgs: BEAUTY_BGS, fonts: BEAUTY_FONTS, samples: BEAUTY_SAMPLES,
+    // What a new layout starts from: a template for single pages, a carousel for multi-page formats.
+    start: { single: 'b-launch', wide: 'b-launch', carousel: 'bc-tutorial', bg: 'aura-cotton-candy' },
+  },
+  CREATOR, SALON, FOOD, FITNESS, REALESTATE, FASHION, WEDDING, BUSINESS, WELLNESS, FINANCE, TRAVEL,
+];
+
+/** Every kit's templates and carousels (added to TEMPLATES and CAROUSELS). */
+export const KIT_TEMPLATES = [...BEAUTY_TEMPLATES, ...SALON_TEMPLATES, ...FOOD_TEMPLATES, ...FITNESS_TEMPLATES, ...REALESTATE_TEMPLATES, ...FASHION_TEMPLATES, ...WEDDING_TEMPLATES, ...BUSINESS_TEMPLATES, ...TRAVEL_TEMPLATES, ...CREATOR_TEMPLATES, ...WELLNESS_TEMPLATES, ...FINANCE_TEMPLATES];
+export const KIT_CAROUSELS = [...BEAUTY_CAROUSELS, ...SALON_CAROUSELS, ...FOOD_CAROUSELS, ...FITNESS_CAROUSELS, ...REALESTATE_CAROUSELS, ...FASHION_CAROUSELS, ...WEDDING_CAROUSELS, ...BUSINESS_CAROUSELS, ...TRAVEL_CAROUSELS, ...CREATOR_CAROUSELS, ...WELLNESS_CAROUSELS, ...FINANCE_CAROUSELS];
+
+export const nicheById = (id) => NICHES.find((n) => n.id === id) || null;

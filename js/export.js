@@ -1,18 +1,24 @@
-// Export: still images, frame-exact looping video (WebCodecs + MP4/WebM muxers),
-// and self-contained live-wallpaper HTML files.
+// Export: still images, frame-exact looping video (WebCodecs + MP4/WebM muxers), self-contained
+// live-wallpaper and web-page HTML files, Figma-ready SVG with named layers, and palette cards.
 
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
 import { renderFrame } from './frame.js';
-import { usedAssets, assetUrls, fontStylesheet } from './layers.js';
+import { usedAssets, assetUrls, fontStylesheet, FONTS, resolveText } from './layers.js';
+import { clone } from './state.js';
+import { svgParts } from './codegen.js';
+import { colorName, textContrast } from './color-names.js';
+import { hexToRgb } from './color.js';
 import { GifWriter, buildPalette } from './gif.js';
 import { zipStore } from './zip.js';
 import { rgbaToI420, I420_COLOR_SPACE } from './yuv.js';
+import { nextTask, encoderRoom } from './yield.js';
 
 let shared = null;
 
-function exportRenderer() {
-  if (!shared) shared = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+export function exportRenderer() {
+  // Phones may drop a canvas that is never shown when memory runs short: start a fresh one then.
+  if (!shared || shared.gl.isContextLost()) shared = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
   return shared;
 }
 
@@ -73,7 +79,7 @@ export function sizeForShortSide(state, short, { even = true, max = 4096 } = {})
 
 // ---- Watermark for free exports: "Made with Hueloop" in the bottom-right corner.
 
-function drawWatermark(ctx, w, h) {
+export function drawWatermark(ctx, w, h) {
   const px = Math.max(11, Math.round(Math.min(w, h) * 0.024));
   const pad = Math.round(px * 1.1);
   ctx.save();
@@ -157,8 +163,46 @@ function frameI420(r, watermark, { width: w, height: hh }, bufs) {
 /** Small preview image for preset cards. */
 export function renderThumbnail(state, width, height, loopT = 0.12) {
   const r = prepare(state);
-  renderFrame(r, state, loopT, { width, height });
+  r.preferAll = true; // one shader build for every thumbnail once it's ready (see Renderer.allReady)
+  try {
+    renderFrame(r, state, loopT, { width, height });
+  } finally {
+    r.preferAll = false;
+  }
   return r.canvas.toDataURL('image/jpeg', 0.86);
+}
+
+/**
+ * Like renderThumbnail, but without making the page wait for the GPU: the pixels are read back once
+ * it is done, then encoded from memory. Resolves to a data URL. Use this for thumbnails drawn while
+ * the preview plays (variations, palettes, saved designs).
+ */
+export async function renderThumbnailAsync(state, width, height, loopT = 0.12) {
+  let r = prepare(state);
+  const draw = () => {
+    r.preferAll = true; // one shader build for every thumbnail once it's ready (see Renderer.allReady)
+    try {
+      renderFrame(r, state, loopT, { width, height });
+    } finally {
+      r.preferAll = false;
+    }
+  };
+  draw();
+  let px = await r.readPixelsAsync(width, height);
+  if (!px || !Renderer.allOpaque(px)) {
+    // The background read came back empty, or a phone dropped the canvas meanwhile: draw it again
+    // (on a new canvas if need be) and read it straight back.
+    r = prepare(state);
+    draw();
+    px = r.readPixelsNow(width, height);
+  }
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  // A canvas kept in memory (not on the GPU): encoding this small picture takes about a millisecond.
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.putImageData(new ImageData(px, width, height), 0, 0);
+  return c.toDataURL('image/jpeg', 0.86);
 }
 
 /** Render a small frame and return its pixels, top row first (for code export color sampling). */
@@ -208,21 +252,30 @@ export function videoSupport() {
   };
 }
 
-async function pickEncoderConfig(container, width, height, fps, bitrate) {
+// Encoders. Codecs in order of quality (H.264 High, then Main, then Baseline; VP9 for WebM), each
+// first as the browser likes best (usually the graphics chip's encoder: on a Mac or most PCs a
+// better H.264 encoder than the software one, which only makes Baseline), then in software.
+// Constant bitrate comes first: a hardware encoder left to vary its bitrate spends far less than
+// asked on calm footage like a soft gradient, and it comes out blocky; held to the bitrate it
+// doesn't. Some encoders cap the bitrate, so it steps down before a codec is given up.
+export async function pickEncoderConfig(container, width, height, fps, bitrate) {
   const list = container === 'mp4'
     ? [...AVC.map((c) => ({ codec: c, mux: 'avc' })), ...VP9.map((c) => ({ codec: c, mux: 'vp9' }))]
     : [...VP9.map((c) => ({ codec: c, mux: 'V_VP9' })), { codec: 'vp8', mux: 'V_VP8' }];
-  // Some hardware encoders cap the bitrate: step it down before giving up on a codec.
   const rates = [bitrate, Math.round(bitrate * 0.6), Math.round(bitrate * 0.35)];
   for (const cand of list) {
-    for (const rate of rates) {
-      const config = { codec: cand.codec, width, height, bitrate: rate, framerate: fps, latencyMode: 'quality' };
-      if (cand.codec.startsWith('avc1')) config.avc = { format: 'avc' };
-      try {
-        const res = await VideoEncoder.isConfigSupported(config);
-        if (res.supported) return { config: res.config || config, mux: cand.mux };
-      } catch {
-        /* try the next candidate */
+    for (const accel of ['no-preference', 'prefer-software']) {
+      for (const mode of ['constant', 'variable']) {
+        for (const rate of rates) {
+          const config = { codec: cand.codec, width, height, bitrate: rate, bitrateMode: mode, framerate: fps, latencyMode: 'quality', hardwareAcceleration: accel };
+          if (cand.codec.startsWith('avc1')) config.avc = { format: 'avc' };
+          try {
+            const res = await VideoEncoder.isConfigSupported(config);
+            if (res.supported) return { config: { ...config, ...(res.config || {}) }, mux: cand.mux };
+          } catch {
+            /* try the next candidate */
+          }
+        }
       }
     }
   }
@@ -295,10 +348,11 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
       if (!frame) frame = new VideoFrame(finished(r, watermark), timing);
       encoder.encode(frame, { keyFrame: i % keyEvery === 0 });
       frame.close();
-      while (encoder.encodeQueueSize > 4) await wait(2);
+      if (r.gl.isContextLost()) throw new Error('The render was interrupted: the browser took back the graphics memory. Please export again.');
+      await encoderRoom(encoder, 4);
       if (i % 2 === 0) {
         onProgress?.((i + 1) / total);
-        await wait(0);
+        await nextTask();
       }
     }
     await encoder.flush();
@@ -383,7 +437,7 @@ export async function exportGif(state, { width = 640, fps = 20, loops = 1, water
     renderAt(r, state, i, fps, duration, size);
     writer.addFrame(readPixels(finished(r, watermark), w, h));
     onProgress?.((i + 1) / total);
-    await wait(0);
+    await nextTask();
   }
   return { blob: writer.finish(), ext: 'gif', frames: total, codec: 'gif', ...size };
 }
@@ -413,7 +467,7 @@ export async function exportPack(state, loopT, { ids, format = 'png', quality = 
     const res = await exportImage(s, loopT, { format, scale: 1, quality });
     files.push({ name: `${base}-${p.id}-${res.width}x${res.height}.${res.ext}`, data: new Uint8Array(await res.blob.arrayBuffer()) });
     onProgress?.((i + 1) / chosen.length);
-    await wait(0);
+    await nextTask();
   }
   return { blob: zipStore(files), ext: 'zip', count: files.length };
 }
@@ -454,10 +508,37 @@ function frameBundle() {
   return bundlePromise;
 }
 
-const needsFrameCode = (state) => (state.tracks?.length || 0) > 0 || (state.anim?.pace || 0) > 0 || !!state.image?.on || !!state.text?.on;
+const needsFrameCode = (state) => (state.tracks?.length || 0) > 0 || (state.anim?.pace || 0) > 0 || !!state.image?.on || !!state.text?.on
+  || !!state.shadows?.items?.some((it) => it.type === 'picture' && it.asset);
 
 /** A single self-contained HTML file that plays the animated background full screen. */
-export async function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0 } = {}) {
+const esc = (v) => String(v ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
+
+/** A web page's hero: a headline, a line of text and a button over the live design. */
+function pageHero(page) {
+  const dark = page.ink === 'dark';
+  const ink = dark ? '#111114' : '#ffffff';
+  const css = `
+  .hero { position: fixed; inset: 0; display: grid; place-content: center; gap: 0; padding: 24px; text-align: center; color: ${ink}; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-shadow: 0 1px 24px ${dark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.25)'}; }
+  .hero h1 { margin: 0 auto 16px; max-width: 16ch; font-size: clamp(38px, 7vw, 92px); font-weight: 750; line-height: 1.02; letter-spacing: -0.035em; }
+  .hero p { margin: 0 auto 30px; max-width: 40ch; font-size: clamp(16px, 2vw, 21px); line-height: 1.5; opacity: 0.86; }
+  .hero a { justify-self: center; padding: 14px 28px; border-radius: 999px; background: ${ink}; color: ${dark ? '#ffffff' : '#111114'}; font-weight: 650; text-decoration: none; text-shadow: none; box-shadow: 0 10px 30px -10px rgba(0,0,0,0.45); transition: transform 0.2s; }
+  .hero a:hover { transform: translateY(-2px); }`;
+  const html = `<main class="hero">
+  ${page.headline ? `<h1>${esc(page.headline)}</h1>` : ''}
+  ${page.text ? `<p>${esc(page.text)}</p>` : ''}
+  ${page.button ? `<a href="${esc(page.link || '#')}">${esc(page.button)}</a>` : ''}
+</main>
+`;
+  return { css, html };
+}
+
+export async function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0, page = null } = {}) {
+  // A web page brings its own words, so the design's text layer stays out of it.
+  if (page && state.text?.on) {
+    state = clone(state);
+    state.text.on = false;
+  }
   const animated = needsFrameCode(state);
   const bundle = animated ? await frameBundle() : '';
   const { grad, curves } = animated ? { grad: new Float32Array(4), curves: new Float32Array(4) } : bakeLuts(state);
@@ -465,21 +546,22 @@ export async function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0 } 
   const assetsJson = JSON.stringify(assetUrls(usedAssets(state))).replace(/</g, '\\u003c');
   const fontCss = fontStylesheet(state);
   const title = String(state.name || 'Hueloop').replace(/[<>&"]/g, '');
+  const hero = page ? pageHero(page) : null;
   const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · Hueloop live wallpaper</title>
+<title>${page?.headline ? esc(page.headline) : `${title} · Hueloop live wallpaper`}</title>
 ${fontCss ? `<link rel="stylesheet" href="${fontCss}">\n` : ''}<style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; display: block; }
-  .err { color: #ccc; font: 14px system-ui, sans-serif; padding: 24px; }
+  .err { color: #ccc; font: 14px system-ui, sans-serif; padding: 24px; }${hero ? hero.css : ''}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<script>
+${hero ? hero.html : ''}<script>
 "use strict";
 // Generated by Hueloop. Options via URL: ?fps=30&max=1920&paused
 const Renderer = ${Renderer.toString()};
@@ -532,4 +614,224 @@ const CURVES = "${f32ToBase64(curves)}";
 </html>
 `;
   return new Blob([html], { type: 'text/html' });
+}
+
+// ---------------------------------------------------------------------------- Figma and palette card
+
+const toPng = (canvas) => new Promise((resolve, reject) =>
+  canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this image.'))), 'image/png'));
+const toDataUrl = (blob) => new Promise((resolve, reject) => {
+  const fr = new FileReader();
+  fr.onload = () => resolve(fr.result);
+  fr.onerror = () => reject(fr.error);
+  fr.readAsDataURL(blob);
+});
+const xml = (v) => String(v ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
+
+/** One piece of text as real, editable SVG text, placed like the studio draws it. */
+function svgTextItem(t, W, H, centered, name) {
+  const font = FONTS.find((f) => f.id === t.font) || FONTS[0];
+  const content = resolveText(t.content);
+  if (!content) return '';
+  const lines = (t.upper ? content.toUpperCase() : content).split('\n');
+  const px = (t.size || 0.1) * H;
+  const lineH = px * (t.lineHeight || 1.1);
+  const weight = Math.round(t.weight || 600);
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = `${t.italic ? 'italic ' : ''}${weight} ${px}px ${font.css}`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${(t.spacing || 0) * px}px`;
+  const maxW = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  const cx = (t.x ?? 0.5) * W;
+  const cy = (t.y ?? 0.5) * H;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  // The main text is placed by its middle; text blocks by the edge they are aligned to.
+  const left = centered || !t.align || t.align === 'center' ? cx - maxW / 2 : t.align === 'right' ? cx - maxW : cx;
+  const blockH = lineH * (lines.length - 1) + px * (centered ? 1.25 : 1.2);
+  const top = cy - blockH / 2 + px * (centered ? 0.95 : 0.93);
+  const anchor = t.align === 'left' ? 'start' : t.align === 'right' ? 'end' : 'middle';
+  const x = t.align === 'left' ? left : t.align === 'right' ? left + maxW : left + maxW / 2;
+  const spans = lines.map((l, i) => `      <tspan x="${r2(x)}" y="${r2(top + i * lineH)}">${xml(l)}</tspan>`).join('\n');
+  const rotate = t.rotation ? ` transform="rotate(${r2(t.rotation)} ${r2(cx)} ${r2(cy)})"` : '';
+  const pill = t.pill ? `    <rect x="${r2(left - px * 0.55)}" y="${r2(cy - blockH / 2 - px * 0.32)}" width="${r2(maxW + px * 1.1)}" height="${r2(blockH + px * 0.64)}" rx="${r2(Math.min((blockH + px * 0.64) / 2, px * 0.7))}" fill="${xml(t.bg || '#111111')}"/>\n` : '';
+  return `  <g id="${xml(name)}"${rotate}${t.opacity < 1 ? ` opacity="${r2(t.opacity)}"` : ''}>
+${pill}    <text font-family="${xml(font.css)}" font-size="${r2(px)}" font-weight="${weight}"${t.italic ? ' font-style="italic"' : ''} letter-spacing="${r2((t.spacing || 0) * px)}" text-anchor="${anchor}" fill="${xml(t.color || '#ffffff')}">
+${spans}
+    </text>
+  </g>
+`;
+}
+
+/** The text layer and its text blocks, each as its own named layer. */
+function svgText(state, W, H) {
+  const t = state.text;
+  if (!t?.on) return '';
+  const label = (b) => `Text: ${String(resolveText(b.content)).split('\n')[0].slice(0, 40)}`;
+  return (t.content ? svgTextItem(t, W, H, true, t.blocks?.length ? label(t) : 'Text') : '')
+    + (t.blocks || []).map((b) => svgTextItem(b, W, H, false, label(b))).join('');
+}
+
+/**
+ * Figma-ready SVG: separate named layers that Figma, Illustrator and other editors keep when they
+ * open it. "Design" is the picture (rendered without the text), "Text" is the text layer as real
+ * editable text on top, and, when a design model is given, "Gradient (editable)" is a vector version
+ * of the gradient under the picture: hide the picture to edit its colors.
+ */
+export async function exportFigmaSVG(state, loopT, { scale = 1, maxSide, watermark = false, model = null } = {}) {
+  const r = prepare(state);
+  const size = outputSize(state, scale, { max: maxSide });
+  const bare = clone(state);
+  if (bare.text) bare.text.on = false;
+  renderFrame(r, bare, loopT, size);
+  const png = await toPng(finished(r, watermark));
+  const href = await toDataUrl(png);
+  const { width: W, height: H } = size;
+  let vector = '';
+  let defs = '';
+  if (model) {
+    const parts = svgParts(model);
+    const k = W / model.width;
+    defs = parts.defs.join('\n');
+    vector = `  <g id="Gradient (editable)" transform="scale(${Math.round(k * 10000) / 10000})">\n${parts.body.join('\n')}\n  </g>\n`;
+  }
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- ${xml(state.name || 'Hueloop')} · made with https://hueloop.app -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+  <title>${xml(state.name || 'Hueloop')}</title>
+${defs ? `  <defs>\n${defs}\n  </defs>\n` : ''}${vector}  <g id="Design">
+    <image width="${W}" height="${H}" preserveAspectRatio="none" href="${href}" xlink:href="${href}"/>
+  </g>
+${svgText(state, W, H)}</svg>
+`;
+  return { blob: new Blob([svg], { type: 'image/svg+xml' }), width: W, height: H };
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Shorten text with an ellipsis until it fits. */
+function fit(ctx, text, max) {
+  if (ctx.measureText(text).width <= max) return text;
+  let s = text;
+  while (s.length > 1 && ctx.measureText(`${s}…`).width > max) s = s.slice(0, -1);
+  return `${s}…`;
+}
+
+/**
+ * A palette card to share: the design on top, then every color as a swatch with its name, hex code,
+ * RGB values and how white and black text read on it.
+ */
+export async function exportPaletteCard(state, loopT, { theme = 'light', watermark = false } = {}) {
+  const colors = [];
+  state.gradient.stops.slice().sort((a, b) => a.pos - b.pos).forEach((st) => {
+    const hex = st.color.toLowerCase();
+    if (!colors.includes(hex)) colors.push(hex);
+  });
+  const list = colors.slice(0, 10);
+  const n = list.length;
+  const W = 1600;
+  const pad = 72;
+  const inner = W - pad * 2;
+  const imgH = 560;
+  const gap = n > 6 ? 14 : 20;
+  const sw = (inner - gap * (n - 1)) / n;
+  const blockH = 190;
+  // Image, title and count, swatches, then name, hex, RGB and the contrast pills under them.
+  const H = pad + imgH + 84 + 38 + 44 + blockH + 129 + pad;
+  const dark = theme === 'dark';
+  const ink = dark ? '#f4f4f6' : '#16161a';
+  const muted = dark ? '#9a9aa6' : '#6b6b76';
+  const sans = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  const mono = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+
+  // The design, cropped to fill the top of the card.
+  const aspect = state.canvas.width / state.canvas.height;
+  const cover = aspect > inner / imgH ? { width: Math.round(imgH * aspect), height: imgH } : { width: inner, height: Math.round(inner / aspect) };
+  const r = prepare(state);
+  renderFrame(r, state, loopT, cover);
+  const art = finished(r, watermark);
+
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = dark ? '#0e0e12' : '#f6f5f2';
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  roundRect(ctx, pad, pad, inner, imgH, 28);
+  ctx.clip();
+  ctx.drawImage(art, (cover.width - inner) / 2, (cover.height - imgH) / 2, inner, imgH, pad, pad, inner, imgH);
+  ctx.restore();
+
+  let y = pad + imgH + 44 + 40;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = ink;
+  ctx.font = `700 42px ${sans}`;
+  ctx.fillText(fit(ctx, state.name || 'Untitled', inner - 320), pad, y);
+  ctx.fillStyle = muted;
+  ctx.font = `500 22px ${sans}`;
+  ctx.textAlign = 'right';
+  ctx.fillText('hueloop.app', W - pad, y);
+  ctx.textAlign = 'left';
+  y += 38;
+  ctx.fillText(`${n} color${n === 1 ? '' : 's'}${colors.length > n ? ` (of ${colors.length})` : ''}`, pad, y);
+  y += 44;
+
+  list.forEach((hex, i) => {
+    const x = pad + i * (sw + gap);
+    ctx.fillStyle = hex;
+    roundRect(ctx, x, y, sw, blockH, 20);
+    ctx.fill();
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    const c2 = textContrast(hex);
+    // "Aa" in the better text color, right on the swatch.
+    ctx.fillStyle = c2.best === 'white' ? '#ffffff' : '#000000';
+    ctx.font = `700 ${Math.min(30, sw * 0.18)}px ${sans}`;
+    ctx.fillText('Aa', x + 16, y + blockH - 18);
+    let ty = y + blockH + 38;
+    ctx.fillStyle = ink;
+    ctx.font = `700 ${n > 7 ? 19 : 23}px ${sans}`;
+    ctx.fillText(fit(ctx, colorName(hex), sw), x, ty);
+    ty += 28;
+    ctx.fillStyle = ink;
+    ctx.font = `500 ${n > 7 ? 16 : 19}px ${mono}`;
+    ctx.fillText(hex.toUpperCase(), x, ty);
+    ty += 25;
+    const [rr, gg, bb] = hexToRgb(hex).map((v) => Math.round(v * 255));
+    ctx.fillStyle = muted;
+    ctx.font = `500 ${n > 7 ? 13 : 15}px ${mono}`;
+    ctx.fillText(fit(ctx, `RGB ${rr} ${gg} ${bb}`, sw), x, ty);
+    ty += 30;
+    // Contrast pills: white text and black text on this color.
+    let px = x;
+    [['white', c2.white], ['black', c2.black]].forEach(([on, g]) => {
+      const label = g.grade === 'AA Large' ? 'AA+' : g.grade;
+      ctx.font = `700 ${n > 7 ? 12 : 14}px ${sans}`;
+      const lw = ctx.measureText(label).width;
+      const pw = 30 + 8 + lw + 10;
+      if (px + pw > x + sw + 1) return;
+      ctx.fillStyle = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
+      roundRect(ctx, px, ty - 18, pw, 26, 8);
+      ctx.fill();
+      ctx.fillStyle = hex;
+      roundRect(ctx, px + 3, ty - 15, 30, 20, 6);
+      ctx.fill();
+      ctx.fillStyle = on === 'white' ? '#ffffff' : '#000000';
+      ctx.font = `700 ${n > 7 ? 11 : 12}px ${sans}`;
+      ctx.fillText('Aa', px + 9, ty);
+      ctx.fillStyle = g.grade === 'Fail' ? '#e5484d' : g.grade === 'AA Large' ? '#d9920a' : '#2f9e5b';
+      ctx.font = `700 ${n > 7 ? 12 : 14}px ${sans}`;
+      ctx.fillText(label, px + 38, ty);
+      px += pw + 6;
+    });
+  });
+  return { blob: await toPng(c), width: W, height: H };
 }

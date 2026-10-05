@@ -6,7 +6,103 @@ export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
 export const MAX_LINES = 4;
-export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks'];
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks', 'streaks', 'shape3d', 'rings', 'pills', 'ribbon'];
+export const MAX_SHAPES = 16;
+export const SHAPE_KINDS = ['line', 'arrow', 'rect', 'circle', 'corners', 'cross', 'polygon', 'star', 'squiggle', 'arc'];
+
+/**
+ * Drawn shapes (lines, boxes, circles, brackets…): outlines drawn over the background, clean or
+ * hand-drawn. x, y: center (canvas uv). w, h: full width and height as a share of the canvas height.
+ * width: stroke width in pixels at 1080p.
+ */
+export function defaultShape(kind = 'rect') {
+  const base = {
+    kind,
+    on: true,
+    x: 0.5,
+    y: 0.5,
+    w: 0.36,
+    h: 0.24,
+    rotation: 0,
+    color: '#ffffff',
+    opacity: 0.85,
+    width: 2,
+    glow: 0.25,
+    sketch: 0,
+    dash: 0,
+    radius: 0,
+    sides: 6,
+    span: 270,
+    waves: 3,
+    corner: 0.22,
+    gap: 0,
+    anim: 'none',
+    animCycles: 1,
+    animAmount: 0.5,
+    seed: 1,
+  };
+  switch (kind) {
+    case 'line':
+    case 'arrow':
+      return { ...base, w: 0.5, h: 0.08 };
+    case 'circle':
+    case 'polygon':
+    case 'star':
+    case 'arc':
+      return { ...base, w: 0.3, h: 0.3 };
+    case 'corners':
+      return { ...base, w: 0.5, h: 0.32, width: 1.6 };
+    case 'cross':
+      return { ...base, w: 0.06, h: 0.06, width: 1.4, gap: 0.2 };
+    case 'squiggle':
+      return { ...base, w: 0.5, h: 0.05 };
+    default:
+      return base;
+  }
+}
+
+export const SHADOW_TYPES = ['palm', 'branch', 'monstera', 'window', 'blinds', 'shape', 'arch', 'lattice', 'stamp', 'picture'];
+/** The detailed silhouettes a 'stamp' shadow can be (Renderer.STAMPS draws them). */
+export const SHADOW_STAMPS = ['fern', 'pampas', 'eucalyptus', 'olive', 'banana', 'fanpalm', 'monstera', 'pothos', 'grass', 'ginkgo', 'tulips', 'bouquet', 'grille', 'lace', 'lamp', 'glass'];
+export const SHADOW_SHAPES = ['hash', 'plus', 'circle', 'ring', 'star', 'bar', 'asterisk', 'triangle', 'pill', 'arch'];
+export const MAX_SHADOWS = 6;
+
+/**
+ * Something casting a shadow over the design, as if the light came through leaves or a window:
+ * a palm (fronds fanned from one base), a leafy branch, monstera leaves, window panes, blinds, an
+ * arched window (or an arcade of arches), a garden trellis, a shape, a detailed silhouette (stamp:
+ * a fern, pampas grass, tulips in a vase, a lamp…) or your own picture (asset). x, y: where it grows from (its base; a window's middle), 0-1 of the canvas. size: its
+ * length as a share of the canvas height. blur: how soft its edge is (far from the wall: softer).
+ * opacity: how dark it is. sway: how much it moves in the breeze, speed: gusts per loop. count:
+ * fronds, leaves, panes, arches or a trellis's slats; spread: how far fronds fan out (a window or
+ * an arch: its frame's width; a trellis: its slats' width); skew: a window's light falling at an
+ * angle; leaf: leaf width.
+ */
+export function defaultShadow(type = 'palm') {
+  const base = { type, on: true, x: 0.08, y: 0.02, size: 0.9, rotation: 150, blur: 0.02, opacity: 0.85, sway: 0.5, speed: 1, seed: 1, count: 3, spread: 0.5, skew: 0, leaf: 1, shape: 'hash' };
+  switch (type) {
+    case 'branch':
+      return { ...base, count: 2, size: 0.8 };
+    case 'monstera':
+      return { ...base, count: 2, size: 0.75, rotation: 200, x: 0.9, y: 0.95 };
+    case 'window':
+      return { ...base, x: 0.55, y: 0.45, size: 1.1, rotation: -12, blur: 0.05, opacity: 0.7, sway: 0, count: 2, spread: 0.4, skew: 0.35 };
+    case 'blinds':
+      return { ...base, x: 0.5, y: 0.45, size: 1.2, rotation: -18, blur: 0.02, opacity: 0.6, sway: 0, count: 4, skew: 0.3 };
+    case 'shape':
+      return { ...base, x: 0.1, y: 0.85, size: 0.7, rotation: -8, blur: 0.05, opacity: 0.9, sway: 0.2, shape: 'hash' };
+    case 'arch':
+      return { ...base, x: 0.55, y: 0.45, size: 1.1, rotation: -10, blur: 0.04, opacity: 0.7, sway: 0, count: 1, spread: 0.3, skew: 0.3 };
+    case 'lattice':
+      return { ...base, x: 0.3, y: 0.7, size: 0.9, rotation: 0, blur: 0.03, opacity: 0.8, sway: 0.1, count: 5, spread: 0.4 };
+    case 'stamp':
+      return { ...base, x: 0.22, y: 0.6, size: 0.8, rotation: 12, blur: 0.02, opacity: 0.8, sway: 0.4, stamp: 'fern' };
+    case 'picture':
+      return { ...base, x: 0.5, y: 0.5, size: 0.8, rotation: 0, blur: 0.02, opacity: 0.8, sway: 0, asset: '' };
+    default:
+      return base;
+  }
+}
 
 export function defaultPatternLayer(type = 'grid') {
   return {
@@ -24,6 +120,9 @@ export function defaultPatternLayer(type = 'grid') {
     subdiv: 0,
     minor: 0.35,
     dash: 0,
+    // Grid marks: what sits where the lines of a grid would cross, and how big (a share of a cell).
+    markShape: 'plus',
+    markSize: 0.05,
     glow: 0,
     fade: 0,
     horizon: 0.55,
@@ -39,6 +138,19 @@ export function defaultPatternLayer(type = 'grid') {
 }
 
 /** Scene objects: each has its own position, size and motion, independent of the background. */
+/**
+ * One more piece of text on the design (a title, a name, a date, a small tag). x is where its left
+ * edge, center or right edge sits (following its alignment) and y is its middle, both 0-1 of the
+ * canvas; size is the letter height relative to the canvas height. pill puts it on a rounded
+ * label in the bg color.
+ */
+export function defaultTextBlock() {
+  return {
+    content: 'Text', font: 'sans', weight: 600, italic: false, upper: false, size: 0.05, spacing: 0, lineHeight: 1.1,
+    align: 'center', color: '#ffffff', pill: false, bg: '#111111', x: 0.5, y: 0.5, rotation: 0, opacity: 1,
+  };
+}
+
 export function defaultElement(type = 'orb') {
   const common = {
     type,
@@ -58,13 +170,13 @@ export function defaultElement(type = 'orb') {
     case 'sun':
       return {
         ...common, style: 'sun', size: 0.16, glowSize: 0.35, glow: 0.8, softness: 0.01,
-        rim: 0.6, rimWidth: 0.01, arc: 1, rimAngle: -90, flare: 0, rays: 0, raysAmount: 0, focus: 0, streak: 0, streakLength: 0.35,
+        rim: 0.6, rimWidth: 0.01, arc: 1, rimAngle: -90, flare: 0, rays: 0, raysAmount: 0, focus: 0, streak: 0, streakLength: 0.35, prism: 0.6,
         color: '#fff3d6', glowColor: '#ff7a2e', rimColor: '#ffd9a8',
       };
     case 'blackhole':
       return {
         ...common, size: 0.12, lens: 0.25, tilt: 0.05, extent: 5, ring: 1.9, brightness: 1.2,
-        streaks: 9, doppler: 0.3, angle: 0, photon: 0.8, heat: 1,
+        streaks: 9, doppler: 0.3, angle: 0, photon: 0.8, heat: 1, arcWidth: 0,
         color: '#ffe0a0', midColor: '#ff5a10', coolColor: '#5a0800',
       };
     case 'bubble':
@@ -83,6 +195,8 @@ export function defaultElement(type = 'orb') {
       return {
         ...common, size: 0.3, layout: 'ring', density: 40, spread: 0.14, dotSize: 0.3, arms: 3, twist: 1,
         brightness: 1.4, haze: 0.4, squash: 1, tilt: 0, twinkle: 2, flicker: 0.5, seed: 1, spin: 1,
+        thickness: 0.05, backFade: 0.45, lean: 0, rim: 0, boxW: 0.8, boxH: 1, boxD: 0.35, yaw: 30, fold: 0, stream: 0.8, speed: 1,
+        wave: 0, waveSize: 2.5, edgeTint: 0,
         color: '#ffffff', glowColor: '#8fb6ff', accent: '#ffc58a',
       };
     case 'sparks':
@@ -92,10 +206,57 @@ export function defaultElement(type = 'orb') {
         brightness: 1.2, sway: 0.02, wind: 0, depth: 0.6, haze: 0.35, shrink: 0.45, fade: 0.35, twinkle: 3, flicker: 0.45, seed: 1,
         color: '#fff2c8', glowColor: '#ff7a1c', accent: '#ffd08a',
       };
+    case 'streaks':
+      // Sharp blades of prism light in rows; size is the height of the area they fill (1 = the canvas).
+      return {
+        ...common, size: 0.95, count: 22, length: 0.46, width: 0.038, angle: 10, fan: 20, jitter: 10, bend: 0.1, sharpness: 0.7,
+        dispersion: 1, haze: 0.3, brightness: 1.8, depth: 0.6, speed: 1, travel: 0.5, gap: 0.02, shimmer: 0.25, seed: 9,
+        color: '#f4f6ff', glowColor: '#2a6bff', accent: '#ff9a45',
+      };
+    case 'shape3d':
+      // A raymarched solid that refracts (glass), mirrors (chrome) or catches the light of the
+      // design (clay). Angles in degrees; spin turns it around its own vertical axis.
+      return {
+        ...common, size: 0.22, shape: 'torus', material: 'glass', yaw: 25, tilt: 18, roll: 0, spin: 1, rock: 0, rockSpeed: 1, tumble: 0,
+        perspective: 0.45, refraction: 0.85, reflection: 0.6, frost: 0.04, absorb: 0.25, lightAngle: 135, specular: 1.2, rim: 0.5,
+        shadow: 0.3, thickness: 0.42, twist: 0, bumps: 0, iridescence: 0, seed: 3,
+        color: '#dfe9ff', rimColor: '#ffffff', accent: '#9fc4ff',
+      };
+    case 'rings':
+      // Rings of light, one or nested: size is the outer ring's radius, gap the space between rings
+      // as a share of it. Each ring is a bright line whose glow falls inward (inner) and a little
+      // outward (outer); arc limits them to part of the circle around arcAngle.
+      return {
+        ...common, size: 0.3, count: 5, gap: 0.16, squash: 1, rotation: 0, width: 0.0018, inner: 0.045, outer: 0.01,
+        brightness: 1.1, arc: 1, arcAngle: -90, nest: 0, shrink: 0, ramp: 0.4, ends: 0, line: 1, innerGlow: 0.75, outerGlow: 0.35, warm: 0, flow: 0,
+        color: '#f4fbff', glowColor: '#2f7bff', accent: '#ffd2b8',
+      };
+    case 'ribbon':
+      // A ribbon of fine strands of light: across the canvas as a wave (size: half its length) or
+      // around a ring (size: the radius). spread is half its thickness, twist how many times the
+      // strands turn over along it (whole turns around a ring), dots draws them as rows of particles.
+      // A ring can be left open (arc: how much of the circle is drawn, its gap at gapAngle, its ends
+      // fraying), wind outward as a spiral, and have its particles orbit and twinkle.
+      return {
+        ...common, size: 1, mode: 'wave', strands: 18, spread: 0.07, twist: 1.5, width: 0.0011, wave: 0.07, waves: 1.6,
+        wobble: 0, wobbleCount: 3, haze: 0.35, hazeSize: 0.05, dots: 0, dotCount: 260, brightness: 0.55, offset: 0,
+        offsetAngle: 45, rotation: 0, depth: 0.5, fade: 0.85, wander: 0.3, dust: 0, flow: 1, waveSpeed: 1, phase: 0,
+        arc: 1, gapAngle: 0, spiral: 0, fray: 0.5, orbit: 0, twinkle: 0,
+        color: '#f3e8ff', glowColor: '#9a6bff', accent: '#5b2bd6',
+      };
+    case 'pills':
+      // Glass pills stacked one over another: size is a pill's width (share of the canvas height),
+      // height its height as a share of that, step how far apart they are as a share of their height.
+      return {
+        ...common, size: 0.38, count: 6, height: 0.405, depth: 0.034, shelf: 0.18, step: 0.81, taper: 0.1, corner: 1, rotation: 0,
+        lightPos: 0.43, lightSoft: 0.26, slant: 0.25, core: 0.66, fall: 0.1, sweep: 0, sweepSpeed: 1, glow: 0.03, glowSize: 0.005, rim: 1,
+        reflections: 0.5, body: 0.95, shade: 0, pale: 0, sway: 0, swaySpeed: 1,
+        color: '#d9d9d9', glowColor: '#ffffff', accent: '#969696',
+      };
     case 'beams':
       return {
         ...common, x: 0.5, y: -0.08, size: 1.2, angle: 90, spread: 32, count: 7, sharpness: 0.5,
-        fog: 0.5, fogScale: 3, brightness: 0.9, falloff: 1.2, dust: 0.4, glow: 0.3, speed: 1, seed: 1,
+        fog: 0.5, fogScale: 3, brightness: 0.9, falloff: 1.2, dust: 0.4, glow: 0.3, soften: 0, speed: 1, seed: 1,
         color: '#fff1d6', hazeColor: '#9fb8ff', glowColor: '#fff8ea',
       };
     case 'blob':
@@ -107,7 +268,7 @@ export function defaultElement(type = 'orb') {
     case 'planet':
       return {
         ...common, size: 0.26, style: 'swirl', scale: 1, swirl: 0.8, wobble: 0, lightAngle: -135, lightSide: 0.55,
-        rim: 0.8, atmosphere: 0.3, tilt: -12, gap: 0, gapPos: 0, dotSize: 0.4, gloss: 0.4, reflect: 0, flow: 1, seed: 1,
+        rim: 0.8, atmosphere: 0.3, tilt: -12, gap: 0, gapPos: 0, dotSize: 0.4, fan: 1, gloss: 0.4, reflect: 0, flow: 1, ribbons: 1, seed: 1,
         color: '#e8eef7', shadowColor: '#2a3346', rimColor: '#cfe3ff',
       };
     case 'line':
@@ -122,7 +283,7 @@ export function defaultElement(type = 'orb') {
     default:
       return {
         ...common, type: 'orb', size: 0.16, strength: 1.2, curve: 0.8, squash: 1, dispersion: 0,
-        light: 0.35, shadow: 0.4, rim: 0.2, tint: 0, color: '#ffffff', rimColor: '#ffffff',
+        light: 0.35, shadow: 0.4, rim: 0.2, tint: 0, edge: 0, color: '#ffffff', rimColor: '#ffffff',
       };
   }
 }
@@ -175,8 +336,22 @@ export function defaultState() {
       bands: 0,
       feather: 0.35,
       meshSoftness: 1.6,
+      // Pools mode: soft round pools of color (center, size as a share of the canvas height).
+      pools: [{ x: 0.2, y: 0.32, size: 0.22 }, { x: 0.78, y: 0.56, size: 0.32 }, { x: 0.3, y: 0.74, size: 0.15 }],
       noiseScale: 1.6,
       noiseDetail: 4,
+    },
+    // Settings of the style modes (Sky, Aurora, Flow, Retro), kept per style so switching back
+    // finds them as they were.
+    style: {
+      sky: { scale: 0.45, warp: 0.5, wind: 0.4, speed: 1, direction: 'right', cover: 0.5, horizon: 0.5, softness: 0.5 },
+      aurora: { scale: 0.45, fold: 0.6, drift: 0.4, speed: 1, direction: 'up', height: 0.5, stars: 0.6, position: 0.5 },
+      flow: { scale: 0.5, distortion: 0.6, swirl: 0.1, speed: 1 },
+      retro: { size: 0.55, softness: 0.6 },
+    mist: { ranges: 5, horizon: 0.42, peaks: 0.55, sharpness: 0.35, haze: 0.6, sun: 0.5, sunX: 0.68, drift: 0.3 },
+    watercolor: { size: 0.35, wetness: 0.5, pigment: 0.8, speed: 1, edges: 0.5, blooms: 0.3, granulation: 0.3, wash: 'wet', tooth: 0.5, warmth: 0.3 },
+    silk: { folds: 0.3, depth: 0.55, drape: 0.4, speed: 1, angle: 20, gather: 0.25, closeup: 0.2, light: -40, lustre: 0.6, highlights: 0.6, weave: 0.15 },
+    skyline: { height: 0.5, density: 0.5, windows: 0.4, twinkle: 1, horizon: 0.7, haze: 0.5, sun: 0.4, sunX: 0.3, water: 0.6, rows: 3, city: 'downtown' },
     },
     distort: {
       warp: 0.32,
@@ -220,6 +395,10 @@ export function defaultState() {
       irregular: 0,
       wave: 0.4,
       drift: 0,
+      tilt: 0,
+      slideSpeed: 0,
+      sway: 0,
+      swayCycles: 1,
       size: 0.25,
       maskShape: 'none',
       maskX: 0.5,
@@ -236,6 +415,7 @@ export function defaultState() {
       maskRim: 0,
       maskRimColor: '#ffffff',
       maskShadow: 0,
+      maskSheen: 0,
       maskBevel: 0.04,
       maskRefract: 0,
     },
@@ -253,11 +433,35 @@ export function defaultState() {
       chroma: 0,
       vignette: 0.2,
       vignetteSoft: 0.6,
+      vignetteShape: 'round',
+      vignetteRound: 0.35,
       dither: 0,
       ditherScale: 2,
       stipple: 0,
       stippleSize: 1,
       stippleContrast: 0,
+      // CRT screen: the phosphor mask (dots, grille, slot or lcd) and its triad size in 1080p pixels,
+      // scanlines, glow (bright parts fill the mask's gaps), color fringe, curved glass, moire
+      // (the mask bends in waves, like a photographed screen) and a bright band rolling down.
+      crt: 0,
+      crtMask: 'dots',
+      crtSize: 6,
+      crtScan: 0.35,
+      crtGlow: 0.5,
+      crtFringe: 0.2,
+      crtCurve: 0,
+      crtMoire: 0,
+      crtRoll: 0,
+    },
+    // A texture over everything: paper, crumpled paper, scratches, dust, old film, canvas or plaster.
+    // marks: which scratches and specks show (light, dark or both); tint: how much the design takes
+    // the paper's color; light: where the light falls from on creases and threads (degrees).
+    // Motion: flicker (how many times a second it is scattered anew, 0: still), drift (it glides
+    // round in a slow circle, driftCycles times per loop), shake (it jitters like film in a
+    // projector) and pulse (it fades in and out, pulseCycles times per loop).
+    texture: {
+      type: 'none', amount: 0.6, scale: 1, marks: 'light', tint: 0, color: '#f3e9d6', light: 135, seed: 1,
+      flicker: 0, drift: 0, driftCycles: 1, shake: 0, pulse: 0, pulseCycles: 1,
     },
     glitter: {
       amount: 0,
@@ -274,7 +478,14 @@ export function defaultState() {
       flicker: 1,
     },
     patterns: [],
+    // Shadows cast over the design (leaves, a window, a shape): shadow color, how dark full shadow
+    // is (strength), a tint for the lit parts (light, glow) and up to six things casting them.
+    shadows: { on: false, color: '#1e222b', strength: 0.55, light: '#fff6ea', glow: 0, items: [] },
     elements: [],
+    // The frame shape (width / height) the objects were placed in, kept centred whatever the canvas
+    // (0: across the canvas itself). Lets a phone-wallpaper layout keep its shape on a wide canvas.
+    objectFrame: 0,
+    shapes: [],
     tracks: [],
     image: {
       on: false,
@@ -314,6 +525,8 @@ export function defaultState() {
       blend: 'normal',
       place: 'over',
       distort: false,
+      // More text (titles, names, dates, labels): each block has its own words, font, size, color and place.
+      blocks: [],
     },
     dots: {
       on: false,
@@ -347,6 +560,13 @@ export function defaultState() {
       warp: 0,
       warpScale: 1,
       warpSpeed: 1,
+      // Wave edge: dots only below (or above) a moving wavy line, like a sound wave.
+      edge: 'none',
+      edgeLevel: 0.5,
+      edgeHeight: 0.08,
+      edgeDetail: 3,
+      edgeSpeed: 1,
+      edgeSoft: 0.2,
     },
     adjust: {
       exposure: 0,
@@ -489,6 +709,20 @@ export function hydrate(partial) {
       }
       return e;
     });
+  s.shadows.items = (Array.isArray(s.shadows.items) ? s.shadows.items : [])
+    .filter((it) => isObj(it) && SHADOW_TYPES.includes(it.type))
+    .slice(0, MAX_SHADOWS)
+    .map((it) => {
+      const o = mergeInto(defaultShadow(it.type), it);
+      if (!SHADOW_SHAPES.includes(o.shape)) o.shape = 'hash';
+      if (o.type === 'stamp' && !SHADOW_STAMPS.includes(o.stamp)) o.stamp = 'fern';
+      if (o.type === 'picture' && !(typeof o.asset === 'string' && /^[\w-]{0,64}$/.test(o.asset))) o.asset = '';
+      return o;
+    });
+  s.shapes = (Array.isArray(s.shapes) ? s.shapes : [])
+    .filter((sh) => isObj(sh) && SHAPE_KINDS.includes(sh.kind))
+    .slice(0, MAX_SHAPES)
+    .map((sh) => mergeInto(defaultShape(sh.kind), sh));
   s.tracks = normalizeTracks(s.tracks);
   // Image and text layers: an asset id is a short token, never a URL; text is capped.
   if (!/^img-[a-z0-9-]{1,40}$/.test(s.image.asset)) s.image.asset = '';

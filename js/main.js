@@ -1,20 +1,28 @@
 // App bootstrap: store, preview renderer, panels, stage, timeline, shortcuts and autosave.
 
+import './ui/no-zoom.js';
+import './theme.js';
+import { themeButton, themePicker } from './ui/theme-picker.js';
+import { offerBanner, rememberTool } from './app-install.js';
 import { Store, hydrate, clone, decodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
-import { SCENE_PRESETS, PRESET_CATEGORIES } from './presets.js';
+import { SCENE_PRESETS } from './presets.js';
 import { createFavorites } from './favorites.js';
 import { createAccount } from './account.js';
 import { createAccountDialog } from './ui/account-dialog.js';
+import { createDesigns } from './designs.js';
+import { createDesignsUi } from './ui/designs-ui.js';
 import { randomScene } from './random.js';
 import { CYCLE, PALETTES, applyPalette } from './palettes.js';
-import { renderThumbnail } from './export.js';
+import { renderThumbnailAsync } from './export.js';
+import { staticThumb } from './preset-thumbs.js';
 import { h, icon, toast } from './ui/dom.js';
+import { stageGrip } from './ui/stage-grip.js';
 import { buildPanels } from './ui/panels.js';
 import { createStage } from './ui/stage.js';
 import { createExportDialog } from './ui/export-dialog.js';
-import { createPro, PRO_PRESETS } from './pro.js';
+import { createPro, proContent } from './pro.js';
 import { createProDialog } from './ui/pro-dialog.js';
 import { createCurveOverlay } from './ui/curve-overlay.js';
 import { createKeys } from './ui/keys.js';
@@ -24,6 +32,14 @@ import { keyTimes } from './keyframes.js';
 import { restoreAssets, usedAssets, onLayersChange, hasClock } from './layers.js';
 import { addImageFile } from './ui/layers-panel.js';
 import { createDevicePreview } from './ui/device-preview.js';
+import { createColorCheck } from './ui/color-check.js';
+import { createPresetBrowser } from './ui/preset-browser.js';
+import { createWhatsNew } from './ui/whats-new-dialog.js';
+import { createLayoutsWidget } from './ui/layouts-widget.js';
+import { createFeedback } from './ui/feedback.js';
+
+// The installed app opens here next time (see app.html).
+rememberTool('studio');
 
 const AUTOSAVE_KEY = 'backdrop:autosave:v1';
 const $ = (id) => document.getElementById(id);
@@ -36,7 +52,20 @@ function presetState(p, keepCanvas) {
   return s;
 }
 
+// Layouts hand a background over to be edited here (see js/layout/app.js), and take it back.
+const LAYOUT_EDIT = 'hueloop:layout:bg-edit';
+const LAYOUT_DONE = 'hueloop:layout:bg-done';
+const LAYOUT_FROM = 'hueloop:layout:from-studio';
+
 async function initialState() {
+  if (new URLSearchParams(location.search).has('layoutbg')) {
+    try {
+      const edit = JSON.parse(localStorage.getItem(LAYOUT_EDIT) || 'null');
+      if (edit?.state) return { state: hydrate(edit.state), from: 'layout', layoutEdit: edit };
+    } catch {
+      /* nothing to edit: open as usual */
+    }
+  }
   if (location.hash.length > 3) {
     try {
       const shared = await decodeShare(location.hash);
@@ -67,7 +96,7 @@ function showFatal(message) {
 }
 
 async function main() {
-  const { state, from } = await initialState();
+  const { state, from, layoutEdit } = await initialState();
   const store = new Store(state);
   // Pictures used by the image layer live in IndexedDB; bring them back for this document.
   restoreAssets(usedAssets(state));
@@ -79,7 +108,8 @@ async function main() {
 
   // ---- Hueloop Pro (license in this browser, upgrade dialog)
   const pro = createPro();
-  createProDialog({ pro });
+  let accountDialog = null;
+  createProDialog({ pro, me: () => accountDialog?.me });
   pro.refresh().catch(() => {});
 
   // ---- UI state shared between components
@@ -131,7 +161,7 @@ async function main() {
   // ---- Account: email sign-in keeps favorites, free export counts and Pro on every device.
   const account = createAccount({ pro, favorites });
   ui.account = account;
-  createAccountDialog({ account, pro, button: $('account') });
+  accountDialog = createAccountDialog({ account, pro, button: $('account') });
   account.onChange(() => {
     // While signed in, a pasted key is kept with the account (so every device gets Pro).
     pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
@@ -143,69 +173,36 @@ async function main() {
       ? () => account.requestSignIn('Sign in with the email you used to buy Pro, and Pro turns on by itself.')
       : null;
   });
+  // ---- Saved designs ("My designs"), in this browser or with the account.
+  const designs = createDesigns(account);
+  const designsUi = createDesignsUi({
+    store,
+    designs,
+    account,
+    button: $('save'),
+    showDesigns: () => setLeftView('saved', true),
+    onOpen: (s) => openDocument(s),
+    onListChange: () => {
+      syncSaved();
+      ui.presets?.refresh();
+    },
+  });
+  ui.designs = designsUi;
+  if (from !== 'autosave') designsUi.detach();
   account.ready = account.init().then(({ signedInByLink, linkError }) => {
     if (signedInByLink) toast(`Signed in as ${account.email}${pro.isPro() ? ' · Pro' : ''}`);
     if (linkError) toast(linkError, { error: true, ms: 5000 });
   });
-  const presetsGrid = h('div', { class: 'preset-grid' });
-  const cards = SCENE_PRESETS.map((p) => {
-    const img = h('img', { alt: '', width: 96, height: 60, decoding: 'async' });
-    const isProPreset = PRO_PRESETS.has(p.id);
-    const card = h('button', { type: 'button', class: 'preset-card', title: isProPreset ? `${p.name} · Pro preset (try it free; free exports carry a watermark)` : p.name, onclick: () => applyPreset(p) },
-      h('span', { class: 'preset-thumb' }, img, isProPreset ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null), h('span', { class: 'preset-name' }, p.name));
-    card.dataset.id = p.id;
-    const fav = h('button', {
-      type: 'button', class: 'fav-btn', 'aria-label': `Favorite ${p.name}`, 'aria-pressed': 'false',
-      onclick: () => toast(favorites.toggle(p.id) ? `${p.name} added to your favorites` : `${p.name} removed from your favorites`),
-    }, icon('heart', 13));
-    const item = h('div', { class: 'preset-item' }, card, fav);
-    return { p, img, card, fav, item };
+  const presetBrowser = createPresetBrowser({
+    host: $('view-presets'),
+    favorites,
+    designs,
+    presetState: (p) => presetState(p),
+    onApply: (p) => applyPreset(p),
+    onSurprise: () => surprise(),
+    onShowSaved: () => setLeftView('saved'),
   });
-  const surpriseCard = h('button', { type: 'button', class: 'preset-card surprise', title: 'Random scene (Shift+R)', onclick: surprise },
-    h('span', { class: 'preset-thumb' }, icon('dice', 22)), h('span', { class: 'preset-name' }, 'Surprise me'));
-
-  // Category filter chips above the preset grid.
-  let presetFilter = 'all';
-  try {
-    presetFilter = localStorage.getItem('backdrop:presetFilter') || 'all';
-  } catch {
-    /* storage unavailable */
-  }
-  const CATS = [PRESET_CATEGORIES[0], { id: 'favorites', label: 'Favorites' }, ...PRESET_CATEGORIES.slice(1)];
-  const filterBtns = CATS.map((cat) =>
-    h('button', { type: 'button', class: `filter-chip${cat.id === 'favorites' ? ' fav-chip' : ''}`, 'data-cat': cat.id, onclick: () => setPresetFilter(cat.id) },
-      cat.id === 'favorites' ? icon('heart', 11) : null, cat.label));
-  const favChip = filterBtns[1];
-  function setPresetFilter(id) {
-    presetFilter = CATS.some((c) => c.id === id) ? id : 'all';
-    if (presetFilter === 'favorites' && !favorites.list.length) presetFilter = 'all';
-    filterBtns.forEach((b) => b.classList.toggle('active', b.dataset.cat === presetFilter));
-    cards.forEach((c) => (c.item.hidden = presetFilter === 'favorites' ? !favorites.has(c.p.id) : presetFilter !== 'all' && !(c.p.tags || []).includes(presetFilter)));
-    try {
-      localStorage.setItem('backdrop:presetFilter', presetFilter);
-    } catch {
-      /* storage unavailable */
-    }
-  }
-  const presetsEl = h('div', { class: 'presets' }, h('div', { class: 'preset-filters' }, filterBtns), presetsGrid);
-  /** Favorites first (newest first), then every other preset in its usual order. */
-  function arrangePresets() {
-    const favs = favorites.list;
-    const byId = new Map(cards.map((c) => [c.p.id, c]));
-    const first = favs.map((id) => byId.get(id)).filter(Boolean);
-    const rest = cards.filter((c) => !favorites.has(c.p.id));
-    presetsGrid.replaceChildren(...first.map((c) => c.item), ...rest.map((c) => c.item), surpriseCard);
-    for (const c of cards) {
-      const on = favorites.has(c.p.id);
-      c.item.classList.toggle('is-fav', on);
-      c.fav.setAttribute('aria-pressed', String(on));
-      c.fav.title = on ? 'Remove from favorites' : 'Add to favorites (shown first)';
-    }
-    favChip.hidden = !first.length;
-    setPresetFilter(presetFilter);
-  }
-  favorites.onChange(arrangePresets);
-  arrangePresets();
+  ui.presets = presetBrowser;
 
   function applyPreset(p) {
     const output = store.state.output;
@@ -217,32 +214,32 @@ async function main() {
     const presetsOwn = (key) => !!cur?.state[key] && JSON.stringify(presetState(cur)[key]) === JSON.stringify(store.state[key]);
     if (!p.state.image && !presetsOwn('image')) next.image = clone(store.state.image);
     if (!p.state.text && !presetsOwn('text')) next.text = clone(store.state.text);
+    // A texture picked over the presets stays as you browse them (unless the preset has its own).
+    if (!p.state.texture && !presetsOwn('texture')) next.texture = clone(store.state.texture);
     store.replace(next);
+    ui.previewFresh = true;
     ui.selectedStop = 0;
     ui.patternLayer = 0;
     ui.element = 0;
     time = output === 'still' ? time : 0;
+    designsUi.detach();
     toast(`Preset · ${p.name}`);
+  }
+
+  /** Open a saved design (Undo brings back what was open before). */
+  function openDocument(s) {
+    store.replace(s);
+    ui.selectedStop = 0;
+    ui.patternLayer = 0;
+    ui.element = 0;
+    time = 0;
+    setPlaying(s.output === 'motion' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
   function surprise() {
     store.update((s) => randomScene(s), { path: '*' });
     store.commit();
   }
-
-  // Favorites are shown first, so their thumbnails are drawn first.
-  const thumbQueue = [...cards.filter((c) => favorites.has(c.p.id)), ...cards.filter((c) => !favorites.has(c.p.id))];
-  const renderNextThumb = () => {
-    const c = thumbQueue.shift();
-    if (!c) return;
-    try {
-      c.img.src = renderThumbnail(presetState(c.p), 192, 120);
-    } catch (e) {
-      console.warn('Thumbnail failed', e);
-    }
-    (window.requestIdleCallback || ((fn) => setTimeout(fn, 16)))(renderNextThumb);
-  };
-  setTimeout(renderNextThumb, 250);
 
   ui.pro = pro;
 
@@ -251,7 +248,7 @@ async function main() {
 
   // ---- Panels
   let panels = null;
-  panels = buildPanels({ store, ui, getLut, presetsEl, left: $('panel-left'), right: $('panel-right') });
+  panels = buildPanels({ store, ui, getLut, left: $('view-design'), right: $('panel-right') });
 
   // ---- Stage
   const stage = createStage({ store, ui, frame: $('frame'), overlay: $('overlay'), host: $('stage-inner') });
@@ -261,33 +258,135 @@ async function main() {
     requestRender();
   });
 
-  // Phones: tabs under the pinned preview switch between presets, design and effect controls.
-  const mobileTabs = [...document.querySelectorAll('#mobile-tabs [data-tab]')];
-  const setMobileTab = (tab, scroll) => {
-    const t = ['presets', 'design', 'effects'].includes(tab) ? tab : 'presets';
-    document.body.dataset.mtab = t;
-    mobileTabs.forEach((b) => {
-      b.classList.toggle('active', b.dataset.tab === t);
-      b.setAttribute('aria-selected', String(b.dataset.tab === t));
-    });
+  // ---- Side panel: the rail switches between Presets, Design and My designs. Clicking the open
+  // one (or pressing \) hides the panel for a bigger canvas. On phones, tabs under the pinned
+  // preview switch between presets, design and effect controls.
+  const savedView = $('view-saved');
+  const savedEmpty = h('div', { class: 'view-empty saved-empty' },
+    h('span', { class: 'empty-icon' }, icon('folder', 22)),
+    h('b', null, 'Nothing saved yet'),
+    h('span', null, 'Press Save (Ctrl+S) to keep your own version of any design. Signed in, your designs follow you to every device.'));
+  const savedCount = h('span', { class: 'view-count' });
+  designsUi.grid.hidden = false;
+  savedView.append(
+    h('header', { class: 'view-head' }, h('div', { class: 'view-title-row' },
+      h('button', { type: 'button', class: 'link-btn view-back', onclick: () => setLeftView('presets') }, icon('prev', 14), 'Presets'),
+      h('h2', { class: 'view-title' }, 'My designs', savedCount))),
+    h('div', { class: 'view-body' }, designsUi.grid, savedEmpty));
+  function syncSaved() {
+    const n = designs.list().length;
+    savedCount.textContent = n ? String(n) : '';
+    savedEmpty.hidden = n > 0;
+  }
+  syncSaved();
+  // Layouts: this design behind posts, stories and carousels with your photos and text. A card
+  // under the top bar's button and a panel in the rail, both with real templates on this design.
+  const layoutsWidget = createLayoutsWidget({
+    store,
+    open: (pick) => {
+      try {
+        localStorage.setItem(LAYOUT_FROM, JSON.stringify({ state: store.state, ...pick }));
+      } catch {
+        /* storage full: Layouts opens with its own background */
+      }
+      location.href = '/layouts?from=studio';
+    },
+    onPost: () => exportDialog.open('post'),
+  });
+  layoutsWidget.mountPanel($('view-layouts'));
+  const read = (k) => {
     try {
-      localStorage.setItem('backdrop:mtab', t);
-    } catch {
-      /* storage unavailable */
-    }
-    if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-  mobileTabs.forEach((b) => b.addEventListener('click', () => setMobileTab(b.dataset.tab, true)));
-  setMobileTab((() => {
-    try {
-      return localStorage.getItem('backdrop:mtab');
+      return localStorage.getItem(k);
     } catch {
       return null;
     }
-  })() || 'presets', false);
+  };
+  const write = (k, v) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  const VIEWS = ['presets', 'design', 'saved', 'layouts'];
+  const RAIL_ICONS = { presets: 'grid', design: 'sliders', saved: 'folder', layouts: 'layout' };
+  const railBtns = [...document.querySelectorAll('#rail [data-view]')];
+  railBtns.forEach((b) => b.prepend(icon(RAIL_ICONS[b.dataset.view], 20)));
+  const collapseBtn = $('collapse');
+  collapseBtn.append(icon('sidebar', 18));
+  let leftView = VIEWS.includes(read('backdrop:leftView')) ? read('backdrop:leftView') : 'presets';
+  const setCollapsed = (v) => {
+    document.body.classList.toggle('left-collapsed', v);
+    collapseBtn.title = v ? 'Show the side panel (\\)' : 'Hide the side panel (\\)';
+    collapseBtn.setAttribute('aria-label', v ? 'Show the side panel' : 'Hide the side panel');
+    collapseBtn.classList.toggle('active', v);
+    write('backdrop:leftCollapsed', v ? '1' : '0');
+  };
+  function setLeftView(v, reveal) {
+    leftView = VIEWS.includes(v) ? v : 'presets';
+    document.body.dataset.lview = leftView;
+    railBtns.forEach((b) => {
+      const on = b.dataset.view === leftView;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-current', on ? 'page' : 'false');
+    });
+    write('backdrop:leftView', leftView);
+    if (leftView === 'layouts') layoutsWidget.panelShown();
+    if (reveal) {
+      setCollapsed(false);
+      if (window.matchMedia('(max-width: 1000px)').matches) setMobileTab(leftView === 'design' ? 'design' : 'presets', true);
+    }
+    syncMobileTabs();
+  }
+  railBtns.forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.view === leftView) setCollapsed(!document.body.classList.contains('left-collapsed'));
+    else {
+      setLeftView(b.dataset.view);
+      setCollapsed(false);
+    }
+  }));
+  collapseBtn.addEventListener('click', () => setCollapsed(!document.body.classList.contains('left-collapsed')));
+  setCollapsed(read('backdrop:leftCollapsed') === '1');
+
+  const mobileTabs = [...document.querySelectorAll('#mobile-tabs [data-tab]')];
+  let mobileTab = 'presets';
+  function syncMobileTabs() {
+    mobileTabs.forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === mobileTab);
+      b.setAttribute('aria-selected', String(b.dataset.tab === mobileTab));
+    });
+  }
+  function setMobileTab(tab, scroll) {
+    mobileTab = ['presets', 'design', 'effects'].includes(tab) ? tab : 'presets';
+    document.body.dataset.mtab = mobileTab;
+    // "Presets" shows the preset browser (or My designs, reached from it); "Design" the design controls.
+    if (mobileTab === 'design' && leftView !== 'design') setLeftView('design');
+    if (mobileTab === 'presets' && leftView === 'design') setLeftView('presets');
+    syncMobileTabs();
+    write('backdrop:mtab', mobileTab);
+    if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  mobileTabs.forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.tab === 'presets') setLeftView('presets');
+    setMobileTab(b.dataset.tab, true);
+  }));
+  /** Show the side a section lives on: the Design view on the left, or the effects on phones. */
+  ui.revealPanel = (side) => {
+    if (side === 'left') setLeftView('design', true);
+    else if (window.matchMedia('(max-width: 1000px)').matches) setMobileTab('effects');
+  };
+  setLeftView(leftView);
+  if (window.matchMedia('(max-width: 1000px)').matches) setMobileTab(read('backdrop:mtab') || 'presets', false);
+  else {
+    mobileTab = leftView === 'design' ? 'design' : 'presets';
+    document.body.dataset.mtab = mobileTab;
+    syncMobileTabs();
+  }
 
   // Drop a picture on the canvas to use it as the image layer.
   const stageEl = $('stage');
+  // On phones a grab bar under the preview makes it bigger or smaller.
+  stageGrip(stageEl);
   stageEl.addEventListener('dragover', (e) => {
     if (![...(e.dataTransfer?.items || [])].some((it) => it.kind === 'file')) return;
     e.preventDefault();
@@ -309,12 +408,77 @@ async function main() {
   // ---- Keyframe editor (opens under the timeline)
   const keysBtn = $('keys-toggle');
   keysBtn.prepend(icon('keys', 14));
-  const keyEditor = createKeyEditor({ store, ui, keys, host: $('stage'), before: $('stage-inner'), toggleBtn: keysBtn });
+  const keyEditor = createKeyEditor({ store, ui, keys, host: $('dock'), before: null, toggleBtn: keysBtn });
   keysBtn.addEventListener('click', () => keyEditor.toggle());
+  // ---- Motion bar: keyframe marks and a seconds ruler on the timeline, and a loop-length picker.
   const scrubKeys = $('scrub-keys');
+  const ruler = $('scrub-ruler');
+  const keyPrev = $('key-prev');
+  const keyNext = $('key-next');
+  keyPrev.append(icon('keyPrev', 16));
+  keyNext.append(icon('keyNext', 16));
+  keyPrev.addEventListener('click', () => keys.jump(-1));
+  keyNext.addEventListener('click', () => keys.jump(1));
+  let rulerKey = '';
   const renderScrubKeys = (s) => {
-    scrubKeys.replaceChildren(...keyTimes(s).map((t) => h('span', { style: { left: `${t * 100}%` } })));
+    const times = keyTimes(s);
+    scrubKeys.replaceChildren(...times.map((t) => h('span', { style: { left: `${t * 100}%` } })));
+    keyPrev.disabled = keyNext.disabled = !times.length;
+    renderRuler(s.anim.duration);
   };
+  /** Second marks on the timeline: labels as close as the width allows, the loop's end always labelled. */
+  function renderRuler(d) {
+    const w = ruler.clientWidth || 400;
+    const key = `${d}|${Math.round(w / 20)}`;
+    if (rulerKey === key) return;
+    rulerKey = key;
+    const STEPS = [0.5, 1, 2, 5, 10, 15, 30];
+    const label = STEPS.find((v) => (v / d) * w >= 48) || 60;
+    const minor = STEPS.slice().reverse().find((v) => v < label && (v / d) * w >= 9 && Math.abs(label / v - Math.round(label / v)) < 1e-6) || label;
+    const ticks = [];
+    const n = Math.floor(d / minor + 1e-6);
+    for (let i = 0; i <= n; i++) {
+      const t = i * minor;
+      const major = Math.abs(t / label - Math.round(t / label)) < 1e-6;
+      // A label too close to the end mark would run into it.
+      const room = ((d - t) / d) * w >= 54;
+      ticks.push(h('span', { class: `tick${major ? ' major' : ''}`, style: { left: `${(t / d) * 100}%` } }, major && room ? `${Number(t.toFixed(1))}s` : ''));
+    }
+    ticks.push(h('span', { class: 'tick major end', style: { left: '100%' } }, `${Number(d.toFixed(1))}s`));
+    ruler.replaceChildren(...ticks);
+  }
+  new ResizeObserver(() => renderRuler(store.state.anim.duration)).observe(ruler);
+  // Click or drag on the ruler to move the playhead.
+  ruler.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    ruler.setPointerCapture(e.pointerId);
+    const at = (ev) => {
+      const r = ruler.getBoundingClientRect();
+      ui.seek?.(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)));
+    };
+    at(e);
+    const up = () => {
+      ruler.removeEventListener('pointermove', at);
+      ruler.removeEventListener('pointerup', up);
+    };
+    ruler.addEventListener('pointermove', at);
+    ruler.addEventListener('pointerup', up);
+  });
+  const loopSel = $('loop-len');
+  const LOOPS = [3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 30, 45, 60];
+  const syncLoopSel = (d) => {
+    const list = LOOPS.includes(d) ? LOOPS : [...LOOPS, d].sort((a, b) => a - b);
+    const key = list.join(',');
+    if (loopSel.dataset.key !== key) {
+      loopSel.dataset.key = key;
+      loopSel.replaceChildren(...list.map((v) => h('option', { value: String(v) }, `${Number(v.toFixed(1))} s`)));
+    }
+    loopSel.value = String(d);
+  };
+  loopSel.addEventListener('change', () => {
+    const v = parseFloat(loopSel.value);
+    if (v > 0) store.set('anim.duration', v);
+  });
 
   // ---- Export dialog
   let exporting = false;
@@ -349,6 +513,13 @@ async function main() {
   };
   setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   playBtn.addEventListener('click', () => setPlaying(!playing));
+  const toStart = () => {
+    ui.loopPass = 0;
+    time = 0;
+    requestRender();
+  };
+  $('to-start').append(icon('toStart', 16));
+  $('to-start').addEventListener('click', toStart);
 
   // Still / Motion output switch.
   const outputBtns = [
@@ -366,8 +537,10 @@ async function main() {
   }
   function syncOutput(s) {
     keysBtn.hidden = s.output === 'still' && !s.tracks.length;
+    syncLoopSel(s.anim.duration);
     outputBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === s.output));
     document.body.dataset.output = s.output;
+    document.body.classList.toggle('pro-content', proContent(s).length > 0);
     scrub.title = s.output === 'still' ? 'Choose the moment of the still image' : 'Timeline';
     if (s.output === 'still' && playing) setPlaying(false);
   }
@@ -386,6 +559,15 @@ async function main() {
     keyEditor.sync();
     requestRender();
   };
+  // Changing an animated setting (or tapping its ◆) while the preview plays stops on the moment
+  // shown, the way the pause button does: the key lands there, not wherever the playhead has moved
+  // on to (or the mirrored moment of a loop playing backward), and the panels stop showing other
+  // moments while a color is being picked.
+  ui.hold = () => {
+    if (!playing) return;
+    setPlaying(false);
+    time = ui.loopT * store.state.anim.duration;
+  };
 
   const handlesBtn = $('handles');
   handlesBtn.append(icon('target', 16));
@@ -399,22 +581,42 @@ async function main() {
 
   const fsBtn = $('fullscreen');
   fsBtn.append(icon('expand', 16));
+  // iPhone can't show a page's own element fullscreen (only videos), so there the preview fills the
+  // window over everything instead, with a button to close it (as does Escape or F).
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsExit = h('button', { type: 'button', class: 'fs-exit', title: 'Close (Esc)', 'aria-label': 'Close fullscreen' }, icon('close', 18));
+  const setWindowFull = (on) => {
+    document.body.classList.toggle('window-full', on);
+    ui.fullscreen = on;
+    requestRender();
+  };
   const toggleFullscreen = () => {
     const el = $('frame');
-    if (document.fullscreenElement) document.exitFullscreen();
-    else el.requestFullscreen?.().catch(() => toast('Fullscreen is not available here'));
+    if (document.body.classList.contains('window-full')) return setWindowFull(false);
+    if (fsElement()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) return setWindowFull(true);
+    Promise.resolve(req.call(el)).catch(() => setWindowFull(true));
   };
+  fsExit.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setWindowFull(false);
+  });
+  $('frame').append(fsExit);
   fsBtn.addEventListener('click', toggleFullscreen);
-  // Free users see the "Made with Hueloop" mark in fullscreen, like on free videos, and can't
-  // save the preview with a right-click: exports are where the full-quality files come from.
+  // Free users see the "Made with Hueloop" mark in fullscreen when the design uses Pro content (as on
+  // its free exports), and can't save the preview with a right-click: exports are where the
+  // full-quality files come from.
   $('frame').append(h('div', { class: 'fs-mark', 'aria-hidden': 'true' }, h('span', { class: 'fs-mark-ring' }), 'Made with Hueloop'));
   view.addEventListener('contextmenu', (e) => {
     if (!pro.isPro()) e.preventDefault();
   });
-  document.addEventListener('fullscreenchange', () => {
-    ui.fullscreen = !!document.fullscreenElement;
+  const onFullscreen = () => {
+    ui.fullscreen = !!fsElement() || document.body.classList.contains('window-full');
     requestRender();
-  });
+  };
+  document.addEventListener('fullscreenchange', onFullscreen);
+  document.addEventListener('webkitfullscreenchange', onFullscreen);
 
   // ---- Top bar
   const undoBtn = $('undo');
@@ -434,7 +636,7 @@ async function main() {
     } while (CYCLE.length > 1 && i === cycleAt);
     cycleAt = i;
     const p = CYCLE[i];
-    store.update((s) => applyPalette(s, p), { path: 'gradient.stops' });
+    store.keys.applyMany((s) => applyPalette(s, p), { path: 'gradient.stops' });
     toast(`Palette · ${p.name}`);
   };
   $('shuffle').addEventListener('click', nextPalette);
@@ -442,6 +644,9 @@ async function main() {
   const deviceBtn = $('device');
   deviceBtn.prepend(icon('phone', 14));
   ui.device = createDevicePreview({ store, frame: $('frame'), button: deviceBtn });
+  $('labels').prepend(icon('tag', 14));
+  $('contrast').prepend(icon('contrast', 14));
+  ui.colorCheck = createColorCheck({ store, ui, frame: $('frame'), labelsBtn: $('labels'), contrastBtn: $('contrast') });
 
   const curvesBtn = $('curves-toggle');
   curvesBtn.prepend(icon('curve', 14));
@@ -463,7 +668,7 @@ async function main() {
     const on = pro.isPro();
     proBtn.classList.toggle('active', on);
     proBtn.querySelector('.label').textContent = on ? 'Pro' : 'Go Pro';
-    proBtn.title = on ? 'Hueloop Pro is active' : 'Upgrade to Hueloop Pro';
+    proBtn.title = on ? 'Hueloop Pro · manage your membership' : 'Upgrade to Hueloop Pro';
     document.body.classList.toggle('is-pro', on);
   };
   pro.onChange(syncPro);
@@ -484,10 +689,85 @@ async function main() {
     ['preset', 'motion', 'login'].forEach((k) => params.delete(k));
     history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}${location.hash}`);
   }
+  // ---- Layouts: this design behind posts, stories and carousels with your photos and text.
+  $('to-layouts').prepend(icon('layout', 16));
+  $('to-layouts').append(icon('chevron', 12));
+  $('to-layouts').addEventListener('click', (e) => layoutsWidget.openPop(e.currentTarget));
+  if (layoutEdit) {
+    const back = (done) => {
+      try {
+        if (done) localStorage.setItem(LAYOUT_DONE, JSON.stringify({ doc: layoutEdit.doc, target: layoutEdit.target, state: store.state }));
+        localStorage.removeItem(LAYOUT_EDIT);
+      } catch {
+        /* storage unavailable */
+      }
+      location.href = '/layouts';
+    };
+    document.body.classList.add('layout-edit');
+    $('stage').append(h('div', { class: 'layout-edit-bar glass' },
+      icon('layout', 16),
+      h('span', null, 'Editing the background of ', h('b', null, `“${layoutEdit.name || 'your layout'}”`)),
+      h('button', { type: 'button', class: 'btn small', onclick: () => back(false) }, 'Cancel'),
+      h('button', { type: 'button', class: 'btn small primary', onclick: () => back(true) }, icon('check', 14), 'Use in layout')));
+  }
+  $('post').prepend(icon('send', 16));
+  $('post').addEventListener('click', () => exportDialog.open('post'));
   $('export').prepend(icon('download', 16));
   $('export').addEventListener('click', () => exportDialog.open(store.state.output === 'still' ? 'image' : null));
-  $('help').append(icon('keyboard', 16));
+  // Contact us: an idea, a bug report or a question, from the bottom of the rail.
+  const feedback = createFeedback({
+    app: 'studio',
+    account,
+    context: () => `${store.state.name || 'Untitled'}${store.state.preset ? ` (preset ${store.state.preset})` : ''}, ${store.state.output === 'still' ? 'still' : 'motion'}, ${store.state.canvas?.width || '?'} × ${store.state.canvas?.height || '?'}`,
+  });
+  ui.feedback = feedback;
+  // Hueloop as an app: phones are offered it once in a while.
+  offerBanner();
+  $('contact').prepend(icon('comment', 20));
+  $('contact').addEventListener('click', () => feedback.open());
+  // Dark or light: in the rail (and in What's New on phones, which have no rail).
+  $('help').before(themeButton({ className: 'rail-btn rail-mini' }));
+  $('help').append(icon('keyboard', 17));
   $('help').addEventListener('click', () => toggleHelp());
+
+  // ---- What's new: release notes with a "Try it" for each change
+  $('whatsnew').prepend(icon('sparkles', 19));
+  $('whatsnew-m').append(icon('sparkles', 17));
+  const presetById = (id) => SCENE_PRESETS.find((p) => p.id === id);
+  const whatsNew = createWhatsNew({
+    buttons: [$('whatsnew'), $('whatsnew-m')],
+    onContact: () => ui.feedback?.open(),
+    theme: themePicker(),
+    name: (id) => presetById(id)?.name || id,
+    thumb: (id) => {
+      const p = presetById(id);
+      if (!p) return '';
+      return staticThumb(p) || renderThumbnailAsync(presetState(p), 192, 120).catch(() => '');
+    },
+    run: (a) => {
+      if (a.type === 'preset' && presetById(a.id)) {
+        applyPreset(presetById(a.id));
+      } else if (a.type === 'filter') {
+        setLeftView('presets', true);
+        presetBrowser.setFilter(a.id);
+      } else if (a.type === 'tool') {
+        if (a.id === 'layouts') setLeftView('layouts', true);
+        if (a.id === 'contact') ui.feedback?.open();
+        if (a.id === 'labels' && !ui.colorCheck.labels) ui.colorCheck.setLabels(true);
+        if (a.id === 'contrast' && !ui.colorCheck.contrast) ui.colorCheck.setContrast(true);
+      } else if (a.type === 'section') {
+        ui.openSection?.(a.id);
+        if (a.add) ui.addElement?.(a.add);
+      } else if (a.type === 'palettes') {
+        ui.openSection?.('colors');
+        ui.setPaletteGroup?.(a.group);
+      } else if (a.type === 'export') {
+        exportDialog.open(a.tab);
+      } else if (a.type === 'link') {
+        location.href = a.href;
+      }
+    },
+  });
 
   const nameEl = $('doc-name');
   nameEl.addEventListener('change', () => store.set('name', nameEl.value.trim() || 'Untitled'));
@@ -507,6 +787,7 @@ async function main() {
   let saveTimer = null;
   store.subscribe((s, info) => {
     const p = info.path;
+    if (leftView === 'layouts' && !document.body.classList.contains('left-collapsed')) layoutsWidget.panelShown(900);
     // An edit keys the timeline going forward, so show it going forward too.
     ui.loopPass = 0;
     // Outside Curves mode a curve only acts through its Bend: switch it on at the first edit.
@@ -531,12 +812,15 @@ async function main() {
     keyEditor.sync();
     renderScrubKeys(s);
     syncOutput(s);
+    presetBrowser.sync(s);
     curveOverlay.draw();
     undoBtn.disabled = !store.canUndo;
     redoBtn.disabled = !store.canRedo;
     if (document.activeElement !== nameEl) nameEl.value = s.name;
     requestRender();
     clearTimeout(saveTimer);
+    // Editing a layout's background leaves your own studio design where it was.
+    if (layoutEdit) return;
     saveTimer = setTimeout(() => {
       try {
         localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(store.state));
@@ -552,6 +836,11 @@ async function main() {
     const t = e.target;
     const typing = t instanceof HTMLInputElement && !['range', 'checkbox', 'button', 'color'].includes(t.type) || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
     const mod = e.metaKey || e.ctrlKey;
+    if (mod && !e.altKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (!exportDialog.isOpen && !document.querySelector('.modal-backdrop:not([hidden])')) designsUi.quickSave();
+      return;
+    }
     if (mod && e.key.toLowerCase() === 'z') {
       if (typing) return;
       e.preventDefault();
@@ -565,7 +854,16 @@ async function main() {
       store.redo();
       return;
     }
+    if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c') {
+      if (typing || document.querySelector('.modal-backdrop:not([hidden])')) return;
+      e.preventDefault();
+      exportDialog.copyImage();
+      return;
+    }
     if (typing || mod || e.altKey || exportDialog.isOpen) return;
+    // Another window (Pro, sign-in) is open: keys stay with it. The shortcuts list closes with ? or Esc.
+    if ([...document.querySelectorAll('.modal-backdrop:not([hidden])')].some((m) => m !== helpEl)) return;
+    if (!helpEl.hidden && e.key !== '?' && e.key !== 'Escape') return;
     switch (e.key) {
       case ' ':
         if (t instanceof HTMLButtonElement) return;
@@ -587,6 +885,10 @@ async function main() {
       case 'E':
         exportDialog.open(store.state.output === 'still' ? 'image' : null);
         break;
+      case 'p':
+      case 'P':
+        exportDialog.open('post');
+        break;
       case 'f':
       case 'F':
         toggleFullscreen();
@@ -602,6 +904,10 @@ async function main() {
       case '[':
         keys.jump(-1);
         break;
+      case 'Home':
+        e.preventDefault();
+        toStart();
+        break;
       case ']':
         keys.jump(1);
         break;
@@ -612,8 +918,22 @@ async function main() {
       case '?':
         toggleHelp();
         break;
+      case 'n':
+      case 'N':
+        whatsNew.open();
+        break;
+      case '/':
+        e.preventDefault();
+        setLeftView('presets', true);
+        presetBrowser.focusSearch();
+        break;
+      case '\\':
+        setCollapsed(!document.body.classList.contains('left-collapsed'));
+        break;
       case 'Escape':
+        if (document.body.classList.contains('window-full')) toggleFullscreen();
         toggleHelp(false);
+        if (ui.drawMode) ui.setDrawMode?.(false);
         break;
       case 'ArrowRight':
       case 'ArrowLeft': {
@@ -630,33 +950,207 @@ async function main() {
   });
 
   // ---- Render loop with adaptive preview resolution
+  // While a design plays, the preview gives up some resolution only when its frames really come
+  // late: later than the display's own pace, learned from the quickest frames seen. A laptop saving
+  // power may hold every page to 30 frames a second, and that says nothing about the design being
+  // slow, so it no longer blurs the preview. Paused or still, the preview is always drawn at full
+  // resolution, and a new preset starts again from full resolution.
   let quality = 1;
+  let pace = 0; // the display's frame interval (seconds), 0 until measured
   let lastPanelSync = 0;
   let last = performance.now();
   let acc = 0;
   let frames = 0;
+  let fastest = 1;
   const qualityEl = $('quality');
+
+  // Ambient light: a tiny copy of the preview, blurred behind the glass panels. Bright designs
+  // glow more softly so text on the panels stays easy to read. The glow drifts toward each new
+  // copy instead of jumping to it, so a new palette or preset doesn't flash the whole studio.
+  // Everything here is cheap on purpose, because it runs while the preview plays:
+  // - the copy comes from the renderer as a tiny image read in the background (grabSmall), never
+  //   by drawing the WebGL canvas into a 2D canvas (that reads back the whole full-size frame and
+  //   makes the page wait for the GPU);
+  // - the blur and the extra color are applied to that 64 × 40 image here, not with CSS filters,
+  //   and the panels don't blur what is behind them, so updating the glow only uploads a tiny
+  //   picture instead of blurring the whole screen again.
+  const ambient = $('ambient');
+  const actx = ambient.getContext('2d');
+  const AW = ambient.width;
+  const AH = ambient.height;
+  const target = document.createElement('canvas');
+  target.width = AW;
+  target.height = AH;
+  const tctx = target.getContext('2d', { willReadFrequently: true });
+  const glowImg = tctx.createImageData(AW, AH);
+  const calm = window.matchMedia('(prefers-reduced-transparency: reduce)');
+  const AMBIENT_EASE = 0.5; // seconds: time constant of the drift toward new colors
+  const AMBIENT_SAT = 1.6; // extra color, like the frosted glass used to add
+  // Gaussian weights for the blur (sigma of about 2.3 of the 64 × 40 pixels, like a 64 px CSS blur).
+  const KERNEL = (() => {
+    const r = 7;
+    const k = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * 2.3 * 2.3)));
+    const sum = k.reduce((a, b) => a + b, 0);
+    return k.map((v) => v / sum);
+  })();
+  const blurA = new Float32Array(AW * AH * 3);
+  const blurB = new Float32Array(AW * AH * 3);
+  /**
+   * The tiny frame (w × h, bottom row first) resized to the glow's 64 × 40, blurred and given
+   * extra color, into the target canvas. Plain arrays only: reading pixels back from a canvas can
+   * make the page wait for the GPU. Returns the design's average brightness (0..1).
+   */
+  function softenAmbient(src, w, h) {
+    for (let y = 0; y < AH; y++) {
+      // Bilinear sample, flipping rows (WebGL's rows start at the bottom).
+      const fy = Math.min(h - 1, Math.max(0, (1 - (y + 0.5) / AH) * h - 0.5));
+      const y0 = Math.floor(fy);
+      const y1 = Math.min(h - 1, y0 + 1);
+      const ty = fy - y0;
+      for (let x = 0; x < AW; x++) {
+        const fx = Math.min(w - 1, Math.max(0, ((x + 0.5) / AW) * w - 0.5));
+        const x0 = Math.floor(fx);
+        const x1 = Math.min(w - 1, x0 + 1);
+        const tx = fx - x0;
+        const a = (y0 * w + x0) * 4;
+        const b = (y0 * w + x1) * 4;
+        const c = (y1 * w + x0) * 4;
+        const e = (y1 * w + x1) * 4;
+        const o = (y * AW + x) * 3;
+        for (let ch = 0; ch < 3; ch++) {
+          const top = src[a + ch] + (src[b + ch] - src[a + ch]) * tx;
+          const bot = src[c + ch] + (src[e + ch] - src[c + ch]) * tx;
+          blurA[o + ch] = top + (bot - top) * ty;
+        }
+      }
+    }
+    const r = (KERNEL.length - 1) / 2;
+    const pass = (src, dst, horizontal) => {
+      for (let y = 0; y < AH; y++) {
+        for (let x = 0; x < AW; x++) {
+          let a = 0;
+          let b = 0;
+          let c = 0;
+          for (let k = -r; k <= r; k++) {
+            const xx = horizontal ? Math.min(AW - 1, Math.max(0, x + k)) : x;
+            const yy = horizontal ? y : Math.min(AH - 1, Math.max(0, y + k));
+            const o = (yy * AW + xx) * 3;
+            const w = KERNEL[k + r];
+            a += src[o] * w;
+            b += src[o + 1] * w;
+            c += src[o + 2] * w;
+          }
+          const o = (y * AW + x) * 3;
+          dst[o] = a;
+          dst[o + 1] = b;
+          dst[o + 2] = c;
+        }
+      }
+    };
+    pass(blurA, blurB, true);
+    pass(blurB, blurA, false);
+    let sum = 0;
+    const d = glowImg.data;
+    for (let i = 0, j = 0; i < d.length; i += 4, j += 3) {
+      const l = 0.2126 * blurA[j] + 0.7152 * blurA[j + 1] + 0.0722 * blurA[j + 2];
+      sum += l;
+      d[i] = l + (blurA[j] - l) * AMBIENT_SAT;
+      d[i + 1] = l + (blurA[j + 1] - l) * AMBIENT_SAT;
+      d[i + 2] = l + (blurA[j + 2] - l) * AMBIENT_SAT;
+      d[i + 3] = 255;
+    }
+    tctx.putImageData(glowImg, 0, 0);
+    return sum / (AW * AH) / 255;
+  }
+  let prewarmed = false;
+  let ambientAt = -1e9;
+  let ambientStale = false;
+  let ambientFirst = true;
+  let ambientBlendAt = 0;
+  let ambientEaseUntil = 0;
+  let ambientO = -1;
+  /** After a frame is drawn: ask the renderer for a tiny copy (every 100 ms while playing). */
+  function paintAmbient(now) {
+    if (calm.matches || !actx) return;
+    if (now - ambientAt < (playing ? 100 : 50)) {
+      ambientStale = true;
+      return;
+    }
+    if (renderer.grabSmall()) {
+      ambientAt = now;
+      ambientStale = false;
+    } else ambientStale = true;
+  }
+  /** Each animation frame: take the tiny copy once it has arrived, and drift the glow toward it. */
+  function tickAmbient(now) {
+    if (!actx) return;
+    // A copy that had to wait (one was still on its way): the last frame is still there to read.
+    if (ambientStale && now - ambientAt >= (playing ? 100 : 50)) paintAmbient(now);
+    const px = renderer.pollSmall();
+    if (px) {
+      const lum = softenAmbient(px.data, px.w, px.h);
+      if (ambientFirst) {
+        ambientFirst = false;
+        actx.drawImage(target, 0, 0);
+      }
+      if (now > ambientEaseUntil) ambientBlendAt = now;
+      ambientEaseUntil = now + AMBIENT_EASE * 5000;
+      // Bright designs glow more softly. Only a real change restarts the fade.
+      const o = Math.max(0.24, Math.min(0.66, 0.74 - 0.56 * lum));
+      if (Math.abs(o - ambientO) >= 0.03) {
+        ambientO = o;
+        ambient.style.setProperty('--amb-o', o.toFixed(2));
+      }
+    }
+    // Drift toward the latest copy, a little every frame, until it has arrived.
+    if (now <= ambientEaseUntil && !ambientFirst) {
+      const dt = Math.min(0.1, Math.max(0, (now - ambientBlendAt) / 1000));
+      ambientBlendAt = now;
+      if (dt > 0) {
+        actx.globalAlpha = 1 - Math.exp(-dt / AMBIENT_EASE);
+        actx.drawImage(target, 0, 0);
+        actx.globalAlpha = 1;
+      }
+    }
+  }
 
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    // A frame's timestamp can be a little earlier than the clock read at start-up: never step back.
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     const s = store.state;
     const duration = s.anim.duration;
-    if (playing && !exporting && s.output === 'motion') {
+    if (ui.previewFresh) {
+      ui.previewFresh = false;
+      quality = 1;
+      acc = 0;
+      frames = 0;
+      fastest = 1;
+    }
+    const live = playing && !exporting && s.output === 'motion';
+    if (live) {
       if (time + dt >= duration) ui.loopPass++;
       time = (time + dt) % duration;
       dirty = true;
       acc += dt;
       frames++;
+      fastest = Math.min(fastest, dt);
       if (frames >= 30) {
         const avg = acc / frames;
-        if (avg > 0.028 && quality > 0.4) quality = Math.max(0.4, quality * 0.85);
-        else if (avg < 0.019 && quality < 1) quality = Math.min(1, quality * 1.08);
+        // The pace follows the quickest frames, and slowly lets go of an old quicker one (a
+        // display that has started saving power).
+        pace = pace ? Math.min(Math.max(fastest, 1 / 240), pace * 1.04) : Math.max(fastest, 1 / 240);
+        if (avg > Math.max(0.021, pace * 1.45) && quality > 0.5) {
+          // The work grows with the pixels (quality squared): aim straight for the pace.
+          quality = Math.max(0.5, quality * Math.min(0.92, Math.max(0.7, Math.sqrt((pace * 1.2) / avg))));
+        } else if (avg < pace * 1.15 && quality < 1) quality = Math.min(1, quality * 1.1);
         acc = 0;
         frames = 0;
+        fastest = 1;
       }
     }
+    tickAmbient(now);
     if (!dirty || document.hidden) return;
     dirty = false;
     const prevT = ui.loopT;
@@ -665,8 +1159,9 @@ async function main() {
     const fit = stage.fit;
     const fsScale = ui.fullscreen ? Math.max(window.screen.width / fit.w, window.screen.height / fit.h) : 1;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    let w = fit.w * fsScale * dpr * quality;
-    let hgt = fit.h * fsScale * dpr * quality;
+    const q = live ? quality : 1;
+    let w = fit.w * fsScale * dpr * q;
+    let hgt = fit.h * fsScale * dpr * q;
     const cap = Math.min(2560, renderer.maxSize) / Math.max(w, hgt);
     if (cap < 1) {
       w *= cap;
@@ -682,6 +1177,13 @@ async function main() {
     const f = prepareFrame(renderer, s, ui.loopT, size.height, ui.loopPass);
     ui.motionT = f.t;
     renderer.render(f.state, f.t, size);
+    if (!prewarmed) {
+      // Build, in the background, the shaders with every feature, so switching to any preset shows
+      // at once while its own faster shaders are built (see Renderer.prewarm).
+      prewarmed = true;
+      setTimeout(() => renderer.prewarm(), 2000);
+    }
+    paintAmbient(now);
     stage.updateHandles(f.state, f.t);
     if (curveOverlay.active) curveOverlay.draw();
     keyEditor.tick(ui.loopT);
@@ -693,8 +1195,8 @@ async function main() {
 
     if (document.activeElement !== scrub) scrub.value = ui.loopT.toFixed(4);
     scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
-    timeLabel.textContent = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} / ${duration.toFixed(1)} s`;
-    qualityEl.textContent = `${s.canvas.width} × ${s.canvas.height}${quality < 0.99 ? ` · preview ${Math.round(quality * 100)}%` : ''}`;
+    timeLabel.textContent = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} s`;
+    qualityEl.textContent = `${s.canvas.width} × ${s.canvas.height}${q < 0.99 ? ` · preview ${Math.round(q * 100)}%` : ''}`;
   }
 
   // ---- Go
@@ -702,13 +1204,15 @@ async function main() {
   keyEditor.sync();
   renderScrubKeys(store.state);
   syncOutput(store.state);
+  presetBrowser.sync(store.state);
   stage.layout();
   nameEl.value = store.state.name;
   undoBtn.disabled = true;
   redoBtn.disabled = true;
   requestAnimationFrame(frame);
   document.body.classList.add('ready');
-  if (from === 'link') toast('Loaded shared design');
+  if (from === 'layout') toast('Change anything, then press “Use in layout” to take it back', { ms: 5000 });
+  else if (from === 'link') toast('Loaded shared design');
   else if (from === 'autosave') toast('Restored your last session');
 
   // Expose for debugging and automated checks, on a local copy only (not on the live site).

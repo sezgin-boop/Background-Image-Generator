@@ -12,6 +12,39 @@
   Cache-Control: public, max-age=0, must-revalidate
 /studio.html
   Cache-Control: public, max-age=0, must-revalidate
+/layouts
+  Cache-Control: public, max-age=0, must-revalidate
+/layouts.html
+  Cache-Control: public, max-age=0, must-revalidate
+# Hueloop as an app: its description, its start page and offline page, and the service worker
+# (checked on every visit, so a change to it applies straight away).
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: public, max-age=3600
+/app
+  Cache-Control: public, max-age=0, must-revalidate
+/offline
+  Cache-Control: public, max-age=0, must-revalidate
+/sw.js
+  Cache-Control: no-cache
+# The app's splash screens and install pictures (remade rarely, by tools/make-app-icons.mjs).
+/icons/splash/*
+  Cache-Control: public, max-age=86400
+/icons/screens/*
+  Cache-Control: public, max-age=86400
+# Sample pictures for layout templates and the home page (remade rarely): kept for a day.
+/samples/*
+  Cache-Control: public, max-age=86400
+# Pictures of templates on the template pages (/templates/…; remade by tools/make-template-pages.mjs
+# when templates change): kept for a day.
+/templates/img/*
+  Cache-Control: public, max-age=86400
+/templates/og/*
+  Cache-Control: public, max-age=86400
+# Ready-made preset thumbnails: their links carry the preset's fingerprint (?v=...), so they can
+# be kept for a long time.
+/thumbs/*
+  Cache-Control: public, max-age=2592000
 # Every page: no framing by other sites (so Hueloop can't be wrapped and passed off elsewhere), and
 # a request that AI systems don't train on or reuse the content.
 /*

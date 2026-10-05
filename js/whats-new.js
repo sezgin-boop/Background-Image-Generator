@@ -1,0 +1,633 @@
+// What's new: the release notes shown in the studio's What's New window and on the home page, and
+// the NEW badges next to recently added features (they go away by themselves a few weeks later).
+//
+// Each item can have a "try" action the studio knows how to run: open a preset, show the New
+// presets, open a section (optionally adding an object or a shape), show a palette group, or open
+// the Export window on a tab. "presets" lists preset ids shown as live thumbnails.
+
+export const RELEASES = [
+  {
+    id: '2026-10-05',
+    date: '2026-10-05',
+    title: 'CRT screens, Afterimage and new Layouts kits',
+    summary: 'Nine clean grid backgrounds, a CRT screen effect, the Afterimage group (red, black and white sweeps, four on a CRT) and ten Earth backgrounds. Three new Layouts kits (creators, wellness, finance) with seamless carousels. Videos keep rendering when you close the Export window or switch tabs. And on phones: a tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, and a Studio button in Layouts.',
+    items: [
+      {
+        icon: 'grid', tone: 'mono', title: 'Grid paper and spec sheets',
+        short: 'Light dot grids and graph paper, dark technical grids with plus marks, and a sheet lit from above.',
+        text: 'Dot Grid is light grey paper with a fine grid and a soft grey dot where every 14th line crosses. Spec Sheet is a near-black page with faint lines, small plus marks where they cross and a dark glass sheet in the middle, lit from above with a fine light edge. Then their variations: Engineer Paper (blue graph paper), Dot Journal (dots on warm, textured paper), Plus Grid (a design-canvas grid), Crosshair Grid (dark, gliding slowly up the screen), Night Blueprint (navy with glowing cyan marks), White Spec Sheet (a white card on a grey page) and Dark Dot Grid. In Customize: the colors, how strong the lines are, the fine lines, the mark (plus, dot or cross) and its size, and one Grid size that keeps the marks on the lines.',
+        presets: ['dot-grid', 'spec-sheet', 'engineer-paper', 'night-blueprint', 'white-spec-sheet', 'dark-dot-grid'],
+        try: { type: 'preset', id: 'spec-sheet', label: 'Open Spec Sheet' },
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'Grid marks and a lit glass sheet',
+        short: 'Plus signs, dots or crosses where grid lines cross, and glass panes lit from above.',
+        text: 'Pattern has a new type, Grid marks: plus signs, dots or × crosses exactly where the lines of a grid of the same cell size cross, with their own size and a hairline width that stays crisp at any export size. Add a Grid layer with the same cell size for the lines between them. Glass panes get Top light: the pane glows along its top and darkens toward the bottom, like a sheet of dark glass under a lamp.',
+        try: { type: 'section', id: 'pattern', label: 'Open Pattern' },
+      },
+      {
+        icon: 'monitor', tone: 'pink', title: 'CRT screen',
+        short: 'Your design on a picture tube up close: phosphor dots, scanlines, curved glass and a moiré.',
+        text: 'Effects has a CRT screen: the design shown on an old TV, seen up close. Pick the mask (Dots like most TVs, a Trinitron grille, an arcade slot mask or an LCD), its size, scanlines, a glow that lets bright parts bloom over the gaps, a color fringe, curved glass with dark rounded corners, a moiré like a photographed screen and, in motion, a bright bar rolling down. Colors stay true: reds stay red and whites stay white.',
+        try: { type: 'section', id: 'crt', label: 'Open CRT screen' },
+      },
+      {
+        icon: 'film', tone: 'pink', title: 'Afterimage and Earth backgrounds',
+        short: 'Eight red, black and white long-exposure sweeps (four on a CRT), and ten calm earth tones.',
+        text: 'Afterimage is a new group from your reference: bold sweeps of black, white and red smeared like light burned into the eye, under fine grain. Afterimage, Red Shutter, Cold Burn and Blush Exposure, and four on a CRT screen: Pink Static, Signal Flare, Night Transmission and Scarlet Drift. Earth backgrounds are ten calm earth tones with a subtle grain: Stone, Blush Clay, Sage Mist, Dusty Mauve, Desert Sand, Terracotta Clay, Driftwood, Slate, Teal Clay and Cocoa. Plus Butter Yellow and Burgundy Velvet in Everyday.',
+        presets: ['afterimage', 'pink-static', 'signal-flare', 'night-transmission', 'stone', 'terracotta-clay', 'teal-clay', 'cocoa'],
+        try: { type: 'preset', id: 'pink-static', label: 'Open Pink Static' },
+      },
+      {
+        icon: 'layout', tone: 'violet', title: 'Three new Layouts kits',
+        short: 'Creators, Wellness & therapy and Finance & professionals, with the carousel styles people post now.',
+        text: 'Layouts has three new kits. Creators & social media: a note from the Notes app, a search-bar hook, a client chat in message bubbles, scrapbook polaroids, rates and results. Wellness & therapy: gentle reminders, signs, how sessions work, myth vs fact and affirmations. Finance & professionals: a newspaper front page, big numbers, money myths, services and fees, and a film-strip portfolio for photographers. Three carousels are seamless: a line or a strip of film runs across every slide, so people keep swiping to follow it.',
+        try: { type: 'link', href: '/layouts?carousel=crc-pillars&format=ig-carousel', label: 'Try a seamless carousel' },
+      },
+      {
+        icon: 'download', tone: 'mint', title: 'Renders keep going in the background',
+        short: 'Close the Export window or switch tabs while a video renders: it goes on and saves when it’s done.',
+        text: 'Start a video, GIF, post or wallpaper pack and close the Export window: it keeps rendering, in the Studio and in Layouts. A small bar under the preview shows how far it is and the time left, Show opens the window again and × cancels it, and the file is saved as soon as it’s ready. It renders the design as it was when you started, so you can go on editing, and the preview keeps playing. In another tab it renders just as fast (before, a hidden tab slowed it to a crawl), and the tab’s title shows the progress, then a ✓ when it’s saved. The screen stays awake while it renders, and closing the page asks first. On iPhone, the render pauses while you’re in another app or the screen is locked, and goes on when you come back.',
+      },
+      {
+        icon: 'phone', tone: 'violet', title: 'Better on phones',
+        short: 'A tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, a Studio button in Layouts.',
+        text: 'In the Studio on a phone, the account button made way so the top bar no longer crowds: Go Pro now opens with a You card at the top, with your email, plan and free exports left, Sign in or Sign out, and the Dark, Light or Auto theme. The fullscreen button works on iPhone: the preview fills the screen, the whole design shown, and × (or Escape) closes it. In Layouts, the brush button at the top goes back to the Studio, the Theme tab shows your account too, and in the app on the home screen the tabs along the bottom are no longer cut off.',
+      },
+    ],
+  },
+  {
+    id: '2026-10-04',
+    date: '2026-10-04',
+    title: 'Dark or light, colors that move',
+    summary: 'A light theme for the Studio and Layouts, colors you can keyframe, and on iPhone and iPad your pictures and videos save straight to Photos.',
+    items: [
+      {
+        icon: 'sun', tone: 'amber', title: 'A light theme',
+        short: 'Dark, Light or Auto for the Studio and Layouts, from the sun and moon button.',
+        text: 'Hueloop’s panels, menus and windows now come in light as well as dark. Choose Dark, Light or Auto (it follows your device, light by day and dark at night if your phone does) with the sun and moon button in the side rail, in Theme at the bottom of Layouts’ bar on phones, or in What’s New on a phone in the Studio. Your choice is kept on this device and applies to the Studio and Layouts straight away. Only Hueloop’s own look changes: your designs, templates and exports stay exactly as they are, and the Pro and sign-in windows keep their dark look.',
+      },
+      {
+        icon: 'key', tone: 'violet', title: 'Animate the colors',
+        short: 'Keyframe a color variation, a palette or any single color: the design fades from one to the next.',
+        text: 'Colors can now be keyframed like everything else. In Color variations, tap the ◆ next to the title to keep the design’s colors at the playhead, move the playhead, and pick another variation: the design fades smoothly from one to the other as it plays (in OKLab, so the colors in between stay rich). Each color in Customize has its own ◆ too, and once colors move, a palette, a harmony, Random or Reverse picked later is keyed at the playhead instead of replacing the colors for the whole loop. Tap ◆ again on a key to remove it, and Undo takes back any change. If the preview is playing when you change an animated color (or any animated setting) or tap its ◆, it stops on the moment you see, so the change is keyed right there, and the color you’re picking is never swapped back while you pick it (this used to happen on iPhone, where the picker stays open over the page).',
+      },
+      {
+        icon: 'download', tone: 'mint', title: 'Save to Photos on iPhone',
+        short: 'Exports on iPhone and iPad go to Photos, not only to Files.',
+        text: 'On iPhone and iPad, Safari puts downloads in the Files app. Now, when a picture or an MP4 is ready, a window offers Save to Photos: tap it, then Save Image (or Save Video) and it lands in your Photos library. Save to Files is still there. A carousel from Layouts arrives as separate pictures, ready to post, instead of a ZIP.',
+      },
+    ],
+  },
+  {
+    id: '2026-10-02',
+    date: '2026-10-02',
+    title: 'Hueloop as an app, and previews in the right app',
+    summary: 'Hueloop is now an app on your Home Screen: add it from your browser and it opens full screen from its own icon. Layouts previews each format in its own app (TikTok, Reels, Facebook, LinkedIn, X, Pinterest, YouTube), template, page and studio thumbnails show your background again instead of black, on iPhone and iPad most of all, and empty photo frames say “Upload your photo”.',
+    items: [
+      {
+        icon: 'phone', tone: 'violet', title: 'Hueloop as an app',
+        short: 'Add Hueloop to your Home Screen and open it full screen from its own icon.',
+        text: 'Hueloop now installs as an app, straight from your browser, no app store needed. On iPhone and iPad, tap Share in Safari, then Add to Home Screen; on Android, and in Chrome or Edge on a computer, choose Install app. It opens full screen from its own icon, starts in the tool you used last (Studio or Layouts), and keeps itself up to date. Phones and tablets get a small offer once in a while, and the home page has Get the app. Without a connection it shows a page of its own instead of an error; your designs and layouts stay on the device.',
+      },
+      {
+        icon: 'eye', tone: 'blue', title: 'Previews in the right app',
+        short: 'TikTok, Reels, Facebook, LinkedIn, X, Pinterest and YouTube each previewed as they really look.',
+        text: 'Preview in Layouts now shows your post in the app its format is for: a TikTok on the For You page with its side buttons, caption and sound over it (so you see what they cover), an Instagram reel, a Facebook post or story, a LinkedIn post (a carousel shown as a document with its page count), an X post, a Pinterest pin with Save and more pins below, and a YouTube thumbnail in the home feed. Instagram posts, carousels and stories look as before.',
+      },
+      {
+        icon: 'image', tone: 'mint', title: 'Backgrounds on iPhone and iPad',
+        short: 'Template and page pictures showed black, on iPhone most of all. They show your background again.',
+        text: 'The pictures of templates, pages and previews in Layouts, and the small thumbnails in the studio, could come out black. The one version of the shaders that draws every thumbnail stopped drawing when a design had no shadows, in browsers that build shaders in the background (Safari on iPhone and iPad among them). It draws every design again, it is checked against the design’s own drawing the first time it is used, and a picture that comes back empty is drawn again, so every picture shows your background.',
+      },
+      {
+        icon: 'upload', tone: 'violet', title: '“Upload your photo” on empty frames',
+        short: 'Black photo frames now say where your photo goes, in template cards and on the page.',
+        text: 'A photo frame still waiting for your photo is plain black, which was hard to read in a small picture. Template cards (and the Layouts previews in the studio) now show an upload arrow with “Upload your photo” in it (on two or three lines in a narrow frame, just the arrow in a small one), sized to stay readable on any screen. On the page the button says “Upload your photo” too, and on phones it now fits: where the one-line button is too wide, the arrow sits above the words. It never shows in exports or in Preview.',
+      },
+    ],
+  },
+  {
+    id: '2026-10-01',
+    date: '2026-10-01',
+    title: 'Film grain, Lumen glass, light ribbons, textures and photo collages',
+    summary: 'Thirteen more presets from your references: soft pools of color on folded paper, light leaks, the lit edge of a dark planet and prism rings, with a new Pools gradient, a Prism ring, a frame-shaped vignette and a Folded paper texture to make your own. Film grain: twelve new presets of soft, out-of-focus color under heavy grain (a licking flame, a glowing wave, a chevron stroke, a moon in static) in cinematic looks, every one slowly moving. A sharper preview and better MP4 exports. Seven light and particle presets with a new Light ribbon object; Ribbon Halo and Ember Halo are open rings of fine particle strands around a bright core, turning, fraying and glittering as they move. Lumen glass: twelve new presets of glass lit from within (stacked glass pills, reeded glass over glowing circles, nested arches of light), with the Light rings and Glass stack objects and Reeded glass to make your own; Violet and Steel Reeds follow their references closely and every reeded preset moves, with its motion in Customize. Textures over any design: paper, crumpled paper, scratches, dust, old film, canvas and plaster, picked from Texture at the top of the right panel, and animated if you like. And in Layouts: more than 75 photo collages you can change, pinch to zoom photos on phones, transparent PNGs and videos, and photo adjustments that work everywhere.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'amber', title: 'Pools, light leaks, horizon arcs and prism rings',
+        short: 'Thirteen presets: pools of color on folded paper, film light leaks, a planet’s lit edge, a ring of prismatic light.',
+        text: 'From your newest references, each with cinematic looks of its own. Eclipse Pools (soft pools of dark, red and orange running together over teal, on folded, pebbled paper), Sodium Pools, Ultraviolet Pools and Paper Moons; Light Leak (a spectrum from navy to amber seen through a rounded film gate, in color grain), Ember Leak and Lagoon Leak; Horizon Arc (the thin lit edge of a dark planet, brightest where the light comes from), Blue Limb and Solar Rise; and Prism Ring (a thin ring pressed into a grey surface, catching the light with rainbow edges as the light goes round), Prism Noir and Prism Sand. They all move within a 12-second loop.',
+        presets: ['eclipse-pools', 'light-leak', 'horizon-arc', 'prism-ring', 'ultraviolet-pools', 'solar-rise'],
+        try: { type: 'preset', id: 'eclipse-pools', label: 'Open Eclipse Pools' },
+      },
+      {
+        icon: 'cube', tone: 'mint', title: 'Pools gradient, Prism ring, frame vignette, Folded paper',
+        short: 'The pieces those presets are made of, ready for your own designs.',
+        text: 'Pools (in Shape): soft round pools of the gradient, the last color at each middle, that run together where they meet; add up to six and place and size each one, and in motion they wander and breathe. Prism (a Sun style in Objects): a thin raised ring lit from one side, its edges splitting into color, and Spin carries the light round it. Vignette shape Frame (in Light): the dark edge follows the picture with rounded corners, like light through a film gate. Folded (in Texture): pebbled paper folded down and across, worn white along its folds.',
+        try: { type: 'section', id: 'shape', label: 'Open Shape' },
+      },
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Film grain presets',
+        short: 'Soft, out-of-focus color under heavy grain: a flame, a glowing wave, a chevron, a moon in static.',
+        text: 'A new group of presets, Film grain, made from your references and in cinematic colors: Ember Veil (a licking flame in cream, orange and navy), Tidal Glow (a pale glowing wave through teal), Rose Chevron (a dark stroke bent into a chevron with a rose glow) and Static Moon (a dark moon in black-and-white static), then Teal & Amber, Neon Noir, Amber Chevron, Midnight Chevron, Blood Moon, Dune Haze, Moss Film and Violet Hour. They all move slowly within a 12-second loop: the shapes drift and settle, the chevrons sway and the grain and static flicker like film, every loop seamless. Customize has their colors, warp, blur, grain, drift and an optional swirl.',
+        presets: ['ember-veil', 'tidal-glow', 'rose-chevron', 'static-moon', 'neon-noir', 'midnight-chevron'],
+        try: { type: 'filter', id: 'film', label: 'See Film grain' },
+      },
+      {
+        icon: 'sparkles', tone: 'mint', title: 'Sharper preview and better MP4 exports',
+        short: 'The preview stays sharp, and MP4 videos use the better encoder again.',
+        text: 'Paused or in Still, the preview is now always drawn at full resolution. While playing it only lowers its resolution when frames really come late, not because a laptop saving power holds the browser to 30 frames a second. MP4 exports use your computer’s H.264 encoder again (High profile, which the software one can’t make), held to a steady bitrate so soft gradients and grain stay clean instead of turning blocky.',
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Light and particle presets',
+        short: 'Crossing blue beams, a ring and a wave of twisting light strands, a stippled planet, a ring of grain.',
+        text: 'Seven new presets: Blue Crossing (soft blue beams crossing in grainy light), Ribbon Halo (an open band of fine particle strands around a bright ring of light that doesn’t close either: they turn at different speeds, their ends fray, and the particles orbit and twinkle), Violet Strands (a twisted violet sheet of strands drifting across), Stipple Planet (a planet drawn in specks on crosshairs), Grain Ring (a ring of grain lit from above, the light circling it), Aqua Strands and Ember Halo (the same in fire). All of them move, and each has its colors and motion in Customize. The phone-shaped ones keep their layout on a wide canvas.',
+        presets: ['ribbon-halo', 'violet-strands', 'blue-crossing', 'stipple-planet', 'grain-ring', 'ember-halo'],
+        try: { type: 'preset', id: 'ribbon-halo', label: 'Open Ribbon Halo' },
+      },
+      {
+        icon: 'cube', tone: 'amber', title: 'Light ribbon',
+        short: 'A new object: fine strands of light twisting around one another, as a wave or a ring.',
+        text: 'Light ribbon (in Objects) draws fine strands of light that twist around one another, across the canvas as a wave or around a ring. Where they cross, the light adds up and turns to the core color. Set the number of strands, thickness, twists, wave or wobble, an open side for a ring, dots instead of lines, haze, and particles that break the haze and fine strands into specks. A ring can also be left open, its ends tapering and fraying, and wind outward as a spiral; in motion its particles orbit and twinkle. In motion the twist flows along it, the wave rolls and a ring turns, every loop seamless.',
+        try: { type: 'section', id: 'objects', add: 'ribbon', label: 'Add a light ribbon' },
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Lumen glass presets',
+        short: 'Glass lit from within: stacked glass pills, reeded glass over glowing circles, arches of light.',
+        text: 'A new group of presets, Lumen glass: a stack of glass pills lit from one side (in mono, ember red and mint), reeded glass stretching glowing circles into stepped, curving light (violet, steel, rose and noir with old film), nested arches of light in blue, amber and clay, a halo tunnel and frosted glass columns. Violet and Steel Reeds are built like their references: wide reeds, each magnifying a slice of the circles behind it and seen a little from one side, laid out as a phone wallpaper and kept centred on wide canvases. Each one moves: the light sweeps across the glass, the arches flow outward, the light sways behind the reeds as they slide, and Customize has the sliders for all of it (sway, slide motion, drift, float, loop length).',
+        presets: ['lumen-pill-stack', 'lumen-ember-pills', 'lumen-violet-reeds', 'lumen-steel-reeds', 'lumen-blue-arches', 'lumen-halo-tunnel'],
+        try: { type: 'filter', id: 'lumen', label: 'See Lumen glass' },
+      },
+      {
+        icon: 'layers', tone: 'amber', title: 'Textures over any design',
+        short: 'Paper, crumpled paper, scratches, dust, old film, canvas or plaster, and they can move.',
+        text: 'Pick a texture in Texture, at the top of the right panel, and it lies over whatever preset you choose, and stays as you switch presets: fine paper, crumpled paper that catches the light, scratches, dust and hairs, old film with scratches that jump, woven canvas or plaster. Set how strong and how big it is, light or dark marks, where the light falls on creases and a paper tone. In motion it can flicker (dust and scratches jump, paper and canvas boil like hand-drawn film), drift in a slow circle, shake like film in a projector and fade in and out, every loop seamless and every slider ready to keyframe.',
+        try: { type: 'section', id: 'texture', label: 'Open Texture' },
+      },
+      {
+        icon: 'cube', tone: 'mint', title: 'Light rings, Glass stack and reeded glass',
+        short: 'Two new objects and a new glass, the pieces the Lumen presets are made of.',
+        text: 'Light rings: one ring of light or up to 24 nested ones, glowing inward, as full circles, arcs or stacked arches, flowing outward in motion. Glass stack: glass pills stacked one over another with lit rims, their thickness showing below, a paler top and light that sweeps across. Reeded glass (in Glass): each reed magnifies its middle and stretches the light toward its edges, seen straight on or from one side (View angle); the reeds can slide, and in motion the slide travels across them and the light behind sways.',
+        try: { type: 'section', id: 'objects', add: 'pills', label: 'Add a glass stack' },
+      },
+      {
+        icon: 'grid', tone: 'violet', title: 'Collage library',
+        short: '77 photo collages for 2 to 16 photos, by how many photos they hold.',
+        text: 'The Collages tab in Layouts now has 77 photo collages, in sections by how many photos they hold (2 to 16): rows and columns, one big photo with smaller ones, mosaics, slanted, wavy, zigzag and chevron cuts, slices from a point, and a heart, circle, diamond, hexagon or star in the middle. Filters show the ones with shapes, the ones with words and frames, and the ones made for stories.',
+        try: { type: 'link', href: '/layouts?template=k5-heart&format=ig-post', label: 'Try the heart collage' },
+      },
+      {
+        icon: 'sparkles', tone: 'mint', title: 'Variations',
+        short: 'Pick a collage, then see variations of it and switch in one click.',
+        text: 'Pick a collage and the panel on the right shows variations of it: other edges, other shapes, a photo more or fewer, mirrored, flipped or turned, and the other collages with as many photos. One click switches, and your photos stay in their frames.',
+        try: { type: 'link', href: '/layouts?template=k4-grid&format=ig-post', label: 'Open a collage' },
+      },
+      {
+        icon: 'sliders', tone: 'amber', title: 'Change any collage',
+        short: 'More or fewer photos, the edges, the shape, the balance, spacing and corners.',
+        text: 'Every collage in the library can be changed: add or remove photos with + and −, make the edges straight, slanted, wavy, zigzag, a chevron or a curve (and how much), pick the shape in the middle and its size, give the big photo more or less room, mirror, flip or turn it, and set the spacing, the corners (round on every shape, not only boxes) and the margin. Photos left over when there are fewer frames come back when you add frames again.',
+        try: { type: 'link', href: '/layouts?template=k3-wave&format=ig-post', label: 'Try the wave collage' },
+      },
+      {
+        icon: 'rows', tone: 'violet', title: 'Stacked strips, up to 12',
+        short: 'Photos stacked in strips, from 2 up to 12, for posts and stories.',
+        text: 'Photos stacked one under another in strips, now from 2 up to 12 of them: a story of your day, a recipe step by step, a whole trip. They can be columns instead, and their edges slanted or wavy like any other collage.',
+        try: { type: 'link', href: '/layouts?template=k6-rows&format=ig-story', label: 'Try six strips' },
+      },
+      {
+        icon: 'rows', tone: 'mint', title: 'Edit on a phone and see it',
+        short: 'Your design fits above the open panel, and grab bars resize panels and preview.',
+        text: 'On phones in Layouts, your design now shrinks to fit above the open panel, so you see every change as you make it. The panels and the settings for what you selected have a grab bar on top: drag it (or the panel’s title) up for more controls or down for a bigger design; it settles at a third, half or nearly the whole screen and remembers the size you like. Flick it down to put it away, or tap the bar to switch between half and tall. In the studio, a grab bar under the preview makes it bigger or smaller.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'crop', tone: 'pink', title: 'Zoom and resize photos with your fingers',
+        short: 'Pinch a photo bigger or smaller, and zoom it in its frame with a slider.',
+        text: 'On phones, pinch with two fingers to make what you selected bigger or smaller; on a collage’s photo, the pinch zooms the photo in its frame instead. Move in frame brings the photo up close with a zoom slider, − and +, a button to fill the frame again and Done, so you can drag it any way and zoom in or out (on a computer the same bar is there, and scrolling zooms too). The handles are easier to catch with a finger, and the tabs at the bottom open their panel while a photo is selected.',
+        try: { type: 'link', href: '/layouts?template=k4-grid&format=ig-post', label: 'Open a collage' },
+      },
+      {
+        icon: 'palette', tone: 'blue', title: 'No background: a plain color',
+        short: 'White, cream, gray, black or any color instead of a background design.',
+        text: 'The Background panel in Layouts now starts with a plain color for when you want no design behind your page: white, cream, light gray, charcoal, black, or any color you pick. It is the exact color (no grain, glow or movement), the text turns dark or light to stay readable, and you can change the color later under Adjust.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'image', tone: 'violet', title: 'Transparent PNG',
+        short: 'Export PNGs with no background: only your photos, text, shapes and icons.',
+        text: 'In Layouts’ Export, turn on Transparent background under PNG and the pictures leave the background out: what you put on the page is all there is, see-through around it, ready to go over a video, a slide or another design. The preview shows the see-through part as gray squares.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'phone', tone: 'amber', title: 'No more zooming by accident',
+        short: 'A double tap or a pinch no longer zooms the whole page in the studio and Layouts.',
+        text: 'On phones and tablets the studio and Layouts stay at their size: tapping a button twice, pinching, or tapping a small field on an iPhone no longer zooms the whole page (pinching the design in Layouts still sizes and zooms it). In the Layouts timeline, bars and keyframes follow your finger, a bar of something not selected yet moves on the first try, and selecting something keeps the timeline in view (Settings brings up its settings).',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'image', tone: 'pink', title: 'Photos you can really adjust',
+        short: 'Brightness, contrast and the rest now work on iPhone and iPad, plus hue, fade, vignette and grain.',
+        text: 'On iPhone, iPad and Safari, a photo’s brightness, contrast, saturation, black and white and blur did nothing; they work everywhere now, and so do soft glow shapes. New: hue, a matte fade, a vignette and film grain, a Reset button, Show the whole photo or fill the frame, and Frame to photo, which gives the frame the photo’s shape. In a collage, Photo width and Photo height make one photo bigger (the photos beside it make room), and a photo keeps its adjustments when you change the collage.',
+        try: { type: 'link', href: '/layouts?template=k4-grid&format=ig-post', label: 'Open a collage' },
+      },
+      {
+        icon: 'film', tone: 'violet', title: 'Transparent videos',
+        short: 'Export videos with no background: a see-through WebM, or every frame as a PNG.',
+        text: 'Turn on Transparent background under Video in Layouts’ Export: your animated text, photos and shapes move over nothing. A WebM video plays see-through in Chrome, Edge and Firefox, on websites, in Canva and OBS; PNG frames (every frame, numbered, in a ZIP) go into Premiere, After Effects, DaVinci Resolve or Final Cut as an image sequence.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'Sliders that go as far as you need',
+        short: 'A preset’s values are never cut back by a slider, and objects can be much bigger.',
+        text: 'Some presets use values beyond what their sliders showed (Phantom Arc’s second moon is 1.46, its slider stopped at 1.2), and touching the slider cut them back. Now a slider grows to hold its value with room to go further, you can type a value past its end, keyframes take those values too, and an object’s size goes up to 2.5. While a keyframed design plays, the tabs for its objects, patterns, text, shadows and shapes now take the first click (they were rebuilt several times a second, which could swallow a tap).',
+        try: { type: 'preset', id: 'aura-phantom-arc', label: 'Open Phantom Arc' },
+      },
+      {
+        icon: 'film', tone: 'mint', title: 'Sharper video exports',
+        short: 'Videos use the browser’s software encoder, which keeps to the quality asked for.',
+        text: 'Many devices’ hardware video encoders spend far fewer bits than asked on soft gradients, and the video came out blocky and smeared. Exports from the studio and Layouts now use the browser’s software encoder where it has one (an export isn’t live, so it can take its time), and the hardware one only where it doesn’t.',
+        try: { type: 'link', href: '/studio', label: 'Open the studio' },
+      },
+    ],
+  },
+  {
+    id: '2026-09-30',
+    date: '2026-09-30',
+    title: 'Layouts: posts, stories and carousels',
+    summary: 'A new part of Hueloop for social media, on your moving backgrounds: templates, kits for nine lines of work with bold signature designs, your own brand kit, photo collages, animation with keyframes, videos, 3D shapes, 3D letters and 99 fonts. And in the studio: shadows of leaves, windows, detailed plants and objects, or your own picture.',
+    items: [
+      {
+        icon: 'layout', tone: 'violet', title: 'Layouts',
+        short: 'Posts, stories and carousels for every app, on backgrounds that move.',
+        text: 'Pick where you are posting (Instagram, TikTok, LinkedIn, Facebook, X, Pinterest or YouTube), start from a template, add your photos and your words, and export. Every part can be changed, and the background can move.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'contrast', tone: 'amber', title: 'Shadows',
+        short: 'Shadows of leaves, windows, detailed plants and objects, or your own picture.',
+        text: 'A new Shadows layer in the studio casts soft shadows over any design, as if the light came through palm fronds, a leafy branch, monstera leaves, a window, blinds, an arched window or a whole arcade, or a garden trellis, or past a shape like a #, a star, an asterisk or a triangle. Sixteen detailed silhouettes cast true-to-life shadows: a fern, pampas, eucalyptus, olive, banana and fan palm leaves, monstera, a trailing vine, grass, ginkgo, tulips in a vase, dried flowers, a window grille, lace, a pendant lamp and a wine glass. Or use your own picture: a PNG cut-out, or a photo of something on a plain background, casts its outline. Move, turn and size each one, make it softer (as if it were farther from the wall) or darker, and watch it sway in the breeze in a seamless loop. Mix soft and sharp ones for depth.',
+        try: { type: 'section', id: 'shadows', label: 'Open Shadows' },
+      },
+      {
+        icon: 'image', tone: 'mint', title: 'Shadow play presets',
+        short: 'Twenty-three light-and-shadow backgrounds, from ferns to floating 3D shapes.',
+        text: 'Twenty-three backgrounds of light and shadow, with room for your words: Palm Grid (a white wall with a dotted grid, palm shadows and a big soft #), Depth Marks, Fern Depth (ferns at three depths over graph paper), Floating Plus and Glass Ring (a 3D object hovering over grid paper with its shadow below), Eucalyptus, Pampas Hour, Tulip Still Life, Vine Wall, Meadow Dusk, Fan Palm Noon, Wine Hour, Arch Light, Sun Arcade, Moon Arch, Garden Trellis, Blush Shapes, Blueprint Palms, Window Light, Monstera Blinds, Noir Blinds, Golden Palms and Shadow Geometry. Every leaf, window, object and shape in them can be moved and changed.',
+        presets: ['palm-grid', 'fern-depth', 'floating-plus', 'pampas-hour', 'depth-marks'],
+        try: { type: 'preset', id: 'palm-grid', label: 'Try Palm Grid' },
+      },
+      {
+        icon: 'text', tone: 'violet', title: '3D letters',
+        short: 'Text that stands off the page like letters on a wall, with its own shadow.',
+        text: 'Text in Layouts can now stand off the page like letters on a wall: give it depth, with its sides in a color of their own, and a shadow on the background that falls the way you choose. Four new text styles use them (Wall letters, Paper letters, Floating and Retro 3D), and two new templates, Shadow wall and Paper letters, come on the shadow backgrounds. Find them under 3D when a text is selected.',
+        try: { type: 'link', href: '/templates/instagram-post', label: 'See the templates' },
+      },
+      {
+        icon: 'brand', tone: 'mint', title: 'Your brand kit',
+        short: 'Your logo, colors and fonts in every template, on every device.',
+        text: 'Add your logo, colors and fonts once in the new Brand panel in Layouts. Every template you pick is then built in your fonts and your main color, with your logo in a free corner (in white or black where its own colors wouldn’t show) and your name and handle filled in. Put your brand on a layout you already made in one click, keeping your words and photos. Signed in, your kit is the same on every device.',
+        try: { type: 'link', href: '/layouts', label: 'Set up your brand' },
+      },
+      {
+        icon: 'globe', tone: 'violet', title: 'Template pages',
+        short: 'Every template by line of work and by format, one click from Layouts.',
+        text: 'Browse every template by line of work (fitness, beauty, salons, restaurants, real estate and more) and by format (Instagram posts, stories and carousels, TikTok, YouTube thumbnails, LinkedIn carousels, Pinterest pins and photo collages). One click opens a template in Layouts, ready for your photos.',
+        try: { type: 'link', href: '/templates/', label: 'Browse templates' },
+      },
+      {
+        icon: 'comment', tone: 'mint', title: 'Contact us',
+        text: 'Share an idea, report a bug or ask a question from the new Contact button at the bottom of the side rail, in the studio and in Layouts (on phones: in this window, below). Bug reports can include the technical details that help us fix things fast, and if you leave your email we’ll write back.',
+        try: { type: 'tool', id: 'contact', label: 'Contact us' },
+      },
+      {
+        icon: 'gift', tone: 'mint', title: 'Layouts is free',
+        text: 'Every template, kit, background and export option in Layouts is free to use, with no mark on your posts. Free accounts get 2 exports a day (a whole carousel counts as one); Pro exports are unlimited.',
+        try: { type: 'link', href: '/layouts', label: 'Make a post' },
+      },
+      {
+        icon: 'pages', tone: 'pink', title: 'Carousels',
+        text: 'Choose how many pages. Carousel templates build a cover, content pages and an end page, with page numbers that update themselves. Turn on Seamless and one background runs across every page, with photos that cross from one page to the next.',
+        try: { type: 'link', href: '/layouts', label: 'Make a carousel' },
+      },
+      {
+        icon: 'grid', tone: 'violet', title: 'Photo collages',
+        text: 'Collages for 2 to 12 photos: grids, mosaics, strips, masonry, a film strip, a polaroid pile, a scrapbook and a mood board in your background’s colors. Add several photos at once and they fill the frames in order, drag one photo onto another to swap them, and set the spacing, corners and margin with a slider. Or start a new layout as a collage.',
+        try: { type: 'link', href: '/layouts', label: 'Make a collage' },
+      },
+      {
+        icon: 'grid', tone: 'pink', title: 'Collages made for stories',
+        text: 'Ten more collages designed for 9:16 first: diagonal and slanted splits, a photo booth strip, My week with a label for each day, a magazine cover, a title band, a gallery wall, Top three, a checkerboard of photos and words, and a scattered photo dump. Pick “For stories” to see them, and on a story they come first.',
+        try: { type: 'link', href: '/layouts', label: 'Make a story' },
+      },
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Beauty & makeup kit',
+        text: 'Templates for makeup artists, skincare brands, salons, lash and brow studios and nail techs: new launches, before and after, get the look, AM and PM routines, price lists, open booking days, offers, client reviews, tips, shade ranges, key ingredients, this or that, giveaways, meet the artist and a lookbook, plus tutorial, routine, review and services carousels. They come with soft serif and script type, and pastel, peach, gold and velvet backgrounds. Pick it when you start a new layout, or at the top of Templates.',
+        try: { type: 'link', href: '/layouts', label: 'Open the kit' },
+      },
+      {
+        icon: 'layout', tone: 'amber', title: 'Kits for eight more lines of work',
+        text: 'Hair & nails, Food & café, Fitness & coaching, Real estate, Fashion & boutique, Weddings & events, Small business & coaches, and Travel: about a dozen page templates and two carousels each, in their own type, colors and backgrounds. Menus and price lists, opening hours, class schedules, itineraries and wedding timelines, open houses and save-the-dates, key facts for a listing or a trip budget, offers, reviews, tips, lookbooks, polls and open booking days. Pick one under Kits in Templates, or with Made for when you start a layout.',
+        try: { type: 'link', href: '/layouts', label: 'Browse the kits' },
+      },
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Bold signature designs for every kit',
+        text: 'Each kit now opens with designs in the style people save for that line of work. Fitness goes bold and cinematic: huge leaning capitals, words echoed in outline, photos cut on the diagonal, a movie poster, a new PR, a class drop, a sale and a weekly-split carousel, on new red-lit and stage-light backgrounds. Their photos leave room for the background, so it shows (and changes) behind the words. Food gets retro sign lettering and a black and white daily paper; real estate a quiet-luxury listing and a Sold poster; fashion a magazine cover and an editorial crop; weddings an oversized date and a photo invite; business a bento grid and a big statement; travel a postcard with a stamp and a retro poster; beauty and salons a word behind the photo.',
+        try: { type: 'link', href: '/layouts', label: 'See the new designs' },
+      },
+      {
+        icon: 'text', tone: 'violet', title: 'Outlined, hollow and slanted text',
+        text: 'Give any text an outline in its own color, make the letters hollow (just the outline), or lean them forward like italic in any font, box and all. Find them under Outline and Slant when a text is selected.',
+      },
+      {
+        icon: 'layout', tone: 'blue', title: 'Layouts in the studio',
+        text: 'The studio’s Layouts button now shows what it makes: real templates drawn on the design you are working on, the format to start in (post, story, carousel, square, thumbnail or pin) and the kits. Pick one and it opens in Layouts with your design as the background. The same, bigger, is in the new Layouts panel in the side rail.',
+        try: { type: 'tool', id: 'layouts', label: 'Open the Layouts panel' },
+      },
+      {
+        icon: 'motion', tone: 'violet', title: 'Animation and keyframes',
+        text: 'Make text, photos, shapes and icons come in (fade, rise, slide, zoom, pop, blur, wipe, typewriter or word by word), go out, or float, pulse, sway and spin while the page plays. Open Animate for a timeline: drag the bars to change when and how fast, animate a whole page in one click, or add keyframes and move things at other moments to give them a path. Preview plays it, and video exports carry it, even on a still background.',
+        try: { type: 'link', href: '/layouts', label: 'Animate a layout' },
+      },
+      {
+        icon: 'image', tone: 'blue', title: 'Your photos and videos in any frame',
+        text: 'Template frames are plain black until your photo goes in, and say “Upload photo”: click it to put yours in. Upload or drop photos and videos, put them in boxes, circles, arches, pills or hearts, move and zoom them inside their frames, and adjust brightness, contrast, warmth, black and white and more.',
+      },
+      {
+        icon: 'video', tone: 'pink', title: 'Videos',
+        text: 'MP4, MOV or WebM clips up to 250 MB and 3 minutes play right in their frames. Pick the part to play (up to 60 seconds), and video exports carry it frame by frame, with its sound. Everything stays in your browser.',
+      },
+      {
+        icon: 'cube', tone: 'blue', title: '3D shapes',
+        text: 'Twelve 3D shapes in glass, chrome, clay or rainbow film: they bend and mirror your background, and turn as it plays. Move, size and roll them on the page like anything else.',
+      },
+      {
+        icon: 'text', tone: 'amber', title: '99 fonts',
+        text: 'Popular fonts from Inter, Poppins and Playfair to Bebas Neue, Pacifico and Permanent Marker, with a picker that shows each in its own letters, grouped by kind and searchable. Twenty ready-made text styles use them.',
+      },
+      {
+        icon: 'text', tone: 'mint', title: 'Templates that stay readable',
+        text: 'Page templates lay themselves out for each shape and pick dark or light text for the part of the background each line sits on. Change the background and the text colors follow. Your name, handle and website fill themselves in.',
+      },
+      {
+        icon: 'download', tone: 'amber', title: 'Ready for every app',
+        text: 'A PNG or JPG per page, a numbered ZIP for carousels, a PDF for LinkedIn document posts, or MP4 video with the background moving. The app areas of stories and reels are marked, and on phones files go straight to the share sheet.',
+      },
+      {
+        icon: 'sliders', tone: 'mono', title: 'Backgrounds from the studio',
+        text: 'Every preset is a background, with its colors and controls in Layouts. For more, open a background in the studio and bring it back with one click, or send any studio design to Layouts from its Layouts button or panel.',
+      },
+    ],
+  },
+  {
+    id: '2026-09-29',
+    date: '2026-09-29',
+    title: '3D symbols, 12 new presets and palette previews',
+    summary: 'Everything that arrived on September 29, in one place.',
+    items: [
+      {
+        icon: 'grid', tone: 'mint', title: '8 new presets with background marks',
+        text: 'In the spirit of Blue Signal, each with its own drawn marks and objects: Radar Sweep, Plus Field, Asterisk Pop, Hash Night, Star Drift, Swiss Grid, Orbit Lines and HUD Frame.',
+        presets: ['radar-sweep', 'plus-field', 'asterisk-pop', 'hash-night', 'swiss-grid', 'orbit-lines'],
+        try: { type: 'filter', id: 'new', label: 'See the New presets' },
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Four presets from your references',
+        text: 'Ember Ribbon, a flowing ribbon of fine lines with drifting dust; Green Glow, a soft grainy glow; Glass Beam, a beam of light bent by a glass disc; and Dot Horizon, a quiet field of dots under a moving wave line.',
+        presets: ['ember-ribbon', 'green-glow', 'glass-beam', 'dot-horizon'],
+        try: { type: 'filter', id: 'new', label: 'See the New presets' },
+      },
+      {
+        icon: 'cube', tone: 'blue', title: '3D + * # and ★',
+        text: 'Plus, asterisk, hash and star join the 3D shapes, in glass, chrome, clay or pearl. Roundness makes their arms thicker and softer.',
+        try: { type: 'section', id: 'objects', add: 'shape3d', label: 'Add a 3D shape' },
+      },
+      {
+        icon: 'curve', tone: 'pink', title: 'Dots with a wave edge',
+        text: 'In Dots, Wave edge keeps the dots below (or above) a wavy line that moves like a sound wave. Set its height, how tall and detailed the waves are, how soft the edge is and how many times it rolls per loop.',
+        try: { type: 'preset', id: 'dot-horizon', label: 'Try Dot Horizon' },
+      },
+      {
+        icon: 'film', tone: 'amber', title: 'A faster, smoother studio',
+        text: 'Designs now draw several times faster, so motion stays smooth and sharp: each design is drawn with only the features it uses. The studio opens about twice as fast, the preset list appears at once, and the glow behind the panels, the thumbnails and the glass panels no longer make the page wait for the graphics card while the preview plays. When you pick a palette, a color variation or another preset, the glow drifts to the new colors instead of flashing, and the design itself changes at once.',
+        try: { type: 'section', id: 'colors', label: 'Open Colors' },
+      },
+      {
+        icon: 'grid', tone: 'mint', title: 'Tidier preset categories',
+        text: 'Clean now holds only light, calm, minimal designs; darker ones like Dusk Lens and Blue Signal moved to Glass and Sun & space. Two new categories: 3D, every design built around a 3D object, and Neon, glowing lines and light on dark. Every tab was checked, so each preset sits where it looks like it belongs.',
+        try: { type: 'filter', id: 'clean', label: 'See Clean presets' },
+      },
+      {
+        icon: 'image', tone: 'blue', title: 'See each palette before you pick it',
+        text: 'The palettes of Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk and Skyline show as small previews of your design in those colors, drawn with your current settings. The one in use has a check.',
+        try: { type: 'preset', id: 'garden-wash', label: 'Try Garden Wash' },
+      },
+      {
+        icon: 'film', tone: 'mono', title: 'Smoother loops',
+        text: 'A few presets whose colors flowed a fraction of a cycle per loop now flow whole cycles, so the end of the loop leads straight back into the start.',
+      },
+    ],
+  },
+  {
+    id: '2026-09-28',
+    date: '2026-09-28',
+    title: 'A big update: 3D shapes, eight new styles and color tools',
+    summary: 'Everything that arrived on September 28, in one place.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Five new presets',
+        text: 'Dusk Lens, a glass ball holding the horizon; Voice Orb, ribbons of light in dark glass; Spectrum Eclipse; Event Horizon, a black hole in grainy light; and Wave Sphere, a sphere of dots folding like cloth.',
+        presets: ['dusk-lens', 'voice-orb', 'spectrum-eclipse', 'event-horizon', 'wave-sphere'],
+        try: { type: 'filter', id: 'new', label: 'See the New presets' },
+      },
+      {
+        icon: 'cloud', tone: 'blue', title: 'Eight new styles',
+        text: 'Sky (drifting clouds), Aurora (curtains of light over a starry night), Flow, Retro, Mist (mountain ranges in haze), Watercolor (washes of paint on paper), Silk (draped fabric) and Skyline (a city with lit windows and a reflection). Each has one preset in Styles, and its other palettes are its color variations: Blue Sky at golden hour, at night or in a storm. Pick them in Shape, with their own controls.',
+        presets: ['blue-sky', 'northern-lights', 'blue-ridge', 'garden-wash', 'city-dusk'],
+        try: { type: 'filter', id: 'styles', label: 'See the Styles' },
+      },
+      {
+        icon: 'cube', tone: 'blue', title: '3D shapes',
+        text: 'A sphere, donut, cube, pill, gem and more, in glass (it bends the design behind it), chrome (it mirrors it), clay or pearl, with a soft shadow. They spin, tumble or rock without a jump when the loop starts again.',
+        try: { type: 'section', id: 'objects', add: 'shape3d', label: 'Add a 3D shape' },
+      },
+      {
+        icon: 'shapes', tone: 'pink', title: 'Shapes',
+        text: 'Lines, arrows, rectangles, circles, corner brackets, crosses, stars, squiggles and arcs, clean or hand-drawn. Draw them right on the canvas, and let them draw themselves on, pulse, blink, drift or wiggle.',
+        try: { type: 'section', id: 'shapes', label: 'Open Shapes' },
+      },
+      {
+        icon: 'tag', tone: 'pink', title: 'Color names and contrast',
+        text: 'Colors, above the canvas, tags every color with a name, its hex code and how white and black text read on it (AAA, AA, AA+ or Fail); click one to copy it. Contrast shades the parts of the design where text would be hard to read.',
+        try: { type: 'tool', id: 'labels', label: 'Show color names' },
+      },
+      {
+        icon: 'copy', tone: 'blue', title: 'Copy, Figma and palette cards',
+        text: 'Copy the image (Ctrl+Shift+C) to paste anywhere, export SVG for Figma with the picture and your text as separate layers, or download a palette card with every color’s name, codes and contrast.',
+        try: { type: 'export', tab: 'image', label: 'Open Image export' },
+      },
+      {
+        icon: 'globe', tone: 'mint', title: 'Your design as a web page',
+        text: 'The live wallpaper can be a whole web page: your headline, a line of text and a button over the moving design, in one HTML file.',
+        try: { type: 'export', tab: 'wallpaper', label: 'Make a web page' },
+      },
+      {
+        icon: 'sliders', tone: 'violet', title: 'More text',
+        text: 'Add titles, names, dates and small labels next to the main text, each with its own font, size, color, rounded label and place. Drag the numbered handles on the canvas to move them.',
+        try: { type: 'section', id: 'text', label: 'Open Text' },
+      },
+      {
+        icon: 'dice', tone: 'amber', title: 'Surprise within a style',
+        text: 'Under the palettes of each new style, one click for another palette, new settings and a new seed of the same style.',
+        try: { type: 'section', id: 'shape', label: 'Open Shape' },
+      },
+      {
+        icon: 'palette', tone: 'mono', title: '14 mono palettes',
+        text: 'Film Noir, Hard Contrast, Graphite, Pearl, Selenium, Cyanotype, Charcoal & Cream, Mocha, Gold Leaf, Sage, Slate, Deep Teal, Dusty Rose and Plum. They keep your lights and darks and turn everything to one tone.',
+        try: { type: 'palettes', group: 'mono', label: 'Open Mono palettes' },
+      },
+      {
+        icon: 'grid', tone: 'mint', title: '12 clean presets',
+        text: 'Blue Signal, Sketchbook, Glass Donut, Chrome Pill, Clay Pair, Soap Orb, Gem Light, Editorial, Neon Outline, Soft Horizon, Studio Gray and Blueprint.',
+        try: { type: 'filter', id: 'clean', label: 'See Clean presets' },
+      },
+      {
+        icon: 'globe', tone: 'blue', title: 'New looks for objects',
+        text: 'Planet has a Voice surface (a dark glass orb with flowing ribbons of light), Sun has a Window style that shows your design through a round opening, the lens orb has Edge bend, Globe 3D particles fold in Waves, and black holes can draw their light as thin loops.',
+        try: { type: 'preset', id: 'voice-orb', label: 'Try Voice Orb' },
+      },
+      {
+        icon: 'image', tone: 'amber', title: 'Drop a photo for its colors',
+        text: 'Drop a photo on “Colors from a picture” to take its palette. Trying palettes one after another no longer darkens the design.',
+        try: { type: 'section', id: 'colors', label: 'Open Colors' },
+      },
+      {
+        icon: 'bell', tone: 'amber', title: 'This window',
+        text: 'Everything new in Hueloop, in one place. A dot on the What’s new button tells you when something arrives, and NEW badges mark fresh features for a few weeks.',
+      },
+    ],
+  },
+  {
+    id: '2026-09-27',
+    date: '2026-09-27',
+    title: 'Motion bar on top, Copy prompt',
+    items: [
+      {
+        icon: 'film', tone: 'violet', title: 'A motion bar above the canvas',
+        text: 'A ruler with seconds, back to the start, jump to the previous or next keyframe, and how many times the loop plays.',
+      },
+      {
+        icon: 'copy', tone: 'blue', title: 'Copy prompt',
+        text: 'Every code format has a Copy prompt button that copies an AI prompt describing your design.',
+        try: { type: 'export', tab: 'code', label: 'Open Code export' },
+      },
+    ],
+  },
+  {
+    id: '2026-09-26',
+    date: '2026-09-26',
+    title: 'A new studio',
+    items: [
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Liquid glass',
+        text: 'Panels, menus and windows are frosted glass lit by a soft copy of your design, so the studio takes on its colors.',
+      },
+      {
+        icon: 'search', tone: 'blue', title: 'Preset browser',
+        text: 'Search by name, category or color, and browse one row per category, with favorites first.',
+        try: { type: 'filter', id: 'all', label: 'Browse presets' },
+      },
+      {
+        icon: 'send', tone: 'amber', title: 'Make a post',
+        text: 'Pick where it is going (Instagram, TikTok, YouTube and more) and get the right size, length and file type.',
+        try: { type: 'export', tab: 'post', label: 'Make a post' },
+      },
+      {
+        icon: 'dice', tone: 'mint', title: 'Remix',
+        text: 'A new take on any design within its own controls, colors and seeds, in one click.',
+      },
+      {
+        icon: 'globe', tone: 'violet', title: 'Prism Orb, Light Slab, Prism Streaks',
+        text: 'A crystal ball splitting light, a 3D block of dots, and sharp diagonal streaks of prism light.',
+        presets: ['prism-orb', 'light-slab', 'prism-streaks'],
+      },
+    ],
+  },
+  {
+    id: '2026-09-25',
+    date: '2026-09-25',
+    title: 'Accounts, code export and a home page',
+    items: [
+      { icon: 'user', tone: 'violet', title: 'Accounts', text: 'Sign in with your email to keep favorites and saved designs on every device.' },
+      { icon: 'code', tone: 'blue', title: 'Code export', text: 'CSS, Tailwind, SVG, React, SwiftUI, Flutter, design tokens, an embed and AI prompts.' },
+      { icon: 'palette', tone: 'pink', title: 'Color variations', text: 'Every preset in up to seven other color families, with a live thumbnail each.' },
+      { icon: 'sparkles', tone: 'amber', title: 'Sparks and Everyday presets', text: 'Rising sparkles, and calm backgrounds for phones, desktops, calls and slides.' },
+    ],
+  },
+  {
+    id: '2026-09-24',
+    date: '2026-09-24',
+    title: 'Hueloop is born',
+    items: [
+      { icon: 'curve', tone: 'violet', title: 'Curves, mesh and eight shape modes', text: 'Sculpt how color flows with X and Y curves, or drag mesh points on the canvas.' },
+      { icon: 'key', tone: 'amber', title: 'Keyframes and waves', text: 'Animate almost anything, with seamless loops for video and live wallpapers.' },
+      { icon: 'globe', tone: 'blue', title: 'Objects, glass and layers', text: 'Suns, black holes, bubbles, halos, light lines, glass panes, patterns, dots, pictures and text.' },
+    ],
+  },
+];
+
+export const LATEST = RELEASES[0].id;
+
+/** When each feature arrived; its NEW badge shows for NEW_DAYS after that. */
+const FEATURES = {
+  'grid-marks': '2026-10-05',
+  crt: '2026-10-05',
+  afterimage: '2026-10-05',
+  earth: '2026-10-05',
+  shadows: '2026-09-30',
+  'new-presets': '2026-09-28',
+  shape3d: '2026-09-28',
+  shapes: '2026-09-28',
+  clean: '2026-09-28',
+  mono: '2026-09-28',
+  voice: '2026-09-28',
+  window: '2026-09-28',
+  'globe-waves': '2026-09-28',
+  'whats-new': '2026-09-28',
+  styles: '2026-09-28',
+  styles2: '2026-09-28',
+  'color-check': '2026-09-28',
+  'more-text': '2026-09-28',
+  'dot-wave': '2026-09-29',
+  layouts: '2026-09-30',
+  lumen: '2026-10-01',
+  ribbon: '2026-10-01',
+  texture: '2026-10-01',
+  film: '2026-10-01',
+  pools: '2026-10-01',
+};
+const NEW_DAYS = 42;
+
+export function isNew(key, now = Date.now()) {
+  const d = FEATURES[key];
+  return !!d && now - Date.parse(`${d}T00:00:00Z`) < NEW_DAYS * 864e5;
+}
+
+export function formatDate(iso) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  return d.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+const SEEN_KEY = 'hueloop:seenRelease';
+export function hasUnseen() {
+  try {
+    return localStorage.getItem(SEEN_KEY) !== LATEST;
+  } catch {
+    return false;
+  }
+}
+export function markSeen() {
+  try {
+    localStorage.setItem(SEEN_KEY, LATEST);
+  } catch {
+    /* storage unavailable */
+  }
+}
