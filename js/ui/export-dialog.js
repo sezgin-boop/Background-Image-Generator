@@ -9,7 +9,8 @@ import {
 } from '../export.js';
 import { luminance } from '../color-names.js';
 import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS } from '../codegen.js';
-import { encodeShare, hydrate } from '../state.js';
+import { encodeShare, hydrate, clone } from '../state.js';
+import { startJob } from './background-job.js';
 import { proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT, FREE_MAX_FPS, FREE_VIDEO_QUALITY, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
 import { ALL_SIZES } from '../presets.js';
@@ -140,6 +141,12 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const get = (k) => () => prefs[k];
   let busy = false;
   let abort = null;
+  // A video, GIF or pack render: it keeps going when the window is closed (see background-job.js).
+  let job = null;
+  function startRender(label) {
+    job = startJob({ label, onShow: () => open(), onCancel: () => abort?.abort() });
+    closeBtn.disabled = false;
+  }
 
   // ---- Free exports: 5 a day and 20 a month, counted with the account (Pro is unlimited).
   const quotaNotes = [];
@@ -452,10 +459,16 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
         postProgress.start();
         postCancel.hidden = false;
         postBtn.hidden = true;
-        const st = postState(p, 'video');
+        // A copy: the design can be edited while it renders.
+        const st = clone(postState(p, 'video'));
+        startRender(`Rendering for ${p.name}`);
         const res = await exportVideo(st, {
           container: 'mp4', short: 1080, fps: 30, quality: 'high', loops: bounces(st) ? 2 : 1, watermark,
-          onProgress: (v) => postProgress.set(v), signal: abort.signal,
+          onProgress: (v) => {
+            postProgress.set(v);
+            job?.set(v);
+          },
+          signal: abort.signal,
         });
         saved = await downloadBlob(res.blob, `${name}.${res.ext}`);
         const mb = (res.blob.size / 1048576).toFixed(1);
@@ -480,6 +493,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       postCancel.hidden = true;
       postBtn.hidden = false;
       abort = null;
+      job?.end(saved ? 'Video saved' : null);
+      job = null;
       setWorking(false);
       if (!saved) await account?.releaseExport(ticket);
       syncQuota();
@@ -873,7 +888,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       feet));
   const backdrop = h('div', { class: 'modal-backdrop', hidden: true }, dialog);
   backdrop.addEventListener('pointerdown', (e) => {
-    if (e.target === backdrop && !busy) close();
+    if (e.target === backdrop) close();
   });
   document.body.append(backdrop);
 
@@ -992,7 +1007,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     busy = on;
     setBusy?.(on);
     [imgBtn, copyBtn, cardBtn, vBtn, packBtn, postBtn].forEach((b) => (b.disabled = on));
-    closeBtn.disabled = on;
+    // An image is quick: the window stays until it's done. A render can be left to run (job).
+    closeBtn.disabled = on && !job;
   }
 
   async function doImage() {
@@ -1079,16 +1095,32 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   async function doPack() {
     setWorking(true);
     packProgress.start();
+    const st = clone(store.state);
+    const name = `${slug(st.name)}-wallpapers.zip`;
+    abort = new AbortController();
+    startRender('Making the wallpaper pack');
+    let saved = false;
     try {
-      const res = await exportPack(store.state, getLoopT(), { ids: prefs.pack, format: prefs.format, quality: prefs.quality, onProgress: (p) => packProgress.set(p) });
-      if (await downloadBlob(res.blob, `${slug(store.state.name)}-wallpapers.zip`)) {
-        toast(`Saved ${res.count} wallpapers · ${(res.blob.size / 1048576).toFixed(1)} MB`);
-      }
+      const res = await exportPack(st, getLoopT(), {
+        ids: prefs.pack, format: prefs.format, quality: prefs.quality, signal: abort.signal,
+        onProgress: (p) => {
+          packProgress.set(p);
+          job?.set(p);
+        },
+      });
+      saved = await downloadBlob(res.blob, name);
+      if (saved) toast(`Saved ${res.count} wallpapers · ${(res.blob.size / 1048576).toFixed(1)} MB`);
     } catch (e) {
-      console.error(e);
-      toast(e.message || 'Pack export failed', { error: true });
+      if (e.name === 'AbortError') toast('Export cancelled');
+      else {
+        console.error(e);
+        toast(e.message || 'Pack export failed', { error: true });
+      }
     } finally {
       packProgress.stop();
+      abort = null;
+      job?.end(saved ? 'Pack saved' : null);
+      job = null;
       setWorking(false);
       update();
     }
@@ -1104,13 +1136,22 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     cancelBtn.hidden = false;
     vBtn.hidden = true;
     const isGif = prefs.vformat === 'gif';
+    // A copy: the design can be edited while it renders.
+    const st = clone(shaped(store.state));
+    const fps = isGif ? prefs.gifFps : effFps();
+    startRender(isGif ? 'Rendering GIF' : 'Rendering video');
     try {
-      const opts = { loops: effLoops(), watermark: !isPro() && proContent(store.state).length > 0, onProgress: (p) => vProgress.set(p), signal: abort.signal };
+      const opts = {
+        loops: effLoops(), watermark: !isPro() && proContent(st).length > 0, signal: abort.signal,
+        onProgress: (p) => {
+          vProgress.set(p);
+          job?.set(p);
+        },
+      };
       const res = isGif
-        ? await exportGif(shaped(store.state), { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
-        : await exportVideo(shaped(store.state), { ...opts, container: prefs.vformat, short: effShort(), fps: effFps(), quality: effQuality() });
-      const fps = isGif ? prefs.gifFps : effFps();
-      saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
+        ? await exportGif(st, { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
+        : await exportVideo(st, { ...opts, container: prefs.vformat, short: effShort(), fps, quality: effQuality() });
+      saved = await downloadBlob(res.blob, `${slug(st.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
       const mb = (res.blob.size / 1048576).toFixed(1);
       if (!saved) {
         // The save was declined or failed; downloadBlob already said why.
@@ -1132,6 +1173,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       cancelBtn.hidden = true;
       vBtn.hidden = false;
       abort = null;
+      job?.end(saved ? (isGif ? 'GIF saved' : 'Video saved') : null);
+      job = null;
       setWorking(false);
       if (!saved) await account?.releaseExport(ticket);
       syncQuota();
@@ -1178,7 +1221,11 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
 
   let lastFocus = null;
   function open(tab) {
-    if (tab) prefs.tab = tab;
+    // While a render runs, the window opens where it is, to show it.
+    if (job) {
+      job.pill(false);
+      tab = null;
+    } else if (tab) prefs.tab = tab;
     // The Export button opens a regular export tab, even after a post was made.
     else if (prefs.tab === 'post') prefs.tab = store.state.output === 'still' ? 'image' : 'video';
     // "Make a post" starts from the list of places, with the last one picked highlighted.
@@ -1190,9 +1237,11 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     tabBtns.find((_, i) => tabs[i].id === prefs.tab)?.focus();
   }
   function close() {
-    if (busy) return;
+    // A render goes on with the window closed; an image or a copy is done in a moment.
+    if (busy && !job) return;
     backdrop.classList.remove('show');
     backdrop.hidden = true;
+    job?.pill(true);
     lastFocus?.focus?.();
   }
   document.addEventListener('keydown', (e) => {

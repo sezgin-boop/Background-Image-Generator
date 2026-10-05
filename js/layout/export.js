@@ -11,6 +11,8 @@ import { renderFrame } from '../frame.js';
 import { fontsReady } from '../layers.js';
 import { LAYOUT_EXPORTS_DAY } from '../pro.js';
 import { rgbaToI420, I420_COLOR_SPACE } from '../yuv.js';
+import { nextTask, encoderRoom } from '../yield.js';
+import { startJob } from '../ui/background-job.js';
 import { zipStore } from '../zip.js';
 import { formatById, pageBg, timelineLength } from './doc.js';
 import { drawPage, picturesReady, fontsReadyFor, bounds } from './draw.js';
@@ -19,7 +21,6 @@ import { jpegPdf } from './pdf.js';
 import { beginExport as startVideos, exportAt, endExport as endVideos, videoLength, videoCount, pageSound, hasVideos, isVideo } from './media.js';
 import { pageAnimated, docAnimated } from './anim.js';
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIME = { png: 'image/png', jpg: 'image/jpeg' };
 
 
@@ -123,7 +124,7 @@ async function pagePictures(doc, idx, { scale = 1, format = 'png', clear = false
       const blob = await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this picture.'))), MIME[format], 0.94));
       out.push({ blob, i, W, H });
       onProgress?.((k + 1) / idx.length);
-      await wait(0);
+      await nextTask();
     }
   } finally {
     endVideos();
@@ -161,7 +162,7 @@ async function encodeSound(muxer, buf, codec) {
     const ad = new AudioData({ format: 'f32-planar', sampleRate: buf.sampleRate, numberOfFrames: len, numberOfChannels: 2, timestamp: Math.round((i / buf.sampleRate) * 1e6), data });
     enc.encode(ad);
     ad.close();
-    while (enc.encodeQueueSize > 8) await wait(1);
+    await encoderRoom(enc, 8);
   }
   await enc.flush();
   enc.close();
@@ -191,7 +192,7 @@ async function mp4Sink(W, H, fps, sound, audio) {
       const frame = new VideoFrame(yuv, { format: 'I420', codedWidth: W, codedHeight: H, colorSpace: I420_COLOR_SPACE, timestamp: Math.round((f * 1e6) / fps), duration: Math.round(1e6 / fps) });
       enc.encode(frame, { keyFrame: key });
       frame.close();
-      while (enc.encodeQueueSize > 4) await wait(2);
+      await encoderRoom(enc, 4);
     },
     async finish() {
       await enc.flush();
@@ -284,7 +285,8 @@ async function webmAlphaSink(W, H, fps, sound) {
       encA.encode(b, { keyFrame: key });
       a.close();
       b.close();
-      while (encC.encodeQueueSize > 4 || encA.encodeQueueSize > 4) await wait(2);
+      await encoderRoom(encC, 4);
+      await encoderRoom(encA, 4);
     },
     async finish() {
       await Promise.all([encC.flush(), encA.flush()]);
@@ -446,7 +448,7 @@ async function pageVideos(doc, idx, { fps = 30, loops = 1, brand, onProgress, si
       }
       if (f % 2 === 0) {
         onProgress?.(((f + 1) / total) * 0.95);
-        await wait(0);
+        await nextTask();
       }
     }
     const done = [];
@@ -499,8 +501,9 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
       h('div', { class: 'btn-row lp-exp-btns' }, goBtn, shareBtn, cancelBtn)));
   const backdrop = h('div', { class: 'modal-backdrop', hidden: true }, modal);
   document.body.append(backdrop);
-  backdrop.addEventListener('pointerdown', (e) => e.target === backdrop && !busy && close());
-  document.addEventListener('keydown', (e) => !backdrop.hidden && e.key === 'Escape' && !busy && close());
+  // Closing while it exports leaves it running in the background (see background-job.js).
+  backdrop.addEventListener('pointerdown', (e) => e.target === backdrop && close());
+  document.addEventListener('keydown', (e) => !backdrop.hidden && e.key === 'Escape' && close());
 
   const canShareFiles = (() => {
     try {
@@ -512,6 +515,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
 
   let busy = false;
   let abort = null;
+  let job = null;
 
   function seg(el, options, key, onSet) {
     el.replaceChildren(...options.map((o) => h('button', {
@@ -583,7 +587,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
         : many ? `${n} ${prefs.kind.toUpperCase()} pictures in a ZIP, numbered in order${clear ? ', with see-through backgrounds' : ''}. ${f.app === 'Instagram' || f.app === 'TikTok' ? `Pick them in that order when you post the carousel on ${f.app}.` : ''}`
           : `A ${prefs.kind.toUpperCase()} picture, ${d.w * prefs.scale} × ${d.h * prefs.scale}${clear ? ', with a see-through background' : ''}.`;
     goBtn.replaceChildren(icon('download', 16), many || frames ? (prefs.kind === 'pdf' ? 'Download PDF' : 'Download ZIP') : 'Download');
-    shareBtn.hidden = !canShareFiles || prefs.kind === 'pdf' || frames;
+    shareBtn.hidden = busy || !canShareFiles || prefs.kind === 'pdf' || frames;
     const list = layoutChecks(d);
     checks.replaceChildren(...list.map((c) => h('li', null, icon('eye', 13), c)));
     checks.hidden = !list.length;
@@ -649,6 +653,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
   function setProgress(v) {
     progress.hidden = v == null;
     if (v == null) return;
+    job?.set(v);
     progress.querySelector('.progress-bar').style.width = `${Math.round(v * 100)}%`;
     progress.querySelector('.progress-text').textContent = `${Math.round(v * 100)}%`;
   }
@@ -666,6 +671,12 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     goBtn.hidden = true;
     shareBtn.hidden = true;
     cancelBtn.hidden = false;
+    job = startJob({
+      label: kind === 'mp4' ? 'Rendering video' : kind === 'pdf' ? 'Making the PDF' : idx.length > 1 ? 'Exporting pictures' : 'Exporting the picture',
+      onShow: () => open(),
+      onCancel: () => abort?.abort(),
+    });
+    if (backdrop.hidden) job.pill(true);
     setProgress(0);
     const name = slug(d.name || 'layout');
     const brand = getBrand();
@@ -689,25 +700,25 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
         } else files = pics.map((p) => ({ name: idx.length > 1 ? `${name}-${String(p.i + 1).padStart(2, '0')}.${kind}` : `${name}.${kind}`, blob: p.blob }));
       }
       const list = files.map((f) => new File([f.blob], f.name, { type: f.blob.type }));
+      const download = async () => {
+        if (files.length === 1) return downloadBlob(files[0].blob, files[0].name);
+        // iPhone and iPad: a carousel's pictures go to Photos one by one, not in a ZIP.
+        if (files.length <= 20 && photosFiles(list)) return saveSheet(list);
+        const zip = zipStore(await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) }))));
+        return downloadBlob(zip, `${name}.zip`);
+      };
       if (mode === 'share' && canShareFiles) {
         try {
           await navigator.share({ files: list, title: d.name });
           saved = true;
         } catch (e) {
-          // After a long export the share window may no longer open (it needs a fresh tap): then the
-          // files are offered with a button to tap (on iPhone and iPad, to Photos).
-          if (e.name === 'NotAllowedError' && photosFiles(list)) saved = await saveSheet(list);
+          // After a long export (or one left running in the background) the share window may no
+          // longer open: it needs a fresh tap. Then the files are saved instead (on iPhone and iPad,
+          // with a button to tap that sends them to Photos).
+          if (e.name === 'NotAllowedError') saved = photosFiles(list) ? await saveSheet(list) : await download();
           else if (e.name !== 'AbortError') throw e;
         }
-      } else if (files.length === 1) {
-        saved = await downloadBlob(files[0].blob, files[0].name);
-      } else if (files.length <= 20 && photosFiles(list)) {
-        // iPhone and iPad: a carousel's pictures go to Photos one by one, not in a ZIP.
-        saved = await saveSheet(list);
-      } else {
-        const zip = zipStore(await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) }))));
-        saved = await downloadBlob(zip, `${name}.zip`);
-      }
+      } else saved = await download();
       if (saved) {
         const mb = (files.reduce((s, f) => s + f.blob.size, 0) / 1048576).toFixed(1);
         toast(`${files.length > 1 ? `${files.length} files` : kind === 'pdf' ? 'PDF' : kind === 'mp4' ? 'Video' : 'Picture'} ready · ${mb} MB`);
@@ -722,6 +733,8 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
       busy = false;
       setBusy?.(false);
       abort = null;
+      job?.end(saved ? (kind === 'mp4' ? 'Video saved' : kind === 'pdf' ? 'PDF saved' : 'Saved') : null);
+      job = null;
       setProgress(null);
       goBtn.hidden = false;
       cancelBtn.hidden = true;
@@ -740,11 +753,13 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
       }).catch(() => (webmOk = false));
     }
     backdrop.hidden = false;
+    job?.pill(false);
     requestAnimationFrame(() => backdrop.classList.add('show'));
   }
   function close() {
     backdrop.classList.remove('show');
     backdrop.hidden = true;
+    job?.pill(true);
   }
   pro?.onChange?.(() => !backdrop.hidden && render());
   return { open, close, get isOpen() {

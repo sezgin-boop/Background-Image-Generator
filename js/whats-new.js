@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-05',
     date: '2026-10-05',
     title: 'Grid paper and spec sheets',
-    summary: 'Nine clean grid backgrounds from your references: light dot grids and graph paper, and dark technical grids with plus marks and a lit sheet. Plus Grid marks and a Top light for glass panes, to make your own. And on phones: a tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, and a Studio button in Layouts.',
+    summary: 'Nine clean grid backgrounds from your references: light dot grids and graph paper, and dark technical grids with plus marks and a lit sheet. Plus Grid marks and a Top light for glass panes, to make your own. Videos keep rendering when you close the Export window or switch tabs. And on phones: a tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, and a Studio button in Layouts.',
     items: [
       {
         icon: 'grid', tone: 'mono', title: 'Grid paper and spec sheets',
@@ -24,6 +24,11 @@ export const RELEASES = [
         short: 'Plus signs, dots or crosses where grid lines cross, and glass panes lit from above.',
         text: 'Pattern has a new type, Grid marks: plus signs, dots or × crosses exactly where the lines of a grid of the same cell size cross, with their own size and a hairline width that stays crisp at any export size. Add a Grid layer with the same cell size for the lines between them. Glass panes get Top light: the pane glows along its top and darkens toward the bottom, like a sheet of dark glass under a lamp.',
         try: { type: 'section', id: 'pattern', label: 'Open Pattern' },
+      },
+      {
+        icon: 'download', tone: 'mint', title: 'Renders keep going in the background',
+        short: 'Close the Export window or switch tabs while a video renders: it goes on and saves when it’s done.',
+        text: 'Start a video, GIF, post or wallpaper pack and close the Export window: it keeps rendering, in the Studio and in Layouts. A small bar under the preview shows how far it is and the time left, Show opens the window again and × cancels it, and the file is saved as soon as it’s ready. It renders the design as it was when you started, so you can go on editing. In another tab it renders just as fast (before, a hidden tab slowed it to a crawl), and the tab’s title shows the progress, then a ✓ when it’s saved. The screen stays awake while it renders, and closing the page asks first. On iPhone, the render pauses while you’re in another app or the screen is locked, and goes on when you come back.',
       },
       {
         icon: 'phone', tone: 'violet', title: 'Better on phones',
