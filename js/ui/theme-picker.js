@@ -26,9 +26,10 @@ export function themePicker() {
 
 /**
  * A button that shows the theme in use (a moon or a sun) and opens the picker next to it. `label`:
- * the word under the icon (the side rails' big buttons), none for a small one.
+ * the word under the icon (the side rails' big buttons), none for a small one. `extra`: a function
+ * that may return more to show under the picker (its dispose(), if any, runs when it closes).
  */
-export function themeButton({ className = 'rail-btn', label = '' } = {}) {
+export function themeButton({ className = 'rail-btn', label = '', extra = null } = {}) {
   const ic = h('span', { class: 'theme-ic' });
   const btn = h('button', {
     type: 'button', class: `${className} theme-btn`, title: 'Theme: dark or light', 'aria-label': 'Theme', 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
@@ -38,8 +39,11 @@ export function themeButton({ className = 'rail-btn', label = '' } = {}) {
   onThemeChange(show);
 
   let pop = null;
+  let more = null;
   const close = () => {
     if (!pop) return;
+    more?.dispose?.();
+    more = null;
     pop.remove();
     pop = null;
     btn.setAttribute('aria-expanded', 'false');
@@ -54,6 +58,8 @@ export function themeButton({ className = 'rail-btn', label = '' } = {}) {
       h('div', { class: 'theme-pop-title' }, 'Theme'),
       themePicker(),
       h('p', { class: 'theme-pop-note' }, 'Only Hueloop’s own look changes: your designs stay as they are.'));
+    more = extra?.() || null;
+    if (more) pop.append(more);
     document.body.append(pop);
     // Beside the button: to its right in a side rail, above it in a bar along the bottom.
     const r = btn.getBoundingClientRect();

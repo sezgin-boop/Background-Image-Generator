@@ -36,7 +36,11 @@ function proWordmark() {
     'huelo', h('span', { class: 'wm-o' }, 'o', svg), 'p', h('span', { class: 'pro-wm-ro' }, 'ro'));
 }
 
-export function createProDialog({ pro }) {
+/**
+ * `me`: a function returning the "You" card (account and theme), shown at the top on phones, which
+ * have no account button.
+ */
+export function createProDialog({ pro, me = null }) {
   const reasonEl = h('p', { class: 'pro-reason pro-anim', hidden: true });
 
   let step = 0;
@@ -251,9 +255,10 @@ export function createProDialog({ pro }) {
     h('div', { class: 'pro-hero-text' }, h('h2', { id: 'pro-title', class: 'pro-title' }, proWordmark()), tagline),
     closeBtn);
 
+  const meSlot = h('div', { class: 'pro-me', hidden: true });
   const dialog = h('div', { class: 'modal pro-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pro-title' },
     hero,
-    h('div', { class: 'pro-body' }, buyView, ownView),
+    h('div', { class: 'pro-body' }, meSlot, buyView, ownView),
     h('footer', { class: 'pro-foot' },
       h('a', { href: 'terms.html', target: '_blank' }, 'Terms'),
       h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy'),
@@ -332,6 +337,9 @@ export function createProDialog({ pro }) {
   function open(reason) {
     clearTimeout(hideTimer);
     sync();
+    const card = me?.();
+    if (card && card.parentNode !== meSlot) meSlot.replaceChildren(card);
+    meSlot.hidden = !card;
     reasonEl.textContent = reason || '';
     reasonEl.hidden = !reason || pro.isPro();
     lastFocus = document.activeElement;

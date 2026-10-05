@@ -108,7 +108,8 @@ async function main() {
 
   // ---- Hueloop Pro (license in this browser, upgrade dialog)
   const pro = createPro();
-  createProDialog({ pro });
+  let accountDialog = null;
+  createProDialog({ pro, me: () => accountDialog?.me });
   pro.refresh().catch(() => {});
 
   // ---- UI state shared between components
@@ -160,7 +161,7 @@ async function main() {
   // ---- Account: email sign-in keeps favorites, free export counts and Pro on every device.
   const account = createAccount({ pro, favorites });
   ui.account = account;
-  createAccountDialog({ account, pro, button: $('account') });
+  accountDialog = createAccountDialog({ account, pro, button: $('account') });
   account.onChange(() => {
     // While signed in, a pasted key is kept with the account (so every device gets Pro).
     pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
@@ -580,11 +581,28 @@ async function main() {
 
   const fsBtn = $('fullscreen');
   fsBtn.append(icon('expand', 16));
+  // iPhone can't show a page's own element fullscreen (only videos), so there the preview fills the
+  // window over everything instead, with a button to close it (as does Escape or F).
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsExit = h('button', { type: 'button', class: 'fs-exit', title: 'Close (Esc)', 'aria-label': 'Close fullscreen' }, icon('close', 18));
+  const setWindowFull = (on) => {
+    document.body.classList.toggle('window-full', on);
+    ui.fullscreen = on;
+    requestRender();
+  };
   const toggleFullscreen = () => {
     const el = $('frame');
-    if (document.fullscreenElement) document.exitFullscreen();
-    else el.requestFullscreen?.().catch(() => toast('Fullscreen is not available here'));
+    if (document.body.classList.contains('window-full')) return setWindowFull(false);
+    if (fsElement()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) return setWindowFull(true);
+    Promise.resolve(req.call(el)).catch(() => setWindowFull(true));
   };
+  fsExit.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setWindowFull(false);
+  });
+  $('frame').append(fsExit);
   fsBtn.addEventListener('click', toggleFullscreen);
   // Free users see the "Made with Hueloop" mark in fullscreen when the design uses Pro content (as on
   // its free exports), and can't save the preview with a right-click: exports are where the
@@ -593,10 +611,12 @@ async function main() {
   view.addEventListener('contextmenu', (e) => {
     if (!pro.isPro()) e.preventDefault();
   });
-  document.addEventListener('fullscreenchange', () => {
-    ui.fullscreen = !!document.fullscreenElement;
+  const onFullscreen = () => {
+    ui.fullscreen = !!fsElement() || document.body.classList.contains('window-full');
     requestRender();
-  });
+  };
+  document.addEventListener('fullscreenchange', onFullscreen);
+  document.addEventListener('webkitfullscreenchange', onFullscreen);
 
   // ---- Top bar
   const undoBtn = $('undo');
@@ -911,6 +931,7 @@ async function main() {
         setCollapsed(!document.body.classList.contains('left-collapsed'));
         break;
       case 'Escape':
+        if (document.body.classList.contains('window-full')) toggleFullscreen();
         toggleHelp(false);
         if (ui.drawMode) ui.setDrawMode?.(false);
         break;

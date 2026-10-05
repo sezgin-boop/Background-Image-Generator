@@ -94,11 +94,12 @@ async function main() {
 
   // ---- Pro and accounts (Layouts is free; its exports are counted with the account: a few a day).
   const pro = createPro();
-  createProDialog({ pro });
+  let accountDialog = null;
+  createProDialog({ pro, me: () => accountDialog?.me });
   pro.refresh().catch(() => {});
   const favorites = createFavorites();
   const account = createAccount({ pro, favorites });
-  createAccountDialog({ account, pro, button: $('account'), app: 'layouts' });
+  accountDialog = createAccountDialog({ account, pro, button: $('account'), app: 'layouts' });
   account.onChange(() => {
     pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
     pro.unlinkFromAccount = account.signedIn ? () => account.unlinkLicense() : null;
@@ -280,7 +281,9 @@ async function main() {
     },
   });
   // Dark or light, then Contact us: an idea, a bug report or a question, from the bottom of the rail.
-  $('rail').append(themeButton({ label: 'Theme' }), h('button', { type: 'button', class: 'rail-btn rail-contact', title: 'Contact us: share an idea, report a bug or ask a question', onclick: () => feedback.open() },
+  // On phones the account button makes way: who is signed in shows under the theme choices.
+  const phoneAccount = () => (window.matchMedia('(max-width: 680px)').matches && account.enabled !== false ? accountDialog?.accountRow() : null);
+  $('rail').append(themeButton({ label: 'Theme', extra: phoneAccount }), h('button', { type: 'button', class: 'rail-btn rail-contact', title: 'Contact us: share an idea, report a bug or ask a question', onclick: () => feedback.open() },
     icon('comment', 20), h('span', { class: 'rail-label' }, 'Contact')));
   // Hueloop as an app: phones are offered it once in a while (above the tab bar, where there is
   // one at the bottom).
@@ -435,6 +438,7 @@ async function main() {
   };
   setPlaying(playing);
   playBtn.addEventListener('click', () => setPlaying(!playing));
+  document.querySelector('.lp-studio-link')?.prepend(icon('brush', 16));
   $('preview').prepend(icon('phone', 15));
   $('preview').addEventListener('click', () => preview.open(store.page));
   $('export').prepend(icon('download', 16));

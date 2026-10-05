@@ -4,6 +4,7 @@
 import { h, icon, toast } from './dom.js';
 import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, LAYOUT_EXPORTS_DAY } from '../pro.js';
 import { createLiveHero } from './live-hero.js';
+import { themePicker } from './theme-picker.js';
 import { standalone } from '../app-install.js';
 
 const HERO_PRESETS = ['aurora-night', 'aura-galactic-bloom', 'aura-aurora-mesh', 'sparko', 'aura-phantom-arc'];
@@ -279,5 +280,37 @@ export function createAccountDialog({ account, pro, button, app = '' }) {
   account.onChange(sync);
   pro.onChange(() => menuEl && closeMenu());
   sync();
-  return { open, close };
+
+  // ---- "You", for phones (no room for the account button): who is signed in and their plan, and
+  // Sign in or Sign out. The Pro window shows it with the theme at the top; Layouts in its Theme tab.
+  function accountRow() {
+    const av = h('span', { class: 'acct-avatar big me-avatar', 'aria-hidden': 'true' });
+    const name = h('div', { class: 'me-name' });
+    const sub = h('div', { class: 'me-sub' });
+    const btn = h('button', {
+      type: 'button', class: 'btn me-btn',
+      onclick: async () => {
+        if (!account.signedIn) return open();
+        await account.signOut();
+        toast('Signed out');
+      },
+    });
+    const row = h('div', { class: 'me-row me-account' }, av, h('div', { class: 'me-text' }, name, sub), btn);
+    const syncRow = () => {
+      row.hidden = account.enabled === false;
+      const inn = account.signedIn;
+      av.replaceChildren(inn ? (account.email[0] || '?').toUpperCase() : icon('user', 17));
+      name.textContent = inn ? account.email : 'Not signed in';
+      sub.textContent = inn ? usageLine() : 'Sign in to keep your designs on every device.';
+      btn.replaceChildren(icon(inn ? 'power' : 'user', 14), h('span', null, inn ? 'Sign out' : 'Sign in'));
+    };
+    const offs = [account.onChange(syncRow), pro.onChange(syncRow)];
+    syncRow();
+    row.dispose = () => offs.forEach((off) => off?.());
+    return row;
+  }
+  const me = h('section', { class: 'me-card', 'aria-label': 'You' },
+    accountRow(),
+    h('div', { class: 'me-row me-theme' }, h('span', { class: 'me-label' }, icon('contrast', 15), 'Theme'), themePicker()));
+  return { open, close, me, accountRow };
 }
