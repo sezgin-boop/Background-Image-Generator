@@ -60,6 +60,20 @@ const C = {
 const onMotion = (s) => s.output === 'motion';
 const SOLID_OPTIONS = [['sphere', 'Ball'], ['torus', 'Donut'], ['cube', 'Cube'], ['pill', 'Pill'], ['gem', 'Gem'], ['plus', '+'], ['asterisk', '*'], ['hash', '#'], ['star', '★']].map(([value, label]) => ({ value, label }));
 const MATERIAL_OPTIONS = [['glass', 'Glass'], ['chrome', 'Chrome'], ['clay', 'Clay'], ['iridescent', 'Pearl']].map(([value, label]) => ({ value, label }));
+/**
+ * Customize for the grid presets: a Grid layer (0) and a Grid marks layer (1) of the same cell size.
+ * fine: the grid has fine lines inside each cell; shapes: the marks can be plus signs, dots or
+ * crosses; scroll: the grid can travel up the screen.
+ */
+const GRID_CONTROLS = ({ ground, lines, marks, fine = false, shapes = false, scroll = false }) => [
+  C.stops([0, 1, 2], ground), C.color('patterns.0.color', lines), C.num('patterns.0.opacity', `${lines} strength`, 0, 1),
+  ...(fine ? [C.num('patterns.0.minor', 'Fine lines', 0, 1)] : []),
+  C.color('patterns.1.color', marks), C.num('patterns.1.markSize', marks === 'Dots' ? 'Dot size' : 'Mark size', 0.005, 0.3, 0.001),
+  ...(shapes ? [C.seg('patterns.1.markShape', 'Mark', [['plus', '+ Plus'], ['dot', '• Dot'], ['x', '× Cross']].map(([value, label]) => ({ value, label })))] : []),
+  { kind: 'slider', paths: ['patterns.0.scale', 'patterns.1.scale'], label: 'Grid size', min: 20, max: 600, step: 0.5, unit: 'px' },
+  ...(scroll ? [{ kind: 'slider', paths: ['patterns.0.scrollY', 'patterns.1.scrollY'], label: 'Scroll', min: -6, max: 6, step: 1, integer: true, unit: 'cells', when: onMotion }] : []),
+  ctl.grain,
+];
 const ctl = {
   grain: C.num('effects.grain', 'Grain', 0, 1, 0.005),
   blur: C.num('distort.blur', 'Blur', 0, 1, 0.005),
@@ -1988,6 +2002,190 @@ export const SCENE_PRESETS = [
       C.color('shadows.light', 'Evening light'), C.num('shadows.glow', 'Warm light', 0, 1), C.num('shadows.items.0.opacity', 'Window', 0, 1.5),
       C.num('shadows.items.2.blur', 'Far glass softness', 0, 0.15, 0.001), ctl.grain,
     ],
+  },
+  // ---- Grid paper and spec sheets (the user's references: a light dot-grid canvas and a dark
+  // technical grid with plus marks and a lit panel). A Grid layer and a Grid marks layer share one
+  // cell size, so the marks sit where its lines cross; "Grid size" moves both.
+  {
+    id: 'dot-grid',
+    name: 'Dot Grid',
+    added: '2026-10-05',
+    tags: ['new', 'clean', 'grid', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f4f4f4'], [0.6, '#f2f2f2'], [1, '#e9e9e9']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.03, grainBlend: 'softLight', glow: 0, vignette: 0.1, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#7a7a7a', blend: 'multiply', opacity: 0.1, scale: 80.5, subdiv: 14, minor: 0.6, weight: 0.03 }),
+        layer('marks', { markShape: 'dot', markSize: 0.022, color: '#a3a3a3', blend: 'normal', opacity: 0.85, scale: 80.5, weight: 0.05, glow: 0.12 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Paper', lines: 'Lines', marks: 'Dots', fine: true }),
+  },
+  {
+    id: 'engineer-paper',
+    name: 'Engineer Paper',
+    added: '2026-10-05',
+    tags: ['new', 'clean', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#fbfdfd'], [0.6, '#f7fafa'], [1, '#e9f0f1']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.03, grainBlend: 'softLight', glow: 0, vignette: 0.12, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#5d9fbd', blend: 'multiply', opacity: 0.32, scale: 100, subdiv: 5, minor: 0.42, weight: 0.05 }),
+        layer('marks', { markShape: 'plus', markSize: 0.05, color: '#3f86a8', blend: 'multiply', opacity: 0.55, scale: 100, weight: 0.08 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Paper', lines: 'Ink', marks: 'Marks', fine: true, shapes: true }),
+  },
+  {
+    id: 'dot-journal',
+    name: 'Dot Journal',
+    added: '2026-10-05',
+    tags: ['new', 'clean', 'dots', 'everyday'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f8f4ec'], [0.6, '#f4efe4'], [1, '#e8e0d0']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.05, grainBlend: 'softLight', glow: 0, vignette: 0.14, vignetteSoft: 0.8 },
+      texture: { type: 'paper', amount: 0.35, scale: 1, marks: 'light', tint: 0 },
+      patterns: [
+        layer('marks', { markShape: 'dot', markSize: 0.045, color: '#8f8576', blend: 'multiply', opacity: 0.7, scale: 48, weight: 0.05 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      C.stops([0, 1, 2], 'Paper'), C.color('patterns.0.color', 'Dots'), C.num('patterns.0.opacity', 'Dot strength', 0, 1),
+      C.num('patterns.0.markSize', 'Dot size', 0.005, 0.2, 0.001), C.num('patterns.0.scale', 'Spacing', 16, 200, 0.5, { unit: 'px' }),
+      C.num('texture.amount', 'Paper texture', 0, 1), ctl.grain,
+    ],
+  },
+  {
+    id: 'plus-grid',
+    name: 'Plus Grid',
+    added: '2026-10-05',
+    tags: ['new', 'clean', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#f6f6f7'], [0.6, '#f1f1f3'], [1, '#e2e2e6']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.03, grainBlend: 'softLight', glow: 0, vignette: 0.16, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#8a8a94', blend: 'multiply', opacity: 0.08, scale: 120, subdiv: 6, minor: 0.7, weight: 0.03 }),
+        layer('marks', { markShape: 'plus', markSize: 0.045, color: '#6e6e78', blend: 'multiply', opacity: 0.75, scale: 120, weight: 0.1 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Paper', lines: 'Lines', marks: 'Marks', fine: true, shapes: true }),
+  },
+  {
+    id: 'spec-sheet',
+    name: 'Spec Sheet',
+    added: '2026-10-05',
+    tags: ['new', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#151515'], [1, '#121212']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.05, grainBlend: 'overlay', glow: 0, vignette: 0.12, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#ffffff', blend: 'normal', opacity: 0.07, scale: 326.7, weight: 0.1 }),
+        layer('marks', { markShape: 'plus', markSize: 0.033, color: '#c8c8c8', blend: 'normal', opacity: 0.9, scale: 326.7, weight: 0.12 }),
+      ],
+      // The sheet: dark glass lit from above, with a fine light edge and a dark line around it.
+      glass: { style: 'clear', maskShape: 'card', maskW: 0.5, maskH: 0.707, maskRadius: 0.001, maskTint: 0, maskTintColor: '#ffffff', maskRim: 0, maskShadow: 0.35, maskSheen: 0.7, maskRefract: 0, dispersion: 0 },
+      shapes: [
+        { kind: 'rect', x: 0.5, y: 0.5, w: 0.5038, h: 0.7108, color: '#000000', width: 1.8, opacity: 0.7, glow: 0 },
+        { kind: 'rect', x: 0.5, y: 0.5, w: 0.5, h: 0.707, color: '#8c8c8c', width: 1.8, opacity: 1, glow: 0 },
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      ...GRID_CONTROLS({ ground: 'Background', lines: 'Lines', marks: 'Marks', shapes: true }),
+      C.color('shapes.1.color', 'Sheet edge'), C.num('glass.maskSheen', 'Top light', 0, 1.5), C.num('glass.maskShadow', 'Sheet shadow', 0, 1),
+    ],
+  },
+  {
+    id: 'crosshair-grid',
+    name: 'Crosshair Grid',
+    added: '2026-10-05',
+    tags: ['new', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#181818'], [0.6, '#131313'], [1, '#0c0c0c']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.2 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.05, grainBlend: 'overlay', glow: 0, vignette: 0.25, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#ffffff', blend: 'normal', opacity: 0.07, scale: 216, subdiv: 4, minor: 0.35, weight: 0.1, scrollY: -1 }),
+        layer('marks', { markShape: 'plus', markSize: 0.045, color: '#cfcfcf', blend: 'normal', opacity: 0.85, scale: 216, weight: 0.12, scrollY: -1 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 16 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Background', lines: 'Lines', marks: 'Marks', fine: true, shapes: true, scroll: true }),
+  },
+  {
+    id: 'night-blueprint',
+    name: 'Night Blueprint',
+    added: '2026-10-05',
+    tags: ['new', 'grid'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#10233f'], [0.6, '#0b1a31'], [1, '#060f1f']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, scale: 1.25 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.05, grainBlend: 'overlay', glow: 0.25, glowThreshold: 0.55, vignette: 0.3, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#6fa8ff', blend: 'screen', opacity: 0.16, scale: 180, subdiv: 6, minor: 0.35, weight: 0.08 }),
+        layer('marks', { markShape: 'plus', markSize: 0.05, color: '#9cd0ff', blend: 'screen', opacity: 0.9, scale: 180, weight: 0.12, glow: 0.15 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Paper', lines: 'Lines', marks: 'Marks', fine: true, shapes: true, scroll: true }),
+  },
+  {
+    id: 'white-spec-sheet',
+    name: 'White Spec Sheet',
+    added: '2026-10-05',
+    tags: ['new', 'clean', 'grid', 'glass'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#efefef'], [0.6, '#ebebeb'], [1, '#dcdcdc']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.45, scale: 1.25 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.03, grainBlend: 'softLight', glow: 0, vignette: 0.12, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#7c7c7c', blend: 'multiply', opacity: 0.16, scale: 326.7, weight: 0.08 }),
+        layer('marks', { markShape: 'plus', markSize: 0.033, color: '#555555', blend: 'multiply', opacity: 0.85, scale: 326.7, weight: 0.12 }),
+      ],
+      // A white card resting on the grey page, with a soft shadow and a fine grey edge.
+      glass: { style: 'clear', maskShape: 'card', maskW: 0.5, maskH: 0.707, maskRadius: 0.001, maskTint: 0.55, maskTintColor: '#ffffff', maskRim: 0, maskShadow: 0.22, maskSheen: 0, maskRefract: 0, dispersion: 0 },
+      shapes: [{ kind: 'rect', x: 0.5, y: 0.5, w: 0.5, h: 0.707, color: '#c9c9c9', width: 1.8, opacity: 1, glow: 0 }],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      ...GRID_CONTROLS({ ground: 'Background', lines: 'Lines', marks: 'Marks', shapes: true }),
+      C.color('shapes.0.color', 'Sheet edge'), C.num('glass.maskTint', 'Sheet', 0, 1), C.num('glass.maskShadow', 'Sheet shadow', 0, 1),
+    ],
+  },
+  {
+    id: 'dark-dot-grid',
+    name: 'Dark Dot Grid',
+    added: '2026-10-05',
+    tags: ['new', 'grid', 'dots'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#1a1a1c'], [0.6, '#151517'], [1, '#0d0d0f']]) },
+      shape: { mode: 'radial', cx: 0.5, cy: 0.5, scale: 1.3 },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: 0.04, grainBlend: 'overlay', glow: 0, vignette: 0.2, vignetteSoft: 0.8 },
+      patterns: [
+        layer('grid', { color: '#ffffff', blend: 'normal', opacity: 0.035, scale: 80.5, subdiv: 14, minor: 0.6, weight: 0.03 }),
+        layer('marks', { markShape: 'dot', markSize: 0.024, color: '#8a8a8e', blend: 'normal', opacity: 0.85, scale: 80.5, weight: 0.05, glow: 0.12 }),
+      ],
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: GRID_CONTROLS({ ground: 'Background', lines: 'Lines', marks: 'Dots', fine: true }),
   },
   // ---- Clean: calm backgrounds with drawn lines and marks, and 3D objects that catch the light
   {

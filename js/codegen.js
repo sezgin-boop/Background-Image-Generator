@@ -655,7 +655,7 @@ function where(x, y) {
 const PATTERN_WORDS = {
   grid: 'a thin grid', perspective: 'a glowing perspective grid floor', lines: 'fine parallel lines', crosshatch: 'crosshatched lines', waves: 'wavy lines',
   zigzag: 'zigzag lines', dots: 'a dot pattern', halftone: 'a halftone dot texture', checker: 'a checkerboard', diamonds: 'a diamond pattern',
-  hex: 'a hexagon grid', triangles: 'a triangle grid', cross: 'small plus signs', scanlines: 'CRT scanlines', rings: 'glowing concentric arcs', contours: 'topographic contour lines',
+  hex: 'a hexagon grid', triangles: 'a triangle grid', cross: 'small plus signs', marks: 'small marks where the lines of a grid cross', scanlines: 'CRT scanlines', rings: 'glowing concentric arcs', contours: 'topographic contour lines',
 };
 const GLASS_WORDS = {
   ribs: 'seen through vertical fluted (reeded) glass', reeded: 'seen through tall reeded glass slats that stretch the light into stepped, curving bands', waves: 'seen through wavy glass', rings: 'seen through concentric ring glass', tiles: 'seen through glass tiles',

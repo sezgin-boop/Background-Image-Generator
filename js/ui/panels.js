@@ -420,6 +420,7 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'glass.maskRefract', label: 'Edge refraction', min: 0, max: 1.5, step: 0.01, when: masked, hint: 'Bends the background along the inside of the edge, like thick liquid glass' }),
       slider(store, { path: 'glass.maskBevel', label: 'Edge width', min: 0.005, max: 0.3, step: 0.001, when: (s) => masked(s) && s.glass.maskRefract > 0 }),
       slider(store, { path: 'glass.maskShadow', label: 'Shadow', min: 0, max: 1, step: 0.01, when: (s) => masked(s) && !s.glass.maskInvert, hint: 'A soft shadow under the pane' }),
+      slider(store, { path: 'glass.maskSheen', label: 'Top light', min: 0, max: 1.5, step: 0.01, when: masked, hint: 'Light from above: the pane glows in its tint along the top and darkens toward the bottom, like dark glass' }),
       note('Drag the square handle on the canvas to move the glass, and the round corner handle to resize it.', { when: masked }),
 
       subhead('Texture', { when: (s) => glassOn(s) && !glassIs('clear')(s) }),
@@ -451,11 +452,11 @@ export function buildPanels({ store, ui, getLut, left, right }) {
   const hasLayer = (s) => !!lay(s);
   const lt = (...types) => (s) => hasLayer(s) && types.includes(lay(s).type);
   const ltNot = (...types) => (s) => hasLayer(s) && !types.includes(lay(s).type);
-  const LINE_TYPES = ['grid', 'lines', 'waves', 'hex', 'rings', 'perspective', 'crosshatch', 'zigzag', 'triangles', 'contours'];
+  const LINE_TYPES = ['grid', 'lines', 'waves', 'hex', 'rings', 'perspective', 'crosshatch', 'zigzag', 'triangles', 'contours', 'marks'];
   const layerDef = (k) => defaultPatternLayer()[k];
   const LS = (k, o) => slider(store, { path: L(k), def: layerDef(k), ...o });
   addR(section({
-    id: 'pattern', title: 'Pattern', badge: (s) => (s.patterns.length ? `${s.patterns.length} layer${s.patterns.length > 1 ? 's' : ''}` : 'Off'), items: [
+    id: 'pattern', title: 'Pattern', fresh: isNew('grid-marks'), badge: (s) => (s.patterns.length ? `${s.patterns.length} layer${s.patterns.length > 1 ? 's' : ''}` : 'Off'), items: [
       patternLayers(store, ui),
       note('Stack up to 4 pattern layers (grids, dots, lines, contours and more) on any preset.', { when: (s) => !s.patterns.length }),
       select(store, { path: L('type'), label: 'Type', options: PATTERN_TYPES, when: hasLayer }),
@@ -473,6 +474,8 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       LS('offsetX', { label: 'Position X', min: -1200, max: 1200, step: 0.5, unit: 'px', when: ltNot('contours') }),
       LS('offsetY', { label: 'Position Y', min: -1200, max: 1200, step: 0.5, unit: 'px', when: ltNot('contours', 'perspective') }),
       LS('horizon', { label: 'Horizon', min: 0, max: 1, step: 0.005, when: lt('perspective'), hint: 'Height of the horizon line (0 = top)' }),
+      segmented(store, { path: L('markShape'), label: 'Marks', options: MARK_SHAPES, when: lt('marks'), hint: 'What sits where the lines of a grid of this cell size cross' }),
+      LS('markSize', { label: 'Mark size', min: 0.005, max: 0.5, step: 0.001, when: lt('marks'), hint: 'Length of each arm (or a dot\'s radius), as a share of a cell. Add a Grid layer with the same cell size for lines between them' }),
       subhead('Line details', { when: lt('grid', 'lines', 'perspective', 'hex', 'rings', 'crosshatch', 'zigzag', 'triangles', 'waves', 'contours') }),
       LS('subdiv', { label: 'Subdivisions', min: 0, max: 10, step: 1, integer: true, format: (v) => (v >= 2 ? String(v) : 'Off'), when: lt('grid', 'lines', 'perspective'), hint: 'Minor lines inside every cell' }),
       LS('minor', { label: 'Minor line opacity', min: 0, max: 1, step: 0.01, when: (s) => lt('grid', 'lines', 'perspective')(s) && lay(s).subdiv >= 2 }),
@@ -780,9 +783,16 @@ const PATTERN_TYPES = [
   { value: 'hex', label: 'Hexagons' },
   { value: 'triangles', label: 'Triangles' },
   { value: 'cross', label: 'Plus signs' },
+  { value: 'marks', label: 'Grid marks' },
   { value: 'scanlines', label: 'Scanlines' },
   { value: 'contours', label: 'Contour lines' },
   { value: 'rings', label: 'Rings' },
+];
+
+const MARK_SHAPES = [
+  { value: 'plus', label: '+ Plus' },
+  { value: 'dot', label: '• Dot' },
+  { value: 'x', label: '× Cross' },
 ];
 
 const TYPE_LABEL = Object.fromEntries(PATTERN_TYPES.map((t) => [t.value, t.label]));

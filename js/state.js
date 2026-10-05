@@ -120,6 +120,9 @@ export function defaultPatternLayer(type = 'grid') {
     subdiv: 0,
     minor: 0.35,
     dash: 0,
+    // Grid marks: what sits where the lines of a grid would cross, and how big (a share of a cell).
+    markShape: 'plus',
+    markSize: 0.05,
     glow: 0,
     fade: 0,
     horizon: 0.55,
@@ -412,6 +415,7 @@ export function defaultState() {
       maskRim: 0,
       maskRimColor: '#ffffff',
       maskShadow: 0,
+      maskSheen: 0,
       maskBevel: 0.04,
       maskRefract: 0,
     },

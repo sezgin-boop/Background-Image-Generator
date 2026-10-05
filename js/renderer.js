@@ -17,8 +17,9 @@ export class Renderer {
   static PATTERNS = {
     none: 0, dots: 1, grid: 2, lines: 3, checker: 4, waves: 5, hex: 6, cross: 7,
     halftone: 8, scanlines: 9, contours: 10, rings: 11, perspective: 12, crosshatch: 13,
-    zigzag: 14, triangles: 15, diamonds: 16,
+    zigzag: 14, triangles: 15, diamonds: 16, marks: 17,
   };
+  static GRID_MARKS = { plus: 0, dot: 1, x: 2 };
   static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10, reeded: 11 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
   static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12, shape3d: 13, rings: 14, pills: 15, ribbon: 16 };
@@ -438,6 +439,7 @@ uniform vec4 u_maskA;       // shape (0 none, 1 card, 2 circle, 3 band, 4 split)
 uniform vec4 u_maskB;       // center x, center y, half width, half height
 uniform vec4 u_maskC;       // cos(angle), sin(angle), edge width, edge refraction
 uniform vec4 u_maskD;       // frost blur (px), tint, rim light, shadow
+uniform vec4 u_maskE;       // top light
 uniform vec3 u_maskTint;
 uniform vec3 u_maskRim;
 
@@ -3449,6 +3451,22 @@ float patLayer(int t, vec2 pp, float tval, vec3 base, vec4 A, vec4 B, vec4 C, ve
     m = max(lineG(c.y, hw.y, glow), max(lineG(dot(c, vec2(0.8660254, 0.5)), hw.y, glow), lineG(dot(c, vec2(-0.8660254, 0.5)), hw.y, glow)));
   } else if (t == 16) {
     m = aaStep(0.0, sin((c.x + c.y) * PI * 0.7071068) * sin((c.x - c.y) * PI * 0.7071068));
+  } else if (t == 17) {
+    // Marks where the lines of a grid of the same size cross: plus signs, dots or x crosses
+    // (C.x), C.y of a cell across each arm (or the dot's radius), drawn with the line width.
+    vec2 f = (fract(c + 0.5) - 0.5) * cell;
+    float r = max(C.y * min(cell.x, cell.y), 0.5);
+    float hl = 0.5 * pxW;
+    float d;
+    if (C.x > 0.5 && C.x < 1.5) {
+      d = length(f) - r;
+    } else {
+      vec2 a = abs(C.x > 1.5 ? rot(0.785398) * f : f);
+      d = min(max(a.x - hl, a.y - r), max(a.y - hl, a.x - r));
+    }
+    float fw = max(fwidth(c.x) * cell.x, 1e-4);
+    m = 1.0 - smoothstep(-fw, fw, d);
+    if (glow > 0.0) m = max(m, glow * 0.75 * exp(-max(d, 0.0) / ((0.02 + glow * 0.12) * min(cell.x, cell.y))));
   }
   return m * edgeFade(pp, B.w);
 }
@@ -3861,6 +3879,14 @@ void main() {
     float m = gmask.x;
     if (u_maskD.x > 0.5 && m > 0.001) col = mix(col, blurHQ(tuv, max(u_maskD.x, brad)), m);
     if (u_maskD.y > 0.0) col = mix(col, u_maskTint, u_maskD.y * m);
+    if (u_maskE.x > 0.0 && u_maskA.x > 0.5 && m > 0.001) {
+      // Top light: the pane lit from above, glowing in its tint along the top and darker than the
+      // room toward the bottom, like a sheet of dark glass.
+      vec2 d0 = sp0 - u_maskB.xy;
+      float ly = (-u_maskC.y * d0.x + u_maskC.x * d0.y) / max(u_maskB.w, 1e-4);
+      float t = clamp(ly * 0.5 + 0.5, 0.0, 1.0);
+      col = col * (1.0 - u_maskE.x * 0.55 * t * m) + u_maskTint * u_maskE.x * 0.026 * pow(1.0 - t, 1.5) * m;
+    }
     if (u_maskA.x > 0.5) {
       float d = gmask.y;
       if (u_maskD.z > 0.0) {
@@ -5656,6 +5682,7 @@ void main() {
     this._set(p, 'u_maskB', ((G.maskX ?? 0.5) - 0.5) * aspect, (G.maskY ?? 0.5) - 0.5, (G.maskW ?? 1) / 2, (G.maskH ?? 0.6) / 2);
     this._set(p, 'u_maskC', Math.cos(ma), Math.sin(ma), G.maskBevel ?? 0.04, G.maskRefract || 0);
     this._set(p, 'u_maskD', (G.maskBlur || 0) * 0.06 * height, G.maskTint || 0, G.maskRim || 0, G.maskShadow || 0);
+    this._set(p, 'u_maskE', G.maskSheen || 0, 0, 0, 0);
     this._set(p, 'u_maskTint', ...R.lin(G.maskTintColor || '#ffffff'));
     this._set(p, 'u_maskRim', ...R.lin(G.maskRimColor || '#ffffff'));
   }
@@ -6097,7 +6124,8 @@ void main() {
       P.blend[i] = R.BLENDS[l.blend] ?? 3;
       P.A.set([l.scale, l.aspect, l.weight, l.opacity * pulse], i * 4);
       P.B.set([l.rotation * rad + (l.spin || 0) * phase, l.offsetX, l.offsetY, l.fade], i * 4);
-      P.C.set([l.subdiv >= 2 ? Math.round(l.subdiv) : 0, l.minor, l.dash, l.glow], i * 4);
+      if (l.type === 'marks') P.C.set([R.GRID_MARKS[l.markShape] ?? 0, l.markSize ?? 0.05, 0, l.glow], i * 4);
+      else P.C.set([l.subdiv >= 2 ? Math.round(l.subdiv) : 0, l.minor, l.dash, l.glow], i * 4);
       P.D.set([l.horizon, (l.scrollX || 0) * loopT, (l.scrollY || 0) * loopT, 0], i * 4);
       P.E.set([l.warp || 0, l.warpScale || 1, Math.round(l.warpSpeed || 0) * phase, 0], i * 4);
       P.color.set(R.hex(l.color), i * 3);

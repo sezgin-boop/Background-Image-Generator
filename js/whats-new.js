@@ -7,6 +7,27 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-05',
+    date: '2026-10-05',
+    title: 'Grid paper and spec sheets',
+    summary: 'Nine clean grid backgrounds from your references: light dot grids and graph paper, and dark technical grids with plus marks and a lit sheet. Plus Grid marks and a Top light for glass panes, to make your own.',
+    items: [
+      {
+        icon: 'grid', tone: 'mono', title: 'Grid paper and spec sheets',
+        short: 'Light dot grids and graph paper, dark technical grids with plus marks, and a sheet lit from above.',
+        text: 'Dot Grid is light grey paper with a fine grid and a soft grey dot where every 14th line crosses. Spec Sheet is a near-black page with faint lines, small plus marks where they cross and a dark glass sheet in the middle, lit from above with a fine light edge. Then their variations: Engineer Paper (blue graph paper), Dot Journal (dots on warm, textured paper), Plus Grid (a design-canvas grid), Crosshair Grid (dark, gliding slowly up the screen), Night Blueprint (navy with glowing cyan marks), White Spec Sheet (a white card on a grey page) and Dark Dot Grid. In Customize: the colors, how strong the lines are, the fine lines, the mark (plus, dot or cross) and its size, and one Grid size that keeps the marks on the lines.',
+        presets: ['dot-grid', 'spec-sheet', 'engineer-paper', 'night-blueprint', 'white-spec-sheet', 'dark-dot-grid'],
+        try: { type: 'preset', id: 'spec-sheet', label: 'Open Spec Sheet' },
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'Grid marks and a lit glass sheet',
+        short: 'Plus signs, dots or crosses where grid lines cross, and glass panes lit from above.',
+        text: 'Pattern has a new type, Grid marks: plus signs, dots or × crosses exactly where the lines of a grid of the same cell size cross, with their own size and a hairline width that stays crisp at any export size. Add a Grid layer with the same cell size for the lines between them. Glass panes get Top light: the pane glows along its top and darkens toward the bottom, like a sheet of dark glass under a lamp.',
+        try: { type: 'section', id: 'pattern', label: 'Open Pattern' },
+      },
+    ],
+  },
+  {
     id: '2026-10-04',
     date: '2026-10-04',
     title: 'Dark or light, colors that move',
@@ -528,6 +549,7 @@ export const LATEST = RELEASES[0].id;
 
 /** When each feature arrived; its NEW badge shows for NEW_DAYS after that. */
 const FEATURES = {
+  'grid-marks': '2026-10-05',
   shadows: '2026-09-30',
   'new-presets': '2026-09-28',
   shape3d: '2026-09-28',
