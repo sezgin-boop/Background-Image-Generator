@@ -143,6 +143,9 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   let abort = null;
   // A video, GIF or pack render: it keeps going when the window is closed (see background-job.js).
   let job = null;
+  // The preview rests while this window is open on a render (the render gets the graphics chip) and
+  // plays again once it's closed: the render goes on behind while you work.
+  const syncBusy = () => setBusy?.(busy && !backdrop.hidden);
   function startRender(label) {
     job = startJob({ label, onShow: () => open(), onCancel: () => abort?.abort() });
     closeBtn.disabled = false;
@@ -1005,7 +1008,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
 
   function setWorking(on) {
     busy = on;
-    setBusy?.(on);
+    syncBusy();
     [imgBtn, copyBtn, cardBtn, vBtn, packBtn, postBtn].forEach((b) => (b.disabled = on));
     // An image is quick: the window stays until it's done. A render can be left to run (job).
     closeBtn.disabled = on && !job;
@@ -1232,6 +1235,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     if (tab === 'post') postView = 'grid';
     lastFocus = document.activeElement;
     backdrop.hidden = false;
+    syncBusy();
     update();
     requestAnimationFrame(() => backdrop.classList.add('show'));
     tabBtns.find((_, i) => tabs[i].id === prefs.tab)?.focus();
@@ -1241,6 +1245,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     if (busy && !job) return;
     backdrop.classList.remove('show');
     backdrop.hidden = true;
+    syncBusy();
     job?.pill(true);
     lastFocus?.focus?.();
   }
