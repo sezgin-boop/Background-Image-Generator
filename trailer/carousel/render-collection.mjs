@@ -1,9 +1,10 @@
-// Renders the moving inner slides of a collection carousel (collection.html): each slide as a
-// seamless 6-second MP4, plus a PNG poster of its first frame.
+// Renders a collection carousel (collection.html): the cover and the last slide as PNGs, and each
+// inner slide as a seamless 6-second MP4 plus a PNG poster of its first frame.
 //
-//   node render-collection.mjs [--c clean] [--slides 2,3,4] [--workers 3]
+//   node render-collection.mjs [--c clean] [--slides cover,2,3,4,cta] [--workers 3] [--posters]
 //
-// Output: out/collection-<c>/ 2-slide.mp4 2-slide.png 3-slide.mp4 …
+// Output, in posting order: out/collection-<c>/ 1-cover.png 2-slide.mp4 (2-slide.png) 3-slide.mp4 …
+// <n>-make-one-yours.png
 // Needs Playwright and ffmpeg (FFMPEG, ffmpeg-static or PATH); GL=swiftshader without a GPU.
 
 import http from 'node:http';
@@ -23,11 +24,12 @@ const opt = (name, def) => {
   return i < 0 ? def : args[i + 1];
 };
 const C = opt('c', 'clean');
-const SLIDES = opt('slides', '2,3,4').split(',').map(Number);
+const SLIDES = opt('slides', 'cover,2,3,4,cta').split(',').map((v) => (/^\d+$/.test(v) ? Number(v) : v));
 const WORKERS = Number(opt('workers', Math.max(1, Math.min(3, os.cpus().length - 1))));
 const FRAMES = 180;
 const CHUNK = 30;
 const OUT = path.resolve(opt('out', path.join(here, 'out', `collection-${C}`)));
+const POSTERS = args.includes('--posters'); // stills only, to check a post before the videos
 
 let FFMPEG = process.env.FFMPEG;
 if (!FFMPEG) {
@@ -73,8 +75,14 @@ fs.mkdirSync(OUT, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hueloop-collection-'));
 const jobs = [];
 const videos = [];
+const last = Math.max(1, ...SLIDES.filter(Number.isFinite)) + 1;
 for (const slide of SLIDES) {
+  if (slide === 'cover' || slide === 'cta') {
+    jobs.unshift({ slide, png: path.join(OUT, slide === 'cover' ? '1-cover.png' : `${last}-make-one-yours.png`) });
+    continue;
+  }
   jobs.push({ slide, png: path.join(OUT, `${slide}-slide.png`) });
+  if (POSTERS) continue;
   const parts = [];
   for (let f = 0; f < FRAMES; f += CHUNK) {
     const part = path.join(tmp, `${slide}-${String(f).padStart(3, '0')}.mp4`);

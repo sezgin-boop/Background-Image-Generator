@@ -19,12 +19,19 @@ node trailer/carousel/render-carousel.mjs --preset molten-silk --drop 1 --styles
 
 Writes `trailer/carousel/out/drop-001-molten-silk/ui/`. Add the hook line and slide-3 title for the preset to `DROPS` in `carousel.js` (otherwise generic lines are used). Preview a slide at `carousel.html?preset=molten-silk&slide=2&style=glass` (served from the repository root). Needs Playwright and ffmpeg, like the other renderers here.
 
-## Collection posts (moving inner slides)
+## Collection posts
 
-A collection post shows a group of presets (for example "Clean") instead of a single drop. Its inner slides are numbered bands, three presets per slide, on a background that turns to a new color on every slide (Arctic Frost, recolored with the app's own color variations). Each band and the background move, so every slide is a seamless 6 s MP4.
+A collection post shows a group of presets (for example "Clean" or "Earth") instead of a single drop:
+
+| Slide | File | What it shows |
+| --- | --- | --- |
+| 1 | `1-cover.png` | The collection's name over a mosaic of its presets |
+| 2… | `2-slide.mp4` (+ `2-slide.png` poster) | The presets as numbered bands, two or three per slide, on a background that turns a new color on every slide (the collection's background preset, recolored with the app's own color variations). Every band and the background move: a seamless 6 s MP4. Bands on dark presets get light text. |
+| last | `<n>-make-one-yours.png` | Every preset in a ring, "Make one yours.", hueloop.app and "Open the studio" |
 
 ```sh
-node trailer/carousel/render-collection.mjs --c clean --slides 2,3,4
+node trailer/carousel/render-collection.mjs --c earth --slides cover,2,3,4,5,cta             # the whole post
+node trailer/carousel/render-collection.mjs --c earth --slides cover,2,3,4,5,cta --posters   # stills only, to check it
 ```
 
-Writes `trailer/carousel/out/collection-clean/` with `2-slide.mp4` and a `2-slide.png` poster for each slide. Titles, background hues and the presets on each slide live in `COLLECTIONS` in `collection.js`. Preview a slide at `collection.html?c=clean&slide=3`.
+Writes `trailer/carousel/out/collection-<c>/`, numbered in posting order. Each collection (`COLLECTIONS` in `collection.js`) has its background preset, name and cover line, the cover's mosaic, and per inner slide a hue, title, line and its bands (preset, number, uses). Preview a slide at `collection.html?c=earth&slide=3` (or `slide=cover`, `slide=cta`). On a Mac: `npm --prefix trailer run collection:earth`.
