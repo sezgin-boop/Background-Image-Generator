@@ -516,6 +516,9 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
   let busy = false;
   let abort = null;
   let job = null;
+  // The board rests while this window is open on an export and plays again once it's closed: the
+  // export goes on behind while you work (it has its own renderer and video players).
+  const syncBusy = () => setBusy?.(busy && !backdrop.hidden);
 
   function seg(el, options, key, onSet) {
     el.replaceChildren(...options.map((o) => h('button', {
@@ -666,7 +669,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     const ticket = await beginExport(kind === 'mp4' ? 'video' : 'image');
     if (!ticket) return;
     busy = true;
-    setBusy?.(true);
+    syncBusy();
     abort = new AbortController();
     goBtn.hidden = true;
     shareBtn.hidden = true;
@@ -731,7 +734,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
       }
     } finally {
       busy = false;
-      setBusy?.(false);
+      syncBusy();
       abort = null;
       job?.end(saved ? (kind === 'mp4' ? 'Video saved' : kind === 'pdf' ? 'PDF saved' : 'Saved') : null);
       job = null;
@@ -753,12 +756,14 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
       }).catch(() => (webmOk = false));
     }
     backdrop.hidden = false;
+    syncBusy();
     job?.pill(false);
     requestAnimationFrame(() => backdrop.classList.add('show'));
   }
   function close() {
     backdrop.classList.remove('show');
     backdrop.hidden = true;
+    syncBusy();
     job?.pill(true);
   }
   pro?.onChange?.(() => !backdrop.hidden && render());
