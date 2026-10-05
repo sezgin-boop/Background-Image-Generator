@@ -679,7 +679,7 @@ body.lp { background: var(--d-07070a); }
 
 /* ------------------------------------------------------------------ narrower screens */
 @media (max-width: 1240px) {
-  .lp-studio-link, #preview .label { display: none; }
+  .lp-studio-link .label, #preview .label { display: none; }
 }
 @media (max-width: 1100px) {
   .lp .doc-name { width: 120px; }
@@ -716,7 +716,8 @@ body.lp { background: var(--d-07070a); }
     background: var(--d-0a0a0e);
     box-shadow: none;
   }
-  body.lp .rail { display: flex; flex-direction: row; justify-content: space-around; width: 100%; height: 58px; padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); border: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  /* 58px of tabs, and below them the room the home indicator needs (in the app on the home screen). */
+  body.lp .rail { display: flex; flex-direction: row; justify-content: space-around; width: 100%; height: calc(58px + env(safe-area-inset-bottom, 0px)); padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); border: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   body.lp .rail::-webkit-scrollbar { display: none; }
   body.lp .rail-grow { display: none; }
   /* Each tab as wide as its name at least: on a narrow phone the bar scrolls sideways. */

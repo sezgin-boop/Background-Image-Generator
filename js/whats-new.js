@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-05',
     date: '2026-10-05',
     title: 'Grid paper and spec sheets',
-    summary: 'Nine clean grid backgrounds from your references: light dot grids and graph paper, and dark technical grids with plus marks and a lit sheet. Plus Grid marks and a Top light for glass panes, to make your own.',
+    summary: 'Nine clean grid backgrounds from your references: light dot grids and graph paper, and dark technical grids with plus marks and a lit sheet. Plus Grid marks and a Top light for glass panes, to make your own. And on phones: a tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, and a Studio button in Layouts.',
     items: [
       {
         icon: 'grid', tone: 'mono', title: 'Grid paper and spec sheets',
@@ -24,6 +24,11 @@ export const RELEASES = [
         short: 'Plus signs, dots or crosses where grid lines cross, and glass panes lit from above.',
         text: 'Pattern has a new type, Grid marks: plus signs, dots or × crosses exactly where the lines of a grid of the same cell size cross, with their own size and a hairline width that stays crisp at any export size. Add a Grid layer with the same cell size for the lines between them. Glass panes get Top light: the pane glows along its top and darkens toward the bottom, like a sheet of dark glass under a lamp.',
         try: { type: 'section', id: 'pattern', label: 'Open Pattern' },
+      },
+      {
+        icon: 'phone', tone: 'violet', title: 'Better on phones',
+        short: 'A tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, a Studio button in Layouts.',
+        text: 'In the Studio on a phone, the account button made way so the top bar no longer crowds: Go Pro now opens with a You card at the top, with your email, plan and free exports left, Sign in or Sign out, and the Dark, Light or Auto theme. The fullscreen button works on iPhone: the preview fills the screen, the whole design shown, and × (or Escape) closes it. In Layouts, the brush button at the top goes back to the Studio, the Theme tab shows your account too, and in the app on the home screen the tabs along the bottom are no longer cut off.',
       },
     ],
   },
