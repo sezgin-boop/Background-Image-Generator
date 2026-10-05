@@ -352,6 +352,185 @@ const CAFE = {
   PUMPKIN_SPICE: [[0.1, 0.1, '#f7d9b8', 'Cream'], [0.85, 0.15, '#e89c5d', 'Pumpkin'], [0.4, 0.5, '#d9803f', 'Pumpkin'], [0.15, 0.88, '#f0c08f', 'Cream'], [0.9, 0.9, '#a9532a', 'Spice']],
 };
 
+// ---- Ocean Ink: watercolor washes of teal, indigo and slate on white paper, from the user's two
+// references: dark dry edges where a wash stopped, blooms, pigment settling into the paper's grain
+// and specks of it (a dusty texture with dark marks, or the paper's own tooth on the pale ones).
+// Points [x, y, color, role]; the first is the paper.
+const oceanInk = (pts, o = {}) => ({
+  gradient: meshStops(pts),
+  shape: { mode: 'watercolor', zoom: 1 },
+  style: { watercolor: { size: 0.4, wetness: 0.6, pigment: 0.85, speed: 1, edges: 1.1, blooms: 0.25, granulation: 0.8, wash: 'wet', tooth: 0.6, warmth: 0, ...o.wc } },
+  distort: { warp: 0, liquid: 0, seed: o.seed ?? 3 },
+  effects: { grain: 0.06, grainBlend: 'softLight', glow: 0, vignette: 0 },
+  texture: o.paper ? { type: 'paper', amount: 0.48, marks: 'both' } : { type: 'dusty', amount: o.specks ?? 0.4, marks: 'dark' },
+  anim: { evolve: 0, drift: 0, duration: 16, meshMotion: 0.15 },
+});
+const oceanControls = (pts) => [
+  ...roleColors(pts),
+  C.seg('style.watercolor.wash', 'Wash', WASHES), C.num('style.watercolor.size', 'Wash size', 0, 1), C.num('style.watercolor.wetness', 'Wetness', 0, 1),
+  C.num('style.watercolor.edges', 'Dry edges', 0, 1.5), C.num('style.watercolor.blooms', 'Blooms', 0, 1), C.num('style.watercolor.granulation', 'Granulation', 0, 1),
+  C.num('texture.amount', 'Specks & paper', 0, 1), C.int('distort.seed', 'Seed', 0, 999),
+  C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion, hint: 'How far the washes drift per loop' }), ctl.speed,
+];
+// ---- Rusted Horizons, from the user's textured-gradient references: a cream-to-rust bleed whose
+// colors run down in fine vertical drips over scratched, speckled plaster (strong warp, stretched
+// tall, at a fine scale), and soft bands of color like a painted horizon, their edges feathered
+// the same way but barely, on paper. Stops [pos, color, role], top to bottom.
+const rustStops = (list) => stops(list.map(([pos, color]) => [pos, color]));
+const rustBleed = (list, o = {}) => ({
+  gradient: { space: 'oklab', stops: rustStops(list) },
+  shape: { mode: 'linear', angle: 90, zoom: 1 },
+  distort: filmDistort({ warp: o.warp ?? 0.18, warpScale: 3, warpDetail: 4, warpStretch: 1, warpStretchAngle: 90, blur: 0.05, seed: o.seed ?? 3 }),
+  effects: filmEffects({ grain: 0.14 }),
+  texture: { type: 'scratched', amount: 0.35, marks: 'light' },
+  anim: filmAnim({ drift: 0.03, duration: 14 }),
+});
+const rustBands = (list, o = {}) => ({
+  gradient: { space: 'oklab', stops: rustStops(list) },
+  shape: { mode: 'linear', angle: 90, zoom: 1 },
+  distort: filmDistort({ warp: o.warp ?? 0.05, warpScale: 3, warpDetail: 4, warpStretch: 1, warpStretchAngle: 90, blur: 0.25, seed: o.seed ?? 3 }),
+  effects: filmEffects({ grain: 0.12 }),
+  texture: { type: 'paper', amount: 0.45, marks: 'both' },
+  anim: filmAnim({ drift: 0.03, duration: 14 }),
+});
+const OCEAN = {
+  INK_TIDE: [[0.5, 0.5, '#f3f6f6', 'Paper'], [0.62, 0.18, '#3d6f84', 'Teal'], [0.85, 0.55, '#2b5568', 'Slate'], [0.3, 0.88, '#24404f', 'Deep'], [0.12, 0.45, '#5f8ea2', 'Mist']],
+  SALT_COAST: [[0.5, 0.5, '#f3f6f6', 'Paper'], [0.3, 0.75, '#4f7f94', 'Mist'], [0.8, 0.85, '#2f5d70', 'Deep'], [0.1, 0.3, '#6e98aa', 'Pale']],
+  SEA_FOAM: [[0.5, 0.5, '#f3f6f6', 'Paper'], [0.5, 0.55, '#a9c2cf', 'Foam'], [0.5, 0.0, '#5c7f92', 'Ink']],
+  LOW_TIDE: [[0.5, 0.5, '#f3f6f6', 'Paper'], [0.4, 0.4, '#b4c8d2', 'Pale'], [0.7, 0.72, '#aab3c2', 'Grey'], [0.65, 0.28, '#86a0ae', 'Slate'], [0.25, 0.8, '#c3b6c0', 'Mauve']],
+  DEEP_WATER: [[0.5, 0.5, '#f3f6f6', 'Paper'], [0.3, 0.3, '#2d6378', 'Teal'], [0.75, 0.7, '#2a5a6e', 'Teal'], [0.5, 0.5, '#1d3d4d', 'Deep'], [0.2, 0.8, '#4e8299', 'Mist'], [0.85, 0.2, '#5d8fa5', 'Mist']],
+  ABYSS: [[0.5, 0.5, '#f3f6f6', 'Paper'], [0.25, 0.2, '#1f4a5e', 'Deep'], [0.75, 0.3, '#203e50', 'Deep'], [0.5, 0.65, '#162c3a', 'Ink'], [0.2, 0.9, '#2a5568', 'Teal'], [0.85, 0.85, '#1b3646', 'Deep']],
+  RAIN_FRONT: [[0.5, 0.5, '#f3f6f6', 'Paper'], [0.3, 0.95, '#7393a4', 'Rain'], [0.75, 1.0, '#5a7b8d', 'Rain']],
+  GLACIER: [[0.5, 0.5, '#f3f6f6', 'Paper'], [0.35, 0.35, '#c9dbe3', 'Ice'], [0.7, 0.6, '#b3cdd9', 'Ice'], [0.2, 0.8, '#d3e2e8', 'Ice'], [0.85, 0.15, '#9fbecc', 'Blue']],
+  STORM_SWELL: [[0.5, 0.5, '#f3f6f6', 'Paper'], [0.3, 0.3, '#6f8796', 'Slate'], [0.7, 0.6, '#8a8394', 'Mauve'], [0.4, 0.85, '#4c6273', 'Deep'], [0.85, 0.2, '#5d7787', 'Slate']],
+  NIGHT_HARBOR: [[0.5, 0.5, '#f3f6f6', 'Paper'], [0.75, 0.2, '#203a52', 'Indigo'], [0.3, 0.15, '#2f5d70', 'Teal'], [0.2, 0.7, '#1c2f45', 'Ink'], [0.75, 0.85, '#264a5e', 'Indigo']],
+};
+const RUST = {
+  RUST_BLEED: [[0, '#f4eddf', 'Cream'], [0.3, '#efe3cf', 'Cream'], [0.42, '#e6b98a', 'Peach'], [0.52, '#d27a45', 'Orange'], [0.66, '#c25e31', 'Rust'], [0.82, '#a8492d', 'Rust'], [1, '#8f3d26', 'Deep rust']],
+  COPPER_DRIP: [[0, '#2f2620', 'Dark'], [0.22, '#3b2e25', 'Dark'], [0.36, '#5e4a3c', 'Bleed'], [0.46, '#c98f73', 'Bleed'], [0.6, '#f0b294', 'Peach'], [1, '#f6c5aa', 'Peach']],
+  EMBER_DYE: [[0, '#f3e0d6', 'Blush'], [0.25, '#f0cfc2', 'Blush'], [0.42, '#e98a74', 'Coral'], [0.56, '#c9434a', 'Red'], [0.75, '#8f2233', 'Burgundy'], [1, '#5e1626', 'Burgundy']],
+  MAGENTA_LINE: [[0, '#b77b8c', 'Mauve'], [0.28, '#b06a82', 'Mauve'], [0.4, '#a0225a', 'Magenta'], [0.47, '#8e1d4c', 'Magenta'], [0.5, '#e8c7c4', 'Line'], [0.53, '#7d1a3e', 'Burgundy'], [0.75, '#6d1630', 'Burgundy'], [1, '#a46a7c', 'Mauve']],
+  OCHRE_LINE: [[0, '#d39a3c', 'Ochre'], [0.4, '#c9782f', 'Orange'], [0.7, '#b55e27', 'Rust'], [0.78, '#a9542a', 'Rust'], [0.81, '#f0d27a', 'Line'], [0.835, '#b05a27', 'Rust'], [1, '#9b4a26', 'Rust']],
+  GOLDEN_DUSK: [[0, '#e9b84f', 'Gold'], [0.3, '#eab445', 'Gold'], [0.5, '#d98a2e', 'Amber'], [0.7, '#a8521f', 'Rust'], [0.86, '#5a2a1a', 'Brown'], [1, '#3e1f16', 'Brown']],
+  DESERT_MIRAGE: [[0, '#d1ad7c', 'Sand'], [0.35, '#c9a57e', 'Sand'], [0.55, '#a98585', 'Haze'], [0.72, '#b9675a', 'Coral'], [0.86, '#d8553c', 'Red'], [1, '#c94a33', 'Red']],
+  BURGUNDY_TIDE: [[0, '#6e1630', 'Burgundy'], [0.2, '#8a2a3f', 'Burgundy'], [0.42, '#c27a6f', 'Rose'], [0.6, '#e2b49a', 'Peach'], [0.8, '#efd9c3', 'Cream'], [1, '#f1e3d0', 'Cream']],
+  OLIVE_FOG: [[0, '#bfbab0', 'Fog'], [0.3, '#a9a698', 'Fog'], [0.5, '#8e8f74', 'Sage'], [0.68, '#5e6146', 'Olive'], [0.85, '#46492f', 'Olive'], [1, '#3a3c28', 'Olive']],
+  LAVENDER_ASH: [[0, '#c8c2cb', 'Lavender'], [0.35, '#bdb3c3', 'Lavender'], [0.52, '#a58fab', 'Mauve'], [0.66, '#7d3f63', 'Plum'], [0.82, '#6a2a4e', 'Plum'], [1, '#8a4a6a', 'Plum']],
+  SIENNA_FIELD: [[0, '#d9c39e', 'Sand'], [0.38, '#cfb48d', 'Sand'], [0.46, '#7a1f2c', 'Line'], [0.5, '#6b1a28', 'Line'], [0.56, '#b8603e', 'Sienna'], [0.8, '#b4573a', 'Sienna'], [1, '#a64c33', 'Sienna']],
+  PEACH_MIST: [[0, '#f2b48f', 'Peach'], [0.25, '#d9a48a', 'Peach'], [0.45, '#8e8a85', 'Mist'], [0.6, '#7b7a68', 'Olive'], [0.75, '#c79a7c', 'Peach'], [1, '#e9b493', 'Peach']],
+};
+// ---- Five more groups. Autumn and Quiet neutrals: Earth's recipe on fine paper (Autumn blends more
+// loosely). Botanical: green tones with a big leaf shadow falling across them, swaying in motion.
+// Winter frost and Y2K chrome: mirrored flowing bands (Liquid Chrome's recipe), icy and calm, or
+// pastel and holographic with a glow and a color fringe.
+const paperTone = (pts, o = {}) => ({ ...earthTone(pts, o), texture: { type: 'paper', amount: o.paper ?? 0.42, marks: 'both' } });
+const paperControls = (pts) => [...earthControls(pts).slice(0, -2), C.num('texture.amount', 'Paper', 0, 1), ...earthControls(pts).slice(-2)];
+const botanical = (pts, leaf, o = {}) => ({
+  ...earthTone(pts, { soft: 1.4, ...o }),
+  shadows: { on: true, color: leaf.color, strength: leaf.strength ?? 0.5, light: '#fff8ec', glow: 0.2, items: [
+    { type: leaf.type, x: leaf.x, y: leaf.y, size: leaf.size, rotation: leaf.rot, blur: leaf.blur ?? 0.025, opacity: 0.9, count: 2, spread: 0.55, sway: 0.35, seed: leaf.seed ?? 2 },
+  ] },
+});
+const botanicalControls = (pts) => [
+  ...roleColors(pts), C.color('shadows.color', 'Leaf shadow'), C.num('shadows.strength', 'Shadow strength', 0, 1),
+  C.num('shadows.items.0.size', 'Leaf size', 0.2, 1.6), C.num('shadows.items.0.blur', 'Leaf softness', 0, 0.12, 0.001),
+  C.num('shape.meshSoftness', 'Blend', 0.6, 4, 0.01, { hint: 'Lower blends the colors more evenly' }), ctl.grain,
+  C.num('shadows.items.0.sway', 'Breeze', 0, 1.5, 0.01, { when: onMotion }), ctl.speed,
+];
+const chromeFlow = (list, o = {}) => ({
+  gradient: { space: 'oklab', stops: stops(list.map(([pos, color]) => [pos, color])) },
+  shape: { mode: 'noise', zoom: 1, noiseScale: o.scale ?? 0.75, noiseDetail: 2, wrap: 'mirror', repeat: o.repeat ?? 1.8 },
+  distort: { warp: o.warp ?? 0.35, warpScale: 0.9, warpDetail: 2, liquid: o.liquid ?? 0.35, flow: 0.1, seed: o.seed ?? 3 },
+  effects: { grain: 0.05, glow: o.glow ?? 0.3, glowThreshold: 0.72, chroma: o.chroma ?? 0.2, vignette: 0.1 },
+  anim: { evolve: 1, drift: o.drift ?? 0.15, duration: 14 },
+});
+const frost = (list, o = {}) => chromeFlow(list, { scale: 0.6, repeat: 1.2, warp: 0.25, liquid: 0.25, glow: 0.15, chroma: 0.05, drift: 0.1, ...o });
+const chromeControls = (list) => {
+  const roles = [];
+  list.forEach(([, , role], i) => {
+    const r = roles.find((x) => x[0] === role);
+    if (r) r[1].push(i);
+    else roles.push([role, [i]]);
+  });
+  return [
+    ...roles.map(([label, idx]) => (idx.length > 1 ? C.stops(idx, label) : C.stop(idx[0], label))),
+    C.num('shape.noiseScale', 'Flow size', 0.2, 4), C.num('shape.repeat', 'Bands', 0.5, 4), ctl.warp, ctl.liquid,
+    ctl.glow, C.num('effects.chroma', 'Color fringe', 0, 1, 0.005), C.int('distort.seed', 'Seed', 0, 999), ctl.speed,
+  ];
+};
+// Five points (light, two mids, deep, glow) in one of four layouts, so a group's designs differ in shape too.
+const LAYOUTS5 = [
+  [[0.1, 0.1], [0.9, 0.15], [0.5, 0.5], [0.15, 0.9], [0.88, 0.88]],
+  [[0.9, 0.1], [0.1, 0.2], [0.5, 0.55], [0.85, 0.9], [0.12, 0.85]],
+  [[0.5, 0.05], [0.05, 0.5], [0.55, 0.55], [0.95, 0.6], [0.5, 0.95]],
+  [[0.15, 0.85], [0.85, 0.85], [0.45, 0.45], [0.85, 0.1], [0.1, 0.1]],
+];
+const pts5 = (a, b, c, d, e, lay = 0) => [a, b, c, d, e].map((color, i) => [...LAYOUTS5[lay][i], color, ['Light', 'Mid', 'Mid', 'Deep', 'Glow'][i]]);
+const AUTUMN = {
+  PUMPKIN_PATCH: pts5('#f2a65a', '#e07b33', '#f6c27f', '#c75c22', '#f9d29b'),
+  MAPLE_LEAF: pts5('#e9a35b', '#c8552d', '#d97a3e', '#9e3b22', '#f2c27a', 1),
+  OCHRE_GROVE: pts5('#d9a441', '#c08a2e', '#e6bf6a', '#9c6b24', '#f0d391', 2),
+  CRANBERRY: pts5('#c45a5a', '#a8343f', '#d98b84', '#5e1622', '#7f1f2e', 3),
+  CHESTNUT: pts5('#a8724e', '#8a5636', '#c2946f', '#4f2c1c', '#6e3f26'),
+  HARVEST_GOLD: pts5('#e8b84a', '#d39a2f', '#f2d27e', '#b9781f', '#f7e2a6', 1),
+  RUST_ORCHARD: pts5('#d07a4a', '#b5532c', '#e2a27a', '#6a2c1a', '#8f3d22', 2),
+  SPICED_CIDER: pts5('#c9783d', '#a85a2e', '#e3a466', '#7d3f22', '#f0c08c', 3),
+};
+const NEUTRALS = {
+  IVORY: pts5('#f6f1e7', '#efe8da', '#f9f5ee', '#e8dfcf', '#fbf8f2', 1),
+  OAT: pts5('#e9dfcc', '#ddd0b8', '#efe7d8', '#d1c2a7', '#f4eee3', 2),
+  LINEN: pts5('#efe8dd', '#e6ddd0', '#ece4d8', '#ddd2c3', '#f4efe7', 3),
+  GREIGE: pts5('#d6d1c8', '#c8c2b7', '#dfdbd3', '#b9b2a5', '#e8e5df'),
+  MUSHROOM: pts5('#c9bdb0', '#b8aa9b', '#d4cabf', '#a39383', '#e0d8cf', 1),
+  CASHMERE: pts5('#e2d3c4', '#d5c2ae', '#eadfd3', '#c4ad96', '#f1e8df', 2),
+  TAUPE: pts5('#a8998b', '#958677', '#b8aa9d', '#807164', '#c7bbaf', 3),
+  ALABASTER: pts5('#f2f0eb', '#e9e6df', '#f6f5f1', '#dfdbd2', '#faf9f6'),
+};
+const BOTANICAL = {
+  MOSS: pts5('#a6ad86', '#8b9468', '#9aa278', '#6f7a52', '#b8bd98'),
+  FERN_SHADE: pts5('#c6cfb2', '#a3b08a', '#b9c4a3', '#8a9a72', '#d3dac3'),
+  EUCALYPTUS: pts5('#c9d6ce', '#9fb3a8', '#b7c7bd', '#87a092', '#dbe4de'),
+  OLIVE_LEAF: pts5('#bdb98f', '#8f8c62', '#a9a67c', '#76734d', '#cfcca8'),
+  PINE: pts5('#3e5c48', '#1f3529', '#2f4a3a', '#162a20', '#567562'),
+  MONSTERA: pts5('#c9d2b8', '#b4c0a0', '#bfc9ad', '#9fae88', '#d6dcc8'),
+  JADE: pts5('#9cc7b1', '#5f9a80', '#7fb39a', '#4a8068', '#b7d8c7'),
+  LICHEN: pts5('#d2d6bb', '#aeb48d', '#c4c9a8', '#979e74', '#e0e3cf'),
+};
+const FROST = {
+  HOARFROST: [[0, '#e8eef4', 'Frost'], [0.3, '#f7fafc', 'Light'], [0.55, '#c9d8e6', 'Ice'], [0.8, '#eef4f8', 'Light'], [1, '#b7c9da', 'Ice']],
+  SILVER_MIST: [[0, '#dfe3e8', 'Mist'], [0.3, '#f4f5f7', 'Light'], [0.55, '#c3c9d1', 'Silver'], [0.8, '#eceff2', 'Light'], [1, '#aab2bd', 'Silver']],
+  POLAR_NIGHT: [[0, '#0f1a2b', 'Night'], [0.3, '#2a3f5c', 'Deep'], [0.55, '#9fb6d1', 'Ice'], [0.8, '#1c2c44', 'Night'], [1, '#5d7aa0', 'Deep']],
+  ICICLE: [[0, '#e3f1f8', 'Frost'], [0.3, '#ffffff', 'Light'], [0.55, '#b7dcee', 'Ice'], [0.8, '#eaf6fb', 'Light'], [1, '#8fc6e0', 'Ice']],
+  NORDIC_DAWN: [[0, '#f3e6ec', 'Blush'], [0.3, '#fbf6f8', 'Light'], [0.55, '#d9d3ea', 'Lilac'], [0.8, '#f6eef0', 'Light'], [1, '#c3cde6', 'Ice']],
+  FIRST_SNOW: [[0, '#f2f4f6', 'Snow'], [0.3, '#ffffff', 'Light'], [0.55, '#dde3ea', 'Shade'], [0.8, '#f7f9fa', 'Light'], [1, '#cfd7e0', 'Shade']],
+  FROZEN_LAKE: [[0, '#c9dde6', 'Frost'], [0.3, '#eef6f9', 'Light'], [0.55, '#8fb3c6', 'Water'], [0.8, '#d9e8ef', 'Light'], [1, '#6f97ad', 'Water']],
+  MOONLIT_SNOW: [[0, '#1d2638', 'Night'], [0.3, '#3b4b68', 'Deep'], [0.55, '#c8d3e6', 'Moonlight'], [0.8, '#2a3650', 'Night'], [1, '#8496b8', 'Deep']],
+};
+const Y2K = {
+  HOLO_PEARL: [[0, '#b9c2da', 'Shade'], [0.2, '#f6f7ff', 'Shine'], [0.38, '#d5b9f4', 'Lilac'], [0.55, '#a7e3f2', 'Aqua'], [0.72, '#ffd0ea', 'Pink'], [0.88, '#ffffff', 'Shine'], [1, '#aeb7d2', 'Shade']],
+  CHROME_LILAC: [[0, '#9d94c4', 'Shade'], [0.2, '#efeaff', 'Shine'], [0.38, '#c3b1f0', 'Lilac'], [0.55, '#ffffff', 'Shine'], [0.72, '#b9a6e6', 'Lilac'], [0.88, '#e8e2ff', 'Shine'], [1, '#8e86b8', 'Shade']],
+  CYBER_PINK: [[0, '#e070b5', 'Hot pink'], [0.2, '#ffe3f4', 'Shine'], [0.38, '#ff9fd6', 'Pink'], [0.55, '#ffffff', 'Shine'], [0.72, '#f3b6e0', 'Pink'], [0.88, '#c95aa0', 'Hot pink'], [1, '#ffd9ef', 'Shine']],
+  ICE_CHROME: [[0, '#8fa6c2', 'Shade'], [0.2, '#f2f7ff', 'Shine'], [0.38, '#bcd7f2', 'Ice'], [0.55, '#ffffff', 'Shine'], [0.72, '#a3c4e8', 'Ice'], [0.88, '#dfeaf7', 'Shine'], [1, '#7f95b3', 'Shade']],
+  LIQUID_SILVER: [[0, '#6f7684', 'Shade'], [0.2, '#e9edf3', 'Shine'], [0.38, '#b9c0cb', 'Silver'], [0.55, '#ffffff', 'Shine'], [0.72, '#8e96a3', 'Silver'], [0.88, '#d8dde5', 'Shine'], [1, '#5c6370', 'Shade']],
+  BUBBLEGUM: [[0, '#ff9ccf', 'Pink'], [0.2, '#fff0f8', 'Shine'], [0.38, '#b9e6ff', 'Blue'], [0.55, '#ffffff', 'Shine'], [0.72, '#ffc3e3', 'Pink'], [0.88, '#c6b9ff', 'Lilac'], [1, '#ff86c0', 'Pink']],
+  AQUA_HOLO: [[0, '#6fc9d6', 'Aqua'], [0.2, '#eafcff', 'Shine'], [0.38, '#a6f0e8', 'Mint'], [0.55, '#ffffff', 'Shine'], [0.72, '#c6c2ff', 'Lilac'], [0.88, '#d9fbf6', 'Shine'], [1, '#58b3c4', 'Aqua']],
+  BUTTERFLY_CLIP: [[0, '#c7a6ff', 'Lilac'], [0.2, '#fff3c7', 'Butter'], [0.38, '#ffb8e0', 'Pink'], [0.55, '#ffffff', 'Shine'], [0.72, '#a8e8ff', 'Blue'], [0.88, '#e6d9ff', 'Shine'], [1, '#b48df0', 'Lilac']],
+};
+const rustControls = (list) => {
+  const roles = [];
+  list.forEach(([, , role], i) => {
+    const r = roles.find((x) => x[0] === role);
+    if (r) r[1].push(i);
+    else roles.push([role, [i]]);
+  });
+  return [
+    ...roles.map(([label, idx]) => (idx.length > 1 ? C.stops(idx, label) : C.stop(idx[0], label))),
+    C.num('distort.warp', 'Bleed', 0, 0.5, 0.005, { hint: 'How far the colors run into each other' }), C.num('distort.warpStretch', 'Drips', 0, 1, 0.01, { hint: 'Longer, thinner streaks' }),
+    ctl.blur, C.num('texture.amount', 'Texture', 0, 1), ctl.grain, C.int('distort.seed', 'Seed', 0, 999),
+    C.num('anim.drift', 'Drift', 0, 0.3, 0.005, { when: onMotion, hint: 'How far the drips shift per loop' }), ctl.speed,
+  ];
+};
+
 // Light leak: a spectrum running down the frame, seen through a rounded film gate, in color grain.
 // Thirteen stops: top, blue, light, warm, bottom.
 const filmLeak = (list) => ({
@@ -494,12 +673,19 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'ocean', label: 'Ocean Ink' },
+  { id: 'rust', label: 'Rusted Horizons' },
   { id: 'crimson', label: 'Crimson Haze' },
   { id: 'earth', label: 'Earth backgrounds' },
   { id: 'jewel', label: 'Jewel tones' },
   { id: 'sorbet', label: 'Sorbet' },
   { id: 'coastal', label: 'Coastal' },
   { id: 'cafe', label: 'Café' },
+  { id: 'autumn', label: 'Autumn' },
+  { id: 'frost', label: 'Winter frost' },
+  { id: 'botanical', label: 'Botanical' },
+  { id: 'neutrals', label: 'Quiet neutrals' },
+  { id: 'y2k', label: 'Y2K chrome' },
   { id: 'film', label: 'Film grain' },
   { id: 'lumen', label: 'Lumen glass' },
   { id: 'everyday', label: 'Everyday' },
@@ -1368,6 +1554,447 @@ export const SCENE_PRESETS = [
     tags: ['new', 'everyday', 'gradient'],
     state: earthTone(EARTH.BURGUNDY_VELVET),
     controls: earthControls(EARTH.BURGUNDY_VELVET),
+  },
+  // ---- Ocean Ink: the user's two watercolor references, ten looks.
+  {
+    id: 'ink-tide',
+    name: 'Ink Tide',
+    tags: ['new', 'ocean', 'gradient'],
+    state: oceanInk(OCEAN.INK_TIDE, { wc: { size: 0.38 } }),
+    controls: oceanControls(OCEAN.INK_TIDE),
+  },
+  {
+    id: 'salt-coast',
+    name: 'Salt Coast',
+    tags: ['new', 'ocean', 'gradient'],
+    state: oceanInk(OCEAN.SALT_COAST, { wc: { size: 0.42, pigment: 0.9, edges: 1.3, blooms: 0.2, granulation: 0.7, wash: 'pools' } }),
+    controls: oceanControls(OCEAN.SALT_COAST),
+  },
+  {
+    id: 'sea-foam',
+    name: 'Sea Foam',
+    tags: ['new', 'ocean', 'gradient'],
+    state: oceanInk(OCEAN.SEA_FOAM, { wc: { size: 0.62, wetness: 0.9, pigment: 0.75, edges: 1.4, blooms: 0.0, granulation: 0.6 }, seed: 7 }),
+    controls: oceanControls(OCEAN.SEA_FOAM),
+  },
+  {
+    id: 'low-tide',
+    name: 'Low Tide',
+    tags: ['new', 'ocean', 'gradient'],
+    state: oceanInk(OCEAN.LOW_TIDE, { wc: { size: 0.5, pigment: 0.6, edges: 0.6, granulation: 0.9 }, seed: 5, specks: 0.35 }),
+    controls: oceanControls(OCEAN.LOW_TIDE),
+  },
+  {
+    id: 'deep-water',
+    name: 'Deep Water',
+    tags: ['new', 'ocean', 'gradient'],
+    state: oceanInk(OCEAN.DEEP_WATER, { wc: { size: 0.35, pigment: 0.8, edges: 0.9, blooms: 0.2 } }),
+    controls: oceanControls(OCEAN.DEEP_WATER),
+  },
+  {
+    id: 'abyss',
+    name: 'Abyss',
+    tags: ['new', 'ocean', 'gradient'],
+    state: oceanInk(OCEAN.ABYSS, { wc: { size: 0.42, pigment: 0.9, edges: 0.8, blooms: 0.15, granulation: 0.9 }, seed: 11 }),
+    controls: oceanControls(OCEAN.ABYSS),
+  },
+  {
+    id: 'rain-front',
+    name: 'Rain Front',
+    tags: ['new', 'ocean', 'gradient'],
+    state: oceanInk(OCEAN.RAIN_FRONT, { wc: { size: 0.5, pigment: 0.8, edges: 1.0, blooms: 0.3 }, seed: 14 }),
+    controls: oceanControls(OCEAN.RAIN_FRONT),
+  },
+  {
+    id: 'glacier',
+    name: 'Glacier',
+    tags: ['new', 'ocean', 'gradient'],
+    state: oceanInk(OCEAN.GLACIER, { wc: { size: 0.45, pigment: 0.7, edges: 1.0, blooms: 0.4, granulation: 0.6 }, seed: 13, paper: true }),
+    controls: oceanControls(OCEAN.GLACIER),
+  },
+  {
+    id: 'storm-swell',
+    name: 'Storm Swell',
+    tags: ['new', 'ocean', 'gradient'],
+    state: oceanInk(OCEAN.STORM_SWELL, { wc: { blooms: 0.3 }, seed: 17 }),
+    controls: oceanControls(OCEAN.STORM_SWELL),
+  },
+  {
+    id: 'night-harbor',
+    name: 'Night Harbor',
+    tags: ['new', 'ocean', 'gradient'],
+    state: oceanInk(OCEAN.NIGHT_HARBOR, { wc: { pigment: 0.9, edges: 1.2, blooms: 0.2, granulation: 0.85 }, seed: 21 }),
+    controls: oceanControls(OCEAN.NIGHT_HARBOR),
+  },
+  // ---- Rusted Horizons: the user's textured-gradient references, a vertical bleed and horizon bands.
+  {
+    id: 'rust-bleed',
+    name: 'Rust Bleed',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBleed(RUST.RUST_BLEED),
+    controls: rustControls(RUST.RUST_BLEED),
+  },
+  {
+    id: 'copper-drip',
+    name: 'Copper Drip',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBleed(RUST.COPPER_DRIP, { seed: 8 }),
+    controls: rustControls(RUST.COPPER_DRIP),
+  },
+  {
+    id: 'ember-dye',
+    name: 'Ember Dye',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBleed(RUST.EMBER_DYE, { seed: 12 }),
+    controls: rustControls(RUST.EMBER_DYE),
+  },
+  {
+    id: 'magenta-line',
+    name: 'Magenta Line',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBands(RUST.MAGENTA_LINE),
+    controls: rustControls(RUST.MAGENTA_LINE),
+  },
+  {
+    id: 'ochre-line',
+    name: 'Ochre Line',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBands(RUST.OCHRE_LINE, { seed: 5 }),
+    controls: rustControls(RUST.OCHRE_LINE),
+  },
+  {
+    id: 'golden-dusk',
+    name: 'Golden Dusk',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBands(RUST.GOLDEN_DUSK, { seed: 6 }),
+    controls: rustControls(RUST.GOLDEN_DUSK),
+  },
+  {
+    id: 'desert-mirage',
+    name: 'Desert Mirage',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBands(RUST.DESERT_MIRAGE, { seed: 7 }),
+    controls: rustControls(RUST.DESERT_MIRAGE),
+  },
+  {
+    id: 'burgundy-tide',
+    name: 'Burgundy Tide',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBands(RUST.BURGUNDY_TIDE, { seed: 9, warp: 0.07 }),
+    controls: rustControls(RUST.BURGUNDY_TIDE),
+  },
+  {
+    id: 'olive-fog',
+    name: 'Olive Fog',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBands(RUST.OLIVE_FOG, { seed: 10 }),
+    controls: rustControls(RUST.OLIVE_FOG),
+  },
+  {
+    id: 'lavender-ash',
+    name: 'Lavender Ash',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBleed(RUST.LAVENDER_ASH, { seed: 11 }),
+    controls: rustControls(RUST.LAVENDER_ASH),
+  },
+  {
+    id: 'sienna-field',
+    name: 'Sienna Field',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBands(RUST.SIENNA_FIELD, { seed: 13 }),
+    controls: rustControls(RUST.SIENNA_FIELD),
+  },
+  {
+    id: 'peach-mist',
+    name: 'Peach Mist',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBands(RUST.PEACH_MIST, { seed: 14 }),
+    controls: rustControls(RUST.PEACH_MIST),
+  },
+  // ---- Autumn: warm blends of pumpkin, maple, ochre and cranberry on fine paper.
+  {
+    id: 'pumpkin-patch',
+    name: 'Pumpkin Patch',
+    tags: ['new', 'autumn', 'everyday', 'gradient'],
+    state: paperTone(AUTUMN.PUMPKIN_PATCH, { soft: 1.6 }),
+    controls: paperControls(AUTUMN.PUMPKIN_PATCH),
+  },
+  {
+    id: 'maple-leaf',
+    name: 'Maple Leaf',
+    tags: ['new', 'autumn', 'everyday', 'gradient'],
+    state: paperTone(AUTUMN.MAPLE_LEAF, { soft: 1.6 }),
+    controls: paperControls(AUTUMN.MAPLE_LEAF),
+  },
+  {
+    id: 'ochre-grove',
+    name: 'Ochre Grove',
+    tags: ['new', 'autumn', 'everyday', 'gradient'],
+    state: paperTone(AUTUMN.OCHRE_GROVE, { soft: 1.6 }),
+    controls: paperControls(AUTUMN.OCHRE_GROVE),
+  },
+  {
+    id: 'cranberry',
+    name: 'Cranberry',
+    tags: ['new', 'autumn', 'everyday', 'gradient'],
+    state: paperTone(AUTUMN.CRANBERRY, { soft: 1.6 }),
+    controls: paperControls(AUTUMN.CRANBERRY),
+  },
+  {
+    id: 'chestnut',
+    name: 'Chestnut',
+    tags: ['new', 'autumn', 'everyday', 'gradient'],
+    state: paperTone(AUTUMN.CHESTNUT, { soft: 1.6 }),
+    controls: paperControls(AUTUMN.CHESTNUT),
+  },
+  {
+    id: 'harvest-gold',
+    name: 'Harvest Gold',
+    tags: ['new', 'autumn', 'everyday', 'gradient'],
+    state: paperTone(AUTUMN.HARVEST_GOLD, { soft: 1.6 }),
+    controls: paperControls(AUTUMN.HARVEST_GOLD),
+  },
+  {
+    id: 'rust-orchard',
+    name: 'Rust Orchard',
+    tags: ['new', 'autumn', 'everyday', 'gradient'],
+    state: paperTone(AUTUMN.RUST_ORCHARD, { soft: 1.6 }),
+    controls: paperControls(AUTUMN.RUST_ORCHARD),
+  },
+  {
+    id: 'spiced-cider',
+    name: 'Spiced Cider',
+    tags: ['new', 'autumn', 'everyday', 'gradient'],
+    state: paperTone(AUTUMN.SPICED_CIDER, { soft: 1.6 }),
+    controls: paperControls(AUTUMN.SPICED_CIDER),
+  },
+  // ---- Winter frost: icy flowing bands, calm and pale (two by night).
+  {
+    id: 'hoarfrost',
+    name: 'Hoarfrost',
+    tags: ['new', 'frost', 'everyday', 'gradient'],
+    state: frost(FROST.HOARFROST, { seed: 3 }),
+    controls: chromeControls(FROST.HOARFROST),
+  },
+  {
+    id: 'silver-mist',
+    name: 'Silver Mist',
+    tags: ['new', 'frost', 'everyday', 'gradient'],
+    state: frost(FROST.SILVER_MIST, { seed: 12 }),
+    controls: chromeControls(FROST.SILVER_MIST),
+  },
+  {
+    id: 'polar-night',
+    name: 'Polar Night',
+    tags: ['new', 'frost', 'everyday', 'gradient'],
+    state: frost(FROST.POLAR_NIGHT, { glow: 0.3, seed: 21 }),
+    controls: chromeControls(FROST.POLAR_NIGHT),
+  },
+  {
+    id: 'icicle',
+    name: 'Icicle',
+    tags: ['new', 'frost', 'everyday', 'gradient'],
+    state: frost(FROST.ICICLE, { seed: 30 }),
+    controls: chromeControls(FROST.ICICLE),
+  },
+  {
+    id: 'nordic-dawn',
+    name: 'Nordic Dawn',
+    tags: ['new', 'frost', 'everyday', 'gradient'],
+    state: frost(FROST.NORDIC_DAWN, { seed: 39 }),
+    controls: chromeControls(FROST.NORDIC_DAWN),
+  },
+  {
+    id: 'first-snow',
+    name: 'First Snow',
+    tags: ['new', 'frost', 'everyday', 'gradient'],
+    state: frost(FROST.FIRST_SNOW, { seed: 48 }),
+    controls: chromeControls(FROST.FIRST_SNOW),
+  },
+  {
+    id: 'frozen-lake',
+    name: 'Frozen Lake',
+    tags: ['new', 'frost', 'everyday', 'gradient'],
+    state: frost(FROST.FROZEN_LAKE, { seed: 57 }),
+    controls: chromeControls(FROST.FROZEN_LAKE),
+  },
+  {
+    id: 'moonlit-snow',
+    name: 'Moonlit Snow',
+    tags: ['new', 'frost', 'everyday', 'gradient'],
+    state: frost(FROST.MOONLIT_SNOW, { glow: 0.3, seed: 66 }),
+    controls: chromeControls(FROST.MOONLIT_SNOW),
+  },
+  // ---- Botanical greens: green tones under a big leaf shadow that sways in motion.
+  {
+    id: 'moss',
+    name: 'Moss',
+    tags: ['new', 'botanical', 'everyday', 'gradient'],
+    state: botanical(BOTANICAL.MOSS, { type: 'palm', x: 0.95, y: 0.05, size: 1.15, rot: 135, color: '#25301d', strength: 0.5 }),
+    controls: botanicalControls(BOTANICAL.MOSS),
+  },
+  {
+    id: 'fern-shade',
+    name: 'Fern Shade',
+    tags: ['new', 'botanical', 'everyday', 'gradient'],
+    state: botanical(BOTANICAL.FERN_SHADE, { type: 'branch', x: 0.05, y: 0.02, size: 1.0, rot: 160, color: '#2d3a25', strength: 0.45, seed: 4 }),
+    controls: botanicalControls(BOTANICAL.FERN_SHADE),
+  },
+  {
+    id: 'eucalyptus-shade',
+    name: 'Eucalyptus Shade',
+    tags: ['new', 'botanical', 'everyday', 'gradient'],
+    state: botanical(BOTANICAL.EUCALYPTUS, { type: 'branch', x: 1.0, y: 0.95, size: 0.95, rot: -40, color: '#2c3d35', strength: 0.42, seed: 7 }),
+    controls: botanicalControls(BOTANICAL.EUCALYPTUS),
+  },
+  {
+    id: 'olive-leaf',
+    name: 'Olive Leaf',
+    tags: ['new', 'botanical', 'everyday', 'gradient'],
+    state: botanical(BOTANICAL.OLIVE_LEAF, { type: 'branch', x: 0.02, y: 0.92, size: 1.05, rot: 25, color: '#33321c', strength: 0.45, seed: 2 }),
+    controls: botanicalControls(BOTANICAL.OLIVE_LEAF),
+  },
+  {
+    id: 'pine',
+    name: 'Pine',
+    tags: ['new', 'botanical', 'everyday', 'gradient'],
+    state: botanical(BOTANICAL.PINE, { type: 'palm', x: 0.05, y: 0.0, size: 1.2, rot: 150, color: '#07110b', strength: 0.55, seed: 6 }),
+    controls: botanicalControls(BOTANICAL.PINE),
+  },
+  {
+    id: 'monstera',
+    name: 'Monstera',
+    tags: ['new', 'botanical', 'everyday', 'gradient'],
+    state: botanical(BOTANICAL.MONSTERA, { type: 'monstera', x: 0.92, y: 0.95, size: 0.85, rot: -30, color: '#2a3a26', strength: 0.5, seed: 3 }),
+    controls: botanicalControls(BOTANICAL.MONSTERA),
+  },
+  {
+    id: 'jade',
+    name: 'Jade',
+    tags: ['new', 'botanical', 'everyday', 'gradient'],
+    state: botanical(BOTANICAL.JADE, { type: 'monstera', x: 0.08, y: 0.05, size: 0.8, rot: 150, color: '#1d3a2c', strength: 0.45, seed: 5 }),
+    controls: botanicalControls(BOTANICAL.JADE),
+  },
+  {
+    id: 'lichen',
+    name: 'Lichen',
+    tags: ['new', 'botanical', 'everyday', 'gradient'],
+    state: botanical(BOTANICAL.LICHEN, { type: 'palm', x: 0.02, y: 0.98, size: 1.1, rot: 30, color: '#3a3d24', strength: 0.42, seed: 9 }),
+    controls: botanicalControls(BOTANICAL.LICHEN),
+  },
+  // ---- Quiet neutrals: ivory, oat, linen, greige and taupe on fine paper.
+  {
+    id: 'ivory',
+    name: 'Ivory',
+    tags: ['new', 'neutrals', 'everyday', 'gradient', 'clean'],
+    state: paperTone(NEUTRALS.IVORY),
+    controls: paperControls(NEUTRALS.IVORY),
+  },
+  {
+    id: 'oat',
+    name: 'Oat',
+    tags: ['new', 'neutrals', 'everyday', 'gradient', 'clean'],
+    state: paperTone(NEUTRALS.OAT),
+    controls: paperControls(NEUTRALS.OAT),
+  },
+  {
+    id: 'linen',
+    name: 'Linen',
+    tags: ['new', 'neutrals', 'everyday', 'gradient', 'clean'],
+    state: paperTone(NEUTRALS.LINEN),
+    controls: paperControls(NEUTRALS.LINEN),
+  },
+  {
+    id: 'greige',
+    name: 'Greige',
+    tags: ['new', 'neutrals', 'everyday', 'gradient', 'clean'],
+    state: paperTone(NEUTRALS.GREIGE),
+    controls: paperControls(NEUTRALS.GREIGE),
+  },
+  {
+    id: 'mushroom',
+    name: 'Mushroom',
+    tags: ['new', 'neutrals', 'everyday', 'gradient', 'clean'],
+    state: paperTone(NEUTRALS.MUSHROOM),
+    controls: paperControls(NEUTRALS.MUSHROOM),
+  },
+  {
+    id: 'cashmere',
+    name: 'Cashmere',
+    tags: ['new', 'neutrals', 'everyday', 'gradient', 'clean'],
+    state: paperTone(NEUTRALS.CASHMERE),
+    controls: paperControls(NEUTRALS.CASHMERE),
+  },
+  {
+    id: 'taupe',
+    name: 'Taupe',
+    tags: ['new', 'neutrals', 'everyday', 'gradient', 'clean'],
+    state: paperTone(NEUTRALS.TAUPE),
+    controls: paperControls(NEUTRALS.TAUPE),
+  },
+  {
+    id: 'alabaster',
+    name: 'Alabaster',
+    tags: ['new', 'neutrals', 'everyday', 'gradient', 'clean'],
+    state: paperTone(NEUTRALS.ALABASTER),
+    controls: paperControls(NEUTRALS.ALABASTER),
+  },
+  // ---- Y2K chrome: pastel, holographic liquid chrome with a glow and a color fringe.
+  {
+    id: 'holo-pearl',
+    name: 'Holo Pearl',
+    tags: ['new', 'y2k', 'gradient'],
+    state: chromeFlow(Y2K.HOLO_PEARL, { seed: 3 }),
+    controls: chromeControls(Y2K.HOLO_PEARL),
+  },
+  {
+    id: 'chrome-lilac',
+    name: 'Chrome Lilac',
+    tags: ['new', 'y2k', 'gradient'],
+    state: chromeFlow(Y2K.CHROME_LILAC, { seed: 10 }),
+    controls: chromeControls(Y2K.CHROME_LILAC),
+  },
+  {
+    id: 'cyber-pink',
+    name: 'Cyber Pink',
+    tags: ['new', 'y2k', 'gradient'],
+    state: chromeFlow(Y2K.CYBER_PINK, { seed: 17 }),
+    controls: chromeControls(Y2K.CYBER_PINK),
+  },
+  {
+    id: 'ice-chrome',
+    name: 'Ice Chrome',
+    tags: ['new', 'y2k', 'gradient'],
+    state: chromeFlow(Y2K.ICE_CHROME, { seed: 24 }),
+    controls: chromeControls(Y2K.ICE_CHROME),
+  },
+  {
+    id: 'liquid-silver',
+    name: 'Liquid Silver',
+    tags: ['new', 'y2k', 'gradient'],
+    state: chromeFlow(Y2K.LIQUID_SILVER, { seed: 31 }),
+    controls: chromeControls(Y2K.LIQUID_SILVER),
+  },
+  {
+    id: 'bubblegum',
+    name: 'Bubblegum',
+    tags: ['new', 'y2k', 'gradient'],
+    state: chromeFlow(Y2K.BUBBLEGUM, { seed: 38 }),
+    controls: chromeControls(Y2K.BUBBLEGUM),
+  },
+  {
+    id: 'aqua-holo',
+    name: 'Aqua Holo',
+    tags: ['new', 'y2k', 'gradient'],
+    state: chromeFlow(Y2K.AQUA_HOLO, { seed: 45 }),
+    controls: chromeControls(Y2K.AQUA_HOLO),
+  },
+  {
+    id: 'butterfly-clip',
+    name: 'Butterfly Clip',
+    tags: ['new', 'y2k', 'gradient'],
+    state: chromeFlow(Y2K.BUTTERFLY_CLIP, { seed: 52 }),
+    controls: chromeControls(Y2K.BUTTERFLY_CLIP),
   },
   // ---- Jewel tones: deep, rich color with a sheen of light, like velvet.
   {
