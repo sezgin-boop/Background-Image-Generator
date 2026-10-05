@@ -3114,3 +3114,26 @@ body.window-full .frame .overlay { display: none; }
 body.pro-content.window-full .fs-mark { display: flex; }
 body.is-pro.window-full .fs-mark { display: none; }
 .me-account[hidden] + .me-theme { padding-top: 0; border-top: 0; }
+
+/* A render left running with its window closed (background-job.js): a small pill under the preview,
+   with how far it is, Show and cancel. Messages show above it while it's there. */
+:root { --job-bottom: 52px; }
+/* Layouts: above the pages bar (on phones, above the tab bar). */
+body.lp { --job-bottom: 100px; }
+@media (max-width: 1000px) { body.lp { --job-bottom: 70px; } }
+.job-pill { position: fixed; bottom: calc(var(--job-bottom) + env(safe-area-inset-bottom, 0px)); left: 50%; z-index: 45; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 32px); padding: 7px 7px 7px 13px; overflow: hidden; border-radius: 999px; background: var(--glass-sheen), var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: translateX(-50%); animation: job-in 0.22s ease both; }
+.job-pill[hidden] { display: none; }
+@keyframes job-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+body:has(.job-pill:not([hidden])) .toast { bottom: calc(var(--job-bottom) + 60px + env(safe-area-inset-bottom, 0px)); }
+.job-spin { flex: none; width: 15px; height: 15px; border: 2px solid rgba(var(--ink-rgb), 0.16); border-top-color: var(--accent); border-radius: 50%; animation: job-spin 0.9s linear infinite; }
+@keyframes job-spin { to { transform: rotate(360deg); } }
+.job-label { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.job-text { overflow: hidden; color: var(--text); font-size: 12.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.job-pct { color: var(--muted); font: 500 11px var(--mono); white-space: nowrap; }
+.job-pill .job-show { height: 30px; margin-left: 4px; border-radius: 999px; }
+.job-pill .job-cancel { width: 30px; height: 30px; border-radius: 50%; }
+.job-track { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(var(--ink-rgb), 0.06); }
+.job-bar { display: block; width: 0; height: 100%; background: var(--grad); transition: width 0.2s linear; }
+@media (prefers-reduced-motion: reduce) {
+  .job-spin { animation-duration: 2.4s; }
+}

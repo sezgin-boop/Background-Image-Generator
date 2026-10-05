@@ -12,6 +12,7 @@ import { hexToRgb } from './color.js';
 import { GifWriter, buildPalette } from './gif.js';
 import { zipStore } from './zip.js';
 import { rgbaToI420, I420_COLOR_SPACE } from './yuv.js';
+import { nextTask, encoderRoom } from './yield.js';
 
 let shared = null;
 
@@ -347,10 +348,11 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
       if (!frame) frame = new VideoFrame(finished(r, watermark), timing);
       encoder.encode(frame, { keyFrame: i % keyEvery === 0 });
       frame.close();
-      while (encoder.encodeQueueSize > 4) await wait(2);
+      if (r.gl.isContextLost()) throw new Error('The render was interrupted: the browser took back the graphics memory. Please export again.');
+      await encoderRoom(encoder, 4);
       if (i % 2 === 0) {
         onProgress?.((i + 1) / total);
-        await wait(0);
+        await nextTask();
       }
     }
     await encoder.flush();
@@ -435,7 +437,7 @@ export async function exportGif(state, { width = 640, fps = 20, loops = 1, water
     renderAt(r, state, i, fps, duration, size);
     writer.addFrame(readPixels(finished(r, watermark), w, h));
     onProgress?.((i + 1) / total);
-    await wait(0);
+    await nextTask();
   }
   return { blob: writer.finish(), ext: 'gif', frames: total, codec: 'gif', ...size };
 }
@@ -465,7 +467,7 @@ export async function exportPack(state, loopT, { ids, format = 'png', quality = 
     const res = await exportImage(s, loopT, { format, scale: 1, quality });
     files.push({ name: `${base}-${p.id}-${res.width}x${res.height}.${res.ext}`, data: new Uint8Array(await res.blob.arrayBuffer()) });
     onProgress?.((i + 1) / chosen.length);
-    await wait(0);
+    await nextTask();
   }
   return { blob: zipStore(files), ext: 'zip', count: files.length };
 }
