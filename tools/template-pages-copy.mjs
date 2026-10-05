@@ -111,6 +111,42 @@ export const NICHE_PAGES = {
     ],
     make: 'Destination postcards, itineraries and day plans, top-five and packing lists, hotel and stay posts, travel tips and trip-diary carousels.',
   },
+  creator: {
+    slug: 'content-creator', word: 'content creator', short: 'Creators',
+    title: 'Content Creator & Social Media Manager Templates, Free',
+    desc: '{n} free templates for creators and social media managers: notes-app posts, search-bar hooks, client chats, scrapbooks and seamless carousels.',
+    h1: 'Content creator & social media templates',
+    lede: 'Notes-app lists, search-bar hooks, client chats, scrapbook polaroids and seamless carousels for creators, UGC creators and social media managers.',
+    intro: [
+      'The looks people stop for now: a checklist in the phone’s Notes app, a question typed into a search bar, a client chat in message bubbles, polaroids taped into a scrapbook. Each one is ready for your words and photos.',
+      'The content-pillars carousel is seamless: one line runs through every slide, so people keep swiping to follow it. Rates, results and reviews are there for the business side.',
+    ],
+    make: 'Notes-app checklists and plans, search-bar hooks, client chats, scrapbook posts, hook lists, monthly results, packages and rates, launches and reviews, plus notes, tips and seamless content-pillar carousels.',
+  },
+  wellness: {
+    slug: 'wellness-therapy', word: 'wellness', short: 'Wellness',
+    title: 'Wellness, Therapy & Coaching Templates, Free',
+    desc: '{n} free templates for therapists, psychologists and coaches: gentle reminders, tips, sessions, myth vs fact and affirmation carousels.',
+    h1: 'Wellness, therapy & coaching templates',
+    lede: 'Gentle reminders, tips, how sessions work, myth vs fact and affirmations for psychologists, therapists, coaches, yoga and breathwork teachers.',
+    intro: [
+      'Calm serif type, soft cards and earth-tone backgrounds that move slowly: posts that feel safe to read. Share a gentle reminder, the signs someone needs rest, a breathing exercise or how your sessions work.',
+      'The myth vs fact carousel answers what people get wrong about therapy, and the affirmations carousel runs one thin line through every slide, a word for each day.',
+    ],
+    make: 'Gentle reminders and quotes, signs and checklists, breathing and self-care tips, how sessions work, workshops, therapist introductions and kind words, plus myth vs fact, affirmation and self-care carousels.',
+  },
+  finance: {
+    slug: 'finance-professionals', word: 'finance', short: 'Finance & pros',
+    title: 'Financial Advisor, Accountant & Photographer Templates, Free',
+    desc: '{n} free templates for financial advisors, accountants, consultants and photographers: newspaper posts, big numbers, myths and film-strip portfolios.',
+    h1: 'Finance & professional templates',
+    lede: 'Newspaper front pages, big numbers, money myths, services and fees, and film-strip portfolios for advisors, accountants, consultants, lawyers and photographers.',
+    intro: [
+      'Trust comes first: a newspaper front page with your own masthead, three numbers that matter in big serif figures, a myth vs fact carousel and a clear list of services and fees.',
+      'For photographers, a film strip runs across every slide of a seamless portfolio carousel, its holes lining up at each join, with a frame for a photo on each slide.',
+    ],
+    make: 'Newspaper-style posts and editorial carousels, big-number posts, money tips and checklists, services and fees, advisor introductions and client reviews, money myth carousels and film-strip portfolios.',
+  },
 };
 
 /** A page per format: templates drawn at that size. */

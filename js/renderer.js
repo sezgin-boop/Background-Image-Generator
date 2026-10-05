@@ -46,9 +46,12 @@ export class Renderer {
   // Every #define the shaders know (see _features), sorted.
   static ALL_FEATURES = {
     scene: ['ELEMENTS', 'GLASS', 'SHAPES', 'SPRITES_BEHIND', 'STYLE_MODES', ...Array.from({ length: 16 }, (_, i) => `EL_${i + 1}`)].sort(),
-    post: ['BLUR', 'DITHER', 'DOTS', 'EL_1', 'EL_DISP', 'GLASS', 'GLITTER', 'PATTERNS', 'SHADOWS', 'SPRITES_OVER', 'STIPPLE', 'TEXTURE'].sort(),
+    post: ['BLUR', 'CRT', 'DITHER', 'DOTS', 'EL_1', 'EL_DISP', 'GLASS', 'GLITTER', 'PATTERNS', 'SHADOWS', 'SPRITES_OVER', 'STIPPLE', 'TEXTURE'].sort(),
   };
   static LINE_SEGS = 48;
+  // CRT masks, and how much each is brightened to make up for the light its gaps hold back.
+  static CRT_MASKS = { dots: 0, grille: 1, slot: 2, lcd: 3 };
+  static CRT_GAIN = [4.334, 2.356, 2.805, 4.115];
   static DOT_LAYOUTS = { grid: 0, hex: 1, scatter: 2, radial: 3 };
   static SHADOWS = { palm: 1, branch: 2, monstera: 3, window: 4, blinds: 5, shape: 6, arch: 7, lattice: 8, stamp: 9, picture: 10 };
   // Detailed silhouettes for shadows, drawn once into a texture array (see drawStamp). The pivot is
@@ -3024,6 +3027,12 @@ uniform vec3 u_dotsColor;
 uniform vec4 u_vignette;  // amount, softness, shape (0 round, 1 frame), frame roundness
 uniform vec2 u_dither;    // levels, scale
 uniform vec3 u_stipple;   // amount, dot size, contrast
+#ifdef CRT
+uniform vec4 u_crt;       // amount, mask pitch (device px), scanlines, glow
+uniform vec4 u_crt2;      // color fringe, curvature, moire, rolling bar
+uniform vec2 u_crt3;      // scanline spacing (device px), 1 / the mask's mean (keeps the brightness)
+uniform int u_crtMask;    // 0 shadow mask (dots), 1 aperture grille, 2 slot mask, 3 LCD
+#endif
 uniform vec2 u_blur;      // radius (px), focus falloff
 uniform vec4 u_split;     // shadow tint ab, highlight tint ab (OKLab)
 uniform vec2 u_split2;    // amount, balance
@@ -3825,10 +3834,56 @@ vec4 dotEval(vec2 dd, vec2 cpp, vec4 h, float baseR, vec2 focus) {
   return vec4(c, a);
 }
 
+#ifdef CRT
+// ---- CRT: a picture tube seen up close. Its phosphor mask (red, green and blue dots or stripes),
+// scanlines, glow, curved glass. px: device pixels (y up), P: one red-green-blue triad, in px.
+vec3 crtStripes(float x) {
+  vec3 c = 0.5 + 0.5 * cos(TAU * (x - vec3(0.0, 1.0, 2.0) / 3.0));
+  return c * sqrt(c); // lit stripes a little narrower than the dark gaps between them
+}
+vec3 crtMask(vec2 px, float P) {
+  vec2 q = px / P;
+  if (u_crtMask == 1) return crtStripes(q.x); // aperture grille: unbroken stripes
+  if (u_crtMask == 0) {
+    // Shadow mask: rows of dots, every other row shifted half a triad, so the dots sit in triangles.
+    float row = floor(q.y * 2.0);
+    float fy = fract(q.y * 2.0);
+    float v = 0.5 - 0.5 * cos(TAU * fy);
+    return crtStripes(q.x + 0.5 * mod(row, 2.0)) * pow(v, 0.8);
+  }
+  if (u_crtMask == 2) {
+    // Slot mask: stripes cut into slots, each triad's slots half a slot down from its neighbour's.
+    float f = fract(q.y + 0.5 * mod(floor(q.x), 2.0));
+    return crtStripes(q.x) * smoothstep(0.0, 0.16, min(f, 1.0 - f));
+  }
+  // LCD: a square pixel of three upright bars, with thin gaps between pixels.
+  vec3 t = fract(q.x - vec3(0.0, 1.0, 2.0) / 3.0);
+  vec3 bar = smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.27, 0.32, t));
+  float fy = fract(q.y);
+  return bar * smoothstep(0.0, 0.1, min(fy, 1.0 - fy));
+}
+#endif
+
 void main() {
   vec2 tuv = gl_FragCoord.xy / u_res;
   vec2 uv = vec2(tuv.x, 1.0 - tuv.y);
   vec2 pp = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) / u_unit;
+#ifdef CRT
+  // Curved glass: the picture bulges out and the corners round off into the dark bezel.
+  float crtScreen = 1.0;
+  if (u_crt.x > 0.0 && u_crt2.y > 0.0) {
+    vec2 c = tuv * 2.0 - 1.0;
+    float k = u_crt2.y;
+    c *= 1.0 + vec2(0.07, 0.1) * k * (c.yx * c.yx) + 0.04 * k * dot(c, c);
+    float rad = 0.05 + 0.1 * k;
+    vec2 qd = abs(c) - vec2(1.0 - rad);
+    float sd = length(max(qd, 0.0)) + min(max(qd.x, qd.y), 0.0) - rad;
+    crtScreen = (1.0 - smoothstep(-2.5 / u_res.y, 0.0, sd)) * (1.0 - 0.22 * k * pow(dot(c, c) * 0.5, 1.5));
+    tuv = c * 0.5 + 0.5;
+    uv = vec2(tuv.x, 1.0 - tuv.y);
+    pp = uv * u_res / u_unit;
+  }
+#endif
   vec2 half_ = u_res / u_unit * 0.5;
   vec2 focus = u_centerUv * u_res / u_unit;
 
@@ -3850,6 +3905,10 @@ void main() {
 
   vec2 split = vec2(0.0);
   if (u_chroma > 0.0) split += (tuv - 0.5) * u_chroma;
+#ifdef CRT
+  // Misconverged beams: red lands a little right of green, blue a little left.
+  if (u_crt.x > 0.0 && u_crt2.x > 0.0) split.x += u_crt2.x * u_crt.x * 0.9 * u_unit / u_res.x;
+#endif
   vec2 sp0 = (uv - 0.5) * vec2(u_aspect, 1.0);
   vec2 gmask = vec2(0.0, 1.0);
 #ifdef GLASS
@@ -4105,6 +4164,42 @@ void main() {
     float on = step(h.x, pow(clamp(lum, 0.0, 1.0), 1.0 + u_stipple.z * 2.0) * 1.15);
     vec3 ink = min(g / max(lum, 0.04), vec3(1.0)) * mix(0.75, 1.0, h.y);
     g = mix(g, ink * on, u_stipple.x);
+  }
+#endif
+
+  // CRT: the picture as lit phosphors behind a mask, with scanlines; bright parts glow over the gaps.
+#ifdef CRT
+  if (u_crt.x > 0.0) {
+    float P = u_crt.y;
+    // The mask is flat on the screen (the picture behind it may be curved): steady, without rings.
+    vec2 px = gl_FragCoord.xy;
+    vec2 mp = px;
+    if (u_crt2.z > 0.0) {
+      // Moire: the mask drifts out of line in broad, slow waves, like a screen photographed up close.
+      vec2 wp = px / u_unit;
+      mp += u_crt2.z * P * 0.3 * vec2(
+        sin(wp.y * 0.0085 + 1.6 * sin(wp.x * 0.0052 + u_phase)),
+        sin(wp.x * 0.0071 + 1.3 * sin(wp.y * 0.0061 - u_phase)));
+    }
+    float lum = dot(g, vec3(0.2126, 0.7152, 0.0722));
+    // How much light each phosphor lets through (1 on average); bright parts glow over the gaps.
+    vec3 t = mix(vec3(1.0), crtMask(mp, P) * u_crt3.y, 1.0 - u_crt.w * smoothstep(0.1, 1.0, lum));
+    // Each phosphor exposes its color: where it passes more light it saturates toward its own
+    // color, never past white, so reds stay red and whites stay white.
+    vec3 lit = 1.0 - pow(1.0 - clamp(g, 0.0, 0.999), t);
+    if (u_crt.z > 0.0) {
+      // Scanlines: the beam's lines are wider where the picture is bright (its average light kept).
+      float e = mix(2.4, 0.6, lum);
+      float sl = pow(0.5 + 0.5 * cos(TAU * px.y / u_crt3.x), e);
+      lit *= mix(1.0, (0.25 + sl) / (0.25 + mix(0.346, 0.6, lum)), u_crt.z);
+    }
+    g = mix(g, min(lit, 1.0), u_crt.x);
+    if (u_crt2.w > 0.0) {
+      // A brighter band rolls down the screen once a loop.
+      float b = fract(uv.y - u_phase / TAU) - 0.5;
+      g *= 1.0 + u_crt2.w * u_crt.x * (0.28 * exp(-b * b * 60.0) - 0.04);
+    }
+    g *= crtScreen;
   }
 #endif
 
@@ -5317,6 +5412,7 @@ void main() {
     if (R.shadowItems(state).length) post.push('SHADOWS');
     if ((state.glitter?.amount || 0) > 0) post.push('GLITTER');
     if ((e.stipple || 0) > 0) post.push('STIPPLE');
+    if ((e.crt || 0) > 0) post.push('CRT');
     if ((e.dither || 0) >= 2) post.push('DITHER');
     if (R.TEXTURES[state.texture?.type] && state.texture.amount > 0) post.push('TEXTURE');
     return { scene: scene.sort(), post: [...new Set(post)].sort() };
@@ -6204,8 +6300,23 @@ void main() {
     this._set(pp, 'u_vignette', e.vignette, e.vignetteSoft, e.vignetteShape === 'frame' ? 1 : 0, e.vignetteRound ?? 0.35);
     this._set(pp, 'u_dither', e.dither >= 2 ? Math.round(e.dither) : 0, e.ditherScale);
     this._set(pp, 'u_stipple', e.stipple || 0, e.stippleSize || 1, e.stippleContrast || 0);
+    if (feat.post.includes('CRT')) this._setCrt(pp, e, unit);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (this.usedAll && !Renderer.allChecked && !Renderer.allBroken) this._checkAll(state, loopT, { width, height });
+  }
+
+  /**
+   * CRT uniforms. The mask's pitch is in 1080p pixels like grain, but never under 4.5 screen pixels:
+   * finer than that, red, green and blue can't be told apart and a small preview would shimmer.
+   */
+  _setCrt(pp, e, unit) {
+    const R = Renderer;
+    const type = R.CRT_MASKS[e.crtMask] ?? 0;
+    const P = Math.max(4.5, (e.crtSize || 6) * unit);
+    this._set(pp, 'u_crt', e.crt, P, e.crtScan ?? 0.35, e.crtGlow ?? 0.5);
+    this._set(pp, 'u_crt2', e.crtFringe || 0, e.crtCurve || 0, e.crtMoire || 0, e.crtRoll || 0);
+    this._set(pp, 'u_crt3', Math.max(2, P * (type === 0 ? 1 : 1.25)), R.CRT_GAIN[type]);
+    this._int(pp, 'u_crtMask', type);
   }
 
   /** Globe particles: points added over the scene (before glow and grain). */

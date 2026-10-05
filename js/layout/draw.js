@@ -413,7 +413,7 @@ function tracePath(ctx, el) {
       roundRect(ctx, 0, 0, w, h, h / 2);
       break;
     case 'film':
-      traceFilm(ctx, w, h, el.radius || 0);
+      traceFilm(ctx, w, h, el.radius || 0, !!el.seam);
       break;
     case 'stamp': {
       // A postage stamp: little round bites all along the edges.
@@ -486,7 +486,12 @@ function tracePath(ctx, el) {
  * A strip of film: the strip, with sprocket holes along both long edges (traced the other way
  * round, so filling leaves them open and the background shows through).
  */
-function traceFilm(ctx, w, h, radius) {
+/**
+ * A strip of film: holes along both edges. `seam`: a piece of a strip running on across the pages of
+ * a seamless carousel, its holes half a step in from each end, so pieces as long as a whole number
+ * of steps meet with the holes evenly spaced across the join.
+ */
+function traceFilm(ctx, w, h, radius, seam = false) {
   roundRect(ctx, 0, 0, w, h, radius);
   const across = w >= h;
   const L = across ? w : h;
@@ -494,8 +499,8 @@ function traceFilm(ctx, w, h, radius) {
   const hs = S * 0.075; // hole size across the strip
   const hl = S * 0.1; // hole size along it
   const step = S * 0.19;
-  const n = Math.max(1, Math.floor((L - step * 0.5) / step));
-  const start = (L - (n - 1) * step - hl) / 2;
+  const n = seam ? Math.max(1, Math.floor(L / step + 1e-6)) : Math.max(1, Math.floor((L - step * 0.5) / step));
+  const start = seam ? (step - hl) / 2 : (L - (n - 1) * step - hl) / 2;
   const edge = S * 0.045;
   const hole = (a, b, la, lb) => {
     const [x, y, ww, hh] = across ? [a, b, la, lb] : [b, a, lb, la];
@@ -1016,6 +1021,11 @@ export const GLYPHS = {
   globe: { label: 'Web', d: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18' },
   quote: { label: 'Quote', d: 'M10 7H6.5A2.5 2.5 0 0 0 4 9.5V12a2 2 0 0 0 2 2h2.5v1.5A2.5 2.5 0 0 1 6 18M20 7h-3.5A2.5 2.5 0 0 0 14 9.5V12a2 2 0 0 0 2 2h2.5v1.5A2.5 2.5 0 0 1 16 18' },
   smile: { label: 'Smile', d: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 14.5s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01' },
+  search: { label: 'Search', d: 'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM15.5 15.5 21 21' },
+  back: { label: 'Back', d: 'M15 4.5 7.5 12l7.5 7.5' },
+  circle: { label: 'Circle', d: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z' },
+  trendUp: { label: 'Growth', d: 'M3 17.5l6-6 4 4 8-8M15 7.5h6v6' },
+  leaf: { label: 'Leaf', d: 'M5 19C4 11 9 4.5 20 4c.5 11-6 16-14 15.5ZM5 19c3-5 6.5-8 10-10' },
 };
 
 function drawIcon(ctx, el) {

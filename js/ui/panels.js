@@ -587,6 +587,21 @@ export function buildPanels({ store, ui, getLut, left, right }) {
     ],
   }), { label: 'Grain', active: (s) => s.effects.grain > 0 || s.effects.stipple > 0 });
 
+  const crtOn = (s) => s.effects.crt > 0;
+  addR(section({
+    id: 'crt', title: 'CRT screen', fresh: isNew('crt'), badge: (s) => (crtOn(s) ? CRT_MASKS.find((m) => m.value === s.effects.crtMask)?.label || 'On' : 'Off'), items: [
+      slider(store, { path: 'effects.crt', label: 'Amount', min: 0, max: 1, step: 0.01, format: (v) => (v > 0 ? v.toFixed(2) : 'Off'), hint: 'The design shown on a picture tube, seen up close: red, green and blue phosphors behind a mask' }),
+      segmented(store, { path: 'effects.crtMask', label: 'Mask', when: crtOn, options: CRT_MASKS }),
+      slider(store, { path: 'effects.crtSize', label: 'Mask size', min: 1.5, max: 16, step: 0.1, unit: 'px', when: crtOn, hint: 'One red, green and blue set, in pixels at 1080p (bigger exports scale it up)' }),
+      slider(store, { path: 'effects.crtScan', label: 'Scanlines', min: 0, max: 1, step: 0.01, when: crtOn }),
+      slider(store, { path: 'effects.crtGlow', label: 'Glow', min: 0, max: 1, step: 0.01, when: crtOn, hint: 'Bright parts glow over the mask, as phosphors do; dark parts keep crisp dots' }),
+      slider(store, { path: 'effects.crtFringe', label: 'Color fringe', min: 0, max: 1, step: 0.01, when: crtOn, hint: 'Red, green and blue land slightly apart, like an old tube’s beams' }),
+      slider(store, { path: 'effects.crtCurve', label: 'Curved glass', min: 0, max: 1, step: 0.01, when: crtOn, hint: 'The picture bulges and its corners round off into a dark frame' }),
+      slider(store, { path: 'effects.crtMoire', label: 'Moiré', min: 0, max: 1, step: 0.01, when: crtOn, hint: 'The mask bends in slow waves, like a screen photographed up close' }),
+      slider(store, { path: 'effects.crtRoll', label: 'Rolling bar', min: 0, max: 1, step: 0.01, when: (s) => crtOn(s) && motion(s), hint: 'A brighter band rolls down the screen once a loop' }),
+    ],
+  }), { label: 'CRT', active: crtOn, fresh: isNew('crt') });
+
   addR(section({
     id: 'light', title: 'Light & lens', open: false, items: [
       slider(store, { path: 'effects.glow', label: 'Glow', min: 0, max: 2, step: 0.01, hint: 'Bloom around bright areas' }),
@@ -760,6 +775,12 @@ const DOT_SHAPES = [
   { value: 'plus', label: 'Plus', char: '✚' },
 ];
 
+const CRT_MASKS = [
+  { value: 'dots', label: 'Dots', title: 'Shadow mask: red, green and blue dots in triangles, like most TVs' },
+  { value: 'grille', label: 'Grille', title: 'Aperture grille: unbroken upright stripes, like a Trinitron' },
+  { value: 'slot', label: 'Slot', title: 'Slot mask: stripes cut into staggered slots, like an arcade monitor' },
+  { value: 'lcd', label: 'LCD', title: 'A flat screen up close: square pixels of three upright bars' },
+];
 const GLITTER_SHAPES = [
   { value: 'star', label: 'Star', char: '✦' },
   { value: 'star6', label: '6-ray', char: '✶' },

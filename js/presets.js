@@ -201,6 +201,81 @@ const filmPoolsControls = [
   C.num('texture.amount', 'Paper', 0, 1), ctl.grain,
   C.num('anim.meshMotion', 'Wander', 0, 1, 0.01, { when: onMotion, hint: 'How far the pools drift and breathe per loop' }), ctl.speed,
 ];
+// ---- Afterimage: bold sweeps of black, white and red smeared like light on a long exposure, under
+// fine grain; some seen on a CRT screen. Mesh points [x, y, color, role] are placed per design and
+// the warp streaks them along the sweep (angle). Customize groups the colors by role.
+const afterimage = (pts, o = {}) => ({
+  gradient: { space: 'oklab', stops: pts.map(([x, y, color], i) => ({ pos: i / (pts.length - 1), color, x, y })) },
+  shape: { mode: 'mesh', meshSoftness: o.soft ?? 2.2, zoom: 1 },
+  distort: filmDistort({ warp: 0.55, warpScale: 0.35, warpDetail: 1, liquid: 0.35, warpStretch: o.stretch ?? 0.5, warpStretchAngle: o.angle ?? 135, blur: 0.32, seed: o.seed ?? 1 }),
+  effects: filmEffects({ grain: 0.2, ...o.crt }),
+  anim: filmAnim({ drift: 0.05, meshMotion: 0.25 }),
+});
+const CRT_MASK_OPTIONS = [['dots', 'Dots'], ['grille', 'Grille'], ['slot', 'Slot'], ['lcd', 'LCD']].map(([value, label]) => ({ value, label }));
+const crtOn = (s) => s.effects.crt > 0;
+/** Colors grouped by role (in order of first use), then the look and a CRT screen. */
+const roleColors = (pts) => {
+  const roles = [];
+  pts.forEach(([, , , role], i) => {
+    const r = roles.find((x) => x[0] === role);
+    if (r) r[1].push(i);
+    else roles.push([role, [i]]);
+  });
+  return roles.map(([label, idx]) => (idx.length > 1 ? C.stops(idx, label) : C.stop(idx[0], label)));
+};
+const afterimageControls = (pts) => [
+  ...roleColors(pts),
+  C.num('distort.warpStretch', 'Streaks', 0, 1, 0.01, { hint: 'How far the colors smear along the sweep' }), ctl.liquid, ctl.blur, ctl.grain,
+  C.num('effects.crt', 'CRT screen', 0, 1, 0.01, { hint: 'Shows the design on a picture tube: red, green and blue phosphors behind a mask' }),
+  { kind: 'segmented', path: 'effects.crtMask', label: 'Mask', options: CRT_MASK_OPTIONS, when: crtOn },
+  C.num('effects.crtSize', 'Mask size', 1.5, 16, 0.1, { unit: 'px', when: crtOn }), C.num('effects.crtScan', 'Scanlines', 0, 1, 0.01, { when: crtOn }),
+  C.num('effects.crtMoire', 'Moiré', 0, 1, 0.01, { when: crtOn }),
+  C.int('distort.seed', 'Seed', 0, 999), ...filmMotion,
+];
+// ---- Earth backgrounds: calm earth-tone gradients (stone, clay, sage, sand, slate, teal, cocoa)
+// with a subtle grain, softly breathing. Mesh points [x, y, color, role] like Afterimage.
+const earthTone = (pts, o = {}) => ({
+  gradient: { space: 'oklab', stops: pts.map(([x, y, color], i) => ({ pos: i / (pts.length - 1), color, x, y })) },
+  shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.3, zoom: 1 },
+  distort: filmDistort({ warp: 0.06, warpScale: 0.6, warpDetail: 1, liquid: 0.04, blur: 0.3, seed: o.seed ?? 3 }),
+  effects: filmEffects({ grain: 0.07, grainBlend: 'softLight', grainFps: 10 }),
+  anim: filmAnim({ drift: 0.03, duration: 14, meshMotion: 0.2 }),
+});
+const earthControls = (pts) => [
+  ...roleColors(pts),
+  C.num('shape.meshSoftness', 'Blend', 0.6, 4, 0.01, { hint: 'Lower blends the colors more evenly' }), ctl.grain,
+  C.num('anim.meshMotion', 'Breathing', 0, 1, 0.01, { when: onMotion, hint: 'How far the tones drift and breathe per loop' }), ctl.speed,
+];
+
+// Afterimage and Earth backgrounds: the mesh points of each design ([x, y, color, role]).
+const K = '#070506';
+const W = '#f6f1ed';
+const AFTER = {
+  AFTERIMAGE: [[0.05, 0.08, '#ff5a1f', 'Flare'], [0.25, 0.28, '#e8141e', 'Red'], [0.7, 0.15, K, 'Black'], [0.9, 0.45, K, 'Black'], [0.55, 0.5, K, 'Black'], [0.15, 0.75, W, 'White'], [0.45, 0.95, W, 'White'], [0.85, 0.95, '#f2eeec', 'White']],
+  RED_SHUTTER: [[0.1, 0.15, K, 'Black'], [0.4, 0.05, K, 'Black'], [0.08, 0.55, K, 'Black'], [0.42, 0.5, W, 'White'], [0.22, 0.92, W, 'White'], [0.72, 0.25, '#ffd5c8', 'Blush'], [0.8, 0.55, '#e8141e', 'Red'], [0.6, 0.9, '#ff2f6a', 'Pink'], [0.98, 0.85, K, 'Black']],
+  PINK_STATIC: [[0.08, 0.1, '#ff2a7a', 'Pink'], [0.3, 0.2, '#c4103e', 'Red'], [0.2, 0.6, K, 'Black'], [0.45, 0.75, K, 'Black'], [0.85, 0.2, W, 'White'], [0.75, 0.6, W, 'White'], [0.95, 0.95, '#f0f2f5', 'White'], [0.55, 0.95, '#b8cbe0', 'Ice']],
+  SIGNAL_FLARE: [[0.15, 0.1, K, 'Black'], [0.5, 0.2, K, 'Black'], [0.9, 0.1, '#ff3a14', 'Flare'], [0.95, 0.45, '#ff7a3a', 'Orange'], [0.3, 0.55, K, 'Black'], [0.15, 0.9, W, 'White'], [0.55, 0.85, W, 'White'], [0.8, 0.75, '#ffe1d2', 'Glow']],
+  COLD_BURN: [[0.05, 0.15, K, 'Black'], [0.1, 0.8, K, 'Black'], [0.3, 0.6, W, 'White'], [0.55, 0.3, W, 'White'], [0.97, 0.03, '#d6ecf4', 'Ice'], [0.92, 0.55, K, 'Black'], [0.7, 0.85, '#e8141e', 'Red'], [0.5, 0.95, '#ff3f7f', 'Pink'], [0.8, 0.25, W, 'White']],
+  BLUSH_EXPOSURE: [[0.08, 0.12, '#ffe6dd', 'Blush'], [0.35, 0.1, W, 'White'], [0.1, 0.55, W, 'White'], [0.45, 0.4, '#ff5a46', 'Coral'], [0.6, 0.62, '#e8141e', 'Red'], [0.85, 0.8, K, 'Black'], [0.4, 0.95, K, 'Black'], [0.95, 0.2, K, 'Black'], [0.7, 0.3, '#ff2f6a', 'Pink']],
+  NIGHT_TRANSMISSION: [[0.1, 0.1, K, 'Black'], [0.5, 0.1, K, 'Black'], [0.95, 0.3, K, 'Black'], [0.1, 0.6, '#d4101c', 'Red'], [0.42, 0.62, '#ff2f6a', 'Pink'], [0.2, 0.98, '#8a0a14', 'Deep red'], [0.72, 0.88, W, 'White'], [0.98, 0.7, '#f3f3f1', 'White'], [0.55, 0.4, K, 'Black']],
+  SCARLET_DRIFT: [[0.05, 0.1, '#ff4a14', 'Flare'], [0.3, 0.2, '#ffb19a', 'Glow'], [0.6, 0.1, W, 'White'], [0.95, 0.2, W, 'White'], [0.2, 0.6, '#e8141e', 'Red'], [0.45, 0.85, '#2a0508', 'Black'], [0.75, 0.7, K, 'Black'], [0.95, 0.95, W, 'White']],
+};
+const EARTH = {
+  STONE: [[0.1, 0.1, '#d2c6bc', 'Shade'], [0.85, 0.2, '#ddd2c9', 'Light'], [0.2, 0.85, '#e3d9d2', 'Light'], [0.9, 0.9, '#ebe2dc', 'Glow'], [0.5, 0.45, '#d8cdc3', 'Light']],
+  BLUSH_CLAY: [[0.1, 0.1, '#fdeee2', 'Light'], [0.9, 0.15, '#fbe0d2', 'Light'], [0.15, 0.9, '#fad8c8', 'Mid'], [0.88, 0.88, '#f6c2ad', 'Deep'], [0.55, 0.5, '#fbdfd1', 'Mid']],
+  SAGE_MIST: [[0.1, 0.1, '#d8d9b6', 'Light'], [0.9, 0.1, '#c7c9a5', 'Mid'], [0.2, 0.9, '#b7b995', 'Mid'], [0.85, 0.85, '#a8ab8a', 'Deep'], [0.5, 0.55, '#c9caa6', 'Mid']],
+  DUSTY_MAUVE: [[0.1, 0.1, '#a88a82', 'Deep'], [0.9, 0.15, '#b49b92', 'Mid'], [0.45, 0.4, '#d7cbc3', 'Light'], [0.15, 0.88, '#b8a59c', 'Mid'], [0.88, 0.85, '#c5b5ab', 'Light']],
+  DESERT_SAND: [[0.1, 0.1, '#e1cfa9', 'Deep'], [0.9, 0.1, '#eadfc4', 'Mid'], [0.2, 0.9, '#efe5cf', 'Light'], [0.85, 0.85, '#f5eedd', 'Light'], [0.55, 0.45, '#e9dcbe', 'Mid']],
+  TERRACOTTA_CLAY: [[0.1, 0.1, '#bd5228', 'Deep'], [0.9, 0.1, '#d27a4f', 'Mid'], [0.15, 0.9, '#d98a63', 'Mid'], [0.85, 0.85, '#e8a681', 'Light'], [0.6, 0.7, '#cf6c3f', 'Deep']],
+  DRIFTWOOD: [[0.05, 0.08, '#3d3532', 'Deep'], [0.45, 0.4, '#5f544e', 'Mid'], [0.95, 0.95, '#a3958a', 'Light'], [0.9, 0.3, '#7a6c63', 'Mid'], [0.3, 0.92, '#6e625b', 'Mid']],
+  SLATE: [[0.1, 0.1, '#76817f', 'Mid'], [0.4, 0.35, '#a2a6a1', 'Light'], [0.9, 0.15, '#6d7978', 'Deep'], [0.15, 0.88, '#6f7a79', 'Deep'], [0.9, 0.9, '#c4bdb6', 'Light']],
+  TEAL_CLAY: [[0.05, 0.05, '#0f5e61', 'Deep'], [0.45, 0.3, '#3b7471', 'Mid'], [0.95, 0.15, '#6f8681', 'Mid'], [0.15, 0.9, '#557d79', 'Mid'], [0.92, 0.92, '#a58f87', 'Light']],
+  COCOA: [[0.05, 0.05, '#5a3923', 'Deep'], [0.5, 0.42, '#7d6150', 'Mid'], [0.95, 0.95, '#b4a59d', 'Light'], [0.92, 0.25, '#94827a', 'Light'], [0.25, 0.92, '#8a6e5c', 'Mid']],
+  // Two trend colors for the Layouts kits (creators, finance): soft butter yellow and deep burgundy.
+  BUTTER_YELLOW: [[0.1, 0.1, '#f9eeb8', 'Light'], [0.9, 0.15, '#f4e29a', 'Mid'], [0.2, 0.9, '#f7e8a8', 'Mid'], [0.88, 0.88, '#efd57f', 'Deep'], [0.5, 0.5, '#faf1c8', 'Light']],
+  BURGUNDY_VELVET: [[0.05, 0.05, '#3d0d16', 'Deep'], [0.5, 0.35, '#5e1622', 'Mid'], [0.95, 0.15, '#7a2232', 'Mid'], [0.2, 0.9, '#4a111c', 'Deep'], [0.92, 0.92, '#9a4a52', 'Light']],
+};
+
 // Light leak: a spectrum running down the frame, seen through a rounded film gate, in color grain.
 // Thirteen stops: top, blue, light, warm, bottom.
 const filmLeak = (list) => ({
@@ -343,6 +418,8 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'afterimage', label: 'Afterimage' },
+  { id: 'earth', label: 'Earth backgrounds' },
   { id: 'film', label: 'Film grain' },
   { id: 'lumen', label: 'Lumen glass' },
   { id: 'everyday', label: 'Everyday' },
@@ -1068,6 +1145,149 @@ export const SCENE_PRESETS = [
       anim: { evolve: 0, drift: 0, duration: 10 },
     },
     controls: ribbonHaloControls,
+  },
+  // ---- Afterimage: the user's red, black and white long-exposure grid (eight looks, four of them
+  // on a CRT screen).
+  {
+    id: 'afterimage',
+    name: 'Afterimage',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.AFTERIMAGE, { angle: 130, seed: 4, stretch: 0.6 }),
+    controls: afterimageControls(AFTER.AFTERIMAGE),
+  },
+  {
+    id: 'red-shutter',
+    name: 'Red Shutter',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.RED_SHUTTER, { angle: 40, seed: 19, stretch: 0.6 }),
+    controls: afterimageControls(AFTER.RED_SHUTTER),
+  },
+  {
+    id: 'pink-static',
+    name: 'Pink Static',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.PINK_STATIC, { angle: 150, seed: 23, crt: { crt: 0.75, crtMask: 'dots', crtMoire: 0.35 } }),
+    controls: afterimageControls(AFTER.PINK_STATIC),
+  },
+  {
+    id: 'signal-flare',
+    name: 'Signal Flare',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.SIGNAL_FLARE, { angle: 20, seed: 37, crt: { crt: 0.75, crtMask: 'grille', crtScan: 0.25 } }),
+    controls: afterimageControls(AFTER.SIGNAL_FLARE),
+  },
+  {
+    id: 'cold-burn',
+    name: 'Cold Burn',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.COLD_BURN, { angle: 140, seed: 7, stretch: 0.6 }),
+    controls: afterimageControls(AFTER.COLD_BURN),
+  },
+  {
+    id: 'blush-exposure',
+    name: 'Blush Exposure',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.BLUSH_EXPOSURE, { angle: 35, seed: 52, stretch: 0.6, soft: 2.6 }),
+    controls: afterimageControls(AFTER.BLUSH_EXPOSURE),
+  },
+  {
+    id: 'night-transmission',
+    name: 'Night Transmission',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.NIGHT_TRANSMISSION, { angle: 165, seed: 61, stretch: 0.55, crt: { crt: 0.85, crtMask: 'slot', crtScan: 0.45, crtCurve: 0.35, crtRoll: 0.4 } }),
+    controls: afterimageControls(AFTER.NIGHT_TRANSMISSION),
+  },
+  {
+    id: 'scarlet-drift',
+    name: 'Scarlet Drift',
+    tags: ['new', 'afterimage', 'film', 'gradient'],
+    state: afterimage(AFTER.SCARLET_DRIFT, { angle: 20, seed: 88, crt: { crt: 0.7, crtMask: 'dots', crtMoire: 0.5 } }),
+    controls: afterimageControls(AFTER.SCARLET_DRIFT),
+  },
+  // ---- Earth backgrounds: calm earth tones with a subtle grain (the user's reference set of ten).
+  {
+    id: 'stone',
+    name: 'Stone',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.STONE),
+    controls: earthControls(EARTH.STONE),
+  },
+  {
+    id: 'blush-clay',
+    name: 'Blush Clay',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.BLUSH_CLAY),
+    controls: earthControls(EARTH.BLUSH_CLAY),
+  },
+  {
+    id: 'sage-mist',
+    name: 'Sage Mist',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.SAGE_MIST),
+    controls: earthControls(EARTH.SAGE_MIST),
+  },
+  {
+    id: 'dusty-mauve',
+    name: 'Dusty Mauve',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.DUSTY_MAUVE),
+    controls: earthControls(EARTH.DUSTY_MAUVE),
+  },
+  {
+    id: 'desert-sand',
+    name: 'Desert Sand',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.DESERT_SAND),
+    controls: earthControls(EARTH.DESERT_SAND),
+  },
+  {
+    id: 'terracotta-clay',
+    name: 'Terracotta Clay',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.TERRACOTTA_CLAY),
+    controls: earthControls(EARTH.TERRACOTTA_CLAY),
+  },
+  {
+    id: 'driftwood',
+    name: 'Driftwood',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.DRIFTWOOD),
+    controls: earthControls(EARTH.DRIFTWOOD),
+  },
+  {
+    id: 'slate',
+    name: 'Slate',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.SLATE),
+    controls: earthControls(EARTH.SLATE),
+  },
+  {
+    id: 'teal-clay',
+    name: 'Teal Clay',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.TEAL_CLAY),
+    controls: earthControls(EARTH.TEAL_CLAY),
+  },
+  {
+    id: 'cocoa',
+    name: 'Cocoa',
+    tags: ['new', 'earth', 'everyday', 'gradient'],
+    state: earthTone(EARTH.COCOA),
+    controls: earthControls(EARTH.COCOA),
+  },
+  {
+    id: 'butter-yellow',
+    name: 'Butter Yellow',
+    tags: ['new', 'everyday', 'gradient'],
+    state: earthTone(EARTH.BUTTER_YELLOW),
+    controls: earthControls(EARTH.BUTTER_YELLOW),
+  },
+  {
+    id: 'burgundy-velvet',
+    name: 'Burgundy Velvet',
+    tags: ['new', 'everyday', 'gradient'],
+    state: earthTone(EARTH.BURGUNDY_VELVET),
+    controls: earthControls(EARTH.BURGUNDY_VELVET),
   },
   // ---- Film grain: the user's four references (a flame, a teal wave, a rose chevron, a moon in
   // static) and cinematic looks of each.
