@@ -9,8 +9,8 @@ export const RELEASES = [
   {
     id: '2026-10-05',
     date: '2026-10-05',
-    title: 'Grid paper and spec sheets',
-    summary: 'Nine clean grid backgrounds from your references: light dot grids and graph paper, and dark technical grids with plus marks and a lit sheet. Plus Grid marks and a Top light for glass panes, to make your own. Videos keep rendering when you close the Export window or switch tabs. And on phones: a tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, and a Studio button in Layouts.',
+    title: 'CRT screens, Afterimage and new Layouts kits',
+    summary: 'Nine clean grid backgrounds, a CRT screen effect, the Afterimage group (red, black and white sweeps, four on a CRT) and ten Earth backgrounds. Three new Layouts kits (creators, wellness, finance) with seamless carousels. Videos keep rendering when you close the Export window or switch tabs. And on phones: a tidier top bar, your account and the theme in the Pro window, fullscreen on iPhone, and a Studio button in Layouts.',
     items: [
       {
         icon: 'grid', tone: 'mono', title: 'Grid paper and spec sheets',
@@ -24,6 +24,25 @@ export const RELEASES = [
         short: 'Plus signs, dots or crosses where grid lines cross, and glass panes lit from above.',
         text: 'Pattern has a new type, Grid marks: plus signs, dots or × crosses exactly where the lines of a grid of the same cell size cross, with their own size and a hairline width that stays crisp at any export size. Add a Grid layer with the same cell size for the lines between them. Glass panes get Top light: the pane glows along its top and darkens toward the bottom, like a sheet of dark glass under a lamp.',
         try: { type: 'section', id: 'pattern', label: 'Open Pattern' },
+      },
+      {
+        icon: 'monitor', tone: 'pink', title: 'CRT screen',
+        short: 'Your design on a picture tube up close: phosphor dots, scanlines, curved glass and a moiré.',
+        text: 'Effects has a CRT screen: the design shown on an old TV, seen up close. Pick the mask (Dots like most TVs, a Trinitron grille, an arcade slot mask or an LCD), its size, scanlines, a glow that lets bright parts bloom over the gaps, a color fringe, curved glass with dark rounded corners, a moiré like a photographed screen and, in motion, a bright bar rolling down. Colors stay true: reds stay red and whites stay white.',
+        try: { type: 'section', id: 'crt', label: 'Open CRT screen' },
+      },
+      {
+        icon: 'film', tone: 'pink', title: 'Afterimage and Earth backgrounds',
+        short: 'Eight red, black and white long-exposure sweeps (four on a CRT), and ten calm earth tones.',
+        text: 'Afterimage is a new group from your reference: bold sweeps of black, white and red smeared like light burned into the eye, under fine grain. Afterimage, Red Shutter, Cold Burn and Blush Exposure, and four on a CRT screen: Pink Static, Signal Flare, Night Transmission and Scarlet Drift. Earth backgrounds are ten calm earth tones with a subtle grain: Stone, Blush Clay, Sage Mist, Dusty Mauve, Desert Sand, Terracotta Clay, Driftwood, Slate, Teal Clay and Cocoa. Plus Butter Yellow and Burgundy Velvet in Everyday.',
+        presets: ['afterimage', 'pink-static', 'signal-flare', 'night-transmission', 'stone', 'terracotta-clay', 'teal-clay', 'cocoa'],
+        try: { type: 'preset', id: 'pink-static', label: 'Open Pink Static' },
+      },
+      {
+        icon: 'layout', tone: 'violet', title: 'Three new Layouts kits',
+        short: 'Creators, Wellness & therapy and Finance & professionals, with the carousel styles people post now.',
+        text: 'Layouts has three new kits. Creators & social media: a note from the Notes app, a search-bar hook, a client chat in message bubbles, scrapbook polaroids, rates and results. Wellness & therapy: gentle reminders, signs, how sessions work, myth vs fact and affirmations. Finance & professionals: a newspaper front page, big numbers, money myths, services and fees, and a film-strip portfolio for photographers. Three carousels are seamless: a line or a strip of film runs across every slide, so people keep swiping to follow it.',
+        try: { type: 'link', href: '/layouts?carousel=crc-pillars&format=ig-carousel', label: 'Try a seamless carousel' },
       },
       {
         icon: 'download', tone: 'mint', title: 'Renders keep going in the background',
@@ -560,6 +579,9 @@ export const LATEST = RELEASES[0].id;
 /** When each feature arrived; its NEW badge shows for NEW_DAYS after that. */
 const FEATURES = {
   'grid-marks': '2026-10-05',
+  crt: '2026-10-05',
+  afterimage: '2026-10-05',
+  earth: '2026-10-05',
   shadows: '2026-09-30',
   'new-presets': '2026-09-28',
   shape3d: '2026-09-28',

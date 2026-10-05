@@ -440,6 +440,18 @@ export function defaultState() {
       stipple: 0,
       stippleSize: 1,
       stippleContrast: 0,
+      // CRT screen: the phosphor mask (dots, grille, slot or lcd) and its triad size in 1080p pixels,
+      // scanlines, glow (bright parts fill the mask's gaps), color fringe, curved glass, moire
+      // (the mask bends in waves, like a photographed screen) and a bright band rolling down.
+      crt: 0,
+      crtMask: 'dots',
+      crtSize: 6,
+      crtScan: 0.35,
+      crtGlow: 0.5,
+      crtFringe: 0.2,
+      crtCurve: 0,
+      crtMoire: 0,
+      crtRoll: 0,
     },
     // A texture over everything: paper, crumpled paper, scratches, dust, old film, canvas or plaster.
     // marks: which scratches and specks show (light, dark or both); tint: how much the design takes
