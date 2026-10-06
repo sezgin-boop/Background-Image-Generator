@@ -564,6 +564,98 @@ function gardenHaze(id, name, pts, seed, o = {}) {
     ],
   };
 }
+// ---- Ambience: muted blur backgrounds, from the user's references. Soft spots of color on a dark
+// ground (Retro mode: the first color is the ground) are swept along a rising diagonal by the motion
+// blur and blurred well past the slider range, under fine film grain. A layout is a list of [x, y,
+// tone]; a palette gives each tone its color, and tones with the same label share one Customize color.
+// AMB_BANDS lays the spots out in diagonal bands with dark corners, AMB_GLOW as one soft glow that
+// runs from a pale heart to a hot corner.
+const AMB_BANDS = [[0.27, 0.2, 'warm'], [0.38, 0.03, 'blush'], [0.42, 0.26, 'pale'], [0.6, 0.1, 'mid'], [0.95, 0.06, 'light'], [0.82, 0.26, 'accent'], [0.62, 0.38, 'main'], [0.04, 0.58, 'main'], [0.3, 0.58, 'pale'], [0.86, 0.52, 'shade'], [0.12, 0.9, 'cream'], [0.38, 0.86, 'main'], [0.6, 0.72, 'sand'], [0.78, 0.8, 'dusk'], [0.98, 0.66, 'deep']];
+const AMB_GLOW = [[0.2, 0.2, 'night'], [0.3, 0.45, 'halo'], [0.42, 0.6, 'core'], [0.55, 0.45, 'core2'], [0.5, 0.75, 'warm'], [0.65, 0.3, 'glow'], [0.78, 0.2, 'flare'], [0.95, 0.1, 'hot'], [0.98, 0.4, 'hot2'], [0.8, 0.6, 'ember'], [0.95, 0.8, 'shade'], [0.5, 0.95, 'low']];
+const AMB_LABELS = {
+  ground: 'Shadow', dusk: 'Shadow', night: 'Shadow', low: 'Shadow', shade: 'Shade', warm: 'Warm', blush: 'Warm', sand: 'Warm', ember: 'Warm',
+  pale: 'Light', cream: 'Light', light: 'Light', core: 'Light', core2: 'Light', main: 'Main', mid: 'Main', accent: 'Accent', deep: 'Accent',
+  halo: 'Halo', glow: 'Glow', flare: 'Glow', hot: 'Flare', hot2: 'Flare',
+};
+const AMB = {
+  // Bands: ground, dusk, warm, blush, sand, pale, cream, light, main, mid, accent, deep, shade.
+  TIDE: ['#121311', '#2f322a', '#5e5444', '#9d8780', '#a49c8a', '#b6b7aa', '#cdc4b6', '#a6cdd3', '#5e9393', '#86a09a', '#4f93a6', '#1f4c63', '#465a52'],
+  SAGE: ['#141611', '#2c3226', '#6b6a4a', '#9a9a7a', '#b3aa8c', '#c3c6b2', '#d8d2bf', '#c9d6b8', '#7b8f6c', '#9aa88a', '#5c7550', '#2b3d26', '#4b5a40'],
+  MOCHA: ['#140f0c', '#2e231c', '#6b4c36', '#a77d64', '#b9987a', '#cdb8a2', '#e0cdb6', '#e8d6c0', '#8a6a52', '#a3866c', '#6d4530', '#3a2418', '#4e3a2c'],
+  MIDNIGHT: ['#0b0e15', '#1a2030', '#3c4660', '#6d7894', '#8590a8', '#a8b4c8', '#c3cbd8', '#b8d2e8', '#4a6488', '#6e84a4', '#3f6fa8', '#1b3460', '#2c3a54'],
+  PEARL: ['#4d4f4f', '#6f7272', '#a59a90', '#d0bfb8', '#cfc6b8', '#e3e1da', '#efe9df', '#dfe9ec', '#a9b7b8', '#c2cbc8', '#9fb7c4', '#6f8590', '#8c9694'],
+  LAGOON: ['#0e1514', '#20302d', '#5a6a5a', '#8fb0a5', '#c6c0a8', '#c9d8d2', '#e0e0d0', '#b6e4e6', '#3f9a98', '#78b5ae', '#2c8ca8', '#124a5a', '#2f5b56'],
+  // Glows: ground, night, low, shade, halo, core, core2, warm, ember, glow, flare, hot, hot2.
+  QUIET: ['#1c1f26', '#262b34', '#2b2a2c', '#3a2724', '#7b8796', '#e4ddd2', '#e6d7c8', '#c8ad95', '#a8705a', '#e3b296', '#de7b5c', '#c9482f', '#c4573c'],
+  GOLDEN: ['#1a1c22', '#252a33', '#2a2826', '#3a2c1c', '#7f8592', '#ece2cf', '#efdcbc', '#cfae84', '#a77a45', '#e9c27e', '#e0a043', '#c97a1e', '#c58a35'],
+  ROSE: ['#1d1a1e', '#2a2530', '#2b2629', '#3a2630', '#857a8c', '#eadad6', '#ecd0cc', '#c9a3a0', '#a5707a', '#e2b0b4', '#d48492', '#b5566e', '#b86478'],
+  LILAC: ['#16141f', '#221f30', '#262230', '#2f2440', '#6f6c96', '#e6e0ec', '#e2d6ea', '#b8a6c8', '#8f74a8', '#c9b2e0', '#a98ad0', '#7d5cb8', '#8a6cc0'],
+  EMBER: ['#110f0f', '#1c1818', '#221a17', '#2e1712', '#6a5c56', '#f0dcc0', '#f2cfa6', '#d29a6a', '#a5502c', '#ef9a5a', '#e86a2c', '#c9361a', '#b83a1e'],
+  BLUE_HOUR: ['#0f141d', '#1b2433', '#1d2430', '#232c3c', '#5a7090', '#dfe6ee', '#d2dfec', '#a8b4c4', '#6f8aa8', '#a9c4e0', '#7fa6d4', '#4f7cc0', '#5c86c4'],
+  // Black and grey, for the Black group.
+  ONYX: ['#070708', '#161617', '#2c2c2d', '#4a4a4b', '#5c5c5c', '#8a8a8a', '#a6a6a6', '#c2c2c2', '#3a3a3b', '#525253', '#6a6a6b', '#1e1e20', '#242425'],
+  GRAPHITE: ['#0b0b0c', '#141416', '#151516', '#1c1c1d', '#4a4b4e', '#c8c8c6', '#b8b8b6', '#8a8a88', '#5a5a5a', '#9c9c9c', '#7a7a7a', '#5e5e5f', '#505051'],
+};
+const AMB_BAND_TONES = ['ground', 'dusk', 'warm', 'blush', 'sand', 'pale', 'cream', 'light', 'main', 'mid', 'accent', 'deep', 'shade'];
+const AMB_GLOW_TONES = ['ground', 'night', 'low', 'shade', 'halo', 'core', 'core2', 'warm', 'ember', 'glow', 'flare', 'hot', 'hot2'];
+/** o.glow uses the glow layout; o.flip mirrors it left to right (the sweep then falls to the right);
+ * o.group files it in another group (Black). */
+function ambience(id, name, palette, seed, o = {}) {
+  const glow = !!o.glow;
+  const tones = Object.fromEntries((glow ? AMB_GLOW_TONES : AMB_BAND_TONES).map((t, i) => [t, palette[i]]));
+  const layout = glow ? AMB_GLOW : AMB_BANDS;
+  const pts = [[0.5, 0.5, tones.ground, AMB_LABELS.ground], ...layout.map(([x, y, t]) => [o.flip ? 1 - x : x, y, tones[t], AMB_LABELS[t]])];
+  const angle = o.angle ?? (o.flip ? 40 : 140);
+  return {
+    id, name, tags: ['new', o.group || 'ambience', 'gradient'],
+    state: {
+      gradient: meshStops(pts),
+      shape: { mode: 'retro', zoom: 1 },
+      style: { retro: { size: o.size ?? (glow ? 0.26 : 0.18), softness: 0.6 } },
+      distort: filmDistort({ warp: o.warp ?? (glow ? 0.15 : 0.2), warpScale: 0.3, liquid: 0.15, warpStretch: 1.2, warpStretchAngle: angle, blur: o.blur ?? (glow ? 2 : 1.2), motionBlur: o.motion ?? (glow ? 2 : 2.5), motionAngle: angle, seed }),
+      effects: filmEffects({ grain: o.grain ?? 0.14, vignette: o.vignette ?? 0.25 }),
+      anim: filmAnim({ drift: 0.04, duration: 14, meshMotion: 0.15 }),
+    },
+    controls: [
+      ...roleColors(pts),
+      C.num('distort.motionBlur', 'Motion blur', 0, 4, 0.01, { hint: 'How far the colors are swept along the direction' }),
+      { kind: 'slider', paths: ['distort.motionAngle', 'distort.warpStretchAngle'], label: 'Direction', min: 0, max: 180, step: 1, unit: '°' },
+      C.num('distort.blur', 'Softness', 0, 3, 0.01, { hint: 'How far the colors melt into each other' }),
+      C.num('style.retro.size', 'Spot size', 0, 1), ctl.warp, ctl.grain, C.num('effects.vignette', 'Dark corners', 0, 1),
+      C.num('anim.meshMotion', 'Wander', 0, 1, 0.01, { when: onMotion, hint: 'How far the color spots wander over a loop' }), ctl.speed,
+    ],
+  };
+}
+// ---- Black: black and grey backgrounds, from the user's reference tiles: smoke drifting on black,
+// soft vertical light, a grey sky melting into black through a cloudy edge, ragged curtains of smoke.
+// Plain gradients (noise clouds, or linear bands) shaped by the warp and blurred; a vertical motion
+// blur draws light and smoke down in curtains. Only a whisper of grain. list: [pos, color, role].
+function blackPreset(id, name, list, seed, shape, d = {}, o = {}) {
+  const roles = [];
+  list.forEach(([, , role], i) => {
+    const r = roles.find((x) => x[0] === role);
+    if (r) r[1].push(i);
+    else roles.push([role, [i]]);
+  });
+  const clouds = shape.mode === 'noise';
+  return {
+    id, name, tags: ['new', 'black', 'gradient'],
+    state: {
+      gradient: { space: 'oklab', stops: stops(list.map(([pos, color]) => [pos, color])) },
+      shape: { zoom: 1, ...(clouds ? { noiseDetail: 3, wrap: 'clamp' } : {}), ...shape },
+      distort: filmDistort({ warpScale: 0.5, motionBlur: 0, motionAngle: 90, seed, ...d }),
+      effects: filmEffects({ grain: o.grain ?? 0.06, vignette: o.vignette ?? 0.2 }),
+      anim: filmAnim({ evolve: 1, drift: 0.03, duration: 16 }),
+    },
+    controls: [
+      ...roles.map(([label, idx]) => (idx.length > 1 ? C.stops(idx, label) : C.stop(idx[0], label))),
+      ...(clouds ? [C.num('shape.noiseScale', 'Cloud size', 0.1, 2)] : []),
+      C.num('distort.warp', 'Smoke', 0, 1.5, 0.01, { hint: 'How far the edges drift and curl like smoke' }), ctl.liquid,
+      C.num('distort.blur', 'Softness', 0, 3, 0.01), C.num('distort.motionBlur', 'Fall', 0, 3, 0.01, { hint: 'How far the light and smoke are drawn down in curtains' }),
+      ctl.grain, C.num('effects.vignette', 'Dark corners', 0, 1), C.int('distort.seed', 'Seed', 0, 999), ctl.speed,
+    ],
+  };
+}
 // ---- Moody botanicals, from the user's nature references (soft-focus flowers, foliage and
 // pressed plants in sage, moss, navy, amber and ink, on paper): the Watercolor style with its round
 // translucent petals (each petal its own layer, darker where they overlap), flower hearts of their
@@ -948,6 +1040,8 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'ambience', label: 'Ambience' },
+  { id: 'black', label: 'Black' },
   { id: 'sea', label: 'Sea' },
   { id: 'petals', label: 'Petals' },
   { id: 'waves', label: 'Pastel waves' },
@@ -1867,6 +1961,32 @@ export const SCENE_PRESETS = [
   foldsPreset('mocha-fold', 'Mocha Fold', FOLDS.MOCHA, 52, { sheets: 2, angle: -70, bend: 0.3, wave: 0.7 }),
   foldsPreset('graphite-fold', 'Graphite Fold', FOLDS.GRAPHITE, 36, { sheets: 3, angle: 20, bend: 0.6, wave: 0.5 }),
   foldsPreset('rose-gold-fold', 'Rose Gold Fold', FOLDS.ROSE, 96, { sheets: 2, angle: 15, bend: 0.6, wave: 0.4 }),
+  // ---- Ambience: muted blurs swept along a diagonal, from the user's references.
+  ambience('muted-tide', 'Muted Tide', AMB.TIDE, 3),
+  ambience('quiet-mood', 'Quiet Mood', AMB.QUIET, 5, { glow: true }),
+  ambience('sage-ambience', 'Sage Ambience', AMB.SAGE, 7, { flip: true }),
+  ambience('honey-dusk', 'Honey Dusk', AMB.GOLDEN, 9, { glow: true }),
+  ambience('mocha-ambience', 'Mocha Ambience', AMB.MOCHA, 11),
+  ambience('rose-smoke', 'Rose Smoke', AMB.ROSE, 13, { glow: true, flip: true }),
+  ambience('midnight-ambience', 'Midnight Ambience', AMB.MIDNIGHT, 15, { flip: true }),
+  ambience('lilac-dusk', 'Lilac Dusk', AMB.LILAC, 17, { glow: true }),
+  ambience('pearl-ambience', 'Pearl Ambience', AMB.PEARL, 19, { vignette: 0.15 }),
+  ambience('ember-mood', 'Ember Mood', AMB.EMBER, 21, { glow: true, flip: true }),
+  ambience('lagoon-ambience', 'Lagoon Ambience', AMB.LAGOON, 23),
+  ambience('blue-hour-haze', 'Blue Hour Haze', AMB.BLUE_HOUR, 25, { glow: true }),
+  // ---- Black: black and grey smoke, light and fog, from the user's reference tiles.
+  blackPreset('black-smoke', 'Black Smoke', [[0, '#0a0a0c', 'Black'], [0.3, '#131315', 'Black'], [0.6, '#1e1e20', 'Smoke'], [1, '#2e2e30', 'Smoke']], 8, { mode: 'noise', noiseScale: 0.4 }, { warp: 0.3, liquid: 0.2, blur: 0.7 }),
+  blackPreset('charcoal-veil', 'Charcoal Veil', [[0, '#0e0f11', 'Edge'], [0.3, '#2c2c2d', 'Light'], [0.47, '#202022', 'Shade'], [0.66, '#2b2b2d', 'Light'], [0.86, '#151617', 'Edge'], [1, '#0d0e10', 'Edge']], 3, { mode: 'linear', angle: 0 }, { warp: 0.3, warpScale: 0.4, warpStretch: 2, blur: 1.4, motionBlur: 1.5 }),
+  blackPreset('ash-fade', 'Ash Fade', [[0, '#5c5c5c', 'Sky'], [0.25, '#4a4a4a', 'Sky'], [0.45, '#262626', 'Smoke'], [0.6, '#141414', 'Black'], [0.8, '#1a1a1a', 'Black'], [1, '#222222', 'Ground']], 5, { mode: 'linear', angle: 90 }, { warp: 0.4, warpScale: 0.45, warpDetail: 3, liquid: 0.25, blur: 0.8 }),
+  blackPreset('smoke-curtain', 'Smoke Curtain', [[0, '#0c0c0d', 'Black'], [0.18, '#121213', 'Black'], [0.32, '#3a3a3a', 'Smoke'], [0.42, '#5c5c5c', 'Light'], [0.54, '#2e2e2e', 'Smoke'], [0.66, '#1c1c1c', 'Black'], [0.8, '#3c3c3c', 'Smoke'], [0.92, '#5e5e5e', 'Light'], [1, '#4a4a4a', 'Smoke']], 4, { mode: 'linear', angle: 0 }, { warp: 0.4, warpScale: 0.6, warpDetail: 4, liquid: 0.3, blur: 0.7, motionBlur: 0.8 }),
+  ambience('graphite-glow', 'Graphite Glow', AMB.GRAPHITE, 27, { glow: true, group: 'black', grain: 0.1 }),
+  blackPreset('ink-fog', 'Ink Fog', [[0, '#07090c', 'Ink'], [0.35, '#0f1318', 'Ink'], [0.65, '#1b222a', 'Fog'], [1, '#2c343e', 'Fog']], 14, { mode: 'noise', noiseScale: 0.35 }, { warp: 0.35, liquid: 0.25, blur: 0.8 }),
+  blackPreset('shadow-beam', 'Shadow Beam', [[0, '#060607', 'Black'], [0.3, '#0a0a0b', 'Black'], [0.46, '#2e2e30', 'Beam'], [0.52, '#444446', 'Light'], [0.6, '#141415', 'Black'], [1, '#050506', 'Black']], 19, { mode: 'linear', angle: 8 }, { warp: 0.2, warpStretch: 2, warpStretchAngle: 98, blur: 1.2, motionBlur: 1.8, motionAngle: 98 }, { vignette: 0.3 }),
+  ambience('onyx-bands', 'Onyx Bands', AMB.ONYX, 29, { group: 'black', grain: 0.1 }),
+  blackPreset('storm-grey', 'Storm Grey', [[0, '#0e0f10', 'Shadow'], [0.35, '#232528', 'Cloud'], [0.62, '#404347', 'Cloud'], [0.85, '#63666a', 'Light'], [1, '#7c7f83', 'Light']], 17, { mode: 'noise', noiseScale: 0.4 }, { warp: 0.25, warpScale: 0.45, liquid: 0.25, blur: 0.7 }),
+  blackPreset('carbon-grain', 'Carbon Grain', [[0, '#555557', 'Light'], [0.3, '#262628', 'Carbon'], [0.65, '#0d0d0e', 'Black'], [1, '#050505', 'Black']], 23, { mode: 'linear', angle: 45 }, { warp: 0.25, liquid: 0.15, blur: 0.4 }, { grain: 0.28, vignette: 0.25 }),
+  blackPreset('obsidian-glow', 'Obsidian Glow', [[0, '#6a6a6d', 'Glow'], [0.25, '#343436', 'Glow'], [0.55, '#111112', 'Black'], [1, '#050506', 'Black']], 31, { mode: 'radial', cx: 0.5, cy: 1, zoom: 1.6 }, { warp: 0.12, liquid: 0.1, blur: 0.5 }),
+  { ...foldsPreset('black-silk', 'Black Silk', ['#070708', '#0d0d0e', '#1c1c1e', '#3e3e42', '#7a7a7e', '#b4b4b6'], 37, { sheets: 2, angle: 50, bend: 0.7, wave: 0.3 }), tags: ['new', 'black', 'gradient'] },
   // ---- Garden Haze: flowers swept past the lens, from the user's references.
   gardenHaze('garden-light', 'Garden Light', [[0, 0.62, '#e3a83c', 'Gold'], [0.1, 0.78, '#d8b46a', 'Gold'], [0.3, 0.2, '#c6cbec', 'Haze'], [0.45, 0.45, '#a8b1dc', 'Blue'], [0.62, 0.12, '#4f5d9e', 'Deep'], [0.78, 0.5, '#7e8bc8', 'Blue'], [0.6, 0.82, '#5f6caa', 'Deep'], [0.35, 0.95, '#dadcf0', 'Haze'], [0.95, 0.04, '#b8834e', 'Amber'], [0.95, 0.9, '#909ad2', 'Blue']], 3, { broad: true, angle: 40 }),
   gardenHaze('lilac-motion', 'Lilac Motion', [[0.1, 0.1, '#9d7cb8', 'Purple'], [0.45, 0.15, '#d8a7d9', 'Lilac'], [0.85, 0.2, '#c99bd0', 'Lilac'], [0.7, 0.45, '#2e2b27', 'Shadow'], [0.3, 0.5, '#c590c2', 'Pink'], [0.95, 0.55, '#3a3a2c', 'Shadow'], [0.15, 0.82, '#8f6aa8', 'Purple'], [0.5, 0.85, '#34362a', 'Shadow'], [0.85, 0.9, '#b67bb9', 'Pink'], [0.05, 0.45, '#8a70b0', 'Purple']], 5, { broad: true, angle: 150 }),
