@@ -116,8 +116,11 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       if (!s) return;
       for (const x of inputs) {
         if (document.activeElement === x.inp) continue;
-        x.inp.value = x.key === 'rot' ? String(Math.round(s.rot || 0)) : String(Math.round(s[x.key] * 10) / 10);
-        x.inp.disabled = x.key === 'h' && s.type === 'text';
+        // Runs every frame while the timeline plays: change only what differs.
+        const v = x.key === 'rot' ? String(Math.round(s.rot || 0)) : String(Math.round(s[x.key] * 10) / 10);
+        if (x.inp.value !== v) x.inp.value = v;
+        const off = x.key === 'h' && s.type === 'text';
+        if (x.inp.disabled !== off) x.inp.disabled = off;
       }
     }
     return { el, sync };

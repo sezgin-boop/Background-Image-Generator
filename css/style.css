@@ -905,7 +905,7 @@ select:focus, .text-input:focus { box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.2)
 .search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .search-clear { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: rgba(var(--ink-rgb), 0.12); color: var(--text); }
 .search-kbd { min-width: 18px; padding: 0 5px; border-bottom-width: 1px; color: var(--muted); font-size: 10.5px; }
-.search:focus-within .search-kbd, .search:has(.search-clear:not([hidden])) .search-kbd { display: none; }
+.search:focus-within .search-kbd, .search.has-query .search-kbd { display: none; }
 .layout-toggle .seg-btn { padding: 5px 7px; }
 .glass-icon { border-radius: 11px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); }
 
@@ -1725,7 +1725,7 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 .keys-ruler .tick { position: absolute; bottom: 0; height: 6px; border-left: 1px solid rgba(var(--ink-rgb), 0.18); font: 500 10.5px var(--mono); color: var(--muted); }
 .keys-ruler .tick.major { height: 100%; padding: 3px 0 0 4px; }
 .keys-overlay { position: absolute; top: 0; bottom: 0; left: calc(var(--label-w) + var(--lane-pad)); right: var(--lane-pad); pointer-events: none; }
-.keys-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--pink); box-shadow: 0 0 8px rgba(255, 94, 138, 0.7); }
+.keys-playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--pink); box-shadow: 0 0 8px rgba(255, 94, 138, 0.7); }
 .keys-playhead::before { content: ""; position: absolute; top: 2px; left: 50%; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 3px 3px 50% 50%; background: var(--pink); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
 .keys-empty { display: flex; align-items: flex-start; gap: 12px; margin: 10px 12px 12px; padding: 12px 14px; max-width: 760px; border: 1px dashed rgba(255, 214, 107, 0.3); border-radius: 12px; background: rgba(255, 214, 107, 0.04); color: var(--text-2); font-size: 12.5px; line-height: 1.5; }
 .keys-empty::before { content: ""; flex: none; width: 14px; height: 14px; margin-top: 3px; border-radius: 3px; background: linear-gradient(135deg, #fff1c4, #ffc94a); transform: rotate(45deg); box-shadow: 0 0 10px rgba(255, 214, 107, 0.5); }
@@ -2022,7 +2022,9 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
   transform: skewX(-18deg);
   animation: pro-shine 3.2s 1.2s ease-in-out infinite;
 }
-@keyframes pro-shine { 0% { left: -60%; } 45%, 100% { left: 130%; } }
+/* Moved with transform (not left) so it slides without laying out the page each frame: 190% of the
+   button is 422% of this 45%-wide streak. */
+@keyframes pro-shine { 0% { transform: translateX(0) skewX(-18deg); } 45%, 100% { transform: translateX(422%) skewX(-18deg); } }
 
 /* What Pro adds: tiles, each with a small picture and the free → Pro difference */
 .pro-perks { margin: 22px 0 16px; }
@@ -2631,12 +2633,14 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
   line-height: 1;
   vertical-align: middle;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) inset, 0 2px 10px -2px rgba(255, 77, 157, 0.7);
-  animation: new-shine 3.2s ease-in-out infinite;
+  /* A few shines, then still: a background that moves forever restyles the page on every frame,
+     and with a badge on hundreds of preset thumbnails that made the timeline stutter. */
+  animation: new-shine 3.2s ease-in-out 3;
 }
 @keyframes new-shine { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 .new-badge.mini { height: 13px; padding: 0 4px; margin-left: 5px; font-size: 7.5px; }
 .new-badge.corner { position: absolute; top: -6px; right: -5px; margin: 0; z-index: 1; }
-.new-badge.on-thumb { position: absolute; bottom: 4px; left: 4px; margin: 0; z-index: 1; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); }
+.new-badge.on-thumb { position: absolute; bottom: 4px; left: 4px; margin: 0; z-index: 1; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); animation: none; background-position: 30% 50%; }
 .choice-btn { position: relative; }
 .section-head .new-badge { margin-left: 8px; margin-right: auto; }
 .nav-chip .new-badge { margin-left: 4px; }
@@ -3124,7 +3128,7 @@ body.lp { --job-bottom: 100px; }
 .job-pill { position: fixed; bottom: calc(var(--job-bottom) + env(safe-area-inset-bottom, 0px)); left: 50%; z-index: 45; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 32px); padding: 7px 7px 7px 13px; overflow: hidden; border-radius: 999px; background: var(--glass-sheen), var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: translateX(-50%); animation: job-in 0.22s ease both; }
 .job-pill[hidden] { display: none; }
 @keyframes job-in { from { opacity: 0; transform: translate(-50%, 6px); } }
-body:has(.job-pill:not([hidden])) .toast { bottom: calc(var(--job-bottom) + 60px + env(safe-area-inset-bottom, 0px)); }
+body.job-on .toast { bottom: calc(var(--job-bottom) + 60px + env(safe-area-inset-bottom, 0px)); }
 .job-spin { flex: none; width: 15px; height: 15px; border: 2px solid rgba(var(--ink-rgb), 0.16); border-top-color: var(--accent); border-radius: 50%; animation: job-spin 0.9s linear infinite; }
 @keyframes job-spin { to { transform: rotate(360deg); } }
 .job-label { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }

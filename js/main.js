@@ -499,6 +499,7 @@ async function main() {
   // Loops played since playback started: keyframes that don't end where they start play backward
   // on every other loop, like the exports. Pausing, scrubbing or editing starts over going forward.
   ui.loopPass = 0;
+  let shownPos = '';
   const playBtn = $('play');
   const scrub = $('scrub');
   const timeLabel = $('time');
@@ -1195,10 +1196,17 @@ async function main() {
       panels.sync(store.view());
     }
 
-    if (document.activeElement !== scrub) scrub.value = ui.loopT.toFixed(4);
-    scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
-    timeLabel.textContent = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} s`;
-    qualityEl.textContent = `${s.canvas.width} × ${s.canvas.height}${q < 0.99 ? ` · preview ${Math.round(q * 100)}%` : ''}`;
+    // Only what changed: rewriting the same text or style every frame still restyles the page.
+    const pos = ui.loopT.toFixed(4);
+    if (document.activeElement !== scrub && scrub.value !== pos) scrub.value = pos;
+    if (pos !== shownPos) {
+      shownPos = pos;
+      scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
+    }
+    const tl = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} s`;
+    if (timeLabel.textContent !== tl) timeLabel.textContent = tl;
+    const ql = `${s.canvas.width} × ${s.canvas.height}${q < 0.99 ? ` · preview ${Math.round(q * 100)}%` : ''}`;
+    if (qualityEl.textContent !== ql) qualityEl.textContent = ql;
   }
 
   // ---- Go

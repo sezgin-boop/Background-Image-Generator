@@ -307,19 +307,41 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
     };
   }
 
+  // While the timeline plays the selection is drawn every frame. When what is selected (and how its
+  // box looks) is the same as last time, the boxes are only moved, not built again.
+  let selKey = '';
+  const boxSet = new WeakMap();
+  function moveBox(b, st) {
+    const was = boxSet.get(b) || {};
+    for (const k in st) if (was[k] !== st[k]) b.style[k] = st[k];
+    boxSet.set(b, st);
+  }
   function drawSelection() {
     const sels = store.sel.map((id) => store.find(id)).filter(Boolean);
-    selLayer.replaceChildren();
-    if (cropId) {
+    if (cropId && (!store.sel.includes(cropId) || !store.find(cropId))) {
+      selLayer.replaceChildren();
+      selKey = '';
       // Moving a photo that is no longer selected (or gone): done.
-      if (!store.sel.includes(cropId) || !store.find(cropId)) return setCrop('');
-      showPhotoZoom();
+      return setCrop('');
     }
-    if (!sels.length) return;
     const single = sels.length === 1 ? sels[0].el : null;
+    const key = sels.map(({ el, page }) => {
+      const tiny = el.w * geo.z < 36 || el.h * geo.z < 36;
+      return `${el.id}:${page}:${el.type}:${el.locked ? 1 : 0}:${tiny ? 1 : 0}:${Math.round(el.w)}x${Math.round(el.h)}`;
+    }).join('|') + `#${cropId}`;
+    if (key === selKey && sels.length && selLayer.children.length === sels.length) {
+      sels.forEach(({ el, page }, i) => moveBox(selLayer.children[i], boxStyle(el, page)));
+      if (cropId) showPhotoZoom();
+      onChange?.('selection-drawn');
+      return;
+    }
+    selKey = key;
+    selLayer.replaceChildren();
+    if (cropId) showPhotoZoom();
+    if (!sels.length) return;
     for (const { el, page } of sels) {
       const b = h('div', { class: `lp-box${el.locked ? ' locked' : ''}${cropId === el.id ? ' crop' : ''}` });
-      Object.assign(b.style, boxStyle(el, page));
+      moveBox(b, boxStyle(el, page));
       if (single && !el.locked && cropId !== el.id) {
         const hs = el.type === 'text' ? ['nw', 'ne', 'e', 'se', 'sw', 'w'] : el.type === 'icon' ? ['nw', 'ne', 'se', 'sw'] : HANDLES;
         for (const k of hs) b.append(h('span', { class: `lp-h lp-h-${k}`, 'data-h': k }));
