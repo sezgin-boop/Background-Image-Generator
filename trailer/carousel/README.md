@@ -34,4 +34,4 @@ node trailer/carousel/render-collection.mjs --c earth --slides cover,2,3,4,5,cta
 node trailer/carousel/render-collection.mjs --c earth --slides cover,2,3,4,5,cta --posters   # stills only, to check it
 ```
 
-Writes `trailer/carousel/out/collection-<c>/`, numbered in posting order. Each collection (`COLLECTIONS` in `collection.js`) has its background preset, name and cover line, the cover's mosaic, and per inner slide a hue, title, line and its bands (preset, number, uses). Preview a slide at `collection.html?c=earth&slide=3` (or `slide=cover`, `slide=cta`). On a Mac: `npm --prefix trailer run collection:earth`.
+Writes `trailer/carousel/out/collection-<c>/`, numbered in posting order. A collection with `theme: 'dark'` (Ambience) gets light text and a dark glass pill. Each collection (`COLLECTIONS` in `collection.js`) has its background preset, name and cover line, the cover's mosaic, and per inner slide a hue, title, line and its bands (preset, number, uses). Preview a slide at `collection.html?c=earth&slide=3` (or `slide=cover`, `slide=cta`). On a Mac: `npm --prefix trailer run collection:earth` (or `collection:ambience`).

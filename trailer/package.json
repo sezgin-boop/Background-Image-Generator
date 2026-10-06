@@ -16,7 +16,8 @@
     "teaser": "node landing-sketch/render-sketch.mjs --scene",
     "covers": "node landing-sketch/render-sketch.mjs --covers",
     "collection:earth": "node carousel/render-collection.mjs --c earth --slides cover,2,3,4,5,cta",
-    "reel:earth": "node reel/record-site.mjs --reel earth && node reel/render-plates.mjs --reel earth && node reel/pack-kit.mjs --reel earth"
+    "reel:earth": "node reel/record-site.mjs --reel earth && node reel/render-plates.mjs --reel earth && node reel/pack-kit.mjs --reel earth",
+    "collection:ambience": "node carousel/render-collection.mjs --c ambience --slides cover,2,3,4,5,cta"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",

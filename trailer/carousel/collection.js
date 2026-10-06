@@ -77,6 +77,36 @@ const COLLECTIONS = {
       },
     },
   },
+  ambience: {
+    bg: 'midnight-ambience',
+    theme: 'dark', // light text on a dark background
+    name: 'Ambience',
+    sub: 'Twelve muted blurs. Every one moves.',
+    shadow: 'rgba(0,0,0,0.5)',
+    mosaic: [
+      [['muted-tide', 320], ['honey-dusk', 300], ['midnight-ambience', 300], ['pearl-ambience', 300]],
+      [['quiet-mood', 340], ['mocha-ambience', 280], ['lilac-dusk', 320], ['ember-mood', 300]],
+      [['sage-ambience', 300], ['rose-smoke', 320], ['blue-hour-haze', 300], ['lagoon-ambience', 300]],
+    ],
+    slides: {
+      2: {
+        hue: 200, shadow: 'rgba(0,0,0,0.45)', title: 'Quiet by design.', sub: 'Soft color that sinks into the dark.',
+        bands: [['muted-tide', '01', 'Podcasts · Album art'], ['quiet-mood', '02', 'Lock screens · Stories'], ['sage-ambience', '03', 'Wellness · Meditation']],
+      },
+      3: {
+        hue: 55, shadow: 'rgba(0,0,0,0.45)', title: 'Warm after dark.', sub: 'Honey, mocha and rose, melting slowly.',
+        bands: [['honey-dusk', '04', 'Cafés · Event posters'], ['mocha-ambience', '05', 'Coffee brands · Moody decks'], ['rose-smoke', '06', 'Beauty · Music covers']],
+      },
+      4: {
+        hue: 280, shadow: 'rgba(0,0,0,0.45)', title: 'Night shift.', sub: 'Deep blues and violets for late hours.',
+        bands: [['midnight-ambience', '07', 'Desktop · Night mode'], ['lilac-dusk', '08', 'Stories · Playlists'], ['blue-hour-haze', '09', 'Streams · Video calls']],
+      },
+      5: {
+        hue: 25, shadow: 'rgba(0,0,0,0.45)', title: 'Glow, then fade.', sub: 'Light that drifts like a long exposure.',
+        bands: [['pearl-ambience', '10', 'Portfolios · Product shots'], ['ember-mood', '11', 'Album art · Gaming'], ['lagoon-ambience', '12', 'Travel · Podcasts']],
+      },
+    },
+  },
 };
 
 const q = new URLSearchParams(location.search);
@@ -115,6 +145,7 @@ function lightness(canvas) {
 // The page
 const stage = $('#stage');
 stage.classList.add(KIND);
+if (C.theme === 'dark') stage.classList.add('dark');
 stage.style.setProperty('--shadow', KIND === 'inner' ? SLIDE.shadow : C.shadow);
 const bgState = fresh(C.bg);
 if (KIND === 'inner') {
@@ -157,11 +188,12 @@ if (KIND === 'inner') {
 } else {
   $('#cta-label').textContent = `${C.name} · ${ALL.length} presets`;
   // the presets in a ring around the line, echoing the site's Ring of Fire finale
-  const [cx, cy, r, d] = [540, 670, 340, 150];
+  const [cx, cy, r, d] = [540, 670, 340, ALL.length > 10 ? 136 : 150];
   ALL.forEach((id, i) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / ALL.length;
     const c = document.createElement('canvas');
     c.width = c.height = d * 2;
+    c.style.width = c.style.height = `${d}px`;
     c.style.left = `${Math.round(cx + r * Math.cos(a) - d / 2)}px`;
     c.style.top = `${Math.round(cy + r * Math.sin(a) - d / 2)}px`;
     c.setAttribute('aria-label', presetOf(id).name);
