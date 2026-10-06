@@ -188,6 +188,10 @@ export function styleControls(store) {
     segmented(store, { path: 'style.watercolor.wash', label: 'Wash', when: is('watercolor'), hint: 'Wet wash bleeds softly, Pools dries with dark edges, Glaze lays smooth, even color', options: [
       { value: 'wet', label: 'Wet wash' }, { value: 'pools', label: 'Pools' }, { value: 'glaze', label: 'Glaze' },
     ] }),
+    segmented(store, { path: 'style.watercolor.form', label: 'Shape', when: is('watercolor'), hint: 'Each wash as a loose patch, a flower, a flower on a stem, a leaf, or flowers among leaves', options: [
+      { value: 'wash', label: 'Washes' }, { value: 'flower', label: 'Flowers' }, { value: 'sprig', label: 'On stems' }, { value: 'leaf', label: 'Leaves' }, { value: 'garden', label: 'Garden' },
+    ] }),
+    R('watercolor', 'petals', { label: 'Petals', min: 3, max: 9, step: 1, integer: true, when: (s) => is('watercolor')(s) && ['flower', 'sprig', 'garden'].includes(s.style.watercolor.form) }),
     R('watercolor', 'size', { label: 'Wash size', min: 0, max: 1, step: 0.01 }),
     R('watercolor', 'wetness', { label: 'Wetness', min: 0, max: 1, step: 0.01, hint: 'How far the paint bleeds and how ragged its edges are' }),
     R('watercolor', 'pigment', { label: 'Pigment', min: 0.2, max: 1.6, step: 0.01, hint: 'How strong the paint is' }),
@@ -224,6 +228,15 @@ export function styleControls(store) {
     R('skyline', 'sunX', { label: 'Sun position', min: 0, max: 1, step: 0.01, when: (s) => is('skyline')(s) && s.style.skyline.sun > 0 }),
     R('skyline', 'water', { label: 'Reflection', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Water under the city that mirrors it' }),
     R('skyline', 'twinkle', { label: 'Twinkle', min: 0, max: 4, step: 1, integer: true, when: (s) => is('skyline')(s) && motion(s), hint: 'How many times some windows switch on and off per loop', format: cycles('Off') }),
+    // Seascape
+    R('seascape', 'horizon', { label: 'Horizon', min: 0, max: 0.8, step: 0.01, format: (v) => (v >= 0.02 ? v.toFixed(2) : 'From above'), hint: 'How much of the picture is sky; at 0 the sea is seen from above' }),
+    R('seascape', 'haze', { label: 'Haze', min: 0, max: 1, step: 0.01, hint: 'Mist where the sea meets the sky' }),
+    R('seascape', 'waves', { label: 'Waves', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Strokes of light on the waves' }),
+    R('seascape', 'length', { label: 'Stroke length', min: 0, max: 1, step: 0.01 }),
+    R('seascape', 'angle', { label: 'Wind', min: -80, max: 80, step: 1, unit: '°', when: (s) => is('seascape')(s) && s.style.seascape.horizon < 0.02, hint: 'Which way the strokes slant, seen from above' }),
+    R('seascape', 'softness', { label: 'Softness', min: 0, max: 1, step: 0.01, hint: 'Crisp dry-brush strokes at 0, wet and soft at 1' }),
+    R('seascape', 'washes', { label: 'Washes', min: 0, max: 1, step: 0.01, hint: 'Uneven patches of lighter and darker paint' }),
+    R('seascape', 'speed', { label: 'Glimmer', min: 0, max: 4, step: 1, integer: true, when: (s) => is('seascape')(s) && motion(s), hint: 'How many times the light on the waves comes and goes per loop', format: cycles('Still') }),
     // Ocean
     segmented(store, { path: 'style.ocean.layout', label: 'Shore', when: is('ocean'), hint: 'A coastline, scattered islands, a ring of reef around a lagoon, or open sea with swell', options: [
       { value: 'coast', label: 'Coast' }, { value: 'islands', label: 'Islands' }, { value: 'atoll', label: 'Atoll' }, { value: 'open', label: 'Open sea' },

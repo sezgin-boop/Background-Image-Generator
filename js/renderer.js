@@ -4,9 +4,10 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
+  static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4 };
   static OCEAN_LAYOUTS = { coast: 0, islands: 1, atoll: 2, open: 3 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
@@ -1659,7 +1660,11 @@ float skylineT(vec2 p) {
 // Watercolor: each color after the first is a wash of pigment around its dot, glazed over paper
 // (the first color) like real paint: pigment darkens what is under it, settles unevenly, pools at
 // its dry edges, blooms and granulates into the paper's grain.
-// [0] size, wetness, pigment, speed (cycles). [1] dry edges, blooms, granulation, wash (0 wet, 1 pools, 2 glaze). [2] paper tooth, paper warmth.
+// [0] size, wetness, pigment, speed (cycles). [1] dry edges, blooms, granulation, wash (0 wet, 1 pools, 2 glaze).
+// [2] paper tooth, paper warmth, form (0 washes, 1 flowers, 2 leaves, 3 flowers and leaves, 4 flowers
+// on stems), petals.
+// A color lighter than the paper is laid on top (lifted, like white gouache) instead of
+// darkening it, so pale flowers can bloom on a dark ground.
 float paperNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
@@ -1687,12 +1692,53 @@ vec3 watercolor(vec2 p, out float tv) {
   float rimK = wash == 1 ? 1.5 : (wash == 2 ? 0.35 : 0.9);
   float mottK = wash == 2 ? 0.25 : (wash == 1 ? 0.8 : 0.55);
   float total = 0.0;
+  float paperLum = dot(col, vec3(0.299, 0.587, 0.114));
   for (int i = 1; i < 16; i++) {
     if (i >= u_meshCount) break;
     float fi = float(i);
-    vec2 q = p + w * (0.08 + 0.3 * wet) * R * 3.0;
+    int form = int(S2.z + 0.5);
+    bool sprig = form == 4;
+    if (form == 3) form = int(mod(fi, 3.0)) == 0 ? 2 : 1;
+    if (sprig) form = 1;
+    // Flowers and leaves keep their shape: the water moves them much less than a loose wash.
+    vec2 q = p + w * (form == 0 ? 0.08 + 0.3 * wet : 0.015 + 0.05 * wet) * R * 3.0;
     float rough = styleFbm(q / R * 1.3 + fi * 3.7, alpha, 3) + 0.35 * styleFbm(q / R * 7.0 + fi * 1.9, alpha, 2);
-    float d = length(q - u_meshPos[i]) / R + rough * roughK;
+    vec2 rel = q - u_meshPos[i];
+    float d;
+    float center = 0.0;
+    float vein = 0.0;
+    if (form == 1) {
+      // A flower: petals around the dot, each wash turned its own way, a little larger or smaller.
+      float Ri = R * (0.75 + 0.5 * fract(fi * 0.618));
+      float a = atan(rel.y, rel.x) + fi * 2.39;
+      float n = max(3.0, floor(S2.w + 0.5));
+      float pet = pow(abs(cos(a * n * 0.5)), 0.7);
+      float r = length(rel);
+      d = r / (Ri * (0.3 + 0.7 * pet)) + rough * roughK * 0.5;
+      center = exp(-r / (Ri * 0.11));
+      vein = pow(abs(cos(a * n * 0.5)), 24.0) * smoothstep(0.1, 0.5, r / Ri) * 0.35;
+      if (sprig) {
+        // On a thin stem that bends down from it, with a few buds along the way.
+        float sy = rel.y / Ri;
+        float bend = (fract(fi * 0.37) - 0.5) * 0.9;
+        float sx = rel.x / Ri - bend * sy * sy * 0.25;
+        float stem = (1.0 - smoothstep(0.012, 0.03, abs(sx))) * step(0.2, sy) * (1.0 - smoothstep(2.2, 3.0, sy));
+        d = min(d, mix(9.0, 0.35, stem));
+        vein += stem * 0.8;
+      }
+    } else if (form == 2) {
+      // A leaf: pointed at both ends, with a darker vein down its middle.
+      float Ri = R * (0.8 + 0.5 * fract(fi * 0.618));
+      float a = fi * 2.39 + 0.6;
+      vec2 l = mat2(cos(a), sin(a), -sin(a), cos(a)) * rel;
+      float L = Ri * 1.25;
+      float x = l.x / L;
+      float wd = Ri * 0.42 * max(1.0 - x * x, 0.04);
+      d = length(vec2(x, l.y / wd * (1.0 - 0.5 * x * x))) + rough * roughK * 0.6;
+      vein = exp(-abs(l.y + 0.08 * Ri * x * x) / (Ri * 0.02)) * step(abs(x), 0.92) * 0.6;
+    } else {
+      d = length(rel) / R + rough * roughK;
+    }
     float f = 1.0 - d;
     float cov = smoothstep(-soft, soft * 0.5, f);
     if (cov <= 0.0) continue;
@@ -1720,8 +1766,15 @@ vec3 watercolor(vec2 p, out float tv) {
       dens = dens * (1.0 - 0.7 * inner * S1.y) + 0.7 * ring * S1.y * cov;
     }
     dens *= 1.0 + S1.z * (grain - 0.5) * 1.1;
+    dens += (center * 1.4 + vein) * S0.z;
     vec3 pig = gradAt(curveAt(wrapT(u_meshT[i] + u_offset), 2.0));
-    col *= pow(max(pig, vec3(0.003)), vec3(max(dens, 0.0) * cov));
+    if (dot(pig, vec3(0.299, 0.587, 0.114)) > paperLum + 0.04) {
+      // Lighter than the paper: laid on top, opaque where it is thick, with its center and
+      // veins a touch deeper.
+      col = mix(col, pig * (1.0 - 0.35 * (center + vein)), sat(max(dens, 0.0) * cov * 0.95));
+    } else {
+      col *= pow(max(pig, vec3(0.003)), vec3(max(dens, 0.0) * cov));
+    }
     total += dens * cov;
   }
   col *= 1.0 - S2.x * 0.14 * (grain - 0.5) * 2.0;
@@ -1941,6 +1994,90 @@ vec3 oceanView(vec2 p, out float tv) {
     tv = mix(tv, 0.25, cl);
   }
   return max(col, 0.0);
+}
+
+// Seascape: a misty sea painted in watercolor. The sky (the first colors) fades into haze at a soft
+// horizon; under it the sea deepens toward you (the last color) in loose washes, crossed by white
+// strokes of light on the waves, small and close together near the horizon, longer and wider
+// toward you. With no horizon (0) it is the sea seen from above, the strokes slanting with the wind.
+// [0] horizon, haze, waves, speed (cycles). [1] stroke length, wind angle (radians), softness, washes.
+float seaStroke(vec2 q, float len, float th, float soft, float seed, float lt, float cyc, float dens) {
+  vec2 cell = floor(q);
+  float acc = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 id = cell + vec2(float(i), float(j));
+      vec2 h = hash22(id + seed);
+      if (h.x > dens) continue;
+      vec2 h2 = hash22(id + seed + 17.0);
+      // Each stroke drifts a little along itself and fades in and out a whole number of times a loop.
+      float ph = cyc > 0.0 ? fract(lt * cyc + h2.x) : 0.5;
+      float life = cyc > 0.0 ? sin(PI * ph) : 1.0;
+      vec2 c = id + vec2(0.5 + (h.y - 0.5) * 0.6 + (ph - 0.5) * 0.35, 0.3 + 0.4 * h2.y);
+      vec2 d = q - c;
+      float L = len * (0.35 + 0.65 * h2.y);
+      float x = d.x / L;
+      if (abs(x) > 1.0) continue;
+      // A brush stroke: tapered at both ends, rippling a little along its length.
+      float y = d.y + (h.y - 0.5) * 0.18 * x * x - (h2.x - 0.5) * 0.2 * x + 0.06 * sin(x * (3.0 + 4.0 * h.x) + h2.y * 6.0);
+      float w = th * (0.5 + 0.8 * h.x / max(dens, 1e-3)) * (1.0 - x * x);
+      float v = 1.0 - smoothstep(w * (1.0 - soft), w * (1.0 + soft) + 0.02, abs(y));
+      acc = max(acc, v * life * (0.55 + 0.45 * h2.x));
+    }
+  }
+  return acc;
+}
+float seascapeT(vec2 p) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  float lt = u_style[3].x;
+  float cyc = S0.w;
+  float alpha = u_style[3].y * cyc;
+  float z = max(u_zoom, 0.05);
+  vec2 sd = u_seed * vec2(0.031, 0.017);
+  bool above = S0.x < 0.02;
+  float hy = -0.5 + S0.x;
+  float d = p.y - hy;
+  float haze = 0.015 + 0.2 * S0.y;
+  // Loose washes: soft, uneven patches of lighter and darker paint.
+  float wash = styleFbm(vec2(p.x * 1.4, p.y * (above ? 1.4 : 3.2)) / z + sd, alpha * 0.4, 4);
+  float wash2 = styleFbm(p * 5.0 / z + sd + 7.0, alpha * 0.4, 2);
+  float t;
+  if (above) {
+    t = 0.62 + 0.3 * (p.y + 0.5) + S1.w * (0.22 * wash + 0.06 * wash2);
+  } else {
+    // Sky: pale, a little lighter just over the horizon.
+    float sky = 0.12 + 0.1 * smoothstep(0.0, 0.45, -d) + S1.w * 0.12 * wash;
+    float depthN = sat(d / max(0.5 - hy, 0.05));
+    float sea = 0.36 + 0.6 * pow(depthN, 0.75) + S1.w * (0.16 * wash + 0.05 * wash2) * (0.4 + depthN);
+    t = mix(sky, sea, smoothstep(-haze * 0.5, haze * 0.5, d));
+    // The haze where sea and sky meet.
+    t = mix(t, 0.24, S0.y * 0.85 * exp(-abs(d) / (haze * 1.6 + 0.01)));
+  }
+  // Strokes of light on the waves: in perspective under a horizon, slanted with the wind from above.
+  if (S0.z > 0.0 && (above || d > 0.0)) {
+    vec2 q;
+    float sc;
+    if (above) {
+      float a = S1.y;
+      q = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
+      q = q * vec2(6.0, 18.0) / z;
+      sc = 1.0;
+    } else {
+      // The sea plane: rows bunch up toward the horizon.
+      float dist = 0.06 / (d + 0.012);
+      q = vec2(p.x * dist * 15.0, dist * 44.0) / z;
+      sc = smoothstep(0.0, 0.05, d);
+    }
+    float len = 0.25 + 0.65 * S1.x;
+    float st = seaStroke(q, len, 0.07, 0.35 + 0.6 * S1.z, 3.1, lt, cyc, 0.25 + 0.6 * S0.z);
+    // A second, finer set between them: glints and broken crests.
+    st = max(st, 0.75 * seaStroke(q * vec2(1.7, 1.9) + 0.37, len * 0.6, 0.06, 0.35 + 0.6 * S1.z, 9.7, lt, cyc, 0.15 + 0.45 * S0.z));
+    // Broken up by the paper, like a dry brush.
+    st *= smoothstep(-0.1, 0.3, styleFbm(q * vec2(1.4, 3.0) + 11.0, 0.0, 3) + 0.12);
+    t = mix(t, 0.0, sat(st * sc * (0.55 + 0.45 * S0.z)));
+  }
+  return t;
 }
 
 #endif
@@ -3132,6 +3269,8 @@ void main() {
       t = skylineT(p);
     } else if (u_mode == 16) {
       t = poolsT(p);
+    } else if (u_mode == 18) {
+      t = seascapeT(p);
 #endif
     } else {
       t = 0.5 + 0.9 * fbm(d / u_zoom * u_noiseScale + u_seed + vec2(3.1, 7.7), u_evolve, u_noiseDetail, u_flow);
@@ -6009,7 +6148,7 @@ void main() {
       const k = st.watercolor;
       S.set([k.size, k.wetness, k.pigment, cyc(k.speed)], 0);
       S.set([k.edges, k.blooms, k.granulation, R.WASHES[k.wash] ?? 0], 4);
-      S.set([k.tooth, k.warmth, 0, 0], 8);
+      S.set([k.tooth, k.warmth, R.WC_FORMS[k.form] ?? 0, k.petals ?? 5], 8);
     } else if (mode === 'silk' && st.silk) {
       const k = st.silk;
       S.set([k.folds, k.depth, k.drape, cyc(k.speed)], 0);
@@ -6021,6 +6160,10 @@ void main() {
       S.set([k.shallows, k.surf, k.waves, k.sparkle], 4);
       S.set([k.clouds, R.OCEAN_LAYOUTS[k.layout] ?? 0, k.angle * rad, k.relief], 8);
       S.set([k.mottle || 0, k.specks || 0, k.contours || 0, 0], 16);
+    } else if (mode === 'seascape' && st.seascape) {
+      const k = st.seascape;
+      S.set([k.horizon, k.haze, k.waves, cyc(k.speed)], 0);
+      S.set([k.length, k.angle * rad, k.softness, k.washes], 4);
     } else if (mode === 'skyline' && st.skyline) {
       const k = st.skyline;
       S.set([k.height, k.density, k.windows, cyc(k.twinkle)], 0);
