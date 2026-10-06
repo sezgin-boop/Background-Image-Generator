@@ -77,7 +77,8 @@ export function goodMorning(T, S, C) {
     return el;
   });
   const row = group(days, days[0].h);
-  stack([a, b, row], T.tall ? { top: H * 0.1, gaps: [8 * u, H * 0.12] } : { middle: storyMiddle(T), gaps: [8 * u, 70 * u] });
+  // On a story, below the app's own bar at the top (T.top), with the week a good way under it.
+  stack([a, b, row], T.tall ? { top: Math.max(T.top + 40 * u, H * 0.1), gaps: [8 * u, H * 0.1] } : { middle: storyMiddle(T), gaps: [8 * u, 70 * u] });
   return [...els, a, b, ...days];
 }
 
