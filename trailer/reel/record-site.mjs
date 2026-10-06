@@ -337,6 +337,13 @@ await context.addInitScript(() => {
           console.error(e);
         }
       }
+      // CSS animations and transitions (the NEW badges' shine, a dialog opening) run on the real
+      // clock, which would show them at a random moment in every frame: they follow this clock too.
+      for (const a of document.getAnimations()) {
+        if (a.__t0 == null) a.__t0 = vt - (a.currentTime || 0);
+        a.pause();
+        a.currentTime = vt - a.__t0;
+      }
     },
   };
 });
