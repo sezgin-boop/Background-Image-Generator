@@ -1,5 +1,13 @@
 # Hueloop trailer
 
+> **Making posts and videos on a Mac:** use `Hueloop Renders.command`. Put it on the Desktop once (see below) and double-click it: it updates its own hidden copy of these tools (`~/.hueloop-renders`), asks what to make (the menu is `JOBS` in `renders.mjs`), renders it, and puts the finished files in `Desktop/Hueloop Renders/<name>/`. One-time setup, in Terminal:
+>
+> ```sh
+> git -C ~/Desktop/Background-Image-Generator fetch origin claude/intelligent-clarke-26w16a
+> git -C ~/Desktop/Background-Image-Generator show "origin/claude/intelligent-clarke-26w16a:trailer/Hueloop Renders.command" > ~/Desktop/"Hueloop Renders.command"
+> chmod +x ~/Desktop/"Hueloop Renders.command"
+> ```
+
 A 48-second launch trailer for hueloop.app. Every background in it is a real Hueloop preset, rendered live by the app's own WebGL engine (`js/renderer.js`), so the trailer shows exactly what the product makes.
 
 ## The story
