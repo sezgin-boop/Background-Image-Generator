@@ -349,9 +349,10 @@ export function defaultState() {
       flow: { scale: 0.5, distortion: 0.6, swirl: 0.1, speed: 1 },
       retro: { size: 0.55, softness: 0.6 },
     mist: { ranges: 5, horizon: 0.42, peaks: 0.55, sharpness: 0.35, haze: 0.6, sun: 0.5, sunX: 0.68, drift: 0.3 },
-    watercolor: { size: 0.35, wetness: 0.5, pigment: 0.8, speed: 1, edges: 0.5, blooms: 0.3, granulation: 0.3, wash: 'wet', tooth: 0.5, warmth: 0.3 },
+    watercolor: { size: 0.35, wetness: 0.5, pigment: 0.8, speed: 1, edges: 0.5, blooms: 0.3, granulation: 0.3, wash: 'wet', tooth: 0.5, warmth: 0.3, form: 'wash', petals: 5 },
     silk: { folds: 0.3, depth: 0.55, drape: 0.4, speed: 1, angle: 20, gather: 0.25, closeup: 0.2, light: -40, lustre: 0.6, highlights: 0.6, weave: 0.15 },
     skyline: { height: 0.5, density: 0.5, windows: 0.4, twinkle: 1, horizon: 0.7, haze: 0.5, sun: 0.4, sunX: 0.3, water: 0.6, rows: 3, city: 'downtown' },
+    seascape: { horizon: 0.32, haze: 0.5, waves: 0.5, length: 0.5, angle: -25, softness: 0.5, washes: 0.6, speed: 1 },
     ocean: { layout: 'coast', scale: 0.5, land: 0.45, detail: 0.6, angle: -30, shallows: 0.45, surf: 0.6, waves: 0.5, sparkle: 0.3, relief: 0.5, clouds: 0, mottle: 0, specks: 0, contours: 0, speed: 1 },
     },
     distort: {

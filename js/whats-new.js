@@ -9,9 +9,30 @@ export const RELEASES = [
   {
     id: '2026-10-06',
     date: '2026-10-06',
-    title: 'Ocean from orbit, Trending carousels and Daily stories',
-    summary: 'A new Ocean style and thirteen Ocean backgrounds: the sea seen from orbit, mottled and flecked like your references, with coasts, atolls, sand banks, surf, waves rolling in, and a sea chart. Trending carousels in Layouts: split photos under one huge title, incredibly chic lists, red cards, gift guides, golden rules and life lately. A Daily stories kit with today’s day, date and time filled in. A Frost texture, strikethrough text, and a smoother timeline in the studio and in Layouts. The Winter frost backgrounds are gone.',
+    title: 'Sea, Petals, Pastel waves and Ocean from orbit',
+    summary: 'Three new groups: Sea, misty watercolor seas and grainy sea mist (with a new Seascape style); Petals, watercolor flowers on soft paper (the Watercolor style can now paint flowers, flowers on stems, leaves and gardens); and Pastel waves, soft matte silk on paper. A new Ocean style and thirteen Ocean backgrounds: the sea seen from orbit, mottled and flecked like your references, with coasts, atolls, sand banks, surf, waves rolling in, and a sea chart. Trending carousels in Layouts: split photos under one huge title, incredibly chic lists, red cards, gift guides, golden rules and life lately. A Daily stories kit with today’s day, date and time filled in. A Frost texture, strikethrough text, and a smoother timeline in the studio and in Layouts. The Winter frost backgrounds are gone.',
     items: [
+      {
+        icon: 'cloud', tone: 'blue', title: 'Sea',
+        short: 'Misty watercolor seas and grainy sea mist: a soft horizon in haze, or the sea from above with strokes in the wind.',
+        text: 'A new group, Sea, made from your misty sea references, with a new style, Seascape: a soft horizon in haze over a sea painted in watercolor, with strokes of light on the waves that grow finer toward the horizon, or (with Horizon at 0) the sea seen from above, its strokes slanting in the wind. All on paper with fine grain. Seven seas: Sea Mist, Silver Tide, Shore Haze, Wind Drift, Teal Depths, Dawn Sea and Storm Sea; and four grainy curtains of sea mist hanging in soft folds: Grain Mist, Pearl Mist, Sea Veil and Rain Light. In Customize and in Design → Style: the sky, light, haze, sea and deep colors, horizon, haze, waves, stroke length, softness, washes, wind, paper, grain and a seed, and the light on the waves glimmering in motion.',
+        presets: ['sea-mist', 'silver-tide', 'shore-haze', 'wind-drift', 'teal-depths', 'grain-mist', 'pearl-mist', 'sea-veil'],
+        try: { type: 'preset', id: 'sea-mist', label: 'Open Sea Mist' },
+      },
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Petals',
+        short: 'Loose watercolor flowers on soft paper, in blush, lilac, peach, sage and ink.',
+        text: 'A new group, Petals, made from your pressed-flower watercolor references: loose, soft-edged flowers with a deeper center and faint veins, flowers on thin stems, leaves, and gardens of flowers among leaves, on soft paper; on dark or colored paper, the paint is light and laid on top. Twelve backgrounds: Sage Bloom, Blush Peony, Pressed Sprigs, Lilac Dream, Midnight Iris, Peach Blossom, Wild Garden, Rose Sprigs, Moonlit Daisies, Amber Poppies, Sage Leaves and Single Bloom. The Watercolor style has a new Shape setting (Washes, Flowers, On stems, Leaves or Garden) and Petals (3 to 9), so any watercolor can bloom. Each flower is a point you can drag on the canvas and recolor.',
+        presets: ['blush-peony', 'lilac-dream', 'sage-bloom', 'peach-blossom', 'rose-sprigs', 'moonlit-daisies', 'midnight-iris', 'wild-garden'],
+        try: { type: 'preset', id: 'blush-peony', label: 'Open Blush Peony' },
+      },
+      {
+        icon: 'palette', tone: 'violet', title: 'Pastel waves',
+        short: 'Soft, matte silk in wide gentle waves on paper: deep teal and nine pastels.',
+        text: 'A new group, Pastel waves, made from your soft silk reference: wide, gentle waves of matte satin with only a little sheen, on paper with fine grain. Teal Silk, like the reference, and nine pastels: Lavender, Peach, Mint, Baby Blue, Rose, Butter, Lilac Haze, Sage and Candy. In Customize: the light, silk and shadow colors, waves, depth, drape, angle, light angle, sheen, paper, grain, blur and a seed, and the waves rolling past in motion.',
+        presets: ['teal-silk', 'lavender-silk', 'peach-silk', 'mint-silk', 'baby-blue-silk', 'rose-silk', 'butter-silk', 'cotton-candy-silk'],
+        try: { type: 'preset', id: 'lavender-silk', label: 'Open Lavender Silk' },
+      },
       {
         icon: 'globe', tone: 'blue', title: 'Ocean from orbit',
         short: 'Thirteen views of the sea from high above, soft and flecked like a painting: coasts, atolls, fjords and a sea chart.',
@@ -647,6 +668,9 @@ const FEATURES = {
   'ocean-view': '2026-10-06',
   ink: '2026-10-05',
   daily: '2026-10-06',
+  sea: '2026-10-06',
+  petals: '2026-10-06',
+  'pastel-waves': '2026-10-06',
   trends: '2026-10-06',
   'frost-texture': '2026-10-06',
   rust: '2026-10-05',
