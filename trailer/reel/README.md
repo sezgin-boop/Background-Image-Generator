@@ -32,4 +32,4 @@ node trailer/reel/render-plates.mjs --reel earth   # → out/earth/plates/
 node trailer/reel/pack-kit.mjs --reel earth        # → out/earth/Hueloop-Reel-Earth-Kit/ (footage, fonts, brief, script)
 ```
 
-On a Mac, all three in one go: `npm --prefix trailer run reel:earth`. The kit folder is what you give the After Effects agent (start with its `START-HERE.txt`). The fonts in `fonts/` (Outfit and Inter, SIL Open Font License) go into every kit.
+On a Mac, all three in one go: `npm --prefix trailer run reel:earth`. The kit folder is what you give the After Effects agent (start with its `START-HERE.txt`). In the Earth brief the agent also makes the voiceover, with the free open-source text-to-speech program on the Mac (write its name on the brief's first line): each line separately, spelled for the voice ("Hue-loop", "four K"), timed, mixed to −14 LUFS, and the cuts follow the real voice. The fonts in `fonts/` (Outfit and Inter, SIL Open Font License) go into every kit.

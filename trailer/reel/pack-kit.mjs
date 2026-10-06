@@ -28,16 +28,26 @@ fs.rmSync(kit, { recursive: true, force: true });
 copyDir(path.join(src, 'site'), path.join(kit, 'footage', 'site'), (f) => /\.(mp4|json)$/.test(f));
 copyDir(path.join(src, 'plates'), path.join(kit, 'footage', 'plates'), (f) => f.endsWith('.mp4'));
 copyDir(path.join(here, 'assets'), path.join(kit, 'footage', 'assets'));
+const brief = fs.readFileSync(path.join(here, `AE-AGENT-PROMPT${suffix}.md`), 'utf8');
+// Briefs with a "Voiceover program" line have the agent make the voiceover itself.
+const agentVoice = brief.includes('**Voiceover program on this Mac:**');
 fs.mkdirSync(path.join(kit, 'footage', 'vo'), { recursive: true });
-fs.writeFileSync(path.join(kit, 'footage', 'vo', 'PUT voiceover.wav HERE.txt'), 'Record the lines in VO-SCRIPT.txt and save them here as voiceover.wav.\n');
+fs.writeFileSync(path.join(kit, 'footage', 'vo', 'PUT voiceover.wav HERE.txt'), agentVoice
+  ? 'The After Effects agent generates the voiceover here (voiceover.wav, and each line in lines/).\n'
+  : 'Record the lines in VO-SCRIPT.txt and save them here as voiceover.wav.\n');
 copyDir(path.join(here, 'fonts'), path.join(kit, 'fonts'));
 fs.copyFileSync(path.join(here, `AE-AGENT-PROMPT${suffix}.md`), path.join(kit, 'AE-AGENT-PROMPT.md'));
 fs.copyFileSync(path.join(here, `VO-SCRIPT${suffix}.txt`), path.join(kit, 'VO-SCRIPT.txt'));
 fs.writeFileSync(path.join(kit, 'START-HERE.txt'), `HUELOOP REEL KIT — "${Name}"
 
 1. Install the fonts in fonts/ (double-click each .ttf > Install).
-2. Generate the voiceover from VO-SCRIPT.txt, save it as footage/vo/voiceover.wav.
+${agentVoice
+    ? `2. Open AE-AGENT-PROMPT.md and write the name of your voiceover program on the
+   "Voiceover program on this Mac" line (or leave it blank: the agent will look for it).
 3. Give your After Effects agent the text in AE-AGENT-PROMPT.md, and point it at this folder.
+   It makes the voiceover first (VO-SCRIPT.txt has the lines), then builds the Reel to it.`
+    : `2. Generate the voiceover from VO-SCRIPT.txt, save it as footage/vo/voiceover.wav.
+3. Give your After Effects agent the text in AE-AGENT-PROMPT.md, and point it at this folder.`}
 
 footage/site/    screen recordings of hueloop.app and the studio (2880x1800, 30 fps) + cursor paths (.json)
 footage/plates/  moving backgrounds, seamless 6 s loops (1080x1920, and one 1920x1080)

@@ -1,8 +1,10 @@
 # Prompt for the After Effects agent — Hueloop Reel "Earth"
 
-Copy everything below the line into your After Effects agent.
+Copy everything below the line into your After Effects agent. First fill in the name of your voiceover program on the **Voiceover program** line (or leave it blank and the agent will look for it).
 
 ---
+
+**Voiceover program on this Mac:** ____________________
 
 You are a senior motion designer working in Adobe After Effects (latest version, macOS). Build a complete, well-organized After Effects project for a vertical Instagram Reel that promotes **Hueloop** (hueloop.app), a browser app for making animated gradient backgrounds. The style is a calm, premium SaaS product video, in the spirit of Apple, Linear or Framer launch videos. It should **not** feel rushed: every shot breathes, the motion is smooth and eased, there are no whip pans or glitch effects, and the text is short and very readable. The editor will add extra effects afterwards, so keep everything editable: live text layers, precomps, and clearly named controls. Do not flatten anything.
 
@@ -11,7 +13,8 @@ You are a senior motion designer working in Adobe After Effects (latest version,
 1. `Hueloop Reel - Earth.aep`, saved next to the `footage/` folder, using relative paths.
 2. A main comp `REEL_Earth_1080x1920` that plays the whole Reel.
 3. Rendered `Hueloop-Reel-Earth.mp4` (H.264, 1080×1920, 30 fps, 16–20 Mbps VBR 2-pass, AAC 320 kbps, Rec.709). Also a ProRes 422 HQ master `.mov` if the render queue allows it.
-4. A short `EDIT-NOTES.txt` that lists the comps, where each text layer lives, and anything you could not do.
+4. The voiceover you generate (§5): `footage/vo/voiceover.wav`, plus each line on its own in `footage/vo/lines/` (`VO1.wav` … `VO9.wav`).
+5. A short `EDIT-NOTES.txt` that lists the comps, where each text layer lives, the voice you chose and how you made the voiceover, and anything you could not do.
 
 ## 2. Comp settings
 
@@ -50,25 +53,54 @@ All video is 30 fps and loops or plays cleanly.
 | `plates/earth-01-stone.mp4` … `earth-10-cocoa.mp4` | 1080×1920 | The ten presets of the Earth collection, full screen (6 s loops). |
 | `assets/hueloop-logo-dark.png`, `hueloop-logo-white.png` | transparent | Wordmark. |
 | `assets/ui-click.wav`, `assets/soft-whoosh.wav` | — | UI click (place on every cursor click) and a soft transition whoosh. |
-| `vo/voiceover.wav` | — | **Supplied later by the editor.** Build to the timings below, and add a layer marker per VO line so the cuts can be re-snapped to the real recording. |
+| `vo/voiceover.wav` | — | **You generate it first** (§5), with the open-source voiceover program on this Mac. |
 
 The screen recordings are real captures of hueloop.app and its studio, with the cursor already drawn in. Do not add a second cursor.
 
-## 5. Voiceover script (calm, warm, confident, about 150 words per minute)
+## 5. Voiceover: generate it first, then build to it
 
-Put each line as a **layer marker** on a `VO` placeholder layer (a text or solid layer, guide), at the times shown. When `voiceover.wav` arrives, replace the placeholder and nudge the cuts to the real line starts.
+Make the voiceover **before** you build the shots, so the cuts follow the real voice.
 
-| # | Starts | Line |
-|---|---|---|
-| VO1 | 0:00.3 | "Your slides are boring." |
-| VO2 | 0:02.3 | "Your background doesn't have to be." |
-| VO3 | 0:04.8 | "Hueloop makes animated backgrounds, with zero design skills." |
-| VO4 | 0:08.2 | "Pick a preset…" |
-| VO5 | 0:11.2 | "…move the color where you want it…" |
-| VO6 | 0:14.6 | "…swap the mood in one click…" |
-| VO7 | 0:17.1 | "…and export a seamless 4K loop." |
-| VO8 | 0:19.8 | "New this week: Earth. Ten calm earth tones. Every one moves." |
-| VO9 | 0:23.3 | "Try it free at hueloop.app." |
+### 5.1 The program
+- Use the **free, open-source text-to-speech program** named at the top of this brief. It runs locally on this Mac.
+- If that line is blank, find the one that is installed: look for an app in `/Applications`, or a command in the Terminal such as `kokoro`, `piper`, `tts` (Coqui), `f5-tts` or `chatterbox`. Use its own documentation (`--help`) to learn its options.
+- **Do not** use paid or online voice services.
+- **Do not** use the robotic macOS `say` voice. If you truly cannot get the program to run, make a clearly labeled placeholder with `say`, finish the project, and explain the problem in `EDIT-NOTES.txt`.
+
+### 5.2 The voice
+- A natural adult voice, **calm, warm and confident**, like a premium product launch video. Not a hype ad, not a news reader. US or UK English, mid to low pitch.
+- If the program has several voices, generate VO1 and VO3 with **two or three candidates**. Keep the most natural and least robotic one, and use **that same voice for every line**. Name the voice in `EDIT-NOTES.txt`.
+- Pace about **150 words per minute**. If the program has a speed setting, start at its normal speed. Never go faster than 1.1×.
+
+### 5.3 The lines
+Generate **each line as its own file** (`footage/vo/lines/VO1.wav` … `VO9.wav`). Feed the program the **"Text to speak"** column: it is spelled so the voice pronounces it right. "Hueloop" is said "HUE-loop" (rhymes with "blue loop"). The **Caption** column is what appears on screen.
+
+| # | Starts | Text to speak | Caption / meaning |
+|---|---|---|---|
+| VO1 | 0:00.3 | Your slides are boring. | "Your slides are boring." |
+| VO2 | 0:02.3 | Your background doesn't have to be. | "Your background doesn't have to be." |
+| VO3 | 0:04.8 | Hue-loop makes animated backgrounds, with zero design skills. | "Hueloop makes animated backgrounds, with zero design skills." |
+| VO4 | 0:08.2 | Pick a preset… | "Pick a preset…" |
+| VO5 | 0:11.2 | …move the color where you want it… | "…move the color where you want it…" |
+| VO6 | 0:14.6 | …swap the mood in one click… | "…swap the mood in one click…" |
+| VO7 | 0:17.1 | …and export a seamless four K loop. | "…and export a seamless 4K loop." |
+| VO8 | 0:19.8 | New this week: Earth. Ten calm earth tones. Every one moves. | "New this week: Earth. Ten calm earth tones. Every one moves." |
+| VO9 | 0:23.3 | Try it free at Hue-loop dot app. | "Try it free at hueloop.app." |
+
+Listen to every file. Re-generate any line that has a wrong pronunciation (especially "Hue-loop"), a glitch, a strange pause or a rising "question" tone at the end.
+
+### 5.4 Timing and the final file
+1. **Trim** the silence at the start and end of each line, leaving about 60 ms.
+2. **Measure** each line's length.
+3. **Place** each line at its start time. A line must end at least 0.2 s before the next one starts.
+   - If a line runs long, first try the program's speed at up to 1.1×.
+   - If it still runs long, move the following lines later. The Reel may grow to **28 s at most**. Move the shot cuts with the lines.
+4. **Mix** all lines into one mono file, `footage/vo/voiceover.wav`: 48 kHz, 24-bit.
+5. **Set the loudness** to **−14 LUFS integrated**, with peaks no higher than **−1 dBTP**. With ffmpeg, for example: `ffmpeg -i mix.wav -af loudnorm=I=-14:TP=-1:LRA=7 -ar 48000 -ac 1 -c:a pcm_s24le voiceover.wav`.
+6. **In After Effects:**
+   - Put `voiceover.wav` on a layer named `VO`, with a **layer marker at the real start of every line** (named VO1 … VO9).
+   - Start each shot (§6) on its line's marker. The times in §6 are the plan; the real voice wins.
+   - Keep each caption on screen while its line is spoken.
 
 ## 6. Shot list
 
@@ -164,7 +196,7 @@ Put the matching position expression on the layer so that the anchor point stays
 ## 8. Sound
 
 - A music bed track named `MUSIC (replace)`. Leave it empty; the editor will pick trending audio in Instagram. If you add a temporary track, keep it at −18 LUFS integrated and **duck it by −10 dB** under the VO with keyframes.
-- **VO** at −14 LUFS integrated, peaks at −1 dBTP.
+- **VO** (the one you generated in §5) at −14 LUFS integrated, peaks at −1 dBTP.
 - **SFX:** clicks at −10 dB and the whoosh at −14 dB.
 
 ## 9. Project organization
@@ -174,7 +206,8 @@ Put the matching position expression on the layer so that the anchor point stays
 02_SHOTS       S01_Hook_Boring … S09_EndCard
 03_PRECOMPS    PRECOMP_Browser, PRECOMP_GlassPill, PRECOMP_Slide16x9, PRECOMP_TileGrid
 04_FOOTAGE     site/, plates/, assets/, vo/
-05_GUIDES      GUIDE_SafeZones, VO markers
+05_GUIDES      GUIDE_SafeZones
+VO layer       voiceover.wav with a marker per line (VO1 … VO9)
 ```
 
 - Name every layer.
@@ -187,4 +220,5 @@ Put the matching position expression on the layer so that the anchor point stays
 - Check that the loop from the end card back to S01 is smooth.
 - Check that the text is legible on a phone: smallest text 34 px, and contrast is fine on every background.
 - Check that the recordings are never shown above 100% of their own pixels. They are 2880×1800, so a 980 px window can zoom to about 290% and stay sharp.
+- Listen to the whole Reel with the voiceover. Every cut should land on its line, and no line should be cut off.
 - Render, then write `EDIT-NOTES.txt`.
