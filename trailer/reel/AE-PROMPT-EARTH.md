@@ -1,6 +1,6 @@
-# Prompt for the After Effects agent — Hueloop Reel "Earth"
+# Prompt for your After Effects conversation — Hueloop Reel "Earth"
 
-Copy everything below the line into your After Effects agent. First fill in the name of your voiceover program on the **Voiceover program** line (or leave it blank and the agent will look for it).
+Paste everything below the line into the conversation where you work on After Effects. First write the name of your voiceover program on the **Voiceover program** line (or leave it blank and it will look for it).
 
 ---
 
@@ -65,7 +65,8 @@ Make the voiceover **before** you build the shots, so the cuts follow the real v
 - Use the **free, open-source text-to-speech program** named at the top of this brief. It runs locally on this Mac.
 - If that line is blank, find the one that is installed: look for an app in `/Applications`, or a command in the Terminal such as `kokoro`, `piper`, `tts` (Coqui), `f5-tts` or `chatterbox`. Use its own documentation (`--help`) to learn its options.
 - **Do not** use paid or online voice services.
-- **Do not** use the robotic macOS `say` voice. If you truly cannot get the program to run, make a clearly labeled placeholder with `say`, finish the project, and explain the problem in `EDIT-NOTES.txt`.
+- **Do not** use the robotic macOS `say` voice.
+- **If you can't run programs on this Mac yourself,** don't skip the voiceover: tell me, step by step, exactly what to type and click in the program to make each line (the voice, the settings and the text), and which file name to save it as. Wait for me to make the files, then carry on from §5.4. If the program won't run at all, make a clearly labeled placeholder with `say`, finish the project, and explain the problem in `EDIT-NOTES.txt`.
 
 ### 5.2 The voice
 - A natural adult voice, **calm, warm and confident**, like a premium product launch video. Not a hype ad, not a news reader. US or UK English, mid to low pitch.
