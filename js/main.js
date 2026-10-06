@@ -677,7 +677,8 @@ async function main() {
   // Links from the home page, posts and emails: ?preset=<id> opens a preset (Undo brings your own
   // design back) and ?motion plays it, ?upgrade opens the Pro dialog, ?login the sign-in window.
   const params = new URLSearchParams(location.search);
-  const RENAMED = { afterimage: 'crimson-haze' };
+  // Old links: renamed presets, and the Winter frost group (removed) opens Polar Sea.
+  const RENAMED = { afterimage: 'crimson-haze', ...Object.fromEntries(['hoarfrost', 'silver-mist', 'polar-night', 'icicle', 'nordic-dawn', 'first-snow', 'frozen-lake', 'moonlit-snow'].map((id) => [id, 'polar-sea'])) };
   const wanted = params.get('preset');
   const linked = SCENE_PRESETS.find((p) => p.id === (RENAMED[wanted] || wanted));
   if (linked) {

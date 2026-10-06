@@ -407,7 +407,9 @@ const OCEAN = {
 };
 // ---- Ocean: the sea seen from high above (the Ocean style), from the user's references of the sea
 // as from orbit: coasts, islands and atolls with turquoise shallows, surf and waves rolling in, sand
-// banks cut by channels, and clouds drifting over. Colors: land, surf, shallows, sea, deep.
+// banks cut by channels, and clouds drifting over. Like the references, the water is mottled like a
+// wash, with grain and flecks of pigment and spray by the shore; Sea Chart shows the depth in bands.
+// Colors: land, surf, shallows, sea, deep.
 const OCEAN_VIEW = {
   TROPIC: ['#efe2c4', '#ffffff', '#62d8cf', '#1b8db4', '#0a2c57'],
   LAGOON: ['#ebdfc3', '#ffffff', '#7fe9dc', '#20a6c1', '#09396a'],
@@ -418,6 +420,9 @@ const OCEAN_VIEW = {
   VOLCANIC: ['#2b2624', '#f2f2ee', '#52b3b9', '#16607a', '#061f2d'],
   DESERT: ['#d6a26c', '#fff6ea', '#6fd1c8', '#1c7e99', '#0b2e48'],
   SWELL: ['#1d2a3a', '#dfe9f2', '#2f6f99', '#123f66', '#061a33'],
+  INK: ['#f3f5f4', '#ffffff', '#9ab9c4', '#3d6b7c', '#172f3b'],
+  SLATE: ['#eef0ef', '#ffffff', '#a9bcc4', '#5b7584', '#24343f'],
+  SURF: ['#1f2b35', '#ffffff', '#86aebd', '#3a6577', '#162d3a'],
 };
 const SHORES = [{ value: 'coast', label: 'Coast' }, { value: 'islands', label: 'Islands' }, { value: 'atoll', label: 'Atoll' }, { value: 'open', label: 'Open sea' }];
 function oceanPreset(id, name, colors, seed, oc = {}) {
@@ -427,7 +432,7 @@ function oceanPreset(id, name, colors, seed, oc = {}) {
     state: {
       gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
       shape: { mode: 'ocean', zoom: 1 },
-      style: { ocean: { layout: 'coast', scale: 0.5, land: 0.45, detail: 0.6, angle: -30, shallows: 0.45, surf: 0.6, waves: 0.5, sparkle: 0.25, relief: 0.4, clouds: 0, speed: 1, ...oc } },
+      style: { ocean: { layout: 'coast', scale: 0.5, land: 0.45, detail: 0.6, angle: -30, shallows: 0.45, surf: 0.6, waves: 0.4, sparkle: 0.2, relief: 0.4, clouds: 0, mottle: 0.45, specks: 0.35, contours: 0, speed: 1, ...oc } },
       distort: { warp: 0, liquid: 0, seed },
       effects: { grain: 0.05, grainBlend: 'softLight', glow: 0.06, glowThreshold: 0.75, vignette: 0.12 },
       anim: { evolve: 0, drift: 0, duration: 14 },
@@ -437,7 +442,8 @@ function oceanPreset(id, name, colors, seed, oc = {}) {
       C.seg('style.ocean.layout', 'Shore', SHORES), C.num('style.ocean.scale', 'Zoom', 0, 1),
       C.num('style.ocean.land', open ? 'Sand banks' : 'Land', 0, 1), C.num('style.ocean.detail', 'Coast detail', 0, 1),
       C.num('style.ocean.shallows', 'Shallows', 0, 1), C.num('style.ocean.surf', 'Surf', 0, 1), C.num('style.ocean.waves', 'Waves', 0, 1),
-      C.num('style.ocean.sparkle', 'Sun glint', 0, 1), C.num('style.ocean.clouds', 'Clouds', 0, 1), C.int('distort.seed', 'Seed', 0, 999),
+      C.num('style.ocean.sparkle', 'Sun glint', 0, 1), C.num('style.ocean.clouds', 'Clouds', 0, 1),
+      C.num('style.ocean.mottle', 'Mottle', 0, 1), C.num('style.ocean.specks', 'Specks', 0, 1), C.num('style.ocean.contours', 'Contours', 0, 1), C.int('distort.seed', 'Seed', 0, 999),
       C.int('style.ocean.speed', 'Swell', 0, 4, { when: onMotion, hint: 'How many times the waves roll in per loop' }), ctl.speed,
     ],
   };
@@ -456,10 +462,10 @@ const RUST = {
   SIENNA_FIELD: [[0, '#d9c39e', 'Sand'], [0.38, '#cfb48d', 'Sand'], [0.46, '#7a1f2c', 'Line'], [0.5, '#6b1a28', 'Line'], [0.56, '#b8603e', 'Sienna'], [0.8, '#b4573a', 'Sienna'], [1, '#a64c33', 'Sienna']],
   PEACH_MIST: [[0, '#f2b48f', 'Peach'], [0.25, '#d9a48a', 'Peach'], [0.45, '#8e8a85', 'Mist'], [0.6, '#7b7a68', 'Olive'], [0.75, '#c79a7c', 'Peach'], [1, '#e9b493', 'Peach']],
 };
-// ---- Five more groups. Autumn and Quiet neutrals: Earth's recipe on fine paper (Autumn blends more
+// ---- Four more groups. Autumn and Quiet neutrals: Earth's recipe on fine paper (Autumn blends more
 // loosely). Botanical: green tones with a big leaf shadow falling across them, swaying in motion.
-// Winter frost and Y2K chrome: mirrored flowing bands (Liquid Chrome's recipe), icy and calm, or
-// pastel and holographic with a glow and a color fringe.
+// Y2K chrome: mirrored flowing bands (Liquid Chrome's recipe), pastel and holographic with a glow
+// and a color fringe.
 const paperTone = (pts, o = {}) => ({ ...earthTone(pts, o), texture: { type: 'paper', amount: o.paper ?? 0.42, marks: 'both' } });
 const paperControls = (pts) => [...earthControls(pts).slice(0, -2), C.num('texture.amount', 'Paper', 0, 1), ...earthControls(pts).slice(-2)];
 const botanical = (pts, leaf, o = {}) => ({
@@ -481,17 +487,6 @@ const chromeFlow = (list, o = {}) => ({
   effects: { grain: 0.05, glow: o.glow ?? 0.3, glowThreshold: 0.72, chroma: o.chroma ?? 0.2, vignette: 0.1 },
   anim: { evolve: 1, drift: o.drift ?? 0.15, duration: 14 },
 });
-// Winter frost: icy blues, silvers and lilacs seen through a frosted window: ice crystals with
-// feathered arms creeping in from the edges, fine needles of rime and glints (the Frost texture),
-// and a few sparkles twinkling in motion. Mid tones, so the white frost shows.
-const frost = (list, o = {}) => ({
-  ...chromeFlow(list, { scale: 0.6, repeat: 1.2, warp: 0.22, liquid: 0.22, glow: 0.18, chroma: 0.04, drift: 0.08, ...o }),
-  texture: { type: 'frost', amount: o.frost ?? 0.8, marks: 'light' },
-  glitter: { amount: o.sparkle ?? 0.06, shape: 'star', spacing: 70, size: 1.3, rays: 0.8, brightness: 1.6, tint: 0.15, twinkle: 2, flicker: 0.7 },
-});
-const frostControls = (list) => [
-  ...chromeControls(list).slice(0, -1), C.num('texture.amount', 'Frost', 0, 1), C.num('glitter.amount', 'Sparkle', 0, 0.3, 0.005), ctl.speed,
-];
 const chromeControls = (list) => {
   const roles = [];
   list.forEach(([, , role], i) => {
@@ -542,16 +537,6 @@ const BOTANICAL = {
   MONSTERA: pts5('#c9d2b8', '#b4c0a0', '#bfc9ad', '#9fae88', '#d6dcc8'),
   JADE: pts5('#9cc7b1', '#5f9a80', '#7fb39a', '#4a8068', '#b7d8c7'),
   LICHEN: pts5('#d2d6bb', '#aeb48d', '#c4c9a8', '#979e74', '#e0e3cf'),
-};
-const FROST = {
-  HOARFROST: [[0, '#8fa9bf', 'Frost'], [0.3, '#c9d9e6', 'Light'], [0.55, '#7d98b1', 'Ice'], [0.8, '#b3c8d9', 'Light'], [1, '#6c88a3', 'Ice']],
-  SILVER_MIST: [[0, '#8d96a3', 'Mist'], [0.3, '#c9ced6', 'Light'], [0.55, '#7b8592', 'Silver'], [0.8, '#b4bbc5', 'Light'], [1, '#68727f', 'Silver']],
-  POLAR_NIGHT: [[0, '#0f1a2b', 'Night'], [0.3, '#2a3f5c', 'Deep'], [0.55, '#5f7ea3', 'Ice'], [0.8, '#1c2c44', 'Night'], [1, '#3d5a80', 'Deep']],
-  ICICLE: [[0, '#5d9cc0', 'Frost'], [0.3, '#a9d4ea', 'Light'], [0.55, '#4b8bb3', 'Ice'], [0.8, '#8cc3e0', 'Light'], [1, '#2f6f99', 'Ice']],
-  NORDIC_DAWN: [[0, '#a99bb8', 'Blush'], [0.3, '#dccfe0', 'Light'], [0.55, '#9a93b8', 'Lilac'], [0.8, '#cbbfd6', 'Light'], [1, '#8088ad', 'Ice']],
-  FIRST_SNOW: [[0, '#9aa7b5', 'Snow'], [0.3, '#d5dde5', 'Light'], [0.55, '#8794a3', 'Shade'], [0.8, '#c3ccd6', 'Light'], [1, '#76849a', 'Shade']],
-  FROZEN_LAKE: [[0, '#4f7f97', 'Frost'], [0.3, '#9cc2d3', 'Light'], [0.55, '#3f6e86', 'Water'], [0.8, '#86b2c6', 'Light'], [1, '#2c5a72', 'Water']],
-  MOONLIT_SNOW: [[0, '#1d2638', 'Night'], [0.3, '#3b4b68', 'Deep'], [0.55, '#8496b8', 'Moonlight'], [0.8, '#2a3650', 'Night'], [1, '#5b6d90', 'Deep']],
 };
 const Y2K = {
   HOLO_PEARL: [[0, '#b9c2da', 'Shade'], [0.2, '#f6f7ff', 'Shine'], [0.38, '#d5b9f4', 'Lilac'], [0.55, '#a7e3f2', 'Aqua'], [0.72, '#ffd0ea', 'Pink'], [0.88, '#ffffff', 'Shine'], [1, '#aeb7d2', 'Shade']],
@@ -730,7 +715,6 @@ export const PRESET_CATEGORIES = [
   { id: 'coastal', label: 'Coastal' },
   { id: 'cafe', label: 'Café' },
   { id: 'autumn', label: 'Autumn' },
-  { id: 'frost', label: 'Winter frost' },
   { id: 'botanical', label: 'Botanical' },
   { id: 'neutrals', label: 'Quiet neutrals' },
   { id: 'y2k', label: 'Y2K chrome' },
@@ -1603,17 +1587,20 @@ export const SCENE_PRESETS = [
     state: earthTone(EARTH.BURGUNDY_VELVET),
     controls: earthControls(EARTH.BURGUNDY_VELVET),
   },
-  // ---- Ocean: the sea seen from high above, ten views.
-  oceanPreset('turquoise-coast', 'Turquoise Coast', OCEAN_VIEW.TROPIC, 3, { angle: -35, shallows: 0.5 }),
-  oceanPreset('coral-atoll', 'Coral Atoll', OCEAN_VIEW.LAGOON, 15, { layout: 'atoll', land: 0.45, shallows: 0.4, sparkle: 0.3, scale: 0.55 }),
-  oceanPreset('sand-banks', 'Sand Banks', OCEAN_VIEW.BANKS, 31, { layout: 'open', land: 0.42, shallows: 0.35, waves: 0.6, sparkle: 0.35, scale: 0.45 }),
-  oceanPreset('archipelago', 'Archipelago', OCEAN_VIEW.TROPIC, 4, { layout: 'islands', scale: 0.18, land: 0.32, detail: 0.7, relief: 0.3 }),
-  oceanPreset('cold-coast', 'Cold Coast', OCEAN_VIEW.COLD, 8, { angle: -120, detail: 0.6, shallows: 0.3, surf: 0.8, waves: 0.3, relief: 0.35, clouds: 0.15 }),
-  oceanPreset('fjords', 'Fjords', OCEAN_VIEW.NORTH, 21, { angle: 160, detail: 0.8, land: 0.55, shallows: 0.25, relief: 0.7, clouds: 0.25, scale: 0.35, waves: 0.35 }),
-  oceanPreset('polar-sea', 'Polar Sea', OCEAN_VIEW.ARCTIC, 11, { layout: 'islands', land: 0.55, detail: 0.55, shallows: 0.3, relief: 0.35, clouds: 0.1, sparkle: 0.15 }),
-  oceanPreset('volcanic-isle', 'Volcanic Isle', OCEAN_VIEW.VOLCANIC, 13, { angle: 110, land: 0.45, detail: 0.55, relief: 0.6, shallows: 0.45, scale: 0.6, surf: 0.5, waves: 0.45, clouds: 0.12 }),
-  oceanPreset('desert-shore', 'Desert Shore', OCEAN_VIEW.DESERT, 27, { angle: 20, land: 0.5, detail: 0.75, relief: 0.55, shallows: 0.4 }),
-  oceanPreset('open-swell', 'Open Swell', OCEAN_VIEW.SWELL, 17, { layout: 'open', land: 0.2, shallows: 0.2, waves: 0.9, sparkle: 0.55, clouds: 0.25, angle: 60 }),
+  // ---- Ocean: the sea seen from high above, thirteen views.
+  oceanPreset('turquoise-coast', 'Turquoise Coast', OCEAN_VIEW.TROPIC, 3, { angle: -35, shallows: 0.5, mottle: 0.4, specks: 0.25 }),
+  oceanPreset('coral-atoll', 'Coral Atoll', OCEAN_VIEW.LAGOON, 15, { layout: 'atoll', land: 0.45, shallows: 0.4, sparkle: 0.3, scale: 0.55, mottle: 0.35, specks: 0.2 }),
+  oceanPreset('cold-coast', 'Cold Coast', OCEAN_VIEW.COLD, 8, { angle: -120, detail: 0.7, shallows: 0.35, surf: 0.8, waves: 0.25, relief: 0, clouds: 0, sparkle: 0.1, mottle: 0.6, specks: 0.6 }),
+  oceanPreset('sea-chart', 'Sea Chart', OCEAN_VIEW.INK, 8, { angle: -120, detail: 0.7, shallows: 0.9, surf: 0.5, waves: 0.15, relief: 0, sparkle: 0, mottle: 0.5, specks: 0.5, contours: 0.55 }),
+  oceanPreset('ice-fjords', 'Ice Fjords', OCEAN_VIEW.SLATE, 30, { layout: 'islands', land: 0.5, detail: 1, scale: 0.35, shallows: 0.35, waves: 0.2, relief: 0, sparkle: 0.05, mottle: 0.6, specks: 0.6 }),
+  oceanPreset('white-surf', 'White Surf', OCEAN_VIEW.SURF, 41, { angle: 145, land: 0.42, detail: 0.85, shallows: 0.4, surf: 1, waves: 0.55, relief: 0.15, sparkle: 0.1, mottle: 0.6, specks: 0.55 }),
+  oceanPreset('sand-banks', 'Sand Banks', OCEAN_VIEW.BANKS, 31, { layout: 'open', land: 0.42, shallows: 0.35, waves: 0.6, sparkle: 0.35, scale: 0.45, mottle: 0.3, specks: 0.2 }),
+  oceanPreset('archipelago', 'Archipelago', OCEAN_VIEW.TROPIC, 4, { layout: 'islands', scale: 0.18, land: 0.32, detail: 0.7, relief: 0.3, mottle: 0.35, specks: 0.3 }),
+  oceanPreset('fjords', 'Fjords', OCEAN_VIEW.NORTH, 21, { angle: 160, detail: 0.8, land: 0.55, shallows: 0.25, relief: 0.7, clouds: 0.15, scale: 0.35, waves: 0.3, mottle: 0.4, specks: 0.3 }),
+  oceanPreset('polar-sea', 'Polar Sea', OCEAN_VIEW.ARCTIC, 11, { layout: 'islands', land: 0.55, detail: 0.6, shallows: 0.3, relief: 0.15, clouds: 0, sparkle: 0.15, mottle: 0.5, specks: 0.4 }),
+  oceanPreset('volcanic-isle', 'Volcanic Isle', OCEAN_VIEW.VOLCANIC, 13, { angle: 110, land: 0.45, detail: 0.55, relief: 0.6, shallows: 0.45, scale: 0.6, surf: 0.5, waves: 0.4, clouds: 0, mottle: 0.4, specks: 0.3 }),
+  oceanPreset('desert-shore', 'Desert Shore', OCEAN_VIEW.DESERT, 27, { angle: 20, land: 0.5, detail: 0.75, relief: 0.55, shallows: 0.4, mottle: 0.4, specks: 0.25 }),
+  oceanPreset('open-swell', 'Open Swell', OCEAN_VIEW.SWELL, 17, { layout: 'open', land: 0.2, shallows: 0.2, waves: 0.9, sparkle: 0.55, clouds: 0, angle: 60, mottle: 0.5, specks: 0.3 }),
   // ---- Watercolor ink: the user's two watercolor ocean references, ten looks.
   {
     id: 'ink-tide',
@@ -1826,63 +1813,6 @@ export const SCENE_PRESETS = [
     tags: ['new', 'autumn', 'everyday', 'gradient'],
     state: paperTone(AUTUMN.SPICED_CIDER, { soft: 1.6 }),
     controls: paperControls(AUTUMN.SPICED_CIDER),
-  },
-  // ---- Winter frost: icy flowing bands, calm and pale (two by night).
-  {
-    id: 'hoarfrost',
-    name: 'Hoarfrost',
-    tags: ['new', 'frost', 'everyday', 'gradient'],
-    state: frost(FROST.HOARFROST, { seed: 3 }),
-    controls: frostControls(FROST.HOARFROST),
-  },
-  {
-    id: 'silver-mist',
-    name: 'Silver Mist',
-    tags: ['new', 'frost', 'everyday', 'gradient'],
-    state: frost(FROST.SILVER_MIST, { seed: 12 }),
-    controls: frostControls(FROST.SILVER_MIST),
-  },
-  {
-    id: 'polar-night',
-    name: 'Polar Night',
-    tags: ['new', 'frost', 'everyday', 'gradient'],
-    state: frost(FROST.POLAR_NIGHT, { glow: 0.3, seed: 21, sparkle: 0.1 }),
-    controls: frostControls(FROST.POLAR_NIGHT),
-  },
-  {
-    id: 'icicle',
-    name: 'Icicle',
-    tags: ['new', 'frost', 'everyday', 'gradient'],
-    state: frost(FROST.ICICLE, { seed: 30 }),
-    controls: frostControls(FROST.ICICLE),
-  },
-  {
-    id: 'nordic-dawn',
-    name: 'Nordic Dawn',
-    tags: ['new', 'frost', 'everyday', 'gradient'],
-    state: frost(FROST.NORDIC_DAWN, { seed: 39 }),
-    controls: frostControls(FROST.NORDIC_DAWN),
-  },
-  {
-    id: 'first-snow',
-    name: 'First Snow',
-    tags: ['new', 'frost', 'everyday', 'gradient'],
-    state: frost(FROST.FIRST_SNOW, { seed: 48 }),
-    controls: frostControls(FROST.FIRST_SNOW),
-  },
-  {
-    id: 'frozen-lake',
-    name: 'Frozen Lake',
-    tags: ['new', 'frost', 'everyday', 'gradient'],
-    state: frost(FROST.FROZEN_LAKE, { seed: 57 }),
-    controls: frostControls(FROST.FROZEN_LAKE),
-  },
-  {
-    id: 'moonlit-snow',
-    name: 'Moonlit Snow',
-    tags: ['new', 'frost', 'everyday', 'gradient'],
-    state: frost(FROST.MOONLIT_SNOW, { glow: 0.3, seed: 66, sparkle: 0.1 }),
-    controls: frostControls(FROST.MOONLIT_SNOW),
   },
   // ---- Botanical greens: green tones under a big leaf shadow that sways in motion.
   {

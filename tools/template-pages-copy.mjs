@@ -195,6 +195,18 @@ export const NICHE_PAGES = {
     ],
     make: 'Currently lists, day-in-the-life timelines, postcards, photo dumps, bucket lists, scrapbook posts, this-or-that polls, gentle reminders and quotes, plus scrapbook, Sunday-reset and bucket-list carousels.',
   },
+  trends: {
+    slug: 'trending-carousels', word: 'carousel', short: 'Trending carousels',
+    title: 'Trending Instagram Carousel Templates, Free',
+    desc: '{n} free carousel templates in the formats people post now: split photos, things I find incredibly chic, red cards, gift guides, golden rules, life lately and more.',
+    h1: 'Trending carousel templates',
+    lede: 'The carousel formats people make now, ready for your photos and words: split photos under a huge title, chic lists, red cards, just checking if…, golden rules, gift guides and life lately.',
+    intro: [
+      'Two photos side by side under one huge condensed title, an editorial list in an oversized serif with photos cropped where you wouldn’t expect, a red card held up for the things that deserve one, and a white note that’s just checking if you drank any water today.',
+      'The golden rules I don’t believe in strike each rule through in red, the gift guide puts a price on every photo and a Shop button on every page, and my life lately lays your photos down as prints with their dates written under them.',
+    ],
+    make: 'Split-photo stories and carousels, incredibly-chic lists, red cards, just-checking notes, golden rules, gift guides, life lately prints, things I’ve said out loud and starter packs.',
+  },
   daily: {
     slug: 'daily-stories', word: 'daily story', short: 'Daily stories',
     title: 'Daily Instagram Story Templates with Today’s Date, Free',

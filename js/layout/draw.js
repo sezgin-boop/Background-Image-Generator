@@ -277,6 +277,16 @@ function drawText(ctx, el, tctx, A = null) {
     pass();
     ctx.restore();
   } else if (!(el.glow > 0)) pass();
+  // Struck through: a line across each line of text, through the middle of its small letters.
+  if (el.strike && (!A || A.reveal >= 1)) {
+    ctx.save();
+    ctx.fillStyle = el.strikeColor || el.color;
+    const th = Math.max(1, el.size * 0.06);
+    L.lines.forEach((ln, i) => {
+      if (ln.text) ctx.fillRect(lineX(ln.w) - el.size * 0.05, base(i) - L.asc * 0.3 - th / 2, ln.w + el.size * 0.1, th);
+    });
+    ctx.restore();
+  }
   paintMode = 1;
   if (HAS_SPACING) ctx.letterSpacing = '0px';
 }
@@ -1032,6 +1042,7 @@ export const GLYPHS = {
   back: { label: 'Back', d: 'M15 4.5 7.5 12l7.5 7.5' },
   circle: { label: 'Circle', d: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z' },
   trendUp: { label: 'Growth', d: 'M3 17.5l6-6 4 4 8-8M15 7.5h6v6' },
+  crosshair: { label: 'Crosshair', d: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0ZM12 2v20M2 12h20' },
   leaf: { label: 'Leaf', d: 'M5 19C4 11 9 4.5 20 4c.5 11-6 16-14 15.5ZM5 19c3-5 6.5-8 10-10' },
   coffee: { label: 'Coffee', d: 'M4.5 9h12v5.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V9ZM16.5 10.5h1.2a2.3 2.3 0 0 1 0 4.6h-1.6M8.5 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3' },
   moon: { label: 'Moon', d: 'M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10Z', fill: true },
