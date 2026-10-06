@@ -25,7 +25,7 @@ export const STYLE_INFO = {
   watercolor: { label: 'Watercolor', hint: 'Washes of paint on paper. The first color is the paper; every other color is a wash around its dot: drag the dots to move the paint.' },
   silk: { label: 'Silk', hint: 'Fabric draped in soft folds with a sheen. Colors run from the highlights to the deepest folds.' },
   skyline: { label: 'Skyline', hint: 'A city against the sky with lit windows and a reflection in the water. Colors run from the sun and windows through the sky to the nearest buildings.' },
-  seascape: { label: 'Seascape', hint: 'A misty sea painted in watercolor: a soft horizon in haze and strokes of light on the waves, or the sea seen from above. Colors run from the sky and the light on the waves to the nearest, deepest water.' },
+  seascape: { label: 'Seascape', hint: 'A misty sea painted in watercolor: a soft horizon in haze, thin lines of foam and glints on the waves, or the sea seen from above. Colors run from the sky and the light on the waves to the nearest, deepest water.' },
   ocean: { label: 'Ocean', hint: 'The sea seen from high above: a coast, islands or an atoll, with surf on the shore, waves rolling in and clouds drifting over. Colors run from the land through the surf and the shallows to the deepest water.' },
 };
 
@@ -185,7 +185,7 @@ const SURPRISE = {
   mist: (r, k, pick, rand) => ({ ...k, ranges: Math.round(r(3, 7)), horizon: r(0.3, 0.55), peaks: r(0.4, 0.8), sharpness: r(0.1, 0.8), haze: r(0.4, 0.85), sun: rand() < 0.25 ? 0 : r(0.3, 0.7), sunX: r(0.15, 0.85) }),
   watercolor: (r, k, pick) => ({ ...k, wash: pick(['wet', 'wet', 'pools', 'glaze']), size: r(0.25, 0.5), wetness: r(0.3, 0.7), pigment: r(0.65, 1), edges: r(0.3, 1), blooms: r(0, 0.7), granulation: r(0.2, 0.6) }),
   silk: (r, k) => ({ ...k, folds: r(0.15, 0.6), depth: r(0.4, 0.8), drape: r(0.2, 0.7), angle: Math.round(r(-60, 60)), gather: r(0, 0.6), closeup: r(0, 0.4), light: Math.round(r(-120, 60)), lustre: r(0.3, 0.9), highlights: r(0.4, 0.9) }),
-  seascape: (r, k, pick, rand) => ({ ...k, horizon: rand() < 0.25 ? 0 : r(0.2, 0.45), haze: r(0.3, 0.8), waves: r(0.3, 0.8), length: r(0.3, 0.8), angle: Math.round(r(-50, 0)), softness: r(0.3, 0.8), washes: r(0.3, 0.9) }),
+  seascape: (r, k, pick, rand) => ({ ...k, horizon: rand() < 0.25 ? 0 : r(0.2, 0.45), haze: r(0.3, 0.8), waves: r(0.3, 0.8), glints: rand() < 0.4 ? r(0.3, 0.9) : 0, length: r(0.3, 0.8), angle: Math.round(r(-50, 0)), softness: r(0.3, 0.8), washes: r(0.3, 0.9) }),
   ocean: (r, k, pick) => ({ ...k, layout: pick(['coast', 'coast', 'islands', 'atoll', 'open']), scale: r(0.3, 0.75), land: r(0.3, 0.6), detail: r(0.4, 0.9), angle: Math.round(r(-180, 180)), shallows: r(0.25, 0.7), surf: r(0.35, 0.9), waves: r(0.2, 0.8), sparkle: r(0, 0.5), relief: r(0.2, 0.8) }),
   skyline: (r, k, pick, rand) => ({ ...k, city: pick(['downtown', 'downtown', 'towers', 'oldtown']), rows: Math.round(r(2, 3)), height: r(0.35, 0.7), density: r(0.3, 0.7), windows: r(0.2, 0.7), horizon: r(0.62, 0.8), haze: r(0.3, 0.8), sun: rand() < 0.4 ? 0 : r(0.3, 0.7), sunX: r(0.15, 0.85), water: rand() < 0.3 ? 0 : r(0.4, 0.9) }),
 };
