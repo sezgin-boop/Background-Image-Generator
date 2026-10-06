@@ -2,7 +2,7 @@
 // style's own palettes as small live previews, and a few plain sliders for how it looks and moves.
 
 import { h, icon, toast } from './dom.js';
-import { slider, segmented, note, custom } from './controls.js';
+import { slider, segmented, note, custom, color } from './controls.js';
 import { STYLE_MODES, STYLE_INFO, STYLE_PALETTES, applyStylePalette, surpriseStyle } from '../styles.js';
 import { clone } from '../state.js';
 import { renderThumbnailAsync } from '../export.js';
@@ -122,6 +122,7 @@ function paletteChips(store, mode) {
 
 const cycles = (off) => (v) => (v > 0 ? `${v}×` : off);
 const offOr = (v) => (v > 0 ? v.toFixed(2) : 'Off');
+const wcFlowers = (s) => ['flower', 'sprig', 'garden', 'pond'].includes(s.style.watercolor.form);
 
 /** "New Sky": another of the style's palettes with new settings and a new seed. */
 function surpriseButton(store, mode) {
@@ -188,10 +189,20 @@ export function styleControls(store) {
     segmented(store, { path: 'style.watercolor.wash', label: 'Wash', when: is('watercolor'), hint: 'Wet wash bleeds softly, Pools dries with dark edges, Glaze lays smooth, even color', options: [
       { value: 'wet', label: 'Wet wash' }, { value: 'pools', label: 'Pools' }, { value: 'glaze', label: 'Glaze' },
     ] }),
-    segmented(store, { path: 'style.watercolor.form', label: 'Shape', when: is('watercolor'), hint: 'Each wash as a loose patch, a flower, a flower on a stem, a leaf, or flowers among leaves', options: [
-      { value: 'wash', label: 'Washes' }, { value: 'flower', label: 'Flowers' }, { value: 'sprig', label: 'On stems' }, { value: 'leaf', label: 'Leaves' }, { value: 'garden', label: 'Garden' },
+    segmented(store, { path: 'style.watercolor.form', label: 'Shape', when: is('watercolor'), hint: 'Each wash as a loose patch, a flower, a flower on a stem, a leaf, flowers among leaves, a cluster of small dabs like foliage, or lily pads with little flowers', options: [
+      { value: 'wash', label: 'Washes' }, { value: 'flower', label: 'Flowers' }, { value: 'sprig', label: 'On stems' }, { value: 'leaf', label: 'Leaves' }, { value: 'garden', label: 'Garden' }, { value: 'foliage', label: 'Foliage' }, { value: 'pond', label: 'Lily pads' },
     ] }),
-    R('watercolor', 'petals', { label: 'Petals', min: 3, max: 9, step: 1, integer: true, when: (s) => is('watercolor')(s) && ['flower', 'sprig', 'garden'].includes(s.style.watercolor.form) }),
+    segmented(store, { path: 'style.watercolor.petal', label: 'Petals', when: (s) => is('watercolor')(s) && wcFlowers(s), hint: 'Round petals are each a translucent layer, darker where they overlap', options: [
+      { value: 'pointed', label: 'Pointed' }, { value: 'round', label: 'Round' },
+    ] }),
+    R('watercolor', 'petals', { label: 'Petal count', min: 3, max: 9, step: 1, integer: true, when: (s) => is('watercolor')(s) && wcFlowers(s) }),
+    color(store, { path: 'style.watercolor.center', label: 'Heart', when: (s) => is('watercolor')(s) && wcFlowers(s) }),
+    R('watercolor', 'centerMix', { label: 'Heart color', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('watercolor')(s) && wcFlowers(s), hint: 'How much the flowers\' hearts take the Heart color instead of their own paint' }),
+    R('watercolor', 'stamens', { label: 'Stamens', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('watercolor')(s) && wcFlowers(s), hint: 'A dark heart bursting out in bristly spikes' }),
+    R('watercolor', 'buds', { label: 'Buds', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('watercolor')(s) && ['sprig', 'pond'].includes(s.style.watercolor.form) }),
+    R('watercolor', 'slender', { label: 'Slender', min: 0, max: 1, step: 0.01, when: (s) => is('watercolor')(s) && ['leaf', 'garden'].includes(s.style.watercolor.form), hint: 'Long, narrow blades that bend a little' }),
+    R('watercolor', 'spread', { label: 'Sparse', min: 0, max: 1, step: 0.01, when: (s) => is('watercolor')(s) && s.style.watercolor.form === 'foliage', hint: 'Fewer dabs, scattered more loosely' }),
+    R('watercolor', 'under', { label: 'Backdrop washes', min: 0, max: 6, step: 1, integer: true, format: (v) => (v > 0 ? String(v) : 'None'), when: (s) => is('watercolor')(s) && s.style.watercolor.form !== 'wash', hint: 'The first colors after the paper are painted as plain washes behind the shapes' }),
     R('watercolor', 'size', { label: 'Wash size', min: 0, max: 1, step: 0.01 }),
     R('watercolor', 'wetness', { label: 'Wetness', min: 0, max: 1, step: 0.01, hint: 'How far the paint bleeds and how ragged its edges are' }),
     R('watercolor', 'pigment', { label: 'Pigment', min: 0.2, max: 1.6, step: 0.01, hint: 'How strong the paint is' }),
@@ -231,10 +242,11 @@ export function styleControls(store) {
     // Seascape
     R('seascape', 'horizon', { label: 'Horizon', min: 0, max: 0.8, step: 0.01, format: (v) => (v >= 0.02 ? v.toFixed(2) : 'From above'), hint: 'How much of the picture is sky; at 0 the sea is seen from above' }),
     R('seascape', 'haze', { label: 'Haze', min: 0, max: 1, step: 0.01, hint: 'Mist where the sea meets the sky' }),
-    R('seascape', 'waves', { label: 'Waves', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Strokes of light on the waves' }),
+    R('seascape', 'waves', { label: 'Foam', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Thin, broken lines of white foam on the waves' }),
+    R('seascape', 'glints', { label: 'Glints', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Patches where the light breaks on the water into short dashes and sparkles' }),
     R('seascape', 'length', { label: 'Stroke length', min: 0, max: 1, step: 0.01 }),
     R('seascape', 'angle', { label: 'Wind', min: -80, max: 80, step: 1, unit: '°', when: (s) => is('seascape')(s) && s.style.seascape.horizon < 0.02, hint: 'Which way the strokes slant, seen from above' }),
-    R('seascape', 'softness', { label: 'Softness', min: 0, max: 1, step: 0.01, hint: 'Crisp dry-brush strokes at 0, wet and soft at 1' }),
+    R('seascape', 'softness', { label: 'Softness', min: 0, max: 1, step: 0.01, hint: 'Crisp dry-brush lines at 0, wet and soft at 1' }),
     R('seascape', 'washes', { label: 'Washes', min: 0, max: 1, step: 0.01, hint: 'Uneven patches of lighter and darker paint' }),
     R('seascape', 'speed', { label: 'Glimmer', min: 0, max: 4, step: 1, integer: true, when: (s) => is('seascape')(s) && motion(s), hint: 'How many times the light on the waves comes and goes per loop', format: cycles('Still') }),
     // Ocean

@@ -410,13 +410,13 @@ const OCEAN = {
 // the wind) on paper with fine grain, and grainy curtains of sea mist (fluid noise stretched tall,
 // blurred, under heavy grain). Colors: sky, light, haze, sea, deep.
 const SEA = {
-  MIST: ['#f2f4f2', '#e3eae8', '#c4d4d3', '#a3bcbd', '#7f9ea2'],
-  SILVER: ['#f3f3f1', '#e6e9e8', '#c9d3d4', '#a6b8bb', '#7d9398'],
   SHORE: ['#f7f2ea', '#ece4d6', '#d3ddd9', '#a8c3c3', '#7a9c9f'],
   TEAL: ['#eef3f2', '#d3e3e2', '#9fc2c4', '#5e9599', '#2f6a70'],
   DAWN: ['#fbf3ee', '#efe2e2', '#cfd9dc', '#a7bfc6', '#7d9cab'],
-  STORM: ['#e9ecec', '#cfd6d7', '#9fadb1', '#6d8086', '#3e5258'],
   PEARL: ['#f6f4f1', '#ebe7e6', '#d6dad9', '#bcc7c8', '#97a8ab'],
+  FOG: ['#f8faf9', '#e2e8e6', '#c8d5d4', '#b0c4c4', '#9db5b6'],
+  SAGE: ['#f6f8f6', '#d8dfdb', '#c3cfcb', '#b2c1bd', '#a3b5b2'],
+  GLASS: ['#f7faf9', '#dbe8e6', '#a9cbca', '#79a9ab', '#4f8589'],
 };
 function seaPreset(id, name, colors, seed, sc = {}, o = {}) {
   return {
@@ -424,7 +424,7 @@ function seaPreset(id, name, colors, seed, sc = {}, o = {}) {
     state: {
       gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
       shape: { mode: 'seascape', zoom: 1 },
-      style: { seascape: { horizon: 0.32, haze: 0.5, waves: 0.5, length: 0.5, angle: -25, softness: 0.55, washes: 0.6, speed: 1, ...sc } },
+      style: { seascape: { horizon: 0.32, haze: 0.5, waves: 0.5, glints: 0, length: 0.5, angle: -25, softness: 0.55, washes: 0.6, speed: 1, ...sc } },
       distort: { warp: 0, liquid: 0, seed, blur: o.blur ?? 0.06 },
       effects: { grain: o.grain ?? 0.16, grainBlend: 'softLight', glow: 0, vignette: 0 },
       texture: { type: 'paper', amount: o.paper ?? 0.4, marks: 'both' },
@@ -433,7 +433,7 @@ function seaPreset(id, name, colors, seed, sc = {}, o = {}) {
     controls: [
       C.stop(0, 'Sky'), C.stop(1, 'Light'), C.stop(2, 'Haze'), C.stop(3, 'Sea'), C.stop(4, 'Deep'),
       C.num('style.seascape.horizon', 'Horizon', 0, 0.8, 0.01, { hint: 'How much of the picture is sky; at 0 the sea is seen from above' }),
-      C.num('style.seascape.haze', 'Haze', 0, 1), C.num('style.seascape.waves', 'Waves', 0, 1), C.num('style.seascape.length', 'Stroke length', 0, 1),
+      C.num('style.seascape.haze', 'Haze', 0, 1), C.num('style.seascape.waves', 'Foam', 0, 1), C.num('style.seascape.glints', 'Glints', 0, 1), C.num('style.seascape.length', 'Stroke length', 0, 1),
       C.num('style.seascape.softness', 'Softness', 0, 1), C.num('style.seascape.washes', 'Washes', 0, 1),
       C.num('style.seascape.angle', 'Wind', -80, 80, 1, { unit: '°', when: (st) => st.style.seascape.horizon < 0.02 }),
       C.num('texture.amount', 'Paper', 0, 1), ctl.grain, ctl.blur, C.int('distort.seed', 'Seed', 0, 999),
@@ -464,6 +464,25 @@ function seaMist(id, name, list, seed, o = {}) {
     ],
   };
 }
+/** A pearly wash between teal, like an opal: mesh points [x, y, color, role] dragged down in soft
+ * streaks, blurred, with grain and a few dark specks of pigment. */
+function seaOpal(id, name, pts, seed) {
+  return {
+    id, name, tags: ['new', 'sea', 'gradient'],
+    state: {
+      gradient: meshStops(pts),
+      shape: { mode: 'mesh', meshSoftness: 1.6, zoom: 1 },
+      distort: { warp: 0.45, warpScale: 0.7, warpDetail: 3, liquid: 0.2, warpStretch: 0.55, warpStretchAngle: 15, blur: 0.42, seed },
+      effects: { grain: 0.14, grainBlend: 'softLight', glow: 0, vignette: 0 },
+      texture: { type: 'dusty', amount: 0.3, marks: 'dark' },
+      anim: { evolve: 1, drift: 0.04, duration: 16, meshMotion: 0.12 },
+    },
+    controls: [
+      ...roleColors(pts), C.num('distort.warpStretch', 'Streaks', 0, 2), ctl.warp, ctl.blur, C.num('texture.amount', 'Specks', 0, 1), ctl.grain,
+      C.int('distort.seed', 'Seed', 0, 999), C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion }), ctl.speed,
+    ],
+  };
+}
 // ---- Petals, from the user's pressed-flower watercolor references: loose watercolor flowers (the
 // Watercolor style with its Flowers, On stems, Leaves and Garden shapes) on soft paper, some light
 // paint on a dark or colored paper, in blush, lilac, peach, sage and ink. Points [x, y, color, role];
@@ -490,6 +509,65 @@ function petalsPreset(id, name, pts, seed, wc = {}, o = {}) {
       C.num('style.watercolor.granulation', 'Granulation', 0, 1),
       C.num('texture.amount', 'Paper', 0, 1), ctl.blur, C.int('distort.seed', 'Seed', 0, 999),
       C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion, hint: 'How far the flowers drift per loop' }), ctl.speed,
+    ],
+  };
+}
+// ---- Moody botanicals, from the user's nature references (soft-focus flowers, foliage and
+// pressed plants in sage, moss, navy, amber and ink, on paper): the Watercolor style with its round
+// translucent petals (each petal its own layer, darker where they overlap), flower hearts of their
+// own color with stamens, slender blades, sponge-dab foliage, lily pads and buds on the stems, and a
+// few soft-focus gradients, streaks, bokeh and marbling. Points [x, y, color, role]; the first is the
+// paper. o.zoom makes everything smaller without moving the points.
+const TERRA_SHAPES = [['flower', 'Flowers'], ['sprig', 'On stems'], ['leaf', 'Leaves'], ['foliage', 'Foliage'], ['pond', 'Lily pads'], ['garden', 'Garden'], ['wash', 'Washes']].map(([value, label]) => ({ value, label }));
+const PETAL_KINDS = [['round', 'Round'], ['pointed', 'Pointed']].map(([value, label]) => ({ value, label }));
+const flowerForm = (st) => ['flower', 'sprig', 'garden', 'pond'].includes(st.style.watercolor.form);
+function terraWash(id, name, pts, seed, wc = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'terra', ...(o.petals ? ['petals'] : []), 'gradient'],
+    state: {
+      gradient: meshStops(pts),
+      shape: { mode: 'watercolor', zoom: o.zoom ?? 1 },
+      style: { watercolor: { size: 0.4, wetness: 0.55, pigment: 0.8, speed: 1, edges: 0.7, blooms: 0.15, granulation: 0.5, wash: 'wet', tooth: 0.6, warmth: 0.1, form: 'flower', petals: 5, petal: 'round', center: '#4d4a30', centerMix: 0, stamens: 0, slender: 0, under: 0, buds: 0, spread: 0, ...wc } },
+      distort: { warp: 0, liquid: 0, seed, blur: o.blur ?? 0.12 },
+      effects: { grain: o.grain ?? 0.08, grainBlend: 'softLight', glow: 0, vignette: o.vignette ?? 0.08 },
+      texture: { type: 'paper', amount: o.paper ?? 0.45, marks: 'both' },
+      anim: { evolve: 0, drift: 0, duration: 16, meshMotion: 0.06 },
+    },
+    controls: [
+      ...roleColors(pts),
+      C.seg('style.watercolor.form', 'Shape', TERRA_SHAPES),
+      { kind: 'segmented', path: 'style.watercolor.petal', label: 'Petals', options: PETAL_KINDS, when: flowerForm },
+      C.int('style.watercolor.petals', 'Petal count', 3, 9, { when: flowerForm }),
+      { kind: 'color', path: 'style.watercolor.center', label: 'Heart', when: flowerForm },
+      C.num('style.watercolor.centerMix', 'Heart color', 0, 1, 0.01, { when: flowerForm, hint: 'How much the flowers\' hearts take the Heart color' }),
+      C.num('style.watercolor.stamens', 'Stamens', 0, 1, 0.01, { when: flowerForm }),
+      C.num('style.watercolor.buds', 'Buds', 0, 1, 0.01, { when: (st) => ['sprig', 'pond'].includes(st.style.watercolor.form) }),
+      C.num('style.watercolor.slender', 'Slender', 0, 1, 0.01, { when: (st) => ['leaf', 'garden'].includes(st.style.watercolor.form) }),
+      C.num('style.watercolor.spread', 'Sparse', 0, 1, 0.01, { when: (st) => st.style.watercolor.form === 'foliage' }),
+      C.num('style.watercolor.size', 'Size', 0, 1), C.num('shape.zoom', 'Scale', 0.5, 5, 0.01, { hint: 'Makes everything smaller (or larger) where it is' }),
+      C.num('style.watercolor.wetness', 'Wetness', 0, 1), C.num('style.watercolor.pigment', 'Pigment', 0.2, 1.6), C.num('style.watercolor.edges', 'Dry edges', 0, 1.5),
+      C.num('texture.amount', 'Paper', 0, 1), ctl.blur, C.int('distort.seed', 'Seed', 0, 999),
+      C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion }), ctl.speed,
+    ],
+  };
+}
+/** Soft-focus gradients for the same group: mesh points blurred like a photo out of focus, on paper. */
+function terraBlur(id, name, pts, seed, o = {}) {
+  return {
+    id, name, tags: ['new', 'terra', 'gradient'],
+    state: {
+      gradient: meshStops(pts),
+      shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.3, zoom: 1 },
+      distort: { warp: o.warp ?? 0.18, warpScale: o.warpScale ?? 0.7, warpDetail: 2, liquid: o.liquid ?? 0.1, warpStretch: o.stretch ?? 0, warpStretchAngle: o.angle ?? 0, blur: o.blur ?? 0.42, seed },
+      effects: { grain: o.grain ?? 0.12, grainBlend: 'softLight', glow: 0, vignette: o.vignette ?? 0.12, ...o.fx },
+      texture: { type: 'paper', amount: o.paper ?? 0.5, marks: 'both' },
+      ...(o.glitter ? { glitter: o.glitter } : {}),
+      anim: { evolve: 1, drift: 0.03, duration: 16, meshMotion: 0.12 },
+    },
+    controls: [
+      ...roleColors(pts), ...(o.glitter ? [C.num('glitter.amount', 'Bokeh', 0, 0.5), C.num('glitter.size', 'Bokeh size', 0.5, 6)] : []),
+      ...(o.stretch ? [C.num('distort.warpStretch', 'Streaks', 0, 2)] : []), ctl.warp, ctl.blur, C.num('texture.amount', 'Paper', 0, 1), ctl.grain,
+      C.int('distort.seed', 'Seed', 0, 999), C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion }), ctl.speed,
     ],
   };
 }
@@ -821,6 +899,7 @@ export const PRESET_CATEGORIES = [
   { id: 'sea', label: 'Sea' },
   { id: 'petals', label: 'Petals' },
   { id: 'waves', label: 'Pastel waves' },
+  { id: 'terra', label: 'Moody botanicals' },
   { id: 'ocean', label: 'Ocean' },
   { id: 'ink', label: 'Watercolor ink' },
   { id: 'rust', label: 'Rusted Horizons' },
@@ -1704,13 +1783,15 @@ export const SCENE_PRESETS = [
     controls: earthControls(EARTH.BURGUNDY_VELVET),
   },
   // ---- Sea: misty watercolor seas and grainy sea mist, from the user's references.
-  seaPreset('sea-mist', 'Sea Mist', SEA.MIST, 3, { horizon: 0.3, haze: 0.6, waves: 0.5, softness: 0.65 }),
-  seaPreset('silver-tide', 'Silver Tide', SEA.SILVER, 5, { horizon: 0.16, haze: 0.45, waves: 0.8, length: 0.75, softness: 0.5 }),
-  seaPreset('shore-haze', 'Shore Haze', SEA.SHORE, 7, { horizon: 0.42, haze: 0.85, waves: 0.3, softness: 0.75, washes: 0.8 }, { paper: 0.5 }),
-  seaPreset('wind-drift', 'Wind Drift', SEA.MIST, 9, { horizon: 0, waves: 0.6, length: 0.85, angle: -38, softness: 0.7 }),
-  seaPreset('teal-depths', 'Teal Depths', SEA.TEAL, 11, { horizon: 0, waves: 0.35, length: 0.6, angle: -20, softness: 0.8, washes: 0.9 }),
-  seaPreset('dawn-sea', 'Dawn Sea', SEA.DAWN, 13, { horizon: 0.36, haze: 0.7, waves: 0.45, softness: 0.6 }),
-  seaPreset('storm-sea', 'Storm Sea', SEA.STORM, 15, { horizon: 0.24, haze: 0.55, waves: 0.85, length: 0.85, softness: 0.45, washes: 0.8 }),
+  seaPreset('sea-glimmer', 'Sea Glimmer', SEA.FOG, 3, { horizon: 0.2, haze: 0.6, waves: 0, glints: 1, softness: 0.7, washes: 0.5 }, { paper: 0.6, blur: 0.1 }),
+  seaPreset('foam-lines', 'Foam Lines', SEA.FOG, 5, { horizon: 0.18, haze: 0.45, waves: 0.85, length: 0.6, softness: 0.4 }, { paper: 0.6, blur: 0.08 }),
+  seaPreset('shore-haze', 'Shore Haze', SEA.SHORE, 7, { horizon: 0.42, haze: 0.85, waves: 0.16, softness: 0.75, washes: 0.8 }, { paper: 0.5 }),
+  seaPreset('wind-lines', 'Wind Lines', SEA.SAGE, 9, { horizon: 0, waves: 0.6, length: 0.6, angle: -58, softness: 0.5 }, { paper: 0.6, blur: 0.08 }),
+  seaPreset('teal-depths', 'Teal Depths', SEA.TEAL, 11, { horizon: 0, waves: 0.22, length: 0.6, angle: -20, softness: 0.8, washes: 0.9 }),
+  seaPreset('dawn-sea', 'Dawn Sea', SEA.DAWN, 13, { horizon: 0.36, haze: 0.7, waves: 0.45, glints: 0.35, softness: 0.6 }),
+  seaPreset('glass-tide', 'Glass Tide', SEA.GLASS, 15, { horizon: 0.24, haze: 0.5, waves: 0.75, length: 0.55, softness: 0.45, washes: 0.7 }, { paper: 0.55 }),
+  seaPreset('pearl-glimmer', 'Pearl Glimmer', SEA.PEARL, 17, { horizon: 0.3, haze: 0.75, waves: 0.25, glints: 0.6, softness: 0.75, washes: 0.6 }, { paper: 0.55, blur: 0.1 }),
+  seaOpal('opal-tide', 'Opal Tide', [[0.05, 0.08, '#2f777e', 'Teal'], [0.92, 0.4, '#2e7980', 'Teal'], [0.88, 0.95, '#245f66', 'Deep'], [0.38, 0.32, '#c9dcdf', 'Pearl'], [0.3, 0.58, '#ddd5d8', 'Blush'], [0.26, 0.8, '#e2dccb', 'Sand'], [0.55, 0.85, '#cfe0e1', 'Pearl'], [0.6, 0.15, '#86b5b7', 'Mist'], [0.68, 0.6, '#5f9ea2', 'Mist']], 4),
   seaMist('grain-mist', 'Grain Mist', [[0, '#9fb6b8', 'Mist'], [0.3, '#d9e2e0', 'Light'], [0.5, '#b4c6c6', 'Mist'], [0.7, '#e8e6e8', 'Light'], [1, '#8fa9ad', 'Shade']], 3),
   seaMist('pearl-mist', 'Pearl Mist', [[0, '#b7c3c9', 'Mist'], [0.3, '#e4e2ea', 'Light'], [0.5, '#c3cdd3', 'Mist'], [0.7, '#ece7e9', 'Light'], [1, '#a3b5bb', 'Shade']], 21),
   seaMist('sea-veil', 'Sea Veil', [[0, '#2f7f86', 'Teal'], [0.35, '#7fb4b7', 'Mist'], [0.55, '#d8cdd6', 'Pearl'], [0.7, '#e9e2d4', 'Light'], [1, '#3d8a90', 'Teal']], 8, { scale: 0.55, grain: 0.2, blur: 0.35, warp: 0.25 }),
@@ -1728,6 +1809,36 @@ export const SCENE_PRESETS = [
   petalsPreset('amber-poppies', 'Amber Poppies', [[0.5, 0.5, '#f0e6d4', 'Paper'], [0.34, 0.3, '#d9a35b', 'Amber'], [0.72, 0.46, '#e2b678', 'Honey'], [0.38, 0.74, '#c88a45', 'Amber']], 12, { size: 0.3, petals: 5, pigment: 0.85, wetness: 0.65 }),
   petalsPreset('sage-leaves', 'Sage Leaves', [[0.5, 0.5, '#eee8da', 'Paper'], [0.3, 0.25, '#8a9a74', 'Sage'], [0.7, 0.3, '#a3b08a', 'Pale'], [0.5, 0.55, '#7a8f86', 'Grey'], [0.22, 0.78, '#9aa983', 'Pale'], [0.76, 0.8, '#6e8469', 'Sage']], 13, { form: 'leaf', size: 0.28, pigment: 0.75 }),
   petalsPreset('single-bloom', 'Single Bloom', [[0.5, 0.5, '#f5ede6', 'Paper'], [0.5, 0.47, '#e39aa8', 'Bloom']], 14, { size: 0.38, petals: 5, pigment: 0.8, wetness: 0.6 }, { vignette: 0.12 }),
+  // ---- Moody botanicals: soft-focus flowers, foliage and pressed plants, from the user's nature references.
+  terraWash('pale-bloom', 'Pale Bloom', [[0.5, 0.5, '#d9d3c3', 'Paper'], [0.4, 0.52, '#ebe9e2', 'Petals']], 3, { size: 0.95, pigment: 0.8, edges: 1.2, wetness: 0.55, centerMix: 1, center: '#57492a', stamens: 0.4, granulation: 0.6 }, { paper: 0.55, petals: true }),
+  terraWash('ink-anemone', 'Ink Anemone', [[0.5, 0.5, '#6f7d6a', 'Paper'], [0.3, 0.78, '#5d7559', 'Leaf'], [0.45, 0.32, '#c9d0d8', 'Petals']], 5, { size: 0.95, petals: 6, pigment: 0.9, under: 1, centerMix: 1, center: '#1c2240', stamens: 1, wetness: 0.7 }, { blur: 0.3, paper: 0.4, petals: true }),
+  terraWash('blue-petals', 'Blue Petals', [[0.5, 0.5, '#7d8d9e', 'Paper'], [0.66, 0.4, '#e3eaee', 'Petals'], [0.15, 0.88, '#b9c7d3', 'Shade']], 7, { size: 1, petals: 5, pigment: 0.85, wetness: 0.7, edges: 1.1, centerMix: 1, center: '#f2f4ef', stamens: 0.4 }, { blur: 0.3, paper: 0.35, petals: true }),
+  terraWash('watercolor-canopy', 'Watercolor Canopy', [[0.5, 0.5, '#ece6d6', 'Paper'], [0.3, 0.2, '#8d9a6d', 'Sage'], [0.72, 0.18, '#d4a046', 'Ochre'], [0.5, 0.45, '#6f8e7a', 'Green'], [0.25, 0.6, '#5b7f95', 'Blue'], [0.75, 0.62, '#86a17a', 'Sage'], [0.4, 0.85, '#4f7591', 'Blue'], [0.85, 0.88, '#9aa877', 'Sage']], 9, { form: 'foliage', size: 0.34, pigment: 0.75, edges: 0.15, wetness: 0.75, blooms: 0.35 }, { blur: 0.14, paper: 0.5 }),
+  terraWash('babys-breath', 'Baby\'s Breath', [[0.5, 0.5, '#1f2a1b', 'Paper'], [0.25, 0.2, '#e8ebe0', 'Flowers'], [0.8, 0.15, '#dfe4d8', 'Flowers'], [0.62, 0.38, '#e4e8dc', 'Flowers'], [0.18, 0.5, '#e8ebe2', 'Flowers'], [0.85, 0.55, '#dde2d4', 'Flowers'], [0.45, 0.62, '#e6e9de', 'Flowers'], [0.2, 0.85, '#e2e6da', 'Flowers'], [0.7, 0.82, '#e8ebe0', 'Flowers'], [0.5, 0.1, '#dfe4d8', 'Flowers'], [0.35, 0.32, '#e4e8dc', 'Flowers'], [0.9, 0.3, '#e8ebe2', 'Flowers'], [0.08, 0.68, '#dde2d4', 'Flowers']], 11, { form: 'foliage', size: 0.3, pigment: 0.95, wetness: 0.4, spread: 0.55 }, { blur: 0.08, paper: 0.35, zoom: 3.4, petals: true }),
+  terraWash('amber-dusk', 'Amber Dusk', [[0.5, 0.5, '#131913', 'Paper'], [0.35, 0.3, '#a5772d', 'Amber'], [0.7, 0.2, '#7a4f33', 'Rust'], [0.25, 0.75, '#b08433', 'Amber'], [0.75, 0.7, '#2f4434', 'Moss'], [0.55, 0.5, '#46583f', 'Moss']], 13, { form: 'wash', size: 0.22, pigment: 0.85, wetness: 0.8, blooms: 0.3, edges: 0.4 }, { blur: 0.25, paper: 0.35 }),
+  terraWash('fern-shadows', 'Fern Shadows', [[0.5, 0.5, '#17211a', 'Paper'], [0.3, 0.3, '#3f5a42', 'Green'], [0.6, 0.2, '#4d6a4c', 'Green'], [0.5, 0.6, '#36513b', 'Green'], [0.8, 0.55, '#557253', 'Light'], [0.25, 0.8, '#41603f', 'Green'], [0.7, 0.9, '#2f4a34', 'Green']], 15, { form: 'leaf', slender: 1, size: 0.5, pigment: 0.75, wetness: 0.6 }, { blur: 0.42, paper: 0.3 }),
+  terraWash('sage-poppies', 'Sage Poppies', [[0.5, 0.5, '#a7b5a6', 'Paper'], [0.6, 0.2, '#eef1ea', 'Petals'], [0.45, 0.45, '#e9eee6', 'Petals'], [0.7, 0.68, '#f1f3ee', 'Petals'], [0.3, 0.85, '#e6ebe2', 'Petals']], 17, { form: 'sprig', size: 0.22, pigment: 0.6, buds: 1, edges: 0.9, centerMix: 1, center: '#c7cfc3' }, { petals: true }),
+  terraWash('lily-pond', 'Lily Pond', [[0.5, 0.5, '#c6cec8', 'Paper'], [0.3, 0.3, '#aab9b6', 'Pads'], [0.7, 0.35, '#b1beba', 'Pads'], [0.45, 0.62, '#8e9a6c', 'Flowers'], [0.75, 0.75, '#a9b8b3', 'Pads'], [0.2, 0.8, '#b5c2bd', 'Pads'], [0.55, 0.15, '#8d9a6e', 'Flowers']], 19, { form: 'pond', size: 0.45, pigment: 0.35, edges: 0.8, centerMix: 1, center: '#5f6142', buds: 1 }, { paper: 0.5, petals: true }),
+  terraWash('peach-veil', 'Peach Veil', [[0.5, 0.5, '#a9b3a6', 'Paper'], [0.95, 0.95, '#e6bfa8', 'Peach'], [0.05, 0.1, '#dcc0ac', 'Peach']], 21, { petals: 4, size: 1, pigment: 0.55, wetness: 0.6, edges: 0.9 }, { blur: 0.12, paper: 0.45, petals: true }),
+  terraWash('ink-sprigs', 'Ink Sprigs', [[0.5, 0.5, '#e2d9c0', 'Paper'], [0.25, 0.15, '#7d8566', 'Ink'], [0.7, 0.12, '#78805f', 'Ink'], [0.5, 0.35, '#7d8566', 'Ink'], [0.2, 0.5, '#737b5b', 'Ink'], [0.8, 0.45, '#7a8263', 'Ink'], [0.4, 0.7, '#78805f', 'Ink'], [0.75, 0.78, '#727a5a', 'Ink'], [0.15, 0.9, '#7d8566', 'Ink']], 23, { form: 'sprig', size: 0.25, pigment: 0.6, buds: 1, edges: 0.8, centerMix: 1, center: '#5c6145' }, { blur: 0.06, paper: 0.5, zoom: 3.2, petals: true }),
+  terraBlur('moss-focus', 'Moss Focus', [[0.15, 0.1, '#6f7a3e', 'Olive'], [0.8, 0.15, '#4c5a31', 'Moss'], [0.45, 0.45, '#9a6a2a', 'Amber'], [0.3, 0.7, '#6b4a2a', 'Bark'], [0.78, 0.68, '#4c6a80', 'Blue'], [0.1, 0.95, '#2a2f22', 'Shade'], [0.9, 0.95, '#3a4a3a', 'Shade']], 25, { blur: 0.48, warp: 0.25 }),
+  terraBlur('tidal-blur', 'Tidal Blur', [[0.1, 0.1, '#16303a', 'Deep'], [0.7, 0.2, '#2c5a63', 'Teal'], [0.35, 0.42, '#5d7f80', 'Mist'], [0.8, 0.5, '#8a7b55', 'Ochre'], [0.2, 0.65, '#24444e', 'Teal'], [0.6, 0.8, '#0f2229', 'Deep'], [0.9, 0.95, '#3d6a70', 'Teal']], 27, { stretch: 3, angle: 0, warp: 1.2, liquid: 0.3, blur: 0.08, soft: 1.6, warpScale: 4 }),
+  terraWash('dew-bokeh', 'Dew Bokeh', [[0.5, 0.5, '#24331f', 'Paper'], [0.5, 0.5, '#4a6340', 'Glow'], [0.15, 0.85, '#304529', 'Moss'], [0.3, 0.25, '#b9d2a2', 'Dew'], [0.72, 0.3, '#c3d9ad', 'Dew'], [0.55, 0.65, '#b4cc9c', 'Dew'], [0.25, 0.75, '#bdd4a5', 'Dew'], [0.8, 0.8, '#b9d2a2', 'Dew']], 29, { form: 'foliage', size: 0.3, pigment: 0.7, wetness: 0.6, edges: 0.1, under: 2, spread: 0.85 }, { blur: 0.32, paper: 0.35 }),
+  {
+    id: 'moss-marble',
+    name: 'Moss Marble',
+    tags: ['new', 'terra', 'gradient'],
+    state: {
+      gradient: { space: 'oklab', stops: stops([[0, '#0f2219'], [0.32, '#1f3d2c'], [0.47, '#335841'], [0.53, '#5d7f62'], [0.58, '#28493a'], [0.8, '#173430'], [1, '#0c1c24']]) },
+      shape: { mode: 'noise', noiseScale: 0.35, noiseDetail: 2, wrap: 'mirror', repeat: 1.4, zoom: 1 },
+      distort: { warp: 0.6, warpScale: 0.45, warpDetail: 2, liquid: 0.5, flow: 0.1, blur: 0.14, seed: 31 },
+      effects: { grain: 0.1, grainBlend: 'softLight', glow: 0, vignette: 0.15 },
+      texture: { type: 'paper', amount: 0.35, marks: 'both' },
+      anim: { evolve: 1, drift: 0.04, duration: 18 },
+    },
+    controls: [C.stops([0, 6], 'Deep'), C.stops([1, 5], 'Green'), C.stop(2, 'Moss'), C.stop(3, 'Vein'), C.stop(4, 'Shade'), C.num('shape.noiseScale', 'Swirl size', 0.2, 2), ctl.warp, ctl.liquid, ctl.blur, ctl.grain, C.int('distort.seed', 'Seed', 0, 999), ctl.speed],
+  },
+  { ...silkWaves('deep-sea-silk', 'Deep Sea Silk', ['#7fa6ae', '#3e6b78', '#20485a', '#0d2633'], 33, { folds: 0.06, depth: 0.8, drape: 0.6, highlights: 0.5, lustre: 0.25, angle: 35, light: -70 }, { paper: 0.6, blur: 0.2 }), tags: ['new', 'terra', 'waves', 'gradient'] },
   // ---- Pastel waves: soft matte silk on paper, from the user's reference, and pastels.
   silkWaves('teal-silk', 'Teal Silk', ['#6fa3a3', '#3f7c7e', '#2a6164', '#143c40'], 3, { folds: 0.14, depth: 0.68, highlights: 0.35 }),
   silkWaves('lavender-silk', 'Lavender Silk', ['#f1ecf6', '#d9cdea', '#c2b2dc', '#9e8bbf'], 5),

@@ -723,6 +723,15 @@ export function aiPrompt(state, m, target = 'image') {
   const C = Math.max(labs.reduce((acc, l) => acc + Math.hypot(l[1], l[2]), 0) / labs.length, accents.length ? Math.max(...chroma) * 0.7 : 0);
   const mood = [L < 0.35 ? 'dark and moody' : L > 0.78 ? 'bright and airy' : '', C > 0.13 ? 'vibrant' : C < 0.04 ? 'muted, almost monochrome' : 'soft'].filter(Boolean).join(', ');
 
+  const WC_WORDS = {
+    wash: 'loose watercolor washes on textured paper, with soft bleeding edges, darker dried edges and pigment granulation',
+    flower: 'loose watercolor flowers with soft translucent petals and darker hearts, on textured paper',
+    sprig: 'delicate watercolor flowers on thin stems with buds, like pressed flowers, on textured paper',
+    leaf: 'soft watercolor leaves with darker veins, on textured paper',
+    garden: 'loose watercolor flowers among leaves, on textured paper',
+    foliage: 'watercolor foliage dabbed with a sponge in small overlapping marks, on textured paper',
+    pond: 'translucent watercolor lily pads with fine veins and little pressed flowers on stems, on textured paper',
+  };
   const shapeWords = {
     linear: `a smooth ${Math.abs(Math.sin((s.angle * Math.PI) / 180)) > 0.85 ? 'vertical' : Math.abs(Math.cos((s.angle * Math.PI) / 180)) > 0.85 ? 'horizontal' : 'diagonal'} gradient`,
     radial: `a soft radial glow ${where(s.cx, s.cy)}`,
@@ -737,9 +746,9 @@ export function aiPrompt(state, m, target = 'image') {
     flow: 'a soft, flowing fluid blend of colors, like silk in water',
     retro: 'big soft retro color blobs on a plain ground, 1970s poster style',
     mist: 'layered mountain ranges one behind another, fading into soft mist and haze toward a glowing sky with a low sun',
-    watercolor: 'loose watercolor washes on textured paper, with soft bleeding edges, darker dried edges and pigment granulation',
+    watercolor: WC_WORDS[state.style?.watercolor?.form] || WC_WORDS.wash,
     silk: 'draped silk fabric in soft flowing folds, with a glossy sheen and bright highlights along the folds',
-    seascape: 'a misty sea painted in soft watercolor, a hazy horizon and white strokes of light on the waves, on textured paper with fine grain',
+    seascape: 'a misty sea painted in soft watercolor, a hazy horizon and thin broken lines of white foam and glints on the waves, on textured paper with fine grain',
     ocean: 'an aerial satellite view of the ocean from high above, with a coastline, turquoise shallows over sand, white surf breaking on the shore, lines of waves rolling in and wisps of cloud',
     skyline: 'a city skyline silhouette against the sky, with rows of buildings fading into haze, lit windows and a reflection in the water',
   };

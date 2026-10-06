@@ -678,7 +678,7 @@ async function main() {
   // design back) and ?motion plays it, ?upgrade opens the Pro dialog, ?login the sign-in window.
   const params = new URLSearchParams(location.search);
   // Old links: renamed presets, and the Winter frost group (removed) opens Polar Sea.
-  const RENAMED = { afterimage: 'crimson-haze', ...Object.fromEntries(['hoarfrost', 'silver-mist', 'polar-night', 'icicle', 'nordic-dawn', 'first-snow', 'frozen-lake', 'moonlit-snow'].map((id) => [id, 'polar-sea'])) };
+  const RENAMED = { afterimage: 'crimson-haze', 'sea-mist': 'sea-glimmer', 'silver-tide': 'foam-lines', 'wind-drift': 'wind-lines', 'storm-sea': 'opal-tide', ...Object.fromEntries(['hoarfrost', 'silver-mist', 'polar-night', 'icicle', 'nordic-dawn', 'first-snow', 'frozen-lake', 'moonlit-snow'].map((id) => [id, 'polar-sea'])) };
   const wanted = params.get('preset');
   const linked = SCENE_PRESETS.find((p) => p.id === (RENAMED[wanted] || wanted));
   if (linked) {
