@@ -9,9 +9,29 @@ export const RELEASES = [
   {
     id: '2026-10-06',
     date: '2026-10-06',
-    title: 'Sea, Moody botanicals, Petals and Pastel waves',
-    summary: 'Four new groups: Sea, grainy sea mist, an opal wash and a hazy shore (with a new Seascape style); Moody botanicals, soft-focus flowers, foliage and pressed plants like your nature references; Petals, watercolor flowers on soft paper (the Watercolor style can now paint flowers with round translucent petals and hearts of their own, stems with buds, slender leaves, foliage and lily pads); and Pastel waves, soft matte silk on paper. A new Ocean style and thirteen Ocean backgrounds: the sea seen from orbit, mottled and flecked like your references, with coasts, atolls, sand banks, surf, waves rolling in, and a sea chart. Trending carousels in Layouts: split photos under one huge title, incredibly chic lists, red cards, gift guides, golden rules and life lately. A Daily stories kit with today’s day, date and time filled in. A Frost texture, strikethrough text, and a smoother timeline in the studio and in Layouts. The Winter frost backgrounds are gone.',
+    title: 'Garden Haze, Flowing folds, Moody botanicals and Sea',
+    summary: 'Garden Haze, flowers swept past the lens under fine grain (with a new Motion blur); Flowing folds, smooth sheets of light in a new Folds style; and four more groups: Sea, grainy sea mist, an opal wash and a hazy shore (with a new Seascape style); Moody botanicals, soft-focus flowers, foliage and pressed plants like your nature references; Petals, watercolor flowers on soft paper (the Watercolor style can now paint flowers with round translucent petals and hearts of their own, stems with buds, slender leaves, foliage and lily pads); and Pastel waves, soft matte silk on paper. A new Ocean style and thirteen Ocean backgrounds: the sea seen from orbit, mottled and flecked like your references, with coasts, atolls, sand banks, surf, waves rolling in, and a sea chart. Trending carousels in Layouts: split photos under one huge title, incredibly chic lists, red cards, gift guides, golden rules and life lately. A Daily stories kit with today’s day, date and time filled in. A Frost texture, strikethrough text, and a smoother timeline in the studio and in Layouts. The Winter frost backgrounds are gone.',
     items: [
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Garden Haze',
+        short: 'Flowers swept past the lens: petal and leaf colors streaked by motion blur, under fine film grain.',
+        text: 'A new group, Garden Haze, made from your motion-blurred flower references: petals and leaves smeared into long streaks as if the camera moved while the shutter was open, softly blurred under fine grain. Twelve backgrounds: Garden Light (lavender blue with gold), Lilac Motion, Rose Color, Peony Streaks, Blush Sweep, Fern Light, Lavender Field, Indigo Night, Apricot Bloom, Red Dahlia, Crocus Glow and Sage Meadow. In Customize: each color, motion blur, direction, streaks, streak size (wide bands or fine petal-like streaks), warp, blur, grain and a seed, and the drift in motion.',
+        presets: ['garden-light', 'lilac-motion', 'rose-color', 'peony-streaks', 'blush-sweep', 'apricot-bloom', 'crocus-glow', 'red-dahlia'],
+        try: { type: 'preset', id: 'peony-streaks', label: 'Open Peony Streaks' },
+      },
+      {
+        icon: 'curve', tone: 'blue', title: 'Flowing folds',
+        short: 'Smooth sheets of light curving over one another, with crisp edges and a thin filament: elegant phone wallpapers.',
+        text: 'A new style, Folds, and a group of ten backgrounds made from your flowing wallpaper reference: smooth sheets curving over one another, each with a crisp edge where the light rolls along it, fading into deep soft shade, a soft shadow on what lies beneath and a thin bright filament beside the front one. In slate and sage like the reference (Slate Fold, Sage Curve, Teal Ribbon, Mist Layers) and in other elegant colors (Night Fold, Plum Fold, Forest Fold, Mocha Fold, Graphite Fold, Rose Gold Fold). In Customize and in Design → Style: the six colors, sheets, angle, bend, wave, spacing, position, light, light width, depth, shadow, filament and a seed, and the sheets swaying in motion.',
+        presets: ['slate-fold', 'sage-curve', 'teal-ribbon', 'mist-layers', 'night-fold', 'plum-fold', 'mocha-fold', 'rose-gold-fold'],
+        try: { type: 'preset', id: 'slate-fold', label: 'Open Slate Fold' },
+      },
+      {
+        icon: 'sliders', tone: 'violet', title: 'Motion blur',
+        short: 'Warp → Motion blur streaks any background along one direction, like a camera swept past it.',
+        text: 'Warp has a new Motion blur with its own direction: the whole background (objects too) is streaked along one direction, as if the camera were swept past it, on top of the usual blur. Garden Haze uses it.',
+        try: { type: 'section', id: 'warp', label: 'Open Warp' },
+      },
       {
         icon: 'cloud', tone: 'blue', title: 'Sea',
         short: 'Grainy curtains of sea mist, a pearly opal wash and a hazy shore.',
@@ -679,6 +699,9 @@ const FEATURES = {
   petals: '2026-10-06',
   'pastel-waves': '2026-10-06',
   terra: '2026-10-06',
+  'garden-haze': '2026-10-06',
+  folds: '2026-10-06',
+  'motion-blur': '2026-10-06',
   trends: '2026-10-06',
   'frost-texture': '2026-10-06',
   rust: '2026-10-05',

@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -2217,6 +2217,72 @@ float seascapeT(vec2 p) {
   return t;
 }
 
+// Folds: smooth sheets curving over one another, like soft fabric or a bent sheet of light. Each
+// has a crisp front edge where the light catches it, fading into deep shade away from the edge (and,
+// for the narrower ones, softly into the background behind), with a soft shadow cast on what lies
+// beneath and a thin bright filament running alongside the front one. Colors run from the darkest shade
+// (first) to the brightest light (last). Each sheet sways a little in a loop.
+// [0] sheets, bend, wave, speed (cycles). [1] angle (radians), light width, filaments, shadow.
+// [2] light, depth, spacing, offset.
+float foldsT(vec2 p) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  float lt = u_style[3].x;
+  float cyc = S0.w;
+  float z = max(u_zoom, 0.05);
+  vec2 sd = u_seed * vec2(0.013, 0.029);
+  int n = int(clamp(S0.x + 0.5, 1.0, 4.0));
+  float w = 0.06 + 0.5 * S1.y;
+  float px = 1.0 / u_res.y;
+  // The background: dark, with a faint glow across it.
+  vec2 qb = mat2(cos(S1.x), -sin(S1.x), sin(S1.x), cos(S1.x)) * p / z;
+  float b = 0.04 + 0.1 * smoothstep(-1.0, 1.0, qb.x + 0.5 * qb.y);
+  float floorL = 0.06 + 0.3 * (1.0 - S2.y);
+  for (int k = 0; k < 4; k++) {
+    if (k >= n) break;
+    float fk = float(k);
+    vec2 hk = hash22(vec2(fk * 7.1 + 1.3, fk * 3.7) + sd * 100.0);
+    vec2 hk2 = hash22(vec2(fk * 2.9 + 5.7, fk * 8.3) + sd * 100.0);
+    float sway = cyc > 0.0 ? sin(TAU * (lt * cyc + hk.x)) : 0.0;
+    float a = S1.x + (hk.y - 0.5) * 0.8 + 0.05 * sway;
+    vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * p / z;
+    float u = q.x;
+    float bend = S0.y * (0.8 + 1.6 * hk.x) * (hk2.x < 0.5 ? 1.0 : -1.0);
+    float ph = hk.y * 6.28 + 0.7 * sway;
+    float off = S2.w + (fk - 0.5 * float(n - 1)) * (0.12 + 0.5 * S2.z) + 0.025 * sway;
+    float ve = off + bend * u * u + S0.z * 0.2 * sin(u * 2.2 + ph);
+    float slope = 2.0 * bend * u + S0.z * 0.2 * 2.2 * cos(u * 2.2 + ph);
+    float sdist = (q.y - ve) / sqrt(1.0 + slope * slope);
+    float fw = max(fwidth(sdist), 1e-5);
+    float inside = smoothstep(-fw, fw, sdist);
+    float sv = max(sdist, 0.0);
+    // Light on the edge fading into shade; the narrower sheets fade out behind into what is beneath.
+    float peak = mix(0.55, 1.0, S2.x) * (0.75 + 0.25 * hk2.y);
+    float lw = w * (0.8 + 1.0 * hk.x);
+    float thick = hk2.y < 0.55 ? lw * (2.5 + 3.0 * hk.y) : 9.0;
+    // Most sheets catch the light on their edge; some broad ones turn dark at the edge and catch it
+    // further in, where they face the light.
+    bool farLit = thick > 1.0 && hk.x > 0.62;
+    float prof = farLit ? smoothstep(lw * 0.3, lw * 3.0, sv) * exp(-max(sv - lw * 3.0, 0.0) / (lw * 4.0)) : exp(-sv / lw) * smoothstep(0.0, lw * 0.08, sv + lw * 0.04);
+    float lit = floorL + (peak - floorL) * prof + 0.08 * clamp(u * 0.5, -1.0, 1.0);
+    float alpha = inside * (1.0 - smoothstep(thick * 0.4, thick, sv));
+    // The sheet's soft shadow on what lies beneath, just outside its edge.
+    float sh = S1.w * exp(min(sdist, 0.0) / (w * 0.5)) * (1.0 - inside);
+    b *= 1.0 - 0.8 * sh;
+    b = mix(b, clamp(lit, 0.0, 1.0), alpha);
+    // A thin bright filament alongside the front sheet's edge.
+    if (S1.z > 0.0 && k == n - 1) {
+      float gap = (0.03 + 0.09 * hk.y) / z;
+      float fd = abs(sdist + gap);
+      float fil = exp(-fd / max(1.3 * px, 0.0005)) + 0.25 * exp(-fd / (0.01 + 0.02 * hk.x));
+      fil *= smoothstep(-1.4, -0.4, u * sign(bend + 1e-4)) * S1.z;
+      b = mix(b, max(b, peak), sat(fil));
+    }
+  }
+  return clamp(b, 0.0, 1.0);
+}
+
 #endif
 
 // Light streaks: sharp blades of prism light in rows, each split into an orange upper edge, a white
@@ -3408,6 +3474,8 @@ void main() {
       t = poolsT(p);
     } else if (u_mode == 18) {
       t = seascapeT(p);
+    } else if (u_mode == 19) {
+      t = foldsT(p);
 #endif
     } else {
       t = 0.5 + 0.9 * fbm(d / u_zoom * u_noiseScale + u_seed + vec2(3.1, 7.7), u_evolve, u_noiseDetail, u_flow);
@@ -3527,6 +3595,7 @@ uniform vec2 u_crt3;      // scanline spacing (device px), 1 / the mask's mean (
 uniform int u_crtMask;    // 0 shadow mask (dots), 1 aperture grille, 2 slot mask, 3 LCD
 #endif
 uniform vec2 u_blur;      // radius (px), focus falloff
+uniform vec3 u_motion;    // motion blur: half-length (px), direction
 uniform vec4 u_split;     // shadow tint ab, highlight tint ab (OKLab)
 uniform vec2 u_split2;    // amount, balance
 uniform float u_elDisp;   // any orb dispersion
@@ -3859,6 +3928,24 @@ vec3 blurHQ(vec2 uv, float rad) {
     ws += w;
   }
   return acc / ws;
+}
+
+// Motion blur: taps along a line, like a camera swept past the scene, on top of the disc blur
+// (rad, px). Each tap reads the mip level that smooths the gap to the next one.
+vec3 blurLine(vec2 uv, float len, vec2 dir, float rad) {
+  float lod = clamp(log2(max(max(rad, len / 10.0) / 2.5, 1.0)), 0.0, u_lodMax);
+  vec3 acc = vec3(0.0);
+  float ws = 0.0;
+  for (int i = -10; i <= 10; i++) {
+    float t = float(i) / 10.0;
+    float w = exp(-t * t * 1.6);
+    acc += textureLod(u_scene, uv + dir * (t * len) / u_res, lod).rgb * w;
+    ws += w;
+  }
+  return acc / ws;
+}
+vec3 postBlur(vec2 uv, float rad) {
+  return u_motion.x > 0.5 ? blurLine(uv, u_motion.x, u_motion.yz, rad) : blurHQ(uv, rad);
 }
 
 float aaStep(float edge, float x) {
@@ -4439,8 +4526,8 @@ void main() {
     vec2 fo = (uv - u_centerUv) * vec2(u_aspect, 1.0);
     brad *= mix(1.0, smoothstep(0.04, 0.75, length(fo)), u_blur.y);
   }
-  bool blurred = brad > 0.5;
-  if (blurred) col = blurHQ(tuv, brad);
+  bool blurred = brad > 0.5 || u_motion.x > 0.5;
+  if (blurred) col = postBlur(tuv, brad);
 #else
   bool blurred = false;
 #endif
@@ -4470,8 +4557,8 @@ void main() {
   }
 #endif
   if (split != vec2(0.0)) {
-    col.r = blurred ? blurHQ(tuv + split, brad).r : textureLod(u_scene, tuv + split, 0.0).r;
-    col.b = blurred ? blurHQ(tuv - split, brad).b : textureLod(u_scene, tuv - split, 0.0).b;
+    col.r = blurred ? postBlur(tuv + split, brad).r : textureLod(u_scene, tuv + split, 0.0).r;
+    col.b = blurred ? postBlur(tuv - split, brad).b : textureLod(u_scene, tuv - split, 0.0).b;
   }
 
   // Glass pane: frosted blur and tint inside the mask, a lit rim along its edge, a soft shadow below.
@@ -5948,7 +6035,7 @@ void main() {
       post.push('GLASS');
     }
     const e = state.effects;
-    if ((state.distort.blur || 0) > 0) post.push('BLUR');
+    if ((state.distort.blur || 0) > 0 || (state.distort.motionBlur || 0) > 0) post.push('BLUR');
     if ((state.patterns || []).some((l) => l.on && l.type !== 'none' && R.PATTERNS[l.type])) post.push('PATTERNS');
     if (state.dots?.on) post.push('DOTS');
     if (R.shadowItems(state).length) post.push('SHADOWS');
@@ -6301,6 +6388,11 @@ void main() {
       S.set([k.shallows, k.surf, k.waves, k.sparkle], 4);
       S.set([k.clouds, R.OCEAN_LAYOUTS[k.layout] ?? 0, k.angle * rad, k.relief], 8);
       S.set([k.mottle || 0, k.specks || 0, k.contours || 0, 0], 16);
+    } else if (mode === 'folds' && st.folds) {
+      const k = st.folds;
+      S.set([k.sheets, k.bend, k.wave, cyc(k.speed)], 0);
+      S.set([k.angle * rad, k.softness, k.rim, k.shadow], 4);
+      S.set([k.sheen, k.depth, k.spacing, k.offset], 8);
     } else if (mode === 'seascape' && st.seascape) {
       const k = st.seascape;
       S.set([k.horizon, k.haze, k.waves, cyc(k.speed)], 0);
@@ -6757,6 +6849,8 @@ void main() {
     this._setElements(pp, false);
     this._set(pp, 'u_elDisp', this.el.disp);
     this._set(pp, 'u_blur', (d.blur || 0) * 0.1 * height, d.blurFocus || 0);
+    const ma = (d.motionAngle ?? 30) * (Math.PI / 180);
+    this._set(pp, 'u_motion', (d.motionBlur || 0) * 0.12 * height, Math.cos(ma), -Math.sin(ma));
     const sa = R.oklabAB(adj.shadowTint || '#000000');
     const ha = R.oklabAB(adj.highlightTint || '#000000');
     const norm = (v) => { const m = Math.hypot(v[0], v[1]) || 1; return [(v[0] / m) * 0.09, (v[1] / m) * 0.09]; };

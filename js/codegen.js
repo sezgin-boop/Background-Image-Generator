@@ -748,6 +748,7 @@ export function aiPrompt(state, m, target = 'image') {
     mist: 'layered mountain ranges one behind another, fading into soft mist and haze toward a glowing sky with a low sun',
     watercolor: WC_WORDS[state.style?.watercolor?.form] || WC_WORDS.wash,
     silk: 'draped silk fabric in soft flowing folds, with a glossy sheen and bright highlights along the folds',
+    folds: 'smooth abstract sheets curving over one another like soft fabric, with crisp edges catching the light, deep soft shadows and a thin bright filament, an elegant minimal wallpaper',
     seascape: 'a misty sea painted in soft watercolor, a hazy horizon and thin broken lines of white foam and glints on the waves, on textured paper with fine grain',
     ocean: 'an aerial satellite view of the ocean from high above, with a coastline, turquoise shallows over sand, white surf breaking on the shore, lines of waves rolling in and wisps of cloud',
     skyline: 'a city skyline silhouette against the sky, with rows of buildings fading into haze, lit windows and a reflection in the water',
