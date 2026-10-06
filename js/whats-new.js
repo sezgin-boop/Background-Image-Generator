@@ -9,9 +9,23 @@ export const RELEASES = [
   {
     id: '2026-10-06',
     date: '2026-10-06',
-    title: 'Garden Haze, Flowing folds, Moody botanicals and Sea',
-    summary: 'Garden Haze, flowers swept past the lens under fine grain (with a new Motion blur); Flowing folds, smooth sheets of light in a new Folds style; and four more groups: Sea, grainy sea mist, an opal wash and a hazy shore (with a new Seascape style); Moody botanicals, soft-focus flowers, foliage and pressed plants like your nature references; Petals, watercolor flowers on soft paper (the Watercolor style can now paint flowers with round translucent petals and hearts of their own, stems with buds, slender leaves, foliage and lily pads); and Pastel waves, soft matte silk on paper. A new Ocean style and thirteen Ocean backgrounds: the sea seen from orbit, mottled and flecked like your references, with coasts, atolls, sand banks, surf, waves rolling in, and a sea chart. Trending carousels in Layouts: split photos under one huge title, incredibly chic lists, red cards, gift guides, golden rules and life lately. A Daily stories kit with today’s day, date and time filled in. A Frost texture, strikethrough text, and a smoother timeline in the studio and in Layouts. The Winter frost backgrounds are gone.',
+    title: 'Ambience, Black, Garden Haze, Flowing folds and more',
+    summary: 'Ambience, muted blurs swept along a diagonal with dark corners and fine grain, and Black, smoke, soft light, fog and folds in black and grey; Garden Haze, flowers swept past the lens under fine grain (with a new Motion blur); Flowing folds, smooth sheets of light in a new Folds style; and four more groups: Sea, grainy sea mist, an opal wash and a hazy shore (with a new Seascape style); Moody botanicals, soft-focus flowers, foliage and pressed plants like your nature references; Petals, watercolor flowers on soft paper (the Watercolor style can now paint flowers with round translucent petals and hearts of their own, stems with buds, slender leaves, foliage and lily pads); and Pastel waves, soft matte silk on paper. A new Ocean style and thirteen Ocean backgrounds: the sea seen from orbit, mottled and flecked like your references, with coasts, atolls, sand banks, surf, waves rolling in, and a sea chart. Trending carousels in Layouts: split photos under one huge title, incredibly chic lists, red cards, gift guides, golden rules and life lately. A Daily stories kit with today’s day, date and time filled in. A Frost texture, strikethrough text, and a smoother timeline in the studio and in Layouts. The Winter frost backgrounds are gone.',
     items: [
+      {
+        icon: 'cloud', tone: 'violet', title: 'Ambience',
+        short: 'Muted blurs swept along a diagonal: soft bands and glows of color with dark corners, under fine film grain.',
+        text: 'A new group, Ambience, made from your muted blur references: soft spots of color on a dark ground, swept along a rising diagonal like a long exposure and melted far past the usual blur, with dark corners and fine grain. Muted Tide (teal, sage and pearl bands) and Quiet Mood (a cream glow running into coral on navy), like the references, and ten more: Sage Ambience, Honey Dusk, Mocha Ambience, Rose Smoke, Midnight Ambience, Lilac Dusk, Pearl Ambience, Ember Mood, Lagoon Ambience and Blue Hour Haze. In Customize: each color, motion blur, direction, softness, spot size, warp, grain and dark corners, and how far the spots wander in motion.',
+        presets: ['muted-tide', 'quiet-mood', 'honey-dusk', 'rose-smoke', 'midnight-ambience', 'lilac-dusk', 'ember-mood', 'lagoon-ambience'],
+        try: { type: 'preset', id: 'muted-tide', label: 'Open Muted Tide' },
+      },
+      {
+        icon: 'sparkles', tone: 'blue', title: 'Black',
+        short: 'Black and grey backgrounds: smoke drifting on black, soft vertical light, a grey sky melting into black, ragged curtains of smoke.',
+        text: 'A new group, Black, made from your black reference tiles: Black Smoke, Charcoal Veil (soft vertical light), Ash Fade (a grey sky melting into black through a cloudy edge) and Smoke Curtain (ragged curtains of grey smoke), and eight more in black and grey: Graphite Glow, Ink Fog, Shadow Beam, Onyx Bands, Storm Grey, Carbon Grain, Obsidian Glow and Black Silk. Made for dark mode, quotes and moody posts. In Customize: the colors, cloud size, smoke, liquid, softness, fall (how far light and smoke are drawn down), grain, dark corners and a seed.',
+        presets: ['black-smoke', 'charcoal-veil', 'ash-fade', 'smoke-curtain', 'graphite-glow', 'shadow-beam', 'onyx-bands', 'black-silk'],
+        try: { type: 'preset', id: 'smoke-curtain', label: 'Open Smoke Curtain' },
+      },
       {
         icon: 'sparkles', tone: 'pink', title: 'Garden Haze',
         short: 'Flowers swept past the lens: petal and leaf colors streaked by motion blur, under fine film grain.',
@@ -700,6 +714,8 @@ const FEATURES = {
   'pastel-waves': '2026-10-06',
   terra: '2026-10-06',
   'garden-haze': '2026-10-06',
+  ambience: '2026-10-06',
+  black: '2026-10-06',
   folds: '2026-10-06',
   'motion-blur': '2026-10-06',
   trends: '2026-10-06',
