@@ -160,6 +160,8 @@ function cleanElement(raw) {
     if (!(typeof el.depthColor === 'string' && /^(#[0-9a-f]{6})?$/i.test(el.depthColor))) el.depthColor = '';
     // A day of the week (0 Sunday … 6 Saturday) whose label lights up on that day.
     if (el.day != null && !(Number.isInteger(el.day) && el.day >= 0 && el.day <= 6)) delete el.day;
+    el.strike = !!el.strike;
+    if (el.strikeColor && !/^#[0-9a-f]{6}$/i.test(el.strikeColor)) el.strikeColor = '';
     if (el.day != null && !(typeof el.dayInk === 'string' && /^#[0-9a-f]{6}$/i.test(el.dayInk))) el.dayInk = '#15151a';
   }
   if (el.type === 'photo' && typeof el.src !== 'string') el.src = '';

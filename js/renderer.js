@@ -684,7 +684,7 @@ uniform int u_meshCount;
 uniform vec2 u_meshPos[16];
 uniform float u_meshT[16];
 uniform float u_meshPow;
-uniform vec4 u_style[4];  // settings of the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline); [3]: loop time, its angle
+uniform vec4 u_style[5];  // settings of the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline, Ocean); [3]: loop time, its angle; [4]: more Ocean settings
 uniform vec2 u_seed;
 uniform vec4 u_warp;      // amount, scale, octaves, liquid
 uniform vec2 u_warpStretch; // amount, angle
@@ -1735,6 +1735,7 @@ vec3 watercolor(vec2 p, out float tv) {
 // waves roll in toward it, the sun glints on the water and clouds can drift over it all.
 // [0] scale, land, coast detail, speed (cycles). [1] shallows, surf, waves, sparkle.
 // [2] clouds, layout (0 coast, 1 islands, 2 atoll, 3 open sea), angle (radians), relief.
+// [4] mottle (cloudy patches in the water), specks (pigment and spray), contours (depth bands).
 float oceanFbm(vec2 p, int oct, out vec2 g) {
   float sum = 0.0, amp = 0.5;
   mat2 M = mat2(1.6, 1.2, -1.2, 1.6);
@@ -1759,6 +1760,7 @@ vec3 oceanView(vec2 p, out float tv) {
   vec4 S0 = u_style[0];
   vec4 S1 = u_style[1];
   vec4 S2 = u_style[2];
+  vec4 S4 = u_style[4];
   float lt = u_style[3].x;
   float cyc = S0.w;
   float alpha = u_style[3].y * cyc;
@@ -1778,7 +1780,8 @@ vec3 oceanView(vec2 p, out float tv) {
   vec2 g0;
   vec2 g1;
   float H0 = oceanFbm(sw, 2, g0) * amp;
-  float H1 = oceanFbm(sw * 6.4 + 1.7, 1 + int(sat(S0.z) * 4.0 + 0.5), g1) * amp * 0.25 * (0.4 + sat(S0.z));
+  // The fine shore is read with a gentler warp than the broad one (6.4 times the warp would comb it into streaks).
+  float H1 = oceanFbm(s * 6.4 + wq * 0.8 + 1.7, 1 + int(sat(S0.z) * 4.0 + 0.5), g1) * amp * 0.25 * (0.4 + sat(S0.z));
   g0 *= amp;
   g1 *= amp * 0.25 * (0.4 + sat(S0.z)) * 6.4;
   float L = mix(0.75, -0.55, sat(S0.y));
@@ -1802,9 +1805,11 @@ vec3 oceanView(vec2 p, out float tv) {
     L = mix(0.5, 0.05, sat(S0.y));
   }
   float hLow = H0 + B - L;
-  float h = hLow + H1;
+  // The fine detail belongs to the shore: out over deeper water it fades, so the sea stays soft.
+  float near = smoothstep(-0.32, -0.04, hLow);
+  float h = hLow + H1 * near;
   vec2 gLow = g0 + gb;
-  vec2 g = gLow + g1;
+  vec2 g = gLow + g1 * near;
   // Signed distance to the shore (in the field's units): above zero on land.
   float dist = h / max(length(g), 0.25);
   float distLow = hLow / max(length(gLow), 0.25);
@@ -1824,8 +1829,24 @@ vec3 oceanView(vec2 p, out float tv) {
     dep += 0.3 * (1.0 - smoothstep(0.0, 0.16, ch)) * (1.0 - smoothstep(0.35, 0.9, dep));
   }
   dep += styleFbm(s * 0.7 + 21.0, alpha, 2) * 0.06;
-  float wt = 0.5 + 0.5 * sat(dep);
-  vec3 col = oceanColor(wt);
+  // Mottle: soft, cloudy patches of darker and lighter water, like pigment pooling in a wash.
+  if (S4.x > 0.0) {
+    float mot = styleFbm(s * 0.38 + 91.0, alpha * 0.5, 3) + 0.5 * styleFbm(s * 1.15 + 97.0, 0.0, 2);
+    dep += S4.x * 0.24 * mot * (0.3 + sat(dep));
+  }
+  dep = sat(dep);
+  // Contours: the depth in bands, as on a chart, each with a fine darker edge where it ends.
+  float rim = 0.0;
+  if (S4.z > 0.0) {
+    float n = 3.0 + floor(S4.z * 7.0);
+    float q = dep * n;
+    float fq = fract(q);
+    float stepped = (floor(q) + smoothstep(0.82, 1.0, fq)) / n;
+    dep = mix(dep, stepped, min(1.0, S4.z * 1.4));
+    rim = (1.0 - smoothstep(0.0, fwidth(q) * 1.6 + 0.01, fq)) * step(0.02, dep) * S4.z;
+  }
+  float wt = 0.5 + 0.5 * dep;
+  vec3 col = oceanColor(wt) * (1.0 - 0.3 * rim);
   vec3 foamC = oceanColor(0.25);
 
   // Surf where the waves break on the shore, and lines of waves rolling in toward it.
@@ -1876,6 +1897,21 @@ vec3 oceanView(vec2 p, out float tv) {
     }
   }
   col = mix(col, foamC, sat(white) * (1.0 - landM));
+  // Specks: pigment settling into the paper's grain, dark flecks out over the water and white spray
+  // near the shore, all sized to the canvas so they look the same at any export size.
+  if (S4.y > 0.0) {
+    float grain = paperNoise(p / 0.0026) * 0.6 + paperNoise(p / 0.009 + 5.0) * 0.4;
+    col *= 1.0 + S4.y * 0.16 * (grain - 0.5) * (1.0 - landM * 0.6);
+    vec2 gp = p / 0.0055;
+    vec2 cell = floor(gp);
+    vec2 hh = hash22(cell + 29.0);
+    vec2 ho = hash22(cell + 71.0);
+    float dd = length(gp - cell - 0.2 - 0.6 * ho);
+    float dot1 = 1.0 - smoothstep(0.06, 0.32 * (0.5 + hh.y), dd);
+    float sprayZone = lay == 3 ? 0.0 : (1.0 - smoothstep(surfW, surfW * 3.0, dw)) * (1.0 - landM);
+    if (hh.x < S4.y * 0.12 * (0.25 + dep) * (1.0 - landM)) col *= 1.0 - 0.6 * dot1;
+    else if (hh.x > 1.0 - S4.y * 0.5 * sprayZone) col = mix(col, foamC, dot1 * 0.9);
+  }
 
   // Land: lighter at the beach, its hills lit from the upper left.
   if (landM > 0.0) {
@@ -4492,7 +4528,7 @@ void main() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, L, 3, 0, gl.RED, gl.FLOAT, null);
     this.target = null;
     this.meshPos = new Float32Array(32);
-    this.styleData = new Float32Array(16);
+    this.styleData = new Float32Array(20);
     this.meshT = new Float32Array(16);
     const M = Renderer.MAX_EL;
     this.el = {
@@ -5943,7 +5979,7 @@ void main() {
     });
   }
 
-  /** The style modes' settings: four vec4s (see skyT, auroraT, flowWarp, the Retro blobs, mistT, watercolor, silkT, skylineT and oceanView). */
+  /** The style modes' settings: five vec4s (see skyT, auroraT, flowWarp, the Retro blobs, mistT, watercolor, silkT, skylineT and oceanView). */
   _setStyle(p, state, loopT) {
     const R = Renderer;
     const S = this.styleData;
@@ -5984,6 +6020,7 @@ void main() {
       S.set([k.scale, k.land, k.detail, cyc(k.speed)], 0);
       S.set([k.shallows, k.surf, k.waves, k.sparkle], 4);
       S.set([k.clouds, R.OCEAN_LAYOUTS[k.layout] ?? 0, k.angle * rad, k.relief], 8);
+      S.set([k.mottle || 0, k.specks || 0, k.contours || 0, 0], 16);
     } else if (mode === 'skyline' && st.skyline) {
       const k = st.skyline;
       S.set([k.height, k.density, k.windows, cyc(k.twinkle)], 0);

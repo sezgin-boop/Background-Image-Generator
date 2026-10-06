@@ -238,6 +238,9 @@ export function styleControls(store) {
     R('ocean', 'sparkle', { label: 'Sun glint', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The sun sparkling on the water' }),
     R('ocean', 'relief', { label: 'Relief', min: 0, max: 1, step: 0.01, when: (s) => is('ocean')(s) && s.style.ocean.layout !== 'open', hint: 'Hills and ridges on the land, lit from one side' }),
     R('ocean', 'clouds', { label: 'Clouds', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Wisps of cloud drifting over, with their shadows below' }),
+    R('ocean', 'mottle', { label: 'Mottle', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Soft, cloudy patches of darker and lighter water, like paint pooling' }),
+    R('ocean', 'specks', { label: 'Specks', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Grain and flecks of pigment in the water, and spray by the shore' }),
+    R('ocean', 'contours', { label: 'Contours', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The depth in bands with fine edges, like a chart of the sea' }),
     R('ocean', 'speed', { label: 'Swell', min: 0, max: 4, step: 1, integer: true, when: (s) => is('ocean')(s) && motion(s), hint: 'How many times the waves roll in per loop (the clouds drift with them)', format: cycles('Still') }),
   ];
 }

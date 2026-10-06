@@ -570,6 +570,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       segmented(elStore, { path: 'align', label: 'Align', options: [{ value: 'left', label: '', icon: 'alignL', title: 'Left' }, { value: 'center', label: '', icon: 'alignC', title: 'Center' }, { value: 'right', label: '', icon: 'alignR', title: 'Right' }] }),
       toggle(elStore, { path: 'italic', label: 'Italic' }),
       toggle(elStore, { path: 'upper', label: 'Uppercase' }),
+      toggle(elStore, { path: 'strike', label: 'Strikethrough', hint: 'A line through the text' }),
       slider(elStore, { path: 'slant', label: 'Slant', min: -20, max: 20, step: 0.5, def: 0, unit: '°', hint: 'Leans the letters, like italic, in any font' }),
       slider(elStore, { path: 'spacing', label: 'Letter spacing', min: -0.1, max: 0.5, step: 0.005, def: 0 }),
       slider(elStore, { path: 'lineHeight', label: 'Line height', min: 0.7, max: 2.2, step: 0.01, def: 1.15 }),
