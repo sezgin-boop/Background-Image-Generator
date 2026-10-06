@@ -195,6 +195,18 @@ export const NICHE_PAGES = {
     ],
     make: 'Currently lists, day-in-the-life timelines, postcards, photo dumps, bucket lists, scrapbook posts, this-or-that polls, gentle reminders and quotes, plus scrapbook, Sunday-reset and bucket-list carousels.',
   },
+  daily: {
+    slug: 'daily-stories', word: 'daily story', short: 'Daily stories',
+    title: 'Daily Instagram Story Templates with Today’s Date, Free',
+    desc: '{n} free daily story templates: good morning, status, dateline, now playing, weekend mode, good night and more, with today’s day, date and time filled in.',
+    h1: 'Daily story templates',
+    lede: 'Good morning over the week, the time over the weekday, a dateline, now playing, weekend mode, good night and more: your photo with today written on it.',
+    intro: [
+      'The stories people post every day: a photo filling the page and the day written over it, in big bold capitals, a quiet serif or a hand. The day, the date and the time fill themselves in, so a story you saved last week shows today when you open it again.',
+      'Good morning marks today in the row of weekdays by itself. There is also a music player, a weekend switch, a location stamp, an orange film date in the corner, a day count for a challenge, hello to the new month and a mood slider, plus a my-week carousel with a page for every day.',
+    ],
+    make: 'Good morning, status, dateline, “and just like that it’s Monday again”, now playing, weekend mode, location, film date, good night, day count, hello month and mood slider stories, plus a my-week carousel.',
+  },
 };
 
 /** A page per format: templates drawn at that size. */

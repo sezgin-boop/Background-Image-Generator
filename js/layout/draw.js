@@ -171,7 +171,14 @@ function drawTextLine(ctx, s, x, y, spacing) {
   }
 }
 
+/** A weekday label (el.day) lights up on its own day: its box shows and its letters turn dayInk. */
+function todayLook(el, now = new Date()) {
+  const on = el.day === now.getDay();
+  return { ...el, bgOpacity: on ? el.bgOpacity ?? 1 : 0, color: on ? el.dayInk || '#15151a' : el.color };
+}
+
 function drawText(ctx, el, tctx, A = null) {
+  if (el.day != null) el = todayLook(el, tctx?.now);
   const L = layoutText(el, tctx);
   const { pad, lineH, spacing } = L;
   ctx.font = fontCss(el);
@@ -1026,6 +1033,12 @@ export const GLYPHS = {
   circle: { label: 'Circle', d: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z' },
   trendUp: { label: 'Growth', d: 'M3 17.5l6-6 4 4 8-8M15 7.5h6v6' },
   leaf: { label: 'Leaf', d: 'M5 19C4 11 9 4.5 20 4c.5 11-6 16-14 15.5ZM5 19c3-5 6.5-8 10-10' },
+  coffee: { label: 'Coffee', d: 'M4.5 9h12v5.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V9ZM16.5 10.5h1.2a2.3 2.3 0 0 1 0 4.6h-1.6M8.5 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3' },
+  moon: { label: 'Moon', d: 'M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10Z', fill: true },
+  sun: { label: 'Sun', d: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4' },
+  pause: { label: 'Pause', d: 'M7 4.5h3.2v15H7ZM13.8 4.5H17v15h-3.2Z', fill: true },
+  prev: { label: 'Back', d: 'M18.5 5.5v13L9 12ZM6 5.5v13', fill: true },
+  next: { label: 'Skip', d: 'M5.5 5.5v13L15 12ZM18 5.5v13', fill: true },
 };
 
 function drawIcon(ctx, el) {

@@ -224,5 +224,20 @@ export function styleControls(store) {
     R('skyline', 'sunX', { label: 'Sun position', min: 0, max: 1, step: 0.01, when: (s) => is('skyline')(s) && s.style.skyline.sun > 0 }),
     R('skyline', 'water', { label: 'Reflection', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Water under the city that mirrors it' }),
     R('skyline', 'twinkle', { label: 'Twinkle', min: 0, max: 4, step: 1, integer: true, when: (s) => is('skyline')(s) && motion(s), hint: 'How many times some windows switch on and off per loop', format: cycles('Off') }),
+    // Ocean
+    segmented(store, { path: 'style.ocean.layout', label: 'Shore', when: is('ocean'), hint: 'A coastline, scattered islands, a ring of reef around a lagoon, or open sea with swell', options: [
+      { value: 'coast', label: 'Coast' }, { value: 'islands', label: 'Islands' }, { value: 'atoll', label: 'Atoll' }, { value: 'open', label: 'Open sea' },
+    ] }),
+    R('ocean', 'scale', { label: 'Zoom', min: 0, max: 1, step: 0.01, hint: 'A wide view from orbit at 0, a close one at 1' }),
+    R('ocean', 'land', { label: 'Land', min: 0, max: 1, step: 0.01, when: (s) => is('ocean')(s) && s.style.ocean.layout !== 'open', hint: 'How much of the view is land' }),
+    R('ocean', 'detail', { label: 'Coast detail', min: 0, max: 1, step: 0.01, hint: 'Smooth shores at 0, ragged rocky ones at 1' }),
+    R('ocean', 'angle', { label: 'Direction', min: -180, max: 180, step: 1, unit: '°', when: (s) => is('ocean')(s) && ['coast', 'open'].includes(s.style.ocean.layout), hint: 'Where the land lies (or which way the swell runs)' }),
+    R('ocean', 'shallows', { label: 'Shallows', min: 0, max: 1, step: 0.01, hint: 'How far the light, shallow water reaches before the deep' }),
+    R('ocean', 'surf', { label: 'Surf', min: 0, max: 1, step: 0.01, format: offOr, hint: 'White water breaking on the shore' }),
+    R('ocean', 'waves', { label: 'Waves', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Lines of waves rolling in' }),
+    R('ocean', 'sparkle', { label: 'Sun glint', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The sun sparkling on the water' }),
+    R('ocean', 'relief', { label: 'Relief', min: 0, max: 1, step: 0.01, when: (s) => is('ocean')(s) && s.style.ocean.layout !== 'open', hint: 'Hills and ridges on the land, lit from one side' }),
+    R('ocean', 'clouds', { label: 'Clouds', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Wisps of cloud drifting over, with their shadows below' }),
+    R('ocean', 'speed', { label: 'Swell', min: 0, max: 4, step: 1, integer: true, when: (s) => is('ocean')(s) && motion(s), hint: 'How many times the waves roll in per loop (the clouds drift with them)', format: cycles('Still') }),
   ];
 }

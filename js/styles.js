@@ -6,12 +6,15 @@
 // each color as a spot you can drag on the canvas; in Retro the first color is the ground and the
 // others are soft blobs on it.
 //
+// Ocean is the sea seen from high above: its colors run from the land through the surf and the
+// shallows to the deepest water.
+//
 // Mist and Skyline run from the light (the sun, and the windows) through the haze at the horizon and
 // the top of the sky to the nearest mountains or buildings. Silk runs from its highlights to the
 // deepest folds. In Watercolor the first color is the paper and each other color is a wash of
 // pigment around its own dot on the canvas.
 
-export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline'];
+export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean'];
 
 export const STYLE_INFO = {
   sky: { label: 'Sky', hint: 'Soft clouds drifting over a sky that gets lighter toward the horizon. Colors run from the clouds to the top of the sky.' },
@@ -22,6 +25,7 @@ export const STYLE_INFO = {
   watercolor: { label: 'Watercolor', hint: 'Washes of paint on paper. The first color is the paper; every other color is a wash around its dot: drag the dots to move the paint.' },
   silk: { label: 'Silk', hint: 'Fabric draped in soft folds with a sheen. Colors run from the highlights to the deepest folds.' },
   skyline: { label: 'Skyline', hint: 'A city against the sky with lit windows and a reflection in the water. Colors run from the sun and windows through the sky to the nearest buildings.' },
+  ocean: { label: 'Ocean', hint: 'The sea seen from high above: a coast, islands or an atoll, with surf on the shore, waves rolling in and clouds drifting over. Colors run from the land through the surf and the shallows to the deepest water.' },
 };
 
 const P = (name, colors) => ({ name, colors });
@@ -121,6 +125,16 @@ export const STYLE_PALETTES = {
     P('Rain', ['#f4e6c4', '#95abc0', '#56697d', '#2f3d4c', '#141c24']),
     P('Mint dawn', ['#fffdf2', '#d9f5ea', '#94d2ca', '#4f7f8a', '#1f3640']),
   ],
+  ocean: [
+    P('Tropic', ['#efe2c4', '#ffffff', '#62d8cf', '#1b8db4', '#0a2c57']),
+    P('Teal coast', ['#eef1ef', '#ffffff', '#8bb7c2', '#3c7083', '#14303d']),
+    P('North Sea', ['#3d4a40', '#f3f6f7', '#7ea7b0', '#2d5d70', '#0e2331']),
+    P('Arctic', ['#f3f7fa', '#ffffff', '#a2cddb', '#3b6e8b', '#0e283d']),
+    P('Volcanic', ['#2b2624', '#f2f2ee', '#52b3b9', '#16607a', '#061f2d']),
+    P('Lagoon', ['#ebdfc3', '#ffffff', '#7fe9dc', '#20a6c1', '#09396a']),
+    P('Desert coast', ['#d6a26c', '#fff6ea', '#6fd1c8', '#1c7e99', '#0b2e48']),
+    P('Night pass', ['#1a212e', '#c8d6e8', '#2e4a6b', '#142944', '#050c19']),
+  ],
 };
 
 /** Where a style's color spots sit when a palette brings a new number of colors. */
@@ -160,6 +174,7 @@ const SURPRISE = {
   mist: (r, k, pick, rand) => ({ ...k, ranges: Math.round(r(3, 7)), horizon: r(0.3, 0.55), peaks: r(0.4, 0.8), sharpness: r(0.1, 0.8), haze: r(0.4, 0.85), sun: rand() < 0.25 ? 0 : r(0.3, 0.7), sunX: r(0.15, 0.85) }),
   watercolor: (r, k, pick) => ({ ...k, wash: pick(['wet', 'wet', 'pools', 'glaze']), size: r(0.25, 0.5), wetness: r(0.3, 0.7), pigment: r(0.65, 1), edges: r(0.3, 1), blooms: r(0, 0.7), granulation: r(0.2, 0.6) }),
   silk: (r, k) => ({ ...k, folds: r(0.15, 0.6), depth: r(0.4, 0.8), drape: r(0.2, 0.7), angle: Math.round(r(-60, 60)), gather: r(0, 0.6), closeup: r(0, 0.4), light: Math.round(r(-120, 60)), lustre: r(0.3, 0.9), highlights: r(0.4, 0.9) }),
+  ocean: (r, k, pick) => ({ ...k, layout: pick(['coast', 'coast', 'islands', 'atoll', 'open']), scale: r(0.3, 0.75), land: r(0.3, 0.6), detail: r(0.4, 0.9), angle: Math.round(r(-180, 180)), shallows: r(0.25, 0.7), surf: r(0.35, 0.9), waves: r(0.2, 0.8), sparkle: r(0, 0.5), relief: r(0.2, 0.8) }),
   skyline: (r, k, pick, rand) => ({ ...k, city: pick(['downtown', 'downtown', 'towers', 'oldtown']), rows: Math.round(r(2, 3)), height: r(0.35, 0.7), density: r(0.3, 0.7), windows: r(0.2, 0.7), horizon: r(0.62, 0.8), haze: r(0.3, 0.8), sun: rand() < 0.4 ? 0 : r(0.3, 0.7), sunX: r(0.15, 0.85), water: rand() < 0.3 ? 0 : r(0.4, 0.9) }),
 };
 

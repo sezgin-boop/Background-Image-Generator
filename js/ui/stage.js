@@ -8,6 +8,23 @@ import { animate } from '../keyframes.js';
 
 const CENTER_MODES = new Set(['radial', 'conic', 'diamond', 'spiral']);
 
+// Handles are moved every frame. Write to the page only what changed: setting an attribute or a
+// style to the value it already has still makes the browser restyle (and here, lay out) the page.
+const written = new WeakMap();
+function setStyle(el, k, v) {
+  let m = written.get(el);
+  if (!m) written.set(el, (m = {}));
+  if (m[k] === v) return;
+  m[k] = v;
+  el.style[k] = v;
+}
+const setHidden = (el, v) => {
+  if (el.hidden !== v) el.hidden = v;
+};
+const setText = (el, v) => {
+  if (el.textContent !== v) el.textContent = v;
+};
+
 export function createStage({ store, ui, frame, canvas, overlay, host }) {
   let fit = { w: 1, h: 1 };
   let handlesVisible = true;
@@ -97,17 +114,17 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
   function updateMaskHandles(state, show) {
     const G = state.glass;
     const on = show && G.style !== 'none' && G.maskShape && G.maskShape !== 'none';
-    maskHandle.hidden = !on;
-    maskSize.hidden = !on || G.maskShape === 'split';
+    setHidden(maskHandle, !on);
+    setHidden(maskSize, !on || G.maskShape === 'split');
     if (!on) return;
     const a = state.canvas.width / state.canvas.height;
-    maskHandle.style.transform = `translate(${G.maskX * fit.w}px, ${G.maskY * fit.h}px)`;
+    setStyle(maskHandle, 'transform', `translate(${G.maskX * fit.w}px, ${G.maskY * fit.h}px)`);
     const ang = ((G.maskAngle || 0) * Math.PI) / 180;
     const hw = G.maskShape === 'band' ? 0 : G.maskW / 2;
     const hh = G.maskH / 2;
     const cx = G.maskX + (Math.cos(ang) * hw - Math.sin(ang) * hh) / a;
     const cy = G.maskY + (Math.sin(ang) * hw + Math.cos(ang) * hh);
-    maskSize.style.transform = `translate(${cx * fit.w}px, ${cy * fit.h}px)`;
+    setStyle(maskSize, 'transform', `translate(${cx * fit.w}px, ${cy * fit.h}px)`);
   }
 
   // ---- Image and text layers: a move handle at each center.
@@ -148,16 +165,16 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
   }
   function updateLayerHandles(state, show) {
     const im = state.image;
-    imageHandle.hidden = !show || !(im.on && im.asset);
-    imageHandle.style.transform = `translate(${im.x * fit.w}px, ${im.y * fit.h}px)`;
+    setHidden(imageHandle, !show || !(im.on && im.asset));
+    setStyle(imageHandle, 'transform', `translate(${im.x * fit.w}px, ${im.y * fit.h}px)`);
     const tx = state.text;
-    textHandle.hidden = !show || !tx.on || !tx.content;
-    textHandle.style.transform = `translate(${tx.x * fit.w}px, ${tx.y * fit.h}px)`;
+    setHidden(textHandle, !show || !tx.on || !tx.content);
+    setStyle(textHandle, 'transform', `translate(${tx.x * fit.w}px, ${tx.y * fit.h}px)`);
     const blocks = tx.blocks || [];
     ensureBlockHandles(blocks.length);
     blocks.forEach((b, i) => {
-      blockHandles[i].hidden = !show || !tx.on;
-      blockHandles[i].style.transform = `translate(${b.x * fit.w}px, ${b.y * fit.h}px)`;
+      setHidden(blockHandles[i], !show || !tx.on);
+      setStyle(blockHandles[i], 'transform', `translate(${b.x * fit.w}px, ${b.y * fit.h}px)`);
     });
   }
 
@@ -198,7 +215,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     const s = store.state;
     const i = ui.element;
     const keyed = show && s.elements[i] && s.tracks.some((t) => t.on !== false && (t.path === `elements.${i}.x` || t.path === `elements.${i}.y`));
-    pathSvg.style.display = keyed ? '' : 'none';
+    setStyle(pathSvg, 'display', keyed ? '' : 'none');
     if (!keyed) return;
     const key = `${store.rev}|${i}|${fit.w}x${fit.h}`;
     if (key === pathKey) return;
@@ -318,27 +335,28 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
           // is a pill's width.
           const half = e.type === 'sparks' ? (pose.size * a) / 2 : e.type === 'pills' ? pose.size / 2 : pose.size;
           const rpx = half * fit.h;
-          sizeRing.style.width = sizeRing.style.height = `${rpx * 2}px`;
-          sizeRing.style.transform = `translate(${x * fit.w - rpx}px, ${y * fit.h - rpx}px)`;
-          sizeHandle.style.transform = `translate(${(x + half / a) * fit.w}px, ${y * fit.h}px)`;
+          setStyle(sizeRing, 'width', `${rpx * 2}px`);
+          setStyle(sizeRing, 'height', `${rpx * 2}px`);
+          setStyle(sizeRing, 'transform', `translate(${x * fit.w - rpx}px, ${y * fit.h - rpx}px)`);
+          setStyle(sizeHandle, 'transform', `translate(${(x + half / a) * fit.w}px, ${y * fit.h}px)`);
         }
       }
-      hEl.textContent = TYPE_CHAR[e.type] || '•';
+      setText(hEl, TYPE_CHAR[e.type] || '•');
       hEl.title = `${TYPE_LABEL[e.type] || 'Object'} — drag to move${e.type === 'line' ? ' the whole line' : ''}`;
-      hEl.style.transform = `translate(${x * fit.w}px, ${y * fit.h}px)`;
+      setStyle(hEl, 'transform', `translate(${x * fit.w}px, ${y * fit.h}px)`);
       hEl.classList.toggle('active', i === ui.element);
-      hEl.hidden = !show || !e.on;
+      setHidden(hEl, !show || !e.on);
     });
     updateMotionPath(show);
     const sel = els[ui.element];
     const circleSel = show && sel && sel.on && sel.type !== 'line';
     // Sparks rise from a line and light streaks fill an area: only the size handle.
-    sizeRing.hidden = !circleSel || sel.type === 'sparks' || sel.type === 'streaks';
-    sizeHandle.hidden = !circleSel;
+    setHidden(sizeRing, !circleSel || sel.type === 'sparks' || sel.type === 'streaks');
+    setHidden(sizeHandle, !circleSel);
     ensurePtHandles(selLine && show ? selLine.pts.length : 0);
     if (selLine && show) {
       selLine.pts.forEach(([px, py], k) => {
-        ptHandles[k].style.transform = `translate(${px * fit.w}px, ${py * fit.h}px)`;
+        setStyle(ptHandles[k], 'transform', `translate(${px * fit.w}px, ${py * fit.h}px)`);
       });
     }
   }
@@ -438,12 +456,12 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     const sel = ui.shape ?? 0;
     shapes.forEach((sh, i) => {
       const p = Renderer.shapePose(sh, i, loopT);
-      shDots[i].style.transform = `translate(${p.x * fit.w}px, ${p.y * fit.h}px)`;
-      shDots[i].hidden = !show || !sh.on || i === sel;
+      setStyle(shDots[i], 'transform', `translate(${p.x * fit.w}px, ${p.y * fit.h}px)`);
+      setHidden(shDots[i], !show || !sh.on || i === sel);
     });
     const sh = shapes[sel];
     const on = show && sh && sh.on;
-    [shBox, shMove, shSize, shRot, ...shEnds].forEach((el) => (el.hidden = !on));
+    [shBox, shMove, shSize, shRot, ...shEnds].forEach((el) => setHidden(el, !on));
     if (!on) return;
     const p = Renderer.shapePose(sh, sel, loopT);
     const cx = p.x * fit.w;
@@ -455,19 +473,19 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     const sn = Math.sin(p.rot);
     const at = (lx, ly) => `translate(${cx + cs * lx - sn * ly}px, ${cy + sn * lx + cs * ly}px)`;
     const bh = line && sh.kind !== 'squiggle' ? 0 : hh;
-    shBox.style.width = `${hw * 2}px`;
-    shBox.style.height = `${bh * 2}px`;
-    shBox.style.transform = `translate(${cx - hw}px, ${cy - bh}px) rotate(${p.rot}rad)`;
+    setStyle(shBox, 'width', `${hw * 2}px`);
+    setStyle(shBox, 'height', `${bh * 2}px`);
+    setStyle(shBox, 'transform', `translate(${cx - hw}px, ${cy - bh}px) rotate(${p.rot}rad)`);
     shBox.classList.toggle('flat', bh === 0);
-    shMove.textContent = '';
-    shMove.style.transform = `translate(${cx}px, ${cy}px)`;
-    shSize.hidden = line;
-    shSize.style.transform = at(hw, hh);
-    shRot.hidden = line;
-    shRot.style.transform = at(0, -hh - 22);
+    setText(shMove, '');
+    setStyle(shMove, 'transform', `translate(${cx}px, ${cy}px)`);
+    setHidden(shSize, line);
+    setStyle(shSize, 'transform', at(hw, hh));
+    setHidden(shRot, line);
+    setStyle(shRot, 'transform', at(0, -hh - 22));
     shEnds.forEach((el, k) => {
-      el.hidden = !line;
-      el.style.transform = at(k === 0 ? -hw : hw, 0);
+      setHidden(el, !line);
+      setStyle(el, 'transform', at(k === 0 ? -hw : hw, 0));
     });
   }
 
@@ -478,7 +496,7 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
   let drawTool = null;
   ui.on('drawmode', (tool) => {
     drawTool = tool;
-    drawLayer.hidden = !tool;
+    setHidden(drawLayer, !tool);
     frame.classList.toggle('drawing', !!tool);
   });
   drawLayer.addEventListener('pointerdown', (e) => {
@@ -550,14 +568,14 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
       const pts = Renderer.meshPoints(state, loopT);
       meshHandles.forEach((el, i) => {
         const p = pts[i];
-        el.style.transform = `translate(${p.x * fit.w}px, ${p.y * fit.h}px)`;
-        el.firstChild.style.background = state.gradient.stops[i].color;
+        setStyle(el, 'transform', `translate(${p.x * fit.w}px, ${p.y * fit.h}px)`);
+        setStyle(el.firstChild, 'background', state.gradient.stops[i].color);
         el.classList.toggle('active', i === ui.selectedStop);
-        el.hidden = !show;
+        setHidden(el, !show);
       });
     }
-    centerHandle.hidden = !show || !needsCenter(state);
-    centerHandle.style.transform = `translate(${state.shape.cx * fit.w}px, ${state.shape.cy * fit.h}px)`;
+    setHidden(centerHandle, !show || !needsCenter(state));
+    setStyle(centerHandle, 'transform', `translate(${state.shape.cx * fit.w}px, ${state.shape.cy * fit.h}px)`);
     updateElementHandles(state, loopT, show);
     updateMaskHandles(state, show);
     updateLayerHandles(state, show);

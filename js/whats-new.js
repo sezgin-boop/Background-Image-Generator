@@ -7,6 +7,44 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-06',
+    date: '2026-10-06',
+    title: 'Ocean from orbit, real frost and Daily stories',
+    summary: 'A new Ocean style and ten Ocean backgrounds: the sea seen from orbit, with coasts, atolls, sand banks, surf, waves rolling in and clouds. Winter frost now has real frost: ice crystals creeping in from the edges, from a new Frost texture. A Daily stories kit in Layouts with today’s day, date and time filled in. And a smoother timeline in the studio and in Layouts.',
+    items: [
+      {
+        icon: 'globe', tone: 'blue', title: 'Ocean from orbit',
+        short: 'Ten views of the sea from high above: coasts, atolls, sand banks, fjords and open swell.',
+        text: 'Ocean is a new style: the sea as you see it from orbit or on a satellite map. The land and the sea floor come from one height field, so the water runs from turquoise shallows over sand to the deep, white surf breaks along the shore, lines of waves roll in toward it, the sun glints on the water and clouds can drift over it all, their shadows below. Ten backgrounds: Turquoise Coast, Coral Atoll, Sand Banks, Archipelago, Cold Coast, Fjords, Polar Sea, Volcanic Isle, Desert Shore and Open Swell. In Customize and in Design → Style: the land, surf, shallows, sea and deep colors, the shore (a coast, islands, an atoll or open sea), zoom, how much land, coast detail, shallows, surf, waves, sun glint, clouds and a seed, and the swell in motion. The watercolor seas from yesterday are now in their own group, Watercolor ink.',
+        presets: ['turquoise-coast', 'coral-atoll', 'sand-banks', 'archipelago', 'cold-coast', 'fjords', 'polar-sea', 'open-swell'],
+        try: { type: 'preset', id: 'coral-atoll', label: 'Open Coral Atoll' },
+      },
+      {
+        icon: 'sparkles', tone: 'mint', title: 'Real frost on Winter frost',
+        short: 'Ice crystals with feathered arms creep in from the edges, with rime and glints.',
+        text: 'Texture has Frost: frost on a window, thickest at the edges of the frame and clearing toward the middle, made of ice crystals with six feathered arms, fine needles of rime between them, a frosted veil and glints. The eight Winter frost backgrounds wear it now, in deeper icy blues, silvers and lilacs so the white frost shows, with a few sparkles twinkling in motion. In Customize: the colors, how much frost and how much sparkle.',
+        presets: ['hoarfrost', 'polar-night', 'icicle', 'frozen-lake', 'moonlit-snow', 'nordic-dawn'],
+        try: { type: 'preset', id: 'polar-night', label: 'Open Polar Night' },
+      },
+      {
+        icon: 'sun', tone: 'amber', title: 'Daily stories in Layouts',
+        short: 'Good morning, status, dateline, now playing, good night and more, with today filled in.',
+        text: 'A new Layouts kit for the stories people post every day: your photo filling the page with the day written over it. Good morning over the week with today marked in a white box, the time over the weekday with a status, a dateline, “and just like that it’s Monday again” with a coffee sticker, now playing, weekend mode with its switch on, a location stamp, an orange film date in the corner, good night, a day count for a challenge, hello to the new month, a mood slider, and a my-week carousel with a page for every day. The day, the date and the time fill themselves in, so a story always shows today. You can write them in any text too: {weekday}, {date}, {day}, {month}, {year} and {time}.',
+        try: { type: 'link', href: '/layouts?template=dy-morning&format=ig-story', label: 'Try Good morning' },
+      },
+      {
+        icon: 'film', tone: 'violet', title: 'A smoother timeline',
+        short: 'Playing and scrubbing do far less work on the page, in the studio and in Layouts.',
+        text: 'The timeline was redrawing much of the page on every frame: the NEW badges’ shimmer, some page-wide style rules and the playheads moving by position. Now the badges shine a few times and settle, the playheads glide on the graphics card, and only what changed is written each frame, so playing and scrubbing use about a tenth of the page work they did. In Layouts the selection box follows an animated element without being rebuilt every frame.',
+      },
+      {
+        icon: 'layout', tone: 'pink', title: 'Kit names fit',
+        short: 'Long kit names in Layouts (Photographers) wrap instead of running into the next tile.',
+        text: 'In the Layouts kit list, a long name now wraps onto two lines and its description is cut short with an ellipsis, so names like Photographers no longer run into the tile beside them.',
+      },
+    ],
+  },
+  {
     id: '2026-10-05',
     date: '2026-10-05',
     title: 'Ocean Ink, Rusted Horizons, color stories and new Layouts kits',
@@ -41,7 +79,7 @@ export const RELEASES = [
       {
         icon: 'film', tone: 'pink', title: 'Crimson Haze and Earth backgrounds',
         short: 'Eight red, black and white long-exposure sweeps (four on a CRT), and ten calm earth tones.',
-        text: 'Crimson Haze is a new group from your reference: bold sweeps of black, white and red smeared like light burned into the eye, under fine grain. Crimson Haze, Red Shutter, Cold Burn and Blush Exposure, and four on a CRT screen: Pink Static, Signal Flare, Night Transmission and Scarlet Drift. Earth backgrounds are ten calm earth tones with a subtle grain: Stone, Blush Clay, Sage Mist, Dusty Mauve, Desert Sand, Terracotta Clay, Driftwood, Slate, Teal Clay and Cocoa. Plus Butter Yellow and Burgundy Velvet in Everyday.',
+        text: 'Crimson Haze is a new group from your reference: bold sweeps of black, white and red smeared like light burned into the eye, under fine grain. Crimson Haze, Red Shutter, Cold Burn and Blush Exposure, and four on a CRT screen: Pink Static, Signal Flare, Night Transmission and Scarlet Drift. Earth backgrounds are ten calm earth tones with a subtle grain: Stone, Blush Clay, Sage Valley, Dusty Mauve, Desert Sand, Terracotta Clay, Driftwood, Slate, Teal Clay and Cocoa. Plus Butter Yellow and Burgundy Velvet in Everyday.',
         presets: ['crimson-haze', 'pink-static', 'signal-flare', 'night-transmission', 'stone', 'terracotta-clay', 'teal-clay', 'cocoa'],
         try: { type: 'preset', id: 'pink-static', label: 'Open Pink Static' },
       },
@@ -600,10 +638,14 @@ const FEATURES = {
   sorbet: '2026-10-05',
   coastal: '2026-10-05',
   cafe: '2026-10-05',
-  ocean: '2026-10-05',
+  ocean: '2026-10-06',
+  'ocean-view': '2026-10-06',
+  ink: '2026-10-05',
+  daily: '2026-10-06',
+  'frost-texture': '2026-10-06',
   rust: '2026-10-05',
   autumn: '2026-10-05',
-  frost: '2026-10-05',
+  frost: '2026-10-06',
   botanical: '2026-10-05',
   neutrals: '2026-10-05',
   y2k: '2026-10-05',

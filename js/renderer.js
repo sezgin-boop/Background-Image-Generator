@@ -4,9 +4,10 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
+  static OCEAN_LAYOUTS = { coast: 0, islands: 1, atoll: 2, open: 3 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -79,7 +80,7 @@ export class Renderer {
   static MAX_SHADOWS = 6;
   static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5 };
   static GLITTER_SHAPES = { star: 0, star6: 1, cross: 2, dot: 3, diamond: 4, bokeh: 5 };
-  static TEXTURES = { paper: 1, crumpled: 2, scratched: 3, dusty: 4, film: 5, canvas: 6, plaster: 7, folded: 8 };
+  static TEXTURES = { paper: 1, crumpled: 2, scratched: 3, dusty: 4, film: 5, canvas: 6, plaster: 7, folded: 8, frost: 9 };
   static MARKS = { light: 0, dark: 1, both: 2 };
 
   static VERT = `#version 300 es
@@ -1728,6 +1729,184 @@ vec3 watercolor(vec2 p, out float tv) {
   return max(col, 0.0);
 }
 
+// Ocean: the sea seen from high above, as from orbit. A height field (with its slope worked out
+// alongside) makes the land (the first color) and the sea floor: the water runs from the shallows
+// to the deep (the last color), white surf (the second color) breaks along the shore, lines of
+// waves roll in toward it, the sun glints on the water and clouds can drift over it all.
+// [0] scale, land, coast detail, speed (cycles). [1] shallows, surf, waves, sparkle.
+// [2] clouds, layout (0 coast, 1 islands, 2 atoll, 3 open sea), angle (radians), relief.
+float oceanFbm(vec2 p, int oct, out vec2 g) {
+  float sum = 0.0, amp = 0.5;
+  mat2 M = mat2(1.6, 1.2, -1.2, 1.6);
+  mat2 J = mat2(1.0);
+  g = vec2(0.0);
+  for (int i = 0; i < 7; i++) {
+    if (i >= oct) break;
+    vec2 gi;
+    sum += amp * psrd(p, 0.0, gi);
+    // The slope of an octave read at J p is J^T times its own slope.
+    g += amp * (gi * J);
+    p = M * p;
+    J = M * J;
+    amp *= 0.5;
+  }
+  return sum;
+}
+vec3 oceanColor(float t) {
+  return gradAt(curveAt(wrapT(t + u_offset), 2.0));
+}
+vec3 oceanView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  float lt = u_style[3].x;
+  float cyc = S0.w;
+  float alpha = u_style[3].y * cyc;
+  int lay = int(S2.y + 0.5);
+  float z = max(u_zoom, 0.05);
+  // Features per canvas unit: small scale is a wide view of many islands, large a close one.
+  float k = mix(4.6, 0.9, sat(S0.x)) / z;
+  vec2 s = p * k + u_seed * vec2(0.071, 0.053);
+  float px = k / u_res.y;
+  vec2 dir = vec2(cos(S2.z), sin(S2.z));
+
+  // The land and the sea floor. The coast is warped so bays and headlands curl. The broad shape
+  // (two octaves) steers the waves; the fine one (more with Coast detail) draws the shore.
+  vec2 wq = vec2(styleFbm(s * 0.45 + 3.1, 0.0, 2), styleFbm(s * 0.45 + 8.7, 0.0, 2));
+  vec2 sw = s + wq * 0.5;
+  float amp = lay == 2 ? 0.4 : (lay == 0 ? 1.0 : 1.4);
+  vec2 g0;
+  vec2 g1;
+  float H0 = oceanFbm(sw, 2, g0) * amp;
+  float H1 = oceanFbm(sw * 6.4 + 1.7, 1 + int(sat(S0.z) * 4.0 + 0.5), g1) * amp * 0.25 * (0.4 + sat(S0.z));
+  g0 *= amp;
+  g1 *= amp * 0.25 * (0.4 + sat(S0.z)) * 6.4;
+  float L = mix(0.75, -0.55, sat(S0.y));
+  float B = 0.0;
+  vec2 gb = vec2(0.0);
+  if (lay == 0) {
+    // A coast: the land rises toward one side.
+    B = dot(p, dir) * 1.6;
+    gb = dir * 1.6 / k;
+    L = mix(0.9, -0.9, sat(S0.y));
+  } else if (lay == 2) {
+    // An atoll: a ring of reef and islets around a shallow lagoon, the ocean falling away outside.
+    // Rising gently from the lagoon to the reef, then falling steeply outside it (a smooth bend, so
+    // the reef has no seam).
+    float R = 0.34 * min(u_aspect, 1.0);
+    float r = length(p);
+    float x = r - R;
+    float q = sqrt(x * x + 0.0016);
+    B = 0.32 + 0.5 * x - 2.75 * (x + q);
+    gb = (r > 1e-4 ? p / r : vec2(0.0)) * (0.5 - 2.75 * (1.0 + x / q)) / k;
+    L = mix(0.5, 0.05, sat(S0.y));
+  }
+  float hLow = H0 + B - L;
+  float h = hLow + H1;
+  vec2 gLow = g0 + gb;
+  vec2 g = gLow + g1;
+  // Signed distance to the shore (in the field's units): above zero on land.
+  float dist = h / max(length(g), 0.25);
+  float distLow = hLow / max(length(gLow), 0.25);
+  float landM = lay == 3 ? 0.0 : smoothstep(-px, px, dist);
+  float dw = max(-dist, 0.0);
+
+  // Water: shallow over the shelf, then deep; the floor shows through the shallows.
+  float shelf = 0.04 + 0.5 * S1.x;
+  // Open sea: sand banks under the swell, shallowest at their hearts, with ripples of sand.
+  float dep = lay == 3 ? 0.12 + 0.88 * smoothstep(-0.12, 0.12 + shelf * 1.4, -h) - 0.1 * smoothstep(0.0, 0.35, h)
+    : 1.0 - exp(-max(-h, 0.0) / shelf);
+  float bed = styleFbm(s * 3.0 + 11.0, 0.0, 3);
+  dep += bed * (lay == 3 ? 0.3 : 0.12) * (1.0 - dep) * (0.4 + dep);
+  if (lay == 3) {
+    // Channels the tide has cut across the banks, branching like roots.
+    float ch = abs(styleFbm(s * 1.6 + wq * 1.5 + 13.0, 0.0, 4));
+    dep += 0.3 * (1.0 - smoothstep(0.0, 0.16, ch)) * (1.0 - smoothstep(0.35, 0.9, dep));
+  }
+  dep += styleFbm(s * 0.7 + 21.0, alpha, 2) * 0.06;
+  float wt = 0.5 + 0.5 * sat(dep);
+  vec3 col = oceanColor(wt);
+  vec3 foamC = oceanColor(0.25);
+
+  // Surf where the waves break on the shore, and lines of waves rolling in toward it.
+  float white = 0.0;
+  float surfW = 0.01 + 0.035 * S1.y;
+  if (lay != 3 && S1.y > 0.0 && dw < surfW * 8.0) {
+    float fn = styleFbm(s * 10.0 + 4.0, alpha * 2.0, 3);
+    white += S1.y * exp(-dw / surfW) * smoothstep(-0.35, 0.25, fn + 0.3 - dw / surfW * 0.15);
+  }
+  if (S1.z > 0.0) {
+    float freq = lay == 3 ? 150.0 : 60.0;
+    float spacing = TAU / freq / px;
+    float d;
+    float fade;
+    if (lay == 3) {
+      // Open sea: long rows of swell, bent a little by the currents.
+      vec2 bend = vec2(styleFbm(s * 0.5 + 71.0, 0.0, 2), styleFbm(s * 0.5 + 77.0, 0.0, 2));
+      d = dot(s + bend * 0.25, dir);
+      fade = 0.22 * smoothstep(-0.2, 0.4, styleFbm(s * 0.9 + 81.0, alpha, 2));
+    } else {
+      d = max(-distLow, 0.0);
+      float reach = 0.03 + 0.16 * S1.z;
+      // Waves show where they run over the shallows, not out over the deep.
+      fade = 0.8 * exp(-d / reach) * smoothstep(0.0, surfW * 2.0, dw) * (1.0 - landM) * smoothstep(0.85, 0.3, dep);
+    }
+    float ph = d * freq + TAU * lt * max(cyc, 0.0) * 2.0;
+    float crest = pow(0.5 + 0.5 * cos(ph), lay == 3 ? 6.0 : 18.0);
+    // Each crest breaks up into long stretches: the breaks change quickly from one crest to the
+    // next and slowly along each one.
+    vec2 along = vec2(-dir.y, dir.x);
+    vec2 bq = lay == 3 ? vec2(d * 3.0, dot(s, along) * 0.7) : s * 2.2;
+    float brk = smoothstep(-0.15, 0.4, styleFbm(bq + 31.0, alpha, 2) + 0.12);
+    float wv = S1.z * crest * brk * fade * smoothstep(2.5, 7.0, spacing);
+    if (lay == 3) col *= 1.0 + wv * 1.6 - 0.12 * S1.z * fade;
+    else white += wv;
+  }
+  // The sun glinting on the water, in clusters, twinkling.
+  if (S1.w > 0.0) {
+    vec2 gp = p / 0.004;
+    vec2 cell = floor(gp);
+    vec2 hh = hash22(cell + 17.0);
+    float zone = smoothstep(0.15, 0.55, styleFbm(p * 1.6 / z + 41.0 + u_seed * 0.01, alpha, 2) + 0.2);
+    if (hh.x > 1.0 - 0.016 * S1.w * zone) {
+      vec2 o = hash22(cell + 5.0) * 0.6 + 0.2;
+      float dd = length(gp - cell - o);
+      float tw = cyc > 0.0 ? 0.5 + 0.5 * sin(TAU * (lt * cyc * 2.0 + hh.y)) : 0.8;
+      white += exp(-dd * dd * 60.0) * tw;
+    }
+  }
+  col = mix(col, foamC, sat(white) * (1.0 - landM));
+
+  // Land: lighter at the beach, its hills lit from the upper left.
+  if (landM > 0.0) {
+    float landT = 0.11 * exp(-max(dist, 0.0) / 0.035);
+    vec3 n = normalize(vec3(-(gLow * 0.6 + g1 * 0.05) * S2.w, 1.0));
+    float shade = dot(n, normalize(vec3(-0.55, -0.6, 0.6)));
+    float tex = styleFbm(s * 5.0 + 51.0, 0.0, 3);
+    vec3 land = oceanColor(landT) * (1.0 + (shade - 0.62) * 0.9) * (0.95 + 0.1 * tex);
+    col = mix(col, max(land, 0.0), landM);
+  }
+  tv = mix(wt, 0.05, landM);
+
+  // Clouds drifting over it all, with their shadows on the surface below.
+  if (S2.x > 0.0) {
+    // Soft, fraying banks of cloud: a gently warped field, its fine detail thinning the edges.
+    vec2 cs = p * 1.7 / z + u_seed * vec2(0.031, 0.017);
+    vec2 wd = normalize(vec2(1.0, 0.3));
+    float L2 = 0.7 * max(cyc, 0.0);
+    float cover = mix(0.42, -0.12, sat(S2.x));
+    float shadow = windField(cs + vec2(-0.06, -0.09), wd, L2, lt, 0.0, 3);
+    col *= 1.0 - 0.25 * smoothstep(cover, cover + 0.3, shadow);
+    vec2 cw = vec2(styleFbm(cs * 1.1 + 61.0, 0.0, 2), styleFbm(cs * 1.1 + 67.0, 0.0, 2));
+    float c = windField(cs + cw * 0.18, wd, L2, lt, 0.0, 5);
+    float cl = smoothstep(cover, cover + 0.3, c);
+    cl *= 0.8 + 0.2 * smoothstep(-0.3, 0.3, styleFbm(cs * 6.0 + 91.0, 0.0, 2));
+    col = mix(col, mix(foamC, vec3(1.0), 0.65), cl * 0.92);
+    tv = mix(tv, 0.25, cl);
+  }
+  return max(col, 0.0);
+}
+
 #endif
 
 // Light streaks: sharp blades of prism light in rows, each split into an orange upper edge, a white
@@ -2857,6 +3036,8 @@ void main() {
 #ifdef STYLE_MODES
   } else if (u_mode == 13) {
     col = watercolor(p, tv);
+  } else if (u_mode == 17) {
+    col = oceanView(p, tv);
 #endif
   } else {
     float t;
@@ -3169,6 +3350,40 @@ vec3 tFacets(vec2 q, uint s) {
 }
 // Value noise looked at from two angles, so its grid never shows.
 float tSmooth(vec2 p, uint s) { return 0.5 * (tNoise(p, s) + tNoise(rot(0.7) * p + 31.4, s + 3u)); }
+// Ice crystals: in cells of size cell, one with chance p. Six arms (each its own length) with fine
+// barbs leaving them at 60 degrees toward the tip, shorter toward it, like frost feathers on glass.
+float tCrystals(vec2 q, float cell, float p, uint s) {
+  vec2 ci = floor(q / cell);
+  float acc = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 id = ci + vec2(float(i), float(j));
+      vec4 h = vec4(tH2(id, s), tH2(id, s + 31u));
+      if (h.z > p) continue;
+      vec2 d = q - (id + 0.2 + 0.6 * h.xy) * cell;
+      float R = cell * (0.4 + 0.75 * h.w);
+      float r = length(d);
+      if (r > R) continue;
+      // Fold the angle into one 60-degree sector: one arm stands for all six.
+      float a = atan(d.y, d.x) - h.x * 6.2832;
+      float k = floor(a / 1.0471976 + 0.5);
+      float aa = a - k * 1.0471976;
+      vec2 l = r * vec2(cos(aa), sin(aa));
+      float arm = R * (0.45 + 0.55 * fract(sin((k + 7.0) * 12.9898 + h.y * 78.233) * 43758.5453));
+      if (l.x > arm + 1.5) continue;
+      float tip = clamp(l.x / arm, 0.0, 1.0);
+      float spine = exp(-l.y * l.y / 0.5) * (1.0 - 0.55 * tip) * step(l.x, arm);
+      float sp = 2.6 + 2.6 * h.w;
+      float v = abs(l.y);
+      float u0 = l.x - v * 0.5774;
+      float du = u0 - sp * floor(u0 / sp + 0.5);
+      float len = (arm - u0) * 0.42;
+      float barb = exp(-pow(du * 0.866, 2.0) / 0.35) * step(0.0, u0) * step(u0, arm) * step(v * 1.1547, len) * (0.75 - 0.4 * tip);
+      acc = max(acc, max(spine, barb) * (0.55 + 0.45 * h.y));
+    }
+  }
+  return acc;
+}
 
 /** The texture at pp: relief (-1..1, soft light), light marks and dark marks (0..1). */
 void textureAt(vec2 pp, out float relief, out float lightM, out float darkM) {
@@ -3283,6 +3498,21 @@ void textureAt(vec2 pp, out float relief, out float lightM, out float darkM) {
     lightM = clamp(worn, 0.0, 1.0);
     float sgd;
     darkM = tSpecks(q, 40.0, 0.06, 0.4, 1.2, s + 120u, sgd) * 0.5;
+  } else if (type == 9) {
+    // Frost creeping in from the edges of the frame: a frosted veil thickest at the edges, ice
+    // crystals with feathered arms, fine needles of rime between them, and glints.
+    vec2 WH = u_res / u_unit / sc;
+    vec2 fq = (pp - u_tex3) / sc;
+    vec2 e2 = min(fq, WH - fq) / WH.y;
+    float ed = min(e2.x, e2.y);
+    float wob = (tFbm(fq / 160.0, s + 4u, 3) - 0.5) * 0.3;
+    float cover = max(smoothstep(0.36, 0.0, ed + wob), 0.1);
+    float veil = cover * cover * (0.45 + 0.55 * tFbm(q / 70.0, s + 8u, 4));
+    float cr = max(tCrystals(q, 46.0, 0.85 * cover, s + 20u), tCrystals(q + 23.0, 22.0, 0.7 * cover, s + 23u) * 0.8);
+    float rime = tScratches(q, 8.0, 0.75 * cover, 0.0, 6.3, 0.4, s + 40u) * cover;
+    float gl = tSpecks(q, 18.0, 0.04 + 0.3 * cover, 0.35, 1.0, s + 60u, sg);
+    relief = (tSmooth(q * 0.6, s + 2u) - 0.5) * 0.5 * cover + cr * 0.5 + rime * 0.3;
+    lightM = clamp(veil * 0.6 + cr * 0.95 + rime * 0.45 + gl * 1.2, 0.0, 1.0);
   }
   // Which marks show: light ones, dark ones, or both.
   float mk = u_tex2.x;
@@ -5713,7 +5943,7 @@ void main() {
     });
   }
 
-  /** The style modes' settings: four vec4s (see skyT, auroraT, flowWarp, the Retro blobs, mistT, watercolor, silkT and skylineT). */
+  /** The style modes' settings: four vec4s (see skyT, auroraT, flowWarp, the Retro blobs, mistT, watercolor, silkT, skylineT and oceanView). */
   _setStyle(p, state, loopT) {
     const R = Renderer;
     const S = this.styleData;
@@ -5749,6 +5979,11 @@ void main() {
       S.set([k.folds, k.depth, k.drape, cyc(k.speed)], 0);
       S.set([k.angle * rad, k.gather, k.closeup, k.light * rad], 4);
       S.set([k.lustre, k.highlights, k.weave, 0], 8);
+    } else if (mode === 'ocean' && st.ocean) {
+      const k = st.ocean;
+      S.set([k.scale, k.land, k.detail, cyc(k.speed)], 0);
+      S.set([k.shallows, k.surf, k.waves, k.sparkle], 4);
+      S.set([k.clouds, R.OCEAN_LAYOUTS[k.layout] ?? 0, k.angle * rad, k.relief], 8);
     } else if (mode === 'skyline' && st.skyline) {
       const k = st.skyline;
       S.set([k.height, k.density, k.windows, cyc(k.twinkle)], 0);
