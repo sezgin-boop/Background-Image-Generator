@@ -411,12 +411,6 @@ const OCEAN = {
 // blurred, under heavy grain). Colors: sky, light, haze, sea, deep.
 const SEA = {
   SHORE: ['#f7f2ea', '#ece4d6', '#d3ddd9', '#a8c3c3', '#7a9c9f'],
-  TEAL: ['#eef3f2', '#d3e3e2', '#9fc2c4', '#5e9599', '#2f6a70'],
-  DAWN: ['#fbf3ee', '#efe2e2', '#cfd9dc', '#a7bfc6', '#7d9cab'],
-  PEARL: ['#f6f4f1', '#ebe7e6', '#d6dad9', '#bcc7c8', '#97a8ab'],
-  FOG: ['#f8faf9', '#e2e8e6', '#c8d5d4', '#b0c4c4', '#9db5b6'],
-  SAGE: ['#f6f8f6', '#d8dfdb', '#c3cfcb', '#b2c1bd', '#a3b5b2'],
-  GLASS: ['#f7faf9', '#dbe8e6', '#a9cbca', '#79a9ab', '#4f8589'],
 };
 function seaPreset(id, name, colors, seed, sc = {}, o = {}) {
   return {
@@ -1782,15 +1776,8 @@ export const SCENE_PRESETS = [
     state: earthTone(EARTH.BURGUNDY_VELVET),
     controls: earthControls(EARTH.BURGUNDY_VELVET),
   },
-  // ---- Sea: misty watercolor seas and grainy sea mist, from the user's references.
-  seaPreset('sea-glimmer', 'Sea Glimmer', SEA.FOG, 3, { horizon: 0.2, haze: 0.6, waves: 0, glints: 1, softness: 0.7, washes: 0.5 }, { paper: 0.6, blur: 0.1 }),
-  seaPreset('foam-lines', 'Foam Lines', SEA.FOG, 5, { horizon: 0.18, haze: 0.45, waves: 0.85, length: 0.6, softness: 0.4 }, { paper: 0.6, blur: 0.08 }),
+  // ---- Sea: grainy sea mist and a hazy shore, from the user's references.
   seaPreset('shore-haze', 'Shore Haze', SEA.SHORE, 7, { horizon: 0.42, haze: 0.85, waves: 0.16, softness: 0.75, washes: 0.8 }, { paper: 0.5 }),
-  seaPreset('wind-lines', 'Wind Lines', SEA.SAGE, 9, { horizon: 0, waves: 0.6, length: 0.6, angle: -58, softness: 0.5 }, { paper: 0.6, blur: 0.08 }),
-  seaPreset('teal-depths', 'Teal Depths', SEA.TEAL, 11, { horizon: 0, waves: 0.22, length: 0.6, angle: -20, softness: 0.8, washes: 0.9 }),
-  seaPreset('dawn-sea', 'Dawn Sea', SEA.DAWN, 13, { horizon: 0.36, haze: 0.7, waves: 0.45, glints: 0.35, softness: 0.6 }),
-  seaPreset('glass-tide', 'Glass Tide', SEA.GLASS, 15, { horizon: 0.24, haze: 0.5, waves: 0.75, length: 0.55, softness: 0.45, washes: 0.7 }, { paper: 0.55 }),
-  seaPreset('pearl-glimmer', 'Pearl Glimmer', SEA.PEARL, 17, { horizon: 0.3, haze: 0.75, waves: 0.25, glints: 0.6, softness: 0.75, washes: 0.6 }, { paper: 0.55, blur: 0.1 }),
   seaOpal('opal-tide', 'Opal Tide', [[0.05, 0.08, '#2f777e', 'Teal'], [0.92, 0.4, '#2e7980', 'Teal'], [0.88, 0.95, '#245f66', 'Deep'], [0.38, 0.32, '#c9dcdf', 'Pearl'], [0.3, 0.58, '#ddd5d8', 'Blush'], [0.26, 0.8, '#e2dccb', 'Sand'], [0.55, 0.85, '#cfe0e1', 'Pearl'], [0.6, 0.15, '#86b5b7', 'Mist'], [0.68, 0.6, '#5f9ea2', 'Mist']], 4),
   seaMist('grain-mist', 'Grain Mist', [[0, '#9fb6b8', 'Mist'], [0.3, '#d9e2e0', 'Light'], [0.5, '#b4c6c6', 'Mist'], [0.7, '#e8e6e8', 'Light'], [1, '#8fa9ad', 'Shade']], 3),
   seaMist('pearl-mist', 'Pearl Mist', [[0, '#b7c3c9', 'Mist'], [0.3, '#e4e2ea', 'Light'], [0.5, '#c3cdd3', 'Mist'], [0.7, '#ece7e9', 'Light'], [1, '#a3b5bb', 'Shade']], 21),
