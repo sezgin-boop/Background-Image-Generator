@@ -249,6 +249,19 @@ export function styleControls(store) {
     R('seascape', 'softness', { label: 'Softness', min: 0, max: 1, step: 0.01, hint: 'Crisp dry-brush lines at 0, wet and soft at 1' }),
     R('seascape', 'washes', { label: 'Washes', min: 0, max: 1, step: 0.01, hint: 'Uneven patches of lighter and darker paint' }),
     R('seascape', 'speed', { label: 'Glimmer', min: 0, max: 4, step: 1, integer: true, when: (s) => is('seascape')(s) && motion(s), hint: 'How many times the light on the waves comes and goes per loop', format: cycles('Still') }),
+    // Folds
+    R('folds', 'sheets', { label: 'Sheets', min: 1, max: 4, step: 1, integer: true }),
+    R('folds', 'angle', { label: 'Angle', min: -90, max: 90, step: 1, unit: '°' }),
+    R('folds', 'bend', { label: 'Bend', min: 0, max: 1.5, step: 0.01, hint: 'How strongly the sheets curve' }),
+    R('folds', 'wave', { label: 'Wave', min: 0, max: 1, step: 0.01, hint: 'An S-shaped ripple along each edge' }),
+    R('folds', 'spacing', { label: 'Spacing', min: 0, max: 1, step: 0.01 }),
+    R('folds', 'offset', { label: 'Position', min: -0.6, max: 0.6, step: 0.01 }),
+    R('folds', 'sheen', { label: 'Light', min: 0, max: 1, step: 0.01, hint: 'How bright the light rolling along the edges is' }),
+    R('folds', 'softness', { label: 'Light width', min: 0, max: 1, step: 0.01, hint: 'How far the light spreads from each edge before the shade' }),
+    R('folds', 'depth', { label: 'Depth', min: 0, max: 1, step: 0.01, hint: 'How deep the shade is away from the light' }),
+    R('folds', 'shadow', { label: 'Shadow', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The soft shadow each sheet casts on what lies beneath' }),
+    R('folds', 'rim', { label: 'Filament', min: 0, max: 1, step: 0.01, format: offOr, hint: 'A thin bright line running alongside the front sheet' }),
+    R('folds', 'speed', { label: 'Sway', min: 0, max: 4, step: 1, integer: true, when: (s) => is('folds')(s) && motion(s), hint: 'How many times the sheets sway per loop', format: cycles('Still') }),
     // Ocean
     segmented(store, { path: 'style.ocean.layout', label: 'Shore', when: is('ocean'), hint: 'A coastline, scattered islands, a ring of reef around a lagoon, or open sea with swell', options: [
       { value: 'coast', label: 'Coast' }, { value: 'islands', label: 'Islands' }, { value: 'atoll', label: 'Atoll' }, { value: 'open', label: 'Open sea' },

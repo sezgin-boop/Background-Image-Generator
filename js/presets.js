@@ -506,6 +506,64 @@ function petalsPreset(id, name, pts, seed, wc = {}, o = {}) {
     ],
   };
 }
+// ---- Flowing folds, from the user's phone wallpaper reference: the Folds style, smooth sheets curving
+// over one another with crisp edges catching the light, deep soft shade and shadow, and a thin bright
+// filament, softened a touch and under fine grain. Colors run from the darkest shade to the light.
+const FOLDS = {
+  SLATE: ['#1b252b', '#22323a', '#3a5d64', '#7f9f9b', '#c9d0c2', '#e9e7da'],
+  MIDNIGHT: ['#11151f', '#1a2233', '#34466a', '#7286ad', '#bcc6dc', '#eef0f6'],
+  PLUM: ['#1d1419', '#2c1d26', '#5a3a4c', '#9a6f86', '#d6b9c4', '#f3e6ea'],
+  FOREST: ['#141c16', '#1d2a21', '#3a5644', '#7a9682', '#c8d3bf', '#eeeedf'],
+  MOCHA: ['#1e1714', '#2c221d', '#5a4538', '#9b8170', '#d6c6b4', '#f3ece2'],
+  GRAPHITE: ['#141414', '#1e1e20', '#3b3c40', '#7c7d82', '#c4c4c6', '#f0efec'],
+  ROSE: ['#1f1416', '#2e1c20', '#6a3b45', '#b07a84', '#e6c3c4', '#f7ebe8'],
+};
+function foldsPreset(id, name, colors, seed, f = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'folds', 'gradient'],
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
+      shape: { mode: 'folds', zoom: 1, wrap: 'clamp', repeat: 1 },
+      style: { folds: { sheets: 2, bend: 0.5, wave: 0.4, angle: -30, softness: 0.4, rim: 0.6, shadow: 0.7, sheen: 0.9, depth: 0.82, spacing: 0.4, offset: 0, speed: 1, ...f } },
+      distort: { warp: 0, liquid: 0, seed, blur: o.blur ?? 0.08 },
+      effects: { grain: o.grain ?? 0.07, grainBlend: 'softLight', glow: 0, vignette: 0.12 },
+      anim: { evolve: 0, drift: 0, duration: 16 },
+    },
+    controls: [
+      C.stop(0, 'Background'), C.stop(1, 'Shade'), C.stop(2, 'Deep'), C.stop(3, 'Mid'), C.stop(4, 'Light'), C.stop(5, 'Highlight'),
+      C.int('style.folds.sheets', 'Sheets', 1, 4), C.num('style.folds.angle', 'Angle', -90, 90, 1, { unit: '°' }), C.num('style.folds.bend', 'Bend', 0, 1.5),
+      C.num('style.folds.wave', 'Wave', 0, 1), C.num('style.folds.spacing', 'Spacing', 0, 1), C.num('style.folds.offset', 'Position', -0.6, 0.6),
+      C.num('style.folds.sheen', 'Light', 0, 1), C.num('style.folds.softness', 'Light width', 0, 1), C.num('style.folds.depth', 'Depth', 0, 1),
+      C.num('style.folds.shadow', 'Shadow', 0, 1), C.num('style.folds.rim', 'Filament', 0, 1), ctl.blur, ctl.grain, C.int('distort.seed', 'Seed', 0, 999),
+      C.int('style.folds.speed', 'Sway', 0, 4, { when: onMotion, hint: 'How many times the sheets sway per loop' }), ctl.speed,
+    ],
+  };
+}
+// ---- Garden Haze, from the user's motion-blurred flower references: petals and leaves swept past the
+// lens, like a photo taken while moving. Mesh points [x, y, color, role] are smeared into long streaks
+// (warp stretched along one direction, then a motion blur along the same direction), softly blurred,
+// under fine film grain. o.broad gives wide, smooth bands instead of fine streaks.
+function gardenHaze(id, name, pts, seed, o = {}) {
+  const broad = !!o.broad;
+  const angle = o.angle ?? 120;
+  return {
+    id, name, tags: ['new', 'garden-haze', 'gradient'],
+    state: {
+      gradient: meshStops(pts),
+      shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.35, zoom: 1 },
+      distort: filmDistort({ warp: o.warp ?? (broad ? 0.5 : 0.9), warpScale: o.scale ?? (broad ? 0.35 : 1.5), warpDetail: 2, liquid: o.liquid ?? (broad ? 0.25 : 0.4), warpStretch: o.stretch ?? (broad ? 1.6 : 2), warpStretchAngle: angle, blur: o.blur ?? (broad ? 0.34 : 0.3), motionBlur: o.motion ?? (broad ? 0.95 : 0.85), motionAngle: angle, seed }),
+      effects: filmEffects({ grain: o.grain ?? 0.24 }),
+      anim: filmAnim({ drift: 0.04, meshMotion: 0.2 }),
+    },
+    controls: [
+      ...roleColors(pts),
+      C.num('distort.motionBlur', 'Motion blur', 0, 1, 0.005, { hint: 'How far the colors are swept along the direction' }),
+      { kind: 'slider', paths: ['distort.motionAngle', 'distort.warpStretchAngle'], label: 'Direction', min: 0, max: 180, step: 1, unit: '°' },
+      C.num('distort.warpStretch', 'Streaks', 0, 3), C.num('distort.warpScale', 'Streak size', 0.2, 3, 0.01, { hint: 'Wide bands at the left, fine petal-like streaks at the right' }),
+      ctl.warp, ctl.blur, ctl.grain, C.int('distort.seed', 'Seed', 0, 999), ...filmMotion,
+    ],
+  };
+}
 // ---- Moody botanicals, from the user's nature references (soft-focus flowers, foliage and
 // pressed plants in sage, moss, navy, amber and ink, on paper): the Watercolor style with its round
 // translucent petals (each petal its own layer, darker where they overlap), flower hearts of their
@@ -893,6 +951,8 @@ export const PRESET_CATEGORIES = [
   { id: 'sea', label: 'Sea' },
   { id: 'petals', label: 'Petals' },
   { id: 'waves', label: 'Pastel waves' },
+  { id: 'garden-haze', label: 'Garden Haze' },
+  { id: 'folds', label: 'Flowing folds' },
   { id: 'terra', label: 'Moody botanicals' },
   { id: 'ocean', label: 'Ocean' },
   { id: 'ink', label: 'Watercolor ink' },
@@ -1796,6 +1856,30 @@ export const SCENE_PRESETS = [
   petalsPreset('amber-poppies', 'Amber Poppies', [[0.5, 0.5, '#f0e6d4', 'Paper'], [0.34, 0.3, '#d9a35b', 'Amber'], [0.72, 0.46, '#e2b678', 'Honey'], [0.38, 0.74, '#c88a45', 'Amber']], 12, { size: 0.3, petals: 5, pigment: 0.85, wetness: 0.65 }),
   petalsPreset('sage-leaves', 'Sage Leaves', [[0.5, 0.5, '#eee8da', 'Paper'], [0.3, 0.25, '#8a9a74', 'Sage'], [0.7, 0.3, '#a3b08a', 'Pale'], [0.5, 0.55, '#7a8f86', 'Grey'], [0.22, 0.78, '#9aa983', 'Pale'], [0.76, 0.8, '#6e8469', 'Sage']], 13, { form: 'leaf', size: 0.28, pigment: 0.75 }),
   petalsPreset('single-bloom', 'Single Bloom', [[0.5, 0.5, '#f5ede6', 'Paper'], [0.5, 0.47, '#e39aa8', 'Bloom']], 14, { size: 0.38, petals: 5, pigment: 0.8, wetness: 0.6 }, { vignette: 0.12 }),
+  // ---- Flowing folds: smooth sheets of light, from the user's phone wallpaper reference.
+  foldsPreset('slate-fold', 'Slate Fold', FOLDS.SLATE, 19, { sheets: 2, angle: -55, bend: 0.7, wave: 0.3 }),
+  foldsPreset('sage-curve', 'Sage Curve', FOLDS.SLATE, 8, { sheets: 1, angle: 40, bend: 0.8, wave: 0.2 }),
+  foldsPreset('teal-ribbon', 'Teal Ribbon', FOLDS.SLATE, 69, { sheets: 1, angle: -20, bend: 1, wave: 0.1 }),
+  foldsPreset('mist-layers', 'Mist Layers', FOLDS.SLATE, 80, { sheets: 3, angle: -45, bend: 0.4, wave: 0.6 }),
+  foldsPreset('night-fold', 'Night Fold', FOLDS.MIDNIGHT, 63, { sheets: 2, angle: 60, bend: 0.9, wave: 0.2 }),
+  foldsPreset('plum-fold', 'Plum Fold', FOLDS.PLUM, 107, { sheets: 2, angle: -80, bend: 0.5, wave: 0.3 }),
+  foldsPreset('forest-fold', 'Forest Fold', FOLDS.FOREST, 129, { sheets: 3, angle: 35, bend: 0.8, wave: 0.3 }),
+  foldsPreset('mocha-fold', 'Mocha Fold', FOLDS.MOCHA, 52, { sheets: 2, angle: -70, bend: 0.3, wave: 0.7 }),
+  foldsPreset('graphite-fold', 'Graphite Fold', FOLDS.GRAPHITE, 36, { sheets: 3, angle: 20, bend: 0.6, wave: 0.5 }),
+  foldsPreset('rose-gold-fold', 'Rose Gold Fold', FOLDS.ROSE, 96, { sheets: 2, angle: 15, bend: 0.6, wave: 0.4 }),
+  // ---- Garden Haze: flowers swept past the lens, from the user's references.
+  gardenHaze('garden-light', 'Garden Light', [[0, 0.62, '#e3a83c', 'Gold'], [0.1, 0.78, '#d8b46a', 'Gold'], [0.3, 0.2, '#c6cbec', 'Haze'], [0.45, 0.45, '#a8b1dc', 'Blue'], [0.62, 0.12, '#4f5d9e', 'Deep'], [0.78, 0.5, '#7e8bc8', 'Blue'], [0.6, 0.82, '#5f6caa', 'Deep'], [0.35, 0.95, '#dadcf0', 'Haze'], [0.95, 0.04, '#b8834e', 'Amber'], [0.95, 0.9, '#909ad2', 'Blue']], 3, { broad: true, angle: 40 }),
+  gardenHaze('lilac-motion', 'Lilac Motion', [[0.1, 0.1, '#9d7cb8', 'Purple'], [0.45, 0.15, '#d8a7d9', 'Lilac'], [0.85, 0.2, '#c99bd0', 'Lilac'], [0.7, 0.45, '#2e2b27', 'Shadow'], [0.3, 0.5, '#c590c2', 'Pink'], [0.95, 0.55, '#3a3a2c', 'Shadow'], [0.15, 0.82, '#8f6aa8', 'Purple'], [0.5, 0.85, '#34362a', 'Shadow'], [0.85, 0.9, '#b67bb9', 'Pink'], [0.05, 0.45, '#8a70b0', 'Purple']], 5, { broad: true, angle: 150 }),
+  gardenHaze('rose-color', 'Rose Color', [[0.05, 0.1, '#2a1a18', 'Shadow'], [0.4, 0.15, '#c4555c', 'Rose'], [0.75, 0.2, '#e2858c', 'Pink'], [0.95, 0.05, '#3a2220', 'Shadow'], [0.2, 0.5, '#8c2128', 'Red'], [0.55, 0.45, '#d36572', 'Pink'], [0.85, 0.6, '#c24b51', 'Rose'], [0.15, 0.9, '#1a2412', 'Leaf'], [0.6, 0.85, '#b93b45', 'Red'], [0.95, 0.95, '#2f5b1f', 'Leaf']], 7, { broad: true, angle: 165 }),
+  gardenHaze('peony-streaks', 'Peony Streaks', [[0.1, 0.1, '#d9637a', 'Pink'], [0.5, 0.15, '#2d3e26', 'Leaf'], [0.85, 0.25, '#e07a8c', 'Pink'], [0.3, 0.45, '#1e2a18', 'Shadow'], [0.65, 0.5, '#c95a70', 'Pink'], [0.15, 0.75, '#5a7040', 'Leaf'], [0.5, 0.85, '#e88a9a', 'Pink'], [0.9, 0.8, '#2a3a22', 'Leaf']], 9, { angle: 120 }),
+  gardenHaze('blush-sweep', 'Blush Sweep', [[0.1, 0.1, '#d8bfa6', 'Cream'], [0.6, 0.1, '#f2cddb', 'Blush'], [0.3, 0.4, '#8a8a4a', 'Olive'], [0.75, 0.45, '#f0c6d6', 'Blush'], [0.2, 0.8, '#e9b4c6', 'Pink'], [0.6, 0.85, '#f5d6e2', 'Blush'], [0.95, 0.7, '#d998b0', 'Pink'], [0.45, 0.6, '#a89a70', 'Olive']], 11, { angle: 125, scale: 1, stretch: 1.6 }),
+  gardenHaze('fern-light', 'Fern Light', [[0.2, 0.15, '#a9b982', 'Sage'], [0.6, 0.1, '#2b4a2b', 'Leaf'], [0.5, 0.4, '#dce6bc', 'Light'], [0.85, 0.5, '#4b6b3b', 'Leaf'], [0.2, 0.65, '#c9d9a9', 'Light'], [0.6, 0.85, '#0f1b10', 'Shadow'], [0.9, 0.9, '#1b2b19', 'Shadow'], [0.05, 0.95, '#8ba171', 'Sage']], 13, { angle: 95, scale: 0.9, stretch: 1.4 }),
+  gardenHaze('lavender-field', 'Lavender Field', [[0.1, 0.1, '#9f9ec0', 'Lavender'], [0.45, 0.2, '#4f5d4c', 'Leaf'], [0.8, 0.15, '#b4b2d6', 'Lavender'], [0.3, 0.5, '#8486a8', 'Blue'], [0.7, 0.55, '#5f735f', 'Leaf'], [0.15, 0.85, '#adabcd', 'Lavender'], [0.55, 0.85, '#7d8ab0', 'Blue'], [0.95, 0.85, '#3e4a3a', 'Shadow']], 15, { angle: 110 }),
+  gardenHaze('indigo-night', 'Indigo Night', [[0.1, 0.1, '#191823', 'Night'], [0.45, 0.2, '#5a578a', 'Indigo'], [0.85, 0.15, '#2a2838', 'Night'], [0.3, 0.5, '#8e8bb8', 'Lavender'], [0.7, 0.55, '#3d3a56', 'Indigo'], [0.15, 0.85, '#4a4766', 'Indigo'], [0.6, 0.85, '#a9a6cc', 'Lavender'], [0.95, 0.75, '#14131c', 'Night']], 17, { angle: 75 }),
+  gardenHaze('apricot-bloom', 'Apricot Bloom', [[0.1, 0.1, '#f2a066', 'Apricot'], [0.5, 0.1, '#fbd2b2', 'Peach'], [0.9, 0.2, '#e9853f', 'Orange'], [0.3, 0.5, '#f7c296', 'Peach'], [0.7, 0.5, '#c8803f', 'Amber'], [0.15, 0.85, '#ef8a45', 'Orange'], [0.6, 0.85, '#fde0c6', 'Peach'], [0.95, 0.85, '#f1b081', 'Apricot']], 19, { angle: 135, scale: 0.9 }),
+  gardenHaze('red-dahlia', 'Red Dahlia', [[0.1, 0.1, '#2a120d', 'Shadow'], [0.45, 0.15, '#b03a3e', 'Red'], [0.8, 0.2, '#5b2721', 'Wine'], [0.3, 0.5, '#c2575a', 'Red'], [0.7, 0.55, '#1c1812', 'Shadow'], [0.15, 0.85, '#862a29', 'Wine'], [0.6, 0.85, '#d06a68', 'Red'], [0.95, 0.85, '#2f3a1c', 'Leaf']], 21, { angle: 100 }),
+  gardenHaze('crocus-glow', 'Crocus Glow', [[0.1, 0.1, '#b39fcd', 'Lilac'], [0.45, 0.05, '#f0a640', 'Saffron'], [0.85, 0.2, '#d4bbd8', 'Lilac'], [0.3, 0.5, '#9a82a8', 'Violet'], [0.7, 0.5, '#dcc4de', 'Lilac'], [0.15, 0.85, '#c8a2a6', 'Rose'], [0.6, 0.88, '#b79fca', 'Lilac'], [0.95, 0.8, '#e8b04a', 'Saffron']], 23, { broad: true, angle: 60, scale: 0.7 }),
+  gardenHaze('sage-meadow', 'Sage Meadow', [[0.1, 0.1, '#3f4226', 'Moss'], [0.5, 0.15, '#8d9265', 'Sage'], [0.85, 0.2, '#5b5d39', 'Moss'], [0.3, 0.5, '#a8a07e', 'Straw'], [0.7, 0.55, '#6d673d', 'Moss'], [0.15, 0.85, '#2a3018', 'Shadow'], [0.55, 0.85, '#9b9b74', 'Sage'], [0.95, 0.85, '#c2b79a', 'Straw']], 25, { angle: 80 }),
   // ---- Moody botanicals: soft-focus flowers, foliage and pressed plants, from the user's nature references.
   terraWash('pale-bloom', 'Pale Bloom', [[0.5, 0.5, '#d9d3c3', 'Paper'], [0.4, 0.52, '#ebe9e2', 'Petals']], 3, { size: 0.95, pigment: 0.8, edges: 1.2, wetness: 0.55, centerMix: 1, center: '#57492a', stamens: 0.4, granulation: 0.6 }, { paper: 0.55, petals: true }),
   terraWash('ink-anemone', 'Ink Anemone', [[0.5, 0.5, '#6f7d6a', 'Paper'], [0.3, 0.78, '#5d7559', 'Leaf'], [0.45, 0.32, '#c9d0d8', 'Petals']], 5, { size: 0.95, petals: 6, pigment: 0.9, under: 1, centerMix: 1, center: '#1c2240', stamens: 1, wetness: 0.7 }, { blur: 0.3, paper: 0.4, petals: true }),

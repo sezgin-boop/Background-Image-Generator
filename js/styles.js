@@ -14,7 +14,7 @@
 // deepest folds. In Watercolor the first color is the paper and each other color is a wash of
 // pigment around its own dot on the canvas.
 
-export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape'];
+export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds'];
 
 export const STYLE_INFO = {
   sky: { label: 'Sky', hint: 'Soft clouds drifting over a sky that gets lighter toward the horizon. Colors run from the clouds to the top of the sky.' },
@@ -25,6 +25,7 @@ export const STYLE_INFO = {
   watercolor: { label: 'Watercolor', hint: 'Washes of paint on paper. The first color is the paper; every other color is a wash around its dot: drag the dots to move the paint.' },
   silk: { label: 'Silk', hint: 'Fabric draped in soft folds with a sheen. Colors run from the highlights to the deepest folds.' },
   skyline: { label: 'Skyline', hint: 'A city against the sky with lit windows and a reflection in the water. Colors run from the sun and windows through the sky to the nearest buildings.' },
+  folds: { label: 'Folds', hint: 'Smooth sheets curving over one another with a crisp edge, light rolling along it, a soft shadow beneath and a thin bright filament. Colors run from the darkest shade to the brightest light.' },
   seascape: { label: 'Seascape', hint: 'A misty sea painted in watercolor: a soft horizon in haze, thin lines of foam and glints on the waves, or the sea seen from above. Colors run from the sky and the light on the waves to the nearest, deepest water.' },
   ocean: { label: 'Ocean', hint: 'The sea seen from high above: a coast, islands or an atoll, with surf on the shore, waves rolling in and clouds drifting over. Colors run from the land through the surf and the shallows to the deepest water.' },
 };
@@ -126,6 +127,16 @@ export const STYLE_PALETTES = {
     P('Rain', ['#f4e6c4', '#95abc0', '#56697d', '#2f3d4c', '#141c24']),
     P('Mint dawn', ['#fffdf2', '#d9f5ea', '#94d2ca', '#4f7f8a', '#1f3640']),
   ],
+  folds: [
+    P('Slate & sage', ['#1b252b', '#22323a', '#3a5d64', '#7f9f9b', '#c9d0c2', '#e9e7da']),
+    P('Midnight', ['#11151f', '#1a2233', '#34466a', '#7286ad', '#bcc6dc', '#eef0f6']),
+    P('Plum', ['#1d1419', '#2c1d26', '#5a3a4c', '#9a6f86', '#d6b9c4', '#f3e6ea']),
+    P('Forest', ['#141c16', '#1d2a21', '#3a5644', '#7a9682', '#c8d3bf', '#eeeedf']),
+    P('Mocha', ['#1e1714', '#2c221d', '#5a4538', '#9b8170', '#d6c6b4', '#f3ece2']),
+    P('Graphite', ['#141414', '#1e1e20', '#3b3c40', '#7c7d82', '#c4c4c6', '#f0efec']),
+    P('Rose gold', ['#1f1416', '#2e1c20', '#6a3b45', '#b07a84', '#e6c3c4', '#f7ebe8']),
+    P('Ocean', ['#0c1820', '#13263a', '#1f4d6e', '#4f8fb4', '#a8d0e2', '#eef8fb']),
+  ],
   seascape: [
     P('Sea mist', ['#f2f4f2', '#e3eae8', '#c4d4d3', '#a3bcbd', '#7f9ea2']),
     P('Teal tide', ['#eef3f2', '#d3e3e2', '#9fc2c4', '#5e9599', '#2f6a70']),
@@ -185,6 +196,7 @@ const SURPRISE = {
   mist: (r, k, pick, rand) => ({ ...k, ranges: Math.round(r(3, 7)), horizon: r(0.3, 0.55), peaks: r(0.4, 0.8), sharpness: r(0.1, 0.8), haze: r(0.4, 0.85), sun: rand() < 0.25 ? 0 : r(0.3, 0.7), sunX: r(0.15, 0.85) }),
   watercolor: (r, k, pick) => ({ ...k, wash: pick(['wet', 'wet', 'pools', 'glaze']), size: r(0.25, 0.5), wetness: r(0.3, 0.7), pigment: r(0.65, 1), edges: r(0.3, 1), blooms: r(0, 0.7), granulation: r(0.2, 0.6) }),
   silk: (r, k) => ({ ...k, folds: r(0.15, 0.6), depth: r(0.4, 0.8), drape: r(0.2, 0.7), angle: Math.round(r(-60, 60)), gather: r(0, 0.6), closeup: r(0, 0.4), light: Math.round(r(-120, 60)), lustre: r(0.3, 0.9), highlights: r(0.4, 0.9) }),
+  folds: (r, k, pick) => ({ ...k, sheets: pick([1, 2, 2, 3]), bend: r(0.3, 1), wave: r(0.1, 0.7), angle: Math.round(r(-80, 80)), softness: r(0.3, 0.7), rim: r(0, 0.8), shadow: r(0.4, 0.8), sheen: r(0.7, 1), depth: r(0.5, 0.85), spacing: r(0.2, 0.6), offset: r(-0.15, 0.15) }),
   seascape: (r, k, pick, rand) => ({ ...k, horizon: rand() < 0.25 ? 0 : r(0.2, 0.45), haze: r(0.3, 0.8), waves: r(0.3, 0.8), glints: rand() < 0.4 ? r(0.3, 0.9) : 0, length: r(0.3, 0.8), angle: Math.round(r(-50, 0)), softness: r(0.3, 0.8), washes: r(0.3, 0.9) }),
   ocean: (r, k, pick) => ({ ...k, layout: pick(['coast', 'coast', 'islands', 'atoll', 'open']), scale: r(0.3, 0.75), land: r(0.3, 0.6), detail: r(0.4, 0.9), angle: Math.round(r(-180, 180)), shallows: r(0.25, 0.7), surf: r(0.35, 0.9), waves: r(0.2, 0.8), sparkle: r(0, 0.5), relief: r(0.2, 0.8) }),
   skyline: (r, k, pick, rand) => ({ ...k, city: pick(['downtown', 'downtown', 'towers', 'oldtown']), rows: Math.round(r(2, 3)), height: r(0.35, 0.7), density: r(0.3, 0.7), windows: r(0.2, 0.7), horizon: r(0.62, 0.8), haze: r(0.3, 0.8), sun: rand() < 0.4 ? 0 : r(0.3, 0.7), sunX: r(0.15, 0.85), water: rand() < 0.3 ? 0 : r(0.4, 0.9) }),
