@@ -308,8 +308,8 @@ body.lp { background: var(--d-07070a); }
 .lp-kit.active { border-color: rgba(224, 96, 154, 0.7); background: rgba(224, 96, 154, 0.12); color: var(--w-ffffff); }
 .lp-kit-ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, #e0609a, #b06be6); color: #fff; }
 .lp-kit-t { display: flex; flex-direction: column; min-width: 0; }
-.lp-kit-t b { font-size: 12px; font-weight: 650; line-height: 1.25; }
-.lp-kit-t small { color: var(--muted); font-size: 10.5px; }
+.lp-kit-t b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 12px; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+.lp-kit-t small { overflow: hidden; color: var(--muted); font-size: 10.5px; white-space: nowrap; text-overflow: ellipsis; }
 .lp-niche-box { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(var(--ink-rgb), 0.03); }
 .lp-niche-box .subhead { margin: 0; }
 .lp-niche-bgs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
@@ -939,7 +939,7 @@ body.lp { background: var(--d-07070a); }
 .lp-tl-loop span { position: absolute; right: 4px; top: -12px; color: var(--t-6ee7b7); font-size: 10px; }
 .lp-tl-key { position: absolute; top: 8px; width: 12px; height: 12px; margin-left: -6px; padding: 0; border: 0; border-radius: 2px; transform: rotate(45deg); background: #ffd66b; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45); cursor: grab; z-index: 1; }
 .lp-tl-key:hover { background: #fff1b8; }
-.lp-tl-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ff5ea8; pointer-events: none; z-index: 3; }
+.lp-tl-playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: #ff5ea8; pointer-events: none; z-index: 3; }
 .lp-tl-playhead span { position: absolute; top: 0; left: -5px; width: 12px; height: 10px; border-radius: 2px 2px 6px 6px; background: #ff5ea8; }
 /* Fingers: bars, diamonds and the ruler follow the drag (the rows still scroll up and down), and
    the small ones are easier to catch. */

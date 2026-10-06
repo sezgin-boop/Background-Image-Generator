@@ -325,6 +325,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     mineChip.hidden = !designs.list().length;
     layoutBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === layout));
     clearBtn.hidden = !search.value;
+    searchBox.classList.toggle('has-query', !!search.value);
     shelves.hidden = !useShelves;
     grid.hidden = useShelves || !list.length;
     gridHead.hidden = useShelves || (!q && filter === 'all');

@@ -35,6 +35,19 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
     'Nothing is animated yet. Click the ◆ next to any setting (or pick one above) to add a keyframe at the playhead, move the playhead, change the value, and it animates. Right-click a ◆ for a looping wave.');
   const playhead = h('div', { class: 'keys-playhead' });
   const lanesOverlay = h('div', { class: 'keys-overlay' }, playhead);
+  // The playhead slides with a transform in pixels of the lanes' width (kept up to date): moving it
+  // with `left` laid the page out on every frame.
+  let laneW = 0;
+  let headT = 0;
+  let headX = '';
+  const placeHead = () => {
+    const x = `translateX(${(headT * laneW).toFixed(1)}px)`;
+    if (x !== headX) playhead.style.transform = headX = x;
+  };
+  new ResizeObserver(() => {
+    laneW = lanesOverlay.clientWidth;
+    placeHead();
+  }).observe(lanesOverlay);
   const body = h('div', { class: 'keys-body' }, h('div', { class: 'keys-grid' }, rulerRow, rows, lanesOverlay), empty);
   const inspector = h('div', { class: 'keys-inspector' });
   const panel = h('div', { class: 'keys-panel', hidden: true, tabindex: '-1', 'aria-label': 'Keyframe editor' }, head, body, inspector);
@@ -441,7 +454,8 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
     /** Per frame: move the playhead and highlight keys under it. */
     tick(t) {
       if (!open) return;
-      playhead.style.left = `${t * 100}%`;
+      headT = t;
+      placeHead();
     },
   };
 }

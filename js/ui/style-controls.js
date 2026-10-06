@@ -2,7 +2,7 @@
 // style's own palettes as small live previews, and a few plain sliders for how it looks and moves.
 
 import { h, icon, toast } from './dom.js';
-import { slider, segmented, note, custom } from './controls.js';
+import { slider, segmented, note, custom, color } from './controls.js';
 import { STYLE_MODES, STYLE_INFO, STYLE_PALETTES, applyStylePalette, surpriseStyle } from '../styles.js';
 import { clone } from '../state.js';
 import { renderThumbnailAsync } from '../export.js';
@@ -122,6 +122,7 @@ function paletteChips(store, mode) {
 
 const cycles = (off) => (v) => (v > 0 ? `${v}×` : off);
 const offOr = (v) => (v > 0 ? v.toFixed(2) : 'Off');
+const wcFlowers = (s) => ['flower', 'sprig', 'garden', 'pond'].includes(s.style.watercolor.form);
 
 /** "New Sky": another of the style's palettes with new settings and a new seed. */
 function surpriseButton(store, mode) {
@@ -188,6 +189,20 @@ export function styleControls(store) {
     segmented(store, { path: 'style.watercolor.wash', label: 'Wash', when: is('watercolor'), hint: 'Wet wash bleeds softly, Pools dries with dark edges, Glaze lays smooth, even color', options: [
       { value: 'wet', label: 'Wet wash' }, { value: 'pools', label: 'Pools' }, { value: 'glaze', label: 'Glaze' },
     ] }),
+    segmented(store, { path: 'style.watercolor.form', label: 'Shape', when: is('watercolor'), hint: 'Each wash as a loose patch, a flower, a flower on a stem, a leaf, flowers among leaves, a cluster of small dabs like foliage, or lily pads with little flowers', options: [
+      { value: 'wash', label: 'Washes' }, { value: 'flower', label: 'Flowers' }, { value: 'sprig', label: 'On stems' }, { value: 'leaf', label: 'Leaves' }, { value: 'garden', label: 'Garden' }, { value: 'foliage', label: 'Foliage' }, { value: 'pond', label: 'Lily pads' },
+    ] }),
+    segmented(store, { path: 'style.watercolor.petal', label: 'Petals', when: (s) => is('watercolor')(s) && wcFlowers(s), hint: 'Round petals are each a translucent layer, darker where they overlap', options: [
+      { value: 'pointed', label: 'Pointed' }, { value: 'round', label: 'Round' },
+    ] }),
+    R('watercolor', 'petals', { label: 'Petal count', min: 3, max: 9, step: 1, integer: true, when: (s) => is('watercolor')(s) && wcFlowers(s) }),
+    color(store, { path: 'style.watercolor.center', label: 'Heart', when: (s) => is('watercolor')(s) && wcFlowers(s) }),
+    R('watercolor', 'centerMix', { label: 'Heart color', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('watercolor')(s) && wcFlowers(s), hint: 'How much the flowers\' hearts take the Heart color instead of their own paint' }),
+    R('watercolor', 'stamens', { label: 'Stamens', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('watercolor')(s) && wcFlowers(s), hint: 'A dark heart bursting out in bristly spikes' }),
+    R('watercolor', 'buds', { label: 'Buds', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('watercolor')(s) && ['sprig', 'pond'].includes(s.style.watercolor.form) }),
+    R('watercolor', 'slender', { label: 'Slender', min: 0, max: 1, step: 0.01, when: (s) => is('watercolor')(s) && ['leaf', 'garden'].includes(s.style.watercolor.form), hint: 'Long, narrow blades that bend a little' }),
+    R('watercolor', 'spread', { label: 'Sparse', min: 0, max: 1, step: 0.01, when: (s) => is('watercolor')(s) && s.style.watercolor.form === 'foliage', hint: 'Fewer dabs, scattered more loosely' }),
+    R('watercolor', 'under', { label: 'Backdrop washes', min: 0, max: 6, step: 1, integer: true, format: (v) => (v > 0 ? String(v) : 'None'), when: (s) => is('watercolor')(s) && s.style.watercolor.form !== 'wash', hint: 'The first colors after the paper are painted as plain washes behind the shapes' }),
     R('watercolor', 'size', { label: 'Wash size', min: 0, max: 1, step: 0.01 }),
     R('watercolor', 'wetness', { label: 'Wetness', min: 0, max: 1, step: 0.01, hint: 'How far the paint bleeds and how ragged its edges are' }),
     R('watercolor', 'pigment', { label: 'Pigment', min: 0.2, max: 1.6, step: 0.01, hint: 'How strong the paint is' }),
@@ -224,5 +239,46 @@ export function styleControls(store) {
     R('skyline', 'sunX', { label: 'Sun position', min: 0, max: 1, step: 0.01, when: (s) => is('skyline')(s) && s.style.skyline.sun > 0 }),
     R('skyline', 'water', { label: 'Reflection', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Water under the city that mirrors it' }),
     R('skyline', 'twinkle', { label: 'Twinkle', min: 0, max: 4, step: 1, integer: true, when: (s) => is('skyline')(s) && motion(s), hint: 'How many times some windows switch on and off per loop', format: cycles('Off') }),
+    // Seascape
+    R('seascape', 'horizon', { label: 'Horizon', min: 0, max: 0.8, step: 0.01, format: (v) => (v >= 0.02 ? v.toFixed(2) : 'From above'), hint: 'How much of the picture is sky; at 0 the sea is seen from above' }),
+    R('seascape', 'haze', { label: 'Haze', min: 0, max: 1, step: 0.01, hint: 'Mist where the sea meets the sky' }),
+    R('seascape', 'waves', { label: 'Foam', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Thin, broken lines of white foam on the waves' }),
+    R('seascape', 'glints', { label: 'Glints', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Patches where the light breaks on the water into short dashes and sparkles' }),
+    R('seascape', 'length', { label: 'Stroke length', min: 0, max: 1, step: 0.01 }),
+    R('seascape', 'angle', { label: 'Wind', min: -80, max: 80, step: 1, unit: '°', when: (s) => is('seascape')(s) && s.style.seascape.horizon < 0.02, hint: 'Which way the strokes slant, seen from above' }),
+    R('seascape', 'softness', { label: 'Softness', min: 0, max: 1, step: 0.01, hint: 'Crisp dry-brush lines at 0, wet and soft at 1' }),
+    R('seascape', 'washes', { label: 'Washes', min: 0, max: 1, step: 0.01, hint: 'Uneven patches of lighter and darker paint' }),
+    R('seascape', 'speed', { label: 'Glimmer', min: 0, max: 4, step: 1, integer: true, when: (s) => is('seascape')(s) && motion(s), hint: 'How many times the light on the waves comes and goes per loop', format: cycles('Still') }),
+    // Folds
+    R('folds', 'sheets', { label: 'Sheets', min: 1, max: 4, step: 1, integer: true }),
+    R('folds', 'angle', { label: 'Angle', min: -90, max: 90, step: 1, unit: '°' }),
+    R('folds', 'bend', { label: 'Bend', min: 0, max: 1.5, step: 0.01, hint: 'How strongly the sheets curve' }),
+    R('folds', 'wave', { label: 'Wave', min: 0, max: 1, step: 0.01, hint: 'An S-shaped ripple along each edge' }),
+    R('folds', 'spacing', { label: 'Spacing', min: 0, max: 1, step: 0.01 }),
+    R('folds', 'offset', { label: 'Position', min: -0.6, max: 0.6, step: 0.01 }),
+    R('folds', 'sheen', { label: 'Light', min: 0, max: 1, step: 0.01, hint: 'How bright the light rolling along the edges is' }),
+    R('folds', 'softness', { label: 'Light width', min: 0, max: 1, step: 0.01, hint: 'How far the light spreads from each edge before the shade' }),
+    R('folds', 'depth', { label: 'Depth', min: 0, max: 1, step: 0.01, hint: 'How deep the shade is away from the light' }),
+    R('folds', 'shadow', { label: 'Shadow', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The soft shadow each sheet casts on what lies beneath' }),
+    R('folds', 'rim', { label: 'Filament', min: 0, max: 1, step: 0.01, format: offOr, hint: 'A thin bright line running alongside the front sheet' }),
+    R('folds', 'speed', { label: 'Sway', min: 0, max: 4, step: 1, integer: true, when: (s) => is('folds')(s) && motion(s), hint: 'How many times the sheets sway per loop', format: cycles('Still') }),
+    // Ocean
+    segmented(store, { path: 'style.ocean.layout', label: 'Shore', when: is('ocean'), hint: 'A coastline, scattered islands, a ring of reef around a lagoon, or open sea with swell', options: [
+      { value: 'coast', label: 'Coast' }, { value: 'islands', label: 'Islands' }, { value: 'atoll', label: 'Atoll' }, { value: 'open', label: 'Open sea' },
+    ] }),
+    R('ocean', 'scale', { label: 'Zoom', min: 0, max: 1, step: 0.01, hint: 'A wide view from orbit at 0, a close one at 1' }),
+    R('ocean', 'land', { label: 'Land', min: 0, max: 1, step: 0.01, when: (s) => is('ocean')(s) && s.style.ocean.layout !== 'open', hint: 'How much of the view is land' }),
+    R('ocean', 'detail', { label: 'Coast detail', min: 0, max: 1, step: 0.01, hint: 'Smooth shores at 0, ragged rocky ones at 1' }),
+    R('ocean', 'angle', { label: 'Direction', min: -180, max: 180, step: 1, unit: '°', when: (s) => is('ocean')(s) && ['coast', 'open'].includes(s.style.ocean.layout), hint: 'Where the land lies (or which way the swell runs)' }),
+    R('ocean', 'shallows', { label: 'Shallows', min: 0, max: 1, step: 0.01, hint: 'How far the light, shallow water reaches before the deep' }),
+    R('ocean', 'surf', { label: 'Surf', min: 0, max: 1, step: 0.01, format: offOr, hint: 'White water breaking on the shore' }),
+    R('ocean', 'waves', { label: 'Waves', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Lines of waves rolling in' }),
+    R('ocean', 'sparkle', { label: 'Sun glint', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The sun sparkling on the water' }),
+    R('ocean', 'relief', { label: 'Relief', min: 0, max: 1, step: 0.01, when: (s) => is('ocean')(s) && s.style.ocean.layout !== 'open', hint: 'Hills and ridges on the land, lit from one side' }),
+    R('ocean', 'clouds', { label: 'Clouds', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Wisps of cloud drifting over, with their shadows below' }),
+    R('ocean', 'mottle', { label: 'Mottle', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Soft, cloudy patches of darker and lighter water, like paint pooling' }),
+    R('ocean', 'specks', { label: 'Specks', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Grain and flecks of pigment in the water, and spray by the shore' }),
+    R('ocean', 'contours', { label: 'Contours', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The depth in bands with fine edges, like a chart of the sea' }),
+    R('ocean', 'speed', { label: 'Swell', min: 0, max: 4, step: 1, integer: true, when: (s) => is('ocean')(s) && motion(s), hint: 'How many times the waves roll in per loop (the clouds drift with them)', format: cycles('Still') }),
   ];
 }

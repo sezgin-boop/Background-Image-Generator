@@ -15,7 +15,7 @@ const UI = { font: 'inter' };
 const pageOf = (T) => ({ i: Math.max(0, (T.tokens.page || 1) - 1), n: Math.max(1, T.tokens.pages || 1) });
 
 /** Turn an element about a point (degrees), moving its center with it. */
-function turnAbout(el, cx, cy, deg) {
+export function turnAbout(el, cx, cy, deg) {
   const a = (deg * Math.PI) / 180;
   const ex = el.x + el.w / 2 - cx;
   const ey = el.y + el.h / 2 - cy;
@@ -146,7 +146,7 @@ export function chat(T, S, C) {
 // ---------------------------------------------------------------- scrapbook polaroids
 
 /** One polaroid (a white frame, the photo, a handwritten caption and a strip of tape), turned. */
-function polaroid(T, S, i, { x, y, w, rot, caption, k }) {
+export function polaroid(T, S, i, { x, y, w, rot, caption, k }) {
   const { u } = T;
   const b = w * 0.06;
   const h = w * 1.2;

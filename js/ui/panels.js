@@ -52,8 +52,11 @@ const MODES = [
   { value: 'watercolor', label: 'Watercolor', desc: 'Washes of paint on paper', fresh: 'styles2' },
   { value: 'silk', label: 'Silk', desc: 'Draped fabric with a sheen', fresh: 'styles2' },
   { value: 'skyline', label: 'Skyline', desc: 'A city against the sky', fresh: 'styles2' },
+  { value: 'ocean', label: 'Ocean', desc: 'The sea seen from high above', fresh: 'ocean-view' },
+  { value: 'seascape', label: 'Seascape', desc: 'A misty sea in watercolor', fresh: 'sea' },
+  { value: 'folds', label: 'Folds', desc: 'Smooth sheets folding over one another', fresh: 'folds' },
 ];
-const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline'];
+const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds'];
 /** Modes whose colors are dots you place on the canvas. */
 const SPOT_MODES = ['mesh', 'flow', 'retro', 'watercolor'];
 
@@ -323,7 +326,7 @@ export function buildPanels({ store, ui, getLut, left, right }) {
   }), { label: 'Text', active: (s) => s.text.on, fresh: isNew('more-text') });
 
   addR(section({
-    id: 'warp', title: 'Warp', badge: (s) => (s.distort.warp > 0 || s.distort.liquid > 0 ? 'On' : 'Off'), items: [
+    id: 'warp', title: 'Warp', fresh: isNew('motion-blur'), badge: (s) => (s.distort.warp > 0 || s.distort.liquid > 0 ? 'On' : 'Off'), items: [
       slider(store, { path: 'distort.warp', label: 'Warp', min: 0, max: 1.5, step: 0.01, hint: 'Domain-warped fractal noise' }),
       slider(store, { path: 'distort.liquid', label: 'Liquid', min: 0, max: 1.5, step: 0.01, hint: 'Second warp pass for marbled, fluid folds' }),
       slider(store, { path: 'distort.warpScale', label: 'Scale', min: 0.2, max: 6, step: 0.01 }),
@@ -335,8 +338,10 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       subhead('Blur'),
       slider(store, { path: 'distort.blur', label: 'Blur', min: 0, max: 1, step: 0.005, hint: 'Smooth, lens-like blur of the whole background (objects too). Patterns, dots and grain stay sharp' }),
       slider(store, { path: 'distort.blurFocus', label: 'Keep focus sharp', min: 0, max: 1, step: 0.01, when: (s) => s.distort.blur > 0, hint: 'Keeps the area around the focus point sharp, like a shallow depth of field' }),
+      slider(store, { path: 'distort.motionBlur', label: 'Motion blur', min: 0, max: 1, step: 0.005, hint: 'Streaks the whole background along one direction, like a camera swept past it' }),
+      slider(store, { path: 'distort.motionAngle', label: 'Motion direction', min: 0, max: 180, step: 1, unit: '°', when: (s) => s.distort.motionBlur > 0 }),
     ],
-  }), { label: 'Warp', active: (s) => s.distort.warp > 0 || s.distort.liquid > 0 || s.distort.blur > 0 });
+  }), { label: 'Warp', active: (s) => s.distort.warp > 0 || s.distort.liquid > 0 || s.distort.blur > 0 || s.distort.motionBlur > 0 });
 
   addR(section({
     id: 'distort', title: 'Distort', open: false,

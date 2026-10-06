@@ -231,13 +231,24 @@ export function createTimeline({ store, actions, board, clock, onClose, onSettin
   function markSel() {
     for (const n of [...names.children, ...rows.children]) n.classList.toggle('on', store.sel.includes(n.dataset.id));
   }
+  // The playhead slides with a transform (in pixels of the tracks' width, kept up to date) and the
+  // label changes only when its text does: moving it with `left` laid the page out on every frame.
+  let trackW = 0;
+  let shownX = '';
+  new ResizeObserver(() => {
+    trackW = tracks.clientWidth;
+    shownX = '';
+    tick();
+  }).observe(tracks);
   /** The playhead and the time, every frame while it plays. */
   function tick() {
     if (el.hidden) return;
     const D = dur();
     const t = Math.min(clock.time, D);
-    playhead.style.left = pct(t);
-    timeLabel.textContent = `${t.toFixed(1)} s / ${Math.round(D * 10) / 10} s`;
+    const x = `translateX(${((Math.max(0, t) / D) * trackW).toFixed(1)}px)`;
+    if (x !== shownX) playhead.style.transform = shownX = x;
+    const label = `${t.toFixed(1)} s / ${Math.round(D * 10) / 10} s`;
+    if (timeLabel.textContent !== label) timeLabel.textContent = label;
     const p = clock.playing;
     if (playBtn.dataset.p !== String(p)) {
       playBtn.dataset.p = String(p);

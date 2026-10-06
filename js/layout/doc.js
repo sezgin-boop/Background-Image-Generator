@@ -158,6 +158,11 @@ function cleanElement(raw) {
     for (const k of ['depth', 'cast', 'castDist']) el[k] = Math.min(1, Math.max(0, num(el[k], DEFAULTS.text[k])));
     el.shadowAngle = Math.min(180, Math.max(-180, num(el.shadowAngle, 50)));
     if (!(typeof el.depthColor === 'string' && /^(#[0-9a-f]{6})?$/i.test(el.depthColor))) el.depthColor = '';
+    // A day of the week (0 Sunday … 6 Saturday) whose label lights up on that day.
+    if (el.day != null && !(Number.isInteger(el.day) && el.day >= 0 && el.day <= 6)) delete el.day;
+    el.strike = !!el.strike;
+    if (el.strikeColor && !/^#[0-9a-f]{6}$/i.test(el.strikeColor)) el.strikeColor = '';
+    if (el.day != null && !(typeof el.dayInk === 'string' && /^#[0-9a-f]{6}$/i.test(el.dayInk))) el.dayInk = '#15151a';
   }
   if (el.type === 'photo' && typeof el.src !== 'string') el.src = '';
   if (el.type === 'photo') {
@@ -382,14 +387,36 @@ export function saveBrand(b) {
 }
 
 /** {page}, {pages}, {handle}, {name} and {site} in a text, filled in for a page. */
-export function resolveTokens(text, { page = 1, pages = 1, brand = BRAND_DEFAULTS } = {}) {
+// Today, written out for the daily stories: {weekday} Monday, {wkd} Mon, {day} 24, {dd} 24 (two
+// digits), {month} February, {mon} Feb, {mm} 02, {year} 2026, {yy} 26, {date} 24 February 2026 and
+// {time} 7:05 PM. They show the day the page is looked at (and exported), so a saved story is
+// always today's.
+const DATE_TOKENS = /\{(weekday|wkd|day|dd|month|mon|mm|year|yy|date|time)\}/g;
+export function dateParts(now = new Date()) {
+  const f = (o) => now.toLocaleString('en-US', o);
+  const day = String(now.getDate());
+  const month = f({ month: 'long' });
+  const year = String(now.getFullYear());
+  return {
+    weekday: f({ weekday: 'long' }), wkd: f({ weekday: 'short' }), day, dd: day.padStart(2, '0'), month, mon: f({ month: 'short' }),
+    mm: String(now.getMonth() + 1).padStart(2, '0'), year, yy: year.slice(-2), date: `${day} ${month} ${year}`,
+    time: f({ hour: 'numeric', minute: '2-digit' }),
+  };
+}
+
+export function resolveTokens(text, { page = 1, pages = 1, brand = BRAND_DEFAULTS, now } = {}) {
   const b = brand || BRAND_DEFAULTS;
-  return String(text ?? '')
+  let s = String(text ?? '')
     .replace(/\{page\}/g, String(page))
     .replace(/\{pages\}/g, String(pages))
     .replace(/\{handle\}/g, b.handle || '')
     .replace(/\{name\}/g, b.name || '')
     .replace(/\{site\}/g, b.site || '');
+  if (s.includes('{')) {
+    const d = dateParts(now);
+    s = s.replace(DATE_TOKENS, (_, k) => d[k]);
+  }
+  return s;
 }
 
 // ---------------------------------------------------------------- resizing to another format

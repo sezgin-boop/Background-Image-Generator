@@ -499,6 +499,7 @@ async function main() {
   // Loops played since playback started: keyframes that don't end where they start play backward
   // on every other loop, like the exports. Pausing, scrubbing or editing starts over going forward.
   ui.loopPass = 0;
+  let shownPos = '';
   const playBtn = $('play');
   const scrub = $('scrub');
   const timeLabel = $('time');
@@ -676,7 +677,10 @@ async function main() {
   // Links from the home page, posts and emails: ?preset=<id> opens a preset (Undo brings your own
   // design back) and ?motion plays it, ?upgrade opens the Pro dialog, ?login the sign-in window.
   const params = new URLSearchParams(location.search);
-  const linked = SCENE_PRESETS.find((p) => p.id === params.get('preset'));
+  // Old links: renamed presets, and the Winter frost group (removed) opens Polar Sea.
+  const RENAMED = { afterimage: 'crimson-haze', 'sea-mist': 'pearl-mist', 'sea-glimmer': 'pearl-mist', 'pearl-glimmer': 'pearl-mist', 'silver-tide': 'shore-haze', 'foam-lines': 'shore-haze', 'glass-tide': 'shore-haze', 'dawn-sea': 'shore-haze', 'wind-drift': 'sea-veil', 'wind-lines': 'sea-veil', 'teal-depths': 'sea-veil', 'storm-sea': 'opal-tide', ...Object.fromEntries(['hoarfrost', 'silver-mist', 'polar-night', 'icicle', 'nordic-dawn', 'first-snow', 'frozen-lake', 'moonlit-snow'].map((id) => [id, 'polar-sea'])) };
+  const wanted = params.get('preset');
+  const linked = SCENE_PRESETS.find((p) => p.id === (RENAMED[wanted] || wanted));
   if (linked) {
     applyPreset(linked);
     if (params.has('motion')) setOutput('motion');
@@ -1193,10 +1197,17 @@ async function main() {
       panels.sync(store.view());
     }
 
-    if (document.activeElement !== scrub) scrub.value = ui.loopT.toFixed(4);
-    scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
-    timeLabel.textContent = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} s`;
-    qualityEl.textContent = `${s.canvas.width} × ${s.canvas.height}${q < 0.99 ? ` · preview ${Math.round(q * 100)}%` : ''}`;
+    // Only what changed: rewriting the same text or style every frame still restyles the page.
+    const pos = ui.loopT.toFixed(4);
+    if (document.activeElement !== scrub && scrub.value !== pos) scrub.value = pos;
+    if (pos !== shownPos) {
+      shownPos = pos;
+      scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
+    }
+    const tl = s.output === 'still' ? `Frame at ${time.toFixed(1)} s` : `${time.toFixed(1)} s`;
+    if (timeLabel.textContent !== tl) timeLabel.textContent = tl;
+    const ql = `${s.canvas.width} × ${s.canvas.height}${q < 0.99 ? ` · preview ${Math.round(q * 100)}%` : ''}`;
+    if (qualityEl.textContent !== ql) qualityEl.textContent = ql;
   }
 
   // ---- Go

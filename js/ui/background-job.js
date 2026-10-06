@@ -70,6 +70,8 @@ export function startJob({ label, onShow, onCancel }) {
     /** The pill shows while the export window is closed. */
     pill(show) {
       el.hidden = ended || !show;
+      // A class, not \`body:has(.job-pill…)\`: that selector made every change anywhere restyle the page.
+      document.body.classList.toggle('job-on', !el.hidden);
     },
     /** Done (`doneLabel`: what to say, e.g. "Video saved") or stopped (null). */
     end(doneLabel) {
@@ -91,6 +93,7 @@ export function startJob({ label, onShow, onCancel }) {
       } else document.title = title;
       document.removeEventListener('visibilitychange', onVisible);
       el.remove();
+      document.body.classList.remove('job-on');
     },
   };
   current = job;

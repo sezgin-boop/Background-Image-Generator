@@ -147,6 +147,78 @@ export const NICHE_PAGES = {
     ],
     make: 'Newspaper-style posts and editorial carousels, big-number posts, money tips and checklists, services and fees, advisor introductions and client reviews, money myth carousels and film-strip portfolios.',
   },
+  photo: {
+    slug: 'photographers', word: 'photographer', short: 'Photographers',
+    title: 'Photographer Instagram Templates, Free',
+    desc: '{n} free templates for photographers: contact sheets, film strips, what to wear, packages, open dates and seamless portfolio carousels.',
+    h1: 'Photographer templates',
+    lede: 'Contact sheets, film strips, what-to-wear guides, packages, open dates and seamless carousels for portrait, wedding, family and brand photographers.',
+    intro: [
+      'Film and paper: a contact sheet from your shoot with the favorite circled in red grease pencil, a film strip of recent sessions, a what-to-wear palette with do’s and don’ts, your packages and the dates still open.',
+      'Two carousels are seamless. In one a film strip runs across every slide; in the other, prints taped down page after page, one across every join, tell the story of a wedding day.',
+    ],
+    make: 'Contact sheets, film-strip portfolios, what-to-wear guides, before and after edits, session packages, open dates, reviews and quotes, plus film, behind-the-scenes, session-guide and photo-myth carousels.',
+  },
+  ugc: {
+    slug: 'ugc-creators', word: 'UGC creator', short: 'UGC creators',
+    title: 'UGC Creator Templates: Media Kit, Rates & Portfolio, Free',
+    desc: '{n} free templates for UGC creators: a media kit, a phone mockup, the brands you work with, rates, ad results and a phone portfolio carousel.',
+    h1: 'UGC creator templates',
+    lede: 'A media kit, phone mockups, a brand wall, rates, ad results and pitching carousels for UGC creators and influencers, in pink or in black.',
+    intro: [
+      'Everything a brand asks for in one place: a media kit card with your niches and numbers, a phone with your video on it, a wall of brands you’ve worked with, your rates and what one video did for a client.',
+      'The phone portfolio carousel gives each video its own slide with the brand and the result, and the process carousel runs one line from the brief to the finished video.',
+    ],
+    make: 'Media kits, phone mockups, brand walls, UGC rates and packages, ad results, studio ad vs UGC comparisons, search-bar hooks, brand DMs and reviews, plus portfolio, process and pitching carousels.',
+  },
+  marketing: {
+    slug: 'social-media-marketing', word: 'social media marketing', short: 'Social media & marketing',
+    title: 'Social Media Manager & Marketing Templates, Free',
+    desc: '{n} free templates for social media managers and marketers: analytics cards, a weekly content plan, the best time to post, case studies and audit carousels.',
+    h1: 'Social media & marketing templates',
+    lede: 'Analytics cards, content plans, best-time heatmaps, case studies, services and audit carousels for social media managers, coaches and digital marketers.',
+    intro: [
+      'Proof in numbers: an analytics card with a bar for each day, a week of posts with a colored tag for each kind of post, the best time to post as a heatmap, and a case study in big figures.',
+      'For clients, compare doing it yourself with hiring you, share algorithm news on a newspaper front page, and post a free audit, a 30-day plan along one line or the myths people still believe.',
+    ],
+    make: 'Analytics and reach cards, weekly content plans, best-time heatmaps, comparisons, algorithm news, search-bar hooks, services and prices, case studies and reviews, plus audit, 30-day plan and myth carousels.',
+  },
+  lifestyle: {
+    slug: 'lifestyle-bloggers', word: 'lifestyle', short: 'Lifestyle & summer',
+    title: 'Lifestyle & Summer Instagram Templates, Free',
+    desc: '{n} free templates for lifestyle creators: currently lists, a day in the life, postcards, photo dumps, bucket lists and seamless scrapbook carousels.',
+    h1: 'Lifestyle & summer templates',
+    lede: 'Currently lists, a day in the life, postcards, photo dumps, bucket lists and scrapbook carousels for lifestyle and travel creators, moms, students and personal brands.',
+    intro: [
+      'Warm and personal: what you’re reading, watching and loving right now, a day in your life down a thin line, a postcard from your trip with a stamp and a postmark, and a photo dump of tumbled prints.',
+      'The scrapbook carousel is seamless: photos are taped down slide after slide, one across every join, so the whole summer reads as one long page.',
+    ],
+    make: 'Currently lists, day-in-the-life timelines, postcards, photo dumps, bucket lists, scrapbook posts, this-or-that polls, gentle reminders and quotes, plus scrapbook, Sunday-reset and bucket-list carousels.',
+  },
+  trends: {
+    slug: 'trending-carousels', word: 'carousel', short: 'Trending carousels',
+    title: 'Trending Instagram Carousel Templates, Free',
+    desc: '{n} free carousel templates in the formats people post now: split photos, things I find incredibly chic, red cards, gift guides, golden rules, life lately and more.',
+    h1: 'Trending carousel templates',
+    lede: 'The carousel formats people make now, ready for your photos and words: split photos under a huge title, chic lists, red cards, just checking if…, golden rules, gift guides and life lately.',
+    intro: [
+      'Two photos side by side under one huge condensed title, an editorial list in an oversized serif with photos cropped where you wouldn’t expect, a red card held up for the things that deserve one, and a white note that’s just checking if you drank any water today.',
+      'The golden rules I don’t believe in strike each rule through in red, the gift guide puts a price on every photo and a Shop button on every page, and my life lately lays your photos down as prints with their dates written under them.',
+    ],
+    make: 'Split-photo stories and carousels, incredibly-chic lists, red cards, just-checking notes, golden rules, gift guides, life lately prints, things I’ve said out loud and starter packs.',
+  },
+  daily: {
+    slug: 'daily-stories', word: 'daily story', short: 'Daily stories',
+    title: 'Daily Instagram Story Templates with Today’s Date, Free',
+    desc: '{n} free daily story templates: good morning, status, dateline, now playing, weekend mode, good night and more, with today’s day, date and time filled in.',
+    h1: 'Daily story templates',
+    lede: 'Good morning over the week, the time over the weekday, a dateline, now playing, weekend mode, good night and more: your photo with today written on it.',
+    intro: [
+      'The stories people post every day: a photo filling the page and the day written over it, in big bold capitals, a quiet serif or a hand. The day, the date and the time fill themselves in, so a story you saved last week shows today when you open it again.',
+      'Good morning marks today in the row of weekdays by itself. There is also a music player, a weekend switch, a location stamp, an orange film date in the corner, a day count for a challenge, hello to the new month and a mood slider, plus a my-week carousel with a page for every day.',
+    ],
+    make: 'Good morning, status, dateline, “and just like that it’s Monday again”, now playing, weekend mode, location, film date, good night, day count, hello month and mood slider stories, plus a my-week carousel.',
+  },
 };
 
 /** A page per format: templates drawn at that size. */
