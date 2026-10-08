@@ -4,6 +4,7 @@
 import { bakeLuts } from '../luts.js';
 import { Develop } from './develop.js';
 import { renderState, developSize } from './model.js';
+import { cachedLut } from './film.js';
 
 const lutKey = (s) => JSON.stringify([s.gradient.stops, s.shape.curveX, s.shape.curveY, s.shape.tone]);
 
@@ -21,7 +22,13 @@ export function drawEdit(renderer, develop, source, edit, { width, height, time 
   const long = Math.min(4096, Math.max(width, height) * Math.max(1, edit.frame.zoom) * 1.15);
   const ds = developSize(edit, sw, sh, long);
   const phase = still ? 0 : ((time / Math.max(0.5, seconds)) % 1 + 1) % 1;
-  const pic = develop.render(edit, ds.width, ds.height, phase);
+  // How many developed pixels make one final pixel (grain and dust are sized in final pixels).
+  const pa = ds.width / ds.height;
+  const fa = width / height;
+  const cover = edit.frame.fit !== 'contain' && !(edit.film.overscan > 0);
+  const shownH = ((cover ? pa > fa : pa < fa) ? height : width / pa) * Math.max(0.1, edit.frame.zoom);
+  const px = ds.height / Math.max(1, shownH);
+  const pic = develop.render(edit, ds.width, ds.height, { phase, time, still, px, lut: cachedLut(edit.film.lut) });
   renderer.setSprite(0, pic);
   const st = renderState(edit, { width, height, picAspect: ds.width / ds.height, seconds, still });
   const key = lutKey(st);

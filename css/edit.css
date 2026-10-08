@@ -83,6 +83,40 @@ body.ed.left-collapsed .app.ed-app { grid-template-columns: var(--rail-w) minmax
 .ed-grade-strip.none { background: repeating-linear-gradient(135deg, rgba(var(--ink-rgb), 0.08) 0 6px, transparent 6px 12px); box-shadow: inset 0 0 0 1px var(--line); }
 .ed-grade-name { overflow: hidden; font-size: 11.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 
+/* ------------------------------------------------------------------ film panel */
+.ed-chip-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.ed-chip {
+  flex: 1 0 auto; height: 32px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--field); color: var(--text-2); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.ed-chip:hover { border-color: var(--line-2); color: var(--text); }
+.ed-chip.active { border-color: transparent; box-shadow: inset 0 0 0 2px var(--accent-2); color: var(--text); }
+.ed-prof-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-bottom: 8px; }
+.ed-prof {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 11px;
+  background: var(--field); color: var(--text); text-align: left; cursor: pointer;
+}
+.ed-prof:hover { border-color: var(--line-2); }
+.ed-prof.active { border-color: transparent; box-shadow: inset 0 0 0 2px var(--accent-2); }
+.ed-prof-name { font-size: 12.5px; font-weight: 700; }
+.ed-prof-hint { overflow: hidden; color: var(--muted); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.ed-stock-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px; }
+.ed-stock { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px; border: 1px solid var(--line); border-radius: 11px; background: var(--field); color: var(--text-2); cursor: pointer; }
+.ed-stock:hover { border-color: var(--line-2); color: var(--text); }
+.ed-stock.active { border-color: transparent; box-shadow: inset 0 0 0 2px var(--accent-2); color: var(--text); }
+.ed-stock-pic { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 7px; background: rgba(var(--ink-rgb), 0.08); }
+.ed-stock-name { overflow: hidden; font-size: 11px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.ed-luts { margin-bottom: 8px; }
+.ed-lut-add { width: 100%; justify-content: center; gap: 6px; height: 36px; margin-bottom: 8px; }
+.ed-lut-list { display: flex; flex-direction: column; gap: 5px; }
+.ed-lut { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
+.ed-lut.active { border-color: transparent; box-shadow: inset 0 0 0 2px var(--accent-2); }
+.ed-lut-pick { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 36px; padding: 0 10px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.ed-lut-dot { flex: none; width: 14px; height: 14px; border-radius: 4px; background: linear-gradient(135deg, #2a6f7a, #f0a050 55%, #f3e6c9); }
+.ed-lut-name { flex: 1; min-width: 0; overflow: hidden; font-size: 12.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.ed-lut-size { color: var(--muted); font: 500 10.5px var(--mono); }
+.ed-lut-x { flex: none; width: 30px; height: 30px; margin-right: 3px; }
+
 /* ------------------------------------------------------------------ export window */
 .ed-x-back { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4, 4, 8, 0.55); }
 .ed-x-back[hidden] { display: none; }
@@ -104,7 +138,7 @@ body.ed.left-collapsed .app.ed-app { grid-template-columns: var(--rail-w) minmax
   .ed-layouts-link .label, .ed-compare .label { display: none; }
 }
 @media (max-width: 1000px) {
-  body.ed .app.ed-app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "stage" "rail"; }
+  body.ed .app.ed-app, body.ed.left-collapsed .app.ed-app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "stage" "rail"; }
   body.ed .ed-main { gap: 0; }
   body.ed .ed-transport { height: 52px; border-radius: 0; border-width: 1px 0 0; background: var(--d-0d0d12); }
   body.ed .ed-file-name, body.ed .ed-layouts-link, body.ed .lp-studio-link { display: none; }

@@ -9,8 +9,8 @@ export const RELEASES = [
   {
     id: '2026-10-08',
     date: '2026-10-08',
-    title: 'Edit: your photos and videos, with film looks',
-    summary: 'A new part of Hueloop, Edit, next to the Studio and Layouts: open one photo or one video, frame it for a story, a post or a video, fix its light and color, and give it the Studio’s film looks: grain, halation, glow, fade, light leaks, textures, a CRT screen and motion blur, and a color grade from any of the palettes. Trim a video, change its speed and its sound, and export a picture or an MP4 with sound. It all happens on your device: nothing is uploaded.',
+    title: 'Edit: your photos and videos, with film looks and LUTs',
+    summary: 'A new part of Hueloop, Edit, next to the Studio and Layouts: open one photo or one video, frame it for a story, a post or a video, fix its light and color, and develop it like film: camera log profiles, 18 film stocks shown on your own picture, one-click film profiles (35mm, 16mm, Super 8 and more), your own .cube LUTs, grain, halation, bloom, breath, gate weave, damage, overscan, compression and vignette; then fade, light leaks, textures, a CRT screen, motion blur and a color grade from any of the palettes. Trim a video, change its speed and its sound, and export a picture or an MP4 with sound. It all happens on your device: nothing is uploaded.',
     items: [
       {
         icon: 'image', tone: 'pink', title: 'Edit photos and videos',
@@ -19,13 +19,19 @@ export const RELEASES = [
         try: { type: 'link', href: '/edit?sample', label: 'Open Edit' },
       },
       {
-        icon: 'sparkles', tone: 'amber', title: 'Film looks and color grades',
-        short: 'Grain, halation, glow, fade, light leaks, textures, CRT and motion blur, and a palette as a color grade.',
-        text: 'Looks gives your photo or video the Studio’s finish: film grain, halation (the warm glow film gives around bright lights), glow, a matte fade, dark corners and color fringes; old film, dust, scratches, paper, canvas and frost textures; a light leak from any edge, which drifts in a video; motion blur and a CRT screen. Grade reads the picture’s light through any of the palettes, from Teal & Orange to Neon Noir and Bleach Bypass, as strong as you like.',
+        icon: 'aperture', tone: 'amber', title: 'Film: stocks, LUTs and camera log',
+        short: 'Film stocks and profiles, your own .cube LUTs, camera log, grain, halation, bloom, gate weave and more.',
+        text: 'The Film panel develops your picture like film. Camera: footage shot in Apple Log, S-Log3, V-Log, C-Log3, LogC3, F-Log or D-Log is turned into a finished picture. Film stock: 18 stocks (color negative, cinema, slide, creative and black and white), each shown on a small copy of your own picture, as strong as you like. Film profiles: one click for 35mm cinema, 16mm, Super 8, Portrait, Night city, Slide, Expired or Noir. LUT: import .cube files from Resolve, Premiere, After Effects or your camera maker (they stay in this browser), for the finished picture or for camera log. Then grain (size, roughness and color), halation (spread and color), bloom, breath, gate weave, damage, overscan (the whole frame inside the film’s rounded gate), film compression for soft highlights, and vignette. Breath, weave and damage move frame by frame in a video.',
+        try: { type: 'link', href: '/edit?sample', label: 'Try the film' },
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Film looks and color grades',
+        short: 'Fade, light leaks, textures, CRT and motion blur, and a palette as a color grade.',
+        text: 'Looks gives your photo or video the Studio’s finish: a matte fade and color fringes; old film, dust, scratches, paper, canvas and frost textures; a light leak from any edge, which drifts in a video; motion blur and a CRT screen. Grade reads the picture’s light through any of the palettes, from Teal & Orange to Neon Noir and Bleach Bypass, as strong as you like.',
         try: { type: 'link', href: '/edit?sample', label: 'Try the looks' },
       },
       {
-        icon: 'film', tone: 'violet', title: 'Videos: trim, speed and sound',
+        icon: 'film', tone: 'blue', title: 'Videos: trim, speed and sound',
         short: 'Trim a clip, speed it up or slow it down, set its volume, and export an MP4 with its sound.',
         text: 'Open a video (up to 10 minutes) and drag the ends of the bar under it to trim it; play it with your looks on. Speed from a quarter to four times, volume up to twice as loud, or mute it. The export is an MP4 of up to 60 seconds with its sound, made frame by frame at 720p or 1080p (1440p, 4K and 60 frames a second with Pro). Pictures export as PNG or JPG, and on iPhone they go straight to Photos.',
         try: { type: 'link', href: '/edit', label: 'Edit a video' },
@@ -742,6 +748,7 @@ const FEATURES = {
   'garden-haze': '2026-10-06',
   ambience: '2026-10-06',
   edit: '2026-10-08',
+  film: '2026-10-08',
   black: '2026-10-06',
   folds: '2026-10-06',
   'motion-blur': '2026-10-06',

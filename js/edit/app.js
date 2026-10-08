@@ -14,12 +14,13 @@ import { createAccountDialog } from '../ui/account-dialog.js';
 import { createFeedback } from '../ui/feedback.js';
 import { createFavorites } from '../favorites.js';
 import { h, icon, toast, downloadBlob, slug } from '../ui/dom.js';
-import { slider, segmented, toggle, color, subhead, note, custom, button, section } from '../ui/controls.js';
+import { slider, segmented, select, toggle, color, subhead, note, custom, button, section } from '../ui/controls.js';
 import { getPath, setPath } from '../state.js';
 import { PALETTES, PALETTE_GROUPS, paletteCss } from '../palettes.js';
 import { sheetGrip } from '../layout/sheet.js';
 import { seek } from '../layout/media.js';
 import { Develop, drawEdit } from './engine.js';
+import { CAMERAS, STOCKS, PROFILES, lutList, addLut, removeLut, getLut, cachedLut } from './film.js';
 import { FORMATS, TEXTURE_CHOICES, editDefaults, hydrateEdit, frameAspect, sizeFor } from './model.js';
 import { exportPhoto, exportClip, exportSize, clipSpan, openClip, EDIT_VIDEO_MAX } from './export.js';
 
@@ -129,7 +130,8 @@ class EditStore {
 /** The settings with nothing but the framing: the original, for Before. */
 function plain(e) {
   const d = editDefaults();
-  return { ...d, format: e.format, frame: e.frame, video: e.video };
+  // The camera's log is still decoded: Before shows the picture as shot, not its raw log.
+  return { ...d, format: e.format, frame: e.frame, video: e.video, film: { ...d.film, camera: e.film.camera } };
 }
 
 function showFatal(message) {
@@ -516,7 +518,7 @@ async function main() {
 
   // ================================================================ panels
 
-  const panels = createEditPanels({ store, host: $('panel-views'), rail: $('rail'), media: () => media, onOpen: openPicker, onReset: (sec) => resetSection(sec) });
+  const panels = createEditPanels({ store, host: $('panel-views'), rail: $('rail'), media: () => media, onOpen: openPicker, onReset: (sec) => resetSection(sec), redraw: () => (dirty = true) });
 
   function resetSection(sec) {
     const d = editDefaults();
@@ -527,7 +529,8 @@ async function main() {
         s.color = d.color;
         s.detail = d.detail;
       }
-      if (sec === 'looks') s.looks = d.looks;
+      if (sec === 'looks') s.looks = { ...d.looks, map: s.looks.map, mapColors: s.looks.mapColors, mapAmount: s.looks.mapAmount };
+      if (sec === 'film') s.film = { ...d.film, camera: s.film.camera };
       if (sec === 'video') {
         s.video = d.video;
         if (media?.kind === 'video') s.video.end = Math.min(media.duration, EDIT_VIDEO_MAX);
@@ -623,12 +626,13 @@ async function main() {
 const VIEWS = [
   { id: 'frame', label: 'Frame', icon: 'crop' },
   { id: 'adjust', label: 'Adjust', icon: 'sliders' },
+  { id: 'film', label: 'Film', icon: 'aperture' },
   { id: 'looks', label: 'Looks', icon: 'sparkles' },
   { id: 'grade', label: 'Grade', icon: 'palette' },
   { id: 'video', label: 'Video', icon: 'film' },
 ];
 
-function createEditPanels({ store, host, rail, media, onOpen, onReset }) {
+function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw }) {
   const views = new Map();
   const controls = [];
   let current = '';
@@ -708,30 +712,71 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset }) {
     button('Reset adjustments', { iconName: 'reset', onClick: () => onReset('adjust') }),
   ]);
 
+  // ---- Film: camera, stock, LUT and what film itself does to light
+  const film = createFilmView({ store, media, S, sec, redraw });
+  view('film', 'Film', [
+    sec('camera', 'Camera', [
+      select(store, { path: 'film.camera', label: 'Shot in', options: CAMERAS, hint: 'Footage shot in a camera’s log profile looks flat and grey: pick the profile to turn it into a finished picture' }),
+      note('Shot flat and grey in a log profile? Pick the camera’s log so it looks right before the film goes on.', { when: (st) => st.film.camera === 'rec709' }),
+    ]),
+    sec('profiles', 'Film profiles', [film.profiles]),
+    sec('stock', 'Film stock', [
+      film.stocks,
+      S('film.stockAmount', 'Strength', 0, 1, 0.01, { when: (st) => !!st.film.stock }),
+    ]),
+    sec('lut', 'LUT', [
+      film.luts,
+      S('film.lutAmount', 'Strength', 0, 1, 0.01, { when: (st) => !!st.film.lut }),
+      toggle(store, { path: 'film.lutLog', label: 'Made for camera log', when: (st) => !!st.film.lut, hint: 'On: the LUT turns your camera’s log into the picture (a “log to Rec.709” or a creative LUT for log). Off: it grades the finished picture.' }),
+    ]),
+    sec('grain', 'Grain', [
+      S('film.grain', 'Amount', 0, 1, 0.005),
+      S('film.grainSize', 'Size', 0.5, 3, 0.05, { when: (st) => st.film.grain > 0, hint: 'Fine like slow film, or coarse like fast film' }),
+      S('film.grainRough', 'Roughness', 0, 1, 0.01, { when: (st) => st.film.grain > 0, hint: 'Soft clumps or crisp, sharp specks' }),
+      S('film.grainColor', 'Color', 0, 1, 0.01, { when: (st) => st.film.grain > 0, hint: 'Grain of one tone, or of colors like color negative film' }),
+    ]),
+    sec('halation', 'Halation', [
+      S('film.halation', 'Amount', 0, 1, 0.01, { hint: 'The red glow film gives around bright lights and edges' }),
+      S('film.halRadius', 'Spread', 0, 1, 0.01, { when: (st) => st.film.halation > 0 }),
+      color(store, { path: 'film.halColor', label: 'Color', when: (st) => st.film.halation > 0 }),
+    ]),
+    sec('bloom', 'Bloom', [
+      S('film.bloom', 'Amount', 0, 1, 0.01, { hint: 'Bright parts glowing softly into the rest, like a lens with a little haze' }),
+      S('film.bloomRadius', 'Spread', 0, 1, 0.01, { when: (st) => st.film.bloom > 0 }),
+    ]),
+    sec('gate', 'Projector', [
+      S('film.breath', 'Breath', 0, 1, 0.01, { hint: 'Light flickering a little from frame to frame (in a video)' }),
+      S('film.weave', 'Gate weave', 0, 1, 0.01, { hint: 'The frame drifting a hair in the projector gate (in a video)' }),
+      S('film.damage', 'Damage', 0, 1, 0.01, { hint: 'Dust and fine scratches, new every frame in a video' }),
+      S('film.overscan', 'Overscan', 0, 1, 0.01, { hint: 'Show the whole film frame with its rounded edges and the dark film around it' }),
+    ], false),
+    sec('response', 'Response', [
+      S('film.compression', 'Compression', 0, 1, 0.01, { hint: 'Highlights roll off softly, the way negative film holds a bright sky' }),
+      S('film.vignette', 'Vignette', 0, 1, 0.01, { hint: 'Darker corners, like an old lens' }),
+    ]),
+    button('Reset film', { iconName: 'reset', onClick: () => onReset('film') }),
+  ]);
+
   // ---- Looks
+  const textures = chipGrid(store, 'looks.texture', TEXTURE_CHOICES);
   view('looks', 'Looks', [
-    sec('film', 'Film', [
-      S('looks.grain', 'Grain', 0, 1, 0.005),
-      S('looks.grainSize', 'Grain size', 0.5, 3, 0.05, { when: (s) => s.looks.grain > 0 }),
-      S('looks.halation', 'Halation', 0, 1, 0.01, { hint: 'The warm red glow film gives around bright lights' }),
-      S('looks.glow', 'Glow', 0, 1, 0.01, { hint: 'A soft bloom over the bright parts' }),
+    sec('finish', 'Finish', [
       S('looks.fade', 'Fade', 0, 1, 0.01, { hint: 'A matte look: lifted blacks, softer whites' }),
-      S('looks.vignette', 'Dark corners', 0, 1),
       S('looks.chroma', 'Color fringe', 0, 1, 0.01, { hint: 'Red and blue edges, like an old lens' }),
     ]),
     sec('texture', 'Texture', [
-      segmented(store, { path: 'looks.texture', options: TEXTURE_CHOICES }),
-      S('looks.textureAmount', 'Amount', 0, 1, 0.01, { when: (s) => s.looks.texture !== 'none' }),
+      textures,
+      S('looks.textureAmount', 'Amount', 0, 1, 0.01, { when: (st) => st.looks.texture !== 'none' }),
     ]),
     sec('leak', 'Light leak', [
       S('looks.leak', 'Light leak', 0, 1, 0.01, { hint: 'Warm light bleeding in from one edge (it drifts in a video)' }),
-      color(store, { path: 'looks.leakColor', label: 'Color', when: (s) => s.looks.leak > 0 }),
-      S('looks.leakAngle', 'From', 0, 360, 1, { unit: '°', when: (s) => s.looks.leak > 0 }),
-      S('looks.leakSeed', 'Shape', 0, 20, 1, { when: (s) => s.looks.leak > 0, integer: true }),
+      color(store, { path: 'looks.leakColor', label: 'Color', when: (st) => st.looks.leak > 0 }),
+      S('looks.leakAngle', 'From', 0, 360, 1, { unit: '°', when: (st) => st.looks.leak > 0 }),
+      S('looks.leakSeed', 'Shape', 0, 20, 1, { when: (st) => st.looks.leak > 0, integer: true }),
     ], false),
     sec('motion', 'Motion and screen', [
       S('looks.motion', 'Motion blur', 0, 3, 0.01, { hint: 'Streak the picture along one direction, like a camera swept past it' }),
-      S('looks.motionAngle', 'Direction', 0, 180, 1, { unit: '°', when: (s) => s.looks.motion > 0 }),
+      S('looks.motionAngle', 'Direction', 0, 180, 1, { unit: '°', when: (st) => st.looks.motion > 0 }),
       S('looks.crt', 'CRT screen', 0, 1, 0.01, { hint: 'Show it on an old picture tube: phosphor lines and glow' }),
     ], false),
     button('Reset looks', { iconName: 'reset', onClick: () => onReset('looks') }),
@@ -789,6 +834,7 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset }) {
     current = id;
     for (const [k, el] of views) el.classList.toggle('active', k === id);
     write(VIEW_KEY, id);
+    film.shown(id === 'film');
   }
   function sync() {
     const s = store.state;
@@ -800,9 +846,170 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset }) {
   }
   function refresh() {
     railBtns.forEach((b) => b.classList.toggle('dim', b.dataset.view === 'video' && !isVideo()));
+    film.mediaChanged();
     sync();
   }
   return { setView, sync, refresh };
+}
+
+/** Buttons for a few choices, wrapping onto more rows as needed (labels never squeeze together). */
+function chipGrid(store, path, options) {
+  const btns = options.map((o) => h('button', { type: 'button', class: 'ed-chip', title: o.label, onclick: () => store.set(path, o.value) }, o.label));
+  return custom(h('div', { class: 'ed-chip-grid' }, btns), {
+    sync: (s) => btns.forEach((b, i) => b.classList.toggle('active', options[i].value === getPath(s, path))),
+  });
+}
+
+// ================================================================ film panel parts
+
+/**
+ * The Film panel's own parts: one-click profiles, film stocks shown on your own picture, and your
+ * LUTs (imported .cube files, kept in this browser).
+ */
+function createFilmView({ store, media, redraw }) {
+  // ---- Profiles: a stock with the grain, halation and bloom that go with it.
+  const profBtns = PROFILES.map((p) => h('button', {
+    type: 'button', class: 'ed-prof', title: p.hint,
+    onclick: () => {
+      const d = editDefaults().film;
+      const next = { ...d, camera: store.state.film.camera, lut: store.state.film.lut, lutAmount: store.state.film.lutAmount, lutLog: store.state.film.lutLog, ...p.film };
+      store.setMany(Object.fromEntries(Object.entries(next).map(([k, v]) => [`film.${k}`, v])), { path: 'film.profile' });
+    },
+  }, h('span', { class: 'ed-prof-name' }, p.name), h('span', { class: 'ed-prof-hint' }, p.short)));
+  const profiles = custom(h('div', { class: 'ed-prof-grid' }, profBtns), {
+    sync: (s) => profBtns.forEach((b, i) => b.classList.toggle('active', Object.entries(PROFILES[i].film).every(([k, v]) => s.film[k] === v))),
+  });
+
+  // ---- Stocks, each shown on a small copy of your picture.
+  const tiles = [{ id: '', name: 'None' }, ...STOCKS].map((st) => {
+    const cv = h('canvas', { class: 'ed-stock-pic', width: 96, height: 96 });
+    const b = h('button', { type: 'button', class: 'ed-stock', 'data-id': st.id, title: st.name, onclick: () => store.setMany({ 'film.stock': st.id, ...(store.state.film.stock ? {} : { 'film.stockAmount': 1 }) }, { path: 'film.stock' }) },
+      cv, h('span', { class: 'ed-stock-name' }, st.name));
+    return { b, cv, id: st.id };
+  });
+  const stocks = custom(h('div', { class: 'ed-stock-grid' }, tiles.map((t) => t.b)), {
+    sync: (s) => {
+      tiles.forEach((t) => t.b.classList.toggle('active', t.id === s.film.stock));
+      queueThumbs(s);
+    },
+  });
+  let thumbDev = null;
+  let thumbKey = '';
+  let mediaId = 0;
+  let visible = false;
+  let timer = 0;
+  const thumbStateKey = (s) => JSON.stringify([mediaId, s.light, s.color, s.frame.turn, s.frame.flipX, s.frame.flipY, s.film.camera, s.film.lut, s.film.lutAmount, s.film.lutLog, s.film.compression, s.looks.fade]);
+  function queueThumbs(s) {
+    if (!visible || !media()) return;
+    const key = thumbStateKey(s);
+    if (key === thumbKey) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => paintThumbs(key), thumbKey ? 220 : 0);
+  }
+  function paintThumbs(key) {
+    const m = media();
+    if (!m || !visible) return;
+    try {
+      if (!thumbDev || thumbDev.gl.isContextLost()) thumbDev = new Develop();
+    } catch {
+      return;
+    }
+    thumbKey = key;
+    const s = store.state;
+    thumbDev.setSource(m.el, { force: true });
+    const turned = (s.frame.turn / 90) % 2 === 1;
+    const sw = turned ? m.h : m.w;
+    const sh = turned ? m.w : m.h;
+    // A square from the middle of the picture, 96 pixels a side (192 on sharp screens).
+    const side = Math.round(96 * Math.min(2, window.devicePixelRatio || 1));
+    const k = side / Math.min(sw, sh);
+    const w = Math.max(side, Math.round(sw * k));
+    const hh = Math.max(side, Math.round(sw === sh ? side : sh * k));
+    const lut = cachedLut(s.film.lut);
+    for (const t of tiles) {
+      const e = { ...s, film: { ...s.film, stock: t.id, stockAmount: 1, grain: 0, halation: 0, bloom: 0, damage: 0, overscan: 0 }, looks: { ...s.looks, leak: 0 } };
+      const pic = thumbDev.render(e, w, hh, { still: true, px: 1, lut });
+      if (t.cv.width !== side) {
+        t.cv.width = side;
+        t.cv.height = side;
+      }
+      const ctx = t.cv.getContext('2d');
+      ctx.drawImage(pic, (w - side) / 2, (hh - side) / 2, side, side, 0, 0, side, side);
+    }
+  }
+
+  // ---- LUTs
+  const input = h('input', { type: 'file', accept: '.cube', multiple: true, hidden: true });
+  const list = h('div', { class: 'ed-lut-list' });
+  const importBtn = h('button', { type: 'button', class: 'btn small ed-lut-add', onclick: () => input.click() }, icon('plus', 15), 'Import a .cube LUT');
+  input.addEventListener('change', async () => {
+    const files = [...input.files];
+    input.value = '';
+    let last = null;
+    for (const f of files) {
+      try {
+        last = await addLut(f);
+      } catch (e) {
+        toast(e.message || `${f.name} could not be read`, { error: true, ms: 5000 });
+      }
+    }
+    if (last) {
+      store.setMany({ 'film.lut': last.id, ...(store.state.film.lut ? {} : { 'film.lutAmount': 1 }) }, { path: 'film.lut' });
+      toast(`${last.name} added`);
+    }
+    paintLuts();
+  });
+  function paintLuts() {
+    const cur = store.state.film.lut;
+    const items = lutList();
+    list.replaceChildren(...items.map((l) => h('div', { class: `ed-lut${l.id === cur ? ' active' : ''}` },
+      h('button', { type: 'button', class: 'ed-lut-pick', title: `Use ${l.name}`, onclick: () => pick(l.id === cur ? '' : l.id) },
+        h('span', { class: 'ed-lut-dot' }), h('span', { class: 'ed-lut-name' }, l.name), h('span', { class: 'ed-lut-size' }, `${l.size}³`)),
+      h('button', { type: 'button', class: 'icon-btn ed-lut-x', title: `Remove ${l.name}`, 'aria-label': `Remove ${l.name}`, onclick: async () => {
+        await removeLut(l.id);
+        if (store.state.film.lut === l.id) store.set('film.lut', '');
+        paintLuts();
+      } }, icon('close', 13)))));
+    if (!items.length) list.append(h('p', { class: 'note' }, 'Bring your own look: a .cube LUT from Resolve, Premiere, After Effects or your camera maker. It stays in this browser.'));
+  }
+  function pick(id) {
+    store.set('film.lut', id);
+  }
+  let lutShown = '';
+  const luts = custom(h('div', { class: 'ed-luts' }, importBtn, input, list), {
+    sync: (s) => {
+      if (lutShown !== s.film.lut) {
+        lutShown = s.film.lut;
+        paintLuts();
+        // A LUT kept from last time is read back from this browser before it can be drawn.
+        if (s.film.lut && !cachedLut(s.film.lut)) {
+          getLut(s.film.lut).then((l) => {
+            if (!l && store.state.film.lut === s.film.lut) {
+              toast('That LUT is no longer in this browser', { error: true });
+              store.set('film.lut', '');
+            }
+            thumbKey = '';
+            queueThumbs(store.state);
+            redraw();
+          });
+        }
+      }
+    },
+  });
+  paintLuts();
+
+  return {
+    profiles, stocks, luts,
+    shown(on) {
+      visible = on;
+      if (on) queueThumbs(store.state);
+    },
+    mediaChanged() {
+      mediaId++;
+      thumbKey = '';
+      queueThumbs(store.state);
+    },
+  };
 }
 
 // ================================================================ video transport
