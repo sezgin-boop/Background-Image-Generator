@@ -1,0 +1,1067 @@
+// Edit: the page. Open one photo or one video, frame it for where it will be posted, fix its
+// light and color, give it film looks (grain, halation, light leaks, textures, a color grade) and
+// export a picture or an MP4 with sound. Everything happens in the browser: nothing is uploaded.
+
+import '../ui/no-zoom.js';
+import '../theme.js';
+import { themeButton } from '../ui/theme-picker.js';
+import { offerBanner, rememberTool } from '../app-install.js';
+import { Renderer } from '../renderer.js';
+import { createPro, FREE_IMAGE_SIDE, FREE_EXPORTS_DAY } from '../pro.js';
+import { createProDialog } from '../ui/pro-dialog.js';
+import { createAccount } from '../account.js';
+import { createAccountDialog } from '../ui/account-dialog.js';
+import { createFeedback } from '../ui/feedback.js';
+import { createFavorites } from '../favorites.js';
+import { h, icon, toast, downloadBlob, slug } from '../ui/dom.js';
+import { slider, segmented, toggle, color, subhead, note, custom, button, section } from '../ui/controls.js';
+import { getPath, setPath } from '../state.js';
+import { PALETTES, PALETTE_GROUPS, paletteCss } from '../palettes.js';
+import { sheetGrip } from '../layout/sheet.js';
+import { seek } from '../layout/media.js';
+import { Develop, drawEdit } from './engine.js';
+import { FORMATS, TEXTURE_CHOICES, editDefaults, hydrateEdit, frameAspect, sizeFor } from './model.js';
+import { exportPhoto, exportClip, exportSize, clipSpan, openClip, EDIT_VIDEO_MAX } from './export.js';
+
+rememberTool('edit');
+
+const KEY = 'hueloop:edit:v1';
+const VIEW_KEY = 'hueloop:edit:view';
+const PHOTO_MAX_BYTES = 60 * 1024 * 1024;
+const PHOTO_MAX_SIDE = 4096;
+const VIDEO_MAX_BYTES = 800 * 1024 * 1024;
+const VIDEO_MAX_SECONDS = 10 * 60;
+const VIDEO_TYPES = /^video\/(mp4|quicktime|webm|x-m4v)$|\.(mp4|m4v|mov|webm)$/i;
+const IMAGE_TYPES = /^image\/|\.(heic|heif|avif|webp|png|jpe?g|gif|bmp)$/i;
+const $ = (id) => document.getElementById(id);
+const read = (k) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const write = (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* storage unavailable */
+  }
+};
+const clock = (s) => {
+  const t = Math.max(0, s || 0);
+  const m = Math.floor(t / 60);
+  const sec = t - m * 60;
+  return `${m}:${sec < 10 ? '0' : ''}${sec.toFixed(1)}`;
+};
+
+/** The edit's settings with an undo history (the shared controls bind to it like the studio's). */
+class EditStore {
+  constructor(initial) {
+    this.state = hydrateEdit(initial);
+    this.listeners = new Set();
+    this.past = [];
+    this.future = [];
+    this.lastSnapshot = JSON.stringify(this.state);
+    this.timer = null;
+  }
+  view() {
+    return this.state;
+  }
+  subscribe(fn) {
+    this.listeners.add(fn);
+  }
+  emit(info) {
+    for (const fn of this.listeners) fn(this.state, info);
+  }
+  set(path, value, { commit = true } = {}) {
+    setPath(this.state, path, value);
+    this.emit({ path });
+    if (commit) this.scheduleCommit();
+  }
+  setMany(entries, { commit = true, path = '*' } = {}) {
+    for (const [p, v] of Object.entries(entries)) setPath(this.state, p, v);
+    this.emit({ path });
+    if (commit) this.scheduleCommit();
+  }
+  update(fn, { commit = true, path = '*' } = {}) {
+    fn(this.state);
+    this.emit({ path });
+    if (commit) this.commit();
+  }
+  scheduleCommit() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.commit(), 350);
+  }
+  commit() {
+    clearTimeout(this.timer);
+    const snap = JSON.stringify(this.state);
+    if (snap === this.lastSnapshot) return;
+    this.past.push(this.lastSnapshot);
+    if (this.past.length > 120) this.past.shift();
+    this.future = [];
+    this.lastSnapshot = snap;
+    this.emit({ path: '#history' });
+  }
+  undo() {
+    this.commit();
+    if (!this.past.length) return;
+    this.future.push(this.lastSnapshot);
+    this.lastSnapshot = this.past.pop();
+    this.state = hydrateEdit(JSON.parse(this.lastSnapshot));
+    this.emit({ path: '*' });
+  }
+  redo() {
+    if (!this.future.length) return;
+    this.past.push(this.lastSnapshot);
+    this.lastSnapshot = this.future.pop();
+    this.state = hydrateEdit(JSON.parse(this.lastSnapshot));
+    this.emit({ path: '*' });
+  }
+  get canUndo() {
+    return this.past.length > 0 || JSON.stringify(this.state) !== this.lastSnapshot;
+  }
+  get canRedo() {
+    return this.future.length > 0;
+  }
+}
+
+/** The settings with nothing but the framing: the original, for Before. */
+function plain(e) {
+  const d = editDefaults();
+  return { ...d, format: e.format, frame: e.frame, video: e.video };
+}
+
+function showFatal(message) {
+  document.body.classList.add('ready');
+  $('stage').replaceChildren(h('div', { class: 'fatal' },
+    h('h2', null, 'Your browser can’t run the editor'),
+    h('p', null, message),
+    h('p', null, 'Hueloop needs WebGL 2: any recent Chrome, Edge, Firefox or Safari (15+) works. Check that hardware acceleration is on.')));
+}
+
+async function main() {
+  let saved = null;
+  try {
+    saved = JSON.parse(read(KEY) || 'null');
+  } catch {
+    saved = null;
+  }
+  const store = new EditStore(saved || editDefaults());
+
+  // ---- Pro and accounts (exports count against the usual free allowance; Pro is unlimited).
+  const pro = createPro();
+  let accountDialog = null;
+  createProDialog({ pro, me: () => accountDialog?.me });
+  pro.refresh().catch(() => {});
+  const favorites = createFavorites();
+  const account = createAccount({ pro, favorites });
+  accountDialog = createAccountDialog({ account, pro, button: $('account'), app: 'edit' });
+  account.onChange(() => {
+    pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
+    pro.unlinkFromAccount = account.signedIn ? () => account.unlinkLicense() : null;
+    pro.accountEmail = account.signedIn ? account.email : '';
+    pro.checkPurchase = account.signedIn ? () => account.checkPurchase() : null;
+    pro.signInHint = account.enabled && !account.signedIn ? () => account.requestSignIn('Sign in with the email you used to buy Pro, and Pro turns on by itself.') : null;
+  });
+  account.ready = account.init().catch(() => ({}));
+  const proBtn = $('pro');
+  proBtn.prepend(icon('sparkles', 16));
+  proBtn.addEventListener('click', () => pro.upgrade());
+  const isPro = () => !!pro.isPro();
+  const syncPro = () => {
+    proBtn.classList.toggle('active', isPro());
+    proBtn.querySelector('.label').textContent = isPro() ? 'Pro' : 'Go Pro';
+    document.body.classList.toggle('is-pro', isPro());
+    exportUi?.render();
+  };
+  pro.onChange(syncPro);
+
+  // ---- The picture: the Studio renderer draws straight into the stage.
+  const canvas = h('canvas', { class: 'ed-canvas', 'aria-label': 'Your photo or video' });
+  let renderer;
+  let develop;
+  try {
+    renderer = new Renderer(canvas);
+    develop = new Develop();
+  } catch (e) {
+    console.error(e);
+    showFatal(e.message);
+    return;
+  }
+  renderer.prewarm?.();
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    toast('Graphics context lost: reload the page if the picture stays blank.', { error: true, ms: 6000 });
+  });
+
+  /** What is open: { kind: 'photo' | 'video', el, url, file, name, w, h, duration }. */
+  let media = null;
+  let comparing = false;
+  let dirty = true;
+  let playing = false;
+
+  const frameBox = h('div', { class: 'ed-frame' }, canvas);
+  const pick = h('input', { type: 'file', accept: 'image/*,video/mp4,video/quicktime,video/webm,.mov,.m4v,.heic,.heif', hidden: true });
+  document.body.append(pick);
+  const openPicker = () => pick.click();
+  const empty = h('div', { class: 'ed-empty' },
+    h('div', { class: 'ed-empty-card' },
+      h('span', { class: 'ed-empty-icon' }, icon('image', 28), icon('film', 28)),
+      h('h1', null, 'Edit a photo or a video'),
+      h('p', null, 'Frame it for stories and posts, fix its light and color, and give it film grain, halation, light leaks, textures and a color grade. It stays on your device: nothing is uploaded.'),
+      h('div', { class: 'ed-empty-actions' },
+        h('button', { type: 'button', class: 'btn primary', onclick: openPicker }, icon('upload', 16), 'Open a photo or video'),
+        h('button', { type: 'button', class: 'btn', onclick: () => openSample() }, icon('sparkles', 15), 'Try a sample')),
+      h('p', { class: 'ed-empty-note' }, `Or drop a file here. Photos up to ${PHOTO_MAX_BYTES / 1024 / 1024} MB; videos up to ${VIDEO_MAX_SECONDS / 60} minutes (${EDIT_VIDEO_MAX} seconds of it in an export).`)));
+  const hintEl = h('div', { class: 'ed-hint' }, 'Drag to move · scroll or pinch to zoom · double-click to reset');
+  $('stage').append(frameBox, empty, hintEl);
+
+  // ---- Opening files
+  async function loadPhoto(file, name) {
+    if (file.size > PHOTO_MAX_BYTES) throw new Error(`${name} is over ${PHOTO_MAX_BYTES / 1024 / 1024} MB`);
+    let bmp;
+    try {
+      bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+      // Older Safari: through an <img>.
+      const url = URL.createObjectURL(file);
+      try {
+        const im = new Image();
+        im.src = url;
+        await im.decode();
+        bmp = im;
+      } catch {
+        throw new Error(`${name} can’t be opened in this browser. JPG, PNG and WebP work everywhere.`);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+    const w = bmp.width || bmp.naturalWidth;
+    const hh = bmp.height || bmp.naturalHeight;
+    // Kept at up to 4096 pixels on the long side: sharp in any export, and within every graphics chip.
+    const k = Math.min(1, PHOTO_MAX_SIDE / Math.max(w, hh));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k));
+    c.height = Math.max(1, Math.round(hh * k));
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close?.();
+    return { kind: 'photo', el: c, file, name, w: c.width, h: c.height, duration: 0 };
+  }
+
+  async function loadVideo(file, name) {
+    if (file.size > VIDEO_MAX_BYTES) throw new Error(`${name} is over ${VIDEO_MAX_BYTES / 1024 / 1024} MB`);
+    const url = URL.createObjectURL(file);
+    const v = await openClip(url);
+    if (!v) {
+      URL.revokeObjectURL(url);
+      throw new Error(`${name} can’t be played in this browser. MP4 (H.264) works everywhere.`);
+    }
+    if (!(v.duration > 0) || v.duration > VIDEO_MAX_SECONDS + 0.5) {
+      URL.revokeObjectURL(url);
+      throw new Error(`${name} is ${clock(v.duration)} long: videos can be up to ${VIDEO_MAX_SECONDS / 60} minutes`);
+    }
+    return { kind: 'video', el: v, url, file, name, w: v.videoWidth, h: v.videoHeight, duration: v.duration };
+  }
+
+  async function openFile(file) {
+    if (!file) return;
+    const name = file.name || 'Untitled';
+    const isVid = VIDEO_TYPES.test(file.type) || VIDEO_TYPES.test(name);
+    const isImg = !isVid && (IMAGE_TYPES.test(file.type) || IMAGE_TYPES.test(name));
+    if (!isVid && !isImg) {
+      toast('That file is not a photo or a video', { error: true });
+      return;
+    }
+    if (isVid) toast('Opening your video…', { ms: 2000 });
+    let next;
+    try {
+      next = isVid ? await loadVideo(file, name) : await loadPhoto(file, name);
+    } catch (e) {
+      toast(e.message || 'That file could not be opened', { error: true, ms: 5000 });
+      return;
+    }
+    closeMedia();
+    media = next;
+    // A new file starts framed afresh (and a new clip plays whole); the look you made stays.
+    store.update((s) => {
+      const d = editDefaults();
+      s.frame = { ...d.frame, fill: s.frame.fill };
+      s.video = d.video;
+      if (media.kind === 'video') s.video.end = Math.min(media.duration, EDIT_VIDEO_MAX);
+    }, { path: 'open' });
+    store.past = [];
+    store.future = [];
+    store.lastSnapshot = JSON.stringify(store.state);
+    if (media.kind === 'video') {
+      media.el.addEventListener('seeked', () => (dirty = true));
+      media.el.muted = store.state.video.muted;
+    }
+    document.body.classList.add('has-media');
+    document.body.classList.toggle('has-video', media.kind === 'video');
+    $('file-name').textContent = name;
+    panels.refresh();
+    transport.refresh();
+    layout();
+    dirty = true;
+    exportUi?.render();
+  }
+
+  function closeMedia() {
+    if (!media) return;
+    setPlaying(false);
+    if (media.kind === 'video') {
+      media.el.removeAttribute('src');
+      media.el.load();
+      URL.revokeObjectURL(media.url);
+    }
+    media = null;
+  }
+
+  async function openSample() {
+    try {
+      const res = await fetch('/samples/city-dusk.webp');
+      const blob = await res.blob();
+      await openFile(new File([blob], 'Sample.webp', { type: blob.type || 'image/webp' }));
+    } catch {
+      toast('The sample could not be loaded', { error: true });
+    }
+  }
+
+  pick.addEventListener('change', () => {
+    openFile(pick.files[0]);
+    pick.value = '';
+  });
+  $('open-file').prepend(icon('upload', 15));
+  $('open-file').addEventListener('click', openPicker);
+  const stageEl = $('stage');
+  stageEl.addEventListener('dragover', (e) => {
+    if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+    e.preventDefault();
+    stageEl.classList.add('drop-target');
+  });
+  stageEl.addEventListener('dragleave', () => stageEl.classList.remove('drop-target'));
+  stageEl.addEventListener('drop', (e) => {
+    e.preventDefault();
+    stageEl.classList.remove('drop-target');
+    const f = [...(e.dataTransfer?.files || [])][0];
+    if (f) openFile(f);
+  });
+  window.addEventListener('paste', (e) => {
+    const f = [...(e.clipboardData?.files || [])][0];
+    if (f) openFile(f);
+  });
+
+  // ---- Size of the picture on screen: the frame's shape, as big as the stage allows.
+  let view = { w: 1, h: 1, cssW: 1, cssH: 1 };
+  function layout() {
+    const cs = getComputedStyle(stageEl);
+    const pad = window.matchMedia('(max-width: 1000px)').matches ? 14 : 28;
+    const aw = Math.max(40, stageEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - pad * 2);
+    const ah = Math.max(40, stageEl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - pad * 2);
+    const a = media ? frameAspect(store.state, media.w, media.h) : 1;
+    let cssW = aw;
+    let cssH = aw / a;
+    if (cssH > ah) {
+      cssH = ah;
+      cssW = ah * a;
+    }
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // Drawn sharp, but never more than ~1800 pixels across (it stays smooth while a video plays).
+    const k = Math.min(dpr, 1800 / Math.max(cssW, cssH));
+    const s = sizeFor(a, Math.round(Math.max(cssW, cssH) * k));
+    view = { w: s.width, h: s.height, cssW: Math.round(cssW), cssH: Math.round(cssH) };
+    frameBox.style.width = `${view.cssW}px`;
+    frameBox.style.height = `${view.cssH}px`;
+    dirty = true;
+  }
+  new ResizeObserver(layout).observe(stageEl);
+
+  // ---- Drawing
+  function span() {
+    return media?.kind === 'video' ? clipSpan(store.state, media.duration) : null;
+  }
+  function draw() {
+    if (!media) return;
+    const sp = span();
+    const e = comparing ? plain(store.state) : store.state;
+    const t = sp ? Math.max(0, (media.el.currentTime - sp.start) / sp.speed) : 0;
+    try {
+      drawEdit(renderer, develop, media.el, e, { width: view.w, height: view.h, time: t, seconds: sp ? sp.length : 8, still: !sp });
+    } catch (err) {
+      console.error(err);
+    }
+  }
+  function frame() {
+    requestAnimationFrame(frame);
+    if (media?.kind === 'video' && playing) {
+      const sp = span();
+      const v = media.el;
+      // Loops in the part you chose.
+      if (v.currentTime >= sp.end - 0.02 || v.currentTime < sp.start - 0.05 || v.ended) {
+        v.currentTime = sp.start;
+        if (v.paused) v.play().catch(() => {});
+      }
+      dirty = true;
+      transport.tick();
+    }
+    if (!dirty) return;
+    dirty = false;
+    draw();
+  }
+  requestAnimationFrame(frame);
+
+  function setPlaying(on) {
+    if (!media || media.kind !== 'video') {
+      playing = false;
+      return;
+    }
+    playing = on;
+    const v = media.el;
+    if (on) {
+      const sp = span();
+      if (v.currentTime < sp.start || v.currentTime >= sp.end - 0.05) v.currentTime = sp.start;
+      v.playbackRate = sp.speed;
+      v.muted = store.state.video.muted;
+      v.volume = Math.min(1, store.state.video.volume);
+      v.play().catch(() => {
+        // Sound may need a tap first; play silently instead.
+        v.muted = true;
+        v.play().catch(() => {});
+      });
+    } else v.pause();
+    transport.sync();
+  }
+
+  store.subscribe((s, info) => {
+    dirty = true;
+    if (info.path === '#history' || info.path === '*' || info.path === 'open') write(KEY, JSON.stringify(s));
+    if (info.path === 'format' || info.path === '*' || info.path === 'frame.turn' || info.path === 'open') layout();
+    if (media?.kind === 'video' && /^video\.|^\*$/.test(info.path)) {
+      const v = media.el;
+      v.playbackRate = clipSpan(s, media.duration).speed;
+      v.muted = s.video.muted;
+      v.volume = Math.min(1, s.video.volume);
+      transport.refresh();
+    }
+    panels.sync();
+    syncTop();
+  });
+
+  // ---- Moving and zooming the picture in its frame
+  const pointers = new Map();
+  let gesture = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!media) return;
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const f = store.state.frame;
+    const pts = [...pointers.values()];
+    gesture = pts.length === 2
+      ? { kind: 'pinch', d0: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), zoom0: f.zoom }
+      : { kind: 'pan', x0: e.clientX, y0: e.clientY, fx: f.x, fy: f.y };
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId) || !gesture) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pts = [...pointers.values()];
+    if (gesture.kind === 'pinch' && pts.length >= 2) {
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      store.set('frame.zoom', Math.min(5, Math.max(0.2, gesture.zoom0 * (d / Math.max(1, gesture.d0)))), { commit: false });
+    } else if (gesture.kind === 'pan') {
+      store.setMany({
+        'frame.x': gesture.fx + (e.clientX - gesture.x0) / view.cssW,
+        'frame.y': gesture.fy + (e.clientY - gesture.y0) / view.cssH,
+      }, { commit: false, path: 'frame.x' });
+    }
+  });
+  const endPointer = (e) => {
+    if (!pointers.delete(e.pointerId)) return;
+    if (!pointers.size) {
+      gesture = null;
+      store.commit();
+    } else if (gesture?.kind === 'pinch') {
+      const [p] = [...pointers.values()];
+      const f = store.state.frame;
+      gesture = { kind: 'pan', x0: p.x, y0: p.y, fx: f.x, fy: f.y };
+    }
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', (e) => {
+    if (!media) return;
+    e.preventDefault();
+    const z = store.state.frame.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+    store.set('frame.zoom', Math.min(5, Math.max(0.2, z)));
+  }, { passive: false });
+  canvas.addEventListener('dblclick', () => store.setMany({ 'frame.x': 0.5, 'frame.y': 0.5, 'frame.zoom': 1 }, { path: 'frame.x' }));
+
+  // ---- Before: hold to see the original
+  const compareBtn = $('compare');
+  compareBtn.prepend(icon('eye', 15));
+  const setCompare = (on) => {
+    comparing = on;
+    compareBtn.classList.toggle('active', on);
+    document.body.classList.toggle('comparing', on);
+    dirty = true;
+  };
+  compareBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    setCompare(true);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) compareBtn.addEventListener(ev, () => comparing && setCompare(false));
+  compareBtn.addEventListener('click', (e) => e.preventDefault());
+
+  // ================================================================ panels
+
+  const panels = createEditPanels({ store, host: $('panel-views'), rail: $('rail'), media: () => media, onOpen: openPicker, onReset: (sec) => resetSection(sec) });
+
+  function resetSection(sec) {
+    const d = editDefaults();
+    store.update((s) => {
+      if (sec === 'frame') s.frame = { ...d.frame };
+      if (sec === 'adjust') {
+        s.light = d.light;
+        s.color = d.color;
+        s.detail = d.detail;
+      }
+      if (sec === 'looks') s.looks = d.looks;
+      if (sec === 'video') {
+        s.video = d.video;
+        if (media?.kind === 'video') s.video.end = Math.min(media.duration, EDIT_VIDEO_MAX);
+      }
+    });
+  }
+
+  // ---- Video: play, scrub and trim, under the picture
+  const transport = createTransport({ host: $('transport'), store, media: () => media, isPlaying: () => playing, setPlaying, redraw: () => (dirty = true) });
+
+  // ---- Top bar
+  const fmtBtn = $('format');
+  const syncTop = () => {
+    const f = FORMATS.find((x) => x.id === store.state.format) || FORMATS[0];
+    fmtBtn.replaceChildren(...[h('span', { class: 'lp-fmt-dot' }), h('span', { class: 'label' }, f.label), f.ratio ? h('span', { class: 'lp-fmt-size' }, `${f.ratio[0]}:${f.ratio[1]}`) : null].filter(Boolean));
+    undoBtn.disabled = !store.canUndo;
+    redoBtn.disabled = !store.canRedo;
+  };
+  fmtBtn.addEventListener('click', () => panels.setView('frame'));
+  const undoBtn = $('undo');
+  const redoBtn = $('redo');
+  undoBtn.append(icon('undo', 16));
+  redoBtn.append(icon('redo', 16));
+  undoBtn.addEventListener('click', () => store.undo());
+  redoBtn.addEventListener('click', () => store.redo());
+  $('export').prepend(icon('download', 16));
+
+  // ---- Export
+  const exportUi = createEditExport({ store, media: () => media, isPro, pro, account, pause: () => setPlaying(false) });
+  $('export').addEventListener('click', () => {
+    if (!media) {
+      toast('Open a photo or a video first');
+      openPicker();
+      return;
+    }
+    exportUi.open();
+  });
+
+  // ---- Rail extras: theme, contact
+  const feedback = createFeedback({
+    app: 'edit',
+    account,
+    context: () => (media ? `${media.kind} ${media.w} × ${media.h}${media.duration ? `, ${clock(media.duration)}` : ''}, format ${store.state.format}` : 'nothing open'),
+  });
+  const phoneAccount = () => (window.matchMedia('(max-width: 680px)').matches && account.enabled !== false ? accountDialog?.accountRow() : null);
+  $('rail').append(themeButton({ label: 'Theme', extra: phoneAccount }), h('button', { type: 'button', class: 'rail-btn rail-contact', title: 'Contact us: share an idea, report a bug or ask a question', onclick: () => feedback.open() },
+    icon('comment', 20), h('span', { class: 'rail-label' }, 'Contact')));
+  offerBanner({ bottom: matchMedia('(max-width: 1000px)').matches ? '70px' : '12px' });
+  sheetGrip($('panel-views'), { key: 'edit-panels', onClose: () => panels.setView('') });
+
+  // ---- Keys
+  window.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t?.isContentEditable) return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) store.redo();
+      else store.undo();
+    } else if (mod && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      store.redo();
+    } else if (mod && e.key.toLowerCase() === 'o') {
+      e.preventDefault();
+      openPicker();
+    } else if (!mod && e.key === '\\') {
+      if (!e.repeat) setCompare(true);
+    } else if (!mod && e.key === ' ' && media?.kind === 'video') {
+      e.preventDefault();
+      setPlaying(!playing);
+    } else if (!mod && e.key.toLowerCase() === 'e' && media) {
+      exportUi.open();
+    } else if (!mod && e.key.toLowerCase() === 'o') {
+      openPicker();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === '\\' && comparing) setCompare(false);
+  });
+
+  syncPro();
+  syncTop();
+  panels.setView(read(VIEW_KEY) || (window.matchMedia('(max-width: 1000px)').matches ? '' : 'adjust'));
+  panels.sync();
+  layout();
+  document.body.classList.add('ready');
+  // ?sample opens the sample photo (the home page's "Try it" link).
+  if (new URLSearchParams(location.search).has('sample')) openSample();
+}
+
+// ================================================================ panels
+
+const VIEWS = [
+  { id: 'frame', label: 'Frame', icon: 'crop' },
+  { id: 'adjust', label: 'Adjust', icon: 'sliders' },
+  { id: 'looks', label: 'Looks', icon: 'sparkles' },
+  { id: 'grade', label: 'Grade', icon: 'palette' },
+  { id: 'video', label: 'Video', icon: 'film' },
+];
+
+function createEditPanels({ store, host, rail, media, onOpen, onReset }) {
+  const views = new Map();
+  const controls = [];
+  let current = '';
+  const def = (path) => getPath(editDefaults(), path);
+  const S = (path, label, min, max, step = 0.01, extra = {}) => slider(store, { path, label, min, max, step, def: def(path), ...extra });
+
+  const railBtns = VIEWS.map((v) => h('button', {
+    type: 'button', class: 'rail-btn', 'data-view': v.id, title: v.label,
+    onclick: () => setView(current === v.id && !document.body.classList.contains('left-collapsed') ? '' : v.id),
+  }, icon(v.icon, 20), h('span', { class: 'rail-label' }, v.label)));
+  rail.prepend(...railBtns);
+
+  function view(id, title, items) {
+    // A section brings its own controls (already inside it); the rest are placed one by one.
+    for (const c of items) controls.push(...(c.group || [c]));
+    const body = h('div', { class: 'view-body ed-pad' }, items.map((c) => c.el));
+    const head = h('header', { class: 'view-head' }, h('div', { class: 'view-title-row' }, h('h2', { class: 'view-title' }, title)));
+    const el = h('section', { class: 'panel-view', 'data-view': id }, head, body);
+    host.append(el);
+    views.set(id, el);
+  }
+  const sec = (id, title, items, open = true) => {
+    const s = section({ id: `edit-${id}`, title, items, open });
+    return { el: s.el, group: s.controls };
+  };
+  const isVideo = () => media()?.kind === 'video';
+
+  // ---- Frame
+  const formatTiles = FORMATS.map((f) => {
+    const r = f.ratio || [4, 3];
+    const k = 22 / Math.max(r[0], r[1]);
+    const shape = h('span', { class: `ed-fmt-shape${f.ratio ? '' : ' free'}`, style: { width: `${Math.round(r[0] * k)}px`, height: `${Math.round(r[1] * k)}px` } });
+    return h('button', { type: 'button', class: 'ed-fmt', title: f.hint, 'data-id': f.id, onclick: () => store.set('format', f.id) }, shape, h('span', { class: 'ed-fmt-label' }, f.label), h('span', { class: 'ed-fmt-ratio' }, f.ratio ? `${f.ratio[0]}:${f.ratio[1]}` : 'own'));
+  });
+  const formatGrid = custom(h('div', { class: 'ed-fmt-grid' }, formatTiles), { sync: (s) => formatTiles.forEach((b) => b.classList.toggle('active', b.dataset.id === s.format)) });
+  const turnRow = custom(h('div', { class: 'ed-tools' },
+    h('button', { type: 'button', class: 'btn small', title: 'Turn left 90°', onclick: () => store.set('frame.turn', (store.state.frame.turn + 270) % 360) }, icon('undo', 15), 'Left'),
+    h('button', { type: 'button', class: 'btn small', title: 'Turn right 90°', onclick: () => store.set('frame.turn', (store.state.frame.turn + 90) % 360) }, icon('redo', 15), 'Right'),
+    h('button', { type: 'button', class: 'btn small', title: 'Mirror left to right', onclick: () => store.set('frame.flipX', !store.state.frame.flipX) }, icon('flip', 15), 'Flip'),
+    h('button', { type: 'button', class: 'btn small', title: 'Mirror top to bottom', onclick: () => store.set('frame.flipY', !store.state.frame.flipY) }, h('span', { class: 'ed-rot90' }, icon('flip', 15)), 'Flip ↕')));
+  view('frame', 'Frame', [
+    subhead('Format'),
+    formatGrid,
+    segmented(store, { path: 'frame.fit', label: 'Photo', options: [{ value: 'cover', label: 'Fill the frame' }, { value: 'contain', label: 'Whole photo' }] }),
+    color(store, { path: 'frame.fill', label: 'Around it', when: (s) => s.frame.fit === 'contain' }),
+    subhead('Crop'),
+    S('frame.zoom', 'Zoom', 0.2, 4, 0.01, { unit: '×' }),
+    S('frame.straighten', 'Straighten', -45, 45, 0.1, { unit: '°' }),
+    S('frame.x', 'Left · right', -0.5, 1.5, 0.001),
+    S('frame.y', 'Up · down', -0.5, 1.5, 0.001),
+    turnRow,
+    note('Drag the picture to move it; scroll or pinch to zoom. Double-click it to center it again.'),
+    button('Reset the frame', { iconName: 'reset', onClick: () => onReset('frame') }),
+  ]);
+
+  // ---- Adjust
+  view('adjust', 'Adjust', [
+    sec('light', 'Light', [
+      S('light.exposure', 'Exposure', -2, 2, 0.01, { hint: 'Brighter or darker, like opening the lens' }),
+      S('light.contrast', 'Contrast', -1, 1),
+      S('light.highlights', 'Highlights', -1, 1, 0.01, { hint: 'Bring back a bright sky, or brighten the light parts' }),
+      S('light.shadows', 'Shadows', -1, 1, 0.01, { hint: 'Open up the dark parts, or deepen them' }),
+      S('light.whites', 'Whites', -1, 1),
+      S('light.blacks', 'Blacks', -1, 1),
+    ]),
+    sec('color', 'Color', [
+      S('color.warmth', 'Warmth', -1, 1, 0.01, { hint: 'Cooler (blue) or warmer (amber)' }),
+      S('color.tint', 'Tint', -1, 1, 0.01, { hint: 'Greener or more magenta' }),
+      S('color.vibrance', 'Vibrance', -1, 1, 0.01, { hint: 'Richer dull colors, gentle on skin' }),
+      S('color.saturation', 'Saturation', -1, 1, 0.01, { hint: 'All colors richer, or all the way to black and white' }),
+      S('color.hue', 'Hue', -180, 180, 1, { unit: '°' }),
+    ]),
+    sec('detail', 'Detail', [
+      S('detail.sharpen', 'Sharpen', 0, 1),
+      S('detail.blur', 'Soft focus', 0, 1, 0.005, { hint: 'Blur the whole picture' }),
+    ]),
+    button('Reset adjustments', { iconName: 'reset', onClick: () => onReset('adjust') }),
+  ]);
+
+  // ---- Looks
+  view('looks', 'Looks', [
+    sec('film', 'Film', [
+      S('looks.grain', 'Grain', 0, 1, 0.005),
+      S('looks.grainSize', 'Grain size', 0.5, 3, 0.05, { when: (s) => s.looks.grain > 0 }),
+      S('looks.halation', 'Halation', 0, 1, 0.01, { hint: 'The warm red glow film gives around bright lights' }),
+      S('looks.glow', 'Glow', 0, 1, 0.01, { hint: 'A soft bloom over the bright parts' }),
+      S('looks.fade', 'Fade', 0, 1, 0.01, { hint: 'A matte look: lifted blacks, softer whites' }),
+      S('looks.vignette', 'Dark corners', 0, 1),
+      S('looks.chroma', 'Color fringe', 0, 1, 0.01, { hint: 'Red and blue edges, like an old lens' }),
+    ]),
+    sec('texture', 'Texture', [
+      segmented(store, { path: 'looks.texture', options: TEXTURE_CHOICES }),
+      S('looks.textureAmount', 'Amount', 0, 1, 0.01, { when: (s) => s.looks.texture !== 'none' }),
+    ]),
+    sec('leak', 'Light leak', [
+      S('looks.leak', 'Light leak', 0, 1, 0.01, { hint: 'Warm light bleeding in from one edge (it drifts in a video)' }),
+      color(store, { path: 'looks.leakColor', label: 'Color', when: (s) => s.looks.leak > 0 }),
+      S('looks.leakAngle', 'From', 0, 360, 1, { unit: '°', when: (s) => s.looks.leak > 0 }),
+      S('looks.leakSeed', 'Shape', 0, 20, 1, { when: (s) => s.looks.leak > 0, integer: true }),
+    ], false),
+    sec('motion', 'Motion and screen', [
+      S('looks.motion', 'Motion blur', 0, 3, 0.01, { hint: 'Streak the picture along one direction, like a camera swept past it' }),
+      S('looks.motionAngle', 'Direction', 0, 180, 1, { unit: '°', when: (s) => s.looks.motion > 0 }),
+      S('looks.crt', 'CRT screen', 0, 1, 0.01, { hint: 'Show it on an old picture tube: phosphor lines and glow' }),
+    ], false),
+    button('Reset looks', { iconName: 'reset', onClick: () => onReset('looks') }),
+  ]);
+
+  // ---- Grade: a palette as a gradient map
+  let group = 'film';
+  const chips = PALETTE_GROUPS.map((g) => h('button', { type: 'button', class: 'filter-chip', 'data-g': g.id, onclick: () => { group = g.id; paintGrid(); } }, g.label));
+  const grid = h('div', { class: 'ed-grade-grid' });
+  const none = h('button', { type: 'button', class: 'ed-grade', title: 'No color grade', onclick: () => store.setMany({ 'looks.map': '', 'looks.mapColors': [] }, { path: 'looks.map' }) },
+    h('span', { class: 'ed-grade-strip none' }), h('span', { class: 'ed-grade-name' }, 'None'));
+  function paintGrid() {
+    chips.forEach((c) => c.classList.toggle('active', c.dataset.g === group));
+    grid.replaceChildren(none, ...PALETTES.filter((p) => p.group === group).map((p) => h('button', {
+      type: 'button', class: 'ed-grade', 'data-id': p.id, title: p.name,
+      onclick: () => store.setMany({ 'looks.map': p.id, 'looks.mapColors': [...p.colors], ...(store.state.looks.map ? {} : { 'looks.mapAmount': 0.6 }) }, { path: 'looks.map' }),
+    }, h('span', { class: 'ed-grade-strip', style: { background: paletteCss(p) } }), h('span', { class: 'ed-grade-name' }, p.name))));
+    syncGrid(store.state);
+  }
+  function syncGrid(s) {
+    for (const b of grid.children) b.classList.toggle('active', (b.dataset.id || '') === s.looks.map);
+  }
+  view('grade', 'Color grade', [
+    note('Read the picture’s light through a palette, from its shadows to its highlights: the colors of a film, a night in neon or a pastel morning.'),
+    custom(h('div', { class: 'ed-chips' }, chips)),
+    custom(grid, { sync: syncGrid }),
+    S('looks.mapAmount', 'Strength', 0, 1, 0.01, { when: (s) => !!s.looks.map }),
+  ]);
+  paintGrid();
+
+  // ---- Video
+  const span = custom(h('p', { class: 'note ed-span' }), {
+    sync: (s) => {
+      const m = media();
+      if (m?.kind !== 'video') return;
+      const sp = clipSpan(s, m.duration);
+      span.el.textContent = `Plays ${clock(sp.start)} → ${clock(sp.end)} of ${clock(m.duration)}: ${sp.length.toFixed(1)} s${sp.speed !== 1 ? ` at ${sp.speed}×` : ''}. Drag the ends of the bar under the video to trim it. An export is up to ${EDIT_VIDEO_MAX} seconds.`;
+    },
+  });
+  view('video', 'Video', [
+    custom(h('p', { class: 'note ed-novideo' }, 'Open a video to trim it, change its speed and its sound.', ' ', h('button', { type: 'button', class: 'link-btn', onclick: onOpen }, 'Open a video')), { when: () => !isVideo() }),
+    span,
+    segmented(store, { path: 'video.speed', label: 'Speed', options: [0.5, 1, 1.5, 2].map((v) => ({ value: v, label: `${v}×` })), when: isVideo }),
+    S('video.speed', 'Speed', 0.25, 4, 0.05, { unit: '×', when: isVideo }),
+    toggle(store, { path: 'video.muted', label: 'Mute', when: isVideo }),
+    S('video.volume', 'Volume', 0, 2, 0.01, { when: (s) => isVideo() && !s.video.muted, hint: 'Up to twice as loud in the export' }),
+    button('Reset trim, speed and sound', { iconName: 'reset', onClick: () => onReset('video'), when: isVideo }),
+  ]);
+
+  function setView(id) {
+    const collapse = !id;
+    document.body.classList.toggle('left-collapsed', collapse);
+    railBtns.forEach((b) => b.classList.toggle('active', !collapse && b.dataset.view === id));
+    if (collapse) return;
+    current = id;
+    for (const [k, el] of views) el.classList.toggle('active', k === id);
+    write(VIEW_KEY, id);
+  }
+  function sync() {
+    const s = store.state;
+    for (const c of controls) {
+      const show = !c.when || c.when(s);
+      c.el.hidden = !show;
+      if (show) c.sync?.(s);
+    }
+  }
+  function refresh() {
+    railBtns.forEach((b) => b.classList.toggle('dim', b.dataset.view === 'video' && !isVideo()));
+    sync();
+  }
+  return { setView, sync, refresh };
+}
+
+// ================================================================ video transport
+
+function createTransport({ host, store, media, isPlaying, setPlaying, redraw }) {
+  const playBtn = h('button', { type: 'button', class: 'icon-btn ed-play', 'aria-label': 'Play or pause (space)', onclick: () => setPlaying(!isPlaying()) });
+  const time = h('span', { class: 'ed-time' });
+  const track = h('div', { class: 'ed-track' });
+  const sel = h('div', { class: 'ed-track-sel' });
+  const hA = h('div', { class: 'ed-handle start', title: 'Start: drag to trim', 'aria-label': 'Start' });
+  const hB = h('div', { class: 'ed-handle end', title: 'End: drag to trim', 'aria-label': 'End' });
+  const head = h('div', { class: 'ed-playhead' });
+  track.append(sel, head, hA, hB);
+  const muteBtn = h('button', { type: 'button', class: 'icon-btn ed-mute', 'aria-label': 'Sound on or off', onclick: () => store.set('video.muted', !store.state.video.muted) });
+  host.append(playBtn, time, track, muteBtn);
+
+  const dur = () => media()?.duration || 1;
+  const pct = (t) => `${(Math.max(0, Math.min(1, t / dur())) * 100).toFixed(3)}%`;
+  const at = (clientX) => {
+    const r = track.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width))) * dur();
+  };
+  let drag = null;
+  const begin = (kind) => (e) => {
+    if (!media()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    drag = kind;
+    track.setPointerCapture(e.pointerId);
+    move(e);
+  };
+  const move = (e) => {
+    if (!drag) return;
+    const m = media();
+    const t = at(e.clientX);
+    const v = store.state.video;
+    if (drag === 'start') {
+      const end = v.end > 0 ? v.end : m.duration;
+      const start = Math.max(0, Math.min(t, end - 0.2));
+      store.set('video.start', start, { commit: false });
+      seek(m.el, start).then(redraw);
+    } else if (drag === 'end') {
+      const end = Math.min(m.duration, Math.max(t, v.start + 0.2));
+      store.set('video.end', end, { commit: false });
+      seek(m.el, Math.max(v.start, end - 0.04)).then(redraw);
+    } else {
+      seek(m.el, t).then(() => {
+        redraw();
+        tick();
+      });
+    }
+  };
+  hA.addEventListener('pointerdown', begin('start'));
+  hB.addEventListener('pointerdown', begin('end'));
+  track.addEventListener('pointerdown', (e) => {
+    if (e.target === hA || e.target === hB) return;
+    if (isPlaying()) setPlaying(false);
+    begin('seek')(e);
+  });
+  track.addEventListener('pointermove', move);
+  const end = () => {
+    if (!drag) return;
+    drag = null;
+    store.commit();
+  };
+  track.addEventListener('pointerup', end);
+  track.addEventListener('pointercancel', end);
+
+  function tick() {
+    const m = media();
+    if (m?.kind !== 'video') return;
+    head.style.left = pct(m.el.currentTime);
+    time.textContent = `${clock(m.el.currentTime)} / ${clock(m.duration)}`;
+  }
+  function sync() {
+    playBtn.replaceChildren(icon(isPlaying() ? 'pause' : 'play', 18));
+    const muted = store.state.video.muted;
+    muteBtn.replaceChildren(icon(muted ? 'eyeOff' : 'music', 17));
+    muteBtn.classList.toggle('off', muted);
+    muteBtn.title = muted ? 'Sound off: turn it on' : 'Sound on: turn it off';
+  }
+  function refresh() {
+    const m = media();
+    host.hidden = m?.kind !== 'video';
+    if (host.hidden) return;
+    const sp = clipSpan(store.state, m.duration);
+    sel.style.left = pct(sp.start);
+    sel.style.width = `calc(${pct(sp.end)} - ${pct(sp.start)})`;
+    hA.style.left = pct(sp.start);
+    hB.style.left = pct(sp.end);
+    sync();
+    tick();
+  }
+  return { refresh, tick, sync };
+}
+
+// ================================================================ export window
+
+function createEditExport({ store, media, isPro, pro, account, pause }) {
+  const prefs = { kind: 'png', long: 0, short: 1080, fps: 30 };
+  let busy = false;
+  let abort = null;
+  const kindSeg = h('div', { class: 'segmented' });
+  const sizeSeg = h('div', { class: 'segmented wrap' });
+  const fpsSeg = h('div', { class: 'segmented' });
+  const sizeRow = h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Size'), sizeSeg);
+  const fpsRow = h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Frames a second'), fpsSeg);
+  const how = h('p', { class: 'note' });
+  const quota = h('p', { class: 'note quota-note' });
+  const bar = h('div', { class: 'progress', hidden: true }, h('div', { class: 'progress-track' }, h('div', { class: 'progress-bar' })), h('span', { class: 'progress-text' }, '0%'));
+  const goBtn = h('button', { type: 'button', class: 'btn primary wide' });
+  const cancelBtn = h('button', { type: 'button', class: 'btn wide', hidden: true, onclick: () => abort?.abort() }, 'Cancel');
+  const closeBtn = h('button', { type: 'button', class: 'icon-btn ed-x-close', 'aria-label': 'Close', onclick: () => close() }, icon('close', 16));
+  const dlg = h('div', { class: 'ed-x glass', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Export' },
+    closeBtn, h('h2', { class: 'ed-x-title' }, 'Export'),
+    h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'As'), kindSeg), sizeRow, fpsRow, how, quota, bar, goBtn, cancelBtn);
+  const back = h('div', { class: 'ed-x-back', hidden: true, onclick: (e) => e.target === back && !busy && close() }, dlg);
+  document.body.append(back);
+  goBtn.addEventListener('click', () => run());
+
+  const seg = (host, items, value, onPick) => {
+    host.replaceChildren(...items.map((it) => h('button', {
+      type: 'button', class: `seg-btn${it.value === value ? ' active' : ''}${it.locked ? ' locked' : ''}`, title: it.title || it.label,
+      onclick: () => (it.locked ? pro?.upgrade(it.why) : onPick(it.value)),
+    }, it.label, it.locked ? h('span', { class: 'ed-pro-tag' }, 'Pro') : null)));
+  };
+
+  function render() {
+    const m = media();
+    if (!m || back.hidden) return;
+    const video = m.kind === 'video';
+    if (video && prefs.kind !== 'mp4' && !prefs.kindChosen) prefs.kind = 'mp4';
+    if (!video && prefs.kind === 'mp4') prefs.kind = 'png';
+    seg(kindSeg, [
+      ...(video ? [{ value: 'mp4', label: 'Video (MP4)' }] : []),
+      { value: 'png', label: video ? 'Picture (PNG)' : 'PNG' },
+      { value: 'jpg', label: video ? 'Picture (JPG)' : 'JPG' },
+    ], prefs.kind, (v) => {
+      prefs.kind = v;
+      prefs.kindChosen = true;
+      render();
+    });
+    const e = store.state;
+    if (prefs.kind === 'mp4') {
+      const opts = [720, 1080, 1440, 2160].map((s) => ({ value: s, label: s === 2160 ? '4K' : `${s}p`, locked: s > 1080 && !isPro(), why: 'Pro exports videos at 1440p and 4K.' }));
+      // At most the clip's own size unless you pick bigger (a 720p phone clip isn't blown up).
+      if (!prefs.shortChosen) prefs.short = [720, 1080, 1440, 2160].filter((s) => s <= Math.max(720, Math.min(m.w, m.h)) && (isPro() || s <= 1080)).pop();
+      if (!isPro() && prefs.short > 1080) prefs.short = 1080;
+      seg(sizeSeg, opts, prefs.short, (v) => { prefs.short = v; prefs.shortChosen = true; render(); });
+      seg(fpsSeg, [24, 30, 60].map((f) => ({ value: f, label: String(f), locked: f > 30 && !isPro(), why: 'Pro exports videos at 60 frames a second.' })), prefs.fps, (v) => { prefs.fps = v; render(); });
+      fpsRow.hidden = false;
+      const s = exportSize(e, m.w, m.h, { short: prefs.short });
+      const sp = clipSpan(e, m.duration);
+      const sound = !e.video.muted && e.video.volume > 0;
+      how.textContent = `An MP4, ${s.width} × ${s.height}, ${sp.length.toFixed(1)} seconds at ${prefs.fps} frames a second${sound ? ', with its sound' : ', without sound'}. It is made frame by frame, so it can take a little while.`;
+    } else {
+      const own = Math.max(m.w, m.h);
+      const cap = isPro() ? 8192 : FREE_IMAGE_SIDE;
+      const full = Math.min(cap, Math.max(1080, own));
+      const sizes = [...new Set([1080, 2160, full].filter((x) => x <= full))].sort((a, b) => a - b);
+      if (!prefs.long || !sizes.includes(prefs.long)) prefs.long = full;
+      seg(sizeSeg, sizes.map((v) => ({ value: v, label: v === full ? `Full (${v})` : `${v}` })), prefs.long, (v) => { prefs.long = v; render(); });
+      fpsRow.hidden = true;
+      const s = exportSize(e, m.w, m.h, { long: prefs.long });
+      how.textContent = `A ${prefs.kind.toUpperCase()} picture, ${s.width} × ${s.height}${video ? ', of the frame you are on' : ''}.`;
+    }
+    let q = '';
+    if (!isPro() && account) {
+      if (account.enabled && !account.signedIn) q = `Sign in to export: ${FREE_EXPORTS_DAY} free exports a day, no watermark.`;
+      else {
+        const left = account.remaining?.();
+        if (left) q = `${left.day} of ${FREE_EXPORTS_DAY} free exports left today.`;
+      }
+    }
+    quota.textContent = q;
+    quota.hidden = !q;
+    goBtn.replaceChildren(icon('download', 16), busy ? 'Exporting…' : 'Download');
+    goBtn.hidden = busy;
+    cancelBtn.hidden = !busy;
+  }
+
+  function open() {
+    pause();
+    back.hidden = false;
+    render();
+  }
+  function close() {
+    back.hidden = true;
+  }
+  function setProgress(v) {
+    bar.hidden = v == null;
+    if (v == null) return;
+    bar.querySelector('.progress-bar').style.width = `${Math.round(v * 100)}%`;
+    bar.querySelector('.progress-text').textContent = `${Math.round(v * 100)}%`;
+  }
+
+  async function reserve(kind) {
+    if (!account || isPro()) return { ok: true, pro: true };
+    let r;
+    try {
+      r = await account.reserveExport(kind);
+      if (r.reason === 'signin') {
+        const ok = await account.requestSignIn(`Sign in to export. ${FREE_EXPORTS_DAY} free exports a day, no watermark.`);
+        if (!ok) return null;
+        if (isPro()) return { ok: true, pro: true };
+        r = await account.reserveExport(kind);
+      }
+    } catch (e) {
+      toast(e.message || 'Couldn’t start the export', { error: true });
+      return null;
+    }
+    if (r.ok) return r;
+    pro?.upgrade(r.reason === 'month' ? 'You’ve used this month’s free exports. Pro exports are unlimited.' : 'You’ve used today’s free exports: they come back tomorrow. Pro exports are unlimited.');
+    return null;
+  }
+
+  async function run() {
+    const m = media();
+    if (!m || busy) return;
+    const e = JSON.parse(JSON.stringify(store.state));
+    const video = prefs.kind === 'mp4';
+    const ticket = await reserve(video ? 'video' : 'image');
+    if (!ticket) return;
+    busy = true;
+    abort = new AbortController();
+    render();
+    setProgress(0);
+    const name = slug((m.name || 'edit').replace(/\.\w+$/, '')) || 'edit';
+    let saved = false;
+    try {
+      let out;
+      if (video) {
+        const s = exportSize(e, m.w, m.h, { short: prefs.short });
+        out = await exportClip(m.url, m.file, e, { ...s, fps: prefs.fps, onProgress: setProgress, signal: abort.signal });
+      } else {
+        const s = exportSize(e, m.w, m.h, { long: prefs.long });
+        out = await exportPhoto(m.el, e, { ...s, format: prefs.kind });
+        setProgress(1);
+      }
+      saved = await downloadBlob(out.blob, `${name}-hueloop.${out.ext}`);
+      if (saved) toast(video ? `Video saved: ${out.width} × ${out.height}${out.sound ? ', with sound' : ''}` : `Picture saved: ${out.width} × ${out.height}`);
+      if (saved) close();
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        console.error(err);
+        toast(err.message || 'The export failed', { error: true, ms: 6000 });
+      } else toast('Export cancelled');
+    } finally {
+      if (!saved) await account?.releaseExport?.(ticket);
+      busy = false;
+      abort = null;
+      setProgress(null);
+      render();
+    }
+  }
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && !back.hidden && !busy) close();
+  });
+  return { open, render };
+}
+
+main();

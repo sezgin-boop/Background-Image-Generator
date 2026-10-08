@@ -2780,8 +2780,13 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
   .lb-sub { display: none; }
   .layouts-btn { height: 34px; }
 }
+.edit-btn { text-decoration: none; color: var(--text); }
+.edit-btn .icon { color: #ffb3d9; }
 @media (max-width: 1000px) {
-  #to-layouts .label { display: none; }
+  #to-layouts .label, #to-edit .label { display: none; }
+}
+@media (max-width: 520px) {
+  #to-edit { display: none; }
 }
 @media (max-width: 680px) {
   .layouts-btn { padding: 0 9px; }

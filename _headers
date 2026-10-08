@@ -16,6 +16,10 @@
   Cache-Control: public, max-age=0, must-revalidate
 /layouts.html
   Cache-Control: public, max-age=0, must-revalidate
+/edit
+  Cache-Control: public, max-age=0, must-revalidate
+/edit.html
+  Cache-Control: public, max-age=0, must-revalidate
 # Hueloop as an app: its description, its start page and offline page, and the service worker
 # (checked on every visit, so a change to it applies straight away).
 /manifest.webmanifest
