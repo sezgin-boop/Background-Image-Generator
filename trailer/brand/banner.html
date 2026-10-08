@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Hueloop banner</title>
+  <!--
+    A banner of any size: a real preset (rendered by the app's engine) with the wordmark, the tagline
+    and a small line over it. render-brand.mjs sets the size and the text sizes for each site:
+      banner.html?w=1500&h=500&wm=130&tag=40&fine=18&preset=aura-phantom-arc&t=0.3&dy=-20
+    wm, tag, fine: font sizes (px); dy moves the text up or down (px), out of a profile picture's way.
+  -->
+  <style>
+    @font-face { font-family: Outfit; src: url(../fonts/Outfit.woff2) format("woff2"); font-weight: 100 900; }
+    @font-face { font-family: Inter; src: url(../fonts/Inter.woff2) format("woff2"); font-weight: 100 900; }
+    html, body { margin: 0; background: #060609; }
+    #stage { position: relative; overflow: hidden; background: #060609; color: #f5f3ef; -webkit-font-smoothing: antialiased; }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .scrim { position: absolute; inset: 0; background: radial-gradient(42% 70% at 50% 50%, rgba(6, 6, 9, 0.5), rgba(6, 6, 9, 0) 75%); }
+    .block { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.12em; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.35); }
+    .wordmark { font-family: Outfit, sans-serif; font-weight: 900; line-height: 1; letter-spacing: -0.04em; }
+    .wm-o { position: relative; display: inline-block; padding-right: 0.04em; margin-right: -0.04em;
+      background: conic-gradient(from 200deg at 49.2% 62%, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77);
+      -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+    .wm-o svg { position: absolute; left: 49.2%; top: 62%; width: 0.17em; height: 0.17em; transform: translate(-50%, -50%); fill: #f5f3ef; }
+    .tagline { font-family: Outfit, sans-serif; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; }
+    .tagline span { background: linear-gradient(100deg, #fff 0%, #ffd2e6 30%, #d9c9ff 60%, #b9f1ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .fine { margin-top: 0.4em; font-family: Inter, sans-serif; font-weight: 500; line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+  </style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg"></canvas>
+  <div class="scrim"></div>
+  <div class="block" id="block">
+    <div class="wordmark" id="wm">huelo<span class="wm-o">o<svg viewBox="-10 -10 20 20"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></span>p</div>
+    <div class="tagline" id="tag">Backgrounds that <span>come alive.</span></div>
+    <div class="fine" id="fine">Animated backgrounds, made in your browser</div>
+  </div>
+</div>
+<script type="module">
+  import { Renderer } from '../../js/renderer.js';
+  import { renderFrame } from '../../js/frame.js';
+  import { SCENE_PRESETS } from '../../js/presets.js';
+  import { hydrate, clone } from '../../js/state.js';
+  const q = new URLSearchParams(location.search);
+  const W = Number(q.get('w') || 1500);
+  const H = Number(q.get('h') || 500);
+  const num = (k, d) => Number(q.get(k) ?? d);
+  const stage = document.getElementById('stage');
+  Object.assign(stage.style, { width: `${W}px`, height: `${H}px` });
+  document.getElementById('wm').style.fontSize = `${num('wm', 120)}px`;
+  document.getElementById('tag').style.fontSize = `${num('tag', 36)}px`;
+  const fine = document.getElementById('fine');
+  if (num('fine', 16)) fine.style.fontSize = `${num('fine', 16)}px`;
+  else fine.remove();
+  document.getElementById('block').style.transform = `translateY(${num('dy', 0)}px)`;
+
+  const s = hydrate(clone(SCENE_PRESETS.find((p) => p.id === (q.get('preset') || 'aura-phantom-arc')).state));
+  const SS = Math.min(2, 4096 / Math.max(W, H)); // rendered larger, then scaled down: crisper
+  s.canvas.width = Math.round(W * SS);
+  s.canvas.height = Math.round(H * SS);
+  const r = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+  await Promise.all([document.fonts.load('900 100px Outfit'), document.fonts.load('600 30px Outfit'), document.fonts.load('500 17px Inter')]);
+  renderFrame(r, s, num('t', 0.3), { width: s.canvas.width, height: s.canvas.height });
+  const bg = document.getElementById('bg');
+  bg.width = W;
+  bg.height = H;
+  const ctx = bg.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(r.canvas, 0, 0, W, H);
+  document.title = 'ready';
+</script>
+</body>
+</html>

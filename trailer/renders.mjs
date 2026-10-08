@@ -19,6 +19,12 @@ const DESKTOP = path.join(os.homedir(), 'Desktop', 'Hueloop Renders');
 
 const JOBS = [
   {
+    name: 'Brand kit (logo, app icon, profile picture, banners, fonts)',
+    folder: 'Hueloop Brand Kit',
+    steps: [['brand/render-brand.mjs']],
+    out: 'brand/out/Hueloop Brand Kit',
+  },
+  {
     name: 'Ambience post (carousel, 6 slides)',
     folder: 'Ambience post',
     steps: [['carousel/render-collection.mjs', '--c', 'ambience', '--slides', 'cover,2,3,4,5,cta']],
