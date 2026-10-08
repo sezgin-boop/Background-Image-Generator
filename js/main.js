@@ -694,6 +694,7 @@ async function main() {
     history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}${location.hash}`);
   }
   // ---- Layouts: this design behind posts, stories and carousels with your photos and text.
+  $('to-edit')?.prepend(icon('image', 16));
   $('to-layouts').prepend(icon('layout', 16));
   $('to-layouts').append(icon('chevron', 12));
   $('to-layouts').addEventListener('click', (e) => layoutsWidget.openPop(e.currentTarget));

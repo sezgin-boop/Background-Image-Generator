@@ -1,0 +1,119 @@
+/* Hueloop Edit: one photo or video, framed, adjusted and given film looks. Builds on style.css and
+   layouts.css (the same top bar, rail and phone sheets as Layouts). */
+
+.ed .app.ed-app {
+  grid-template-columns: calc(var(--rail-w) + var(--panel-w)) minmax(0, 1fr);
+  grid-template-areas: "top top" "left stage";
+}
+body.ed.left-collapsed .app.ed-app { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+.ed .key-btn { display: none; }
+.ed-file-name { min-width: 0; max-width: 260px; overflow: hidden; color: var(--muted); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
+.ed-compare.active { color: var(--w-ffffff); background: rgba(var(--ink-rgb), 0.14); }
+.ed .rail-btn.dim { opacity: 0.45; }
+.ed-pad { padding: 4px 14px 18px; overflow-y: auto; scrollbar-width: thin; }
+.ed .panel-view { flex-direction: column; width: 100%; min-height: 0; }
+.ed .view-head { padding: 14px 14px 4px; }
+.ed .view-title { margin: 0; font-size: 15px; }
+.ed .section { margin: 0 -2px; }
+.ed .ctl > .btn.wide-btn { margin-top: 6px; }
+
+/* ------------------------------------------------------------------ stage */
+.ed-main { position: relative; }
+.ed-stage { display: flex; align-items: center; justify-content: center; }
+.ed-frame { position: relative; display: none; flex: none; border-radius: 4px; overflow: hidden; box-shadow: 0 30px 80px -24px var(--sh-60), 0 0 0 1px rgba(var(--ink-rgb), 0.06); background: var(--d-000000); }
+.has-media .ed-frame { display: block; }
+.ed-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.ed-canvas:active { cursor: grabbing; }
+.ed-hint {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+  display: none; padding: 5px 11px; border-radius: 999px;
+  background: rgba(10, 10, 14, 0.62); color: rgba(255, 255, 255, 0.78); font-size: 11.5px; white-space: nowrap; pointer-events: none;
+}
+.has-media .ed-stage:hover .ed-hint { display: block; }
+.comparing .ed-frame::after {
+  content: "Before"; position: absolute; top: 10px; left: 10px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(10, 10, 14, 0.7); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; pointer-events: none;
+}
+
+.ed-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.has-media .ed-empty { display: none; }
+.ed-empty-card { max-width: 520px; text-align: center; }
+.ed-empty-icon { display: inline-flex; gap: 10px; padding: 14px 18px; margin-bottom: 14px; border-radius: 18px; background: rgba(var(--ink-rgb), 0.06); color: var(--accent-2); }
+.ed-empty-card h1 { margin: 0 0 10px; font-size: clamp(22px, 3vw, 30px); letter-spacing: -0.02em; }
+.ed-empty-card p { margin: 0 auto 18px; color: var(--text-2); line-height: 1.5; }
+.ed-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 14px; }
+.ed-empty-actions .btn { height: 42px; padding: 0 18px; gap: 8px; }
+.ed-empty-card .ed-empty-note { color: var(--muted); font-size: 12px; }
+
+/* ------------------------------------------------------------------ video transport */
+.ed-transport { display: flex; align-items: center; gap: 12px; flex: none; height: 56px; padding: 0 14px; border-radius: var(--radius-lg); }
+.ed-transport[hidden] { display: none; }
+.ed-play { width: 36px; height: 36px; border-radius: 50%; background: var(--grad); color: #fff; }
+.ed-mute.off { color: var(--muted); }
+.ed-time { min-width: 92px; color: var(--text-2); font: 500 11.5px var(--mono); }
+.ed-track { position: relative; flex: 1; height: 30px; border-radius: 8px; background: rgba(var(--ink-rgb), 0.07); cursor: pointer; touch-action: none; }
+.ed-track-sel { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: linear-gradient(90deg, rgba(124, 92, 255, 0.35), rgba(255, 94, 138, 0.35)); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
+.ed-handle { position: absolute; top: -3px; bottom: -3px; width: 14px; margin-left: -7px; border-radius: 5px; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); cursor: ew-resize; touch-action: none; }
+.ed-handle::after { content: ""; position: absolute; left: 6px; top: 9px; bottom: 9px; width: 2px; border-radius: 1px; background: rgba(0, 0, 0, 0.35); }
+.ed-playhead { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--accent-2); pointer-events: none; }
+
+/* ------------------------------------------------------------------ frame panel */
+.ed-fmt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.ed-fmt {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px 8px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--text-2); cursor: pointer;
+}
+.ed-fmt:hover { border-color: var(--line-2); color: var(--text); }
+.ed-fmt.active { border-color: transparent; box-shadow: inset 0 0 0 2px var(--accent-2); color: var(--text); }
+.ed-fmt-shape { display: block; border: 2px solid currentColor; border-radius: 3px; }
+.ed-fmt-shape.free { border-style: dashed; }
+.ed-fmt-label { font-size: 12px; font-weight: 600; }
+.ed-fmt-ratio { color: var(--muted); font: 500 10.5px var(--mono); }
+.ed-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
+.ed-tools .btn { justify-content: center; gap: 5px; padding: 0 6px; font-size: 12px; }
+.ed-rot90 { display: inline-flex; transform: rotate(90deg); }
+
+/* ------------------------------------------------------------------ grade panel */
+.ed-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.ed-grade-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.ed-grade { display: flex; flex-direction: column; gap: 5px; padding: 6px; border: 1px solid var(--line); border-radius: 11px; background: var(--field); color: var(--text-2); text-align: left; cursor: pointer; }
+.ed-grade:hover { border-color: var(--line-2); color: var(--text); }
+.ed-grade.active { border-color: transparent; box-shadow: inset 0 0 0 2px var(--accent-2); color: var(--text); }
+.ed-grade-strip { display: block; height: 26px; border-radius: 7px; }
+.ed-grade-strip.none { background: repeating-linear-gradient(135deg, rgba(var(--ink-rgb), 0.08) 0 6px, transparent 6px 12px); box-shadow: inset 0 0 0 1px var(--line); }
+.ed-grade-name { overflow: hidden; font-size: 11.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ------------------------------------------------------------------ export window */
+.ed-x-back { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4, 4, 8, 0.55); }
+.ed-x-back[hidden] { display: none; }
+.ed-x { position: relative; width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 20px 20px 18px; background: var(--d-121218); }
+.ed-x-title { margin: 0 0 12px; font-size: 18px; }
+.ed-x-close { position: absolute; top: 12px; right: 12px; }
+.ed-x .ctl { margin-bottom: 10px; }
+.ed-x .btn.wide { width: 100%; justify-content: center; gap: 8px; height: 42px; margin-top: 6px; }
+.ed-x .seg-btn.locked { opacity: 0.7; }
+.ed-pro-tag { margin-left: 5px; padding: 1px 5px; border-radius: 5px; background: var(--grad); color: #fff; font-size: 9.5px; font-weight: 700; }
+.ed-x .progress { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.ed-x .progress[hidden] { display: none; }
+.ed-x .progress-track { flex: 1; height: 6px; border-radius: 3px; background: rgba(var(--ink-rgb), 0.1); overflow: hidden; }
+.ed-x .progress-bar { width: 0; height: 100%; border-radius: 3px; background: var(--grad); transition: width 0.2s; }
+.ed-x .progress-text { min-width: 40px; color: var(--text-2); font: 500 11.5px var(--mono); text-align: right; }
+
+/* ------------------------------------------------------------------ phones */
+@media (max-width: 1240px) {
+  .ed-layouts-link .label, .ed-compare .label { display: none; }
+}
+@media (max-width: 1000px) {
+  body.ed .app.ed-app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "stage" "rail"; }
+  body.ed .ed-main { gap: 0; }
+  body.ed .ed-transport { height: 52px; border-radius: 0; border-width: 1px 0 0; background: var(--d-0d0d12); }
+  body.ed .ed-file-name, body.ed .ed-layouts-link, body.ed .lp-studio-link { display: none; }
+  body.ed #open-file .label { display: none; }
+  body.ed .ed-hint { display: none !important; }
+  /* The picture fits above the open sheet, so what you change shows as you change it. */
+  body.ed:not(.left-collapsed) .ed-stage { padding-bottom: var(--sheet-h, min(58dvh, 560px)); }
+}
+@media (max-width: 560px) {
+  body.ed #format .lp-fmt-size { display: none; }
+  .ed-time { min-width: 0; font-size: 10.5px; }
+}

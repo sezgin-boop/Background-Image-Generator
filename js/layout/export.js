@@ -133,7 +133,7 @@ async function pagePictures(doc, idx, { scale = 1, format = 'png', clear = false
 }
 
 /** An audio codec this browser can encode for MP4 (AAC where it can, else Opus), or null. */
-async function pickAudio() {
+export async function pickAudio() {
   if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') return null;
   for (const [codec, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
     try {
@@ -146,7 +146,7 @@ async function pickAudio() {
 }
 
 /** Encode a sound (an AudioBuffer) into a muxer's audio track. */
-async function encodeSound(muxer, buf, codec) {
+export async function encodeSound(muxer, buf, codec) {
   let err = null;
   const enc = new AudioEncoder({ output: (chunk, meta) => muxer.addAudioChunk(chunk, meta), error: (e) => (err = e) });
   enc.configure({ codec, sampleRate: buf.sampleRate, numberOfChannels: 2, bitrate: 192000 });

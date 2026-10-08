@@ -15,7 +15,7 @@
       var to = '/studio';
       try {
         var t = localStorage.getItem('hueloop:last-tool');
-        if (t === 'layouts' || t === 'studio') to = '/' + t;
+        if (t === 'layouts' || t === 'studio' || t === 'edit') to = '/' + t;
       } catch (e) {}
       location.replace(to);
     })();

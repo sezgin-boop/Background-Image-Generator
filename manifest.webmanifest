@@ -19,7 +19,8 @@
   ],
   "shortcuts": [
     { "name": "Studio", "short_name": "Studio", "description": "Design an animated background", "url": "/studio", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Layouts", "short_name": "Layouts", "description": "Make a post, story or carousel", "url": "/layouts", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Layouts", "short_name": "Layouts", "description": "Make a post, story or carousel", "url": "/layouts", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Edit", "short_name": "Edit", "description": "Edit a photo or a video", "url": "/edit", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "screenshots": [
     { "src": "/icons/screens/phone-layouts.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Layouts: posts, stories and carousels on your background" },

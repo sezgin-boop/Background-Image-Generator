@@ -7,6 +7,32 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-08',
+    date: '2026-10-08',
+    title: 'Edit: your photos and videos, with film looks',
+    summary: 'A new part of Hueloop, Edit, next to the Studio and Layouts: open one photo or one video, frame it for a story, a post or a video, fix its light and color, and give it the Studio’s film looks: grain, halation, glow, fade, light leaks, textures, a CRT screen and motion blur, and a color grade from any of the palettes. Trim a video, change its speed and its sound, and export a picture or an MP4 with sound. It all happens on your device: nothing is uploaded.',
+    items: [
+      {
+        icon: 'image', tone: 'pink', title: 'Edit photos and videos',
+        short: 'Open a photo or a video, frame it, fix its light and color, give it film looks, and export it.',
+        text: 'Edit (hueloop.app/edit, and the Edit button next to Layouts) works on one photo or one video at a time. Frame: the format (your own shape, Story 9:16, Post 4:5, Square, Wide 16:9, Classic 3:2), filling the frame or the whole photo on a color, zoom, straighten, turn and flip, and drag it into place. Adjust: exposure, contrast, highlights, shadows, whites and blacks; warmth, tint, vibrance, saturation and hue; sharpen and soft focus. Hold Before to see the original. Your look stays when you open the next file.',
+        try: { type: 'link', href: '/edit?sample', label: 'Open Edit' },
+      },
+      {
+        icon: 'sparkles', tone: 'amber', title: 'Film looks and color grades',
+        short: 'Grain, halation, glow, fade, light leaks, textures, CRT and motion blur, and a palette as a color grade.',
+        text: 'Looks gives your photo or video the Studio’s finish: film grain, halation (the warm glow film gives around bright lights), glow, a matte fade, dark corners and color fringes; old film, dust, scratches, paper, canvas and frost textures; a light leak from any edge, which drifts in a video; motion blur and a CRT screen. Grade reads the picture’s light through any of the palettes, from Teal & Orange to Neon Noir and Bleach Bypass, as strong as you like.',
+        try: { type: 'link', href: '/edit?sample', label: 'Try the looks' },
+      },
+      {
+        icon: 'film', tone: 'violet', title: 'Videos: trim, speed and sound',
+        short: 'Trim a clip, speed it up or slow it down, set its volume, and export an MP4 with its sound.',
+        text: 'Open a video (up to 10 minutes) and drag the ends of the bar under it to trim it; play it with your looks on. Speed from a quarter to four times, volume up to twice as loud, or mute it. The export is an MP4 of up to 60 seconds with its sound, made frame by frame at 720p or 1080p (1440p, 4K and 60 frames a second with Pro). Pictures export as PNG or JPG, and on iPhone they go straight to Photos.',
+        try: { type: 'link', href: '/edit', label: 'Edit a video' },
+      },
+    ],
+  },
+  {
     id: '2026-10-06',
     date: '2026-10-06',
     title: 'Ambience, Black, Garden Haze, Flowing folds and more',
@@ -715,6 +741,7 @@ const FEATURES = {
   terra: '2026-10-06',
   'garden-haze': '2026-10-06',
   ambience: '2026-10-06',
+  edit: '2026-10-08',
   black: '2026-10-06',
   folds: '2026-10-06',
   'motion-blur': '2026-10-06',
