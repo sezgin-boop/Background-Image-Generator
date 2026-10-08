@@ -2785,9 +2785,6 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 @media (max-width: 1000px) {
   #to-layouts .label, #to-edit .label { display: none; }
 }
-@media (max-width: 520px) {
-  #to-edit { display: none; }
-}
 @media (max-width: 680px) {
   .layouts-btn { padding: 0 9px; }
   .layouts-btn > .icon:last-child { display: none; }

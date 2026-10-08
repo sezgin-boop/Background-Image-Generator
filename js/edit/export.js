@@ -9,6 +9,7 @@ import { pickAudio, encodeSound } from '../layout/export.js';
 import { seek } from '../layout/media.js';
 import { Develop, drawEdit } from './engine.js';
 import { frameAspect, sizeFor, sizeForShort } from './model.js';
+import { getLut } from './film.js';
 
 /** The longest video Edit exports, in seconds. */
 export const EDIT_VIDEO_MAX = 60;
@@ -65,6 +66,7 @@ export function clipSpan(edit, duration) {
 
 /** A picture: the photo developed and finished at width × height. */
 export async function exportPhoto(img, edit, { width, height, format = 'png', quality = 0.94 }) {
+  await getLut(edit.film.lut);
   const r = exportRenderer();
   if (width > r.maxSize || height > r.maxSize) {
     const k = r.maxSize / Math.max(width, height);
@@ -114,6 +116,7 @@ export async function exportClip(url, file, edit, { width, height, fps = 30, onP
   if (!videoSupport().webcodecs) throw new Error('Video export needs a browser with WebCodecs: Chrome, Edge or Safari 17+.');
   const v = await openClip(url);
   if (!v) throw new Error('This video can’t be read in this browser.');
+  await getLut(edit.film.lut);
   const span = clipSpan(edit, v.duration);
   const total = Math.max(1, Math.round(span.length * fps));
   const W = width - (width % 2);
