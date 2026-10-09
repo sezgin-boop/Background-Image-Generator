@@ -769,7 +769,9 @@ async function main() {
       } else if (a.type === 'export') {
         exportDialog.open(a.tab);
       } else if (a.type === 'link') {
-        location.href = a.href;
+        // Another site (the Figma Community) opens in a new tab; Hueloop's own pages here.
+        if (/^https?:/.test(a.href)) window.open(a.href, '_blank', 'noopener');
+        else location.href = a.href;
       }
     },
   });
