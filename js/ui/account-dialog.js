@@ -21,7 +21,7 @@ function wordmark() {
   return h('span', { class: 'wordmark acct-wm', 'aria-hidden': 'true' }, 'huelo', h('span', { class: 'wm-o' }, 'o', svg), 'p');
 }
 
-export function createAccountDialog({ account, pro, button, app = '' }) {
+export function createAccountDialog({ account, pro, button, app = '', codeOnly = false }) {
   // In Layouts the free allowance is its own: everything free, with a few exports a day.
   const layouts = app === 'layouts';
   const reasonEl = h('p', { class: 'acct-reason', hidden: true });
@@ -54,8 +54,9 @@ export function createAccountDialog({ account, pro, button, app = '' }) {
     h('div', { class: 'acct-mailicon', 'aria-hidden': 'true' }, icon('mail', 22)),
     h('h3', { class: 'acct-h' }, 'Check your email'),
     // In the app on the home screen, the email's link would open in the browser instead (an
-    // iPhone keeps the app's sign-in apart from Safari's): there it's the code.
-    h('p', { class: 'acct-sub' }, 'Enter the 6-digit code we sent to ', sentTo, standalone() ? ' here.' : ', or click the link in the email.'),
+    // iPhone keeps the app's sign-in apart from Safari's), and so would it from the Figma plugin:
+    // there it's the code.
+    h('p', { class: 'acct-sub' }, 'Enter the 6-digit code we sent to ', sentTo, standalone() || codeOnly ? ' here.' : ', or click the link in the email.'),
     otp,
     verifyBtn,
     devNote,

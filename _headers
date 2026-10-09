@@ -57,3 +57,15 @@
   X-Robots-Tag: noai, noimageai
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+# The Figma plugin's panel (plugin.html): Figma shows it inside its own window, so Figma (and only
+# Figma) may frame it.
+/plugin
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors https://www.figma.com https://figma.com
+  Cache-Control: public, max-age=0, must-revalidate
+/plugin.html
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors https://www.figma.com https://figma.com
+  Cache-Control: public, max-age=0, must-revalidate

@@ -1,0 +1,16 @@
+{
+  "name": "Hueloop",
+  "id": "hueloop-dev",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["https://hueloop.app"],
+    "devAllowedDomains": ["http://localhost:8788", "http://127.0.0.1:8788"],
+    "reasoning": "The plugin's panel is the Hueloop page at hueloop.app, which draws the backgrounds and signs you in to your Hueloop account."
+  },
+  "relaunchButtons": [
+    { "command": "edit", "name": "Edit with Hueloop" }
+  ]
+}

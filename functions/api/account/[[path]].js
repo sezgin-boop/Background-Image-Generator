@@ -19,6 +19,10 @@
 // · GET designs · PUT designs/<id> {name, data} · DELETE designs/<id>
 // · GET brand · PUT brand {brand} (the Layouts brand kit: details, logo, colors, fonts)
 // · POST ai-variation {name, kind, prompt, numbers, colors} (AI variations: see functions/api/ai.js)
+//
+// Sessions travel in a cookie on the site. Inside a Figma plugin's panel the browser keeps no
+// cookie for hueloop.app, so there the session is a token instead: verify with {client: 'token'}
+// answers with sessionToken, and later requests send it as "Authorization: Bearer <token>".
 
 import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense, lsApi, notOurs } from '../license.js';
 import { aiOn, aiLimits, cleanSpec, createVariation } from '../ai.js';
@@ -100,8 +104,15 @@ async function throttled(db, k, limit, windowMs) {
   return false;
 }
 
+/** The session id: a Bearer token (plugins), else the cookie (the site). */
+function sessionId(request) {
+  const auth = request.headers.get('Authorization') || '';
+  if (/^Bearer\s+/i.test(auth)) return auth.replace(/^Bearer\s+/i, '').trim();
+  return cookieValue(request, COOKIE);
+}
+
 async function currentUser(db, request) {
-  const sid = cookieValue(request, COOKIE);
+  const sid = sessionId(request);
   if (!sid || sid.length > 100) return null;
   const s = await db.prepare('SELECT user_id, expires FROM sessions WHERE id_hash = ?').bind(await sha256Hex(sid)).first();
   if (!s || s.expires < now()) return null;
@@ -272,7 +283,9 @@ async function verify(env, db, request, body) {
   await db.prepare('INSERT INTO sessions (id_hash, user_id, expires) VALUES (?, ?, ?)').bind(await sha256Hex(sid), user.id, now() + SESSION_TTL).run();
   await db.prepare('DELETE FROM sessions WHERE expires < ?').bind(now()).run();
   user = await refreshPro(env, db, user, { force: true });
-  return json(await publicAccount(env, db, user), 200, { 'Set-Cookie': sessionCookie(sid, SESSION_TTL) });
+  const account = await publicAccount(env, db, user);
+  if (body.client === 'token') account.sessionToken = sid;
+  return json(account, 200, { 'Set-Cookie': sessionCookie(sid, SESSION_TTL) });
 }
 
 async function reserveExport(env, db, user, body = {}) {
@@ -478,8 +491,8 @@ export async function onRequest({ request, env, params }) {
 
   const user = await currentUser(db, request);
   if (route === 'logout' && method === 'POST') {
-    const sid = cookieValue(request, COOKIE);
-    if (sid) await db.prepare('DELETE FROM sessions WHERE id_hash = ?').bind(await sha256Hex(sid)).run();
+    const sid = sessionId(request);
+    if (sid && sid.length <= 100) await db.prepare('DELETE FROM sessions WHERE id_hash = ?').bind(await sha256Hex(sid)).run();
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
   if (route === 'me' && method === 'GET') {
