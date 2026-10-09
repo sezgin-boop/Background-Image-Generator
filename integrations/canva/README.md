@@ -51,6 +51,7 @@ The app is registered in Canva's Developer Portal as **Hueloop**, App ID `AAHOGO
 
    Then redeploy (any push to `main` does it).
 3. **Developer Portal → Configure your app → Authentication** (the app's auth provider):
+   - Provider name: `hueloop` (the app asks Canva for this provider, see `PROVIDER` in `src/api.ts`).
    - Client ID and Client secret: the two values above.
    - Authorization server URL: `https://hueloop.app/canva/connect`
    - Token exchange URL: `https://hueloop.app/api/oauth/token`
