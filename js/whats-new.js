@@ -15,7 +15,7 @@ export const RELEASES = [
       {
         icon: 'phone', tone: 'blue', title: 'A simpler Studio on phones',
         short: 'Big preview, a tool bar at the bottom, one slider at a time.',
-        text: 'On a phone the Studio now works like a photo editor: the design fills the screen and a tool bar sits at the bottom: Presets, Remix, Adjust, Colors, Effects, Texture, Motion and Size. Tap a tool, pick an adjustment from its row of icons and drag one big slider; a small dot shows what you changed. Undo, redo and Export stay at the top, everything else is under the ⋯ button, and All settings still opens every control.',
+        text: 'On a phone the Studio now works like a photo editor: the design fills the screen and a tool bar sits at the bottom: Presets, Adjust, Colors (with Remix), Effects, Texture, Motion and Size. Tap a tool, pick an adjustment from its row of icons and drag one big slider; a small dot shows what you changed. Under the preview a timeline shows your keyframes: tap the ◆ next to a slider to add one, move the playhead, change the value, and it animates. Layouts is one tap away at the top, next to undo, redo and Export, and All settings still opens every control (the back gesture or Simple tools brings you back).',
       },
       {
         icon: 'layers', tone: 'violet', title: 'Hueloop for Figma',

@@ -2,7 +2,7 @@
    and a row of tools, each an icon with its name. A tool opens a small sheet above the row.
    "All settings" (body.ph-more) brings back the full panels, scrolling under the top bar. */
 
-.ph-top, .ph-bottom, .ph-menu, .ph-play { display: none; }
+.ph-top, .ph-bottom, .ph-menu, .ph-back-pill { display: none; }
 
 body.ph {
   --ph-top: calc(54px + env(safe-area-inset-top, 0px));
@@ -34,6 +34,19 @@ body.ph .ph-top {
   border: 0; border-radius: 999px; background: var(--grad); color: #fff; font: 700 13.5px/1 inherit; cursor: pointer;
 }
 .ph-done[hidden] { display: none; }
+.ph-layouts {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; margin-left: 2px; padding: 0 12px 0 10px;
+  border: 0; border-radius: 11px; color: #fff; font: 700 13px/1 inherit; cursor: pointer;
+  background: linear-gradient(135deg, #8b6cff 0%, #c85cf0 55%, #ff5ea8 100%);
+  box-shadow: 0 4px 16px rgba(200, 92, 240, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.ph-layouts:active { filter: brightness(1.15); }
+body.ph-more .ph-layouts { display: none; }
+@media (max-width: 374px) {
+  .ph-layouts { padding: 0 8px; }
+  .ph-layouts-label { display: none; }
+  .ph-export { padding: 0 12px; }
+}
 
 /* ---- the "more" menu */
 body.ph .ph-menu {
@@ -69,13 +82,38 @@ body.ph.ph-more .topbar { display: none; }
 body.ph.ph-more .app { padding-top: var(--ph-top); }
 body.ph.ph-more { --m-top: var(--ph-top); }
 
-body.ph:not(.ph-more) .ph-play {
-  position: absolute; left: 14px; bottom: 12px; z-index: 7;
-  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
-  border: 0; border-radius: 50%; background: rgba(10, 10, 14, 0.62); color: #fff; cursor: pointer;
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+/* All settings: a way back to the simple tools that is always in reach (and the back gesture). */
+body.ph.ph-more .ph-back-pill {
+  position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 40; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px;
+  border: 0; border-radius: 999px; background: var(--text); color: var(--bg); font: 750 14px/1 inherit; cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
 }
-body.ph .ph-play[hidden] { display: none; }
+body.ph.ph-more .app { padding-bottom: 76px; }
+
+/* ---- the timeline under the preview: play, time, keyframes, playhead */
+.ph-time { display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--line); }
+.ph-time[hidden] { display: none; }
+.ph-play {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--text); color: var(--bg); cursor: pointer;
+}
+.ph-time-label { flex: none; width: 40px; color: var(--text-2); font: 650 12px/1 ui-monospace, "SF Mono", Menlo, monospace; text-align: right; }
+.ph-track { position: relative; flex: 1; min-width: 0; height: 40px; margin: 0 4px; touch-action: none; cursor: pointer; }
+.ph-rail { position: absolute; left: 8px; right: 8px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgba(var(--ink-rgb), 0.14); }
+.ph-inner { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; pointer-events: none; }
+.ph-marks { position: absolute; inset: 0; }
+.ph-head { position: absolute; top: 0; bottom: 0; left: 0; width: 0; }
+.ph-head::before {
+  content: ''; position: absolute; top: 7px; bottom: 7px; left: -1.5px; width: 3px; border-radius: 2px; background: var(--text);
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.ph-mark {
+  position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; transform: rotate(45deg);
+  border-radius: 1.5px; background: var(--muted); box-shadow: 0 0 0 1.5px var(--panel);
+}
+.ph-mark.mine { background: #ffb347; }
+.ph-time .ph-ibtn[hidden] { display: none; }
 
 /* ---- the tool row and its sheet */
 body.ph:not(.ph-more) .ph-bottom {
@@ -118,6 +156,11 @@ body.ph:not(.ph-more) .ph-bottom {
 .ph-chip.active { color: var(--text); }
 .ph-chip.active .ph-chip-icon { background: rgba(167, 139, 250, 0.16); box-shadow: inset 0 0 0 2px var(--accent-2); color: var(--accent-2); }
 .ph-chip.changed::after { content: ''; position: absolute; top: 2px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: #ffb347; }
+/* Animated with keyframes: a small diamond on the icon. */
+.ph-chip.keyed::before {
+  content: ''; position: absolute; top: 40px; right: 13px; z-index: 1; width: 8px; height: 8px; transform: rotate(45deg);
+  border-radius: 1.5px; background: #ffb347; box-shadow: 0 0 0 2px var(--panel);
+}
 .ph-chip-label { max-width: 66px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ph-ratio { display: block; border: 2px solid currentColor; border-radius: 4px; }
 
@@ -125,6 +168,14 @@ body.ph:not(.ph-more) .ph-bottom {
 .ph-slider { display: flex; align-items: center; gap: 10px; padding: 0 16px 0 10px; }
 .ph-slider-label { flex: none; color: var(--text-2); font-size: 12.5px; font-weight: 650; padding-left: 6px; }
 .ph-val { flex: none; width: 40px; color: var(--text); font: 650 13px/1 ui-monospace, "SF Mono", Menlo, monospace; text-align: right; }
+.ph-key {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-left: -2px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); cursor: pointer;
+}
+.ph-key[hidden] { display: none; }
+.ph-key[data-st="track"], .ph-key[data-st="wave"] { color: #ffb347; box-shadow: inset 0 0 0 1.5px rgba(255, 179, 71, 0.6); }
+.ph-key[data-st="key"] { background: #ffb347; color: #241400; box-shadow: none; }
+.ph-key[data-st="key"] .icon path { fill: currentColor; }
 .ph-reset { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .ph-range {
   flex: 1; min-width: 0; height: 34px; margin: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: pan-y;
@@ -151,6 +202,7 @@ body.ph:not(.ph-more) .ph-bottom {
 }
 .ph-pill.active { background: var(--text); color: var(--bg); box-shadow: none; }
 .ph-pill.strong { color: var(--text); }
+.ph-pill.accent { background: var(--grad); color: #fff; box-shadow: none; }
 
 .ph-row { display: flex; gap: 8px; padding: 0 12px; }
 .ph-search-wrap {
