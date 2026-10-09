@@ -15,7 +15,7 @@ export const RELEASES = [
       {
         icon: 'layout', tone: 'pink', title: 'Layouts on phones, like the Studio',
         short: 'Tools along the bottom, a bigger page, and tabs for what you select.',
-        text: 'On a phone, Layouts now has the same tool bar as the Studio: Templates, Brand, Photos, Text, Elements, Background and Layers along the bottom, each an icon with its name, and shorter panels so your page stays big. Select a text, a photo or a shape and its settings come as tabs (Edit, Font, Color, Outline, Effects, Animation, Position…), one at a time. The top bar keeps undo, play and Export; everything else is under ⋯. Export progress bars fill again as videos render.',
+        text: 'On a phone, Layouts now has the same tool bar as the Studio: Templates, Brand, Photos, Text, Elements, Background and Layers along the bottom, each an icon with its name. Like the Studio, a tool opens a small sheet with a close arrow, where templates, text styles, shapes, 3D shapes and your photos come in rows you swipe sideways, so your page stays big above it. Select a text, a photo or a shape and its settings come as tabs (Edit, Font, Color, Outline, Effects, Animation, Position…), one at a time. The top bar keeps undo, play and Export; everything else is under ⋯. Export progress bars fill again as videos render.',
       },
       {
         icon: 'bulb', tone: 'mint', title: 'A quick tour for new people',

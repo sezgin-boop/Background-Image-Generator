@@ -2,7 +2,7 @@
    the tools along the bottom as icons with their names, shorter sheets so the page stays big, and
    tabs for a selected element's settings (Font, Color, Outline…), one group at a time. */
 
-.lph-more, .lph-menu { display: none; }
+.lph-more, .lph-menu, .lph-close { display: none; }
 
 @media (max-width: 760px) {
   body.lp { --lph-rail: calc(64px + env(safe-area-inset-bottom, 0px)); }
@@ -60,11 +60,56 @@
   body.lp .rail-btn.active .icon { background: rgba(var(--ink-rgb), 0.1); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--accent-2); filter: none; }
   body.lp.has-sel:not(.panel-over) .rail-btn.active .icon { background: none; box-shadow: none; color: var(--text); }
 
-  /* ---- sheets: shorter by default, so the page stays big above them */
+  /* ---- sheets, like the Studio's: only as tall as what is in them, a title with a close arrow,
+     and things to pick in rows that swipe sideways (not tall grids), so the page stays big. */
   body.lp .panel-views, body.lp .lp-insp { bottom: var(--lph-rail); }
-  body.lp .panel-views { height: var(--sheet-h, min(44dvh, 420px)); }
-  body.lp .lp-insp { max-height: min(46dvh, 440px); }
+  body.lp .panel-views { height: auto !important; padding-top: 0 !important; border-radius: 16px 16px 0 0; background: var(--d-121218); box-shadow: 0 -12px 40px var(--sh-60); }
+  body.lp .panel-view.active { max-height: min(50dvh, 470px); }
+  body.lp .lp-insp, body.lp .lp-insp.sized { height: auto !important; max-height: min(50dvh, 470px); }
+  body.lp .lp-grip { display: none !important; }
+  body.lp .lp-insp-head { padding-top: 10px; }
   body.lp .lp-pagesbar { height: 54px; }
+  body.lp .view-head { gap: 8px; padding: 10px 12px 6px 16px; }
+  body.lp .view-title-row { min-height: 32px; }
+  body.lp .view-title { font-size: 13.5px; font-weight: 750; letter-spacing: 0.01em; }
+  .lph-close { display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text); }
+  .lph-close .icon { transform: rotate(0deg); }
+  body.lp .view-body { padding-bottom: 12px; }
+  /* Words that explain the computer panels; on a phone the pictures say it. */
+  body.lp .view-body > .note, body.lp .lp-hint, body.lp .lp-limits, body.lp .lp-brand > .note, body.lp .view-body > .lp-group > .note { display: none; }
+
+  /* Rows that swipe sideways. */
+  body.lp .lp-tpl-grid, body.lp .lp-photo-grid, body.lp .lp-styles, body.lp .lp-el-grid {
+    display: grid !important; grid-auto-flow: column; grid-template-columns: none !important; grid-template-rows: auto;
+    overflow-x: auto; overflow-y: hidden; gap: 8px; margin: 0 -14px; padding: 2px 14px 4px; scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  body.lp .lp-tpl-grid::-webkit-scrollbar, body.lp .lp-photo-grid::-webkit-scrollbar, body.lp .lp-styles::-webkit-scrollbar, body.lp .lp-el-grid::-webkit-scrollbar { display: none; }
+  /* Templates: pictures to swipe through, like the Studio's presets. */
+  body.lp .lp-tpl-grid { grid-auto-columns: 104px; }
+  body.lp .lp-tpl-grid.tall:not(.carousel), body.lp .lp-tpl-grid.collages:not(.carousel) { grid-auto-columns: 86px; }
+  body.lp .lp-tpl-grid.carousel { grid-auto-columns: 196px; }
+  body.lp .lp-tpl-sec { display: none; }
+  body.lp .lp-tpl-grid > .note { grid-column: auto; white-space: nowrap; }
+  body.lp .lp-tpl-name { display: block; overflow: hidden; font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+  body.lp .lp-tpl-n { display: none; }
+  body.lp .lp-niche-box { margin-bottom: 8px; }
+  /* Photos: one button to add, then yours in a row. */
+  body.lp .lp-drop { flex-direction: row; justify-content: center; gap: 10px; min-height: 0; padding: 14px; margin-bottom: 10px; }
+  body.lp .lp-drop span:not(.icon) { display: none; }
+  body.lp .lp-photo-grid { grid-auto-columns: 78px; margin-bottom: 0; }
+  /* Text: the four kinds in a row, then the styles. */
+  body.lp .lp-addtexts { flex-direction: row; overflow-x: auto; margin: 0 -14px 4px; padding: 0 14px 2px; scrollbar-width: none; }
+  body.lp .lp-addtexts::-webkit-scrollbar { display: none; }
+  body.lp .lp-addtext { flex: none; white-space: nowrap; padding: 10px 14px; }
+  body.lp .lp-addtext.t0 { font-size: 17px; }
+  body.lp .lp-addtext.t1 { font-size: 14px; }
+  body.lp .lp-styles { grid-auto-columns: 132px; }
+  body.lp .lp-style { min-height: 70px; }
+  /* Elements: each kind in its own row. */
+  body.lp .lp-el-grid { grid-auto-columns: 68px; }
+  body.lp .lp-sticker-grid { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 0 14px 4px; scrollbar-width: none; }
+  body.lp .lp-sticker-grid::-webkit-scrollbar { display: none; }
+  body.lp .lp-sticker { flex: none; white-space: nowrap; }
 
   /* ---- a selected element: its settings as tabs, one group at a time */
   .lp-ctx { display: flex; gap: 2px; overflow-x: auto; padding: 2px 10px 8px; border-bottom: 1px solid var(--glass-edge); scrollbar-width: none; flex: none; }

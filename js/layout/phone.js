@@ -58,6 +58,11 @@ export function createLayoutsPhone() {
     document.body.classList.toggle('lpph', on);
     if (!on) toggle(false);
   }
+  // Each panel's title gets a close arrow, as on the Studio's sheets.
+  document.querySelectorAll('#panel-views .view-title-row').forEach((row) => row.append(h('button', {
+    type: 'button', class: 'lph-close', 'aria-label': 'Close',
+    onclick: () => document.querySelector('#rail .rail-btn.active')?.click(),
+  }, icon('chevron', 18))));
   $('export')?.before(moreBtn);
   document.body.append(menu);
   mq.addEventListener('change', apply);
