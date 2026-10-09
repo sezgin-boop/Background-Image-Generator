@@ -13,6 +13,11 @@ export const RELEASES = [
     summary: 'Hueloop is in Figma: fill your frames and shapes with any Hueloop background at their own size, up to 4×, or add it as a new frame. Remix it, give it another color look or use a design you saved in the Studio, and select a filled layer later to change it. Free with your Hueloop account (5 backgrounds a day); Pro is unlimited. And on phones the Studio is now a full-screen editor with a tool bar at the bottom.',
     items: [
       {
+        icon: 'layout', tone: 'pink', title: 'Layouts on phones, like the Studio',
+        short: 'Tools along the bottom, a bigger page, and tabs for what you select.',
+        text: 'On a phone, Layouts now has the same tool bar as the Studio: Templates, Brand, Photos, Text, Elements, Background and Layers along the bottom, each an icon with its name, and shorter panels so your page stays big. Select a text, a photo or a shape and its settings come as tabs (Edit, Font, Color, Outline, Effects, Animation, Position…), one at a time. The top bar keeps undo, play and Export; everything else is under ⋯. Export progress bars fill again as videos render.',
+      },
+      {
         icon: 'bulb', tone: 'mint', title: 'A quick tour for new people',
         short: 'A one-minute look at presets, colors, effects, textures and keyframes.',
         text: 'The first time you open the Studio, a small card next to the presets offers a quick tour: it lights up presets, colors, effects, textures, keyframes and Export one at a time, with a short note on each. Skip it if you like; it won’t ask again. Take it any time from the bulb in the left rail, or Take the tour under ⋯ on a phone.',

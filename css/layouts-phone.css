@@ -1,0 +1,93 @@
+/* Layouts on phones (js/layout/phone.js), like the Studio on phones: a slim top bar with a ⋯ menu,
+   the tools along the bottom as icons with their names, shorter sheets so the page stays big, and
+   tabs for a selected element's settings (Font, Color, Outline…), one group at a time. */
+
+.lph-more, .lph-menu { display: none; }
+
+@media (max-width: 760px) {
+  body.lp { --lph-rail: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  body.lp .app { grid-template-rows: 54px minmax(0, 1fr) auto; }
+
+  /* ---- top bar: the page's format, undo, redo, play, more, Export */
+  body.lp .topbar { padding: 0 8px 0 12px; }
+  body.lp .lp-product, body.lp .doc-name, body.lp .lp-new, body.lp .lp-zoom, body.lp .top-actions .sep,
+  body.lp .lp-studio-link, body.lp #account, body.lp #pro, body.lp #preview { display: none !important; }
+  body.lp .wordmark { font-size: 21px; }
+  body.lp .top-actions { gap: 2px; margin-left: auto; }
+  body.lp .top-actions .btn-group { gap: 0; }
+  body.lp .lph-more { display: inline-grid; place-items: center; }
+  body.lp #export { display: inline-flex; align-items: center; gap: 6px; height: 36px; margin-left: 4px; padding: 0 14px; border-radius: 999px; }
+  body.lp #export .label { display: inline; }
+
+  /* ---- the ⋯ menu */
+  body.lp .lph-menu {
+    position: fixed; right: 10px; top: 60px; z-index: 60;
+    display: flex; flex-direction: column; width: min(300px, calc(100vw - 20px)); max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain; padding: 6px;
+    border-radius: 16px; background: var(--d-121218); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--glass-edge);
+  }
+  body.lp .lph-menu[hidden] { display: none; }
+  .lph-menu .ph-menu-item {
+    display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px;
+    border: 0; border-radius: 11px; background: none; color: var(--text); font: 600 14.5px/1 inherit; text-align: left; cursor: pointer;
+  }
+  .lph-menu .ph-menu-item:active { background: rgba(var(--ink-rgb), 0.08); }
+  .lph-menu .ph-menu-ic {
+    display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: #fff;
+    background: var(--tone); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .lph-menu .ph-menu-feature { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 2px 0 6px; margin-bottom: 4px; border-bottom: 1px solid var(--glass-edge); }
+  .lph-menu .ph-feature {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 92px; padding: 12px;
+    border: 0; border-radius: 13px; color: #fff; text-align: left; cursor: pointer;
+    background: var(--tone); box-shadow: 0 10px 24px -12px var(--tone-glow), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+  .lph-menu .ph-feature-ic { display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: auto; border-radius: 10px; background: rgba(255, 255, 255, 0.22); }
+  .lph-menu .ph-feature b { margin-top: 8px; font-size: 13.5px; font-weight: 750; line-height: 1.2; }
+  .lph-menu .ph-feature span:last-child { color: rgba(255, 255, 255, 0.82); font-size: 11.5px; font-weight: 550; }
+
+  /* ---- the tools along the bottom: an icon in a soft box, its name under it */
+  body.lp .rail { justify-content: flex-start; gap: 2px; height: var(--lph-rail); padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  body.lp .rail > :not([data-view]) { display: none; } /* theme and contact live in the ⋯ menu */
+  /* Over the pages strip, whose ring would otherwise peek above the tools. */
+  body.lp .panel-left { z-index: 32; }
+  body.lp .rail-btn { flex: none; justify-content: flex-start; gap: 4px; width: auto; min-width: 64px; height: 52px; padding: 0 5px; border-radius: 0; background: none; box-shadow: none; color: var(--muted); }
+  body.lp .rail-btn::before { display: none !important; }
+  body.lp .rail-btn .rail-label { white-space: nowrap; }
+  body.lp .rail-btn .icon { display: grid; place-items: center; width: 44px; height: 32px; border-radius: 12px; color: var(--text); }
+  body.lp .rail-btn .icon svg { width: 22px; height: 22px; }
+  body.lp .rail-btn .rail-label { font-size: 11.5px; font-weight: 600; letter-spacing: 0; }
+  body.lp .rail-btn.active { background: none; box-shadow: none; color: var(--text); }
+  body.lp .rail-btn.active .icon { background: rgba(var(--ink-rgb), 0.1); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--accent-2); filter: none; }
+  body.lp.has-sel:not(.panel-over) .rail-btn.active .icon { background: none; box-shadow: none; color: var(--text); }
+
+  /* ---- sheets: shorter by default, so the page stays big above them */
+  body.lp .panel-views, body.lp .lp-insp { bottom: var(--lph-rail); }
+  body.lp .panel-views { height: var(--sheet-h, min(44dvh, 420px)); }
+  body.lp .lp-insp { max-height: min(46dvh, 440px); }
+  body.lp .lp-pagesbar { height: 54px; }
+
+  /* ---- a selected element: its settings as tabs, one group at a time */
+  .lp-ctx { display: flex; gap: 2px; overflow-x: auto; padding: 2px 10px 8px; border-bottom: 1px solid var(--glass-edge); scrollbar-width: none; flex: none; }
+  .lp-ctx::-webkit-scrollbar { display: none; }
+  .lp-ctx[hidden] { display: none; }
+  .lp-ctx-tab {
+    flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 58px; padding: 2px 4px;
+    border: 0; background: none; color: var(--muted); font: 600 11px/1.15 inherit; cursor: pointer;
+  }
+  .lp-ctx-tab .icon { display: grid; place-items: center; width: 40px; height: 30px; border-radius: 10px; color: var(--text); }
+  .lp-ctx-tab.active { color: var(--text); }
+  .lp-ctx-tab.active .icon { background: rgba(var(--ink-rgb), 0.1); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--accent-2); }
+  .lp-insp-body.lp-ctx-on > .lp-group.ctx-off { display: none; }
+  .lp-insp-body.lp-ctx-on > .lp-group > .subhead { display: none; }
+
+  /* ---- "What are you making?": the kinds of work in one row that scrolls */
+  .lp-fmt-mode { flex-direction: column; align-items: stretch; }
+  .lp-fmt-niches { flex-wrap: nowrap; overflow-x: auto; margin: 0 -4px; padding: 0 4px 4px; scrollbar-width: none; }
+  .lp-fmt-niches::-webkit-scrollbar { display: none; }
+  .lp-fmt-niche { flex: none; }
+}
+
+@media (max-width: 374px) {
+  body.lp #play { display: none; }
+  body.lp #export { padding: 0 11px; }
+}
