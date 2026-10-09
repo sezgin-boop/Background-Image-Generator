@@ -36,6 +36,7 @@ import { createPreview } from './preview.js';
 import { createOpenDialog } from './open-dialog.js';
 import { saveLayout, loadLayout } from './library.js';
 import { composePage } from './bg.js';
+import { createLayoutsPhone } from './phone.js';
 
 // The installed app opens here next time (see app.html).
 rememberTool('layouts');
@@ -305,6 +306,8 @@ async function main() {
   sheetGrip($('panel-right'), { key: 'inspector', onClose: () => store.select([]), gripHost: $('panel-right').querySelector('.lp-insp-head') });
   // ...and the page fits above whichever is open, so what you change in it shows as you change it.
   fitBoardAbove($('stage'), board.el, [$('panel-views'), $('panel-right')]);
+  // Phones: a slim top bar with a ⋯ menu, and the tools along the bottom like the Studio's.
+  createLayoutsPhone();
 
   // ---- Pages bar under the board
   // ---- The timeline under the board: element animation and keyframes.

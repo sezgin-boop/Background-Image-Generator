@@ -24,7 +24,9 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
   const title = h('h2', { class: 'lp-insp-title' });
   const quick = h('div', { class: 'lp-quick' });
   const body = h('div', { class: 'lp-insp-body' });
-  host.append(h('header', { class: 'lp-insp-head' }, title, quick), body);
+  // On phones the settings are tabs (Font, Color, Outline…), one group at a time, like a photo app.
+  const ctx = h('div', { class: 'lp-ctx', role: 'tablist', hidden: true });
+  host.append(h('header', { class: 'lp-insp-head' }, title, quick), ctx, body);
 
   // A store-like view of the selection, so the studio's controls can edit elements.
   const tokens = () => ({ brand: getBrand(), page: store.page + 1, pages: store.doc.pages.length });
@@ -876,7 +878,54 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     const day = kind === 'text' || kind === 'shape' ? group('', [dayBox]) : null;
     body.replaceChildren(...(day ? [day.el] : []), ...pane.map((g) => g.el), ...(place ? [place.el] : []));
     active = [...(day ? day.items : []), ...pane.flatMap((g) => g.items), ...(place ? place.items : [])];
+    buildTabs(kind);
   }
+
+  // ---------------------------------------------------------------- tabs on phones
+  const phoneTabs = window.matchMedia('(max-width: 760px)');
+  const MAIN_TAB = { text: 'Edit', photo: 'Photo', shape: 'Shape', icon: 'Icon', solid: 'Shape', page: 'Page', multi: 'Arrange' };
+  const TAB_ICONS = {
+    Edit: 'pencil', Photo: 'image', Shape: 'shapes', Icon: 'sparkles', Page: 'file', Arrange: 'layers',
+    Font: 'text', Color: 'palette', Background: 'layout', Outline: 'shapes', Effects: 'sparkles', '3D': 'cube',
+    Animation: 'motion', Position: 'target', Frame: 'crop', Adjust: 'sliders', Fill: 'palette', 'Outline & effects': 'sparkles',
+    '3D shape': 'cube', Surface: 'aperture', 'Angle & light': 'sun', Motion: 'motion', Align: 'alignC', 'Space evenly': 'distH',
+    Order: 'front', Tips: 'bulb',
+  };
+  const lastTab = {};
+  function buildTabs(kind) {
+    const on = phoneTabs.matches;
+    body.classList.toggle('lp-ctx-on', on);
+    ctx.hidden = !on;
+    const groups = [...body.children].filter((g) => g.classList.contains('lp-group'));
+    groups.forEach((g) => g.classList.remove('ctx-off'));
+    if (!on) return;
+    // Each labelled group is a tab; groups without a label belong to the tab before them (the
+    // first ones to the element's own tab: Edit, Photo, Shape…).
+    const tabs = [];
+    for (const g of groups) {
+      const label = g.querySelector(':scope > .subhead')?.textContent.trim();
+      if (label || !tabs.length) tabs.push({ label: label || MAIN_TAB[kind] || 'Edit', groups: [g] });
+      else tabs[tabs.length - 1].groups.push(g);
+    }
+    const pickTab = (label) => {
+      lastTab[kind] = label;
+      for (const t of tabs) t.groups.forEach((g) => g.classList.toggle('ctx-off', t.label !== label));
+      [...ctx.children].forEach((b) => {
+        const is = b.dataset.tab === label;
+        b.classList.toggle('active', is);
+        b.setAttribute('aria-selected', String(is));
+      });
+      body.scrollTop = 0;
+    };
+    ctx.replaceChildren(...tabs.map((t) => h('button', {
+      type: 'button', class: 'lp-ctx-tab', role: 'tab', 'data-tab': t.label, onclick: () => pickTab(t.label),
+    }, icon(TAB_ICONS[t.label] || 'sliders', 18), h('span', null, t.label))));
+    pickTab(tabs.some((t) => t.label === lastTab[kind]) ? lastTab[kind] : tabs[0]?.label);
+  }
+  phoneTabs.addEventListener('change', () => {
+    shown = '';
+    sync();
+  });
 
   const TITLES = { text: 'Text', photo: 'Photo', shape: 'Shape', icon: 'Icon', solid: '3D shape' };
   function sync() {
