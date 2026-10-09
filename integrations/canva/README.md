@@ -36,6 +36,8 @@ doesn't allow links to payments.
 
 ## Set it up (once)
 
+The app is registered in Canva's Developer Portal as **Hueloop**, App ID `AAHOGObZpWs`.
+
 1. **Canva Developer Portal** ([canva.com/developers](https://www.canva.com/developers/apps)):
    **Create an app** → *Public* (for everyone) → name it **Hueloop**. From **Configure your app**
    copy the **App ID** and, under **Security**, the **App origin** (`https://app-….canva-apps.com`).
