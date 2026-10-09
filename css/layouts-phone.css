@@ -64,12 +64,16 @@
      and things to pick in rows that swipe sideways (not tall grids), so the page stays big. */
   body.lp .panel-views, body.lp .lp-insp { bottom: var(--lph-rail); }
   body.lp .panel-views { height: auto !important; padding-top: 0 !important; border-radius: 16px 16px 0 0; background: var(--d-121218); box-shadow: 0 -12px 40px var(--sh-60); }
-  body.lp .panel-view.active { max-height: min(50dvh, 470px); }
-  body.lp .lp-insp, body.lp .lp-insp.sized { height: auto !important; max-height: min(50dvh, 470px); }
+  /* About two rows of things tall; the rest scrolls up inside, so the page above stays big. */
+  body.lp .panel-view.active { max-height: min(40dvh, 270px); }
+  body.lp .lp-insp, body.lp .lp-insp.sized { height: auto !important; max-height: min(44dvh, 320px); }
+  body.lp .view-body { overscroll-behavior-y: contain; }
+  body.lp .view-body .subhead { margin: 10px 0 6px; }
+  body.lp .view-body > .subhead:first-child, body.lp .view-body > :first-child > .subhead:first-child { margin-top: 2px; }
   body.lp .lp-grip { display: none !important; }
   body.lp .lp-insp-head { padding-top: 10px; }
   body.lp .lp-pagesbar { height: 54px; }
-  body.lp .view-head { gap: 8px; padding: 10px 12px 6px 16px; }
+  body.lp .view-head { gap: 8px; padding: 6px 10px 2px 16px; }
   body.lp .view-title-row { min-height: 32px; }
   body.lp .view-title { font-size: 13.5px; font-weight: 750; letter-spacing: 0.01em; }
   .lph-close { display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text); }

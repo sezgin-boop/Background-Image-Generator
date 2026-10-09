@@ -917,21 +917,95 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
 
   const layersUi = (() => {
     const list = h('div', { class: 'lp-layers' });
+    const hint = h('p', { class: 'lp-layers-hint' }, icon('grip', 12), 'Drag a layer up to bring it in front, down to send it behind');
     const empty = h('p', { class: 'note lp-pad' }, 'Nothing on this page yet. Add text, photos or shapes, or start from a template.');
-    const body = h('div', { class: 'view-body' }, list, empty);
+    const body = h('div', { class: 'view-body' }, hint, list, empty);
     view('layers', 'Layers', body);
-    let dragId = '';
     const labelOf = (el) => el.name || (el.type === 'text' ? el.text.replace(/\s+/g, ' ').slice(0, 40) || 'Text'
       : el.type === 'photo' ? (el.src ? 'Photo' : 'Photo frame') : el.type === 'icon' ? `Icon · ${GLYPHS[el.glyph]?.label || ''}`
         : el.type === 'solid' ? `3D ${(SOLID_SHAPES.find((x) => x[0] === el.shape)?.[1] || 'shape').toLowerCase()} · in the background` : `${(el.kind || 'shape').replace(/^\w/, (c) => c.toUpperCase())}`);
     const iconOf = (el) => (el.type === 'text' ? 'text' : el.type === 'photo' ? 'image' : el.type === 'icon' ? 'sparkles' : el.type === 'solid' ? 'cube' : 'shapes');
+
+    // Moving a layer: hold its dots (or, with a mouse, the whole row) and drag it up or down. The
+    // list shows the front first, so higher up is further in front. Works with touch, unlike the
+    // browser's own drag and drop.
+    let drag = null;
+    let dragged = false;
+    function dragStart(e, row, from) {
+      if (drag || e.button > 0) return;
+      const grip = !!e.target.closest('.lp-layer-grip');
+      if (!grip && e.pointerType !== 'mouse') return; // a finger on the row scrolls the list
+      if (e.target.closest('.lp-mini')) return;
+      if (grip) e.preventDefault();
+      const rows = [...list.children];
+      drag = {
+        row, from, to: from, y0: e.clientY, scroll0: body.scrollTop, maxScroll: body.scrollHeight - body.clientHeight, id: e.pointerId, on: grip, rows,
+        step: row.offsetHeight + (parseFloat(getComputedStyle(list).rowGap) || 0),
+      };
+      row.setPointerCapture(e.pointerId);
+      if (grip) begin();
+    }
+    function begin() {
+      drag.on = true;
+      dragged = true;
+      drag.row.classList.add('lifted');
+      list.classList.add('sorting');
+    }
+    function dragMove(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      // Near the top or bottom of the sheet the list scrolls along.
+      const r = body.getBoundingClientRect();
+      if (drag.on && drag.maxScroll > 0) {
+        if (e.clientY < r.top + 28) body.scrollTop = Math.max(0, body.scrollTop - 8);
+        else if (e.clientY > r.bottom - 28) body.scrollTop = Math.min(drag.maxScroll, body.scrollTop + 8);
+      }
+      const n = drag.rows.length;
+      // The lifted row stays within the list.
+      const dy = Math.max(-drag.from * drag.step, Math.min((n - 1 - drag.from) * drag.step, e.clientY - drag.y0 + (body.scrollTop - drag.scroll0)));
+      if (!drag.on) {
+        if (Math.abs(dy) < 5) return;
+        begin();
+      }
+      e.preventDefault();
+      const to = Math.max(0, Math.min(n - 1, drag.from + Math.round(dy / drag.step)));
+      drag.to = to;
+      drag.row.style.transform = `translateY(${dy}px)`;
+      drag.rows.forEach((x, i) => {
+        if (x === drag.row) return;
+        const shift = drag.from < to && i > drag.from && i <= to ? -1 : drag.from > to && i < drag.from && i >= to ? 1 : 0;
+        x.style.transform = shift ? `translateY(${shift * drag.step}px)` : '';
+      });
+    }
+    function dragEnd(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { from, to, on, rows } = drag;
+      drag = null;
+      rows.forEach((x) => (x.style.transform = ''));
+      list.classList.remove('sorting');
+      rows[from]?.classList.remove('lifted');
+      if (!on || from === to) {
+        setTimeout(() => (dragged = false));
+        return;
+      }
+      setTimeout(() => (dragged = false));
+      store.update((doc) => {
+        const els = doc.pages[store.page].elements;
+        const n = els.length;
+        // Row i shows element n - 1 - i (the front first).
+        const [moved] = els.splice(n - 1 - from, 1);
+        els.splice(n - 1 - to, 0, moved);
+      });
+    }
+
     function sync() {
       const page = store.activePage;
-      if (!page) return;
+      if (!page || drag) return;
       const els = [...page.elements].reverse();
       empty.hidden = els.length > 0;
-      list.replaceChildren(...els.map((el) => {
-        const row = h('div', { class: `lp-layer${store.sel.includes(el.id) ? ' active' : ''}${el.hidden ? ' off' : ''}`, draggable: 'true' },
+      hint.hidden = els.length < 2;
+      list.replaceChildren(...els.map((el, i) => {
+        const row = h('div', { class: `lp-layer${store.sel.includes(el.id) ? ' active' : ''}${el.hidden ? ' off' : ''}` },
+          h('span', { class: 'lp-layer-grip', title: 'Drag to move in front or behind', 'aria-hidden': 'true' }, icon('grip', 16)),
           h('span', { class: 'lp-layer-ic' }, icon(iconOf(el), 14)),
           h('span', { class: 'lp-layer-name' }, labelOf(el)),
           h('button', { type: 'button', class: 'icon-btn lp-mini', title: el.hidden ? 'Show' : 'Hide', 'aria-label': el.hidden ? 'Show' : 'Hide', onclick: (e) => {
@@ -942,35 +1016,12 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
             e.stopPropagation();
             store.update(() => (el.locked = !el.locked));
           } }, icon(el.locked ? 'lock' : 'unlock', 14)));
-        row.addEventListener('click', (e) => store.select([el.id], { add: e.shiftKey }));
+        row.addEventListener('click', (e) => !dragged && store.select([el.id], { add: e.shiftKey }));
         row.addEventListener('dblclick', () => el.type === 'text' && board.startEditing(el.id));
-        row.addEventListener('dragstart', (e) => {
-          dragId = el.id;
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', el.id);
-        });
-        row.addEventListener('dragover', (e) => {
-          if (!dragId) return;
-          e.preventDefault();
-          row.classList.add('drop');
-        });
-        row.addEventListener('dragleave', () => row.classList.remove('drop'));
-        row.addEventListener('drop', (e) => {
-          e.preventDefault();
-          row.classList.remove('drop');
-          const from = dragId;
-          dragId = '';
-          if (!from || from === el.id) return;
-          store.update((doc) => {
-            const els2 = doc.pages[store.page].elements;
-            const a = els2.findIndex((x) => x.id === from);
-            if (a < 0) return;
-            const [moved] = els2.splice(a, 1);
-            const b = els2.findIndex((x) => x.id === el.id);
-            // The list shows the top first: dropping on a row puts the element just above it.
-            els2.splice(b + 1, 0, moved);
-          });
-        });
+        row.addEventListener('pointerdown', (e) => dragStart(e, row, i));
+        row.addEventListener('pointermove', dragMove);
+        row.addEventListener('pointerup', dragEnd);
+        row.addEventListener('pointercancel', dragEnd);
         return row;
       }));
     }
