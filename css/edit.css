@@ -130,7 +130,7 @@ body.ed.left-collapsed .app.ed-app { grid-template-columns: var(--rail-w) minmax
 .ed-x .progress { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
 .ed-x .progress[hidden] { display: none; }
 .ed-x .progress-track { flex: 1; height: 6px; border-radius: 3px; background: rgba(var(--ink-rgb), 0.1); overflow: hidden; }
-.ed-x .progress-bar { width: 0; height: 100%; border-radius: 3px; background: var(--grad); transition: width 0.2s; }
+.ed-x .progress-bar { width: 0; height: 100%; border-radius: 3px; background: var(--grad); }
 .ed-x .progress-text { min-width: 40px; color: var(--text-2); font: 500 11.5px var(--mono); text-align: right; }
 
 /* ------------------------------------------------------------------ phones */
