@@ -107,6 +107,23 @@ export function sliderLimits(min, max) {
   return { lo: min >= 0 ? Math.min(min, 0) : min - span * 4, hi: max + span * 4 };
 }
 
+/**
+ * Whether a finger or the mouse is holding this slider's thumb. While held, the thumb stays under
+ * it; once let go, `release` shows the value again, even though the slider keeps the focus (so
+ * Ctrl+Z, undo, moves the thumb back too).
+ */
+function holdWatch(range, release) {
+  let held = false;
+  range.addEventListener('pointerdown', () => (held = true));
+  const done = () => {
+    if (!held) return;
+    held = false;
+    release();
+  };
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) range.addEventListener(ev, done);
+  return () => held;
+}
+
 export function slider(store, { path: rawPath, label, min, max, step = 0.01, unit = '', format, hint, when, integer, def: defValue }) {
   const path = () => resolve(rawPath);
   const dec = decimals(step);
@@ -139,6 +156,7 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
   };
   range.addEventListener('input', () => store.set(path(), clampV(parseFloat(range.value)), { commit: false }));
   range.addEventListener('change', () => store.commit());
+  const held = holdWatch(range, () => sync(store.state));
   const applyNum = () => {
     const v = parseFloat(num.value);
     if (Number.isFinite(v)) store.set(path(), clampV(v));
@@ -165,7 +183,7 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
     if (typeof rawPath === 'function') store.keys?.register(path(), keyMeta());
     row.classList.toggle('animated', kb.sync() !== 'none');
     // Not while it is being dragged: the thumb stays under the finger.
-    if (document.activeElement !== range) {
+    if (!held()) {
       fit(v);
       range.value = v;
     }
@@ -202,9 +220,10 @@ export function speedSlider(store, { when } = {}) {
   });
   num.addEventListener('keydown', (e) => e.key === 'Enter' && num.blur());
   lab.addEventListener('dblclick', () => store.set('anim.duration', BASE));
+  const held = holdWatch(range, () => sync(store.state));
   function sync(state) {
     const v = BASE / (state.anim.duration || BASE);
-    if (document.activeElement !== range) range.value = v;
+    if (!held()) range.value = v;
     if (document.activeElement !== num) num.value = v.toFixed(2);
     range.style.setProperty('--p', `${((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100}%`);
   }
