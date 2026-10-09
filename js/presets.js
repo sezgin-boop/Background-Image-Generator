@@ -381,7 +381,7 @@ const rustBleed = (list, o = {}) => ({
   gradient: { space: 'oklab', stops: rustStops(list) },
   shape: { mode: 'linear', angle: 90, zoom: 1 },
   distort: filmDistort({ warp: o.warp ?? 0.18, warpScale: 3, warpDetail: 4, warpStretch: 1, warpStretchAngle: 90, blur: 0.05, seed: o.seed ?? 3 }),
-  effects: filmEffects({ grain: 0.14 }),
+  effects: filmEffects({ grain: 0.07 }),
   texture: { type: 'scratched', amount: 0.35, marks: 'light' },
   anim: filmAnim({ drift: 0.03, duration: 14 }),
 });
@@ -389,7 +389,7 @@ const rustBands = (list, o = {}) => ({
   gradient: { space: 'oklab', stops: rustStops(list) },
   shape: { mode: 'linear', angle: 90, zoom: 1 },
   distort: filmDistort({ warp: o.warp ?? 0.05, warpScale: 3, warpDetail: 4, warpStretch: 1, warpStretchAngle: 90, blur: 0.25, seed: o.seed ?? 3 }),
-  effects: filmEffects({ grain: 0.12 }),
+  effects: filmEffects({ grain: 0.06 }),
   texture: { type: 'paper', amount: 0.45, marks: 'both' },
   anim: filmAnim({ drift: 0.03, duration: 14 }),
 });

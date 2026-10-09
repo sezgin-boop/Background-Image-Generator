@@ -907,7 +907,10 @@ async function main() {
   pagesBar.sync();
   requestAnimationFrame(frame);
   document.body.classList.add('ready');
-  setTimeout(() => renderer.prewarm(), 2500);
+  // Not on phones (it stutters there), and on computers once the page has settled.
+  if (!window.matchMedia('(pointer: coarse)').matches) {
+    setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(() => renderer.prewarm(), { timeout: 4000 }) : renderer.prewarm()), 6000);
+  }
   const handoff = takeHandoffs();
   const params = new URLSearchParams(location.search);
   // A link from a template page (hueloop.app/templates/…): ?template=<id> or ?carousel=<id>, in

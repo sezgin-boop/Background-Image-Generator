@@ -13,6 +13,11 @@ export const RELEASES = [
     summary: 'Hueloop is in Figma: fill your frames and shapes with any Hueloop background at their own size, up to 4×, or add it as a new frame. Remix it, give it another color look or use a design you saved in the Studio, and select a filled layer later to change it. Free with your Hueloop account (5 backgrounds a day); Pro is unlimited. And on phones the Studio is now a full-screen editor with a tool bar at the bottom.',
     items: [
       {
+        icon: 'gauge', tone: 'amber', title: 'Smoother textures, glass on soft designs, a lighter first visit',
+        short: 'Textured presets play several times faster, and glass now shows on blurred designs.',
+        text: 'Paper, scratches and other textures are now worked out once and reused instead of on every frame, so textured designs such as Rusted Horizons play several times faster and look the same; their grain is also softer. Glass (ribs, reeds and the rest) now shows over blurred designs such as Ambience, where the blur used to smooth it away. And the site does less work on your first visit, which is the slowest because your browser prepares the graphics that it keeps for next time: phones no longer prepare every effect in advance, and computers do it later, once the page is idle.',
+      },
+      {
         icon: 'layout', tone: 'pink', title: 'Layouts on phones, like the Studio',
         short: 'Tools along the bottom, a bigger page, and tabs for what you select.',
         text: 'On a phone, Layouts now has the same tool bar as the Studio: Templates, Brand, Photos, Text, Elements, Background and Layers along the bottom, each an icon with its name. Like the Studio, a tool opens a small sheet with a close arrow, where templates, text styles, shapes, 3D shapes and your photos come in rows you swipe sideways, so your page stays big above it. Select a text, a photo or a shape and its settings come as tabs (Edit, Font, Color, Outline, Effects, Animation, Position…), one at a time. The top bar keeps undo, play and Export; everything else is under ⋯. Export progress bars fill again as videos render.',

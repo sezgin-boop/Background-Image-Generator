@@ -239,6 +239,8 @@ function showHero(i, first = false) {
     d.setAttribute('aria-selected', String(j === hero.i));
     d.style.setProperty('--fill', j < hero.i ? 1 : 0);
   });
+  // Meanwhile the one after this starts building its shaders, so each change is smooth.
+  if (!first) setTimeout(() => hero.r?.warm(presetState(HERO[(hero.i + 1) % HERO.length])), 1500);
   wake();
 }
 
@@ -268,10 +270,12 @@ function drawHero(now) {
   }
   heroBg.classList.add('live');
   if (!hero.drawn) {
-    // Build the all-features shaders in the background (where the browser can), so the next
-    // backgrounds show at once while their own faster ones are built.
+    // Build the next background's shaders in the background (where the browser can), so it shows
+    // at once. Only that one: building the versions with every feature made phones (and the first
+    // visit, before the browser keeps built shaders) stutter.
     const r = hero.r;
-    setTimeout(() => r?.prewarm(), 1500);
+    const next = HERO[(hero.i + 1) % HERO.length];
+    setTimeout(() => r?.warm(presetState(next)), 1200);
   }
   hero.drawn = true;
   hero.last = now;
