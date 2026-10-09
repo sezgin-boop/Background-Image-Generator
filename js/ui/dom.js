@@ -133,6 +133,16 @@ const ICON_PATHS = {
   brand: '<path d="M12 2.8l2.3 1.7 2.8-.2.9 2.7 2.3 1.6-.9 2.7.9 2.7-2.3 1.6-.9 2.7-2.8-.2L12 21.2l-2.3-1.7-2.8.2-.9-2.7-2.3-1.6.9-2.7-.9-2.7 2.3-1.6.9-2.7 2.8.2Z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/>',
   aperture: '<circle cx="12" cy="12" r="9"/><path d="M14.3 3.3 9.6 11.4M20.6 9.4h-9.3M18.6 18.1l-4.6-8M9.7 20.7l4.7-8.1M3.4 14.6h9.3M5.4 5.9l4.6 8"/>',
   bug: '<rect x="7" y="7" width="10" height="13" rx="5"/><path d="M9.5 7.5a2.5 2.5 0 0 1 5 0M12 11v9M3.5 12H7M17 12h3.5M4.5 7.5l3 2M19.5 7.5l-3 2M4.5 18.5l3-2M19.5 18.5l-3-2"/>',
+  // The phone tool bar's adjustments.
+  grain: '<circle cx="6" cy="6" r="1.2"/><circle cx="12" cy="5" r="1.2"/><circle cx="18" cy="7" r="1.2"/><circle cx="8" cy="12" r="1.2"/><circle cx="15" cy="11" r="1.2"/><circle cx="5" cy="18" r="1.2"/><circle cx="11" cy="18" r="1.2"/><circle cx="18" cy="16" r="1.2"/>',
+  drop: '<path d="M12 3c3.5 4.2 6 7.6 6 10.8A6 6 0 0 1 6 13.8C6 10.6 8.5 7.2 12 3Z"/><path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2.4" opacity=".6"/>',
+  vignette: '<rect x="3" y="4" width="18" height="16" rx="3"/><ellipse cx="12" cy="12" rx="5.5" ry="4.5"/>',
+  soft: '<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="7" opacity=".55"/><circle cx="12" cy="12" r="10" opacity=".25"/>',
+  prism: '<path d="M12 4 3.5 19h17L12 4Z"/><path d="M20 9.5l2-1M20.5 12.5l2 0.3" opacity=".7"/>',
+  gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.3"/>',
+  paper: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h6M9 16h4"/>',
+  ebb: '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/><path d="M3 19h18" opacity=".45"/>',
+  ratio: '<rect x="3" y="6" width="11" height="12" rx="1.5"/><rect x="16" y="3" width="5" height="9" rx="1.2"/><path d="M16 15h5v6h-5z"/>',
 };
 
 export function icon(name, size = 16) {
