@@ -40,9 +40,8 @@ to `'http://localhost:8788'` (the manifest already allows it while developing).
 
 ## Publish it to the Figma Community
 
-1. In the Figma desktop app: **Plugins → Development → Manage plugins in development**, then
-   **Publish** next to Hueloop. Figma gives the plugin its id: put it in `manifest.json` as `"id"`
-   (replacing `hueloop-dev`) and import the manifest again.
+1. In the Figma desktop app: **Plugins → Manage plugins**, then **Publish** next to Hueloop.
+   The plugin's Figma id is `1690294746921944402` (already in `manifest.json`).
 2. Fill in the listing:
    - **Name**: Hueloop
    - **Tagline**: Animated-quality gradient, glass and film backgrounds for your frames.
