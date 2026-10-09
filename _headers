@@ -49,6 +49,12 @@
 # be kept for a long time.
 /thumbs/*
   Cache-Control: public, max-age=2592000
+  Access-Control-Allow-Origin: *
+# The Canva app (integrations/canva, built by `npm run build:site` there): Canva loads it from here
+# while the app is previewed, and shows the preset pictures above in its window.
+/canva/app.js
+  Cache-Control: no-cache
+  Access-Control-Allow-Origin: *
 # Every page: no framing by other sites (so Hueloop can't be wrapped and passed off elsewhere), and
 # a request that AI systems don't train on or reuse the content.
 /*
