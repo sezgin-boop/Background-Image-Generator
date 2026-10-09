@@ -274,6 +274,10 @@ How it works: `develop.js` is a small WebGL 2 "darkroom" that turns, flips and d
 
 [Hueloop for Figma](https://www.figma.com/community/plugin/1690294746921944402) (`integrations/figma/`, setup and publishing steps in its README) fills the selected frames and shapes with a Hueloop background at their own size (1× to 4×, up to Figma's 4096 pixels), or adds it as a new frame. Its panel is the page `plugin.html` (`/plugin`, `js/plugin/`), so presets and fixes reach plugin users with every deploy: presets with search and categories, Remix, color looks, your saved designs, Open in the Studio, and Ctrl+Z through what you picked. Every filled layer keeps its design, so selecting it again (or its **Edit with Hueloop** button) opens it to change. The plans are the site's: sign in for 5 free backgrounds a day, Pro for unlimited ones. Figma alone may frame `/plugin` (`_headers`), and since the panel gets no hueloop.app cookie there, it signs in with a session token (`verify` with `client: 'token'`, then `Authorization: Bearer …`) that the plugin keeps in `figma.clientStorage`.
 
+### Canva app
+
+The Hueloop app for Canva (`integrations/canva/`, setup and submission steps in its README) bundles the Hueloop engine into Canva's side panel, built with Canva's App UI Kit: presets with search and categories, Remix and Undo, color looks, and a live preview at the page's shape. **Set as page background**, **Add to design** (a picture filling the page), or drag a preset onto the page; pictures are made at twice the page's size. No account is needed: Canva's signed user token (checked in `functions/api/canva/` against Canva's public keys) counts 5 free backgrounds a day, 20 a month, per Canva user. **Link Hueloop account** opens Canva's sign-in window with `/canva/connect`, where people sign in with their email code; Hueloop is the OAuth provider there (`functions/api/oauth/`: one-time codes with PKCE, access tokens that are Hueloop sessions, rotating refresh tokens), and a Pro account makes backgrounds unlimited and unmarked.
+
 ### Hueloop Pro
 Hueloop is free to use, with a paid **Pro** plan: **€5.99 a month** (tagged as a launch price) or **€34.99 once** (lifetime).
 
@@ -377,6 +381,7 @@ The site is live at **https://hueloop.app** on Cloudflare Pages, which redeploys
    - **Database.** **Workers & Pages → D1 SQL database → Create** (name it `hueloop`), then in the Pages project **Settings → Bindings → Add → D1 database**, variable name `DB`, pick `hueloop`. The tables are created automatically.
    - **Sign-in emails.** Create a free account at [resend.com](https://resend.com), add the domain `hueloop.app` (Resend can add the DNS records to Cloudflare for you), create an API key and add it to the Pages project as the secret `RESEND_API_KEY`. Optionally set `EMAIL_FROM` (default `Hueloop <login@hueloop.app>`).
    - **Automatic Pro for buyers (optional).** In Lemon Squeezy **Settings → API**, create an API key and add it as the secret `LS_API_KEY`. Then buyers who sign in with the email they bought with get Pro without pasting their key.
+   - **Canva app (optional).** `CANVA_APP_ID` and `CANVA_APP_ORIGIN` from Canva's Developer Portal, and `OAUTH_CLIENT_ID` with the secret `OAUTH_CLIENT_SECRET` for linking Hueloop accounts (the same two go in the portal's auth settings). Step by step in `integrations/canva/README.md`.
    - **AI variations (optional).** Create an API key at [platform.claude.com](https://platform.claude.com) and add it as the secret `ANTHROPIC_API_KEY`; the **With AI** button appears once it is set. Each variation is one request to Claude Opus 5 with low effort, typically a few cents. Limits (optional variables): `AI_FREE_PER_DAY` (default 2), `AI_PRO_PER_DAY` (default 30) and `AI_MAX_PER_DAY` (default 300, for everyone together, a cap on the daily bill); `AI_EFFORT` can be `medium` or `high` for more considered (slower, costlier) answers. A request the model's safety checks decline is retried on its recommended fallback model; one that still fails, or times out, doesn't count against the limits. It's also worth setting a monthly spend limit in the Claude Console.
 6. **Domain.** Register **hueloop.app** with Cloudflare Registrar (**Domain Registration → Register Domains**), then add it to the Pages project (**Custom domains**) and set it as the store's website in Lemon Squeezy. `.app` domains only work over HTTPS, which Cloudflare provides automatically.
 7. **Legal pages.** `terms.html` and `privacy.html` are filled in (seller: Sezgin Kyazim, Bulgaria; support: sezginkyazim@gmail.com). Have them checked for your country; Lemon Squeezy asks for them before the store goes live.
@@ -483,6 +488,10 @@ functions/api/license.js  Cloudflare Pages Function: checks Pro license keys wit
 functions/api/ai.js     AI variations: asks Claude for a new version of a design and checks its answer
 functions/api/account/  Cloudflare Pages Function: accounts (sign-in codes, sessions, favorites, saved designs, export limits) on D1
 functions/api/feedback.js  Cloudflare Pages Function: Contact us messages, kept in D1 and emailed through Resend
+functions/api/canva/    The Canva app's server: checks Canva user tokens and counts free backgrounds per Canva user
+functions/api/oauth/    Hueloop as a sign-in provider for Canva (authorize, token, revoke), with canva/connect.html and js/canva-connect.js
+integrations/figma/     The Figma plugin (manifest and code.js; its panel is plugin.html)
+integrations/canva/     The Canva app (React, Canva's App UI Kit, the engine bundled from js/)
 robots.txt, _headers    Crawler rules (AI crawlers blocked) and security and caching headers
 terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
 ```

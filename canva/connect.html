@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect Hueloop to Canva</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a0a0d">
+  <script>
+    try {
+      var t = localStorage.getItem('hueloop:theme');
+      if (t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.dataset.theme = 'light';
+    } catch (e) {}
+  </script>
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; background: var(--bg); color: var(--text); }
+    .cc { width: min(420px, 100%); padding: 28px 26px 24px; border-radius: 22px; background: var(--panel); box-shadow: 0 30px 80px -30px rgba(0,0,0,.6), 0 0 0 1px var(--line); text-align: center; }
+    .cc-apps { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 20px; }
+    .cc-app { width: 54px; height: 54px; border-radius: 15px; display: grid; place-items: center; box-shadow: 0 0 0 1px var(--line); }
+    .cc-app img { width: 54px; height: 54px; border-radius: 15px; }
+    .cc-canva { background: linear-gradient(135deg, #00c4cc, #5a32fa 55%, #7d2ae8); color: #fff; font: 700 15px/1 var(--font, sans-serif); letter-spacing: -0.02em; }
+    .cc-dots { width: 34px; height: 2px; background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 8px); }
+    .cc h1 { margin: 0 0 8px; font-size: 22px; letter-spacing: -0.02em; }
+    .cc p { margin: 0 0 18px; color: var(--text-2); line-height: 1.5; }
+    .cc-who { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; padding: 10px 12px; border-radius: 12px; background: var(--field); text-align: left; }
+    .cc-who b { display: block; font-size: 14px; }
+    .cc-who span { color: var(--muted); font-size: 12.5px; }
+    .cc .btn { width: 100%; height: 44px; justify-content: center; margin-top: 8px; font-size: 14px; }
+    .cc-small { margin-top: 14px; color: var(--muted); font-size: 12px; }
+    .cc-small button { color: inherit; }
+    /* The sign-in window needs a button to belong to; this page shows the account in its own card. */
+    #account { display: none !important; }
+    .cc-error { color: #ff8a8a; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="cc">
+    <div class="cc-apps" aria-hidden="true">
+      <span class="cc-app"><img src="/icons/icon-192.png" alt=""></span>
+      <span class="cc-dots"></span>
+      <span class="cc-app cc-canva">Canva</span>
+    </div>
+    <h1>Connect Hueloop to Canva</h1>
+    <p id="lead">Sign in to your Hueloop account to use your Pro plan and your saved designs in the Hueloop app in Canva.</p>
+    <div class="cc-who" id="who" hidden></div>
+    <p class="cc-error" id="error" hidden></p>
+    <button class="btn primary" id="go" type="button">Sign in</button>
+    <button class="btn" id="other" type="button" hidden>Use another account</button>
+    <div class="cc-small">No account yet? Signing in with your email creates one, free. <button class="link-btn" id="cancel" type="button">Cancel</button></div>
+    <button id="account" class="btn account-btn" type="button" hidden></button>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/canva-connect.js"></script>
+</body>
+</html>
