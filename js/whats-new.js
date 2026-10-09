@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-09',
+    date: '2026-10-09',
+    title: 'Hueloop for Figma',
+    summary: 'Hueloop is in Figma: fill your frames and shapes with any Hueloop background at their own size, up to 4×, or add it as a new frame. Remix it, give it another color look or use a design you saved in the Studio, and select a filled layer later to change it. Free with your Hueloop account (5 backgrounds a day); Pro is unlimited.',
+    items: [
+      {
+        icon: 'layers', tone: 'violet', title: 'Hueloop for Figma',
+        short: 'Fill frames and shapes with Hueloop backgrounds right inside Figma, at their own size.',
+        text: 'Install Hueloop from the Figma Community, select frames or shapes and pick a background: presets with search and categories, Remix, color looks, or the designs you saved in the Studio. It fills every selected layer at its own size and shape (1× to 4×), or adds a new frame for desktop, phone, story, post, slides or A4. Each filled layer remembers its background: select it again, or use its Edit with Hueloop button, to change it. Sign in with your Hueloop account inside Figma: 5 free backgrounds a day, unlimited with Pro.',
+        try: { type: 'link', href: 'https://www.figma.com/community/plugin/1690294746921944402', label: 'Get it on Figma' },
+      },
+    ],
+  },
+  {
     id: '2026-10-08',
     date: '2026-10-08',
     title: 'Edit: your photos and videos, with film looks and LUTs',
@@ -747,6 +761,7 @@ const FEATURES = {
   terra: '2026-10-06',
   'garden-haze': '2026-10-06',
   ambience: '2026-10-06',
+  figma: '2026-10-09',
   edit: '2026-10-08',
   film: '2026-10-08',
   black: '2026-10-06',
