@@ -101,6 +101,21 @@ p { margin: 0; }
 .btn-layouts:hover { box-shadow: 0 10px 40px rgba(200, 92, 240, 0.5), 0 0 0 4px rgba(200, 140, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
 @media (max-width: 1180px) { .nav-links .nav-lay-link { display: none; } }
 @media (max-width: 600px) { .nav-actions .nav-edit { display: none; } }
+/* The three apps, on phones: tiles at the top of the menu, and shortcuts under the hero's buttons. */
+.nav-apps, .hero-apps { display: none; }
+.nav-apps a, .hero-apps a { text-decoration: none; }
+.nav-apps i, .hero-apps i { display: block; border-radius: 8px; background: linear-gradient(135deg, #7dd3fc, #8b6cff); }
+.nav-apps .na-layouts i, .hero-apps i.na-layouts { background: linear-gradient(135deg, #8b6cff, #c85cf0 55%, #ff5ea8); }
+.nav-apps .na-edit i, .hero-apps i.na-edit { background: linear-gradient(135deg, #ffb347, #ff5e7e); }
+@media (max-width: 600px) {
+  .hero-apps { display: flex; justify-content: center; gap: 8px; margin-top: 2px; }
+  .hero-apps a {
+    display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink);
+    font-size: 14px; font-weight: 650; white-space: nowrap; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+  .hero-apps i { width: 24px; height: 24px; border-radius: 50%; }
+}
 @media (max-width: 520px) {
   .nav-actions { gap: 6px; }
   .nav-actions .btn-sm { height: 36px; padding: 0 12px; font-size: 13px; }
@@ -1158,6 +1173,14 @@ section { position: relative; }
   .nav-menu { display: block; }
   .nav-actions { margin-left: auto; }
   .nav-links .nav-lay-link { display: block; }
+  .nav-links .nav-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+  .nav-links .nav-apps a {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px; border-radius: 14px;
+    background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); font-size: 15px;
+  }
+  .nav-links .nav-apps i { width: 26px; height: 26px; margin-bottom: 6px; }
+  .nav-links .nav-apps b { color: #fff; font-weight: 700; }
+  .nav-links .nav-apps span { color: var(--ink-2); font-size: 12px; }
 }
 @media (max-width: 640px) {
   body { font-size: 15.5px; }

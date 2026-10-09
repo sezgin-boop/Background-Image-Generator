@@ -1,7 +1,8 @@
-// The Studio on phones: the preview fills the screen, a slim bar on top (back, undo, redo, more,
-// Export), and a row of tools at the bottom, each an icon with its name, like a photo editor.
-// A tool opens a small sheet above the row: presets to swipe through, color looks, or a row of
-// adjustments where tapping one shows a single slider. "All settings" opens the full panels.
+// The Studio on phones: the preview fills the screen, a slim bar on top (back, Layouts, undo, redo,
+// more, Export), a timeline under the preview (play, the moment shown, keyframes) and a row of tools
+// at the bottom, each an icon with its name, like a photo editor. A tool opens a small sheet above
+// the row: presets to swipe through, color looks, or a row of adjustments where tapping one shows a
+// single slider with its keyframe button. "All settings" opens the full panels.
 
 import { h, icon, toast } from './dom.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES, ALL_SIZES } from '../presets.js';
@@ -11,6 +12,7 @@ import { remix } from '../remix.js';
 import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss } from '../palettes.js';
 import { TEXTURES, applyTexture } from '../textures.js';
 import { getPath, defaultState } from '../state.js';
+import { keyTimes, keyablePath } from '../keyframes.js';
 
 const PHONE = '(max-width: 760px)';
 const PAGE = 48; // preset cards drawn at a time
@@ -63,7 +65,7 @@ const thumbBg = (p) => {
   return stops.length ? `linear-gradient(135deg, ${stops.map((s) => s.color).join(', ')})` : '#222';
 };
 
-export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlaying, setPlaying, setOutput }) {
+export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlaying, setPlaying, setOutput, openLayouts }) {
   const mq = window.matchMedia(PHONE);
   const $ = (id) => document.getElementById(id);
   const click = (id) => $(id)?.click();
@@ -75,9 +77,13 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
   const menu = h('div', { class: 'ph-menu', hidden: true, role: 'menu' });
   const moreBtn = h('button', { type: 'button', class: 'ph-ibtn', 'aria-label': 'More', 'aria-haspopup': 'menu', onclick: (e) => { e.stopPropagation(); toggleMenu(); } }, icon('more', 20));
   const doneBtn = h('button', { type: 'button', class: 'ph-done', hidden: true, onclick: () => setAdvanced(false) }, icon('check', 16), h('span', null, 'Done'));
+  const layoutsBtn = h('button', {
+    type: 'button', class: 'ph-layouts', 'aria-haspopup': 'dialog', 'aria-label': 'Layouts: posts and stories with this design',
+    onclick: (e) => (openLayouts ? openLayouts(e.currentTarget) : click('to-layouts')),
+  }, icon('layout', 16), h('span', { class: 'ph-layouts-label' }, 'Layouts'));
   const top = h('header', { class: 'ph-top', id: 'ph-top' },
     h('a', { class: 'ph-ibtn', href: '/', 'aria-label': 'Hueloop home' }, icon('chevron', 20)),
-    doneBtn,
+    doneBtn, layoutsBtn,
     h('span', { class: 'ph-grow' }),
     undoBtn, redoBtn, moreBtn,
     h('button', { type: 'button', class: 'ph-export', onclick: () => click('export') }, icon('download', 17), h('span', null, 'Export')));
@@ -85,7 +91,6 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     ['save', 'Save to My designs', () => click('save')],
     ['share', 'Copy a link', () => click('share')],
     ['phone', 'Make a post', () => click('post')],
-    ['layout', 'Layouts: posts and stories', () => click('to-layouts')],
     ['image', 'Edit a photo or video', () => { location.href = '/edit'; }],
     ['eye', 'Preview on a device', () => click('device')],
     ['sparkles', 'Hueloop Pro', () => click('pro')],
@@ -100,12 +105,77 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
   }
   document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) toggleMenu(false); });
 
-  // ---------------------------------------------------------------- play button on the preview
+  // ---------------------------------------------------------------- the timeline under the preview
+  // Play, the moment shown, and every keyframe as a diamond (the picked adjustment's in color).
+  // Drag along it to move the playhead; the arrows jump between keyframes.
   const playBtn = h('button', { type: 'button', class: 'ph-play', 'aria-label': 'Play or pause', onclick: () => setPlaying(!isPlaying()) });
+  const timeLabel = h('span', { class: 'ph-time-label' });
+  const rail = h('span', { class: 'ph-rail' });
+  const marks = h('span', { class: 'ph-marks' });
+  const playhead = h('span', { class: 'ph-head' });
+  const track = h('div', { class: 'ph-track', 'aria-label': 'Timeline: drag to move through the loop' }, rail, h('span', { class: 'ph-inner' }, marks, playhead));
+  const keyPrev = h('button', { type: 'button', class: 'ph-ibtn small', 'aria-label': 'Previous keyframe', onclick: () => store.keys?.jump(-1) }, icon('keyPrev', 16));
+  const keyNext = h('button', { type: 'button', class: 'ph-ibtn small', 'aria-label': 'Next keyframe', onclick: () => store.keys?.jump(1) }, icon('keyNext', 16));
+  const timeRow = h('div', { class: 'ph-time' }, playBtn, timeLabel, track, keyPrev, keyNext);
+  track.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    track.setPointerCapture(e.pointerId);
+    const at = (ev) => {
+      const r = rail.getBoundingClientRect();
+      ui.seek?.(Math.min(1, Math.max(0, (ev.clientX - r.left) / (r.width || 1))));
+    };
+    at(e);
+    const up = () => {
+      track.removeEventListener('pointermove', at);
+      track.removeEventListener('pointerup', up);
+      track.removeEventListener('pointercancel', up);
+    };
+    track.addEventListener('pointermove', at);
+    track.addEventListener('pointerup', up);
+    track.addEventListener('pointercancel', up);
+  });
   const syncPlay = () => {
     playBtn.replaceChildren(icon(isPlaying() ? 'pause' : 'play', 18));
-    playBtn.hidden = store.state.output === 'still';
+    timeRow.hidden = store.state.output === 'still';
   };
+  /** The path of the adjustment picked in the open sheet (its keyframes show in color). */
+  let selPath = null;
+  let marksKey = '';
+  function renderMarks() {
+    const all = keyTimes(store.state);
+    const tr = selPath ? store.keys?.find(selPath) : null;
+    const mine = tr && tr.mode === 'keys' && tr.on !== false ? tr.keys.map((k) => k.t) : [];
+    const key = `${all.join(',')}|${mine.join(',')}`;
+    if (key === marksKey) return;
+    marksKey = key;
+    marks.replaceChildren(...all.map((t) => h('span', {
+      class: `ph-mark${mine.some((m) => Math.abs(m - t) < 1e-3) ? ' mine' : ''}`, style: { left: `${t * 100}%` },
+    })));
+    keyPrev.hidden = keyNext.hidden = !all.length;
+  }
+  // Each frame: move the playhead (only when it moved), and keep the open slider on the value of
+  // the moment shown when settings are animated.
+  let shownT = -1;
+  let lastSliderSync = 0;
+  let looping = false;
+  function tick(now) {
+    if (!mq.matches) {
+      looping = false;
+      return;
+    }
+    requestAnimationFrame(tick);
+    if (document.body.classList.contains('ph-more') || timeRow.hidden) return;
+    const t = ui.loopT || 0;
+    if (t === shownT) return;
+    shownT = t;
+    playhead.style.left = `${t * 100}%`;
+    const label = `${(t * store.state.anim.duration).toFixed(1)}s`;
+    if (timeLabel.textContent !== label) timeLabel.textContent = label;
+    if (store.state.tracks.length && sliderSync && now - lastSliderSync > 120) {
+      lastSliderSync = now;
+      sliderSync();
+    }
+  }
 
   // ---------------------------------------------------------------- tools and the sheet
   const sheetTitle = h('span', { class: 'ph-sheet-title' });
@@ -115,7 +185,6 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     sheetBody);
   const TOOLS = [
     { id: 'presets', label: 'Presets', icon: 'grid' },
-    { id: 'remix', label: 'Remix', icon: 'dice' },
     { id: 'adjust', label: 'Adjust', icon: 'sliders' },
     { id: 'colors', label: 'Colors', icon: 'palette' },
     { id: 'effects', label: 'Effects', icon: 'sparkles' },
@@ -127,16 +196,15 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
   const toolBtns = TOOLS.map((t) => h('button', { type: 'button', class: 'ph-tool', 'data-tool': t.id, onclick: () => onTool(t.id) },
     h('span', { class: 'ph-tool-icon' }, icon(t.icon, 23)), h('span', { class: 'ph-tool-label' }, t.label)));
   const tools = h('nav', { class: 'ph-tools', 'aria-label': 'Tools' }, toolBtns);
-  const bottom = h('div', { class: 'ph-bottom', id: 'ph-bottom' }, sheet, tools);
+  const bottom = h('div', { class: 'ph-bottom', id: 'ph-bottom' }, timeRow, sheet, tools);
 
   let tool = null;
+  function doRemix() {
+    store.update((s) => remix(s), { path: '*' });
+    store.commit();
+    toast('Remixed · tap Remix again for another, Undo to go back');
+  }
   function onTool(id) {
-    if (id === 'remix') {
-      store.update((s) => remix(s), { path: '*' });
-      store.commit();
-      toast('Remixed · tap again for another, Undo to go back');
-      return;
-    }
     if (id === 'all') {
       setAdvanced(true);
       return;
@@ -148,6 +216,9 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     toolBtns.forEach((b) => b.classList.toggle('active', b.dataset.tool === id));
     sheet.hidden = !id;
     sheetBody.replaceChildren();
+    sliderSync = null;
+    selPath = null;
+    renderMarks();
     if (!id) return;
     sheetTitle.textContent = TOOLS.find((t) => t.id === id).label;
     if (id === 'presets') buildPresets();
@@ -176,6 +247,15 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
       const def = it.def !== undefined ? it.def : getPath(DEFAULTS, it.path);
       if (typeof def === 'number') store.set(it.path, def);
     } }, icon('reset', 16));
+    // Keyframe: add one for this adjustment at the playhead (or remove the one there). Then move
+    // the playhead and change the value: it animates between them.
+    const keyBtn = h('button', {
+      type: 'button', class: 'ph-key', 'aria-label': 'Keyframe at this moment',
+      onclick: () => {
+        const it = items[cur];
+        store.keys?.toggle(it.path, { label: it.label, min: it.min, max: it.max, step: it.step });
+      },
+    }, icon('key', 17));
     let dragging = false;
     range.addEventListener('pointerdown', () => (dragging = true));
     for (const ev of ['pointerup', 'pointercancel', 'blur']) range.addEventListener(ev, () => (dragging = false));
@@ -194,6 +274,8 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
       [...chips.children].forEach((c, j) => c.classList.toggle('active', j === i));
       const it = items[i];
       range.step = String(it.step || (it.integer ? 1 : (it.max - it.min) / 200));
+      selPath = it.path;
+      renderMarks();
       sync(true);
     }
     function sync(force = false) {
@@ -204,9 +286,14 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
         // Effects are on or off (a dot when on); other adjustments get one when moved from their usual value.
         const def = it.dot === 'on' ? it.min : it.def !== undefined ? it.def : getPath(DEFAULTS, it.path);
         c.classList.toggle('changed', typeof v === 'number' && typeof def === 'number' && Math.abs(v - def) > 1e-6);
+        c.classList.toggle('keyed', !!store.keys?.find(it.path));
       });
-      if (dragging && !force) return;
       const it = items[cur];
+      const ks = store.keys && keyablePath(it.path) ? store.keys.status(it.path) : null;
+      keyBtn.hidden = !ks || store.state.output === 'still';
+      keyBtn.dataset.st = ks || 'none';
+      keyBtn.setAttribute('aria-pressed', String(ks === 'key'));
+      if (dragging && !force) return;
       const v = getPath(st, it.path);
       if (typeof v !== 'number') return;
       range.min = String(Math.min(it.min, v));
@@ -223,7 +310,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     chips.append(...items.map((it, i) => h('button', { type: 'button', class: 'ph-chip', onclick: () => pick(i) },
       h('span', { class: 'ph-chip-icon' }, icon(it.icon || controlIcon(it.label), 22)), h('span', { class: 'ph-chip-label' }, it.label))));
     if (before) sheetBody.append(before);
-    sheetBody.append(chips, h('div', { class: 'ph-slider' }, reset, range, value));
+    sheetBody.append(chips, h('div', { class: 'ph-slider' }, reset, range, value, keyBtn));
     sliderSync = sync;
     pick(0);
   }
@@ -317,8 +404,9 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
         toast('Original colors');
       },
     }, icon('reset', 14), 'Original');
-    const shuffle = h('button', { type: 'button', class: 'ph-pill strong', onclick: () => click('shuffle') }, icon('dice', 14), 'Surprise me');
-    sheetBody.append(h('div', { class: 'ph-pills' }, original, shuffle), groups, strip);
+    const remixBtn = h('button', { type: 'button', class: 'ph-pill strong accent', onclick: doRemix }, icon('dice', 14), 'Remix');
+    const shuffle = h('button', { type: 'button', class: 'ph-pill strong', onclick: () => click('shuffle') }, icon('sparkles', 14), 'Surprise me');
+    sheetBody.append(h('div', { class: 'ph-pills' }, remixBtn, original, shuffle), groups, strip);
     fill();
   }
 
@@ -406,15 +494,29 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
   let sizeSync = null;
 
   // ---------------------------------------------------------------- the full panels
-  function setAdvanced(on) {
+  // All settings is a step in the browser's history, so the phone's back gesture (or the Done and
+  // Simple tools buttons) brings the simple tools back.
+  const backPill = h('button', { type: 'button', class: 'ph-back-pill', onclick: () => setAdvanced(false) }, icon('grid', 16), h('span', null, 'Simple tools'));
+  function setAdvanced(on, fromHistory = false) {
+    const was = document.body.classList.contains('ph-more');
+    if (!on && was && !fromHistory && history.state?.phMore) {
+      history.back(); // popstate comes back here
+      return;
+    }
     document.body.classList.toggle('ph-more', on);
     doneBtn.hidden = !on;
-    if (on) {
+    if (on && !was) {
       openTool(null);
       window.scrollTo(0, 0);
+      if (!fromHistory) history.pushState({ ...(history.state || {}), phMore: true }, '');
     }
+    if (!on && was) window.scrollTo(0, 0);
     layout();
   }
+  window.addEventListener('popstate', () => {
+    const more = !!history.state?.phMore && mq.matches;
+    if (more !== document.body.classList.contains('ph-more')) setAdvanced(more, true);
+  });
 
   // ---------------------------------------------------------------- layout
   function layout() {
@@ -430,10 +532,13 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     document.body.classList.toggle('ph', on);
     if (on && !built) {
       built = true;
-      document.body.append(top, menu, bottom);
-      $('stage').append(playBtn);
+      document.body.append(top, menu, bottom, backPill);
     }
-    if (!on) setAdvanced(false);
+    if (!on && document.body.classList.contains('ph-more')) setAdvanced(false, true);
+    if (on && !looping) {
+      looping = true;
+      requestAnimationFrame(tick);
+    }
     layout();
   }
   mq.addEventListener('change', apply);
@@ -444,6 +549,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     undoBtn.disabled = !store.canUndo;
     redoBtn.disabled = !store.canRedo;
     syncPlay();
+    renderMarks();
     if (tool === 'adjust' || tool === 'effects' || tool === 'motion') sliderSync?.();
     if (tool === 'motion') motionSync?.();
     if (tool === 'texture') textureSync?.();
@@ -451,6 +557,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
   });
   ui.on?.('playing', syncPlay);
   syncPlay();
+  renderMarks();
   undoBtn.disabled = !store.canUndo;
   redoBtn.disabled = !store.canRedo;
 

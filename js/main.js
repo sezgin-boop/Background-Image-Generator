@@ -733,6 +733,7 @@ async function main() {
   ui.phone = createPhoneStudio({
     store, ui, applyPreset, presetState: (p) => presetState(p),
     isPlaying: () => playing, setPlaying, setOutput,
+    openLayouts: (btn) => layoutsWidget.openPop(btn),
   });
   // Hueloop as an app: phones are offered it once in a while.
   offerBanner();
