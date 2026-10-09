@@ -1,6 +1,7 @@
 // Talking to hueloop.app (functions/api/canva): who is asking comes from Canva's user token, so
 // the free allowance works without an account; a linked Hueloop account (Canva's sign-in window,
 // Hueloop as the provider) brings Pro.
+import type { Oauth } from "@canva/user";
 import { auth } from "@canva/user";
 
 export type Usage = {
@@ -25,13 +26,43 @@ export class LimitError extends Error {
 /** Hueloop could not be reached, or said no. */
 export class ServerError extends Error {}
 
-const oauth = auth.initOauth();
+/** The auth provider's name in the Developer Portal (Inside Canva → Auth providers). */
+export const PROVIDER = "hueloop";
+const SCOPE = new Set(["account"]);
+type Client = Oauth;
+
+// Canva's sign-in for the "hueloop" provider; apps set up before named providers use the
+// unnamed one, so that is tried when the named one isn't known.
+let named: Client | null = null;
+let plain: Client | null = null;
+const namedClient = () =>
+  (named ||= auth.initOauth({ type: "single_account", provider: PROVIDER }));
+const plainClient = () => (plain ||= auth.initOauth());
+let active: "named" | "plain" = "named";
+const client = () => (active === "named" ? namedClient() : plainClient());
+
+const errorCode = (e: unknown) => {
+  const err = e as { oauthCode?: string; code?: string };
+  return String(err?.oauthCode || err?.code || "");
+};
+/** The named provider doesn't exist in this app's settings: use the unnamed one. */
+const unknownProvider = (e: unknown) =>
+  [
+    "bad_request",
+    "not_found",
+    "failed_precondition",
+    "invalid_request",
+  ].includes(errorCode(e));
 
 /** The linked Hueloop account's token, or null (Canva keeps it fresh). */
 async function linkedToken() {
   try {
-    return (await oauth.getAccessToken())?.token ?? null;
-  } catch {
+    return (await client().getAccessToken({ scope: SCOPE }))?.token ?? null;
+  } catch (e) {
+    if (active === "named" && unknownProvider(e)) {
+      active = "plain";
+      return linkedToken();
+    }
     return null;
   }
 }
@@ -89,11 +120,19 @@ export async function release(): Promise<Usage | null> {
 }
 
 /** Canva's sign-in window, with Hueloop's connect page in it. True when an account was linked. */
-export async function link() {
-  const r = await oauth.requestAuthorization();
-  return r.status === "completed";
+export async function link(): Promise<boolean> {
+  try {
+    const r = await client().requestAuthorization({ scope: SCOPE });
+    return r.status === "completed";
+  } catch (e) {
+    if (active === "named" && unknownProvider(e)) {
+      active = "plain";
+      return link();
+    }
+    throw e;
+  }
 }
 
 export async function unlink() {
-  await oauth.deauthorize();
+  await client().deauthorize();
 }
