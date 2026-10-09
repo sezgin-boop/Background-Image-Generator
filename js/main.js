@@ -37,6 +37,7 @@ import { createPresetBrowser } from './ui/preset-browser.js';
 import { createWhatsNew } from './ui/whats-new-dialog.js';
 import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
+import { createPhoneStudio } from './ui/phone-studio.js';
 
 // The installed app opens here next time (see app.html).
 rememberTool('studio');
@@ -223,6 +224,7 @@ async function main() {
     ui.element = 0;
     time = output === 'still' ? time : 0;
     designsUi.detach();
+    ui.phone?.refresh();
     toast(`Preset · ${p.name}`);
   }
 
@@ -510,6 +512,7 @@ async function main() {
     playBtn.append(icon(playing ? 'pause' : 'play', 16));
     playBtn.title = playing ? 'Pause (Space)' : 'Play (Space)';
     playBtn.setAttribute('aria-label', playBtn.title);
+    ui.emit('playing', playing);
     requestRender();
   };
   setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -726,6 +729,11 @@ async function main() {
     context: () => `${store.state.name || 'Untitled'}${store.state.preset ? ` (preset ${store.state.preset})` : ''}, ${store.state.output === 'still' ? 'still' : 'motion'}, ${store.state.canvas?.width || '?'} × ${store.state.canvas?.height || '?'}`,
   });
   ui.feedback = feedback;
+  // Phones: a big preview with a row of tools at the bottom (the full panels stay one tap away).
+  ui.phone = createPhoneStudio({
+    store, ui, applyPreset, presetState: (p) => presetState(p),
+    isPlaying: () => playing, setPlaying, setOutput,
+  });
   // Hueloop as an app: phones are offered it once in a while.
   offerBanner();
   $('contact').prepend(icon('comment', 20));

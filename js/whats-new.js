@@ -9,9 +9,14 @@ export const RELEASES = [
   {
     id: '2026-10-09',
     date: '2026-10-09',
-    title: 'Hueloop for Figma',
-    summary: 'Hueloop is in Figma: fill your frames and shapes with any Hueloop background at their own size, up to 4×, or add it as a new frame. Remix it, give it another color look or use a design you saved in the Studio, and select a filled layer later to change it. Free with your Hueloop account (5 backgrounds a day); Pro is unlimited.',
+    title: 'Hueloop for Figma, and a simpler Studio on phones',
+    summary: 'Hueloop is in Figma: fill your frames and shapes with any Hueloop background at their own size, up to 4×, or add it as a new frame. Remix it, give it another color look or use a design you saved in the Studio, and select a filled layer later to change it. Free with your Hueloop account (5 backgrounds a day); Pro is unlimited. And on phones the Studio is now a full-screen editor with a tool bar at the bottom.',
     items: [
+      {
+        icon: 'phone', tone: 'blue', title: 'A simpler Studio on phones',
+        short: 'Big preview, a tool bar at the bottom, one slider at a time.',
+        text: 'On a phone the Studio now works like a photo editor: the design fills the screen and a tool bar sits at the bottom: Presets, Remix, Adjust, Colors, Effects, Texture, Motion and Size. Tap a tool, pick an adjustment from its row of icons and drag one big slider; a small dot shows what you changed. Undo, redo and Export stay at the top, everything else is under the ⋯ button, and All settings still opens every control.',
+      },
       {
         icon: 'layers', tone: 'violet', title: 'Hueloop for Figma',
         short: 'Fill frames and shapes with Hueloop backgrounds right inside Figma, at their own size.',
