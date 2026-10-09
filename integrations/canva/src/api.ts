@@ -25,13 +25,12 @@ export class LimitError extends Error {
 /** Hueloop could not be reached, or said no. */
 export class ServerError extends Error {}
 
-const SCOPE = new Set(["account"]);
 const oauth = auth.initOauth();
 
 /** The linked Hueloop account's token, or null (Canva keeps it fresh). */
 async function linkedToken() {
   try {
-    return (await oauth.getAccessToken({ scope: SCOPE }))?.token ?? null;
+    return (await oauth.getAccessToken())?.token ?? null;
   } catch {
     return null;
   }
@@ -91,7 +90,7 @@ export async function release(): Promise<Usage | null> {
 
 /** Canva's sign-in window, with Hueloop's connect page in it. True when an account was linked. */
 export async function link() {
-  const r = await oauth.requestAuthorization({ scope: SCOPE });
+  const r = await oauth.requestAuthorization();
   return r.status === "completed";
 }
 
