@@ -62,7 +62,11 @@ The app is registered in Canva's Developer Portal as **Hueloop**, App ID `AAHOGO
 
 ## Try it in Canva
 
-`npm start` runs the app at `http://localhost:8080`. In the portal, set **App source →
+The quickest way: the site serves the built app at `https://hueloop.app/canva/app.js`
+(`npm run build:site` here rebuilds it into `canva/app.js`; it ships with the site). Put that
+address in the portal's **Code upload → Development URL** and press **Preview**.
+
+To work on the app itself: `npm start` runs the app at `http://localhost:8080`. In the portal, set **App source →
 Development URL** to that address and press **Preview**: Canva opens an editor with the app.
 For changes to show up without reopening it, put the App ID and origin in `.env` (made from
 `.env.template` on install) and set `CANVA_HMR_ENABLED=TRUE`.

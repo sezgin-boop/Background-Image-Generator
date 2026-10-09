@@ -18,7 +18,8 @@
     "test": "jest --no-cache --passWithNoTests",
     "test:watch": "jest --watchAll",
     "test:update": "npm run test -- -u",
-    "postinstall": "tsx ./scripts/copy_env.ts"
+    "postinstall": "tsx ./scripts/copy_env.ts",
+    "build:site": "npm run build && cp dist/app.js ../../canva/app.js"
   },
   "dependencies": {
     "@canva/app-hooks": "^0.0.0-beta.4",
