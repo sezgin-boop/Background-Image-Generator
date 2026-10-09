@@ -741,7 +741,7 @@ function keyframeSummary(store, ui) {
   });
 }
 
-const GLASS_STYLES = [
+export const GLASS_STYLES = [
   { value: 'none', label: 'Off', glyph: 'g-off' },
   { value: 'ribs', label: 'Ribs', glyph: 'g-ribs' },
   { value: 'reeded', label: 'Reeded', glyph: 'g-reeded', title: 'Reeded glass: each reed magnifies its middle and stretches the light toward its edges' },

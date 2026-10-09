@@ -1,0 +1,64 @@
+/* The first-visit tour (js/ui/tour.js): the invite card, the dimmed page with one part lit up,
+   and the note beside it. */
+
+.tour-card {
+  position: fixed; z-index: 1100; display: grid; grid-template-columns: auto 1fr; gap: 12px 12px;
+  width: 300px; padding: 16px 16px 14px; border-radius: 18px;
+  background: var(--panel); color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--line-2);
+  opacity: 0; transform: translateX(-10px) scale(0.98); transition: opacity 0.25s, transform 0.35s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+.tour-card.in { opacity: 1; transform: none; }
+.tour-card.phone { width: auto; transform: translateY(14px); }
+.tour-card.phone.in { transform: none; }
+/* A little arrow pointing at the presets panel. */
+.tour-card:not(.phone)::before {
+  content: ''; position: absolute; left: -7px; top: 26px; width: 14px; height: 14px; transform: rotate(45deg);
+  background: var(--panel); box-shadow: -1px 1px 0 var(--line-2);
+}
+.tour-badge {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #fff;
+  background: var(--tone); box-shadow: 0 8px 20px -8px var(--tone-glow), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.tour-card-text { display: flex; flex-direction: column; gap: 3px; padding-right: 18px; }
+.tour-card-text b { font-size: 14.5px; font-weight: 750; }
+.tour-card-text span { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.tour-card-btns { grid-column: 1 / -1; display: flex; gap: 8px; }
+.tour-go, .tour-next {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px;
+  border: 0; border-radius: 999px; background: var(--grad); color: #fff; font: 700 13.5px/1 inherit; cursor: pointer;
+}
+.tour-go { flex: 1; }
+.tour-skip, .tour-back {
+  height: 36px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: var(--field); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font: 650 13.5px/1 inherit; cursor: pointer;
+}
+.tour-back[hidden] { display: none; }
+.tour-x {
+  position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer;
+}
+
+.tour-layer { position: fixed; inset: 0; z-index: 1200; opacity: 0; transition: opacity 0.25s; touch-action: none; }
+.tour-layer.in { opacity: 1; }
+.tour-spot {
+  position: fixed; border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 2px var(--accent-2), 0 0 0 9999px rgba(4, 4, 10, 0.62);
+  transition: left 0.4s cubic-bezier(0.2, 0.9, 0.2, 1), top 0.4s cubic-bezier(0.2, 0.9, 0.2, 1), width 0.4s cubic-bezier(0.2, 0.9, 0.2, 1), height 0.4s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+.tour-tip {
+  position: fixed; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 14px; border-radius: 16px;
+  background: var(--panel); color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--line-2);
+  transition: left 0.4s cubic-bezier(0.2, 0.9, 0.2, 1), top 0.4s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.2s;
+}
+.tour-tip.moving { opacity: 0.35; }
+.tour-tip-top { display: flex; align-items: center; justify-content: space-between; }
+.tour-count { color: var(--accent-2); font-size: 11.5px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; }
+.tour-end { padding: 4px 0; border: 0; background: none; color: var(--muted); font: 600 12.5px/1 inherit; cursor: pointer; }
+.tour-title { font-size: 16px; font-weight: 750; }
+.tour-text { margin: 0; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
+.tour-tip-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.tour-next { min-width: 92px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-card, .tour-layer, .tour-spot, .tour-tip { transition: none; }
+}

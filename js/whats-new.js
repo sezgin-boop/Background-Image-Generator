@@ -13,9 +13,14 @@ export const RELEASES = [
     summary: 'Hueloop is in Figma: fill your frames and shapes with any Hueloop background at their own size, up to 4×, or add it as a new frame. Remix it, give it another color look or use a design you saved in the Studio, and select a filled layer later to change it. Free with your Hueloop account (5 backgrounds a day); Pro is unlimited. And on phones the Studio is now a full-screen editor with a tool bar at the bottom.',
     items: [
       {
+        icon: 'bulb', tone: 'mint', title: 'A quick tour for new people',
+        short: 'A one-minute look at presets, colors, effects, textures and keyframes.',
+        text: 'The first time you open the Studio, a small card next to the presets offers a quick tour: it lights up presets, colors, effects, textures, keyframes and Export one at a time, with a short note on each. Skip it if you like; it won’t ask again. Take it any time from the bulb in the left rail, or Take the tour under ⋯ on a phone.',
+      },
+      {
         icon: 'phone', tone: 'blue', title: 'A simpler Studio on phones',
         short: 'Big preview, a tool bar at the bottom, one slider at a time.',
-        text: 'On a phone the Studio now works like a photo editor: the design fills the screen and a tool bar sits at the bottom: Presets, Adjust, Colors (with Remix), Effects, Texture, Motion and Size. Tap a tool, pick an adjustment from its row of icons and drag one big slider; a small dot shows what you changed. Under the preview a timeline shows your keyframes: tap the ◆ next to a slider to add one, move the playhead, change the value, and it animates. Layouts is one tap away at the top, next to undo, redo and Export, and All settings still opens every control (the back gesture or Simple tools brings you back).',
+        text: 'On a phone the Studio now works like a photo editor: the design fills the screen and a tool bar sits at the bottom: Presets, Adjust, Colors (with Remix), Effects, Texture, Motion and Size. Tap a tool, pick an adjustment from its row of icons and drag one big slider; a small dot shows what you changed. Under the preview a timeline shows your keyframes: tap the ◆ next to a slider to add one, move the playhead, change the value, and it animates. Light (exposure, contrast, warmth and more) and Glass have their own tools, and Text, Objects and Photo open their settings in one tap. Layouts is one tap away at the top, Make a post and Edit a photo or video lead the ⋯ menu, and All settings still opens every control (the back gesture or Simple tools brings you back).',
       },
       {
         icon: 'layers', tone: 'violet', title: 'Hueloop for Figma',

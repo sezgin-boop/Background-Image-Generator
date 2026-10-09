@@ -13,6 +13,7 @@ import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss } from '../palettes.
 import { TEXTURES, applyTexture } from '../textures.js';
 import { getPath, defaultState } from '../state.js';
 import { keyTimes, keyablePath } from '../keyframes.js';
+import { GLASS_STYLES } from './panels.js';
 
 const PHONE = '(max-width: 760px)';
 const PAGE = 48; // preset cards drawn at a time
@@ -37,6 +38,18 @@ const MOTION = [
   { label: 'Color flow', icon: 'palette', path: 'anim.cycle', min: -6, max: 6, step: 1, integer: true },
   { label: 'Drift', icon: 'wave', path: 'anim.drift', min: 0, max: 1.5, step: 0.01 },
   { label: 'Hue cycle', icon: 'aurora', path: 'anim.hueCycle', min: -3, max: 3, step: 1, integer: true },
+];
+
+/** The Light tool: the color grade, each shown the way photo apps show it (0 = untouched). */
+const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
+const LIGHT = [
+  { label: 'Exposure', icon: 'aperture', path: 'adjust.exposure', min: -3, max: 3, step: 0.01, fmt: (v) => signed(Number(v.toFixed(1))) },
+  { label: 'Contrast', icon: 'contrast', path: 'adjust.contrast', min: 0.3, max: 2, step: 0.01, fmt: (v) => signed(Math.round((v - 1) * 100)) },
+  { label: 'Bright', icon: 'sun', path: 'adjust.brightness', min: -0.5, max: 0.5, step: 0.005, fmt: (v) => signed(Math.round(v * 200)) },
+  { label: 'Saturate', icon: 'drop', path: 'adjust.saturation', min: 0, max: 2.5, step: 0.01, fmt: (v) => signed(Math.round((v - 1) * 100)) },
+  { label: 'Warmth', icon: 'bulb', path: 'adjust.temperature', min: -1, max: 1, step: 0.01, fmt: (v) => signed(Math.round(v * 100)) },
+  { label: 'Hue', icon: 'palette', path: 'adjust.hue', min: -180, max: 180, step: 1, integer: true, fmt: (v) => `${Math.round(v)}°` },
+  { label: 'Split tone', icon: 'swap', path: 'adjust.split', min: 0, max: 1.5, step: 0.01, fmt: (v) => String(Math.round((v / 1.5) * 100)) },
 ];
 
 /** Sizes people make most on a phone. */
@@ -65,7 +78,7 @@ const thumbBg = (p) => {
   return stops.length ? `linear-gradient(135deg, ${stops.map((s) => s.color).join(', ')})` : '#222';
 };
 
-export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlaying, setPlaying, setOutput, openLayouts }) {
+export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlaying, setPlaying, setOutput, openLayouts, startTour }) {
   const mq = window.matchMedia(PHONE);
   const $ = (id) => document.getElementById(id);
   const click = (id) => $(id)?.click();
@@ -87,18 +100,27 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     h('span', { class: 'ph-grow' }),
     undoBtn, redoBtn, moreBtn,
     h('button', { type: 'button', class: 'ph-export', onclick: () => click('export') }, icon('download', 17), h('span', null, 'Export')));
-  const MENU = [
-    ['save', 'Save to My designs', () => click('save')],
-    ['share', 'Copy a link', () => click('share')],
-    ['phone', 'Make a post', () => click('post')],
-    ['image', 'Edit a photo or video', () => { location.href = '/edit'; }],
-    ['eye', 'Preview on a device', () => click('device')],
-    ['sparkles', 'Hueloop Pro', () => click('pro')],
-    ['user', 'Account', () => ($('account') && !$('account').hidden ? click('account') : click('pro'))],
-    ['bell', 'What’s new', () => click('whatsnew')],
-    ['comment', 'Contact us', () => click('contact')],
+  // The two things people come for first, as colored tiles; then the rest, each with its color.
+  const FEATURED = [
+    ['phone', 'Make a post', 'Instagram, TikTok…', 'tone-pink', () => click('post')],
+    ['image', 'Edit a photo or video', 'Film looks, light', 'tone-amber', () => { location.href = '/edit'; }],
   ];
-  menu.append(...MENU.map(([ic, label, run]) => h('button', { type: 'button', role: 'menuitem', class: 'ph-menu-item', onclick: () => { toggleMenu(false); run(); } }, icon(ic, 18), h('span', null, label))));
+  const MENU = [
+    ['save', 'Save to My designs', 'tone-mint', () => click('save')],
+    ['share', 'Copy a link', 'tone-blue', () => click('share')],
+    ['eye', 'Preview on a device', 'tone-blue', () => click('device')],
+    ['sparkles', 'Hueloop Pro', 'tone-violet', () => click('pro')],
+    ['user', 'Account', 'tone-mono', () => ($('account') && !$('account').hidden ? click('account') : click('pro'))],
+    ['bulb', 'Take the tour', 'tone-mint', () => startTour?.()],
+    ['bell', 'What’s new', 'tone-pink', () => click('whatsnew')],
+    ['comment', 'Contact us', 'tone-amber', () => click('contact')],
+  ];
+  const pickFrom = (run) => () => { toggleMenu(false); run(); };
+  menu.append(
+    h('div', { class: 'ph-menu-feature' }, FEATURED.map(([ic, label, sub, tone, run]) => h('button', { type: 'button', role: 'menuitem', class: `ph-feature ${tone}`, onclick: pickFrom(run) },
+      h('span', { class: 'ph-feature-ic' }, icon(ic, 20)), h('b', null, label), h('span', null, sub)))),
+    ...MENU.map(([ic, label, tone, run]) => h('button', { type: 'button', role: 'menuitem', class: 'ph-menu-item', onclick: pickFrom(run) },
+      h('span', { class: `ph-menu-ic ${tone}` }, icon(ic, 16)), h('span', null, label))));
   function toggleMenu(open = menu.hidden) {
     menu.hidden = !open;
     moreBtn.setAttribute('aria-expanded', String(open));
@@ -183,13 +205,19 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
   const sheet = h('section', { class: 'ph-sheet', hidden: true },
     h('div', { class: 'ph-sheet-head' }, sheetTitle, h('button', { type: 'button', class: 'ph-ibtn small', 'aria-label': 'Close', onclick: () => openTool(null) }, icon('chevron', 18))),
     sheetBody);
+  // Tools with a `section` open that part of All settings (they need more than a slider).
   const TOOLS = [
     { id: 'presets', label: 'Presets', icon: 'grid' },
     { id: 'adjust', label: 'Adjust', icon: 'sliders' },
     { id: 'colors', label: 'Colors', icon: 'palette' },
+    { id: 'light', label: 'Light', icon: 'sun' },
     { id: 'effects', label: 'Effects', icon: 'sparkles' },
     { id: 'texture', label: 'Texture', icon: 'paper' },
+    { id: 'glass', label: 'Glass', icon: 'aperture' },
     { id: 'motion', label: 'Motion', icon: 'motion' },
+    { id: 'text', label: 'Text', icon: 'text', section: 'text' },
+    { id: 'objects', label: 'Objects', icon: 'cube', section: 'objects' },
+    { id: 'photo', label: 'Photo', icon: 'image', section: 'image' },
     { id: 'size', label: 'Size', icon: 'ratio' },
     { id: 'all', label: 'All settings', icon: 'more' },
   ];
@@ -209,6 +237,12 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
       setAdvanced(true);
       return;
     }
+    const t = TOOLS.find((x) => x.id === id);
+    if (t.section) {
+      setAdvanced(true);
+      setTimeout(() => ui.openSection?.(t.section), 60);
+      return;
+    }
     openTool(tool === id ? null : id);
   }
   function openTool(id) {
@@ -224,6 +258,8 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     if (id === 'presets') buildPresets();
     else if (id === 'adjust') buildAdjust(() => adjustItems(), 'This design has nothing to adjust here. Try Effects.');
     else if (id === 'colors') buildColors();
+    else if (id === 'light') buildAdjust(() => LIGHT);
+    else if (id === 'glass') buildGlass();
     else if (id === 'effects') buildAdjust(() => EFFECTS.map((it) => ({ ...it, dot: 'on' })));
     else if (id === 'texture') buildTexture();
     else if (id === 'motion') buildMotion();
@@ -267,7 +303,10 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
       show(v);
     });
     range.addEventListener('change', () => store.commit());
-    const fmt = (it, v) => (it.integer || it.step >= 1 ? String(Math.round(v)) : it.max <= 2 ? Math.round((v / it.max) * 100) + '' : v.toFixed(1)) + (it.unit || '');
+    const fmt = (it, v) => {
+      if (it.fmt) return it.fmt(v);
+      return (it.integer || it.step >= 1 ? String(Math.round(v)) : it.max <= 2 ? `${Math.round((v / it.max) * 100)}` : v.toFixed(1)) + (it.unit || '');
+    };
     const show = (v) => { value.textContent = fmt(items[cur], v); };
     function pick(i) {
       cur = i;
@@ -459,6 +498,40 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     return { el: h('div', { class: 'ph-slider' }, h('span', { class: 'ph-slider-label' }, it.label), range, value), sync };
   }
 
+  // ---- Glass: a pane over the design (its style), and how strongly it bends or frosts.
+  function buildGlass() {
+    const glassOn = () => store.state.glass.style !== 'none';
+    const row = h('div', { class: 'ph-chips' }, GLASS_STYLES.map((g) => h('button', {
+      type: 'button', class: 'ph-chip', 'data-v': g.value,
+      onclick: () => {
+        // As in the Glass panel: a pane starts visible, and a clear one as a frosted card.
+        store.update((s) => {
+          s.glass.style = g.value;
+          if (g.value !== 'none' && g.value !== 'clear' && s.glass.strength <= 0) s.glass.strength = 0.6;
+          if (g.value === 'clear' && s.glass.maskShape === 'none') {
+            Object.assign(s.glass, { maskShape: 'card', maskBlur: Math.max(s.glass.maskBlur, 0.35), maskTint: Math.max(s.glass.maskTint, 0.08), maskRim: Math.max(s.glass.maskRim, 0.6), maskShadow: Math.max(s.glass.maskShadow, 0.3) });
+          }
+        }, { path: 'glass' });
+        store.commit();
+      },
+    }, h('span', { class: 'ph-chip-icon' }, g.value === 'none' ? icon('close', 20) : h('span', { class: `ph-glyph ${g.glyph || ''}` })), h('span', { class: 'ph-chip-label' }, g.label))));
+    const bend = singleSlider({ label: 'Strength', path: 'glass.strength', min: 0, max: 2, step: 0.01 });
+    const frost = singleSlider({ label: 'Frost', path: 'glass.maskBlur', min: 0, max: 1, step: 0.005 });
+    const more = h('button', { type: 'button', class: 'ph-pill strong ph-more-link', onclick: () => { setAdvanced(true); setTimeout(() => ui.openSection?.('glass'), 60); } }, icon('sliders', 14), 'Shape, tint and more');
+    sheetBody.append(row, bend.el, frost.el, h('div', { class: 'ph-pills' }, more));
+    glassSync = () => {
+      const v = store.state.glass.style;
+      [...row.children].forEach((b) => b.classList.toggle('active', b.dataset.v === v));
+      bend.el.hidden = !glassOn() || v === 'clear';
+      frost.el.hidden = !glassOn() || store.state.glass.maskShape === 'none';
+      more.hidden = !glassOn();
+      bend.sync();
+      frost.sync();
+    };
+    glassSync();
+  }
+  let glassSync = null;
+
   // ---- Motion: still or moving, play, and how it moves.
   function buildMotion() {
     const seg = h('div', { class: 'ph-seg' },
@@ -550,7 +623,8 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     redoBtn.disabled = !store.canRedo;
     syncPlay();
     renderMarks();
-    if (tool === 'adjust' || tool === 'effects' || tool === 'motion') sliderSync?.();
+    if (tool === 'adjust' || tool === 'effects' || tool === 'motion' || tool === 'light') sliderSync?.();
+    if (tool === 'glass') glassSync?.();
     if (tool === 'motion') motionSync?.();
     if (tool === 'texture') textureSync?.();
     if (tool === 'size') sizeSync?.();
@@ -564,6 +638,11 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
   return {
     syncPlay,
     get active() { return mq.matches; },
+    /** Open a tool's sheet (or close it with null), from the simple tools. */
+    open(id) {
+      if (document.body.classList.contains('ph-more')) setAdvanced(false);
+      openTool(id);
+    },
     /** A new preset was opened: the Adjust tool shows its own controls. */
     refresh() { if (tool === 'adjust') openTool('adjust'); },
   };

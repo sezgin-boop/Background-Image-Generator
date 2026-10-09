@@ -116,11 +116,16 @@ function style() {
 .hl-app-banner span { color: #a9a9b8; font-size: 12.5px; }
 .hl-app-banner .go { flex: none; border: 0; border-radius: 999px; padding: 9px 16px; background: #f4f4f8; color: #0a0a0d; font-family: inherit; font-weight: 700; font-size: 13.5px; line-height: 1; cursor: pointer; }
 .hl-app-banner .x { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #9a9aa8; cursor: pointer; }
-.hl-app-steps { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: end center; padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); background: rgba(4, 4, 8, 0.6); font: 400 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #f4f4f8; opacity: 0; transition: opacity 0.25s; }
+.hl-app-steps { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-end; justify-content: center; padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; touch-action: none; background: rgba(4, 4, 8, 0.6); font: 400 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #f4f4f8; opacity: 0; transition: opacity 0.25s; }
 .hl-app-steps.in { opacity: 1; }
-.hl-app-steps .card { width: 100%; max-width: 420px; padding: 22px 20px 18px; border-radius: 24px; background: #16161c; border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); transform: translateY(30px); transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.2, 1); }
+.hl-app-steps .hl-card { position: relative; flex: none; box-sizing: border-box; width: 100%; max-width: 420px; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.28) transparent; padding: 26px 20px 18px; border-radius: 24px; background: #16161c; border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); transform: translateY(30px); transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.2, 1); }
 .hl-app-steps.in .card { transform: none; }
-@media (min-width: 700px) { .hl-app-steps { place-items: center; } }
+.hl-app-steps .hl-card::-webkit-scrollbar { width: 6px; }
+.hl-app-steps .hl-card::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+.hl-app-steps .grab { position: absolute; top: 0; left: 0; right: 0; height: 24px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+.hl-app-steps .grab::before { content: ''; width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+@media (min-width: 700px) { .hl-app-steps .grab { display: none; } }
+@media (min-width: 700px) { .hl-app-steps { align-items: center; } }
 .hl-app-steps .head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .hl-app-steps .head img { width: 48px; height: 48px; border-radius: 12px; }
 .hl-app-steps h2 { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 700; }
@@ -132,7 +137,7 @@ function style() {
 .hl-app-steps .note { margin: 12px 2px 0; color: #a9a9b8; font-size: 13px; }
 .hl-app-steps .warn { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 196, 0, 0.12); color: #ffd86b; font-size: 13.5px; }
 .hl-app-steps .ok { width: 100%; margin-top: 16px; border: 0; border-radius: 14px; padding: 13px; background: #f4f4f8; color: #0a0a0d; font-family: inherit; font-weight: 700; font-size: 15px; line-height: 1; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .hl-app-banner, .hl-app-steps, .hl-app-steps .card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hl-app-banner, .hl-app-steps, .hl-app-steps .hl-card { transition: none; } }
 `;
   document.head.append(s);
 }
@@ -149,7 +154,8 @@ function showSteps() {
   const ipad = /iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && !/iPhone|iPod/.test(navigator.userAgent));
   const wrap = el(`
 <div class="hl-app-steps" role="dialog" aria-modal="true" aria-labelledby="hl-app-steps-title">
-  <div class="card">
+  <div class="hl-card">
+    <div class="grab" aria-hidden="true"></div>
     <div class="head"><img src="/icons/icon-192.png" alt=""><div><h2 id="hl-app-steps-title">Add Hueloop to your Home Screen</h2><p class="sub">It opens full screen, like any app.</p></div></div>
     ${inAppBrowser() ? '<p class="warn">First open <b>hueloop.app</b> in Safari: tap the ••• menu here and choose <b>Open in browser</b>.</p>' : ''}
     <ol>
@@ -161,11 +167,43 @@ function showSteps() {
     <button class="ok" type="button">Got it</button>
   </div>
 </div>`);
+  // While it is open the page behind stays put (a swipe scrolls the card, never the page).
+  // (iPhones ignore overflow: hidden on the page, so it is pinned where it is and put back after.)
+  const body = document.body;
+  const y = window.scrollY;
+  const before = body.getAttribute('style') || '';
+  Object.assign(body.style, { position: 'fixed', top: `-${y}px`, left: '0', right: '0', width: '100%' });
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     wrap.classList.remove('in');
     setTimeout(() => wrap.remove(), 260);
+    if (before) body.setAttribute('style', before);
+    else body.removeAttribute('style');
+    window.scrollTo(0, y);
     removeEventListener('keydown', onKey);
   };
+  // Pull the bar at the top down to close it, like a sheet.
+  const card = wrap.querySelector(".hl-card");
+  const grab = wrap.querySelector('.grab');
+  grab.addEventListener('pointerdown', (e) => {
+    const y0 = e.clientY;
+    grab.setPointerCapture(e.pointerId);
+    card.style.transition = 'none';
+    const move = (ev) => { card.style.transform = `translateY(${Math.max(0, ev.clientY - y0)}px)`; };
+    const up = (ev) => {
+      grab.removeEventListener('pointermove', move);
+      grab.removeEventListener('pointerup', up);
+      grab.removeEventListener('pointercancel', up);
+      card.style.transition = '';
+      if (ev.clientY - y0 > 80) close();
+      else card.style.transform = '';
+    };
+    grab.addEventListener('pointermove', move);
+    grab.addEventListener('pointerup', up);
+    grab.addEventListener('pointercancel', up);
+  });
   const onKey = (e) => e.key === 'Escape' && close();
   wrap.addEventListener('click', (e) => e.target === wrap && close());
   wrap.querySelector('.ok').addEventListener('click', close);
