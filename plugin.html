@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" class="pl-html">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hueloop for Figma</title>
+  <link rel="canonical" href="https://hueloop.app/plugin">
+  <meta name="description" content="The Hueloop panel inside Figma: pick a background, remix it or change its colors, and fill your frames and shapes with it at full resolution.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a0a0d">
+  <script>
+    // The theme chosen in js/theme.js, before anything is drawn (so a light theme never flashes dark).
+    try {
+      var t = localStorage.getItem('hueloop:theme');
+      if (t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.dataset.theme = 'light';
+    } catch (e) {}
+  </script>
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/plugin.css">
+</head>
+<body class="pl">
+  <div class="pl-app" id="app">
+    <header class="pl-top">
+      <a class="pl-logo" href="https://hueloop.app" target="_blank" rel="noopener" title="Open hueloop.app">hueloop</a>
+      <span class="pl-host" id="host-label">for Figma</span>
+      <span class="pl-grow"></span>
+      <button id="pro" class="btn pro-btn pl-pro" type="button" title="Hueloop Pro"><span class="label">Go Pro</span></button>
+      <button id="account" class="btn account-btn" type="button" title="Sign in with your email" hidden></button>
+    </header>
+
+    <section class="pl-stage">
+      <div class="pl-preview" id="preview">
+        <canvas id="canvas" aria-label="The background"></canvas>
+        <div class="pl-preview-name" id="preview-name"></div>
+        <div class="pl-preview-tools">
+          <button id="remix" class="pl-tool" type="button" title="Remix: a new take on this background"></button>
+          <button id="studio" class="pl-tool" type="button" title="Open it in the Hueloop Studio to change everything"></button>
+        </div>
+      </div>
+
+      <div class="pl-target" id="target"></div>
+      <div class="pl-go">
+        <button id="insert" class="btn primary pl-insert" type="button"></button>
+      </div>
+      <p class="pl-note" id="note" hidden></p>
+    </section>
+
+    <nav class="pl-tabs" role="tablist">
+      <button class="pl-tab active" type="button" role="tab" data-tab="presets">Presets</button>
+      <button class="pl-tab" type="button" role="tab" data-tab="colors">Colors</button>
+      <button class="pl-tab" type="button" role="tab" data-tab="saved">Saved</button>
+    </nav>
+    <main class="pl-body" id="body"></main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/plugin/app.js"></script>
+</body>
+</html>

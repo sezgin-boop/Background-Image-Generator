@@ -1,0 +1,579 @@
+// Hueloop for Figma: the plugin's panel. Pick a background (a preset, a color look or one of your
+// saved designs), remix it, and fill the selected frames and shapes with it at their own size, or
+// add it as a new frame. The free and Pro plans work as on the site: sign in for 5 free
+// backgrounds a day, Pro for unlimited ones at up to 4× (Figma keeps pictures up to 4096 pixels).
+// Each layer remembers its design, so selecting it again lets you change it.
+
+import '../ui/no-zoom.js';
+import { Renderer } from '../renderer.js';
+import { renderFrame } from '../frame.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES } from '../presets.js';
+import { hydrate, clone, encodeShare, decodeShare } from '../state.js';
+import { remix } from '../remix.js';
+import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss } from '../palettes.js';
+import { staticThumb } from '../preset-thumbs.js';
+import { exportImage } from '../export.js';
+import { createPro, PRO_PRESETS, proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
+import { createProDialog } from '../ui/pro-dialog.js';
+import { createAccount, useSessionToken } from '../account.js';
+import { createAccountDialog } from '../ui/account-dialog.js';
+import { createFavorites } from '../favorites.js';
+import { h, icon, toast, downloadBlob, slug } from '../ui/dom.js';
+import { createBridge } from './bridge.js';
+
+const $ = (id) => document.getElementById(id);
+const TOKEN_KEY = 'hueloop:plugin:session';
+const LAST_KEY = 'hueloop:plugin:last';
+/** Figma keeps pictures up to 4096 pixels a side. */
+const HOST_MAX = 4096;
+/** Layers filled at once. */
+const MAX_TARGETS = 12;
+const byId = new Map(SCENE_PRESETS.map((p) => [p.id, p]));
+
+/** New-frame sizes, in Figma's pixels. */
+const FRAMES = [
+  { id: 'desktop', label: 'Desktop', w: 1440, h: 1024 },
+  { id: 'laptop', label: 'Laptop', w: 1280, h: 832 },
+  { id: 'tablet', label: 'Tablet', w: 834, h: 1194 },
+  { id: 'phone', label: 'Phone', w: 393, h: 852 },
+  { id: 'slide', label: 'Slide 16:9', w: 1920, h: 1080 },
+  { id: 'story', label: 'Story 9:16', w: 1080, h: 1920 },
+  { id: 'post', label: 'Post 4:5', w: 1080, h: 1350 },
+  { id: 'square', label: 'Square', w: 1080, h: 1080 },
+  { id: 'banner', label: 'Banner', w: 1584, h: 396 },
+  { id: 'a4', label: 'A4', w: 595, h: 842 },
+];
+
+const read = (k) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const write = (k, v) => {
+  try {
+    if (v) localStorage.setItem(k, v);
+    else localStorage.removeItem(k);
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+function presetState(p) {
+  const s = hydrate(clone(p.state));
+  s.name = p.name;
+  s.preset = p.id;
+  return s;
+}
+
+async function main() {
+  const bridge = createBridge();
+  const inFigma = bridge.host === 'figma';
+  document.body.classList.toggle('pl-web', !inFigma);
+  if (!inFigma) $('host-label').textContent = 'for Figma · preview';
+
+  const body = $('body');
+  let tab = 'presets';
+
+  // ---- What Figma tells us: the selection, and a sign-in kept by the plugin.
+  let selection = [];
+  let hello = null;
+  if (inFigma) {
+    hello = await new Promise((resolve) => {
+      bridge.on('hello', resolve);
+      setTimeout(() => resolve(null), 2500);
+      bridge.send({ type: 'ready' });
+    });
+    selection = hello?.selection || [];
+    bridge.on('selection', (m) => {
+      selection = m.selection || [];
+      syncTarget();
+    });
+    // Links open in the browser, not inside the panel.
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest?.('a[href]');
+      if (!a || a.target !== '_blank') return;
+      e.preventDefault();
+      bridge.send({ type: 'open', url: new URL(a.getAttribute('href'), location.href).href });
+    }, true);
+    // The panel keeps no cookie for hueloop.app: the session is a token, kept by the plugin too.
+    const token = hello?.token || read(TOKEN_KEY) || '';
+    useSessionToken(token, (t) => {
+      write(TOKEN_KEY, t);
+      bridge.send({ type: 'token', token: t });
+    });
+  }
+
+  // ---- Pro and accounts (the same plans as the site).
+  const pro = createPro();
+  let accountDialog = null;
+  createProDialog({ pro, me: () => accountDialog?.me });
+  pro.refresh().catch(() => {});
+  const favorites = createFavorites();
+  const account = createAccount({ pro, favorites });
+  accountDialog = createAccountDialog({ account, pro, button: $('account'), codeOnly: inFigma });
+  account.onChange(() => {
+    pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
+    pro.unlinkFromAccount = account.signedIn ? () => account.unlinkLicense() : null;
+    pro.accountEmail = account.signedIn ? account.email : '';
+    pro.checkPurchase = account.signedIn ? () => account.checkPurchase() : null;
+    pro.signInHint = account.enabled && !account.signedIn ? () => account.requestSignIn('Sign in with the email you used to buy Pro, and Pro turns on by itself.') : null;
+    syncNote();
+    if (tab === 'saved') paintBody();
+  });
+  account.ready = account.init().catch(() => ({}));
+  const isPro = () => !!pro.isPro();
+  const proBtn = $('pro');
+  proBtn.prepend(icon('sparkles', 15));
+  proBtn.addEventListener('click', () => pro.upgrade());
+  const syncPro = () => {
+    proBtn.classList.toggle('active', isPro());
+    proBtn.querySelector('.label').textContent = isPro() ? 'Pro' : 'Go Pro';
+    syncScale();
+    syncNote();
+  };
+  pro.onChange(syncPro);
+
+  // ---- The design, with a short history (Ctrl+Z steps back through picks and remixes).
+  let state = null;
+  let base = null; // the design before any color look, for "Original colors"
+  const past = [];
+  const future = [];
+  function setDesign(next, { keepBase = false, record = true } = {}) {
+    if (record && state) {
+      past.push({ state, base });
+      if (past.length > 40) past.shift();
+      future.length = 0;
+    }
+    state = next;
+    if (!keepBase) base = clone(next);
+    write(LAST_KEY, state.preset || '');
+    $('preview-name').replaceChildren(...[h('span', null, state.name || 'Untitled'), PRO_PRESETS.has(state.preset) ? h('span', { class: 'pro-chip' }, 'PRO') : null].filter(Boolean));
+    syncNote();
+    syncActive();
+  }
+  function step(from, to) {
+    if (!from.length) return;
+    to.push({ state, base });
+    const s = from.pop();
+    state = s.state;
+    base = s.base;
+    setDesign(state, { keepBase: true, record: false });
+  }
+  const last = byId.get(read(LAST_KEY) || '') || SCENE_PRESETS[0];
+  setDesign(presetState(last), { record: false });
+
+  // ---- Live preview, at the shape of what will be filled.
+  const canvas = $('canvas');
+  let renderer = null;
+  try {
+    renderer = new Renderer(canvas);
+  } catch (e) {
+    $('preview').append(h('p', { class: 'pl-nogl' }, 'This browser can’t draw Hueloop backgrounds (WebGL 2 is off).'));
+    console.error(e);
+  }
+  const preview = $('preview');
+  let aspect = 16 / 10;
+  let size = { width: 320, height: 200 };
+  function layoutPreview() {
+    const maxW = preview.parentElement.clientWidth - 2;
+    const maxH = 190;
+    let w = maxW;
+    let hh = w / aspect;
+    if (hh > maxH) {
+      hh = maxH;
+      w = hh * aspect;
+    }
+    preview.style.width = `${Math.round(w)}px`;
+    preview.style.height = `${Math.round(hh)}px`;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    size = { width: Math.max(2, Math.round(w * dpr)), height: Math.max(2, Math.round(hh * dpr)) };
+    canvas.width = size.width;
+    canvas.height = size.height;
+  }
+  new ResizeObserver(layoutPreview).observe(document.body);
+  let lastFrame = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!renderer || document.hidden || now - lastFrame < 33) return;
+    lastFrame = now;
+    const s = { ...state, canvas: { ...state.canvas, width: size.width, height: size.height } };
+    try {
+      renderFrame(renderer, s, ((now / 1000) / (state.anim.duration || 12)) % 1, size);
+    } catch (e) {
+      console.warn(e);
+    }
+  }
+  requestAnimationFrame(frame);
+
+  // ---- Preview tools
+  const remixBtn = $('remix');
+  remixBtn.append(icon('dice', 16));
+  remixBtn.addEventListener('click', () => setDesign(remix(clone(state)), { keepBase: false }));
+  const studioBtn = $('studio');
+  studioBtn.append(icon('external', 15));
+  studioBtn.addEventListener('click', async () => {
+    const url = `${location.origin}/studio#${await encodeShare(state)}`;
+    if (inFigma) bridge.send({ type: 'open', url });
+    else window.open(url, '_blank', 'noopener');
+  });
+
+  // ---- What gets filled: the selection, or a new frame.
+  let mode = 'frame';
+  let frameId = 'desktop';
+  let scale = 2;
+  const target = $('target');
+  const fillable = () => selection.filter((n) => n.canFill).slice(0, MAX_TARGETS);
+  const modeSeg = h('div', { class: 'seg pl-mode' });
+  const frameSel = h('select', { class: 'pl-select', 'aria-label': 'Frame size', onchange: () => { frameId = frameSel.value; syncTarget(); } },
+    FRAMES.map((f) => h('option', { value: f.id }, `${f.label} · ${f.w} × ${f.h}`)));
+  const scaleSeg = h('div', { class: 'seg pl-scale', role: 'group', 'aria-label': 'Resolution' });
+  const targetInfo = h('div', { class: 'pl-target-info' });
+  const editRow = h('div', { class: 'pl-edit-row', hidden: true });
+  const pxInfo = h('span', { class: 'pl-dim' });
+  target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Resolution'), scaleSeg, pxInfo));
+
+  function syncScale() {
+    scaleSeg.replaceChildren(...[1, 2, 3, 4].map((k) => {
+      const locked = k > FREE_IMAGE_SCALE && !isPro();
+      return h('button', {
+        type: 'button', class: `seg-btn${scale === k ? ' active' : ''}${locked ? ' locked' : ''}`, title: locked ? `${k}× is part of Pro` : `${k}× the layer’s size`,
+        onclick: () => {
+          if (locked) return pro.upgrade(`Fill layers at ${k}× their size with Pro, and insert as many backgrounds as you like.`);
+          scale = k;
+          syncScale();
+          syncTarget();
+        },
+      }, `${k}×`);
+    }));
+  }
+  if (scale > FREE_IMAGE_SCALE && !isPro()) scale = FREE_IMAGE_SCALE;
+
+  /** Pixel size of the picture for a layer of w × h. */
+  function pixels(w, hh) {
+    const cap = Math.min(HOST_MAX, isPro() ? HOST_MAX : FREE_IMAGE_SIDE);
+    let pw = Math.max(1, Math.round(w * scale));
+    let ph = Math.max(1, Math.round(hh * scale));
+    const k = Math.min(1, cap / Math.max(pw, ph));
+    if (k < 1) {
+      pw = Math.max(1, Math.floor(pw * k));
+      ph = Math.max(1, Math.floor(ph * k));
+    }
+    return { width: pw, height: ph, capped: k < 1 };
+  }
+
+  function syncTarget() {
+    const fills = fillable();
+    if (!fills.length && mode === 'fill') mode = 'frame';
+    if (fills.length && !syncTarget.seen) mode = 'fill';
+    syncTarget.seen = fills.length > 0;
+    modeSeg.replaceChildren(
+      h('button', { type: 'button', class: `seg-btn${mode === 'fill' ? ' active' : ''}`, disabled: !fills.length, title: fills.length ? 'Fill the selected frames and shapes' : 'Select frames or shapes in Figma to fill them', onclick: () => { mode = 'fill'; syncTarget(); } }, 'Fill selection'),
+      h('button', { type: 'button', class: `seg-btn${mode === 'frame' ? ' active' : ''}`, onclick: () => { mode = 'frame'; syncTarget(); } }, 'New frame'));
+    const f = FRAMES.find((x) => x.id === frameId) || FRAMES[0];
+    frameSel.value = f.id;
+    let w;
+    let hh;
+    if (mode === 'fill') {
+      w = fills[0].width;
+      hh = fills[0].height;
+      const more = fills.length > 1 ? ` + ${fills.length - 1} more` : '';
+      targetInfo.replaceChildren(icon('image', 14), h('span', { class: 'pl-target-name' }, fills[0].name), h('span', { class: 'pl-dim' }, `${Math.round(w)} × ${Math.round(hh)}${more}`));
+    } else {
+      w = f.w;
+      hh = f.h;
+      targetInfo.replaceChildren(frameSel);
+    }
+    const px = pixels(w, hh);
+    pxInfo.textContent = `${px.width}×${px.height}`;
+    pxInfo.title = px.capped ? (isPro() ? 'Figma keeps pictures up to 4096 pixels a side' : `Free pictures are up to ${FREE_IMAGE_SIDE} pixels a side`) : '';
+    const skipped = selection.length - fills.length;
+    if (mode === 'fill' && skipped > 0) targetInfo.append(h('span', { class: 'pl-dim warn' }, `${skipped} selected layer${skipped > 1 ? 's' : ''} can’t take a fill (text, groups…)`));
+    // A layer Hueloop filled before: its design can be opened again.
+    const known = selection.find((n) => n.hueloop);
+    editRow.hidden = !known;
+    if (known) {
+      editRow.replaceChildren(icon('sparkles', 14), h('span', null, `${known.name} has a Hueloop background`), h('button', {
+        type: 'button', class: 'link-btn', onclick: async () => {
+          try {
+            const s = await decodeShare(known.hueloop);
+            if (!s) throw new Error('bad');
+            setDesign(hydrate(s));
+            toast('Its background is open: change it, then fill it again');
+          } catch {
+            toast('That background can’t be opened', { error: true });
+          }
+        },
+      }, 'Edit it'));
+    }
+    aspect = Math.max(0.2, Math.min(5, w / Math.max(1, hh)));
+    layoutPreview();
+    const insertBtn = $('insert');
+    insertBtn.replaceChildren(icon(mode === 'fill' ? 'image' : 'plus', 16), h('span', null, mode === 'fill' ? (fills.length > 1 ? `Fill ${fills.length} layers` : 'Fill selection') : (inFigma ? 'Add as a new frame' : 'Download picture')));
+  }
+  syncScale();
+  syncTarget();
+  // Opened from a layer's "Edit with Hueloop" button: its design opens straight away.
+  if (inFigma && (hello?.command === 'edit' || new URLSearchParams(location.search).has('edit'))) {
+    editRow.querySelector('.link-btn')?.click();
+  }
+
+  // ---- The note under the button: the free allowance, and the watermark on Pro presets.
+  function syncNote() {
+    const note = $('note');
+    if (!note || !state) return;
+    const parts = [];
+    if (!isPro()) {
+      if (account.enabled && !account.signedIn) parts.push(`Sign in free to add ${FREE_EXPORTS_DAY} backgrounds a day.`);
+      else if (account.enabled) {
+        const left = account.remaining();
+        if (left) parts.push(`${left.day} of ${FREE_EXPORTS_DAY} free today. Pro is unlimited.`);
+      }
+      const uses = proContent(state);
+      if (uses.length) parts.push(`This is ${uses.join(' and ')}: free backgrounds carry a small watermark.`);
+    }
+    note.textContent = parts.join(' ');
+    note.hidden = !parts.length;
+  }
+
+  // ---- Insert
+  async function reserve() {
+    if (isPro()) return { ok: true, pro: true };
+    let r = await account.reserveExport('image');
+    if (r.reason === 'signin') {
+      const ok = await account.requestSignIn(`Sign in to add backgrounds. It’s free: ${FREE_EXPORTS_DAY} a day, ${FREE_EXPORTS_MONTH} a month.`);
+      if (!ok) return null;
+      if (isPro()) return { ok: true, pro: true };
+      r = await account.reserveExport('image');
+    }
+    if (r.ok) return r;
+    pro.upgrade(r.reason === 'month'
+      ? `You’ve used this month’s ${FREE_EXPORTS_MONTH} free backgrounds. Pro is unlimited.`
+      : `You’ve used today’s ${FREE_EXPORTS_DAY} free backgrounds. Pro is unlimited.`);
+    return null;
+  }
+
+  /** The design as a PNG for a layer of w × h. */
+  async function picture(w, hh) {
+    const px = pixels(w, hh);
+    const s = { ...clone(state), canvas: { ...state.canvas, preset: 'custom', width: px.width, height: px.height } };
+    const watermark = !isPro() && proContent(state).length > 0;
+    const out = await exportImage(s, 0, { format: 'png', scale: 1, watermark });
+    return { ...out, bytes: new Uint8Array(await out.blob.arrayBuffer()) };
+  }
+
+  let busy = false;
+  $('insert').addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    const btn = $('insert');
+    btn.disabled = true;
+    btn.classList.add('busy');
+    let ticket = null;
+    try {
+      ticket = await reserve();
+      if (!ticket) return;
+      const data = { share: await encodeShare(state), preset: state.preset || '', name: state.name || 'Hueloop' };
+      if (!inFigma) {
+        const f = FRAMES.find((x) => x.id === frameId) || FRAMES[0];
+        const out = await picture(f.w, f.h);
+        await downloadBlob(out.blob, `${slug(state.name)}-${out.width}x${out.height}.png`);
+        toast('Downloaded. In Figma, this fills your layers instead.');
+      } else if (mode === 'fill') {
+        // One picture per layer shape (layers of the same size share it).
+        const items = [];
+        const made = new Map();
+        for (const n of fillable()) {
+          const key = `${Math.round(n.width)}x${Math.round(n.height)}`;
+          if (!made.has(key)) made.set(key, await picture(n.width, n.height));
+          items.push({ nodeId: n.id, bytes: made.get(key).bytes });
+        }
+        const res = await bridge.request({ type: 'insert', mode: 'fill', items, data });
+        toast(res.count > 1 ? `Filled ${res.count} layers` : 'Filled');
+      } else {
+        const f = FRAMES.find((x) => x.id === frameId) || FRAMES[0];
+        const out = await picture(f.w, f.h);
+        await bridge.request({ type: 'insert', mode: 'frame', items: [{ bytes: out.bytes }], frame: { width: f.w, height: f.h }, data });
+        toast('Added a new frame');
+      }
+      ticket = null;
+    } catch (e) {
+      toast(e.message || 'That didn’t work', { error: true, ms: 5000 });
+    } finally {
+      if (ticket && !ticket.pro) account.releaseExport(ticket).catch(() => {});
+      busy = false;
+      btn.disabled = false;
+      btn.classList.remove('busy');
+      syncNote();
+    }
+  });
+
+  // ---- Tabs: presets, color looks, saved designs
+  let cat = 'all';
+  let query = '';
+  let palGroup = 'film';
+  document.querySelectorAll('.pl-tab').forEach((b) => b.addEventListener('click', () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('.pl-tab').forEach((x) => x.classList.toggle('active', x === b));
+    paintBody();
+    body.scrollTop = 0;
+  }));
+
+  // Thumbnails for designs without a ready-made picture, drawn a few at a time.
+  let thumbR;
+  const thumbQueue = [];
+  function drawThumb(s, img) {
+    thumbQueue.push({ s, img });
+    if (thumbQueue.length === 1) setTimeout(pumpThumbs, 0);
+  }
+  function pumpThumbs() {
+    const job = thumbQueue.shift();
+    if (!job) return;
+    try {
+      thumbR ||= new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+      const sz = { width: 240, height: 160 };
+      renderFrame(thumbR, { ...job.s, canvas: { ...job.s.canvas, ...sz } }, 0.12, sz);
+      job.img.src = thumbR.canvas.toDataURL('image/webp', 0.85);
+    } catch {
+      /* leave it blank */
+    }
+    if (thumbQueue.length) setTimeout(pumpThumbs, 16);
+  }
+
+  const words = (p) => `${p.name} ${p.id} ${(p.tags || []).join(' ')}`.toLowerCase();
+  function presetList() {
+    let list = SCENE_PRESETS;
+    if (cat === 'favorites') list = favorites.list.map((id) => byId.get(id)).filter(Boolean);
+    else if (cat !== 'all') list = list.filter((p) => (p.tags || []).includes(cat));
+    const q = query.trim().toLowerCase();
+    if (q) list = SCENE_PRESETS.filter((p) => q.split(/\s+/).every((w) => words(p).includes(w)));
+    return list;
+  }
+  function presetCard(p) {
+    const img = h('img', { alt: '', loading: 'lazy', decoding: 'async' });
+    const url = staticThumb(p);
+    if (url) img.src = url;
+    else drawThumb(presetState(p), img);
+    return h('button', { type: 'button', class: 'pl-card', 'data-id': p.id, title: p.name, onclick: () => setDesign(presetState(p)) },
+      h('span', { class: 'pl-card-pic' }, img, PRO_PRESETS.has(p.id) ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null),
+      h('span', { class: 'pl-card-name' }, p.name));
+  }
+  function syncActive() {
+    body.querySelectorAll('.pl-card').forEach((b) => b.classList.toggle('active', b.dataset.id === state?.preset));
+  }
+
+  function paintBody() {
+    if (tab === 'presets') {
+      const search = h('input', { type: 'search', class: 'pl-search', placeholder: 'Search: blue, glass, sunset…', value: query, 'aria-label': 'Search presets' });
+      const grid = h('div', { class: 'pl-grid' });
+      const fill = () => {
+        const list = presetList();
+        grid.replaceChildren(...list.slice(0, 240).map(presetCard));
+        if (!list.length) grid.append(h('p', { class: 'pl-empty' }, query ? 'Nothing found. Try a color, a mood or a style.' : 'Nothing here yet.'));
+        syncActive();
+      };
+      search.addEventListener('input', () => {
+        query = search.value;
+        fill();
+      });
+      const cats = [{ id: 'all', label: 'All' }, ...(favorites.list.length ? [{ id: 'favorites', label: 'Favorites' }] : []), ...PRESET_CATEGORIES.filter((c) => c.id !== 'all')];
+      const chips = h('div', { class: 'pl-chips' }, cats.map((c) => h('button', {
+        type: 'button', class: `filter-chip${cat === c.id ? ' active' : ''}`,
+        onclick: (e) => {
+          cat = c.id;
+          query = '';
+          search.value = '';
+          chips.querySelectorAll('.filter-chip').forEach((x) => x.classList.toggle('active', x === e.currentTarget));
+          fill();
+        },
+      }, c.label)));
+      body.replaceChildren(search, chips, grid);
+      fill();
+    } else if (tab === 'colors') {
+      const groups = h('div', { class: 'pl-chips' }, PALETTE_GROUPS.map((g) => h('button', {
+        type: 'button', class: `filter-chip${palGroup === g.id ? ' active' : ''}`, onclick: () => { palGroup = g.id; paintBody(); },
+      }, g.label)));
+      const original = h('button', { type: 'button', class: 'pl-pal', onclick: () => setDesign(clone(base), { keepBase: true }) },
+        h('span', { class: 'pl-pal-strip none' }), h('span', { class: 'pl-pal-name' }, 'Original colors'));
+      const pals = PALETTES.filter((p) => p.group === palGroup).map((p) => h('button', {
+        type: 'button', class: 'pl-pal', title: p.name,
+        onclick: () => {
+          const s = clone(base);
+          applyPalette(s, p);
+          s.name = `${base.name || 'Hueloop'} · ${p.name}`;
+          setDesign(s, { keepBase: true });
+        },
+      }, h('span', { class: 'pl-pal-strip', style: { background: paletteCss(p) } }), h('span', { class: 'pl-pal-name' }, p.name)));
+      body.replaceChildren(h('p', { class: 'pl-hint' }, 'The same background in another color story.'), groups, h('div', { class: 'pl-pals' }, original, ...pals));
+    } else {
+      paintSaved();
+    }
+  }
+
+  async function paintSaved() {
+    if (account.enabled === false) {
+      body.replaceChildren(h('p', { class: 'pl-empty' }, 'Saved designs come with a Hueloop account.'));
+      return;
+    }
+    if (!account.signedIn) {
+      body.replaceChildren(h('div', { class: 'pl-empty' },
+        h('p', null, 'Sign in to use the designs you saved in the Hueloop Studio.'),
+        h('button', { type: 'button', class: 'btn primary', onclick: () => account.requestSignIn('Sign in to see your saved designs.') }, 'Sign in')));
+      return;
+    }
+    body.replaceChildren(h('p', { class: 'pl-empty' }, 'Loading your designs…'));
+    let list = [];
+    try {
+      list = await account.listDesigns();
+    } catch (e) {
+      if (tab === 'saved') body.replaceChildren(h('p', { class: 'pl-empty' }, e.message || 'Couldn’t load your designs.'));
+      return;
+    }
+    if (tab !== 'saved') return;
+    if (!list.length) {
+      body.replaceChildren(h('div', { class: 'pl-empty' }, h('p', null, 'No saved designs yet. Save one in the Studio and it shows here.'),
+        h('a', { class: 'btn', href: '/studio', target: '_blank', rel: 'noopener' }, 'Open the Studio')));
+      return;
+    }
+    const grid = h('div', { class: 'pl-grid' });
+    for (const d of list) {
+      const img = h('img', { alt: '' });
+      const card = h('button', { type: 'button', class: 'pl-card', title: d.name }, h('span', { class: 'pl-card-pic' }, img), h('span', { class: 'pl-card-name' }, d.name));
+      grid.append(card);
+      decodeShare(d.data).then((raw) => {
+        if (!raw) return;
+        const s = hydrate(raw);
+        s.name = d.name;
+        drawThumb(s, img);
+        card.addEventListener('click', () => {
+          const next = hydrate(clone(raw));
+          next.name = d.name;
+          setDesign(next);
+        });
+      }).catch(() => card.remove());
+    }
+    body.replaceChildren(grid);
+  }
+  paintBody();
+
+  // ---- Keys: Ctrl+Z steps back through what you picked, Ctrl+Shift+Z or Ctrl+Y forward.
+  window.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if ((t instanceof HTMLInputElement && t.type !== 'range') || t instanceof HTMLTextAreaElement) return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) step(future, past);
+      else step(past, future);
+    } else if (mod && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      step(future, past);
+    }
+  });
+
+  syncPro();
+  document.body.classList.add('ready');
+}
+
+main();

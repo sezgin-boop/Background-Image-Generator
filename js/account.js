@@ -8,6 +8,21 @@ import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, LAYOUT_EXPORTS_DAY } from './pro.
 import { cleanFavorites } from './favorites.js';
 
 const API = '/api/account/';
+
+// Inside a Figma plugin's panel the browser keeps no sign-in cookie for hueloop.app, so the session
+// is a token the plugin keeps, sent with every request (see useSessionToken).
+let sessionToken = '';
+let saveSessionToken = null;
+/** Sign in with a token instead of the cookie; `save(token)` keeps a new one ('' when signed out). */
+export function useSessionToken(token, save) {
+  sessionToken = typeof token === 'string' ? token : '';
+  saveSessionToken = save;
+}
+function keepToken(token) {
+  if (!saveSessionToken) return;
+  sessionToken = token || '';
+  saveSessionToken(sessionToken);
+}
 const LOCAL_USAGE = 'hueloop:usage';
 const LOCAL_LAYOUT_USAGE = 'hueloop:usage:layouts';
 
@@ -17,7 +32,7 @@ async function call(path, { method = 'GET', body } = {}) {
     res = await fetch(API + path, {
       method,
       credentials: 'same-origin',
-      headers: body ? { 'Content-Type': 'application/json' } : {},
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -163,14 +178,17 @@ export function createAccount({ pro, favorites }) {
   }
 
   async function verify(email, code) {
-    const data = await call('verify', { method: 'POST', body: { email, code } });
+    const data = await call('verify', { method: 'POST', body: { email, code, ...(saveSessionToken ? { client: 'token' } : {}) } });
     if (!data.signedIn) throw new Error(data.error || 'That code didn’t work.');
+    if (data.sessionToken) keepToken(data.sessionToken);
+    delete data.sessionToken;
     apply(data);
     return data;
   }
 
   async function signOut() {
     await call('logout', { method: 'POST', body: {} }).catch(() => {});
+    keepToken('');
     pro.dropAccountLicense();
     me = { signedIn: false };
     ai = { on: ai.on };
