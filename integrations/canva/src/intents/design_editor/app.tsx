@@ -134,10 +134,13 @@ export const App = () => {
   const [offline, setOffline] = useState(false);
   const refresh = useCallback(async () => {
     try {
-      setMe(await api.me());
+      const m = await api.me();
+      setMe(m);
       setOffline(false);
+      return m;
     } catch {
       setOffline(true);
+      return null;
     }
   }, []);
   useEffect(() => {
@@ -301,20 +304,33 @@ export const App = () => {
   const [linking, setLinking] = useState(false);
   const link = async () => {
     setLinking(true);
-    try {
-      if (await api.link()) {
-        await refresh();
-        setNotice(null);
-      }
-    } catch {
+    const failed = (code: string) =>
       setNotice({
         tone: "critical",
-        text: intl.formatMessage({
-          defaultMessage:
-            "Your Hueloop account couldn’t be linked. Please try again.",
-          description: "Error shown when linking a Hueloop account fails.",
-        }),
+        text: intl.formatMessage(
+          {
+            defaultMessage:
+              "Your Hueloop account couldn’t be linked. Please try again. ({code})",
+            description:
+              "Error shown when linking a Hueloop account fails. {code} is a short technical error code; don't translate it.",
+          },
+          { code },
+        ),
       });
+    try {
+      if (await api.link()) {
+        const m = await refresh();
+        if (m && !m.account) failed("not_confirmed");
+        else setNotice(null);
+      }
+    } catch (e) {
+      const err = e as { oauthCode?: string; code?: string; message?: string };
+      failed(
+        String(err?.oauthCode || err?.code || err?.message || "error").slice(
+          0,
+          60,
+        ),
+      );
     } finally {
       setLinking(false);
     }

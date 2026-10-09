@@ -104,10 +104,13 @@ async function authorize(env, db, request) {
   if (!user) return json({ ok: false, error: 'Please sign in first.', signedIn: false }, 401);
   if (!env.OAUTH_CLIENT_ID || body.client_id !== env.OAUTH_CLIENT_ID) return json({ ok: false, error: 'This app isn’t known to Hueloop.' }, 400);
   if (!redirectOk(env, body.redirect_uri)) return json({ ok: false, error: 'This sign-in link isn’t valid.' }, 400);
+  // PKCE when Canva sends a challenge (its default); without one, the client secret alone protects
+  // the code, as Canva's server trades it.
   const challenge = typeof body.code_challenge === 'string' ? body.code_challenge : '';
-  const method = body.code_challenge_method === 'plain' ? 'plain' : 'S256';
-  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(challenge)) return json({ ok: false, error: 'This sign-in link isn’t valid.' }, 400);
-  const state = typeof body.state === 'string' ? body.state.slice(0, 500) : '';
+  const method = !challenge ? 'none' : body.code_challenge_method === 'plain' ? 'plain' : 'S256';
+  if (challenge && !/^[A-Za-z0-9._~-]{43,128}$/.test(challenge)) return json({ ok: false, error: 'This sign-in link isn’t valid.' }, 400);
+  if (typeof body.state === 'string' && body.state.length > 4096) return json({ ok: false, error: 'This sign-in link isn’t valid.' }, 400);
+  const state = typeof body.state === 'string' ? body.state : '';
   const code = randomToken();
   await db.prepare('INSERT INTO oauth_codes (code_hash, user_id, client_id, redirect_uri, challenge, method, scope, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(await sha256Hex(code), user.id, body.client_id, body.redirect_uri, challenge, method, String(body.scope || '').slice(0, 200), now() + CODE_TTL).run();
@@ -133,9 +136,11 @@ async function token(env, db, request) {
     if (!row || row.expires < now() || row.client_id !== client.id) return oauthError('invalid_grant', 'This code has expired.');
     const redirect = form.get('redirect_uri');
     if (redirect && redirect !== row.redirect_uri) return oauthError('invalid_grant', 'Redirect address mismatch.');
-    const verifier = form.get('code_verifier') || '';
-    const expected = row.method === 'plain' ? verifier : await pkce(verifier);
-    if (!verifier || !same(expected, row.challenge)) return oauthError('invalid_grant', 'Code verifier mismatch.');
+    if (row.method !== 'none') {
+      const verifier = form.get('code_verifier') || '';
+      const expected = row.method === 'plain' ? verifier : await pkce(verifier);
+      if (!verifier || !same(expected, row.challenge)) return oauthError('invalid_grant', 'Code verifier mismatch.');
+    }
     if (Math.random() < 0.05) await db.prepare('DELETE FROM oauth_codes WHERE expires < ?').bind(now()).run();
     return issue(db, row.user_id, client.id);
   }

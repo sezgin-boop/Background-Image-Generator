@@ -16,7 +16,7 @@ const request = {
   state: q.get('state') || '',
   scope: q.get('scope') || '',
   code_challenge: q.get('code_challenge') || '',
-  code_challenge_method: q.get('code_challenge_method') || 'S256',
+  code_challenge_method: q.get('code_challenge_method') || '',
 };
 
 const pro = createPro();
@@ -83,7 +83,7 @@ $('other').addEventListener('click', async () => {
 $('cancel').addEventListener('click', cancel);
 account.onChange(render);
 pro.onChange(render);
-if (!request.client_id || !request.redirect_uri || !request.code_challenge) {
+if (!request.client_id || !request.redirect_uri) {
   showError('Open this page from the Hueloop app in Canva.');
   $('go').disabled = true;
 }
