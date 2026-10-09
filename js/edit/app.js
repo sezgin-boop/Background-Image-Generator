@@ -584,8 +584,13 @@ async function main() {
   // ---- Keys
   window.addEventListener('keydown', (e) => {
     const t = e.target;
-    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t?.isContentEditable) return;
+    // Typing in a text box keeps the box's own shortcuts; a slider, switch, color or menu you
+    // just used still lets Ctrl+Z / Ctrl+Y undo and redo the edit.
+    const typing = (t instanceof HTMLInputElement && !['range', 'checkbox', 'button', 'color', 'file'].includes(t.type)) || t instanceof HTMLTextAreaElement || t?.isContentEditable;
+    if (typing) return;
     const mod = e.metaKey || e.ctrlKey;
+    const control = t instanceof HTMLInputElement || t?.tagName === 'SELECT';
+    if (control && !mod) return;
     if (mod && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (e.shiftKey) store.redo();
