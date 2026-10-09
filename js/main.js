@@ -38,6 +38,7 @@ import { createWhatsNew } from './ui/whats-new-dialog.js';
 import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
 import { createPhoneStudio } from './ui/phone-studio.js';
+import { createTour } from './ui/tour.js';
 
 // The installed app opens here next time (see app.html).
 rememberTool('studio');
@@ -734,7 +735,85 @@ async function main() {
     store, ui, applyPreset, presetState: (p) => presetState(p),
     isPlaying: () => playing, setPlaying, setOutput,
     openLayouts: (btn) => layoutsWidget.openPop(btn),
+    startTour: () => tour.start(),
   });
+  // First visit: a small card next to the presets offers a quick tour (Take the tour runs it again).
+  const section = (id) => () => document.querySelector(`.section[data-id="${id}"]`);
+  const tour = createTour({
+    desktopSteps: () => [
+      {
+        target: () => $('panel-left'), prepare: async () => setLeftView('presets', true),
+        title: 'Start from a preset',
+        text: 'Hundreds of backgrounds to start from. Search, browse the groups, or tap the heart to keep favorites at the top. Click one to open it.',
+      },
+      {
+        target: section('colors'), prepare: async () => ui.openSection('colors'),
+        title: 'Colors',
+        text: 'Change any color, pick a ready-made color look, or drop a photo to take its colors. Remix gives you a fresh variation in one click.',
+      },
+      {
+        target: () => $('panel-right'), prepare: async () => ui.revealPanel('right'),
+        title: 'Effects',
+        text: 'Everything else lives here: glow, grain, glass, warp, light and more. The chips at the top jump straight to a section.',
+      },
+      {
+        target: section('texture'), prepare: async () => ui.openSection('texture'),
+        title: 'Texture',
+        text: 'Lay paper, film, dust or canvas over your design, and set how strong it is.',
+      },
+      {
+        target: () => $('dock'),
+        title: 'Keyframes',
+        text: 'Every setting can move. Press ◆ next to a setting to add a keyframe, move the playhead along this timeline, change the value, and it animates between them.',
+      },
+      {
+        target: () => $('export'),
+        title: 'Export',
+        text: 'Save it as a video, a GIF, a picture up to 8K, a live wallpaper or code. Have fun!',
+      },
+    ],
+    phoneSteps: () => [
+      {
+        target: () => document.querySelector('.ph-sheet'), prepare: async () => ui.phone.open('presets'),
+        title: 'Start from a preset',
+        text: 'Swipe through hundreds of backgrounds, or search. Tap one to open it.',
+      },
+      {
+        target: () => document.querySelector('.ph-sheet'), prepare: async () => ui.phone.open('colors'),
+        title: 'Colors',
+        text: 'Pick a color look, go back to the Original, or tap Remix for a fresh variation.',
+      },
+      {
+        target: () => document.querySelector('.ph-sheet'), prepare: async () => ui.phone.open('effects'),
+        title: 'Effects',
+        text: 'Tap an effect, then drag the slider. A dot shows the ones that are on.',
+      },
+      {
+        target: () => document.querySelector('.ph-sheet'), prepare: async () => ui.phone.open('texture'),
+        title: 'Texture',
+        text: 'Lay paper, film, dust or canvas over your design.',
+      },
+      {
+        target: () => document.querySelector('.ph-time'), prepare: async () => ui.phone.open('effects'),
+        title: 'Keyframes',
+        text: 'Tap ◆ next to a slider to add a keyframe, drag along this timeline, change the value, and it animates.',
+      },
+      {
+        target: () => document.querySelector('.ph-export'), prepare: async () => ui.phone.open(null),
+        title: 'Export',
+        text: 'Save it as a video, a picture or a wallpaper. Everything else is under ⋯. Have fun!',
+      },
+    ],
+    onEnd: (skipped) => {
+      if (ui.phone?.active) ui.phone.open(null);
+      else setLeftView('presets', true);
+      if (skipped) toast(`You can take the tour any time: ${ui.phone?.active ? 'Take the tour, under ⋯' : 'the bulb in the left rail'}`);
+    },
+  });
+  ui.tour = tour;
+  setTimeout(() => tour.maybeInvite(), 2500);
+  $('tour').append(icon('bulb', 17));
+  $('tour').addEventListener('click', () => tour.start());
   // Hueloop as an app: phones are offered it once in a while.
   offerBanner();
   $('contact').prepend(icon('comment', 20));
