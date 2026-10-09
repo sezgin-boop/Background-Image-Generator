@@ -32,7 +32,7 @@ const FREE_MONTH = 20;
 // Layouts is free to use, with its own allowance of exports a day (Pro: unlimited).
 const FREE_LAYOUT_DAY = 2;
 const CODE_TTL = 15 * 60 * 1000;
-const SESSION_TTL = 60 * 24 * 3600 * 1000;
+export const SESSION_TTL = 60 * 24 * 3600 * 1000;
 const LICENSE_RECHECK = 24 * 3600 * 1000;
 const COOKIE = 'hl_session';
 const MAX_DESIGNS = 100;
@@ -59,7 +59,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS brands (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)',
 ];
 let schemaReady = null;
-function ready(db) {
+export function ready(db) {
   schemaReady ||= db.batch(SCHEMA.map((q) => db.prepare(q))).catch((e) => {
     schemaReady = null;
     throw e;
@@ -74,7 +74,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const cleanEmail = (e) => (typeof e === 'string' ? e.trim().toLowerCase() : '');
 const validEmail = (e) => e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 
-function randomToken(bytes = 32) {
+export function randomToken(bytes = 32) {
   const a = crypto.getRandomValues(new Uint8Array(bytes));
   return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -92,7 +92,7 @@ function sessionCookie(value, maxAgeMs) {
 }
 
 /** Count an action for a key (an IP or an email) and say whether it is over `limit` per `windowMs`. */
-async function throttled(db, k, limit, windowMs) {
+export async function throttled(db, k, limit, windowMs) {
   const t = now();
   const row = await db.prepare('SELECT count, reset FROM throttle WHERE k = ?').bind(k).first();
   if (!row || row.reset < t) {
@@ -111,7 +111,15 @@ function sessionId(request) {
   return cookieValue(request, COOKIE);
 }
 
-async function currentUser(db, request) {
+/** The signed-in user for a session id (a cookie's or a token's), or null. */
+export async function userForSession(db, sid) {
+  if (!sid || sid.length > 100) return null;
+  const s = await db.prepare('SELECT user_id, expires FROM sessions WHERE id_hash = ?').bind(await sha256Hex(sid)).first();
+  if (!s || s.expires < now()) return null;
+  return db.prepare('SELECT * FROM users WHERE id = ?').bind(s.user_id).first();
+}
+
+export async function currentUser(db, request) {
   const sid = sessionId(request);
   if (!sid || sid.length > 100) return null;
   const s = await db.prepare('SELECT user_id, expires FROM sessions WHERE id_hash = ?').bind(await sha256Hex(sid)).first();
@@ -149,7 +157,7 @@ async function licenseForEmail(env, email) {
  * The account's Pro status, re-checked with Lemon Squeezy once a day. Keys found by the purchase
  * email are validated without using an activation; keys pasted in were activated once for the account.
  */
-async function refreshPro(env, db, user, { force = false } = {}) {
+export async function refreshPro(env, db, user, { force = false } = {}) {
   let u = user;
   if (!u.license_key) {
     // A buyer who signs in with their purchase email gets Pro without pasting the key (checked daily).
@@ -216,7 +224,7 @@ async function sendEmail(env, request, to, code, link) {
 }
 
 /** Local testing only: the code comes back in the response instead of an email. */
-const devMode = (env, request) => env.DEV_SHOW_LOGIN_CODE === '1' && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(new URL(request.url).host);
+export const devMode = (env, request) => env.DEV_SHOW_LOGIN_CODE === '1' && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(new URL(request.url).host);
 
 // ---------------------------------------------------------------- endpoints
 
