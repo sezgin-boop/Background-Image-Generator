@@ -11,8 +11,11 @@ import { numberControls } from '../design-controls.js';
 import { remix } from '../remix.js';
 import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss } from '../palettes.js';
 import { TEXTURES, applyTexture } from '../textures.js';
-import { getPath, defaultState } from '../state.js';
-import { keyTimes, keyablePath } from '../keyframes.js';
+import { getPath, defaultState, defaultElement } from '../state.js';
+import { FONTS, loadFont } from '../layers.js';
+import { OBJECT_TYPES, TYPE_LABEL, TYPE_CHAR } from './objects.js';
+import { addImageFile } from './layers-panel.js';
+import { keyTimes, keyablePath, remapTracks } from '../keyframes.js';
 import { GLASS_STYLES } from './panels.js';
 
 const PHONE = '(max-width: 760px)';
@@ -51,6 +54,34 @@ const LIGHT = [
   { label: 'Hue', icon: 'palette', path: 'adjust.hue', min: -180, max: 180, step: 1, integer: true, fmt: (v) => `${Math.round(v)}°` },
   { label: 'Split tone', icon: 'swap', path: 'adjust.split', min: 0, max: 1.5, step: 0.01, fmt: (v) => String(Math.round((v / 1.5) * 100)) },
 ];
+
+/** The Text tool's adjustments (the words, font and color sit above them). */
+const deg = (v) => `${Math.round(v)}°`;
+const TEXT_ITEMS = [
+  { label: 'Size', icon: 'expand', path: 'text.size', min: 0.02, max: 0.6, step: 0.001, fmt: (v) => String(Math.round(v * 100)) },
+  { label: 'Weight', icon: 'text', path: 'text.weight', min: 100, max: 900, step: 100, integer: true },
+  { label: 'Spacing', icon: 'distH', path: 'text.spacing', min: -0.1, max: 1, step: 0.005, fmt: (v) => String(Math.round(v * 100)) },
+  { label: 'Across', icon: 'alignC', path: 'text.x', min: -0.25, max: 1.25, step: 0.001, fmt: (v) => String(Math.round(v * 100)) },
+  { label: 'Up · down', icon: 'alignM', path: 'text.y', min: -0.25, max: 1.25, step: 0.001, fmt: (v) => String(Math.round(v * 100)) },
+  { label: 'Rotate', icon: 'reverse', path: 'text.rotation', min: -180, max: 180, step: 0.5, fmt: deg },
+  { label: 'Opacity', icon: 'eye', path: 'text.opacity', min: 0, max: 1, step: 0.01 },
+  { label: 'Glow', icon: 'sun', path: 'text.glow', min: 0, max: 2, step: 0.01 },
+];
+/** Fonts shown as "Aa" chips on phones: the popular ones first. */
+const PHONE_FONTS = ['sans', 'rounded', 'serif', 'mono', 'grotesk', 'syne', 'bebas', 'playfair', 'instrument', 'unbounded', 'inter', 'poppins', 'montserrat', 'dmserif', 'fraunces', 'archivo', 'anton', 'caveat', 'oswald', 'cinzel', 'abril', 'righteous', 'bungee', 'lilita', 'luckiest', 'bangers']
+  .map((id) => FONTS.find((f) => f.id === id)).filter(Boolean);
+const PHONE_FONT_LIST = PHONE_FONTS.length >= 12 ? PHONE_FONTS : FONTS.slice(0, 26);
+
+/** The Photo tool's adjustments. */
+const PHOTO_ITEMS = [
+  { label: 'Size', icon: 'expand', path: 'image.scale', min: 0.05, max: 4, step: 0.005, fmt: (v) => `${Math.round(v * 100)}%` },
+  { label: 'Across', icon: 'alignC', path: 'image.x', min: -0.5, max: 1.5, step: 0.001, fmt: (v) => String(Math.round(v * 100)) },
+  { label: 'Up · down', icon: 'alignM', path: 'image.y', min: -0.5, max: 1.5, step: 0.001, fmt: (v) => String(Math.round(v * 100)) },
+  { label: 'Rotate', icon: 'reverse', path: 'image.rotation', min: -180, max: 180, step: 0.5, fmt: deg },
+  { label: 'Opacity', icon: 'eye', path: 'image.opacity', min: 0, max: 1, step: 0.01 },
+  { label: 'Tint', icon: 'palette', path: 'image.colorize', min: 0, max: 1, step: 0.01 },
+];
+const PHOTO_BLENDS = [['normal', 'Normal'], ['screen', 'Screen'], ['multiply', 'Multiply'], ['overlay', 'Overlay'], ['softLight', 'Soft light'], ['lighten', 'Lighten']];
 
 /** Sizes people make most on a phone. */
 const SIZES = ['story', 'igpost', 'square', 'iphone', 'fhd', '4k', 'youtube', 'linkedin']
@@ -215,9 +246,9 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     { id: 'texture', label: 'Texture', icon: 'paper' },
     { id: 'glass', label: 'Glass', icon: 'aperture' },
     { id: 'motion', label: 'Motion', icon: 'motion' },
-    { id: 'text', label: 'Text', icon: 'text', section: 'text' },
-    { id: 'objects', label: 'Objects', icon: 'cube', section: 'objects' },
-    { id: 'photo', label: 'Photo', icon: 'image', section: 'image' },
+    { id: 'text', label: 'Text', icon: 'text' },
+    { id: 'objects', label: 'Objects', icon: 'cube' },
+    { id: 'photo', label: 'Photo', icon: 'image' },
     { id: 'size', label: 'Size', icon: 'ratio' },
     { id: 'all', label: 'All settings', icon: 'more' },
   ];
@@ -251,6 +282,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     sheet.hidden = !id;
     sheetBody.replaceChildren();
     sliderSync = null;
+    layerSync = null;
     selPath = null;
     renderMarks();
     if (!id) return;
@@ -260,6 +292,9 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     else if (id === 'colors') buildColors();
     else if (id === 'light') buildAdjust(() => LIGHT);
     else if (id === 'glass') buildGlass();
+    else if (id === 'text') buildText();
+    else if (id === 'objects') buildObjects();
+    else if (id === 'photo') buildPhoto();
     else if (id === 'effects') buildAdjust(() => EFFECTS.map((it) => ({ ...it, dot: 'on' })));
     else if (id === 'texture') buildTexture();
     else if (id === 'motion') buildMotion();
@@ -532,6 +567,162 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
   }
   let glassSync = null;
 
+  // ---- Shared bits for Text, Objects and Photo.
+  let layerSync = null;
+  const moreLink = (label, section) => h('button', {
+    type: 'button', class: 'ph-pill strong ph-more-link',
+    onclick: () => { setAdvanced(true); setTimeout(() => ui.openSection?.(section), 60); },
+  }, icon('sliders', 14), label);
+  /** Two or three choices side by side. */
+  function seg(options, get, set) {
+    const el = h('div', { class: 'ph-seg' }, options.map(([v, label, ic]) => h('button', { type: 'button', 'data-v': v, onclick: () => set(v) }, ic ? icon(ic, 15) : null, h('span', null, label))));
+    return { el, sync: () => [...el.children].forEach((b) => b.classList.toggle('active', b.dataset.v === String(get()))) };
+  }
+  const pill = (ic, label, onclick, cls = '') => h('button', { type: 'button', class: `ph-pill strong ${cls}`, onclick }, icon(ic, 14), h('span', null, label));
+
+  // ---- Text: type the words, pick a font and a color, then size, place and glow it.
+  function buildText() {
+    const input = h('input', { type: 'text', class: 'ph-input', maxlength: 160, placeholder: 'Type your text', 'aria-label': 'Text', enterkeyhint: 'done' });
+    input.value = store.state.text.on ? store.state.text.content : '';
+    input.addEventListener('input', () => {
+      const v = input.value;
+      store.update((s) => {
+        s.text.content = v.trim() ? v : s.text.content;
+        s.text.on = !!v.trim();
+      }, { path: 'text', commit: false });
+    });
+    input.addEventListener('change', () => store.commit());
+    input.addEventListener('keydown', (e) => e.key === 'Enter' && input.blur());
+    const show = h('button', { type: 'button', class: 'ph-ibtn ph-boxed', 'aria-label': 'Show or hide the text', onclick: () => store.set('text.on', !store.state.text.on) });
+    // Fonts: each chip in its own font (loaded as it scrolls into view).
+    const fonts = h('div', { class: 'ph-pills ph-fonts' }, PHONE_FONT_LIST.map((f) => h('button', {
+      type: 'button', class: 'ph-pill ph-font', 'data-v': f.id, style: { fontFamily: f.css },
+      onclick: () => {
+        loadFont(f.id, store.state.text.weight, store.state.text.italic);
+        store.update((s) => { s.text.font = f.id; if (!s.text.on) s.text.on = true; }, { path: 'text' });
+      },
+    }, f.label)));
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      loadFont(e.target.dataset.v);
+      io.unobserve(e.target);
+    }), { root: fonts, rootMargin: '0px 200px' });
+    [...fonts.children].forEach((b) => io.observe(b));
+    // Colors: white, black and the design's own colors, then any color.
+    const own = [...new Set((store.state.gradient?.stops || []).map((st) => st.color))].slice(0, 5);
+    const swatches = ['#ffffff', '#111111', ...own];
+    const pickColor = h('input', { type: 'color', class: 'ph-color-input', 'aria-label': 'Any color' });
+    pickColor.addEventListener('input', () => store.set('text.color', pickColor.value, { commit: false }));
+    pickColor.addEventListener('change', () => store.commit());
+    const colors = h('div', { class: 'ph-pills ph-colors' },
+      swatches.map((c) => h('button', { type: 'button', class: 'ph-dot', 'data-v': c.toLowerCase(), style: { background: c }, 'aria-label': `Color ${c}`, onclick: () => store.set('text.color', c) })),
+      h('label', { class: 'ph-dot ph-dot-any', 'aria-label': 'Any color' }, icon('plus', 14), pickColor));
+    const place = seg([['over', 'On top', 'layers'], ['behind', 'Behind glass', 'aperture']], () => store.state.text.place, (v) => store.set('text.place', v));
+    const top = h('div', { class: 'ph-col' }, h('div', { class: 'ph-row' }, input, show), fonts, colors);
+    buildAdjust(() => TEXT_ITEMS, '', top);
+    sheetBody.append(h('div', { class: 'ph-col' }, place.el, h('div', { class: 'ph-pills' }, moreLink('More text: lines, blocks, blend', 'text'))));
+    layerSync = () => {
+      const t = store.state.text;
+      if (document.activeElement !== input) input.value = t.on ? t.content : '';
+      show.replaceChildren(icon(t.on ? 'eye' : 'eyeOff', 18));
+      [...fonts.children].forEach((b) => b.classList.toggle('active', b.dataset.v === t.font));
+      [...colors.querySelectorAll('.ph-dot[data-v]')].forEach((b) => b.classList.toggle('active', b.dataset.v === String(t.color).toLowerCase()));
+      if (document.activeElement !== pickColor) pickColor.value = /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : '#ffffff';
+      place.sync();
+    };
+    layerSync();
+  }
+
+  // ---- Objects: add one (orb, sun, halo…), pick one of yours, then size, place and move it.
+  function buildObjects() {
+    const els = store.state.elements;
+    if (ui.element == null || ui.element >= els.length) ui.element = Math.max(0, els.length - 1);
+    const add = h('div', { class: 'ph-chips' }, OBJECT_TYPES.map((t) => h('button', {
+      type: 'button', class: 'ph-chip', title: t.title,
+      onclick: () => {
+        const before = store.state.elements.length;
+        ui.addElement?.(t.value);
+        store.commit();
+        if (store.state.elements.length === before) toast('That’s as many objects as a design can hold');
+        openTool('objects');
+      },
+    }, h('span', { class: 'ph-chip-icon ph-char' }, t.char), h('span', { class: 'ph-chip-label' }, t.label))));
+    const top = h('div', { class: 'ph-col' }, h('p', { class: 'ph-note' }, els.length ? 'Add another, or change the one picked below.' : 'Tap one to add it to your design. Drag it on the preview in All settings.'), add);
+    if (!els.length) {
+      sheetBody.append(top);
+      return;
+    }
+    const i = ui.element;
+    const mine = h('div', { class: 'ph-pills' }, els.map((el, j) => h('button', {
+      type: 'button', class: `ph-pill${j === i ? ' active' : ''}${el.on ? '' : ' off'}`,
+      onclick: () => { ui.element = j; store.emit({ path: 'elements' }); openTool('objects'); },
+    }, h('span', { class: 'ph-pill-char' }, TYPE_CHAR[el.type] || '•'), `${TYPE_LABEL[el.type] || 'Object'} ${j + 1}`)));
+    const P = (k) => `elements.${i}.${k}`;
+    const type = els[i].type;
+    const d = defaultElement(type);
+    const motion = store.state.output !== 'still';
+    const items = [
+      type !== 'line' && { label: 'Size', icon: 'expand', path: P('size'), min: 0.01, max: 2.5, step: 0.001, def: d.size, fmt: (v) => String(Math.round(v * 100)) },
+      { label: 'Across', icon: 'alignC', path: P('x'), min: type === 'line' ? -1 : -0.5, max: type === 'line' ? 1 : 1.5, step: 0.001, def: d.x, fmt: (v) => String(Math.round(v * 100)) },
+      { label: 'Up · down', icon: 'alignM', path: P('y'), min: type === 'line' ? -1 : -0.5, max: type === 'line' ? 1 : 1.5, step: 0.001, def: d.y, fmt: (v) => String(Math.round(v * 100)) },
+      { label: 'Opacity', icon: 'eye', path: P('opacity'), min: 0, max: 1, step: 0.01, def: d.opacity },
+      motion && { label: 'Float', icon: 'wave', path: P('floatY'), min: 0, max: 0.5, step: 0.001, def: d.floatY, fmt: (v) => String(Math.round(v * 200)) },
+      motion && { label: 'Pulse', icon: 'ebb', path: P('pulse'), min: 0, max: 1, step: 0.01, def: d.pulse },
+      motion && ['sun', 'blackhole', 'bubble', 'halo', 'particles', 'blob', 'planet', 'shape3d', 'rings', 'pills', 'ribbon'].includes(type) && { label: 'Spin', icon: 'reverse', path: P('spin'), min: -6, max: 6, step: 1, integer: true, def: d.spin },
+    ].filter(Boolean);
+    const act = (fn) => () => { if (store.state.elements[i]) { fn(); store.commit(); openTool('objects'); } };
+    const actions = h('div', { class: 'ph-pills' },
+      pill(els[i].on ? 'eyeOff' : 'eye', els[i].on ? 'Hide' : 'Show', act(() => store.set(P('on'), !store.state.elements[i].on))),
+      pill('trash', 'Delete', act(() => {
+        store.update((st) => {
+          st.elements.splice(i, 1);
+          remapTracks(st, 'elements', (j) => (j === i ? -1 : j > i ? j - 1 : j));
+        }, { path: 'elements' });
+        ui.element = Math.max(0, i - 1);
+      }), 'danger'),
+      moreLink('Color, style and more', 'objects'));
+    top.append(h('p', { class: 'ph-subhead' }, 'Your objects'), mine, actions);
+    buildAdjust(() => items, '', top);
+  }
+
+  // ---- Photo: add a picture, then place, size and blend it.
+  const photoInput = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  photoInput.addEventListener('change', async () => {
+    const f = photoInput.files?.[0];
+    photoInput.value = '';
+    if (f && (await addImageFile(store, f))) {
+      store.commit();
+      if (tool === 'photo') openTool('photo');
+    }
+  });
+  function buildPhoto() {
+    if (!photoInput.isConnected) document.body.append(photoInput);
+    const im = store.state.image;
+    if (!im.asset) {
+      sheetBody.append(h('div', { class: 'ph-col' },
+        h('button', { type: 'button', class: 'ph-big-add', onclick: () => photoInput.click() }, icon('upload', 22), h('b', null, 'Add a photo'), h('span', null, 'A photo, a logo or a screenshot: behind the glass or on top of your design')),
+        h('p', { class: 'ph-note' }, 'It stays on this device. Nothing is uploaded.')));
+      layerSync = () => { if (store.state.image.asset) openTool('photo'); };
+      return;
+    }
+    const actions = h('div', { class: 'ph-pills' },
+      pill('upload', 'Replace', () => photoInput.click()),
+      pill(im.on ? 'eyeOff' : 'eye', im.on ? 'Hide' : 'Show', () => { store.set('image.on', !store.state.image.on); openTool('photo'); }),
+      pill('trash', 'Remove', () => { store.update((s) => Object.assign(s.image, { on: false, asset: '', name: '' }), { path: 'image' }); store.commit(); openTool('photo'); }, 'danger'));
+    const place = seg([['behind', 'Behind glass', 'aperture'], ['over', 'On top', 'layers']], () => store.state.image.place, (v) => store.set('image.place', v));
+    const fit = seg([['cover', 'Fill', 'expand'], ['contain', 'Whole photo', 'image']], () => store.state.image.fit, (v) => store.set('image.fit', v));
+    const blends = h('div', { class: 'ph-pills' }, PHOTO_BLENDS.map(([v, label]) => h('button', { type: 'button', class: 'ph-pill', 'data-v': v, onclick: () => store.set('image.blend', v) }, label)));
+    buildAdjust(() => PHOTO_ITEMS, '', h('div', { class: 'ph-col' }, actions, place.el, fit.el));
+    sheetBody.append(h('div', { class: 'ph-col' }, h('p', { class: 'ph-subhead' }, 'Blend'), blends, h('div', { class: 'ph-pills' }, moreLink('Color, fill and more', 'image'))));
+    layerSync = () => {
+      if (!store.state.image.asset) return openTool('photo');
+      place.sync();
+      fit.sync();
+      [...blends.children].forEach((b) => b.classList.toggle('active', b.dataset.v === store.state.image.blend));
+    };
+    layerSync();
+  }
+
   // ---- Motion: still or moving, play, and how it moves.
   function buildMotion() {
     const seg = h('div', { class: 'ph-seg' },
@@ -625,6 +816,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
     renderMarks();
     if (tool === 'adjust' || tool === 'effects' || tool === 'motion' || tool === 'light') sliderSync?.();
     if (tool === 'glass') glassSync?.();
+    if (tool === 'text' || tool === 'objects' || tool === 'photo') { layerSync?.(); sliderSync?.(); }
     if (tool === 'motion') motionSync?.();
     if (tool === 'texture') textureSync?.();
     if (tool === 'size') sizeSync?.();
