@@ -1276,7 +1276,12 @@ async function main() {
       // Build, in the background, the shaders with every feature, so switching to any preset shows
       // at once while its own faster shaders are built (see Renderer.prewarm).
       prewarmed = true;
-      setTimeout(() => renderer.prewarm(), 2000);
+      // Not on phones (building them there stutters the preview), and on computers only once
+      // the page has settled: on a first visit the browser has no built shaders kept yet.
+      if (!window.matchMedia('(pointer: coarse)').matches) {
+        const go = () => renderer.prewarm();
+        setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : go()), 6000);
+      }
     }
     paintAmbient(now);
     stage.updateHandles(f.state, f.t);

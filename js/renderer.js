@@ -3620,6 +3620,9 @@ uniform vec4 u_tex;    // type, amount, scale, seed
 uniform vec4 u_tex2;   // marks (0 light, 1 dark, 2 both), tint, light angle (radians), frame
 uniform vec2 u_tex3;   // where it has moved to (drift and shake, 1080p pixels)
 uniform vec3 u_texColor;
+#ifdef TEXMAP
+uniform sampler2D u_texMap; // the texture, drawn once (TEXFIELD) for this size and these settings
+#endif
 
 float tH(vec2 c, uint s) {
   ivec2 i = ivec2(floor(c)) + 65536;
@@ -4497,6 +4500,16 @@ void main() {
   vec2 tuv = gl_FragCoord.xy / u_res;
   vec2 uv = vec2(tuv.x, 1.0 - tuv.y);
   vec2 pp = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) / u_unit;
+#ifdef TEXFIELD
+  // Only the texture (relief, light marks, dark marks), drawn once into a picture that the frames
+  // then read (see Renderer._texField): worked out per pixel, it costs more than the design.
+  {
+    float rl, lm, dm;
+    textureAt(pp + u_tex3, rl, lm, dm);
+    outColor = vec4(clamp(rl, -1.0, 1.0) * 0.5 + 0.5, clamp(lm, 0.0, 1.0), clamp(dm, 0.0, 1.0), 1.0);
+    return;
+  }
+#endif
 #ifdef CRT
   // Curved glass: the picture bulges out and the corners round off into the dark bezel.
   float crtScreen = 1.0;
@@ -4527,9 +4540,31 @@ void main() {
     brad *= mix(1.0, smoothstep(0.04, 0.75, length(fo)), u_blur.y);
   }
   bool blurred = brad > 0.5 || u_motion.x > 0.5;
-  if (blurred) col = postBlur(tuv, brad);
 #else
   bool blurred = false;
+#endif
+  // Glass over a blurred picture: the scene pass bends the picture behind the glass, but the blur
+  // here would smooth that bend away (Ambience, film blurs). So the blurred picture is looked up
+  // through the glass too, as real glass in front of something soft.
+  vec2 gOff = vec2(0.0);
+#if defined(BLUR) && defined(GLASS)
+  if (blurred && u_glassStyle > 0) {
+    vec2 gp = (uv - 0.5) * vec2(u_aspect, 1.0);
+    vec2 gm2 = glassMask(gp);
+    Glass G0 = glassAt(gp);
+    vec2 gd = G0.disp * gm2.x + maskBevel(gp, gm2.y);
+    gOff = vec2(gd.x / u_aspect, -gd.y);
+    // Each pane of glass looks through a patch of the picture about its own size; a blur much
+    // wider than that would leave every pane the same color. The bend grows with the blur, so each
+    // pane still shows its own stretch of the soft colors, as fluted glass over a haze does. A
+    // light blur leaves the scene pass's bend as it was, so it adds nothing there.
+    float cell = u_res.y / max(u_glassA.y, 1.0);
+    float q = max(brad, u_motion.x) / max(cell, 1.0);
+    gOff *= smoothstep(0.5, 1.0, q) * clamp(q, 1.0, 6.0);
+  }
+#endif
+#ifdef BLUR
+  if (blurred) col = postBlur(tuv + gOff, brad);
 #endif
 
   vec2 split = vec2(0.0);
@@ -4557,8 +4592,8 @@ void main() {
   }
 #endif
   if (split != vec2(0.0)) {
-    col.r = blurred ? postBlur(tuv + split, brad).r : textureLod(u_scene, tuv + split, 0.0).r;
-    col.b = blurred ? postBlur(tuv - split, brad).b : textureLod(u_scene, tuv - split, 0.0).b;
+    col.r = blurred ? postBlur(tuv + gOff + split, brad).r : textureLod(u_scene, tuv + split, 0.0).r;
+    col.b = blurred ? postBlur(tuv + gOff - split, brad).b : textureLod(u_scene, tuv - split, 0.0).b;
   }
 
   // Glass pane: frosted blur and tint inside the mask, a lit rim along its edge, a soft shadow below.
@@ -4774,7 +4809,14 @@ void main() {
 #ifdef TEXTURE
   if (u_tex.y > 0.0) {
     float rl, lm, dm;
+#ifdef TEXMAP
+    vec3 tm = texelFetch(u_texMap, ivec2(gl_FragCoord.xy), 0).rgb;
+    rl = tm.r * 2.0 - 1.0;
+    lm = tm.g;
+    dm = tm.b;
+#else
     textureAt(pp + u_tex3, rl, lm, dm);
+#endif
     float amt = u_tex.y;
     rl = clamp(rl, -1.0, 1.0);
     g = clamp(mix(g, blendMode(g, vec3(0.5 + 0.5 * rl), 9), amt) + rl * amt * 0.035, 0.0, 1.0);
@@ -5958,6 +6000,35 @@ void main() {
   }
 
   /**
+   * Start building, in the background, the shaders one design will need (where the browser can
+   * build shaders without making the page wait), so it shows without a pause when it comes: much
+   * lighter than prewarm(), which builds the versions with every feature.
+   */
+  warm(state) {
+    if (!this.parallel) return;
+    try {
+      const aspect = this.canvas.width / Math.max(1, this.canvas.height) || 16 / 9;
+      this._packElements(state, 0, aspect);
+      this._packSprites(state, aspect);
+      this._packShapes(state, 0, aspect);
+      const feat = this._features(state);
+      if (this.usedAll) return;
+      for (const kind of ['scene', 'post']) {
+        const defs = feat[kind];
+        const key = defs.join(' ');
+        if (this.variants[kind].has(key)) continue;
+        const src = (kind === 'scene' ? Renderer.SCENE : Renderer.POST)
+          .replace('#version 300 es\n', `#version 300 es\n${defs.map((d) => `#define ${d}\n`).join('')}`);
+        const v = this._startProgram(Renderer.VERT, src);
+        v.defs = defs;
+        this.variants[kind].set(key, v);
+      }
+    } catch (e) {
+      console.warn('Warm', e);
+    }
+  }
+
+  /**
    * With `preferAll` on, designs are drawn with the versions of the shaders that have every feature
    * once those are built in the background: one build then serves every design, which suits small
    * pictures such as thumbnails of many presets. Until then (and in browsers that can't build shaders
@@ -6010,6 +6081,85 @@ void main() {
     }
   }
 
+  /** The texture's settings for this moment: what it is, where it has moved to, which marks show. */
+  _texParams(state, loopT, phase) {
+    const R = Renderer;
+    const T = state.texture;
+    const a = state.anim;
+    // Marks scattered anew `flicker` times a second (a whole number of times per loop).
+    const frames = T.flicker > 0 ? Math.max(1, Math.round((a.duration || 10) * T.flicker)) : 0;
+    const frame = frames ? Math.floor(loopT * frames) % frames : 0;
+    // Drift: round a circle a whole number of times per loop; shake: a jitter that changes as
+    // often as the marks do (12 times a second when they stay still); pulse: the amount breathes.
+    const dr = (T.drift || 0) * 120;
+    const dc = Math.round(T.driftCycles || 1);
+    let ox = dr * Math.cos(phase * dc);
+    let oy = dr * Math.sin(phase * dc);
+    if (T.shake > 0) {
+      const sf = frames || Math.max(1, Math.round((a.duration || 10) * 12));
+      const k = Math.floor(loopT * sf) % sf;
+      const h = (n) => {
+        const x = Math.sin(n * 127.1 + k * 311.7 + (T.seed || 0) * 74.7) * 43758.5453;
+        return x - Math.floor(x) - 0.5;
+      };
+      ox += h(1) * T.shake * 10;
+      oy += h(2) * T.shake * 10;
+    }
+    const amount = T.amount * (1 - (T.pulse || 0) * 0.5 * (1 - Math.cos(phase * Math.round(T.pulseCycles || 1))));
+    return {
+      type: R.TEXTURES[T.type] ?? 0, amount: R.TEXTURES[T.type] ? amount : 0, scale: T.scale, seed: Math.round(T.seed || 0),
+      marks: R.MARKS[T.marks] ?? 0, tint: T.tint || 0, light: ((T.light ?? 135) * Math.PI) / 180, frame, ox, oy,
+      color: T.color || '#f3e9d6',
+    };
+  }
+
+  /**
+   * Draw the texture (paper, scratches, dust…) into a picture of its own, only when it changes:
+   * a new size, other settings, marks scattered anew or the texture moved. Worked out for every
+   * pixel of every frame it cost several times the design itself; read from this picture it costs
+   * next to nothing. Returns false if it can't be drawn (the frames then work it out themselves).
+   */
+  _texField(X, width, height, unit) {
+    const gl = this.gl;
+    const key = [X.type, X.scale, X.seed, X.marks, X.light, X.frame, X.ox.toFixed(2), X.oy.toFixed(2), width, height, unit].join('|');
+    if (this.texMap && this.texMap.key === key) return true;
+    try {
+      if (!this.texMap || this.texMap.w !== width || this.texMap.h !== height) {
+        if (this.texMap) {
+          gl.deleteTexture(this.texMap.tex);
+          gl.deleteFramebuffer(this.texMap.fbo);
+        }
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        this.texMap = { w: width, h: height, tex, fbo, key: '' };
+      }
+      const fp = this._variant('post', ['TEXFIELD', 'TEXTURE']);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.texMap.fbo);
+      gl.viewport(0, 0, width, height);
+      gl.useProgram(fp.prog);
+      this._set(fp, 'u_res', width, height);
+      this._set(fp, 'u_unit', unit);
+      this._set(fp, 'u_tex', X.type, 1, X.scale, X.seed);
+      this._set(fp, 'u_tex2', X.marks, 0, X.light, X.frame);
+      this._set(fp, 'u_tex3', X.ox, X.oy);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.texMap.key = key;
+      return true;
+    } catch (e) {
+      console.warn('Texture picture', e);
+      this.noTexMap = true;
+      return false;
+    }
+  }
+
   /** Which shader features this frame uses (after the objects, pictures and shapes are packed). */
   _features(state) {
     const R = Renderer;
@@ -6043,7 +6193,10 @@ void main() {
     if ((e.stipple || 0) > 0) post.push('STIPPLE');
     if ((e.crt || 0) > 0) post.push('CRT');
     if ((e.dither || 0) >= 2) post.push('DITHER');
-    if (R.TEXTURES[state.texture?.type] && state.texture.amount > 0) post.push('TEXTURE');
+    if (R.TEXTURES[state.texture?.type] && state.texture.amount > 0) {
+      post.push('TEXTURE');
+      if (!this.noTexMap) post.push('TEXMAP');
+    }
     return { scene: scene.sort(), post: [...new Set(post)].sort() };
   }
 
@@ -6693,7 +6846,7 @@ void main() {
     this._packElements(state, loopT, aspect);
     this._packSprites(state, aspect);
     this._packShapes(state, loopT, aspect);
-    const feat = this._features(state);
+    let feat = this._features(state);
 
     // ---- Scene pass
     const sp = this._variant('scene', feat.scene);
@@ -6793,6 +6946,11 @@ void main() {
     gl.bindTexture(gl.TEXTURE_2D, this.target.tex);
     gl.generateMipmap(gl.TEXTURE_2D);
 
+    // ---- The texture, drawn into its own picture when it changes (read by the post pass)
+    if (feat.post.includes('TEXMAP') && !this._texField(this._texParams(state, loopT, phase), width, height, unit)) {
+      feat = { ...feat, post: feat.post.filter((f) => f !== 'TEXMAP') };
+    }
+
     // ---- Post pass
     const pp = this._variant('post', feat.post);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -6818,31 +6976,17 @@ void main() {
     this._set(pp, 'u_grain', e.grain, e.grainSize, e.grainMono ? 1 : 0, 0);
     this._int(pp, 'u_grainBlend', R.BLENDS[e.grainBlend] ?? 3);
     if (feat.post.includes('TEXTURE')) {
-      const T = state.texture;
-      // Marks scattered anew `flicker` times a second (a whole number of times per loop).
-      const frames = T.flicker > 0 ? Math.max(1, Math.round((a.duration || 10) * T.flicker)) : 0;
-      const frame = frames ? Math.floor(loopT * frames) % frames : 0;
-      // Drift: round a circle a whole number of times per loop; shake: a jitter that changes as
-      // often as the marks do (12 times a second when they stay still); pulse: the amount breathes.
-      const dr = (T.drift || 0) * 120;
-      const dc = Math.round(T.driftCycles || 1);
-      let ox = dr * Math.cos(phase * dc);
-      let oy = dr * Math.sin(phase * dc);
-      if (T.shake > 0) {
-        const sf = frames || Math.max(1, Math.round((a.duration || 10) * 12));
-        const k = Math.floor(loopT * sf) % sf;
-        const h = (n) => {
-          const x = Math.sin(n * 127.1 + k * 311.7 + (T.seed || 0) * 74.7) * 43758.5453;
-          return x - Math.floor(x) - 0.5;
-        };
-        ox += h(1) * T.shake * 10;
-        oy += h(2) * T.shake * 10;
+      const X = this._texParams(state, loopT, phase);
+      this._set(pp, 'u_tex', X.type, X.amount, X.scale, X.seed);
+      this._set(pp, 'u_tex2', X.marks, X.tint, X.light, X.frame);
+      this._set(pp, 'u_tex3', X.ox, X.oy);
+      this._set(pp, 'u_texColor', ...R.lin(X.color));
+      if (feat.post.includes('TEXMAP')) {
+        gl.activeTexture(gl.TEXTURE7);
+        gl.bindTexture(gl.TEXTURE_2D, this.texMap.tex);
+        this._int(pp, 'u_texMap', 7);
+        gl.activeTexture(gl.TEXTURE0);
       }
-      const amount = T.amount * (1 - (T.pulse || 0) * 0.5 * (1 - Math.cos(phase * Math.round(T.pulseCycles || 1))));
-      this._set(pp, 'u_tex', R.TEXTURES[T.type] ?? 0, R.TEXTURES[T.type] ? amount : 0, T.scale, Math.round(T.seed || 0));
-      this._set(pp, 'u_tex2', R.MARKS[T.marks] ?? 0, T.tint || 0, ((T.light ?? 135) * Math.PI) / 180, frame);
-      this._set(pp, 'u_tex3', ox, oy);
-      this._set(pp, 'u_texColor', ...R.lin(T.color || '#f3e9d6'));
     }
     this._setGlass(pp, state, loopT, center, aspect, height);
     this._setSprites(pp);
