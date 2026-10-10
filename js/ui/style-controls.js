@@ -262,6 +262,28 @@ export function styleControls(store) {
     R('folds', 'shadow', { label: 'Shadow', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The soft shadow each sheet casts on what lies beneath' }),
     R('folds', 'rim', { label: 'Filament', min: 0, max: 1, step: 0.01, format: offOr, hint: 'A thin bright line running alongside the front sheet' }),
     R('folds', 'speed', { label: 'Sway', min: 0, max: 4, step: 1, integer: true, when: (s) => is('folds')(s) && motion(s), hint: 'How many times the sheets sway per loop', format: cycles('Still') }),
+    // Relief
+    segmented(store, { path: 'style.relief.layout', label: 'Shape', when: is('relief'), hint: 'A serpentine channel, interlocking arcs, waves, liquid metal, rings, or a halo over a horizon', options: [
+      { value: 'channels', label: 'Channel' }, { value: 'arcs', label: 'Arcs' }, { value: 'ribbons', label: 'Waves' }, { value: 'liquid', label: 'Liquid' }, { value: 'rings', label: 'Rings' }, { value: 'halo', label: 'Halo' },
+    ] }),
+    segmented(store, { path: 'style.relief.form', label: 'Form', when: is('relief'), hint: 'Shapes standing out of the surface, or pressed into it', options: [
+      { value: 'raised', label: 'Raised' }, { value: 'carved', label: 'Carved' },
+    ] }),
+    R('relief', 'scale', { label: 'Size', min: 0, max: 1, step: 0.01 }),
+    R('relief', 'width', { label: 'Width', min: 0, max: 1, step: 0.01, hint: 'How wide the shapes are (for liquid metal, how much it swirls)' }),
+    R('relief', 'depth', { label: 'Depth', min: 0, max: 1, step: 0.01, hint: 'How steeply the shapes rise' }),
+    R('relief', 'round', { label: 'Roundness', min: 0, max: 1, step: 0.01, when: (s) => is('relief')(s) && s.style.relief.layout !== 'liquid', hint: 'Crisp edges with a fine line of light at 0, soft pillowy curves at 1' }),
+    R('relief', 'angle', { label: 'Angle', min: -180, max: 180, step: 1, unit: '°' }),
+    R('relief', 'light', { label: 'Light from', min: -180, max: 180, step: 1, unit: '°', hint: 'Where the cool light comes from (90° is the top); the warm one faces it' }),
+    R('relief', 'height', { label: 'Light height', min: 0, max: 1, step: 0.01, hint: 'Low, grazing light that only catches the edges at 0; light from higher up at 1' }),
+    R('relief', 'gloss', { label: 'Gloss', min: 0, max: 1, step: 0.01, hint: 'Matte at 0, polished metal with crisp highlights at 1' }),
+    R('relief', 'warm', { label: 'Warm light', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The second light, from the other side, in the third color' }),
+    R('relief', 'falloff', { label: 'Falloff', min: 0, max: 1, step: 0.01, hint: 'How much the light fades across the picture' }),
+    R('relief', 'glow', { label: 'Glow', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('relief')(s) && s.style.relief.layout !== 'liquid', hint: 'Light spilling from the edges into the dark around them' }),
+    R('relief', 'swing', { label: 'Light swing', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('relief')(s) && motion(s), hint: 'How far the light swings to and fro over the loop' }),
+    R('relief', 'flow', { label: 'Flow', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('relief')(s) && motion(s), hint: 'How much the shapes themselves move' }),
+    R('relief', 'sweep', { label: 'Sweep', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('relief')(s) && motion(s), hint: 'A band of brighter light gliding across once per loop' }),
+    R('relief', 'speed', { label: 'Motion', min: 0, max: 4, step: 1, integer: true, when: (s) => is('relief')(s) && motion(s), hint: 'How many times the light swings and the shapes move per loop', format: cycles('Still') }),
     // Ocean
     segmented(store, { path: 'style.ocean.layout', label: 'Shore', when: is('ocean'), hint: 'A coastline, scattered islands, a ring of reef around a lagoon, or open sea with swell', options: [
       { value: 'coast', label: 'Coast' }, { value: 'islands', label: 'Islands' }, { value: 'atoll', label: 'Atoll' }, { value: 'open', label: 'Open sea' },

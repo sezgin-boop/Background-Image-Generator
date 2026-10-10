@@ -9,9 +9,16 @@ export const RELEASES = [
   {
     id: '2026-10-10',
     date: '2026-10-10',
-    title: 'Cleaner Rusted Horizons',
-    summary: 'The Rusted Horizons backgrounds are now clean and smooth, without the paper texture or the long drips, and Magenta Line (which keeps its paper) leads the group.',
+    title: 'Sculpted light, and cleaner Rusted Horizons',
+    summary: 'Sculpted light: twelve dark, premium backgrounds in a new Relief style, metal sculpted into channels, interlocking arcs, waves, rings, a glowing halo over a horizon and liquid metal, lit along their curves by a cool light and a warm one, like the wallpapers on a new phone. And the Rusted Horizons backgrounds are now clean and smooth, without the paper texture or the long drips, and Magenta Line (which keeps its paper) leads the group.',
     items: [
+      {
+        icon: 'sparkles', tone: 'blue', title: 'Sculpted light',
+        short: 'Dark metal sculpted into channels, arcs, waves, rings, a halo and liquid metal, lit only along its curves.',
+        text: 'A new style, Relief, and a group of twelve backgrounds in the spirit of the wallpapers that come with a new phone or laptop: a near-black surface sculpted into raised or carved shapes and lit by two low lights, a cool one from above and a warm one from below, so only the curves catch the light, with glossy highlights and a soft glow. Navy Channel and Bronze Channel (a serpentine channel, white-blue above and copper below), Graphite Arcs (interlocking arcs with fine bright rims), Liquid Neon, Liquid Gold and Ultramarine Flow (liquid metal with neon, gold and blue light on its ridges), Halo Horizon and Glow Ring (a glowing ring over the crest of a wave), Titanium Waves, Desert Titanium, Midnight Ripple and Obsidian Coil. They are made for phones too: the shapes fit the shorter side, so a 9:16 wallpaper frames as well as a desktop one. In motion the light swings slowly, a band of light sweeps across and liquid metal flows, all in seamless loops. In Customize and in Design → Style: the five colors, shape (channel, arcs, waves, liquid, rings or halo), raised or carved, size, width, depth, roundness, angle, where the light comes from and how high, gloss, the warm light, falloff, edge glow and a seed.',
+        presets: ['navy-channel', 'bronze-channel', 'graphite-arcs', 'liquid-neon', 'halo-horizon', 'glow-ring', 'titanium-waves', 'obsidian-coil'],
+        try: { type: 'filter', id: 'relief', label: 'See Sculpted light' },
+      },
       {
         icon: 'palette', tone: 'amber', title: 'Cleaner Rusted Horizons',
         short: 'No paper or drips; Magenta Line first, with its paper.',
@@ -800,6 +807,7 @@ const FEATURES = {
   film: '2026-10-08',
   black: '2026-10-06',
   folds: '2026-10-06',
+  relief: '2026-10-10',
   'motion-blur': '2026-10-06',
   trends: '2026-10-06',
   'frost-texture': '2026-10-06',

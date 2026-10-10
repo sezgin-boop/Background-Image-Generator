@@ -55,8 +55,9 @@ const MODES = [
   { value: 'ocean', label: 'Ocean', desc: 'The sea seen from high above', fresh: 'ocean-view' },
   { value: 'seascape', label: 'Seascape', desc: 'A misty sea in watercolor', fresh: 'sea' },
   { value: 'folds', label: 'Folds', desc: 'Smooth sheets folding over one another', fresh: 'folds' },
+  { value: 'relief', label: 'Relief', desc: 'Sculpted dark metal lit along its curves', fresh: 'relief' },
 ];
-const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds'];
+const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief'];
 /** Modes whose colors are dots you place on the canvas. */
 const SPOT_MODES = ['mesh', 'flow', 'retro', 'watercolor'];
 

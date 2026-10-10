@@ -539,6 +539,48 @@ function foldsPreset(id, name, colors, seed, f = {}, o = {}) {
     ],
   };
 }
+// ---- Sculpted light: dark, Apple-style surfaces in the Relief style, sculpted into channels, arcs,
+// waves, rings, a halo or liquid metal, lit by two low lights (cool from one side, warm from the
+// other) so only their curves catch the light. Colors: surface, body, warm light, cool light, highlight.
+const RELIEF = {
+  NAVY: ['#04060b', '#1c2740', '#b0643a', '#8fb4f0', '#f4f8ff'],
+  BRONZE: ['#080504', '#2c1b11', '#c46c34', '#efc193', '#fff4e6'],
+  GRAPHITE: ['#060607', '#2a2b30', '#6c6e75', '#c9ccd3', '#ffffff'],
+  NEON: ['#010103', '#0b0f1a', '#ffb02a', '#1f6bff', '#fff6d0'],
+  HORIZON: ['#020306', '#0e1422', '#ff8a3a', '#5aa0ff', '#ffffff'],
+  GLOW: ['#030208', '#160f2a', '#ff7a3c', '#9b6bff', '#fff1f6'],
+  TITANIUM: ['#08080a', '#2c2c30', '#a88a6a', '#d5d8de', '#ffffff'],
+  DESERT: ['#0a0705', '#33261b', '#c98f5c', '#ead2b4', '#fff8ee'],
+  MIDNIGHT: ['#03040a', '#141a33', '#7a5cff', '#6fb3ff', '#f2f6ff'],
+  GOLD: ['#060403', '#2a1d0c', '#b8741e', '#ffd27a', '#fff8e4'],
+  OBSIDIAN: ['#030304', '#1a1b20', '#3a3f4a', '#e6ebf5', '#ffffff'],
+  ULTRAMARINE: ['#01030a', '#0a1430', '#2bd1ff', '#3d5bff', '#e8f6ff'],
+};
+const RELIEF_SHAPES = [['channels', 'Channel'], ['arcs', 'Arcs'], ['ribbons', 'Waves'], ['liquid', 'Liquid'], ['rings', 'Rings'], ['halo', 'Halo']].map(([value, label]) => ({ value, label }));
+function reliefPreset(id, name, colors, seed, r = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'relief', 'gradient'], added: '2026-10-10',
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
+      shape: { mode: 'relief', zoom: 1, wrap: 'clamp', repeat: 1, cx: o.cx ?? 0.5, cy: o.cy ?? 0.5 },
+      style: { relief: { layout: 'channels', form: 'raised', scale: 0.6, angle: 0, width: 0.6, depth: 0.5, round: 1, light: 90, height: 0.15, gloss: 0.75, warm: 0.5, falloff: 0.4, sweep: 0, glow: 0, swing: 0.35, flow: 0, speed: 1, ...r } },
+      distort: { warp: 0, liquid: 0, seed, blur: o.blur ?? 0 },
+      effects: { grain: o.grain ?? 0.025, grainBlend: 'softLight', glow: o.glow ?? 0.15, glowThreshold: 0.6, vignette: o.vignette ?? 0.18 },
+      anim: { evolve: 0, drift: 0, duration: o.duration ?? 14 },
+    },
+    controls: [
+      C.stop(0, 'Surface'), C.stop(1, 'Body'), C.stop(2, 'Warm light'), C.stop(3, 'Cool light'), C.stop(4, 'Highlight'),
+      C.seg('style.relief.layout', 'Shape', RELIEF_SHAPES), C.seg('style.relief.form', 'Form', [{ value: 'raised', label: 'Raised' }, { value: 'carved', label: 'Carved' }]),
+      C.num('style.relief.scale', 'Size', 0, 1), C.num('style.relief.width', 'Width', 0, 1), C.num('style.relief.depth', 'Depth', 0, 1),
+      C.num('style.relief.round', 'Roundness', 0, 1), C.num('style.relief.angle', 'Angle', -180, 180, 1, { unit: '°' }),
+      C.num('style.relief.light', 'Light from', -180, 180, 1, { unit: '°' }), C.num('style.relief.height', 'Light height', 0, 1),
+      C.num('style.relief.gloss', 'Gloss', 0, 1), C.num('style.relief.warm', 'Warm light', 0, 1), C.num('style.relief.falloff', 'Falloff', 0, 1),
+      C.num('style.relief.glow', 'Edge glow', 0, 1), ctl.glow, ctl.grain, C.int('distort.seed', 'Seed', 0, 999),
+      C.num('style.relief.swing', 'Light swing', 0, 1, 0.01, { when: onMotion }), C.num('style.relief.flow', 'Flow', 0, 1, 0.01, { when: onMotion }),
+      C.num('style.relief.sweep', 'Sweep', 0, 1, 0.01, { when: onMotion }), C.int('style.relief.speed', 'Motion', 0, 4, { when: onMotion, hint: 'How many times the light swings and the shapes move per loop' }), ctl.speed,
+    ],
+  };
+}
 // ---- Garden Haze, from the user's motion-blurred flower references: petals and leaves swept past the
 // lens, like a photo taken while moving. Mesh points [x, y, color, role] are smeared into long streaks
 // (warp stretched along one direction, then a motion blur along the same direction), softly blurred,
@@ -1040,6 +1082,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'relief', label: 'Sculpted light' },
   { id: 'ambience', label: 'Ambience' },
   { id: 'black', label: 'Black' },
   { id: 'sea', label: 'Sea' },
@@ -1950,6 +1993,19 @@ export const SCENE_PRESETS = [
   petalsPreset('amber-poppies', 'Amber Poppies', [[0.5, 0.5, '#f0e6d4', 'Paper'], [0.34, 0.3, '#d9a35b', 'Amber'], [0.72, 0.46, '#e2b678', 'Honey'], [0.38, 0.74, '#c88a45', 'Amber']], 12, { size: 0.3, petals: 5, pigment: 0.85, wetness: 0.65 }),
   petalsPreset('sage-leaves', 'Sage Leaves', [[0.5, 0.5, '#eee8da', 'Paper'], [0.3, 0.25, '#8a9a74', 'Sage'], [0.7, 0.3, '#a3b08a', 'Pale'], [0.5, 0.55, '#7a8f86', 'Grey'], [0.22, 0.78, '#9aa983', 'Pale'], [0.76, 0.8, '#6e8469', 'Sage']], 13, { form: 'leaf', size: 0.28, pigment: 0.75 }),
   petalsPreset('single-bloom', 'Single Bloom', [[0.5, 0.5, '#f5ede6', 'Paper'], [0.5, 0.47, '#e39aa8', 'Bloom']], 14, { size: 0.38, petals: 5, pigment: 0.8, wetness: 0.6 }, { vignette: 0.12 }),
+  // ---- Sculpted light: dark Apple-style surfaces lit along their curves (the Relief style).
+  reliefPreset('navy-channel', 'Navy Channel', RELIEF.NAVY, 3, { layout: 'channels', scale: 0.62, width: 0.62, depth: 0.5, round: 1, warm: 0.55, gloss: 0.75, swing: 0.35, sweep: 0.4 }),
+  reliefPreset('bronze-channel', 'Bronze Channel', RELIEF.BRONZE, 5, { layout: 'channels', form: 'carved', scale: 0.5, width: 0.6, depth: 0.55, round: 1, warm: 0.7, gloss: 0.7, sweep: 0.3 }),
+  reliefPreset('graphite-arcs', 'Graphite Arcs', RELIEF.GRAPHITE, 11, { layout: 'arcs', scale: 0.7, width: 0.4, depth: 0.6, round: 0.12, warm: 0.35, gloss: 0.85, falloff: 0.5, sweep: 0.5 }),
+  reliefPreset('liquid-neon', 'Liquid Neon', RELIEF.NEON, 7, { layout: 'liquid', form: 'carved', scale: 0.9, width: 0.8, depth: 0.4, light: 60, height: 0, gloss: 0.9, warm: 0.8, falloff: 0.3, swing: 0.3, speed: 1 }, { glow: 0.3 }),
+  reliefPreset('halo-horizon', 'Halo Horizon', RELIEF.HORIZON, 2, { layout: 'halo', scale: 0.6, width: 0.5, depth: 0.6, round: 0.4, gloss: 0.8, warm: 0.7, glow: 0.6, falloff: 0.3, flow: 0.5, swing: 0.25 }, { glow: 0.35 }),
+  reliefPreset('glow-ring', 'Glow Ring', RELIEF.GLOW, 4, { layout: 'halo', scale: 0.75, width: 0.42, depth: 0.7, round: 0.5, gloss: 0.85, warm: 0.9, glow: 0.9, falloff: 0.2, light: 120, flow: 0.4, swing: 0.4 }, { glow: 0.5 }),
+  reliefPreset('titanium-waves', 'Titanium Waves', RELIEF.TITANIUM, 9, { layout: 'ribbons', scale: 0.62, width: 0.6, depth: 0.5, round: 0.85, gloss: 0.85, warm: 0.45, angle: -12, flow: 0.6, sweep: 0.35 }),
+  reliefPreset('desert-titanium', 'Desert Titanium', RELIEF.DESERT, 14, { layout: 'arcs', form: 'carved', scale: 0.85, width: 0.55, depth: 0.45, round: 0.9, gloss: 0.7, warm: 0.6, falloff: 0.45, sweep: 0.3 }),
+  reliefPreset('midnight-ripple', 'Midnight Ripple', RELIEF.MIDNIGHT, 6, { layout: 'rings', scale: 0.5, width: 0.6, depth: 0.55, round: 1, gloss: 0.8, warm: 0.55, light: 110, flow: 0.5, glow: 0.25 }, { cx: 0.28, cy: 0.62 }),
+  reliefPreset('liquid-gold', 'Liquid Gold', RELIEF.GOLD, 21, { layout: 'liquid', scale: 0.85, width: 0.6, depth: 0.35, light: 100, height: 0.04, gloss: 0.9, warm: 0.7, falloff: 0.35, swing: 0.3 }),
+  reliefPreset('obsidian-coil', 'Obsidian Coil', RELIEF.OBSIDIAN, 8, { layout: 'channels', form: 'carved', scale: 0.42, width: 0.5, depth: 0.7, round: 0.25, gloss: 0.9, warm: 0.25, angle: 90, falloff: 0.55, sweep: 0.6 }),
+  reliefPreset('ultramarine-flow', 'Ultramarine Flow', RELIEF.ULTRAMARINE, 33, { layout: 'liquid', form: 'carved', scale: 0.75, width: 0.7, depth: 0.45, light: 130, height: 0.02, gloss: 0.92, warm: 0.6, falloff: 0.25, swing: 0.35 }, { glow: 0.3 }),
   // ---- Flowing folds: smooth sheets of light, from the user's phone wallpaper reference.
   foldsPreset('slate-fold', 'Slate Fold', FOLDS.SLATE, 19, { sheets: 2, angle: -55, bend: 0.7, wave: 0.3 }),
   foldsPreset('sage-curve', 'Sage Curve', FOLDS.SLATE, 8, { sheets: 1, angle: 40, bend: 0.8, wave: 0.2 }),

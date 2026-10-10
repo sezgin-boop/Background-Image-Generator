@@ -354,6 +354,7 @@ export function defaultState() {
     skyline: { height: 0.5, density: 0.5, windows: 0.4, twinkle: 1, horizon: 0.7, haze: 0.5, sun: 0.4, sunX: 0.3, water: 0.6, rows: 3, city: 'downtown' },
     folds: { sheets: 2, bend: 0.5, wave: 0.4, angle: -30, softness: 0.4, rim: 0.6, shadow: 0.6, sheen: 0.4, depth: 0.6, spacing: 0.4, offset: 0, speed: 1 },
     seascape: { horizon: 0.32, haze: 0.5, waves: 0.5, glints: 0, length: 0.5, angle: -25, softness: 0.5, washes: 0.6, speed: 1 },
+    relief: { layout: 'channels', form: 'carved', scale: 0.45, angle: 0, width: 0.5, depth: 0.6, round: 0.7, light: 90, height: 0.25, gloss: 0.6, warm: 0.7, falloff: 0.4, sweep: 0, glow: 0, swing: 0.3, flow: 0, speed: 1 },
     ocean: { layout: 'coast', scale: 0.5, land: 0.45, detail: 0.6, angle: -30, shallows: 0.45, surf: 0.6, waves: 0.5, sparkle: 0.3, relief: 0.5, clouds: 0, mottle: 0, specks: 0, contours: 0, speed: 1 },
     },
     distort: {
