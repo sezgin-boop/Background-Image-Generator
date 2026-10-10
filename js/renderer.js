@@ -4,11 +4,12 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
   static OCEAN_LAYOUTS = { coast: 0, islands: 1, atoll: 2, open: 3 };
+  static RELIEF_LAYOUTS = { channels: 0, arcs: 1, ribbons: 2, liquid: 3, rings: 4, halo: 5 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -2283,6 +2284,198 @@ float foldsT(vec2 p) {
   return clamp(b, 0.0, 1.0);
 }
 
+// Relief: a dark surface sculpted into raised bands or carved channels (a serpentine, interlocking
+// arcs, ribbons, rings, a halo over a horizon) or liquid metal, lit by two grazing lights: a cool
+// one from one side and a warm one from the other, so only the curved edges catch the light, with
+// glossy highlights. Colors: the surface, its body, the warm light, the cool light, the highlight.
+// [0] layout, scale, depth, speed (cycles). [1] light angle (radians), light height, gloss, falloff.
+// [2] width, roundness, warm light, sweep. [4] angle (radians), swing, flow, carved (0/1). [5] glow.
+vec3 reliefCol(float t) {
+  return gradAt(curveAt(wrapT(t + u_offset), 2.0));
+}
+// The band profile: x runs 0 at the edge to 1 at full height. Crisp rises steeply from the edge, like
+// a tube; soft rises from the surface in a smooth curve, like a pillow pressed into it.
+// The edge is eased in over a pixel or two (ease), so the light along it is smooth, not speckled.
+float reliefProf(float inside, float b, float soft, float ease) {
+  float ins = inside >= ease ? inside : (inside > -ease ? (inside + ease) * (inside + ease) / (4.0 * ease) : 0.0);
+  float x = sat(ins / b);
+  float y = 1.0 - x;
+  return mix(1.0 - y * y * y, x * x * (3.0 - 2.0 * x), soft);
+}
+// Height (in canvas units), the distance outside the nearest band (for the glow) and how far up
+// the band a point is (0-1).
+vec3 reliefH(vec2 q, int lay, float s, float w, float rb, float D, float wob, float alpha, float flow, float ext, float ease) {
+  if (lay == 3) {
+    // Liquid metal: domain-warped noise. Over the loop its warp drifts round a small circle, so the
+    // metal flows slowly and comes back to where it started.
+    vec2 k = q / (s * 3.0);
+    vec2 orb = (0.05 + 0.25 * flow) * vec2(cos(alpha), sin(alpha));
+    vec2 wq = vec2(styleFbm(k * 0.6 + 1.7 + orb, 0.0, 2), styleFbm(k * 0.6 + 9.2 - orb.yx, 0.0, 2));
+    float n = styleFbm(k + wq * (0.4 + 1.6 * w / s), 0.0, 3);
+    return vec3(D * s * 3.0 * 0.5 * n, 1.0, sat(0.5 + 0.8 * n));
+  }
+  float d;
+  float inside;
+  if (lay == 0) {
+    // A serpentine: straight runs joined by half turns, alternating sides, rows on and on. The runs
+    // stop short of the edges of the picture, so the turns show.
+    float L = max(ext - 0.5 * s - w - 0.06, 0.3 * s);
+    float y = q.y + flow * s * 0.5 * wob;
+    if (abs(q.x) <= L) {
+      d = abs(y - s * floor(y / s + 0.5));
+    } else {
+      float off = q.x > 0.0 ? 0.5 : 1.5;
+      float yc = y - off * s;
+      yc -= 2.0 * s * floor(yc / (2.0 * s) + 0.5);
+      d = abs(length(vec2(abs(q.x) - L, yc)) - 0.5 * s);
+    }
+    inside = w - d;
+  } else if (lay == 1) {
+    // Interlocking arcs: quarter circles in each square, turned at random.
+    vec2 u = q / s;
+    vec2 id = floor(u);
+    vec2 f = fract(u) - 0.5;
+    if (hash22(id + u_seed * 0.37).x < 0.5) f.x = -f.x;
+    d = min(abs(length(f - 0.5) - 0.5), abs(length(f + 0.5) - 0.5)) * s;
+    inside = w - d;
+  } else if (lay == 2) {
+    // Ribbons: parallel waves.
+    float k = 2.2 / s;
+    float ph = 1.5 * flow * wob;
+    float off = 0.45 * s * sin(q.x * k * 0.5 + ph) + 0.18 * s * sin(q.x * k * 1.3 - 0.6 * ph + 1.3);
+    float slope = 0.45 * s * 0.5 * k * cos(q.x * k * 0.5 + ph) + 0.18 * s * 1.3 * k * cos(q.x * k * 1.3 - 0.6 * ph + 1.3);
+    float y = q.y - off;
+    d = abs(y - s * floor(y / s + 0.5)) / sqrt(1.0 + slope * slope);
+    inside = w - d;
+  } else if (lay == 4) {
+    // Rings around the center.
+    float r = length(q) + flow * s * 0.5 * wob;
+    d = abs(r - s * (floor(r / s) + 0.5));
+    inside = w - d;
+  } else {
+    // A halo: a ring floating over the rounded crest of a wave.
+    vec2 c = vec2(0.0, 0.14);
+    float R = 0.22 * s / 0.3;
+    float dr = abs(length(q - c - vec2(0.0, 0.01 * flow * wob)) - R);
+    float k = 3.0 / s;
+    float ph = flow * wob;
+    float yh = -0.2 - 0.5 * q.x * q.x + 0.025 * s / 0.3 * sin(q.x * k + ph);
+    float sl = -q.x + 0.025 * s / 0.3 * k * cos(q.x * k + ph);
+    float dh = (yh - q.y) / sqrt(1.0 + sl * sl);
+    float wr = w * 0.5;
+    float soft = sat(rb / max(w, 1e-4));
+    float rbr = min(rb, wr);
+    float hr = D * min(wr, 0.5 * s) * reliefProf(wr - dr, rbr, soft, ease);
+    float hb = max(mix(0.012, 0.07, soft), rb * 0.5);
+    float hh = D * 0.06 * reliefProf(dh, hb, soft, ease);
+    // A smooth minimum, so the glow has no seam where the ring and the crest meet.
+    float ka = 0.08;
+    float hm = sat(0.5 + 0.5 * (-dh - dr + wr) / ka);
+    d = mix(-dh, dr - wr, hm) - ka * hm * (1.0 - hm);
+    float x = max(sat((wr - dr) / max(rbr, 1e-4)), sat(dh / hb));
+    return vec3(max(hr, hh), d, x);
+  }
+  float pr = reliefProf(inside, rb, sat(rb / max(w, 1e-4)), ease);
+  return vec3(D * min(w, 0.5 * s) * pr, -inside, sat(inside / rb));
+}
+vec3 reliefView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  vec4 S4 = u_style[4];
+  float lt = u_style[3].x;
+  float cyc = S0.w;
+  float wob = cyc > 0.0 ? sin(TAU * lt * cyc) : 0.0;
+  float alpha = u_style[3].y * cyc;
+  int lay = int(S0.x + 0.5);
+  float z = max(u_zoom, 0.05);
+  float px = 1.0 / u_res.y;
+  // Spacing of the pattern (canvas units), band half-width and the rounded part of its edge.
+  float s = mix(0.08, 0.55, sat(S0.y)) * z;
+  float w = s * mix(0.06, 0.48, sat(S2.x));
+  float rb = max(w * mix(0.06, 1.0, sat(S2.y)), 2.5 * px);
+  float D = S0.z * 2.0;
+  float carve = S4.w > 0.5 ? -1.0 : 1.0;
+  // y up, so a light at 90° comes from the top.
+  p = vec2(p.x, -p.y);
+  vec2 ctr = vec2(u_center.x, -u_center.y);
+  // Shapes are sized by the shorter side of the picture, so they frame the same on a phone.
+  float m = min(u_aspect, 1.0);
+  mat2 rp = mat2(cos(S4.x), sin(S4.x), -sin(S4.x), cos(S4.x));
+  vec2 q = rp * (p - ctr) / m + u_seed * (lay == 1 || lay == 3 ? 0.013 : 0.0);
+  float e = px / m;
+  rb = max(rb, 2.5 * e);
+  // How far the picture reaches along the shapes' own x axis.
+  float span = 0.5 * (u_aspect * abs(cos(S4.x)) + abs(sin(S4.x))) / m;
+  vec3 h0 = reliefH(q, lay, s, w, rb, D, wob, alpha, S4.z, span, 1.6 * e);
+  vec3 hx = reliefH(q + rp * vec2(e, 0.0), lay, s, w, rb, D, wob, alpha, S4.z, span, 1.6 * e);
+  vec3 hy = reliefH(q + rp * vec2(0.0, e), lay, s, w, rb, D, wob, alpha, S4.z, span, 1.6 * e);
+  // The gradient in canvas axes (q is turned, so turn it back).
+  vec2 gq = vec2(hx.x - h0.x, hy.x - h0.x) / e * carve;
+  vec2 g = gq * rp;
+  // The very edge of a crisp band is near vertical; capping the slope keeps single pixels from sparkling.
+  g /= max(1.0, length(g) / 8.0);
+  vec3 n = normalize(vec3(-g, 1.0));
+  vec2 gd = vec2(hx.y - h0.y, hy.y - h0.y) * rp;
+
+  // The lights: low and grazing, the cool one swinging a little over the loop.
+  float a = S1.x + S4.y * 0.7 * wob;
+  vec2 ld = vec2(cos(a), sin(a));
+  float el = mix(0.06, 1.0, sat(S1.y));
+  vec3 L1 = normalize(vec3(ld * cos(el), sin(el)));
+  vec3 L2 = normalize(vec3(-ld * cos(el * 0.8), sin(el * 0.8)));
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  float shin = mix(6.0, 260.0, sat(S1.z) * sat(S1.z));
+  float norm = (shin + 8.0) / 64.0;
+  // Light relative to the flat surface, so the flat stays dark and only curves catch it.
+  float d1 = max(dot(n, L1) - 0.9 * L1.z, 0.0) / (1.0 - 0.9 * L1.z);
+  float d2 = max(dot(n, L2) - 0.9 * L2.z, 0.0) / (1.0 - 0.9 * L2.z);
+  float s1 = pow(max(dot(n, normalize(L1 + V)), 0.0), shin) * norm;
+  float s2 = pow(max(dot(n, normalize(L2 + V)), 0.0), shin) * norm;
+  // Falloff: the light is strongest on its own side of the picture.
+  float ext = 0.5 * length(vec2(u_aspect, 1.0));
+  float fall = mix(1.0, smoothstep(-1.2, 1.0, dot(p, ld) / ext), sat(S1.w));
+  float fall2 = mix(1.0, smoothstep(-1.2, 1.0, -dot(p, ld) / ext), sat(S1.w));
+  // Sweep: a band of brighter light crossing the picture once per loop.
+  float sw = 0.0;
+  if (S2.w > 0.0 && cyc > 0.0) {
+    vec2 sd = vec2(cos(a - 0.9), sin(a - 0.9));
+    float pos = mix(-1.6, 1.6, fract(lt)) * ext;
+    float x = (dot(p, sd) - pos) / (0.22 * ext);
+    sw = S2.w * exp(-x * x);
+  }
+  vec3 C0 = reliefCol(0.0);
+  vec3 C1 = reliefCol(0.25);
+  vec3 C2 = reliefCol(0.5);
+  vec3 C3 = reliefCol(0.75);
+  vec3 C4 = reliefCol(1.0);
+  float warm = S2.z;
+  float slopeAmt = 1.0 - n.z;
+  // The surface: dark, with a broad pool of light on the lit side, and a little body color on the curves.
+  float pool = smoothstep(-1.3, 1.1, dot(p, ld) / ext);
+  vec3 col = C0 + C1 * (0.35 * pool * pool * sat(S1.w + 0.3) + slopeAmt * 0.3);
+  // Glossier surfaces take less diffuse light, kept to the steepest curves, and more highlight.
+  float gs = sat(S1.z);
+  float pe = mix(1.5, 4.0, gs);
+  float dw = mix(1.0, 0.35, gs) * (lay == 3 ? 0.5 : 1.0);
+  col += C3 * pow(d1, pe) * dw * fall * (1.0 + sw);
+  col += C2 * pow(d2, pe + 0.5) * dw * 0.8 * warm * fall2;
+  col += mix(C3, C4, sat(s1 * 0.5)) * s1 * 0.6 * fall * (1.0 + 2.0 * sw);
+  col += mix(C2, C4, sat(s2 * 0.4)) * s2 * 0.45 * warm * fall2;
+  // Glow: light spilling from the edges into the dark around them.
+  float gl = u_style[5].x;
+  if (gl > 0.0 && lay != 3) {
+    float od = h0.y > 0.0 ? h0.y : -h0.y * 4.0;
+    float side = dot(normalize(gd + 1e-6), ld);
+    vec3 gc = mix(C2 * warm, C3, 0.5 + 0.5 * side);
+    col += gc * gl * 0.5 * exp(-od / (0.05 * s + 0.02)) * mix(fall, fall2, 0.5 - 0.5 * side);
+  }
+  // A soft knee keeps the brightest light from clipping hard.
+  col = mix(col, 1.0 - 0.25 * exp(-(col - 0.75) / 0.25), step(0.75, col));
+  tv = sat(dot(col, vec3(0.2126, 0.7152, 0.0722)));
+  return max(col, 0.0);
+}
+
 #endif
 
 // Light streaks: sharp blades of prism light in rows, each split into an orange upper edge, a white
@@ -3414,6 +3607,8 @@ void main() {
     col = watercolor(p, tv);
   } else if (u_mode == 17) {
     col = oceanView(p, tv);
+  } else if (u_mode == 20) {
+    col = reliefView(p, tv);
 #endif
   } else {
     float t;
@@ -6546,6 +6741,13 @@ void main() {
       S.set([k.sheets, k.bend, k.wave, cyc(k.speed)], 0);
       S.set([k.angle * rad, k.softness, k.rim, k.shadow], 4);
       S.set([k.sheen, k.depth, k.spacing, k.offset], 8);
+    } else if (mode === 'relief' && st.relief) {
+      const k = st.relief;
+      S.set([R.RELIEF_LAYOUTS[k.layout] ?? 0, k.scale, k.depth, cyc(k.speed)], 0);
+      S.set([k.light * rad, k.height, k.gloss, k.falloff], 4);
+      S.set([k.width, k.round, k.warm, k.sweep || 0], 8);
+      S.set([k.angle * rad, k.swing, k.flow, k.form === 'carved' ? 1 : 0], 16);
+      S[20] = k.glow || 0;
     } else if (mode === 'seascape' && st.seascape) {
       const k = st.seascape;
       S.set([k.horizon, k.haze, k.waves, cyc(k.speed)], 0);
