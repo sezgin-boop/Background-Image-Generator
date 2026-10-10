@@ -263,10 +263,10 @@ export function styleControls(store) {
     R('folds', 'rim', { label: 'Filament', min: 0, max: 1, step: 0.01, format: offOr, hint: 'A thin bright line running alongside the front sheet' }),
     R('folds', 'speed', { label: 'Sway', min: 0, max: 4, step: 1, integer: true, when: (s) => is('folds')(s) && motion(s), hint: 'How many times the sheets sway per loop', format: cycles('Still') }),
     // Relief
-    segmented(store, { path: 'style.relief.layout', label: 'Shape', when: is('relief'), hint: 'A serpentine channel, interlocking arcs, waves, liquid metal, rings, or a halo over a horizon', options: [
-      { value: 'channels', label: 'Channel' }, { value: 'arcs', label: 'Arcs' }, { value: 'ribbons', label: 'Waves' }, { value: 'liquid', label: 'Liquid' }, { value: 'rings', label: 'Rings' }, { value: 'halo', label: 'Halo' },
+    segmented(store, { path: 'style.relief.layout', label: 'Shape', when: is('relief'), hint: 'Glowing channels with light pooled in their wells, interlocking slabs with hairline edges, liquid metal, a glowing wave crest, or sculpted channels, arcs and waves', options: [
+      { value: 'wells', label: 'Wells' }, { value: 'slabs', label: 'Slabs' }, { value: 'liquid', label: 'Liquid' }, { value: 'crest', label: 'Crest' }, { value: 'channels', label: 'Channel' }, { value: 'arcs', label: 'Arcs' }, { value: 'ribbons', label: 'Waves' },
     ] }),
-    segmented(store, { path: 'style.relief.form', label: 'Form', when: is('relief'), hint: 'Shapes standing out of the surface, or pressed into it', options: [
+    segmented(store, { path: 'style.relief.form', label: 'Form', when: (s) => is('relief')(s) && ['channels', 'arcs', 'ribbons', 'liquid'].includes(s.style.relief.layout), hint: 'Shapes standing out of the surface, or pressed into it', options: [
       { value: 'raised', label: 'Raised' }, { value: 'carved', label: 'Carved' },
     ] }),
     R('relief', 'scale', { label: 'Size', min: 0, max: 1, step: 0.01 }),
