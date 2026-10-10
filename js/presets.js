@@ -543,10 +543,10 @@ function foldsPreset(id, name, colors, seed, f = {}, o = {}) {
 // waves, rings, a halo or liquid metal, lit by two low lights (cool from one side, warm from the
 // other) so only their curves catch the light. Colors: surface, body, warm light, cool light, highlight.
 const RELIEF = {
-  NAVY: ['#020308', '#141a2c', '#5c3a24', '#9aa6d8', '#f2f3fa'],
-  COPPER: ['#030202', '#2a1810', '#16223a', '#d89060', '#ffe6d2'],
-  SILVER: ['#030304', '#1c1e24', '#2c3a52', '#b8bcc8', '#f6f7fa'],
-  GRAPHITE: ['#0b0b0c', '#2b2b2e', '#56565a', '#a6a6aa', '#ffffff'],
+  NAVY: ['#010206', '#18203c', '#7a5236', '#a2b0e6', '#f4f6ff'],
+  COPPER: ['#030101', '#341a0c', '#1a2848', '#e8925a', '#ffe4cc'],
+  SILVER: ['#020203', '#1e2128', '#34466a', '#c4c8d4', '#ffffff'],
+  GRAPHITE: ['#0b0b0b', '#2a2a2b', '#56565a', '#a6a6aa', '#ffffff'],
   ONYX: ['#050505', '#232323', '#444444', '#8f8f8f', '#f4f4f4'],
   DESERT: ['#100d0a', '#3a3128', '#6e5d4a', '#d8c4a8', '#fff8ee'],
   MIDNIGHT: ['#070a12', '#1f2638', '#3a4a70', '#9fb0d8', '#eef2ff'],

@@ -2541,8 +2541,8 @@ float reliefPockets(vec2 u, float hW, float hH, float sc, float seed, float fh, 
         float mI = smoothstep(0.0, 0.01, -dw);
         float lower = smoothstep(cU.y, cU.y - 0.6 * bU.y, u.y);
         fl.x = mI * lower * exp(-(sdU * sdU) / (0.0038 * 0.0038));
-        fl.y = mI * lower * exp(-abs(sdU) / 0.016);
-        fl.z = sdU > 0.0 ? mI * smoothstep(0.0, 0.008, sdU) * exp(-sdU / max(0.4 * (yF - yb), 0.02)) : 0.0;
+        fl.y = mI * lower * exp(-abs(sdU) / 0.01);
+        fl.z = sdU > 0.0 ? mI * smoothstep(0.0, 0.008, sdU) * exp(-sdU / max(0.28 * (yF - yb), 0.02)) : 0.0;
         fl.w = sdU < 0.0 ? mI * exp(-(u.y - yF) / max(0.16 * (y - yF), 0.015)) * smoothstep(0.0, 0.01, -sdU) : 0.0;
       }
       y = yb - wt;
@@ -2613,20 +2613,20 @@ vec3 reliefView(vec2 p, out float tv) {
       float lwr = mix(0.0075, 0.003, sat(S1.z));
       lwr = max(lwr, 1.2 * e);
       float core = exp(-(d0 * d0) / (lwr * lwr));
-      float halo = exp(-abs(d0) / 0.016);
+      float halo = exp(-abs(d0) / 0.009);
       col = C0;
       if (d0 < 0.0) {
         // Inside a pocket: near black, a little lighter away from the rim.
-        col += C1 * 0.05 * smoothstep(0.0, 0.1, -d0);
+        col += C1 * 0.03 * smoothstep(0.0, 0.1, -d0);
       } else {
         // The surface: black, its rounded lip catching a little light by the rim.
-        col += C1 * 0.55 * exp(-d0 / 0.022) * (0.4 + 0.6 * facing);
+        col += C1 * 0.4 * exp(-d0 / 0.011) * (0.4 + 0.6 * facing);
       }
       col += mix(C3, C4, 0.4) * core * bright * 0.75 + C3 * halo * bright * (0.03 + 0.16 * gl);
       float breathe = 1.0 + 0.15 * S4.z * wob;
       float fd = 0.4 + 1.2 * sat(S0.z);
       col += (mix(C3, C4, 0.6) * fl.x + C3 * fl.y * 0.3) * fd * breathe;
-      col += C2 * fl.z * S2.z * 1.1 * breathe + mix(C1, C3, 0.45) * fl.w * 0.5 * fd;
+      col += C2 * fl.z * S2.z * 1.9 * breathe + mix(C1, C3, 0.5) * fl.w * 0.55 * fd;
     } else if (lay == 5) {
       // Slabs: hairlines of light along the slabs' curved edges, brightest toward the middle of the
       // picture and where they face the light, with a soft sheen beside them.
@@ -2644,8 +2644,8 @@ vec3 reliefView(vec2 p, out float tv) {
       float core = exp(-(fW * fW) / (lw * lw));
       float contrast = 0.3 + 1.2 * sat(S0.z);
       float bright = (0.08 + 0.92 * facing * facing) * (0.12 + 0.88 * mid);
-      col += C1 * contrast * (0.2 + 0.3 * exp(-fW / 0.09) * bright);
-      col += mix(C3, C4, 0.25) * core * bright + C3 * exp(-fW / 0.012) * bright * (0.05 + 0.35 * gl);
+      col += C1 * contrast * (0.03 + 0.25 * exp(-fW / 0.09) * bright);
+      col += mix(C3, C4, 0.25) * core * bright * 0.8 + C3 * exp(-fW / 0.01) * bright * (0.04 + 0.28 * gl);
     } else {
       // Crest: the rounded crest of a dark wave, a hot line of light along it with warm light under it
       // and a cool fringe and glow over it, brightest where the light falls.
