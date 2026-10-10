@@ -543,20 +543,20 @@ function foldsPreset(id, name, colors, seed, f = {}, o = {}) {
 // waves, rings, a halo or liquid metal, lit by two low lights (cool from one side, warm from the
 // other) so only their curves catch the light. Colors: surface, body, warm light, cool light, highlight.
 const RELIEF = {
-  NAVY: ['#04060b', '#1c2740', '#b0643a', '#8fb4f0', '#f4f8ff'],
-  BRONZE: ['#080504', '#2c1b11', '#c46c34', '#efc193', '#fff4e6'],
-  GRAPHITE: ['#060607', '#2a2b30', '#6c6e75', '#c9ccd3', '#ffffff'],
-  NEON: ['#010103', '#0b0f1a', '#ffb02a', '#1f6bff', '#fff6d0'],
-  HORIZON: ['#020306', '#0e1422', '#ff8a3a', '#5aa0ff', '#ffffff'],
-  GLOW: ['#030208', '#160f2a', '#ff7a3c', '#9b6bff', '#fff1f6'],
-  TITANIUM: ['#08080a', '#2c2c30', '#a88a6a', '#d5d8de', '#ffffff'],
-  DESERT: ['#0a0705', '#33261b', '#c98f5c', '#ead2b4', '#fff8ee'],
-  MIDNIGHT: ['#03040a', '#141a33', '#7a5cff', '#6fb3ff', '#f2f6ff'],
-  GOLD: ['#060403', '#2a1d0c', '#b8741e', '#ffd27a', '#fff8e4'],
-  OBSIDIAN: ['#030304', '#1a1b20', '#3a3f4a', '#e6ebf5', '#ffffff'],
-  ULTRAMARINE: ['#01030a', '#0a1430', '#2bd1ff', '#3d5bff', '#e8f6ff'],
+  NAVY: ['#03040a', '#1a2030', '#6a3a22', '#a4b4ee', '#f6f7ff'],
+  COPPER: ['#060403', '#2a1a12', '#1e2c48', '#e48a52', '#ffe2c8'],
+  SILVER: ['#040406', '#24262c', '#3a4a66', '#c4cad6', '#ffffff'],
+  GRAPHITE: ['#0a0a0a', '#2a2a2a', '#555555', '#a0a0a0', '#ffffff'],
+  MIDNIGHT: ['#05070d', '#1e2638', '#3a4a70', '#8ea2d0', '#eef2ff'],
+  TITANIUM: ['#0c0b0a', '#2e2a26', '#6a5a48', '#bfb2a2', '#fff8ee'],
+  NEON: ['#000000', '#0a0f1c', '#ffa21a', '#1e78ff', '#fff4c8'],
+  EMBER: ['#000000', '#140806', '#ffc23a', '#ff4a1e', '#fff0d0'],
+  AURORA: ['#000000', '#0a0816', '#ff5fb4', '#22d3c5', '#f2fff8'],
+  CREST: ['#030407', '#262b38', '#ff8a3c', '#a9b8ff', '#ffffff'],
+  VIOLET: ['#040309', '#2a2440', '#ff6aa8', '#a27cff', '#fff4fb'],
+  ICE: ['#020509', '#1c2a36', '#7ad8ff', '#9ec8ff', '#ffffff'],
 };
-const RELIEF_SHAPES = [['channels', 'Channel'], ['arcs', 'Arcs'], ['ribbons', 'Waves'], ['liquid', 'Liquid'], ['rings', 'Rings'], ['halo', 'Halo']].map(([value, label]) => ({ value, label }));
+const RELIEF_SHAPES = [['wells', 'Wells'], ['slabs', 'Slabs'], ['liquid', 'Liquid'], ['crest', 'Crest'], ['channels', 'Channel'], ['arcs', 'Arcs'], ['ribbons', 'Waves']].map(([value, label]) => ({ value, label }));
 function reliefPreset(id, name, colors, seed, r = {}, o = {}) {
   return {
     id, name, tags: ['new', 'relief', 'gradient'], added: '2026-10-10',
@@ -1993,19 +1993,19 @@ export const SCENE_PRESETS = [
   petalsPreset('amber-poppies', 'Amber Poppies', [[0.5, 0.5, '#f0e6d4', 'Paper'], [0.34, 0.3, '#d9a35b', 'Amber'], [0.72, 0.46, '#e2b678', 'Honey'], [0.38, 0.74, '#c88a45', 'Amber']], 12, { size: 0.3, petals: 5, pigment: 0.85, wetness: 0.65 }),
   petalsPreset('sage-leaves', 'Sage Leaves', [[0.5, 0.5, '#eee8da', 'Paper'], [0.3, 0.25, '#8a9a74', 'Sage'], [0.7, 0.3, '#a3b08a', 'Pale'], [0.5, 0.55, '#7a8f86', 'Grey'], [0.22, 0.78, '#9aa983', 'Pale'], [0.76, 0.8, '#6e8469', 'Sage']], 13, { form: 'leaf', size: 0.28, pigment: 0.75 }),
   petalsPreset('single-bloom', 'Single Bloom', [[0.5, 0.5, '#f5ede6', 'Paper'], [0.5, 0.47, '#e39aa8', 'Bloom']], 14, { size: 0.38, petals: 5, pigment: 0.8, wetness: 0.6 }, { vignette: 0.12 }),
-  // ---- Sculpted light: dark Apple-style surfaces lit along their curves (the Relief style).
-  reliefPreset('navy-channel', 'Navy Channel', RELIEF.NAVY, 3, { layout: 'channels', scale: 0.62, width: 0.62, depth: 0.5, round: 1, warm: 0.55, gloss: 0.75, swing: 0.35, sweep: 0.4 }),
-  reliefPreset('bronze-channel', 'Bronze Channel', RELIEF.BRONZE, 5, { layout: 'channels', form: 'carved', scale: 0.5, width: 0.6, depth: 0.55, round: 1, warm: 0.7, gloss: 0.7, sweep: 0.3 }),
-  reliefPreset('graphite-arcs', 'Graphite Arcs', RELIEF.GRAPHITE, 11, { layout: 'arcs', scale: 0.7, width: 0.4, depth: 0.6, round: 0.12, warm: 0.35, gloss: 0.85, falloff: 0.5, sweep: 0.5 }),
-  reliefPreset('liquid-neon', 'Liquid Neon', RELIEF.NEON, 7, { layout: 'liquid', form: 'carved', scale: 0.9, width: 0.8, depth: 0.4, light: 60, height: 0, gloss: 0.9, warm: 0.8, falloff: 0.3, swing: 0.3, speed: 1 }, { glow: 0.3 }),
-  reliefPreset('halo-horizon', 'Halo Horizon', RELIEF.HORIZON, 2, { layout: 'halo', scale: 0.6, width: 0.5, depth: 0.6, round: 0.4, gloss: 0.8, warm: 0.7, glow: 0.6, falloff: 0.3, flow: 0.5, swing: 0.25 }, { glow: 0.35 }),
-  reliefPreset('glow-ring', 'Glow Ring', RELIEF.GLOW, 4, { layout: 'halo', scale: 0.75, width: 0.42, depth: 0.7, round: 0.5, gloss: 0.85, warm: 0.9, glow: 0.9, falloff: 0.2, light: 120, flow: 0.4, swing: 0.4 }, { glow: 0.5 }),
-  reliefPreset('titanium-waves', 'Titanium Waves', RELIEF.TITANIUM, 9, { layout: 'ribbons', scale: 0.62, width: 0.6, depth: 0.5, round: 0.85, gloss: 0.85, warm: 0.45, angle: -12, flow: 0.6, sweep: 0.35 }),
-  reliefPreset('desert-titanium', 'Desert Titanium', RELIEF.DESERT, 14, { layout: 'arcs', form: 'carved', scale: 0.85, width: 0.55, depth: 0.45, round: 0.9, gloss: 0.7, warm: 0.6, falloff: 0.45, sweep: 0.3 }),
-  reliefPreset('midnight-ripple', 'Midnight Ripple', RELIEF.MIDNIGHT, 6, { layout: 'rings', scale: 0.5, width: 0.6, depth: 0.55, round: 1, gloss: 0.8, warm: 0.55, light: 110, flow: 0.5, glow: 0.25 }, { cx: 0.28, cy: 0.62 }),
-  reliefPreset('liquid-gold', 'Liquid Gold', RELIEF.GOLD, 21, { layout: 'liquid', scale: 0.85, width: 0.6, depth: 0.35, light: 100, height: 0.04, gloss: 0.9, warm: 0.7, falloff: 0.35, swing: 0.3 }),
-  reliefPreset('obsidian-coil', 'Obsidian Coil', RELIEF.OBSIDIAN, 8, { layout: 'channels', form: 'carved', scale: 0.42, width: 0.5, depth: 0.7, round: 0.25, gloss: 0.9, warm: 0.25, angle: 90, falloff: 0.55, sweep: 0.6 }),
-  reliefPreset('ultramarine-flow', 'Ultramarine Flow', RELIEF.ULTRAMARINE, 33, { layout: 'liquid', form: 'carved', scale: 0.75, width: 0.7, depth: 0.45, light: 130, height: 0.02, gloss: 0.92, warm: 0.6, falloff: 0.25, swing: 0.35 }, { glow: 0.3 }),
+  // ---- Sculpted light: dark Apple-style wallpapers drawn in lines of light (the Relief style).
+  reliefPreset('navy-wells', 'Navy Wells', RELIEF.NAVY, 1, { layout: 'wells', scale: 0.5, width: 0.4, depth: 0.6, warm: 0.9, gloss: 0.7, glow: 0.5, height: 0.45, swing: 0.5, flow: 0.5 }, { glow: 0.3 }),
+  reliefPreset('copper-wells', 'Copper Wells', RELIEF.COPPER, 1, { layout: 'wells', scale: 0.5, width: 0.4, depth: 0.6, warm: 1, gloss: 0.7, glow: 0.5, height: 0.45, swing: 0.5, flow: 0.5 }, { glow: 0.3 }),
+  reliefPreset('silver-wells', 'Silver Wells', RELIEF.SILVER, 4, { layout: 'wells', scale: 0.42, width: 0.3, depth: 0.5, warm: 0.8, gloss: 0.8, glow: 0.4, height: 0.4, swing: 0.5, flow: 0.5 }, { glow: 0.3 }),
+  reliefPreset('graphite-slabs', 'Graphite Slabs', RELIEF.GRAPHITE, 0, { layout: 'slabs', scale: 0.5, depth: 0.4, gloss: 0.8, glow: 0.4, light: 60, falloff: 0.5, swing: 0.5 }, { glow: 0.1, vignette: 0.1 }),
+  reliefPreset('midnight-slabs', 'Midnight Slabs', RELIEF.MIDNIGHT, 1, { layout: 'slabs', scale: 0.5, depth: 0.45, gloss: 0.8, glow: 0.5, light: 60, falloff: 0.5, swing: 0.5 }, { glow: 0.15, vignette: 0.1 }),
+  reliefPreset('titanium-slabs', 'Titanium Slabs', RELIEF.TITANIUM, 2, { layout: 'slabs', scale: 0.55, depth: 0.45, gloss: 0.8, glow: 0.4, light: 120, falloff: 0.5, swing: 0.5 }, { glow: 0.1, vignette: 0.1 }),
+  reliefPreset('liquid-neon', 'Liquid Neon', RELIEF.NEON, 21, { layout: 'liquid', scale: 1, width: 0.5, depth: 1, gloss: 0.7, warm: 0.9, light: 120, height: 0.05, falloff: 0.1, swing: 0.2 }, { glow: 0.3, vignette: 0.05 }),
+  reliefPreset('liquid-ember', 'Liquid Ember', RELIEF.EMBER, 9, { layout: 'liquid', scale: 1, width: 0.6, depth: 1, gloss: 0.72, warm: 0.9, light: 40, height: 0.05, falloff: 0.1, swing: 0.2 }, { glow: 0.3, vignette: 0.05 }),
+  reliefPreset('liquid-aurora', 'Liquid Aurora', RELIEF.AURORA, 33, { layout: 'liquid', scale: 0.95, width: 0.55, depth: 1, gloss: 0.72, warm: 0.8, light: 150, height: 0.05, falloff: 0.1, swing: 0.2 }, { glow: 0.3, vignette: 0.05 }),
+  reliefPreset('ember-crest', 'Ember Crest', RELIEF.CREST, 3, { layout: 'crest', scale: 0.9, width: 0.55, depth: 0.45, warm: 0.85, gloss: 0.8, glow: 0.6, light: 80, swing: 0.4, flow: 0.5 }, { glow: 0.4, vignette: 0.2 }),
+  reliefPreset('violet-crest', 'Violet Crest', RELIEF.VIOLET, 5, { layout: 'crest', scale: 0.8, width: 0.5, depth: 0.4, warm: 0.8, gloss: 0.8, glow: 0.7, light: 100, swing: 0.4, flow: 0.5 }, { glow: 0.45, vignette: 0.2 }),
+  reliefPreset('ice-crest', 'Ice Crest', RELIEF.ICE, 8, { layout: 'crest', scale: 0.7, width: 0.45, depth: 0.5, warm: 0.6, gloss: 0.8, glow: 0.6, light: 60, swing: 0.4, flow: 0.5 }, { glow: 0.4, vignette: 0.2 }),
   // ---- Flowing folds: smooth sheets of light, from the user's phone wallpaper reference.
   foldsPreset('slate-fold', 'Slate Fold', FOLDS.SLATE, 19, { sheets: 2, angle: -55, bend: 0.7, wave: 0.3 }),
   foldsPreset('sage-curve', 'Sage Curve', FOLDS.SLATE, 8, { sheets: 1, angle: 40, bend: 0.8, wave: 0.2 }),
