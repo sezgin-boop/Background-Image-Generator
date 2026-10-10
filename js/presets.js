@@ -373,16 +373,16 @@ const oceanControls = (pts) => [
   C.num('anim.meshMotion', 'Drift', 0, 1, 0.01, { when: onMotion, hint: 'How far the washes drift per loop' }), ctl.speed,
 ];
 // ---- Rusted Horizons, from the user's textured-gradient references: a cream-to-rust bleed whose
-// colors run down in fine vertical drips over scratched, speckled plaster (strong warp, stretched
-// tall, at a fine scale), and soft bands of color like a painted horizon, their edges feathered
-// the same way but barely, on paper. Stops [pos, color, role], top to bottom.
+// colors run softly into each other, and soft bands of color like a painted horizon, their edges
+// feathered the same way but barely. Clean, without the paper (its Texture slider brings it back),
+// except Magenta Line, which keeps it. Stops [pos, color, role], top to bottom.
 const rustStops = (list) => stops(list.map(([pos, color]) => [pos, color]));
 const rustBleed = (list, o = {}) => ({
   gradient: { space: 'oklab', stops: rustStops(list) },
   shape: { mode: 'linear', angle: 90, zoom: 1 },
-  distort: filmDistort({ warp: o.warp ?? 0.18, warpScale: 3, warpDetail: 4, warpStretch: 1, warpStretchAngle: 90, blur: 0.05, seed: o.seed ?? 3 }),
+  distort: filmDistort({ warp: o.warp ?? 0.12, warpScale: 3, warpDetail: 4, warpStretch: 0, warpStretchAngle: 90, blur: 0.12, seed: o.seed ?? 3 }),
   effects: filmEffects({ grain: 0.07 }),
-  texture: { type: 'scratched', amount: 0.35, marks: 'light' },
+  texture: { type: 'paper', amount: 0, marks: 'both' },
   anim: filmAnim({ drift: 0.03, duration: 14 }),
 });
 const rustBands = (list, o = {}) => ({
@@ -390,7 +390,7 @@ const rustBands = (list, o = {}) => ({
   shape: { mode: 'linear', angle: 90, zoom: 1 },
   distort: filmDistort({ warp: o.warp ?? 0.05, warpScale: 3, warpDetail: 4, warpStretch: 1, warpStretchAngle: 90, blur: 0.25, seed: o.seed ?? 3 }),
   effects: filmEffects({ grain: 0.06 }),
-  texture: { type: 'paper', amount: 0.45, marks: 'both' },
+  texture: { type: 'paper', amount: o.paper ?? 0, marks: 'both' },
   anim: filmAnim({ drift: 0.03, duration: 14 }),
 });
 const OCEAN = {
@@ -2128,6 +2128,13 @@ export const SCENE_PRESETS = [
   },
   // ---- Rusted Horizons: the user's textured-gradient references, a vertical bleed and horizon bands.
   {
+    id: 'magenta-line',
+    name: 'Magenta Line',
+    tags: ['new', 'rust', 'film', 'gradient'],
+    state: rustBands(RUST.MAGENTA_LINE, { paper: 0.45 }),
+    controls: rustControls(RUST.MAGENTA_LINE),
+  },
+  {
     id: 'rust-bleed',
     name: 'Rust Bleed',
     tags: ['new', 'rust', 'film', 'gradient'],
@@ -2147,13 +2154,6 @@ export const SCENE_PRESETS = [
     tags: ['new', 'rust', 'film', 'gradient'],
     state: rustBleed(RUST.EMBER_DYE, { seed: 12 }),
     controls: rustControls(RUST.EMBER_DYE),
-  },
-  {
-    id: 'magenta-line',
-    name: 'Magenta Line',
-    tags: ['new', 'rust', 'film', 'gradient'],
-    state: rustBands(RUST.MAGENTA_LINE),
-    controls: rustControls(RUST.MAGENTA_LINE),
   },
   {
     id: 'ochre-line',

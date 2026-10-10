@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-10',
+    date: '2026-10-10',
+    title: 'Cleaner Rusted Horizons',
+    summary: 'The Rusted Horizons backgrounds are now clean and smooth, without the paper texture or the long drips, and Magenta Line (which keeps its paper) leads the group.',
+    items: [
+      {
+        icon: 'palette', tone: 'amber', title: 'Cleaner Rusted Horizons',
+        short: 'No paper or drips; Magenta Line first, with its paper.',
+        text: 'Rust Bleed, Copper Drip, Ember Dye and Lavender Ash now bleed softly into each other instead of running down in long drips, and every Rusted Horizons background is clean, without the paper texture, so they play smoother too. Magenta Line keeps its paper and now comes first in the group. Want the paper back on any of them? Raise its Texture slider.',
+        try: { type: 'preset', id: 'magenta-line' },
+      },
+    ],
+  },
+  {
     id: '2026-10-09',
     date: '2026-10-09',
     title: 'Hueloop for Figma, and a simpler Studio on phones',
