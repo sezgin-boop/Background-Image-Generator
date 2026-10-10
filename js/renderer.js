@@ -9,6 +9,7 @@ export class Renderer {
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
   static OCEAN_LAYOUTS = { coast: 0, islands: 1, atoll: 2, open: 3 };
+  static RELIEF_SLABS = { interlock: 0, steps: 1, arches: 2, capsules: 3 };
   static RELIEF_LAYOUTS = { channels: 0, arcs: 1, ribbons: 2, liquid: 3, wells: 4, slabs: 5, crest: 6 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
@@ -2363,67 +2364,6 @@ float reliefSeg(vec2 p, vec2 a, vec2 b) {
   vec2 ba = b - a;
   return length(pa - ba * sat(dot(pa, ba) / dot(ba, ba)));
 }
-// Wells: a ribbon winding down the picture in rows of uneven spacing (tight loops, then deep wells),
-// inside a frame. Returns the distance to the ribbon's centre line; with full, fl gets the light
-// pooled in the well the point is in: x the floor line, y its halo, z the glow under it, w the
-// cool light just under and over it.
-float reliefWells(vec2 u, float hW, float hH, float s, float hw, float seed, float lw, float fh, bool full, out vec4 fl) {
-  fl = vec4(0.0);
-  float fi = 0.035;
-  float L = hW - 0.13;
-  float top = hH - 0.13;
-  float bot = -hH + 0.13;
-  float g[13];
-  float sum = 0.0;
-  int n = 0;
-  for (int i = 0; i < 13; i++) {
-    float h = hash22(vec2(float(i) * 3.7 + seed * 0.37, seed * 0.13 + 0.5)).x;
-    // The first rows are tight loops more often, the later ones deep wells.
-    float gi = h < (i < 3 ? 0.6 : 0.3) ? 0.42 : (h < 0.72 ? 1.4 : 2.3);
-    g[i] = gi * s;
-    sum += g[i];
-    n = i + 1;
-    if (sum >= top - bot) break;
-  }
-  float k = (top - bot) / max(sum, 1e-3);
-  float flip = hash22(vec2(seed * 0.71, 2.1)).x < 0.5 ? 1.0 : -1.0;
-  float d = abs(reliefBox(u, vec2(hW - fi, hH - fi), 0.12));
-  d = min(d, reliefSeg(u, vec2(0.0, top), vec2(-flip * (hW - fi), top)));
-  float yT = top;
-  for (int i = 0; i < 13; i++) {
-    if (i >= n) break;
-    float yB = yT - g[i] * k;
-    float side = (i % 2 == 0 ? 1.0 : -1.0) * flip;
-    vec2 q = vec2(u.x * side, u.y);
-    float r = min(0.1, 0.5 * (yT - yB));
-    float B = hW + 1.0;
-    float di = q.x >= 0.0 ? abs(reliefBox(q - vec2(0.5 * (L - B), 0.5 * (yT + yB)), vec2(0.5 * (L + B), 0.5 * (yT - yB)), r))
-      : min(length(q - vec2(0.0, yT)), length(q - vec2(0.0, yB)));
-    d = min(d, di);
-    if (i == n - 1) d = min(d, reliefSeg(u, vec2(0.0, yB), vec2(-side * (hW - fi), yB)));
-    if (full && u.y <= yT + hw && u.y > yB - hw && g[i] > 0.9 * s) {
-      // The well: between the two rows, closed by the turn on one side and the frame on the other.
-      float x0 = -(hW - fi) + hw;
-      float x1 = L - hw;
-      vec2 cI = vec2(0.5 * (x0 + x1), 0.5 * (yT + yB));
-      vec2 hbI = vec2(0.5 * (x1 - x0), 0.5 * (yT - yB) - hw);
-      float rI = max(r - hw, 0.02);
-      float sdI = reliefBox(q - cI, hbI, rI);
-      float yF = yB + hw + fh * (yT - yB - 2.0 * hw);
-      float sdL = reliefBox(vec2(q.x, yF) - cI, hbI, rI);
-      float lm = smoothstep(0.0, 0.08, -sdL);
-      float mI = smoothstep(0.0, 0.02, -sdI);
-      float dy = u.y - yF;
-      float wide = smoothstep(0.0, 0.3, hbI.x - abs(q.x - cI.x)) * mI;
-      fl.x = mI * lm * exp(-(dy * dy) / (lw * lw));
-      fl.y = mI * lm * exp(-abs(dy) / 0.014);
-      fl.z = dy < 0.0 ? wide * smoothstep(0.0, -0.03, dy) * exp(dy / max(0.9 * (yF - yB - hw), 0.01)) : 0.0;
-      fl.w = mI * lm * (dy < 0.0 ? exp(dy / 0.012) : 0.3 * exp(-dy / 0.05));
-    }
-    yT = yB;
-  }
-  return d;
-}
 // A quarter arc: centre c, radius R, the quarter facing (qx, qy) (each 1 or -1).
 float reliefArc(vec2 p, vec2 c, float R, vec2 qd) {
   vec2 v = p - c;
@@ -2445,7 +2385,7 @@ float reliefHook(vec2 p) {
 }
 // Rows: an interlocking pair (0.69 tall) or a plain slab's top edge running across with its corners
 // turning down at the sides (0.39 tall), in a repeating order, every other pair mirrored.
-float reliefSlabs(vec2 p, float seed) {
+float reliefInterlock(vec2 p, float seed) {
   float d = 1e5;
   float y = 0.0;
   for (int i = 0; i < 14; i++) {
@@ -2467,6 +2407,146 @@ float reliefSlabs(vec2 p, float seed) {
     }
     y += h;
     if (y > p.y + 0.6) break;
+  }
+  return d;
+}
+// Steps: terraces, each edge running across and stepping down partway through two quarter turns,
+// the steps taking turns left and right.
+float reliefSteps(vec2 p, float seed) {
+  float d = 1e5;
+  float h = 0.36;
+  float H = 0.2;
+  float R = 0.08;
+  float i0 = floor(p.y / h);
+  for (int k = -2; k <= 1; k++) {
+    float i = i0 + float(k);
+    float y = i * h;
+    vec2 hk = hash22(vec2(i * 3.1 + seed, 1.7));
+    float side = mod(i, 2.0) < 0.5 ? 1.0 : -1.0;
+    float xc = -0.05 + 0.3 * (hk.x - 0.5);
+    vec2 q = vec2(p.x * side, p.y - y);
+    d = min(d, reliefSeg(q, vec2(-2.0, 0.0), vec2(xc - R, 0.0)));
+    d = min(d, reliefArc(q, vec2(xc - R, R), R, vec2(1.0, -1.0)));
+    d = min(d, reliefSeg(q, vec2(xc, R), vec2(xc, H - R)));
+    d = min(d, reliefArc(q, vec2(xc + R, H - R), R, vec2(-1.0, 1.0)));
+    d = min(d, reliefSeg(q, vec2(xc + R, H), vec2(2.0, H)));
+  }
+  return d;
+}
+// Arches: tall arched panels in two columns, the columns half a panel apart, like a colonnade.
+float reliefArches(vec2 p, float seed) {
+  float d = 1e5;
+  float h = 0.62;
+  float w = 0.24;
+  for (int c = 0; c < 2; c++) {
+    float xc = c == 0 ? -0.25 : 0.25;
+    float off = c == 0 ? 0.0 : 0.5 * h + 0.1 * fract(seed * 0.37);
+    float i0 = floor((p.y - off) / h);
+    for (int k = -1; k <= 1; k++) {
+      float y = (i0 + float(k)) * h + off;
+      vec2 q = p - vec2(xc, y + w);
+      // A half circle on top, straight sides down to the next arch.
+      float da = q.y < 0.0 ? abs(length(q) - w) : abs(abs(q.x) - w) + max(q.y - (h - w - 0.02), 0.0);
+      d = min(d, da);
+    }
+  }
+  return d;
+}
+// Capsules: long pills in staggered rows, like a wall of rounded bricks.
+float reliefCapsules(vec2 p, float seed) {
+  float d = 1e5;
+  float h = 0.27;
+  float r = 0.115;
+  float i0 = floor(p.y / h);
+  for (int k = -1; k <= 1; k++) {
+    float i = i0 + float(k);
+    float y = (i + 0.5) * h;
+    vec2 hk = hash22(vec2(i * 1.7 + seed, 4.3));
+    // Two pills per row with the gap between them moving from row to row.
+    float g = -0.3 + 0.6 * hk.x;
+    float a0 = -1.2;
+    float a1 = g - 0.02;
+    float b0 = g + 0.02;
+    float b1 = 1.2;
+    d = min(d, abs(reliefSeg(p, vec2(a0 + r, y), vec2(a1 - r, y)) - r));
+    d = min(d, abs(reliefSeg(p, vec2(b0 + r, y), vec2(b1 - r, y)) - r));
+  }
+  return d;
+}
+float reliefSlabs(vec2 p, float seed, int kind) {
+  if (kind == 1) return reliefSteps(p, seed);
+  if (kind == 2) return reliefArches(p, seed);
+  if (kind == 3) return reliefCapsules(p, seed);
+  return reliefInterlock(p, seed);
+}
+float reliefChannels(vec2 u, float y0, int nr, float xL, float xR, float cs, float side) {
+  float d = 1e5;
+  for (int k = 0; k < 4; k++) {
+    if (k >= nr) break;
+    float yk = y0 - float(k) * cs;
+    d = min(d, reliefSeg(u, vec2(xL, yk), vec2(xR, yk)));
+    if (k < nr - 1) {
+      // The turn: a half circle on alternate sides.
+      float sd = mod(float(k), 2.0) < 0.5 ? side : -side;
+      vec2 c = vec2(sd > 0.0 ? xR : xL, yk - 0.5 * cs);
+      vec2 v = u - c;
+      d = min(d, v.x * sd >= 0.0 ? abs(length(v) - 0.5 * cs) : 1e5);
+    }
+  }
+  return d;
+}
+float reliefPockets(vec2 u, float hW, float hH, float sc, float seed, float fh, bool full, out vec4 fl) {
+  fl = vec4(0.0);
+  float m = 0.045;
+  float wt = 0.065 * sc;
+  float cw = 0.024 * sc;
+  float cs = 2.0 * cw + wt;
+  float x0 = -hW + m;
+  float x1 = hW - m;
+  float bot = -hH + m;
+  float y = hH - m;
+  float d = 1e5;
+  for (int i = 0; i < 12; i++) {
+    if (y <= bot + 0.06) break;
+    vec2 h = hash22(vec2(float(i) * 4.13 + seed, seed * 0.71 + 1.3));
+    vec2 h2 = hash22(vec2(float(i) * 2.71 + seed * 1.7, 5.9));
+    bool chan = i == 0 ? h.x < 0.65 : h.x < 0.12;
+    if (chan) {
+      int nr = 2;
+      float side = h2.x < 0.5 ? 1.0 : -1.0;
+      float xL = x0 + cw + 0.5 * cs;
+      float xR = x1 - cw - 0.5 * cs;
+      d = min(d, reliefChannels(u, y - cw, nr, xL, xR, cs, side) - cw);
+      y -= float(nr) * cs - wt + wt;
+    } else {
+      float hgt = mix(0.36, 0.56, h.y) * sc;
+      float yb = y - hgt;
+      if (yb - bot < 0.22 * sc) yb = bot;
+      // Uneven widths: some wells stop short of one side.
+      float jl = h2.x < 0.18 ? 0.09 * sc : 0.0;
+      float jr = h2.y < 0.18 ? 0.09 * sc : 0.0;
+      vec2 c = vec2(0.5 * (x0 + jl + x1 - jr), 0.5 * (y + yb));
+      vec2 b = vec2(0.5 * (x1 - jr - x0 - jl), 0.5 * (y - yb));
+      float r = min(0.08 * sc, b.y);
+      float dw = reliefBox(u - c, b, r);
+      d = min(d, dw);
+      if (full && u.y <= y + 0.02 && u.y >= yb - 0.02) {
+        // The well has two levels: the upper pocket ends in a rounded edge that catches the light
+        // (the floor line, rising into the sides at its corners), and the lower floor under it holds
+        // a warm glow; over the edge a cool haze gathers.
+        float yF = yb + fh * (y - yb);
+        vec2 cU = vec2(c.x, 0.5 * (y + yF));
+        vec2 bU = vec2(b.x, 0.5 * (y - yF));
+        float sdU = reliefBox(u - cU, bU, min(1.4 * r, bU.y));
+        float mI = smoothstep(0.0, 0.01, -dw);
+        float lower = smoothstep(cU.y, cU.y - 0.6 * bU.y, u.y);
+        fl.x = mI * lower * exp(-(sdU * sdU) / (0.0038 * 0.0038));
+        fl.y = mI * lower * exp(-abs(sdU) / 0.016);
+        fl.z = sdU > 0.0 ? mI * smoothstep(0.0, 0.008, sdU) * exp(-sdU / max(0.4 * (yF - yb), 0.02)) : 0.0;
+        fl.w = sdU < 0.0 ? mI * exp(-(u.y - yF) / max(0.16 * (y - yF), 0.015)) * smoothstep(0.0, 0.01, -sdU) : 0.0;
+      }
+      y = yb - wt;
+    }
   }
   return d;
 }
@@ -2514,42 +2594,49 @@ vec3 reliefView(vec2 p, out float tv) {
     float sd = dot(u_seed, vec2(0.37, 1.13));
     vec3 col = C0 + C1 * 0.3 * pow(smoothstep(-1.2, 1.0, dot(u, ld) / length(vec2(hW, hH))), 2.0) * (0.3 + S1.w);
     if (lay == 4) {
-      float su = mix(0.13, 0.32, sat(S0.y)) * z;
-      float hw = mix(0.01, 0.045, sat(S2.x));
-      float fh = mix(0.12, 0.6, sat(S1.y));
+      // Wells: soft rims of light round pockets in a black surface, a cool haze in each pocket,
+      // and in the deep wells a floor line with a warm glow under it.
+      float sc = mix(0.7, 1.3, sat(S0.y)) * z;
+      float fh = mix(0.25, 0.75, sat(S1.y));
       vec4 fl;
       vec4 nf;
-      float d0 = reliefWells(u, hW, hH, su, hw, sd, lw, fh, true, fl);
-      float dx = reliefWells(u + vec2(e, 0.0), hW, hH, su, hw, sd, lw, fh, false, nf);
-      float dy = reliefWells(u + vec2(0.0, e), hW, hH, su, hw, sd, lw, fh, false, nf);
-      float eb = d0 - hw;
+      float d0 = reliefPockets(u, hW, hH, sc, sd, fh, true, fl);
+      float dx = reliefPockets(u + vec2(e, 0.0), hW, hH, sc, sd, fh, false, nf);
+      float dy = reliefPockets(u + vec2(0.0, e), hW, hH, sc, sd, fh, false, nf);
       vec2 gn = vec2(dx - d0, dy - d0);
       vec2 nE = gn / max(length(gn), 1e-6);
-      float facing = max(dot(nE, ld), 0.0);
+      float facing = 0.5 + 0.5 * dot(-nE, ld);
       // A glint drifting round the picture over the loop.
       vec2 P = vec2(0.6 * hW * cos(alpha), 0.6 * hH * sin(alpha));
       float spot = cyc > 0.0 ? S4.y * exp(-dot(u - P, u - P) / 0.08) : 0.0;
-      float bright = (0.45 + 0.55 * pow(facing, 1.5)) * (1.0 + 1.5 * spot);
-      float core = exp(-(eb * eb) / (lw * lw));
-      float halo = exp(-abs(eb) / 0.012);
-      // The ribbon's rounded top catches a little light near its edges.
-      float onR = eb < 0.0 ? exp(eb / (hw * 0.45)) : 0.5 * exp(-eb / 0.03);
-      col += C1 * 0.5 * onR * (0.4 + 0.6 * facing);
-      col += mix(C3, C4, 0.6) * core * bright * 1.1 + C3 * halo * bright * (0.12 + 0.5 * gl);
-      // The light pooled in the deep wells: a bright line and a warm glow under it.
+      float bright = (0.55 + 0.45 * facing) * (1.0 + 1.2 * spot);
+      float lwr = mix(0.0075, 0.003, sat(S1.z));
+      lwr = max(lwr, 1.2 * e);
+      float core = exp(-(d0 * d0) / (lwr * lwr));
+      float halo = exp(-abs(d0) / 0.016);
+      col = C0;
+      if (d0 < 0.0) {
+        // Inside a pocket: near black, a little lighter away from the rim.
+        col += C1 * 0.05 * smoothstep(0.0, 0.1, -d0);
+      } else {
+        // The surface: black, its rounded lip catching a little light by the rim.
+        col += C1 * 0.55 * exp(-d0 / 0.022) * (0.4 + 0.6 * facing);
+      }
+      col += mix(C3, C4, 0.4) * core * bright * 0.75 + C3 * halo * bright * (0.03 + 0.16 * gl);
       float breathe = 1.0 + 0.15 * S4.z * wob;
-      float fd = 0.4 + 1.6 * sat(S0.z);
-      col += (C4 * fl.x * 1.1 + C3 * fl.y * 0.45 + C3 * fl.w * 0.35) * fd * breathe;
-      col += C2 * fl.z * S2.z * 2.4 * breathe;
+      float fd = 0.4 + 1.2 * sat(S0.z);
+      col += (mix(C3, C4, 0.6) * fl.x + C3 * fl.y * 0.3) * fd * breathe;
+      col += C2 * fl.z * S2.z * 1.1 * breathe + mix(C1, C3, 0.45) * fl.w * 0.5 * fd;
     } else if (lay == 5) {
       // Slabs: hairlines of light along the slabs' curved edges, brightest toward the middle of the
       // picture and where they face the light, with a soft sheen beside them.
       float W = 2.0 * hW * mix(0.8, 1.3, sat(S0.y)) * z;
       vec2 pw = vec2(u.x, hH - u.y) / W;
       float sdS = floor(mod(dot(u_seed, vec2(0.37, 1.13)), 3.0));
-      float f0 = reliefSlabs(pw, sdS);
+      int kind = int(u_style[5].y + 0.5);
+      float f0 = reliefSlabs(pw, sdS, kind);
       float ew = e / W;
-      vec2 gE = vec2(reliefSlabs(pw + vec2(ew, 0.0), sdS) - f0, -(reliefSlabs(pw + vec2(0.0, ew), sdS) - f0));
+      vec2 gE = vec2(reliefSlabs(pw + vec2(ew, 0.0), sdS, kind) - f0, -(reliefSlabs(pw + vec2(0.0, ew), sdS, kind) - f0));
       vec2 nE = gE / max(length(gE), 1e-6);
       float facing = abs(dot(nE, ld));
       float mid = exp(-pow(pw.x / mix(0.2, 0.55, sat(S1.w)), 2.0));
@@ -6950,6 +7037,7 @@ void main() {
       S.set([k.width, k.round, k.warm, k.sweep || 0], 8);
       S.set([k.angle * rad, k.swing, k.flow, k.form === 'carved' ? 1 : 0], 16);
       S[20] = k.glow || 0;
+      S[21] = R.RELIEF_SLABS[k.slab] ?? 0;
     } else if (mode === 'seascape' && st.seascape) {
       const k = st.seascape;
       S.set([k.horizon, k.haze, k.waves, cyc(k.speed)], 0);

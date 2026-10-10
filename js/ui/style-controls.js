@@ -269,6 +269,9 @@ export function styleControls(store) {
     segmented(store, { path: 'style.relief.form', label: 'Form', when: (s) => is('relief')(s) && ['channels', 'arcs', 'ribbons', 'liquid'].includes(s.style.relief.layout), hint: 'Shapes standing out of the surface, or pressed into it', options: [
       { value: 'raised', label: 'Raised' }, { value: 'carved', label: 'Carved' },
     ] }),
+    segmented(store, { path: 'style.relief.slab', label: 'Slabs', when: (s) => is('relief')(s) && s.style.relief.layout === 'slabs', hint: 'Interlocking S shapes, terraced steps, arches or rows of capsules', options: [
+      { value: 'interlock', label: 'Interlock' }, { value: 'steps', label: 'Steps' }, { value: 'arches', label: 'Arches' }, { value: 'capsules', label: 'Capsules' },
+    ] }),
     R('relief', 'scale', { label: 'Size', min: 0, max: 1, step: 0.01 }),
     R('relief', 'width', { label: 'Width', min: 0, max: 1, step: 0.01, hint: 'How wide the shapes are (for liquid metal, how much it swirls)' }),
     R('relief', 'depth', { label: 'Depth', min: 0, max: 1, step: 0.01, hint: 'How steeply the shapes rise' }),
