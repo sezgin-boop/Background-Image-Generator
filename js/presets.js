@@ -585,9 +585,27 @@ function gridPreset(id, name, points, state, groups) {
   return { id, name, tags: ['new', 'lightgrid', 'grid'], added: '2026-10-13', state: { gradient: { space: 'oklab', stops: stops(points) }, ...state }, controls };
 }
 
+/**
+ * Cosmic: grainy glows split by a curve of light, like the lit edge of a planet. points: [pos,
+ * color, x, y]; state: the rest of the design (shape, light-edge line, rings…); groups: [label,
+ * [stop indexes]] for the Customize colors. The controls follow what it has.
+ */
+function cosmicPreset(id, name, points, state, groups) {
+  const controls = groups.map(([label, idx]) => C.stops(idx, label));
+  const li = (state.elements || []).findIndex((e) => e.type === 'line');
+  if (li >= 0) {
+    controls.push(C.elColor(li, 'color', 'Light edge'), C.elColor(li, 'hazeColor', 'Edge glow'), C.el(li, 'intensity', 'Edge brightness', 0, 3),
+      C.el(li, 'haze', 'Glow spread', 0, 0.6, 0.005), C.el(li, 'hazeAmount', 'Glow strength', 0, 3), C.el(li, 'sway', 'Sway', 0, 0.1, 0.001, { when: onMotion }));
+  }
+  if (state.shape.mode === 'pools') controls.push(...state.shape.pools.map((_, i) => C.num(`shape.pools.${i}.size`, `Glow ${i + 1} size`, 0.03, 0.6, 0.001)));
+  if (state.shape.mode === 'radial') controls.push(C.num('shape.zoom', 'Rings size', 0.3, 4), ctl.cx, ctl.cy);
+  controls.push(ctl.grain, ctl.glow);
+  return { id, name, tags: ['new', 'cosmic', 'gradient'], added: '2026-10-13', state: { gradient: { space: 'oklab', stops: stops(points) }, ...state }, controls };
+}
+
 function flutedPreset(id, name, points, groups, g = {}, o = {}) {
   return {
-    id, name, tags: ['new', 'fluted', 'glass'], added: '2026-10-13',
+    id, name, tags: ['new', 'fluted', 'glass', ...(o.tags || [])], added: '2026-10-13',
     state: {
       gradient: { space: 'oklab', stops: stops(points.map(([c, x, y], i) => [i / (points.length - 1), c, x, y])) },
       shape: o.shape || { mode: 'mesh', meshSoftness: o.soft ?? 1.5, zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5 },
@@ -1133,6 +1151,7 @@ export const PRESET_CATEGORIES = [
   { id: 'new', label: 'New' },
   { id: 'fluted', label: 'Fluted glass' },
   { id: 'lightgrid', label: 'Light grids' },
+  { id: 'cosmic', label: 'Cosmic glow' },
   { id: 'relief', label: 'Sculpted light' },
   { id: 'ambience', label: 'Ambience' },
   { id: 'black', label: 'Black' },
@@ -2057,6 +2076,46 @@ export const SCENE_PRESETS = [
   gridPreset('lg-cobalt-blinds', 'Cobalt Blinds', [[0.0, '#1a3aa8', 0.2, 0.1], [0.25, '#2e5ae0', 0.7, 0.3], [0.5, '#14308c', 0.3, 0.6], [0.75, '#2a52d0', 0.8, 0.8], [1.0, '#0e2470', 0.2, 0.95]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.15}, patterns: [{type: 'marks', color: '#dfe8ff', blend: 'normal', opacity: 0.6, scale: 44, weight: 0.06, markShape: 'plus', markSize: 0.14}], anim: {duration: 12}, shadows: {on: true, color: '#081a5a', strength: 0.65, light: '#9ab8ff', glow: 0.3, items: [{type: 'blinds', x: 0.5, y: 0.45, size: 1.8, rotation: 35, blur: 0.035, opacity: 1.0, count: 5, skew: 0.2, sway: 0.1}]}}, [['Light', [1, 3]], ['Cobalt', [0, 2, 4]]]),
   gridPreset('lg-amber-halftone', 'Amber Halftone', [[0.0, '#120806', 0, 0], [0.25, '#140a06', 0, 0], [0.5, '#5a2a10', 0, 0], [0.75, '#a8602e', 0, 0], [1.0, '#e8c8a4', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [], anim: {duration: 12}, dots: {on: true, layout: 'grid', shape: 'circle', color: '#000000', blend: 'multiply', opacity: 0.6, spacing: 8, size: 0.45, halftone: 1, softness: 0.15}}, [['Center', [0, 1]], ['Amber', [2, 3]], ['Light', [4]]]),
   gridPreset('lg-violet-marks', 'Violet Marks', [[0.0, '#020104', 0, 0], [0.25, '#030106', 0, 0], [0.5, '#3a1248', 0, 0], [0.75, '#843494', 0, 0], [1.0, '#ecc8f6', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [{type: 'marks', color: '#f4dcff', blend: 'screen', opacity: 0.55, scale: 46, weight: 0.05, markShape: 'plus', markSize: 0.12}], anim: {duration: 12}}, [['Center', [0, 1]], ['Violet', [2, 3]], ['Light', [4]]]),
+  // ---- Cosmic: grainy glows split by a curve of light (from the user's references).
+  cosmicPreset('cosmic-ember-arc', 'Ember Arc', [[0, '#2a2410', 0.05, 0.1], [0.167, '#3a2a10', 0.1, 0.7], [0.333, '#7a3010', 0.45, 0.55], [0.5, '#c85418', 0.7, 0.95], [0.667, '#3a1a0a', 0.95, 0.1], [0.833, '#22140a', 0.98, 0.6], [1, '#2a1a0a', 0.05, 1]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.6}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[0.4, -0.05], [0.52, 0.2], [0.63, 0.45], [0.7, 0.7], [0.74, 1.05]], size: 0.008, core: 0.3, glow: 0.02, rimWidth: 0.05, haze: 0.35, hazeSide: -1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.7, hazeAmount: 0.9, sway: 0.015, swaySpeed: 1, color: '#ffb060', rimColor: '#ff7a20', hazeColor: '#d84a10'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Glow', [2, 3]], ['Shadow', [0, 1, 4, 5, 6]]]),
+  cosmicPreset('cosmic-solar-flare', 'Solar Flare', [[0, '#f0a050', 0.1, 0.15], [0.2, '#e07a28', 0.2, 0.6], [0.4, '#d05818', 0.35, 1], [0.6, '#b02a10', 0.95, 0.1], [0.8, '#901808', 0.95, 0.6], [1, '#b03010', 0.8, 1]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.6}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[0.6, -0.05], [0.64, 0.25], [0.7, 0.5], [0.85, 0.75], [1.05, 0.9]], size: 0.008, core: 0.3, glow: 0.02, rimWidth: 0.05, haze: 0.3, hazeSide: -1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.7, hazeAmount: 0.8, sway: 0.015, swaySpeed: 1, color: '#ffe0b0', rimColor: '#ffa050', hazeColor: '#ff8a30'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Light side', [0, 1, 2]], ['Red side', [3, 4, 5]]]),
+  cosmicPreset('cosmic-olive-eclipse', 'Olive Eclipse', [[0, '#2a2a10', 0.05, 0.05], [0.167, '#4a4418', 0.4, 0.2], [0.333, '#a07028', 0.95, 0.05], [0.5, '#3a3210', 0.05, 0.7], [0.667, '#f0d8a8', 0.9, 0.6], [0.833, '#e8c890', 0.85, 1], [1, '#4a3a14', 0.25, 1]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.6}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[1.05, 0.25], [0.8, 0.38], [0.66, 0.55], [0.6, 0.78], [0.62, 1.05]], size: 0.01, core: 0.12, glow: 0.02, rimWidth: 0.03, haze: 0.35, hazeSide: 1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.4, hazeAmount: 0.7, sway: 0.015, swaySpeed: 1, color: '#fff0d0', rimColor: '#f0c070', hazeColor: '#e8c890'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Cream', [4, 5]], ['Olive', [0, 1, 3, 6]], ['Amber', [2]]]),
+  cosmicPreset('cosmic-red-giant', 'Red Giant', [[0, '#c8401a', 0.05, 0.1], [0.2, '#d85a28', 0.1, 0.6], [0.4, '#e07a40', 0.2, 1], [0.6, '#f0b898', 0.85, 0.2], [0.8, '#e8c0a8', 0.9, 0.7], [1, '#d8a080', 0.6, 0.95]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.6}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[0.55, -0.05], [0.6, 0.3], [0.58, 0.6], [0.65, 0.85], [0.8, 1.05]], size: 0.01, core: 0.1, glow: 0.02, rimWidth: 0.03, haze: 0.25, hazeSide: -1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.7, hazeAmount: 0.5, sway: 0.015, swaySpeed: 1, color: '#ffd0b0', rimColor: '#ff9a70', hazeColor: '#ff7a4a'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Red', [0, 1, 2]], ['Peach', [3, 4, 5]]]),
+  cosmicPreset('cosmic-green-aurora', 'Green Aurora', [[0, '#8ab060', 0.05, 0.3], [0.167, '#a8c878', 0.3, 0.5], [0.333, '#3a6a28', 0.6, 0.08], [0.5, '#2a5a1a', 0.95, 0.4], [0.667, '#10280a', 0.7, 0.8], [0.833, '#1a3a10', 0.85, 1], [1, '#14300e', 0.1, 0.95]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.6}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[1.05, 0.12], [0.85, 0.25], [0.7, 0.42], [0.45, 0.55], [0.15, 0.62], [-0.05, 0.65]], size: 0.004, core: 0.8, glow: 0.02, rimWidth: 0.03, haze: 0.2, hazeSide: -1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.7, hazeAmount: 0.6, sway: 0.015, swaySpeed: 1, color: '#f0ffe0', rimColor: '#c8f0a0', hazeColor: '#a8d880'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Light', [0, 1, 2]], ['Deep green', [3, 4, 5, 6]]]),
+  cosmicPreset('cosmic-event-horizon', 'Event Horizon', [[0, '#05070e', 0.3, 0.6], [0.2, '#040610', 0.05, 0.95], [0.4, '#ff9a2a', 0.95, 0.05], [0.6, '#c84a10', 0.55, 0.1], [0.8, '#1a4a90', 0.98, 0.95], [1, '#0a1428', 0.05, 0.1]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.8}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[-0.05, 0.95], [0.25, 0.55], [0.6, 0.4], [0.85, 0.5], [1.05, 0.8]], size: 0.006, core: 0.35, glow: 0.02, rimWidth: 0.06, haze: 0.3, hazeSide: -1, hazeFalloff: 1.6, reach: 0.9, peak: 0.6, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.7, hazeAmount: 0.9, sway: 0.015, swaySpeed: 1, color: '#ffd8a0', rimColor: '#3a7ae0', hazeColor: '#ff7a1a'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Flare', [2, 3]], ['Blue', [4]], ['Space', [0, 1, 5]]]),
+  cosmicPreset('cosmic-crimson-nebula', 'Crimson Nebula', [[0, '#ffc890', 0, 0], [0.25, '#ff8a3a', 0, 0], [0.5, '#f05a20', 0, 0], [0.75, '#c42018', 0, 0], [1, '#8a0a16', 0, 0]],
+    {shape: {mode: 'radial', cx: 0.5, cy: 0.08, scale: 1.25, aspect: 0.55}, distort: {warp: 0.04, liquid: 0}, elements: [], effects: {grain: 0.1, glow: 0.4, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Core', [0, 1]], ['Orange', [2]], ['Crimson', [3, 4]]]),
+  cosmicPreset('cosmic-golden-orbit', 'Golden Orbit', [[0, '#d86a20', 0.3, 0.03], [0.167, '#f09a48', 0.85, 0.12], [0.333, '#f0d0a0', 0.1, 0.55], [0.5, '#e8c898', 0.25, 0.8], [0.667, '#4a3a18', 0.85, 0.75], [0.833, '#3a3014', 0.9, 1], [1, '#6a5020', 0.55, 1]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.6}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[1.05, 0.3], [0.78, 0.42], [0.6, 0.6], [0.5, 0.82], [0.48, 1.05]], size: 0.01, core: 0.12, glow: 0.02, rimWidth: 0.03, haze: 0.3, hazeSide: 1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.4, hazeAmount: 0.6, sway: 0.015, swaySpeed: 1, color: '#fff0d0', rimColor: '#ffc070', hazeColor: '#f0c890'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Amber', [0, 1]], ['Cream', [2, 3]], ['Olive', [4, 5, 6]]]),
+  cosmicPreset('cosmic-saturn-rings', 'Saturn Rings', [[0, '#000000', 0.5, 0.5], [0.3, '#060402', 0.5, 0.5], [0.36, '#2a1806', 0.5, 0.5], [0.39, '#0e0804', 0.5, 0.5], [0.43, '#5a3a12', 0.5, 0.5], [0.46, '#140c05', 0.5, 0.5], [0.5, '#8a6022', 0.5, 0.5], [0.53, '#24160a', 0.5, 0.5], [0.57, '#b8883e', 0.5, 0.5], [0.62, '#f2dcae', 0.5, 0.5], [0.68, '#ead0a0', 0.5, 0.5], [0.74, '#8a6838', 0.5, 0.5], [0.8, '#1e140a', 0.5, 0.5], [0.88, '#030201', 0.5, 0.5], [1, '#000000', 0.5, 0.5]],
+    {shape: {mode: 'radial', cx: 0.9, cy: 1, zoom: 1.6}, distort: {warp: 0.08, warpScale: 0.5, liquid: 0, blur: 0.15}, elements: [], effects: {grain: 0.1, glow: 0.3, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.2}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Ring light', [9, 10, 11]], ['Rings', [2, 4, 6, 8]], ['Space', [0, 1, 3, 5, 7, 12, 13, 14]]]),
+  cosmicPreset('cosmic-rose-planet', 'Rose Planet', [[0, '#f8a890', 0.15, 0.55], [0.2, '#f09a88', 0.1, 0.1], [0.4, '#e88878', 0.1, 0.95], [0.6, '#d06a60', 0.95, 0.15], [0.8, '#b85850', 0.95, 0.6], [1, '#a04a44', 0.9, 0.98]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.6}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[0.1, -0.05], [0.4, 0.2], [0.58, 0.4], [0.63, 0.55], [0.58, 0.72], [0.4, 0.9], [0.25, 1.05]], size: 0.004, core: 1, glow: 0.02, rimWidth: 0.03, haze: 0.45, hazeSide: 1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 0.35, fadeOut: 0.35, intensity: 1, rimAmount: 0.5, hazeAmount: 0.55, sway: 0.015, swaySpeed: 1, color: '#fffaf0', rimColor: '#ffd0b0', hazeColor: '#ffc0a0'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Planet', [0, 1, 2]], ['Rose', [3, 4, 5]]]),
+  cosmicPreset('cosmic-deep-space-flare', 'Deep Space Flare', [[0, '#04060c', 0.1, 0.1], [0.143, '#05080f', 0.35, 0.3], [0.286, '#060a14', 0.25, 0.6], [0.429, '#060a18', 0.1, 0.9], [0.571, '#ff8a1a', 0.95, 0.03], [0.714, '#e08038', 0.8, 0.3], [0.857, '#1a5aa8', 0.85, 0.75], [1, '#2a7ad0', 0.75, 1]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 2.6}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[0.8, -0.05], [0.72, 0.2], [0.58, 0.42], [0.5, 0.62], [0.58, 0.82], [0.62, 1.05]], size: 0.01, core: 0.15, glow: 0.02, rimWidth: 0.05, haze: 0.2, hazeSide: 1, hazeFalloff: 3, reach: 0.9, peak: 0.4, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.7, hazeAmount: 0.7, sway: 0.015, swaySpeed: 1, color: '#ffd8a0', rimColor: '#ffa040', hazeColor: '#f0b070'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Flare', [4, 5]], ['Blue', [6, 7]], ['Space', [0, 1, 2, 3]]]),
+  cosmicPreset('cosmic-stellar-arc', 'Stellar Arc', [[0, '#020104', 0.2, 0.2], [0.167, '#030206', 0.8, 0.15], [0.333, '#030208', 0.1, 0.75], [0.5, '#04030a', 0.5, 0.55], [0.667, '#3a2468', 0.92, 0.8], [0.833, '#f0b8c8', 1, 1], [1, '#0e0818', 0.55, 1]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 2.4}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[0.3, 1.05], [0.52, 0.88], [0.72, 0.72], [0.9, 0.62], [1.05, 0.56]], size: 0.006, core: 0.6, glow: 0.02, rimWidth: 0.015, haze: 0.2, hazeSide: -1, hazeFalloff: 3, reach: 0.9, peak: 0.7, fadeIn: 0.6, fadeOut: 2, intensity: 1, rimAmount: 0.5, hazeAmount: 0.9, sway: 0.015, swaySpeed: 1, color: '#fff0f4', rimColor: '#c890f0', hazeColor: '#f0a0c0'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}, patterns: [{type: 'grid', color: '#b8a8d8', blend: 'screen', opacity: 0.1, scale: 240, weight: 0.02}]},
+    [['Glow', [4, 5]], ['Space', [0, 1, 2, 3, 6]]]),
+  cosmicPreset('cosmic-green-nova', 'Green Nova', [[0, '#050904', 0.5, 0.5], [0.08, '#0b160a', 0.5, 0.5], [0.25, '#1e4218', 0.5, 0.5], [0.5, '#4e8e36', 0.5, 0.5], [0.78, '#a8dc92', 0.5, 0.5], [1, '#e8ffda', 0.5, 0.5]],
+    {shape: {mode: 'pools', pools: [{x: 0.28, y: 0.72, size: 0.15}, {x: 0.4, y: 0.47, size: 0.18}, {x: 0.52, y: 0.24, size: 0.14}], zoom: 1, cx: 0.5, cy: 0.5}, distort: {warp: 0.03, warpScale: 0.6, liquid: 0, blur: 0.4}, elements: [], effects: {grain: 0.2, glow: 0.2, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.3}, objectFrame: 0.52, anim: {evolve: 1, drift: 0, duration: 12}},
+    [['Core', [4, 5]], ['Glow', [2, 3]], ['Space', [0, 1]]]),
   // ---- Fluted glass: premium glows behind reeded glass (from the user's references).
   flutedPreset('fluted-red', 'Red Flute', [['#2a0606', 0.02, 0.5], ['#ff2410', 0.28, 0.42], ['#ff3a10', 0.45, 0.22], ['#ff9a1c', 0.62, 0.55], ['#ff6a10', 0.8, 0.66], ['#22202e', 0.98, 0.12], ['#2c1c26', 0.97, 0.95], ['#26141e', 0.35, 0.96]],
     [['Red', [1, 2]], ['Orange', [3, 4]], ['Shadow', [0, 5, 6, 7]]], { count: 24, light: 2.2 }, { soft: 1.5 }),
@@ -2079,7 +2138,7 @@ export const SCENE_PRESETS = [
   flutedPreset('fluted-olive', 'Olive Flute', [['#1a1e0c', 0.1, 0.08], ['#2a3014', 0.9, 0.15], ['#9aa858', 0.35, 0.4], ['#c8d080', 0.6, 0.55], ['#5a6630', 0.85, 0.6], ['#20260e', 0.2, 0.9], ['#3a4220', 0.8, 0.95]],
     [['Olive light', [2, 3]], ['Olive', [4, 6]], ['Shadow', [0, 1, 5]]], { count: 36, light: 1.8 }),
   flutedPreset('fluted-hourglass', 'Indigo Hourglass', [['#f2eee6', 0.08, 0.08], ['#f2eee6', 0.92, 0.92], ['#f2eee6', 0.5, 0.1], ['#f2eee6', 0.5, 0.9], ['#0a1878', 0.5, 0.4], ['#f4f2ee', 0.24, 0.5], ['#0a1878', 0.5, 0.6], ['#f4f2ee', 0.76, 0.5]],
-    [['Indigo', [4, 6]], ['Paper', [0, 1, 2, 3, 5, 7]]], { count: 36, strength: 1.5, light: 0.4, shadow: 0.2 }, { soft: 2.2, glow: 0, vignette: 0 }),
+    [['Indigo', [4, 6]], ['Paper', [0, 1, 2, 3, 5, 7]]], { count: 36, strength: 1.5, light: 0.4, shadow: 0.2 }, { soft: 2.2, glow: 0, vignette: 0, tags: ['cosmic'] }),
   flutedPreset('fluted-amber-halo', 'Amber Halo', [['#120806'], ['#140a06'], ['#5a2a10'], ['#a8602e'], ['#e8c8a4']],
     [['Center', [0, 1]], ['Amber', [2, 3]], ['Light', [4]]], { count: 30, light: 1.6, shadow: 0.9 }, { shape: { mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95 }, vignette: 0 }),
   flutedPreset('fluted-violet-halo', 'Violet Halo', [['#020104'], ['#030106'], ['#3a1248'], ['#843494'], ['#ecc8f6']],
@@ -4755,7 +4814,7 @@ export const SCENE_PRESETS = [
   {
     id: 'ember-edge',
     name: 'Ember Edge',
-    tags: ['moodboard', 'type'],
+    tags: ['moodboard', 'cosmic'],
     pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#24220f'], [0.3, '#1a160a'], [0.55, '#170b06'], [1, '#120705']]) },
@@ -4767,14 +4826,13 @@ export const SCENE_PRESETS = [
         peak: 0.75, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.8, hazeAmount: 1.25,
         color: '#ff8a2a', rimColor: '#9c9a52', hazeColor: '#ff4a0a', sway: 0.01, swaySpeed: 1,
       }],
-      text: { on: true, content: 'go for the life\nyou want to live.', font: 'playfair', weight: 700, size: 0.024, spacing: 0, lineHeight: 1.25, align: 'left', color: '#e8743f', x: 0.76, y: 0.5, place: 'over' },
       effects: { grain: 0.12, glow: 0.4, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.2 },
       anim: { evolve: 1, drift: 0 },
     },
     controls: [
-      C.elColor(0, 'hazeColor', 'Ember'), C.elColor(0, 'rimColor', 'Olive light'), C.elColor(0, 'color', 'Edge'), C.color('text.color', 'Text'),
+      C.elColor(0, 'hazeColor', 'Ember'), C.elColor(0, 'rimColor', 'Olive light'), C.elColor(0, 'color', 'Edge'),
       C.el(0, 'haze', 'Ember spread', 0, 0.6, 0.005), C.el(0, 'hazeAmount', 'Ember brightness', 0, 3), C.el(0, 'rimWidth', 'Olive spread', 0, 0.2, 0.001),
-      C.num('text.size', 'Text size', 0.01, 0.2, 0.001), C.num('text.x', 'Text X', 0, 1, 0.001), C.num('text.y', 'Text Y', 0, 1, 0.001), ctl.grain,
+      ctl.grain,
     ],
   },
   {
