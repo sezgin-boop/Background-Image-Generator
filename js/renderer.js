@@ -991,7 +991,10 @@ vec3 lineEl(vec3 col, vec2 p, int slot, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     hazeA = max(hazeA, H * (0.65 * exp(-d / (hs * 0.15)) + 0.35 * exp(-pow(d / hs, max(C.w, 0.3)))));
     a = b;
   }
+  // An open curve is extended endlessly from its ends to tell its sides apart; a closed loop isn't.
+  bool closed = distance(texelFetch(u_lineTex, ivec2(0, slot), 0).rg, texelFetch(u_lineTex, ivec2(48, slot), 0).rg) < 1e-4;
   for (int e = 0; e < 2; e++) {
+    if (closed) break;
     vec2 o = texelFetch(u_lineTex, ivec2(e == 0 ? 0 : 48, slot), 0).rg;
     vec2 dir = o - texelFetch(u_lineTex, ivec2(e == 0 ? 1 : 47, slot), 0).rg;
     if (abs(dir.x) < 1e-7) continue;
@@ -6343,17 +6346,26 @@ void main() {
     const sw = el.sway || 0;
     const k = Math.round(el.swaySpeed || 1);
     const pose = Renderer.elementPose({ ...el, x: 0, y: 0 }, 0, loopT);
-    return (el.points || []).map(([x, y], i) => [
-      0.5 + (x + el.x + pose.x + sw * 0.6 * Math.sin(ph * k + i * 1.9) - 0.5) * fx,
-      y + el.y + pose.y + sw * Math.cos(ph * k + i * 2.3),
-    ]);
+    const pts = el.points || [];
+    // A closed loop (last point on the first) keeps its join closed as it sways.
+    const n = pts.length;
+    const closed = n > 3 && Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) < 1e-6;
+    return pts.map(([x, y], i) => {
+      const j = closed && i === n - 1 ? 0 : i;
+      return [
+        0.5 + (x + el.x + pose.x + sw * 0.6 * Math.sin(ph * k + j * 1.9) - 0.5) * fx,
+        y + el.y + pose.y + sw * Math.cos(ph * k + j * 2.3),
+      ];
+    });
   }
 
   /** Centripetal Catmull-Rom through the points, resampled to n+1 points evenly spaced by length. */
   static splinePolyline(pts, aspect, n = Renderer.LINE_SEGS) {
     const P = pts.map(([x, y]) => [(x - 0.5) * aspect, y - 0.5]);
     if (P.length < 2) return Array.from({ length: n + 1 }, () => P[0] || [0, 0]);
-    const ext = [
+    // A line whose last point is its first is a closed loop: the curve runs smoothly through the join.
+    const closed = P.length > 3 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-5;
+    const ext = closed ? [P[P.length - 2], ...P, P[1]] : [
       [2 * P[0][0] - P[1][0], 2 * P[0][1] - P[1][1]],
       ...P,
       [2 * P[P.length - 1][0] - P[P.length - 2][0], 2 * P[P.length - 1][1] - P[P.length - 2][1]],
