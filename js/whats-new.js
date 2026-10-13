@@ -9,9 +9,16 @@ export const RELEASES = [
   {
     id: '2026-10-13',
     date: '2026-10-13',
-    title: 'Fluted glass, and Create with AI from words or a picture',
-    summary: 'Fluted glass: fourteen premium glows behind reeded glass, from Orchid Glass with purple and pink corners to Olive Flute and Indigo Hourglass. Light grids: eleven clean grids, marks and dots over soft light. And Create with AI: describe any background in a few words, such as “a calm ocean at dusk” or “neon city glow”, or give it a reference picture, and AI makes it for you: it picks the closest kind of design from every preset, then reshapes its colors, light and motion into what you described or showed. It’s at the top of the presets, on phones too.',
+    title: 'Cosmic glow, Fluted glass, and Create with AI from words or a picture',
+    summary: 'Cosmic glow: thirteen grainy glows split by a curve of light, like the lit edge of a planet. Fluted glass: fourteen premium glows behind reeded glass, from Orchid Glass with purple and pink corners to Olive Flute and Indigo Hourglass. Light grids: eleven clean grids, marks and dots over soft light. And Create with AI: describe any background in a few words, such as “a calm ocean at dusk” or “neon city glow”, or give it a reference picture, and AI makes it for you: it picks the closest kind of design from every preset, then reshapes its colors, light and motion into what you described or showed. It’s at the top of the presets, on phones too.',
     items: [
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Cosmic glow',
+        short: 'Thirteen grainy glows split by a glowing curve of light, like the lit edge of a planet.',
+        text: 'A new group of rich, grainy backgrounds where a soft curve of light divides two colors, like the lit edge of a planet or a solar flare: Ember Arc, Solar Flare, Olive Eclipse, Red Giant, Green Aurora, Event Horizon, Crimson Nebula, Golden Orbit, Saturn Rings, Rose Planet, Deep Space Flare, Stellar Arc and Green Nova. Ember Edge and Indigo Hourglass join them, and Ember Edge no longer has text on it. Change every color, the light edge, its glow and the grain in Customize; in motion the edge of light sways gently.',
+        presets: ['cosmic-rose-planet', 'cosmic-ember-arc', 'cosmic-saturn-rings', 'cosmic-green-aurora', 'cosmic-stellar-arc', 'cosmic-deep-space-flare', 'cosmic-golden-orbit', 'cosmic-green-nova'],
+        try: { type: 'filter', id: 'cosmic', label: 'See Cosmic glow' },
+      },
       {
         icon: 'sparkles', tone: 'amber', title: 'Fluted glass',
         short: 'Fourteen premium glows behind reeded glass, every rib with a bright sweep and a dark seam.',
@@ -28,7 +35,7 @@ export const RELEASES = [
       },
       {
         icon: 'sparkles', tone: 'violet', title: 'Create with AI',
-        short: 'Describe a background or add a picture, and AI designs it from the best of 512 presets.',
+        short: 'Describe a background or add a picture, and AI designs it from the best of 525 presets.',
         text: 'At the top of the presets, Create with AI turns a few words into a finished background. The AI reads every preset (what it is made of and its mood), opens the best starting point and then reshapes its colors, light, density and motion into what you asked for, and names it. Or add a reference picture (pick one, drop it or paste it): the AI looks at it, picks the closest kind of design (or starts from a blank canvas), rebuilds it to match: places the light and dark where the picture has them, adds glass like reeded ribs, removes objects the picture doesn’t have and matches its colors, measured from the picture, its grain and glow; then it checks its result against your picture and corrects it once, and Make it closer runs another round whenever you want; add a few words to change something. Save it to My designs, ask for another one, or Undo to go back. On phones it is at the top of the Presets tool. Each design counts as one of your AI designs for the day: 1 with a free account and 10 with Pro, shared with With AI in Customize.',
       },
     ],
@@ -834,6 +841,7 @@ const FEATURES = {
   film: '2026-10-08',
   black: '2026-10-06',
   folds: '2026-10-06',
+  cosmic: '2026-10-13',
   fluted: '2026-10-13',
   lightgrid: '2026-10-13',
   relief: '2026-10-10',
