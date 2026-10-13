@@ -7,6 +7,19 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-13',
+    date: '2026-10-13',
+    title: 'Create with AI',
+    summary: 'Describe any background in a few words, such as “a calm ocean at dusk” or “neon city glow”, and AI makes it for you: it picks the closest kind of design from every preset, then reshapes its colors, light and motion into what you described. It’s at the top of the presets, on phones too.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Create with AI',
+        short: 'Describe a background and AI designs it, starting from the best of 487 presets.',
+        text: 'At the top of the presets, Create with AI turns a few words into a finished background. The AI reads every preset (what it is made of and its mood), opens the best starting point and then reshapes its colors, light, density and motion into what you asked for, and names it. Save it to My designs, ask for another one, or Undo to go back. On phones it is at the top of the Presets tool. Each design counts as one of your AI designs for the day: a few with a free account and many more with Pro, shared with With AI in Customize.',
+      },
+    ],
+  },
+  {
     id: '2026-10-10',
     date: '2026-10-10',
     title: 'Sculpted light, and cleaner Rusted Horizons',

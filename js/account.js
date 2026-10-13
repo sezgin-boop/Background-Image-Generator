@@ -280,13 +280,9 @@ export function createAccount({ pro, favorites }) {
   const getBrandKit = async () => (await designCall('brand', {}, 'Couldn’t load your brand kit.')).brand || null;
   const putBrandKit = async (brand) => (await designCall('brand', { method: 'PUT', body: { brand } }, 'Couldn’t save your brand kit.')).brand;
 
-  /**
-   * An AI variation of a design (see js/ui/variation-maker.js for what `design` holds). Resolves
-   * { name, idea, colors, numbers }; throws with the server's message, and `reason` ('signin',
-   * 'free-limit', 'limit', 'off', 'busy') when it's more than a hiccup.
-   */
-  async function aiVariation(design) {
-    const data = await call('ai-variation', { method: 'POST', body: design });
+  /** One AI request; throws with the server's message and `reason` ('signin', 'free-limit', 'limit', 'off', 'busy', 'expired'). */
+  async function aiCall(route, body) {
+    const data = await call(route, { method: 'POST', body });
     if (data.ai) ai = data.ai;
     if (data.status === 401) {
       me = { signedIn: false };
@@ -294,9 +290,22 @@ export function createAccount({ pro, favorites }) {
       throw Object.assign(new Error('Please sign in again.'), { reason: 'signin' });
     }
     changed();
-    if (!data.ok) throw Object.assign(new Error(data.error || 'AI variations aren’t working right now.'), { reason: data.reason || '' });
-    return data.variation;
+    if (!data.ok) throw Object.assign(new Error(data.error || 'AI designs aren’t working right now.'), { reason: data.reason || '' });
+    return data;
   }
+
+  /**
+   * An AI variation of a design (see js/ui/variation-maker.js for what `design` holds). Resolves
+   * { name, idea, colors, numbers }. With `design.ticket` (from aiPick) it is the second half of
+   * Create with AI and isn't counted again.
+   */
+  const aiVariation = async (design) => (await aiCall('ai-variation', design)).variation;
+
+  /** Create with AI, first half: the presets closest to `prompt`, best first, and the ticket for aiVariation. */
+  const aiPick = async (prompt, catalog) => {
+    const { picks, ticket } = await aiCall('ai-pick', { prompt, catalog });
+    return { picks, ticket };
+  };
 
   /** Free exports left: { day, month } (null when unlimited or unknown); for Layouts, { day }. */
   function remaining(app = '') {
@@ -332,6 +341,7 @@ export function createAccount({ pro, favorites }) {
     getBrandKit,
     putBrandKit,
     aiVariation,
+    aiPick,
     /** AI variations: { on } and, once signed in, { pro, left, limit } for today. */
     get ai() {
       return ai;

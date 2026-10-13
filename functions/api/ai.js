@@ -1,6 +1,8 @@
-// AI variations of a design, made by Claude (Anthropic's API). The account function
-// (functions/api/account) calls createVariation for signed-in people and keeps the daily limits;
-// this file is not an endpoint of its own.
+// AI designs, made by Claude (Anthropic's API): variations of a design, and new designs from a
+// description ("Create with AI" in the preset browser: pickPresets chooses the presets closest to
+// the description, then createVariation reshapes the first into it). The account function
+// (functions/api/account) calls these for signed-in people and keeps the daily limits; this file
+// is not an endpoint of its own.
 //
 // Settings (Cloudflare → your Pages project → Settings → Variables and Secrets):
 //   ANTHROPIC_API_KEY  (secret) an API key from platform.claude.com. AI variations switch on once
@@ -68,7 +70,7 @@ export function cleanSpec(body) {
     .filter((c) => c && PATH.test(c.path) && HEX.test(c.value))
     .map((c) => ({ path: c.path, label: text(c.label, 40), value: c.value.toLowerCase() }));
   if (!numbers.length && !colors.length) return null;
-  return { name: text(b.name, 60) || 'Untitled', kind: text(b.kind, 80), prompt: text(b.prompt, 240), numbers, colors };
+  return { name: text(b.name, 60) || 'Untitled', kind: text(b.kind, 80), prompt: text(b.prompt, 240), create: typeof b.ticket === 'string', numbers, colors };
 }
 
 function fail(message, status = 502) {
@@ -77,17 +79,8 @@ function fail(message, status = 502) {
   return e;
 }
 
-/** Ask Claude for a variation of `spec`. Resolves { name, idea, colors: [{path, value}], numbers: [{path, value}] }. */
-export async function createVariation(env, spec) {
-  const design = {
-    name: spec.name,
-    kind: spec.kind || undefined,
-    settings: spec.numbers.map(({ path, label, min, max, integer, value }) => ({ path, label, min, max, integer, value })),
-    colors: spec.colors.map(({ path, label, value }) => ({ path, label, value })),
-  };
-  const direction = spec.prompt
-    ? `The person's direction: ${JSON.stringify(spec.prompt)}`
-    : 'No direction was given: surprise them with a fresh take.';
+/** One request to Claude with a structured answer. Resolves the parsed JSON; throws with a message people can read. */
+async function ask(env, { system, content, schema }) {
   const effort = ['low', 'medium', 'high'].includes(env.AI_EFFORT) ? env.AI_EFFORT : 'low';
   let res;
   try {
@@ -105,9 +98,9 @@ export async function createVariation(env, spec) {
         max_tokens: 16000,
         fallbacks: 'default',
         thinking: { type: 'adaptive' },
-        output_config: { effort, format: { type: 'json_schema', schema: SCHEMA } },
-        system: SYSTEM,
-        messages: [{ role: 'user', content: `${JSON.stringify(design)}\n\n${direction}` }],
+        output_config: { effort, format: { type: 'json_schema', schema } },
+        system,
+        messages: [{ role: 'user', content }],
       }),
       signal: AbortSignal.timeout(90000),
     });
@@ -116,18 +109,35 @@ export async function createVariation(env, spec) {
   }
   if (!res.ok) {
     if (res.status === 429 || res.status === 529 || res.status >= 500) throw fail('The AI is busy right now. Please try again in a moment.', 503);
-    console.error('AI variation: API error', res.status, (await res.text().catch(() => '')).slice(0, 300));
-    throw fail('AI variations aren’t working right now.', 502);
+    console.error('AI: API error', res.status, (await res.text().catch(() => '')).slice(0, 300));
+    throw fail('AI designs aren’t working right now.', 502);
   }
   const data = await res.json().catch(() => null);
   if (data?.stop_reason === 'refusal') throw fail('The AI couldn’t make this one. Try describing it differently.', 422);
   if (data?.stop_reason === 'max_tokens') throw fail('The AI didn’t finish. Please try again.', 502);
-  let out;
   try {
-    out = JSON.parse((data?.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(''));
+    return JSON.parse((data?.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(''));
   } catch {
     throw fail('The AI’s answer didn’t come through. Please try again.', 502);
   }
+}
+
+/** Ask Claude for a variation of `spec`. Resolves { name, idea, colors: [{path, value}], numbers: [{path, value}] }. */
+export async function createVariation(env, spec) {
+  const design = {
+    name: spec.name,
+    kind: spec.kind || undefined,
+    settings: spec.numbers.map(({ path, label, min, max, integer, value }) => ({ path, label, min, max, integer, value })),
+    colors: spec.colors.map(({ path, label, value }) => ({ path, label, value })),
+  };
+  // A new design from a description: the design sent is only the closest starting point, so the
+  // description wins over keeping it recognizable.
+  const direction = spec.create
+    ? `The person described the design they want: ${JSON.stringify(spec.prompt)}. This design was picked as the closest starting point. Reshape it into what they described as closely as its settings allow (colors, mood, light, density, motion); it does not need to stay recognizable. Name it after what they asked for.`
+    : spec.prompt
+      ? `The person's direction: ${JSON.stringify(spec.prompt)}`
+      : 'No direction was given: surprise them with a fresh take.';
+  const out = await ask(env, { system: SYSTEM, content: `${JSON.stringify(design)}\n\n${direction}`, schema: SCHEMA });
 
   // Keep only changes to settings and colors this design has, inside their ranges.
   const nums = new Map(spec.numbers.map((c) => [c.path, c]));
@@ -144,6 +154,53 @@ export async function createVariation(env, spec) {
     .map((c) => ({ path: c.path, value: c.value.toLowerCase() }));
   if (!numbers.length && !colors.length) throw fail('The AI didn’t change anything this time. Please try again.', 502);
   return { name: text(out.name, 40) || 'New variation', idea: text(out.idea, 180), colors, numbers };
+}
+
+// ---------------------------------------------------------------- Create with AI: the starting point
+
+const PICK_SYSTEM = `You help people create backgrounds in Hueloop, a studio for animated and still backgrounds. Every design starts from one of the presets below; after you choose, another step reshapes the chosen preset's colors and settings to match the description, so colors matter less than the kind of design.
+
+Read the person's description and choose the 3 presets that are the best starting points, best first. Judge mostly by structure and kind: what the design is made of (gradient kind, objects such as a sun, planet, orb, rings, sparks, particles, glass, patterns, shadows, textures) and its mood and groups. Colors only break ties, since they will be changed. When the description is vague, choose presets that would make a beautiful, finished background in that spirit.
+
+Answer with picks: the 3 preset ids, exactly as written in the list, best first.
+
+Presets (id | name | groups | made of | main colors):
+`;
+
+const PICK_SCHEMA = {
+  type: 'object',
+  properties: { picks: { type: 'array', items: { type: 'string' } } },
+  required: ['picks'],
+  additionalProperties: false,
+};
+const PRESET_ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+
+/** A description and the preset catalog as the app sends them (js/ai-catalog.js), cleaned and size-limited. */
+export function cleanBrief(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const prompt = text(b.prompt, 300);
+  if (!prompt || !Array.isArray(b.catalog)) return null;
+  const lines = [];
+  const ids = new Set();
+  let size = 0;
+  for (const raw of b.catalog.slice(0, 800)) {
+    const line = text(raw, 220);
+    const id = line.split(' | ')[0];
+    if (!PRESET_ID.test(id) || ids.has(id) || (size += line.length) > 90000) continue;
+    ids.add(id);
+    lines.push(line);
+  }
+  return lines.length ? { prompt, lines, ids } : null;
+}
+
+/** Ask Claude for the presets closest to the description. Resolves up to 3 preset ids, best first. */
+export async function pickPresets(env, brief) {
+  // The catalog is the same for everyone, so it is cached and later requests read it at a tenth of the price.
+  const system = [{ type: 'text', text: PICK_SYSTEM + brief.lines.join('\n'), cache_control: { type: 'ephemeral' } }];
+  const out = await ask(env, { system, content: `The person's description: ${JSON.stringify(brief.prompt)}`, schema: PICK_SCHEMA });
+  const picks = [...new Set((Array.isArray(out?.picks) ? out.picks : []).filter((id) => brief.ids.has(id)))].slice(0, 3);
+  if (!picks.length) throw fail('The AI couldn’t find a starting point. Try describing it differently.', 502);
+  return picks;
 }
 
 export function onRequest() {
