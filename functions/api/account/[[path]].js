@@ -18,7 +18,8 @@
 // (app 'layouts' counts against Layouts' own daily allowance)
 // · GET designs · PUT designs/<id> {name, data} · DELETE designs/<id>
 // · GET brand · PUT brand {brand} (the Layouts brand kit: details, logo, colors, fonts)
-// · POST ai-variation {name, kind, prompt, numbers, colors, ticket?} (AI variations: see functions/api/ai.js)
+// · POST ai-variation {name, kind, prompt, numbers, colors, ticket?} (AI variations: see functions/api/ai.js;
+//   with closer: true, image and current, Make it closer: one more correction pass, counted as an AI use)
 // · POST ai-pick {prompt, catalog} (Create with AI: the presets to start from, and a ticket that makes
 //   the ai-variation that follows part of the same AI use)
 //
@@ -413,7 +414,7 @@ async function aiVariation(env, db, user, body) {
   if (!aiOn(env)) return json({ ok: false, reason: 'off', error: 'AI designs aren’t switched on yet.' }, 503);
   const spec = cleanSpec(body);
   if (!spec) return json({ ok: false, error: 'Bad request.' }, 400);
-  if (spec.create) {
+  if (spec.create && typeof body.ticket === 'string') {
     // The second half of Create with AI: already counted by ai-pick.
     const ticket = String(body.ticket).slice(0, 100);
     const spent = await db.prepare('DELETE FROM ai_tickets WHERE hash = ? AND user_id = ? AND expires > ?').bind(await sha256Hex(ticket), user.id, now()).run();
