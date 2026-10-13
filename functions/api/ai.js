@@ -7,8 +7,8 @@
 // Settings (Cloudflare → your Pages project → Settings → Variables and Secrets):
 //   ANTHROPIC_API_KEY  (secret) an API key from platform.claude.com. AI variations switch on once
 //                      it is set (accounts must be set up too).
-//   AI_FREE_PER_DAY    optional: AI variations a day for a free account (default 2)
-//   AI_PRO_PER_DAY     optional: AI variations a day for a Pro account (default 30)
+//   AI_FREE_PER_DAY    optional: AI designs a day for a free account (default 1)
+//   AI_PRO_PER_DAY     optional: AI designs a day for a Pro account (default 10)
 //   AI_MAX_PER_DAY     optional: for everyone together, a cap on the daily API bill (default 300)
 //   AI_EFFORT          optional: low, medium or high (default low: quicker, and cheaper)
 //
@@ -23,7 +23,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 const count = (v, d) => (Number.isFinite(Number(v)) && String(v).trim() !== '' ? Math.max(0, Math.floor(Number(v))) : d);
 export const aiOn = (env) => !!env.ANTHROPIC_API_KEY;
-export const aiLimits = (env) => ({ free: count(env.AI_FREE_PER_DAY, 2), pro: count(env.AI_PRO_PER_DAY, 30), all: count(env.AI_MAX_PER_DAY, 300) });
+export const aiLimits = (env) => ({ free: count(env.AI_FREE_PER_DAY, 1), pro: count(env.AI_PRO_PER_DAY, 10), all: count(env.AI_MAX_PER_DAY, 300) });
 
 const SYSTEM = `You design variations of backgrounds for Hueloop, a studio for animated and still backgrounds. You get one design: its name, what kind of design it is, its main settings (numbers with their allowed range) and its colors. Make one new variation of it.
 
