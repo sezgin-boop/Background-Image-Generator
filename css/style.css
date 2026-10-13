@@ -2280,6 +2280,8 @@ body.is-pro .frame:fullscreen .fs-mark { display: none; }
 .ph-sheet-body > .ai-create .vm-input { font-size: 16px; } /* 16px: iPhone doesn't zoom into the field */
 .ai-create-panel .vm-input:disabled { opacity: 0.7; }
 .ai-create.drop .ai-create-open, .ai-create.drop .ai-create-panel { box-shadow: 0 0 0 2px var(--accent-2), inset 0 0 0 1px rgba(170, 140, 255, 0.22); }
+.ai-create .vm-result-actions { flex-wrap: wrap; row-gap: 6px; }
+.link-btn.ai-closer { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; }
 .ai-ref-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ai-ref-add { flex: none; gap: 6px; }
 .ai-ref-hint { min-width: 0; color: var(--muted-2); font-size: 11px; line-height: 1.3; }

@@ -165,7 +165,8 @@ export function cleanSpec(body) {
     .filter((c) => c && PATH.test(c.path) && HEX.test(c.value))
     .map((c) => ({ path: c.path, label: text(c.label, 40), value: c.value.toLowerCase() }));
   if (!numbers.length && !colors.length) return null;
-  const create = typeof b.ticket === 'string';
+  // Create with AI: the steps that follow ai-pick (with its ticket), or Make it closer (counted on its own).
+  const create = typeof b.ticket === 'string' || b.closer === true;
   const image = create ? cleanImage(b.image) : null;
   // Create with AI also gets how the design is built (background, glass, objects, effects), and for
   // the correction pass a picture of the result so far.

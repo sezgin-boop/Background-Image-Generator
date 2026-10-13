@@ -251,23 +251,31 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
   }
 
   // Undo goes back past both steps: the preset that was opened and the AI's changes to it.
-  let undoSteps = 0;
+  // Undo goes back to the design open before Create (the history depth then), however many steps followed.
+  let startDepth = -1;
   /** The AI's colors and settings, and the parts it rebuilt, as one Undo step. */
   function applyAi(v) {
     if (v.compose) store.update((s) => applyCompose(s, v.compose), { path: '*' });
     applyVariation(store, v);
   }
+  // What the last design was made from, for Make it closer.
+  let lastPic = null;
+  let lastPrompt = '';
+  let lastBase = null;
+  let closerRuns = 0;
   function showResult(v, base, fromPic) {
     result.replaceChildren(
       h('div', { class: 'vm-result-head' }, icon('sparkles', 14), h('b', null, v.name)),
       h('p', null, [v.idea, `Started from ${base.name}${fromPic ? ', made from your picture' : ''}.`].filter(Boolean).join(' ')),
       h('div', { class: 'vm-result-actions' },
+        lastPic ? h('button', { type: 'button', class: 'link-btn ai-closer', onclick: () => closer() }, icon('sparkles', 12), 'Make it closer') : null,
         h('button', { type: 'button', class: 'link-btn', onclick: () => saveDesign() }, 'Save'),
         h('button', { type: 'button', class: 'link-btn', onclick: () => create() }, 'Another one'),
         h('button', {
           type: 'button', class: 'link-btn',
           onclick: () => {
-            for (; undoSteps > 0; undoSteps--) store.undo();
+            store.commit();
+            while (startDepth >= 0 && store.past.length > startDepth) store.undo();
             result.hidden = true;
           },
         }, 'Undo')));
@@ -275,6 +283,35 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
     result.classList.remove('in');
     void result.offsetWidth;
     result.classList.add('in');
+  }
+
+  /** Make it closer: one more correction pass against the picture (one AI use each time). */
+  async function closer() {
+    if (busy || !lastPic) return;
+    if (!account.signedIn) {
+      const ok = await account.requestSignIn('Sign in to keep working on this design with AI.');
+      if (!ok) return;
+    }
+    if (account.ai.left === 0) {
+      if (account.ai.pro) toast('You’ve used today’s AI designs. More tomorrow.', { error: true });
+      else pro.upgrade('You’ve used today’s free AI designs. Pro gives you many more every day.');
+      return;
+    }
+    setBusy('Making it closer…');
+    try {
+      const v = await account.aiVariation({ ...describeDesign(store.state), layout: layoutOf(store.state), prompt: lastPrompt, ...lastPic, closer: true, refine: true, current: await snapshot(store.state) });
+      applyAi(v);
+      closerRuns++;
+      showResult({ ...v, idea: `${v.idea || 'Closer to your picture.'}${closerRuns > 1 ? ` (pass ${closerRuns + 1})` : ''}` }, lastBase, true);
+      toast(`Closer · ${v.name}`);
+    } catch (e) {
+      if (e.reason === 'free-limit') pro.upgrade(e.message);
+      else if (e.reason === 'signin') account.requestSignIn('Please sign in again to keep working on this design with AI.');
+      else toast(e.message || 'Create with AI isn’t working right now.', { error: true, ms: 4500 });
+    } finally {
+      setBusy('');
+      sync();
+    }
   }
 
   async function create() {
@@ -299,7 +336,8 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
       else pro.upgrade('You’ve used today’s free AI designs. Pro gives you many more every day.');
       return;
     }
-    undoSteps = 0;
+    store.commit();
+    startDepth = store.past.length;
     result.hidden = true;
     setBusy(ref ? 'Looking at it…' : 'Finding a start…');
     try {
@@ -307,23 +345,24 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
       const base = picks[0] === 'blank' ? BLANK : SCENE_PRESETS.find((p) => p.id === picks[0]);
       if (!base) throw new Error('The AI couldn’t find a starting point. Try describing it differently.');
       applyPreset(base, { quiet: true });
-      undoSteps = 1;
       setBusy('Designing…');
       let v = await account.aiVariation({ ...describeDesign(store.state), layout: layoutOf(store.state), prompt, ticket, ...(sent || {}) });
       applyAi(v);
-      undoSteps = 2;
       // From a picture: show the AI what it made next to the picture, and let it correct it once.
       if (sent && v.next) {
         setBusy('Checking it…');
         try {
           const fixed = await account.aiVariation({ ...describeDesign(store.state), layout: layoutOf(store.state), prompt, ticket: v.next, ...sent, refine: true, current: await snapshot(store.state) });
           applyAi(fixed);
-          undoSteps = 3;
           v = { ...fixed, idea: fixed.idea || v.idea };
         } catch (e) {
           console.warn('Create with AI: correction pass skipped', e);
         }
       }
+      lastPic = sent;
+      lastPrompt = prompt;
+      lastBase = base;
+      closerRuns = 0;
       showResult(v, base, !!sent);
       toast(`Created with AI · ${v.name}`);
     } catch (e) {
