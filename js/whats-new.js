@@ -15,7 +15,7 @@ export const RELEASES = [
       {
         icon: 'sparkles', tone: 'pink', title: 'Cosmic glow',
         short: 'Thirteen grainy glows split by a glowing curve of light, like the lit edge of a planet.',
-        text: 'A new group of rich, grainy backgrounds where a soft curve of light divides two colors, like the lit edge of a planet or a solar flare: Ember Arc, Solar Flare, Olive Eclipse, Red Giant, Green Aurora, Event Horizon, Crimson Nebula, Golden Orbit, Saturn Rings, Rose Planet, Deep Space Flare, Stellar Arc and Green Nova. Ember Edge and Indigo Hourglass join them, and Ember Edge no longer has text on it. Change every color, the light edge, its glow and the grain in Customize; in motion the edge of light sways gently.',
+        text: 'A new group of rich, grainy backgrounds where a soft curve of light divides two colors, like the lit edge of a planet or a solar flare: Ember Arc, Solar Flare, Olive Eclipse, Red Giant, Green Aurora, Event Horizon, Crimson Nebula, Golden Orbit, Saturn Rings, Rose Planet, Deep Space Flare, Stellar Arc and Green Nova. Ember Edge joins them, and no longer has text on it. Change every color, the light edge, its glow and the grain in Customize; in motion the edge of light sways gently.',
         presets: ['cosmic-rose-planet', 'cosmic-ember-arc', 'cosmic-saturn-rings', 'cosmic-green-aurora', 'cosmic-stellar-arc', 'cosmic-deep-space-flare', 'cosmic-golden-orbit', 'cosmic-green-nova'],
         try: { type: 'filter', id: 'cosmic', label: 'See Cosmic glow' },
       },

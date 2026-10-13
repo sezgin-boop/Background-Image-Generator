@@ -487,6 +487,11 @@ export function objectControls(store, ui) {
     R('hazeFalloff', { label: 'Haze falloff', min: 0.3, max: 3, step: 0.01, when: is('line') }),
     segmented(store, { path: P('hazeSide'), label: 'Haze side', when: is('line'), options: [{ value: 1, label: 'Side A' }, { value: -1, label: 'Side B' }] }),
     R('rainbow', { label: 'Rainbow', min: 0, max: 1, step: 0.01, when: is('line'), hint: 'Splits the haze into a spectrum, like light through a prism' }),
+    R('fill', { label: 'Fill', min: 0, max: 1, step: 0.01, when: is('line'), hint: 'Lays a color over one side of the line, like the dark side of a planet' }),
+    C('fillColor', 'Fill color', (s) => is('line')(s) && cur(s).fill > 0),
+    R('fillSoft', { label: 'Fill edge softness', min: 0.001, max: 0.4, step: 0.001, when: (s) => is('line')(s) && cur(s).fill > 0 }),
+    R('fillReach', { label: 'Fill reach', min: 0, max: 2, step: 0.01, when: (s) => is('line')(s) && cur(s).fill > 0, hint: 'How far the fill reaches from the line before it fades (0: all the way)', format: (v) => (v > 0 ? v.toFixed(2) : 'All') }),
+    segmented(store, { path: P('fillSide'), label: 'Fill side', when: (s) => is('line')(s) && cur(s).fill > 0, options: [{ value: 1, label: 'Side A' }, { value: -1, label: 'Side B' }] }),
 
     // ---- Light rings
     C('color', 'Line color', is('rings')),
