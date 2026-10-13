@@ -278,6 +278,8 @@ export function defaultElement(type = 'orb') {
         glow: 0.02, rimWidth: 0.012, haze: 0.22, hazeSide: 1, hazeFalloff: 1, reach: 0.5,
         peak: 0.45, fadeIn: 0.35, fadeOut: 1, intensity: 1.2, rimAmount: 0.8, hazeAmount: 0.5,
         sway: 0, swaySpeed: 1, peakSwing: 0, rainbow: 0,
+        // Fill: a color laid over one side of the line (0 off), with a soft edge, fading out past fillReach.
+        fill: 0, fillSoft: 0.04, fillReach: 0, fillSide: 1, fillColor: '#101018',
         color: '#fff8f0', rimColor: '#ff7a3a', hazeColor: '#6aa8e8',
       };
     default:

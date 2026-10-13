@@ -965,8 +965,9 @@ vec3 spectrum(float x) {
 
 // Light line along a spline (polyline rows in u_lineTex). A: core amount, rainbow, core width, opacity.
 // B: glow, rim width, haze spread, haze side. C: peak, fade in, fade out, haze falloff.
-// D: intensity, rim, haze, glow reach. Colors: core, rim, haze.
-vec3 lineEl(vec3 col, vec2 p, int slot, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1, vec3 c2, vec3 c3) {
+// D: intensity, rim, haze, glow reach. E: fill amount, fill edge softness, fill reach (0: no end),
+// fill side. F: fill color. Colors: core, rim, haze.
+vec3 lineEl(vec3 col, vec2 p, int slot, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec3 c1, vec3 c2, vec3 c3) {
   float w = max(A.z, 0.0005);
   float best = 1e9;
   bool odd = false;
@@ -999,6 +1000,15 @@ vec3 lineEl(vec3 col, vec2 p, int slot, vec4 A, vec4 B, vec4 C, vec4 D, vec3 c1,
   }
   float sd = best * (odd ? 1.0 : -1.0) * B.w;
   float inner = smoothstep(-w * 1.5, w * 1.5, sd);
+  // Fill: a solid color laid over one side of the curve, with a soft edge, fading out with distance
+  // from the curve when it has a reach. It goes under the light, so the edge glows on top of it.
+  if (E.x > 0.0) {
+    float fs = best * (odd ? 1.0 : -1.0) * E.w;
+    float fe = max(E.y, 0.0005);
+    float fill = smoothstep(-fe, fe, fs);
+    if (E.z > 0.0) fill *= exp(-pow(max(fs, 0.0) / E.z, 2.0));
+    col = mix(col, F.rgb, sat(fill * E.x));
+  }
   vec3 hazeCol = mix(c1, c3, smoothstep(0.0, max(B.z, 0.005) * 0.3, best));
   // Rainbow: the haze splits into a spectrum across its width, like light through a prism.
   if (A.y > 0.0) {
@@ -3713,7 +3723,7 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
     if (t == 4) col = bubbleEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
 #endif
 #ifdef EL_5
-    if (t == 5) col = lineEl(col, pe, int(u_elM[i].y + 0.5), u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+    if (t == 5) col = lineEl(col, pe, int(u_elM[i].y + 0.5), u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elC1[i], u_elC2[i], u_elC3[i]);
 #endif
 #ifdef EL_6
     if (t == 6) col = haloEl(col, pe, u_elM[i].z, u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elC1[i], u_elC2[i], u_elC3[i]);
@@ -7275,6 +7285,8 @@ void main() {
           v4(E.B, el.glow, el.rimWidth, el.haze, el.hazeSide >= 0 ? 1 : -1);
           v4(E.C, el.peak + swing, el.fadeIn, el.fadeOut, el.hazeFalloff);
           v4(E.D, el.intensity * (1 + (el.pulse || 0) * 0.5 * Math.sin(ph * Math.round(el.pulseSpeed || 1))), el.rimAmount, el.hazeAmount, el.reach);
+          v4(E.E, el.fill || 0, el.fillSoft ?? 0.04, el.fillReach || 0, el.fillSide >= 0 ? 1 : -1);
+          v4(E.F, ...R.lin(el.fillColor || '#000000'), 0);
           col(E.c1, el.color);
           col(E.c2, el.rimColor);
           col(E.c3, el.hazeColor);
