@@ -15,7 +15,7 @@
 
 import { json } from './license.js';
 
-const MODEL = 'claude-opus-5-5';
+const MODEL = 'claude-sonnet-5-5';
 const PATH = /^[A-Za-z0-9_.]{1,80}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 
