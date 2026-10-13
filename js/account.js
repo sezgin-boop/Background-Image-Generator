@@ -301,9 +301,12 @@ export function createAccount({ pro, favorites }) {
    */
   const aiVariation = async (design) => (await aiCall('ai-variation', design)).variation;
 
-  /** Create with AI, first half: the presets closest to `prompt`, best first, and the ticket for aiVariation. */
-  const aiPick = async (prompt, catalog) => {
-    const { picks, ticket } = await aiCall('ai-pick', { prompt, catalog });
+  /**
+   * Create with AI, first half: the presets closest to `prompt` and/or a reference picture
+   * (`ref`: { image: { media_type, data }, swatches }), best first, and the ticket for aiVariation.
+   */
+  const aiPick = async (prompt, catalog, ref = null) => {
+    const { picks, ticket } = await aiCall('ai-pick', { prompt, catalog, ...(ref || {}) });
     return { picks, ticket };
   };
 

@@ -2279,6 +2279,18 @@ body.is-pro .frame:fullscreen .fs-mark { display: none; }
 .ph-sheet-body > .ai-create { margin: 2px 12px 10px; }
 .ph-sheet-body > .ai-create .vm-input { font-size: 16px; } /* 16px: iPhone doesn't zoom into the field */
 .ai-create-panel .vm-input:disabled { opacity: 0.7; }
+.ai-create.drop .ai-create-open, .ai-create.drop .ai-create-panel { box-shadow: 0 0 0 2px var(--accent-2), inset 0 0 0 1px rgba(170, 140, 255, 0.22); }
+.ai-ref-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ai-ref-add { flex: none; gap: 6px; }
+.ai-ref-hint { min-width: 0; color: var(--muted-2); font-size: 11px; line-height: 1.3; }
+.ai-ref { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 10px; background: rgba(var(--ink-rgb), 0.05); box-shadow: inset 0 0 0 1px var(--line-2); }
+.ai-ref-thumb { flex: none; width: 56px; height: 56px; border-radius: 7px; object-fit: cover; background: #000; }
+.ai-ref-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+.ai-ref-text b { color: var(--text); font-size: 12px; font-weight: 600; }
+.ai-ref-swatches { display: flex; gap: 3px; }
+.ai-ref-swatches i { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.ai-ref-remove { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
+.ai-ref-remove:hover:not(:disabled) { background: rgba(var(--ink-rgb), 0.08); color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .ai-create-open::after { animation: none; } }
 /* While the AI designs, a soft light pulses around the preview. */
 body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }

@@ -1,20 +1,105 @@
-// "Create with AI" at the top of the preset browser: describe a background in a few words and the
-// AI makes it. It picks the presets closest to the description (from js/ai-catalog.js), opens the
-// best one and reshapes its colors and settings into what was described. One AI use per design:
+// "Create with AI" at the top of the preset browser: describe a background in a few words, or give
+// a reference picture, and the AI makes it. It picks the presets closest to the description or the
+// picture (from js/ai-catalog.js), opens the best one and reshapes its colors and settings into
+// what was asked for. A picture is shrunk here first, and its main colors measured, so the AI
+// matches them exactly. One AI use per design:
 // a few a day with a free account, many more with Pro (functions/api/ai.js keeps count).
 
 import { h, icon, toast } from './dom.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { presetCatalog } from '../ai-catalog.js';
 import { describeDesign, applyVariation } from './variation-maker.js';
+import { palettesFromImage } from '../palettes.js';
+
+const REF_MAX = 1024; // longest side of the picture sent to the AI
+
+/** The main colors plus the picture's brightest light (a sun, a glow), which is often too small to be one of them. */
+function withHighlight(colors, canvas) {
+  const S = 96;
+  const k = S / Math.max(canvas.width, canvas.height);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(canvas.width * k));
+  c.height = Math.max(1, Math.round(canvas.height * k));
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0, c.width, c.height);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  const px = [];
+  for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2], 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]]);
+  px.sort((a, b) => b[3] - a[3]);
+  const top = px.slice(0, Math.max(1, Math.round(px.length * 0.02)));
+  const avg = [0, 1, 2].map((j) => Math.round(top.reduce((a, q) => a + q[j], 0) / top.length));
+  const hex = `#${avg.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  const last = colors[colors.length - 1];
+  const lum = (x) => 0.2126 * parseInt(x.slice(1, 3), 16) + 0.7152 * parseInt(x.slice(3, 5), 16) + 0.0722 * parseInt(x.slice(5, 7), 16);
+  return last && lum(hex) - lum(last) < 25 ? colors : [...colors, hex].slice(-6);
+}
+
+/** A picture file, shrunk to REF_MAX as a JPEG, with its main colors (dark to light) and a preview. */
+async function readReference(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, REF_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k));
+    c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const jpeg = c.toDataURL('image/jpeg', 0.86);
+    return {
+      preview: jpeg,
+      image: { media_type: 'image/jpeg', data: jpeg.slice(jpeg.indexOf(',') + 1) },
+      swatches: withHighlight(palettesFromImage(c)[0]?.colors || [], c),
+    };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 const IDEAS = ['Calm ocean at dusk', 'Neon city glow', 'Soft pastel clouds', 'Golden sunrise', 'Dark luxury', 'Aurora over snow', 'Retro 80s sunset', 'Minimal and clean'];
 
 export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
   const soon = h('span', { class: 'vm-soon' }, 'Soon');
   const openBtn = h('button', { type: 'button', class: 'btn ai-create-open', 'aria-expanded': 'false' },
-    icon('sparkles', 15), h('span', { class: 'ai-create-label' }, h('b', null, 'Create with AI'), h('small', null, 'Describe any background')), soon);
+    icon('sparkles', 15), h('span', { class: 'ai-create-label' }, h('b', null, 'Create with AI'), h('small', null, 'Describe it, or start from a picture')), soon);
   const input = h('textarea', { class: 'vm-input', rows: 2, maxlength: 300, spellcheck: 'true', placeholder: 'A calm teal ocean at dusk with soft light, slow waves…', 'aria-label': 'Describe the background' });
+  // A reference picture: pick, drop or paste one; the AI makes a background that looks like it.
+  let ref = null;
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  const refThumb = h('img', { class: 'ai-ref-thumb', alt: 'Your reference picture' });
+  const refSwatches = h('span', { class: 'ai-ref-swatches' });
+  const refRemove = h('button', { type: 'button', class: 'ai-ref-remove', title: 'Remove the picture', 'aria-label': 'Remove the picture', onclick: () => setRef(null) }, icon('close', 12));
+  const refChip = h('div', { class: 'ai-ref', hidden: true }, refThumb, h('span', { class: 'ai-ref-text' }, h('b', null, 'Reference picture'), refSwatches), refRemove);
+  const picBtn = h('button', { type: 'button', class: 'btn small ai-ref-add', onclick: () => file.click() }, icon('image', 14), h('span', null, 'Add a picture'));
+  const refRow = h('div', { class: 'ai-ref-row' }, picBtn, h('span', { class: 'ai-ref-hint' }, 'or drop / paste one: AI makes a background like it'), file);
+  function setRef(r) {
+    ref = r;
+    refChip.hidden = !r;
+    refRow.hidden = !!r;
+    if (r) {
+      refThumb.src = r.preview;
+      refSwatches.replaceChildren(...r.swatches.map((c) => h('i', { style: { background: c }, title: c })));
+    } else refThumb.removeAttribute('src');
+    input.placeholder = r ? 'Optional: anything to keep or change, e.g. darker, more glow…' : 'A calm teal ocean at dusk with soft light, slow waves…';
+  }
+  async function takeFile(f) {
+    if (!f || !/^image\//.test(f.type)) return toast('That isn’t a picture', { error: true });
+    try {
+      setRef(await readReference(f));
+      if (panel.hidden) openBtn.click();
+    } catch {
+      toast('Couldn’t read that picture. Try a JPEG or PNG.', { error: true });
+    }
+  }
+  file.addEventListener('change', () => {
+    takeFile(file.files[0]);
+    file.value = '';
+  });
   const chips = h('div', { class: 'vm-ideas' }, IDEAS.map((idea) => h('button', {
     type: 'button', class: 'vm-idea',
     onclick: () => {
@@ -26,8 +111,30 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
   const goBtn = h('button', { type: 'button', class: 'btn primary vm-go' }, icon('sparkles', 15), goLabel);
   const left = h('span', { class: 'vm-left' });
   const result = h('div', { class: 'vm-result', hidden: true });
-  const panel = h('div', { class: 'vm-panel ai-create-panel', hidden: true }, input, chips, h('div', { class: 'vm-row' }, goBtn, left), result);
+  const panel = h('div', { class: 'vm-panel ai-create-panel', hidden: true }, refChip, input, refRow, chips, h('div', { class: 'vm-row' }, goBtn, left), result);
   const el = h('div', { class: 'ai-create' }, openBtn, panel);
+  // Drop or paste a picture anywhere on Create with AI.
+  const over = (e) => {
+    if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+    e.preventDefault();
+    el.classList.add('drop');
+  };
+  el.addEventListener('dragover', over);
+  el.addEventListener('dragleave', () => el.classList.remove('drop'));
+  el.addEventListener('drop', (e) => {
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    el.classList.remove('drop');
+    takeFile(e.dataTransfer.files[0]);
+  });
+  input.addEventListener('paste', (e) => {
+    const f = [...(e.clipboardData?.files || [])].find((x) => /^image\//.test(x.type));
+    if (f) {
+      e.preventDefault();
+      takeFile(f);
+    }
+  });
 
   openBtn.addEventListener('click', () => {
     // Until AI is switched on (an API key on the server), the button says it's coming.
@@ -70,6 +177,8 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
     busy = !!label;
     goBtn.disabled = busy;
     input.disabled = busy;
+    picBtn.disabled = busy;
+    refRemove.disabled = busy;
     goBtn.classList.toggle('busy', busy);
     goLabel.textContent = label || 'Create';
     document.body.classList.toggle('ai-working', busy);
@@ -77,10 +186,10 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
 
   // Undo goes back past both steps: the preset that was opened and the AI's changes to it.
   let undoSteps = 0;
-  function showResult(v, base) {
+  function showResult(v, base, fromPic) {
     result.replaceChildren(
       h('div', { class: 'vm-result-head' }, icon('sparkles', 14), h('b', null, v.name)),
-      h('p', null, [v.idea, `Started from ${base.name}.`].filter(Boolean).join(' ')),
+      h('p', null, [v.idea, `Started from ${base.name}${fromPic ? ', made from your picture' : ''}.`].filter(Boolean).join(' ')),
       h('div', { class: 'vm-result-actions' },
         h('button', { type: 'button', class: 'link-btn', onclick: () => saveDesign() }, 'Save'),
         h('button', { type: 'button', class: 'link-btn', onclick: () => create() }, 'Another one'),
@@ -100,11 +209,12 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
   async function create() {
     if (busy) return;
     const prompt = input.value.trim();
-    if (!prompt) {
+    if (!prompt && !ref) {
       input.focus();
-      toast('Describe the background you want first');
+      toast('Describe the background you want, or add a picture');
       return;
     }
+    const sent = ref ? { image: ref.image, swatches: ref.swatches } : null;
     if (!account.signedIn) {
       const ok = await account.requestSignIn('Sign in to create backgrounds with AI. Free accounts get a few every day, and Pro gets many more.');
       if (!ok) return;
@@ -120,18 +230,18 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
     }
     undoSteps = 0;
     result.hidden = true;
-    setBusy('Finding a start…');
+    setBusy(ref ? 'Looking at it…' : 'Finding a start…');
     try {
-      const { picks, ticket } = await account.aiPick(prompt, presetCatalog().map((c) => c.line));
+      const { picks, ticket } = await account.aiPick(prompt, presetCatalog().map((c) => c.line), sent);
       const base = SCENE_PRESETS.find((p) => p.id === picks[0]);
       if (!base) throw new Error('The AI couldn’t find a starting point. Try describing it differently.');
       applyPreset(base, { quiet: true });
       undoSteps = 1;
       setBusy('Designing…');
-      const v = await account.aiVariation({ ...describeDesign(store.state), prompt, ticket });
+      const v = await account.aiVariation({ ...describeDesign(store.state), prompt, ticket, ...(sent || {}) });
       applyVariation(store, v);
       undoSteps = 2;
-      showResult(v, base);
+      showResult(v, base, !!sent);
       toast(`Created with AI · ${v.name}`);
     } catch (e) {
       if (e.reason === 'free-limit') pro.upgrade(e.message);

@@ -436,7 +436,7 @@ async function aiVariation(env, db, user, body) {
 async function aiPick(env, db, user, body) {
   if (!aiOn(env)) return json({ ok: false, reason: 'off', error: 'AI designs aren’t switched on yet.' }, 503);
   const brief = cleanBrief(body);
-  if (!brief) return json({ ok: false, error: 'Describe the background you want.' }, 400);
+  if (!brief) return json({ ok: false, error: 'Describe the background you want, or add a picture.' }, 400);
   const gate = await aiGate(env, db, user);
   if (gate.stop) return gate.stop;
   const { u, left, status } = gate;
