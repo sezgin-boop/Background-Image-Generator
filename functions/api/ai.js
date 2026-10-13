@@ -1,5 +1,5 @@
 // AI designs, made by Claude (Anthropic's API): variations of a design, and new designs from a
-// description ("Create with AI" in the preset browser: pickPresets chooses the presets closest to
+// description or a reference picture ("Create with AI" in the preset browser: pickPresets chooses the presets closest to
 // the description, then createVariation reshapes the first into it). The account function
 // (functions/api/account) calls these for signed-in people and keeps the daily limits; this file
 // is not an endpoint of its own.
@@ -60,6 +60,21 @@ const SCHEMA = {
 
 const text = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n) : '');
 
+// A reference picture for Create with AI, as the app sends it: a small JPEG, PNG or WebP (the app
+// shrinks it to 1024 px first), base64. It goes to the AI only; it isn't stored.
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+function cleanImage(v) {
+  if (!v || typeof v !== 'object' || !IMAGE_TYPES.includes(v.media_type) || typeof v.data !== 'string') return null;
+  if (v.data.length < 100 || v.data.length > 1600000 || !B64.test(v.data)) return null;
+  return { media_type: v.media_type, data: v.data };
+}
+/** The picture's main colors, measured in the app (dark to light). */
+const cleanSwatches = (v) => (Array.isArray(v) ? v.filter((c) => HEX.test(c)).slice(0, 6).map((c) => c.toLowerCase()) : []);
+/** A user message with the picture first, then the words. */
+const withImage = (image, words) => (image ? [{ type: 'image', source: { type: 'base64', ...image } }, { type: 'text', text: words }] : words);
+const pictureNote = (spec) => `The person's reference picture is attached${spec.swatches.length ? `; its main colors, measured from the picture from dark to light, are ${spec.swatches.join(', ')}` : ''}.`;
+
 /** The design as the app sends it, cleaned and size-limited. Returns null when there is nothing to change. */
 export function cleanSpec(body) {
   const b = body && typeof body === 'object' ? body : {};
@@ -70,7 +85,9 @@ export function cleanSpec(body) {
     .filter((c) => c && PATH.test(c.path) && HEX.test(c.value))
     .map((c) => ({ path: c.path, label: text(c.label, 40), value: c.value.toLowerCase() }));
   if (!numbers.length && !colors.length) return null;
-  return { name: text(b.name, 60) || 'Untitled', kind: text(b.kind, 80), prompt: text(b.prompt, 240), create: typeof b.ticket === 'string', numbers, colors };
+  const create = typeof b.ticket === 'string';
+  const image = create ? cleanImage(b.image) : null;
+  return { name: text(b.name, 60) || 'Untitled', kind: text(b.kind, 80), prompt: text(b.prompt, 300), create, image, swatches: image ? cleanSwatches(b.swatches) : [], numbers, colors };
 }
 
 function fail(message, status = 502) {
@@ -130,14 +147,17 @@ export async function createVariation(env, spec) {
     settings: spec.numbers.map(({ path, label, min, max, integer, value }) => ({ path, label, min, max, integer, value })),
     colors: spec.colors.map(({ path, label, value }) => ({ path, label, value })),
   };
-  // A new design from a description: the design sent is only the closest starting point, so the
-  // description wins over keeping it recognizable.
-  const direction = spec.create
-    ? `The person described the design they want: ${JSON.stringify(spec.prompt)}. This design was picked as the closest starting point. Reshape it into what they described as closely as its settings allow (colors, mood, light, density, motion); it does not need to stay recognizable. Name it after what they asked for.`
-    : spec.prompt
-      ? `The person's direction: ${JSON.stringify(spec.prompt)}`
-      : 'No direction was given: surprise them with a fresh take.';
-  const out = await ask(env, { system: SYSTEM, content: `${JSON.stringify(design)}\n\n${direction}`, schema: SCHEMA });
+  // A new design from a description or a picture: the design sent is only the closest starting
+  // point, so what they asked for wins over keeping it recognizable.
+  let direction;
+  if (spec.create && spec.image) {
+    direction = `${pictureNote(spec)} This design was picked as the closest starting point. Make it look as much like the picture as its settings allow: take the picture's colors for the matching parts (its darks for the dark background, its mid tones, its brightest light for highlights and glows), and match its light, contrast, mood, softness or grain, and where the light sits. It does not need to stay recognizable.${spec.prompt ? ` The person also wrote: ${JSON.stringify(spec.prompt)}; follow it where it asks for a change.` : ''} Name it after what the picture shows or feels like.`;
+  } else if (spec.create) {
+    direction = `The person described the design they want: ${JSON.stringify(spec.prompt)}. This design was picked as the closest starting point. Reshape it into what they described as closely as its settings allow (colors, mood, light, density, motion); it does not need to stay recognizable. Name it after what they asked for.`;
+  } else {
+    direction = spec.prompt ? `The person's direction: ${JSON.stringify(spec.prompt)}` : 'No direction was given: surprise them with a fresh take.';
+  }
+  const out = await ask(env, { system: SYSTEM, content: withImage(spec.image, `${JSON.stringify(design)}\n\n${direction}`), schema: SCHEMA });
 
   // Keep only changes to settings and colors this design has, inside their ranges.
   const nums = new Map(spec.numbers.map((c) => [c.path, c]));
@@ -160,7 +180,7 @@ export async function createVariation(env, spec) {
 
 const PICK_SYSTEM = `You help people create backgrounds in Hueloop, a studio for animated and still backgrounds. Every design starts from one of the presets below; after you choose, another step reshapes the chosen preset's colors and settings to match the description, so colors matter less than the kind of design.
 
-Read the person's description and choose the 3 presets that are the best starting points, best first. Judge mostly by structure and kind: what the design is made of (gradient kind, objects such as a sun, planet, orb, rings, sparks, particles, glass, patterns, shadows, textures) and its mood and groups. Colors only break ties, since they will be changed. When the description is vague, choose presets that would make a beautiful, finished background in that spirit.
+Read the person's description, or look at their reference picture when there is one, and choose the 3 presets that are the best starting points, best first. Judge mostly by structure and kind: what the design is made of (gradient kind, objects such as a sun, planet, orb, rings, sparks, particles, glass, patterns, shadows, textures) and its mood and groups. Colors only break ties, since they will be changed. For a picture, match what it looks like as a background: a soft blurred gradient, a horizon or landscape band, a sky, water or waves, one glowing light or orb, rings, streaks or beams of light, sparks, glass, folds or silk, paper or film grain, a pattern. When the description is vague, choose presets that would make a beautiful, finished background in that spirit.
 
 Answer with picks: the 3 preset ids, exactly as written in the list, best first.
 
@@ -175,11 +195,12 @@ const PICK_SCHEMA = {
 };
 const PRESET_ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 
-/** A description and the preset catalog as the app sends them (js/ai-catalog.js), cleaned and size-limited. */
+/** A description and/or a reference picture, and the preset catalog as the app sends them (js/ai-catalog.js), cleaned and size-limited. */
 export function cleanBrief(body) {
   const b = body && typeof body === 'object' ? body : {};
   const prompt = text(b.prompt, 300);
-  if (!prompt || !Array.isArray(b.catalog)) return null;
+  const image = cleanImage(b.image);
+  if ((!prompt && !image) || !Array.isArray(b.catalog)) return null;
   const lines = [];
   const ids = new Set();
   let size = 0;
@@ -190,14 +211,17 @@ export function cleanBrief(body) {
     ids.add(id);
     lines.push(line);
   }
-  return lines.length ? { prompt, lines, ids } : null;
+  return lines.length ? { prompt, image, swatches: image ? cleanSwatches(b.swatches) : [], lines, ids } : null;
 }
 
 /** Ask Claude for the presets closest to the description. Resolves up to 3 preset ids, best first. */
 export async function pickPresets(env, brief) {
   // The catalog is the same for everyone, so it is cached and later requests read it at a tenth of the price.
   const system = [{ type: 'text', text: PICK_SYSTEM + brief.lines.join('\n'), cache_control: { type: 'ephemeral' } }];
-  const out = await ask(env, { system, content: `The person's description: ${JSON.stringify(brief.prompt)}`, schema: PICK_SCHEMA });
+  const words = brief.image
+    ? `${pictureNote(brief)}${brief.prompt ? ` Their words: ${JSON.stringify(brief.prompt)}` : ''}`
+    : `The person's description: ${JSON.stringify(brief.prompt)}`;
+  const out = await ask(env, { system, content: withImage(brief.image, words), schema: PICK_SCHEMA });
   const picks = [...new Set((Array.isArray(out?.picks) ? out.picks : []).filter((id) => brief.ids.has(id)))].slice(0, 3);
   if (!picks.length) throw fail('The AI couldn’t find a starting point. Try describing it differently.', 502);
   return picks;
