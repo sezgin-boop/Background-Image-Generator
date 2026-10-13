@@ -18,14 +18,16 @@
 // (app 'layouts' counts against Layouts' own daily allowance)
 // · GET designs · PUT designs/<id> {name, data} · DELETE designs/<id>
 // · GET brand · PUT brand {brand} (the Layouts brand kit: details, logo, colors, fonts)
-// · POST ai-variation {name, kind, prompt, numbers, colors} (AI variations: see functions/api/ai.js)
+// · POST ai-variation {name, kind, prompt, numbers, colors, ticket?} (AI variations: see functions/api/ai.js)
+// · POST ai-pick {prompt, catalog} (Create with AI: the presets to start from, and a ticket that makes
+//   the ai-variation that follows part of the same AI use)
 //
 // Sessions travel in a cookie on the site. Inside a Figma plugin's panel the browser keeps no
 // cookie for hueloop.app, so there the session is a token instead: verify with {client: 'token'}
 // answers with sessionToken, and later requests send it as "Authorization: Bearer <token>".
 
 import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense, lsApi, notOurs } from '../license.js';
-import { aiOn, aiLimits, cleanSpec, createVariation } from '../ai.js';
+import { aiOn, aiLimits, cleanSpec, createVariation, cleanBrief, pickPresets } from '../ai.js';
 
 const FREE_DAY = 5;
 const FREE_MONTH = 20;
@@ -57,6 +59,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS ai_usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
   'CREATE TABLE IF NOT EXISTS layout_usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
   'CREATE TABLE IF NOT EXISTS brands (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS ai_tickets (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL)',
 ];
 let schemaReady = null;
 export function ready(db) {
@@ -369,24 +372,56 @@ async function aiLeft(env, db, id, pro) {
   return { limit, left: Math.max(0, limit - (await aiUsed(db, id))) };
 }
 
-async function aiVariation(env, db, user, body) {
-  if (!aiOn(env)) return json({ ok: false, reason: 'off', error: 'AI variations aren’t switched on yet.' }, 503);
-  const spec = cleanSpec(body);
-  if (!spec) return json({ ok: false, error: 'Bad request.' }, 400);
+// Create with AI is two requests to Claude (ai-pick, then ai-variation on the preset it picked) and
+// counts as one AI use: ai-pick counts it and hands back a ticket, which the ai-variation that
+// follows within 10 minutes spends instead of counting another.
+const TICKET_TTL = 10 * 60 * 1000;
+
+/** Today's AI allowance for `user`, or the answer to send when there is none left. */
+async function aiGate(env, db, user) {
   const u = await refreshPro(env, db, user);
   const pro = !!(u.license_key && u.license_valid);
   const limits = aiLimits(env);
   const { limit, left } = await aiLeft(env, db, u.id, pro);
   const status = (l) => ({ on: true, pro, limit, left: l });
   if (left <= 0) {
-    return json({
-      ok: false,
-      reason: pro ? 'limit' : 'free-limit',
-      error: pro ? `You’ve made today’s ${limit} AI variations. More tomorrow.` : `You’ve used today’s ${limit} free AI variations. Pro gives you ${limits.pro} a day.`,
-      ai: status(0),
-    }, 429);
+    return {
+      stop: json({
+        ok: false,
+        reason: pro ? 'limit' : 'free-limit',
+        error: pro ? `You’ve used today’s ${limit} AI designs. More tomorrow.` : `You’ve used today’s ${limit} free AI designs. Pro gives you ${limits.pro} a day.`,
+        ai: status(0),
+      }, 429),
+    };
   }
-  if ((await aiUsed(db, '*')) >= limits.all) return json({ ok: false, reason: 'busy', error: 'AI variations are resting for today. Please try again tomorrow.', ai: status(left) }, 429);
+  if ((await aiUsed(db, '*')) >= limits.all) return { stop: json({ ok: false, reason: 'busy', error: 'AI designs are resting for today. Please try again tomorrow.', ai: status(left) }, 429) };
+  return { u, left, status };
+}
+
+async function aiVariation(env, db, user, body) {
+  if (!aiOn(env)) return json({ ok: false, reason: 'off', error: 'AI designs aren’t switched on yet.' }, 503);
+  const spec = cleanSpec(body);
+  if (!spec) return json({ ok: false, error: 'Bad request.' }, 400);
+  if (spec.create) {
+    // The second half of Create with AI: already counted by ai-pick.
+    const ticket = String(body.ticket).slice(0, 100);
+    const spent = await db.prepare('DELETE FROM ai_tickets WHERE hash = ? AND user_id = ? AND expires > ?').bind(await sha256Hex(ticket), user.id, now()).run();
+    const u = await refreshPro(env, db, user);
+    const pro = !!(u.license_key && u.license_valid);
+    const ai = { on: true, pro, ...(await aiLeft(env, db, u.id, pro)) };
+    if (!spent.meta?.changes) return json({ ok: false, reason: 'expired', error: 'This AI design took too long. Please try again.', ai }, 409);
+    await aiCount(db, '*', 1).run();
+    try {
+      return json({ ok: true, variation: await createVariation(env, spec), ai });
+    } catch (e) {
+      // Nothing was made: the AI use goes back.
+      await db.batch([aiCount(db, u.id, -1), aiCount(db, '*', -2)]).catch(() => {});
+      return json({ ok: false, error: e.message || 'AI designs aren’t working right now.', ai: { ...ai, left: ai.left + 1 } }, e.status || 502);
+    }
+  }
+  const gate = await aiGate(env, db, user);
+  if (gate.stop) return gate.stop;
+  const { u, left, status } = gate;
   // Counted first, so requests sent at the same time can't go over; given back if it fails.
   await db.batch([aiCount(db, u.id, 1), aiCount(db, '*', 1)]);
   try {
@@ -394,7 +429,29 @@ async function aiVariation(env, db, user, body) {
     return json({ ok: true, variation, ai: status(left - 1) });
   } catch (e) {
     await db.batch([aiCount(db, u.id, -1), aiCount(db, '*', -1)]).catch(() => {});
-    return json({ ok: false, error: e.message || 'AI variations aren’t working right now.', ai: status(left) }, e.status || 502);
+    return json({ ok: false, error: e.message || 'AI designs aren’t working right now.', ai: status(left) }, e.status || 502);
+  }
+}
+
+async function aiPick(env, db, user, body) {
+  if (!aiOn(env)) return json({ ok: false, reason: 'off', error: 'AI designs aren’t switched on yet.' }, 503);
+  const brief = cleanBrief(body);
+  if (!brief) return json({ ok: false, error: 'Describe the background you want.' }, 400);
+  const gate = await aiGate(env, db, user);
+  if (gate.stop) return gate.stop;
+  const { u, left, status } = gate;
+  await db.batch([aiCount(db, u.id, 1), aiCount(db, '*', 1)]);
+  try {
+    const picks = await pickPresets(env, brief);
+    const ticket = randomToken(24);
+    await db.batch([
+      db.prepare('DELETE FROM ai_tickets WHERE expires < ?').bind(now()),
+      db.prepare('INSERT INTO ai_tickets (hash, user_id, expires) VALUES (?, ?, ?)').bind(await sha256Hex(ticket), u.id, now() + TICKET_TTL),
+    ]);
+    return json({ ok: true, picks, ticket, ai: status(left - 1) });
+  } catch (e) {
+    await db.batch([aiCount(db, u.id, -1), aiCount(db, '*', -1)]).catch(() => {});
+    return json({ ok: false, error: e.message || 'AI designs aren’t working right now.', ai: status(left) }, e.status || 502);
   }
 }
 
@@ -520,6 +577,7 @@ export async function onRequest({ request, env, params }) {
   if (route === 'license' && method === 'POST') return linkLicense(env, db, user, body);
   if (route === 'license' && method === 'DELETE') return unlinkLicense(env, db, user);
   if (route === 'ai-variation' && method === 'POST') return aiVariation(env, db, user, body);
+  if (route === 'ai-pick' && method === 'POST') return aiPick(env, db, user, body);
   if (route === 'designs' && method === 'GET') return listDesigns(db, user);
   if (route.startsWith('designs/') && method === 'PUT') return putDesign(db, user, route.slice(8), body);
   if (route.startsWith('designs/') && method === 'DELETE') return deleteDesign(db, user, route.slice(8));

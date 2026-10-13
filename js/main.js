@@ -34,6 +34,7 @@ import { addImageFile } from './ui/layers-panel.js';
 import { createDevicePreview } from './ui/device-preview.js';
 import { createColorCheck } from './ui/color-check.js';
 import { createPresetBrowser } from './ui/preset-browser.js';
+import { aiCreator } from './ui/ai-create.js';
 import { createWhatsNew } from './ui/whats-new-dialog.js';
 import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
@@ -195,6 +196,8 @@ async function main() {
     if (signedInByLink) toast(`Signed in as ${account.email}${pro.isPro() ? ' · Pro' : ''}`);
     if (linkError) toast(linkError, { error: true, ms: 5000 });
   });
+  // Create with AI: at the top of the presets (and of the phone's Presets tool).
+  const aiCreate = () => aiCreator({ store, account, pro, applyPreset: (p, o) => applyPreset(p, o), saveDesign: () => designsUi.quickSave() });
   const presetBrowser = createPresetBrowser({
     host: $('view-presets'),
     favorites,
@@ -203,10 +206,11 @@ async function main() {
     onApply: (p) => applyPreset(p),
     onSurprise: () => surprise(),
     onShowSaved: () => setLeftView('saved'),
+    headExtra: aiCreate().el,
   });
   ui.presets = presetBrowser;
 
-  function applyPreset(p) {
+  function applyPreset(p, { quiet = false } = {}) {
     const output = store.state.output;
     const next = presetState(p, store.state.canvas);
     next.output = output;
@@ -226,7 +230,7 @@ async function main() {
     time = output === 'still' ? time : 0;
     designsUi.detach();
     ui.phone?.refresh();
-    toast(`Preset · ${p.name}`);
+    if (!quiet) toast(`Preset · ${p.name}`);
   }
 
   /** Open a saved design (Undo brings back what was open before). */
@@ -733,6 +737,7 @@ async function main() {
   // Phones: a big preview with a row of tools at the bottom (the full panels stay one tap away).
   ui.phone = createPhoneStudio({
     store, ui, applyPreset, presetState: (p) => presetState(p),
+    aiCreate: () => aiCreate().el,
     isPlaying: () => playing, setPlaying, setOutput,
     openLayouts: (btn) => layoutsWidget.openPop(btn),
     startTour: () => tour.start(),

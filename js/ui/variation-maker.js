@@ -20,7 +20,7 @@ function colorLabel(state, path) {
 }
 
 /** What the AI gets: the design's name and kind, its main settings with their ranges, and its colors. */
-function describe(state) {
+export function describeDesign(state) {
   const { preset, controls } = designControls(state);
   const named = new Map();
   for (const c of controls) {
@@ -103,17 +103,6 @@ export function variationMaker(store, { account, pro }) {
   account.onChange(syncAi);
   syncAi();
 
-  function apply(v) {
-    store.update((s) => {
-      for (const n of v.numbers) if (typeof getPath(s, n.path) === 'number') setPath(s, n.path, n.value);
-      for (const c of v.colors) if (typeof getPath(s, c.path) === 'string') setPath(s, c.path, c.value);
-      s.name = v.name;
-      s.variation = '';
-      s.palette = '';
-    }, { path: '*' });
-    store.commit();
-  }
-
   function showResult(v) {
     result.replaceChildren(
       h('div', { class: 'vm-result-head' }, icon('sparkles', 14), h('b', null, v.name)),
@@ -153,8 +142,8 @@ export function variationMaker(store, { account, pro }) {
     }
     setBusy(true);
     try {
-      const v = await account.aiVariation({ ...describe(store.state), prompt: input.value.trim() });
-      apply(v);
+      const v = await account.aiVariation({ ...describeDesign(store.state), prompt: input.value.trim() });
+      applyVariation(store, v);
       showResult(v);
       toast(`AI variation · ${v.name}`);
     } catch (e) {
@@ -168,4 +157,16 @@ export function variationMaker(store, { account, pro }) {
   }
 
   return custom(el, { sync() {} });
+}
+
+/** Put an AI variation's settings and colors on the open design (one Undo step). */
+export function applyVariation(store, v) {
+  store.update((s) => {
+    for (const n of v.numbers) if (typeof getPath(s, n.path) === 'number') setPath(s, n.path, n.value);
+    for (const c of v.colors) if (typeof getPath(s, c.path) === 'string') setPath(s, c.path, c.value);
+    s.name = v.name;
+    s.variation = '';
+    s.palette = '';
+  }, { path: '*' });
+  store.commit();
 }

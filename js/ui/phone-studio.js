@@ -109,7 +109,7 @@ const thumbBg = (p) => {
   return stops.length ? `linear-gradient(135deg, ${stops.map((s) => s.color).join(', ')})` : '#222';
 };
 
-export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlaying, setPlaying, setOutput, openLayouts, startTour }) {
+export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreate, isPlaying, setPlaying, setOutput, openLayouts, startTour }) {
   const mq = window.matchMedia(PHONE);
   const $ = (id) => document.getElementById(id);
   const click = (id) => $(id)?.click();
@@ -401,7 +401,9 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
 
   // ---- Presets: categories, then a strip of pictures to swipe through.
   let presetCat = 'all';
+  let aiEl = null; // Create with AI, made once and shown at the top of every Presets sheet
   function buildPresets() {
+    aiEl ??= aiCreate?.() || null;
     const cats = PRESET_CATEGORIES.filter((c) => c.id === 'all' || SCENE_PRESETS.some((p) => (p.tags || []).includes(c.id)));
     const strip = h('div', { class: 'ph-strip' });
     const search = h('input', { type: 'search', class: 'ph-search', placeholder: 'Search presets', 'aria-label': 'Search presets' });
@@ -442,7 +444,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, isPlayi
       if (strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 300 && shown < list.length) more();
     }, { passive: true });
     search.addEventListener('input', fill);
-    sheetBody.append(h('div', { class: 'ph-row' }, h('span', { class: 'ph-search-wrap' }, icon('search', 16), search)), chipRow, strip);
+    sheetBody.append(...(aiEl ? [aiEl] : []), h('div', { class: 'ph-row' }, h('span', { class: 'ph-search-wrap' }, icon('search', 16), search)), chipRow, strip);
     fill();
   }
 
