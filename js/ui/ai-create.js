@@ -10,6 +10,7 @@ import { SCENE_PRESETS } from '../presets.js';
 import { presetCatalog } from '../ai-catalog.js';
 import { describeDesign, applyVariation } from './variation-maker.js';
 import { palettesFromImage } from '../palettes.js';
+import { renderThumbnailAsync } from '../export.js';
 
 const REF_MAX = 1024; // longest side of the picture sent to the AI
 
@@ -59,6 +60,71 @@ async function readReference(file) {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+const OBJECT_LAYERS = (s) => [
+  ...(s.elements || []).map((e) => e.type),
+  ...(s.patterns || []).map((p) => `${p.type} pattern`),
+  ...(s.dots?.on ? ['dots'] : []),
+  ...(s.glitter?.amount > 0 ? ['glitter'] : []),
+  ...(s.shapes?.length ? ['drawn shapes'] : []),
+  ...(s.shadows?.on ? ['cast shadows'] : []),
+];
+
+/** How a design is built, for the AI: its background, glass, objects and effects. */
+function layoutOf(s) {
+  const g = s.glass || {};
+  return {
+    background: { mode: s.shape?.mode, style: Object.keys(s.style || {})[0] || undefined, angle: s.shape?.angle, points: (s.gradient?.stops || []).map((p) => ({ color: p.color, x: p.x, y: p.y })) },
+    glass: !g.style || g.style === 'none' ? { style: 'none' } : { style: g.style, count: g.count, strength: g.strength, curve: g.curve, light: g.light, shadow: g.shadow, angle: g.angle, wave: g.wave, irregular: g.irregular },
+    objects: OBJECT_LAYERS(s),
+    effects: { grain: s.effects?.grain, glow: s.effects?.glow, vignette: s.effects?.vignette, warp: s.distort?.warp },
+  };
+}
+
+/** Put the parts the AI rebuilt (see functions/api/ai.js, cleanCompose) on the design. */
+function applyCompose(s, c) {
+  const bg = c.background;
+  if (bg.mode !== 'keep' && bg.points.length >= 2) {
+    s.shape.mode = bg.mode;
+    if (bg.mode === 'linear') s.shape.angle = bg.angle;
+    s.gradient.stops = bg.points.map((p, i) => ({ id: i + 1, pos: i / (bg.points.length - 1), color: p.color, x: p.x, y: p.y }));
+  }
+  if (c.glass.style === 'none') s.glass.style = 'none';
+  else if (c.glass.style !== 'keep') Object.assign(s.glass, c.glass);
+  if (c.objects === 'remove') {
+    s.elements = [];
+    s.patterns = [];
+    s.shapes = [];
+    if (s.dots) s.dots.on = false;
+    if (s.glitter) s.glitter.amount = 0;
+    if (s.shadows) s.shadows.on = false;
+  }
+  Object.assign(s.effects, { grain: c.effects.grain, glow: c.effects.glow, vignette: c.effects.vignette });
+  s.distort.warp = c.effects.warp;
+  if (c.effects.warp === 0) s.distort.liquid = 0;
+}
+
+/** "blank": an empty canvas for the AI to build on (a soft gradient, nothing else). */
+const BLANK = {
+  id: '', name: 'Blank canvas',
+  state: {
+    gradient: { space: 'oklab', stops: [{ pos: 0, color: '#101018', x: 0.2, y: 0.2 }, { pos: 1, color: '#e8e4dc', x: 0.8, y: 0.8 }] },
+    shape: { mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5 },
+    distort: { warp: 0, liquid: 0 },
+    effects: { grain: 0.04, glow: 0.15, vignette: 0.1 },
+    anim: { duration: 12 },
+  },
+};
+
+/** A small picture of the design as it is now (same shape as the canvas), for the AI's correction pass. */
+async function snapshot(state) {
+  const W = state.canvas?.width || 16;
+  const H = state.canvas?.height || 9;
+  const w = W >= H ? 640 : Math.round((640 * W) / H);
+  const h = W >= H ? Math.round((640 * H) / W) : 640;
+  const url = await renderThumbnailAsync(state, w, h);
+  return { media_type: 'image/jpeg', data: url.slice(url.indexOf(',') + 1) };
 }
 
 const IDEAS = ['Calm ocean at dusk', 'Neon city glow', 'Soft pastel clouds', 'Golden sunrise', 'Dark luxury', 'Aurora over snow', 'Retro 80s sunset', 'Minimal and clean'];
@@ -186,6 +252,11 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
 
   // Undo goes back past both steps: the preset that was opened and the AI's changes to it.
   let undoSteps = 0;
+  /** The AI's colors and settings, and the parts it rebuilt, as one Undo step. */
+  function applyAi(v) {
+    if (v.compose) store.update((s) => applyCompose(s, v.compose), { path: '*' });
+    applyVariation(store, v);
+  }
   function showResult(v, base, fromPic) {
     result.replaceChildren(
       h('div', { class: 'vm-result-head' }, icon('sparkles', 14), h('b', null, v.name)),
@@ -233,14 +304,26 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
     setBusy(ref ? 'Looking at it…' : 'Finding a start…');
     try {
       const { picks, ticket } = await account.aiPick(prompt, presetCatalog().map((c) => c.line), sent);
-      const base = SCENE_PRESETS.find((p) => p.id === picks[0]);
+      const base = picks[0] === 'blank' ? BLANK : SCENE_PRESETS.find((p) => p.id === picks[0]);
       if (!base) throw new Error('The AI couldn’t find a starting point. Try describing it differently.');
       applyPreset(base, { quiet: true });
       undoSteps = 1;
       setBusy('Designing…');
-      const v = await account.aiVariation({ ...describeDesign(store.state), prompt, ticket, ...(sent || {}) });
-      applyVariation(store, v);
+      let v = await account.aiVariation({ ...describeDesign(store.state), layout: layoutOf(store.state), prompt, ticket, ...(sent || {}) });
+      applyAi(v);
       undoSteps = 2;
+      // From a picture: show the AI what it made next to the picture, and let it correct it once.
+      if (sent && v.next) {
+        setBusy('Checking it…');
+        try {
+          const fixed = await account.aiVariation({ ...describeDesign(store.state), layout: layoutOf(store.state), prompt, ticket: v.next, ...sent, refine: true, current: await snapshot(store.state) });
+          applyAi(fixed);
+          undoSteps = 3;
+          v = { ...fixed, idea: fixed.idea || v.idea };
+        } catch (e) {
+          console.warn('Create with AI: correction pass skipped', e);
+        }
+      }
       showResult(v, base, !!sent);
       toast(`Created with AI · ${v.name}`);
     } catch (e) {

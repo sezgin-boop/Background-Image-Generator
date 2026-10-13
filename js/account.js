@@ -299,7 +299,11 @@ export function createAccount({ pro, favorites }) {
    * { name, idea, colors, numbers }. With `design.ticket` (from aiPick) it is the second half of
    * Create with AI and isn't counted again.
    */
-  const aiVariation = async (design) => (await aiCall('ai-variation', design)).variation;
+  const aiVariation = async (design) => {
+    const data = await aiCall('ai-variation', design);
+    // From a picture, Create with AI gets a ticket for its correction pass too.
+    return data.ticket ? { ...data.variation, next: data.ticket } : data.variation;
+  };
 
   /**
    * Create with AI, first half: the presets closest to `prompt` and/or a reference picture

@@ -372,10 +372,21 @@ async function aiLeft(env, db, id, pro) {
   return { limit, left: Math.max(0, limit - (await aiUsed(db, id))) };
 }
 
-// Create with AI is two requests to Claude (ai-pick, then ai-variation on the preset it picked) and
-// counts as one AI use: ai-pick counts it and hands back a ticket, which the ai-variation that
-// follows within 10 minutes spends instead of counting another.
+// Create with AI is two requests to Claude (ai-pick, then ai-variation on the preset it picked), and
+// a third from a picture (a correction pass that sees the result), and counts as one AI use:
+// ai-pick counts it and hands back a ticket, which the ai-variation that follows within 10 minutes
+// spends instead of counting another (and from a picture it hands back one more for the correction).
 const TICKET_TTL = 10 * 60 * 1000;
+
+/** A single-use ticket for the next step of Create with AI. */
+async function newTicket(db, userId) {
+  const ticket = randomToken(24);
+  await db.batch([
+    db.prepare('DELETE FROM ai_tickets WHERE expires < ?').bind(now()),
+    db.prepare('INSERT INTO ai_tickets (hash, user_id, expires) VALUES (?, ?, ?)').bind(await sha256Hex(ticket), userId, now() + TICKET_TTL),
+  ]);
+  return ticket;
+}
 
 /** Today's AI allowance for `user`, or the answer to send when there is none left. */
 async function aiGate(env, db, user) {
@@ -412,11 +423,15 @@ async function aiVariation(env, db, user, body) {
     if (!spent.meta?.changes) return json({ ok: false, reason: 'expired', error: 'This AI design took too long. Please try again.', ai }, 409);
     await aiCount(db, '*', 1).run();
     try {
-      return json({ ok: true, variation: await createVariation(env, spec), ai });
+      const variation = await createVariation(env, spec);
+      // From a picture, one correction pass follows (the app shows the AI its result next to the
+      // picture): it gets a ticket of its own, still within the same AI use.
+      const next = spec.image && !spec.refine ? await newTicket(db, u.id) : undefined;
+      return json({ ok: true, variation, ai, ...(next ? { ticket: next } : {}) });
     } catch (e) {
-      // Nothing was made: the AI use goes back.
-      await db.batch([aiCount(db, u.id, -1), aiCount(db, '*', -2)]).catch(() => {});
-      return json({ ok: false, error: e.message || 'AI designs aren’t working right now.', ai: { ...ai, left: ai.left + 1 } }, e.status || 502);
+      // Nothing was made: the AI use goes back (a failed correction pass keeps the design made before it).
+      if (!spec.refine) await db.batch([aiCount(db, u.id, -1), aiCount(db, '*', -2)]).catch(() => {});
+      return json({ ok: false, error: e.message || 'AI designs aren’t working right now.', ai: spec.refine ? ai : { ...ai, left: ai.left + 1 } }, e.status || 502);
     }
   }
   const gate = await aiGate(env, db, user);
@@ -443,12 +458,7 @@ async function aiPick(env, db, user, body) {
   await db.batch([aiCount(db, u.id, 1), aiCount(db, '*', 1)]);
   try {
     const picks = await pickPresets(env, brief);
-    const ticket = randomToken(24);
-    await db.batch([
-      db.prepare('DELETE FROM ai_tickets WHERE expires < ?').bind(now()),
-      db.prepare('INSERT INTO ai_tickets (hash, user_id, expires) VALUES (?, ?, ?)').bind(await sha256Hex(ticket), u.id, now() + TICKET_TTL),
-    ]);
-    return json({ ok: true, picks, ticket, ai: status(left - 1) });
+    return json({ ok: true, picks, ticket: await newTicket(db, u.id), ai: status(left - 1) });
   } catch (e) {
     await db.batch([aiCount(db, u.id, -1), aiCount(db, '*', -1)]).catch(() => {});
     return json({ ok: false, error: e.message || 'AI designs aren’t working right now.', ai: status(left) }, e.status || 502);
