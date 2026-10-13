@@ -560,6 +560,32 @@ const RELIEF = {
 };
 const RELIEF_SLABS = [['interlock', 'Interlock'], ['steps', 'Steps'], ['arches', 'Arches'], ['capsules', 'Capsules']].map(([value, label]) => ({ value, label }));
 const RELIEF_SHAPES = [['wells', 'Wells'], ['slabs', 'Slabs'], ['liquid', 'Liquid'], ['crest', 'Crest'], ['channels', 'Channel'], ['arcs', 'Arcs'], ['ribbons', 'Waves']].map(([value, label]) => ({ value, label }));
+/**
+ * Fluted glass: soft glows of color laid out as a mesh behind reeded glass, every rib with a
+ * bright sweep and a dark seam. points: [color, x, y] (the light where the picture has it);
+ * groups: [label, [stop indexes]] for the Customize colors.
+ */
+function flutedPreset(id, name, points, groups, g = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'fluted', 'glass'], added: '2026-10-13',
+    state: {
+      gradient: { space: 'oklab', stops: stops(points.map(([c, x, y], i) => [i / (points.length - 1), c, x, y])) },
+      shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.5, zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5 },
+      distort: { warp: 0, liquid: 0 },
+      glass: { style: 'reeded', count: 30, strength: 4, curve: 0.1, light: 2, shadow: 1, angle: 0, wave: 0, irregular: 0.2, sway: 0.02, swayCycles: 1, ...g },
+      effects: { grain: o.grain ?? 0.03, glow: o.glow ?? 0.25, glowThreshold: 0.5, vignette: o.vignette ?? 0.05 },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      ...groups.map(([label, idx]) => C.stops(idx, label)),
+      C.int('glass.count', 'Ribs', 4, 90), C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.light', 'Rib light', 0, 3),
+      C.num('glass.shadow', 'Rib shadow', 0, 1), C.num('glass.curve', 'Rib roundness', 0, 1.5), C.num('glass.wave', 'Slide', 0, 1.5),
+      ctl.glow, ctl.grain,
+      ...reedMotion.filter((c) => c.path !== 'elements.0.floatY'),
+    ],
+  };
+}
+
 function reliefPreset(id, name, colors, seed, r = {}, o = {}) {
   return {
     id, name, tags: ['new', 'relief', 'gradient'], added: '2026-10-10',
@@ -1085,6 +1111,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'fluted', label: 'Fluted glass' },
   { id: 'relief', label: 'Sculpted light' },
   { id: 'ambience', label: 'Ambience' },
   { id: 'black', label: 'Black' },
@@ -1997,6 +2024,27 @@ export const SCENE_PRESETS = [
   petalsPreset('sage-leaves', 'Sage Leaves', [[0.5, 0.5, '#eee8da', 'Paper'], [0.3, 0.25, '#8a9a74', 'Sage'], [0.7, 0.3, '#a3b08a', 'Pale'], [0.5, 0.55, '#7a8f86', 'Grey'], [0.22, 0.78, '#9aa983', 'Pale'], [0.76, 0.8, '#6e8469', 'Sage']], 13, { form: 'leaf', size: 0.28, pigment: 0.75 }),
   petalsPreset('single-bloom', 'Single Bloom', [[0.5, 0.5, '#f5ede6', 'Paper'], [0.5, 0.47, '#e39aa8', 'Bloom']], 14, { size: 0.38, petals: 5, pigment: 0.8, wetness: 0.6 }, { vignette: 0.12 }),
   // ---- Sculpted light: dark Apple-style wallpapers drawn in lines of light (the Relief style).
+  // ---- Fluted glass: premium glows behind reeded glass (from the user's references).
+  flutedPreset('fluted-red', 'Red Flute', [['#2a0606', 0.02, 0.5], ['#ff2410', 0.28, 0.42], ['#ff3a10', 0.45, 0.22], ['#ff9a1c', 0.62, 0.55], ['#ff6a10', 0.8, 0.66], ['#22202e', 0.98, 0.12], ['#2c1c26', 0.97, 0.95], ['#26141e', 0.35, 0.96]],
+    [['Red', [1, 2]], ['Orange', [3, 4]], ['Shadow', [0, 5, 6, 7]]], { count: 24, light: 2.2 }, { soft: 1.5 }),
+  flutedPreset('fluted-navy', 'Navy Amber', [['#060912', 0.1, 0.15], ['#0b0f1c', 0.38, 0.1], ['#1c2632', 0.97, 0.12], ['#d8c3a8', 0.62, 0.22], ['#ffc43c', 0.64, 0.66], ['#ff6a12', 0.5, 0.95], ['#e8300c', 0.2, 0.97], ['#3a0a08', 0.03, 0.7]],
+    [['Night', [0, 1, 2]], ['Haze', [3]], ['Amber', [4, 5]], ['Ember', [6, 7]]], { count: 30, light: 1.6, shadow: 0.9 }),
+  flutedPreset('fluted-orchid', 'Orchid Glass', [['#ffffff', 0.5, 0.5], ['#f7f3fb', 0.5, 0.12], ['#f9f5fc', 0.5, 0.88], ['#a85cff', 0.02, 0.03], ['#ff6ab8', 0.98, 0.05], ['#ff7ac8', 0.03, 0.97], ['#9060ff', 0.97, 0.96]],
+    [['White', [0, 1, 2]], ['Purple', [3, 6]], ['Pink', [4, 5]]], { count: 30, light: 0.6, shadow: 0.35 }, { glow: 0.1, vignette: 0 }),
+  flutedPreset('fluted-silver', 'Silver Flute', [['#000000', 0.15, 0.04], ['#050505', 0.9, 0.1], ['#f0f0f0', 0.03, 0.45], ['#8a8a8a', 0.6, 0.24], ['#5a5a5a', 0.92, 0.36], ['#030303', 0.42, 0.58], ['#000000', 0.2, 0.92], ['#0a0a0a', 0.85, 0.88]],
+    [['Light', [2, 3, 4]], ['Black', [0, 1, 5, 6, 7]]], { count: 52, light: 1.8 }),
+  flutedPreset('fluted-violet', 'Violet Flute', [['#000000', 0.2, 0.04], ['#000000', 0.8, 0.2], ['#000000', 0.5, 0.32], ['#3c2ad8', 0.1, 0.48], ['#4a3ae8', 0.9, 0.47], ['#b4c4ff', 0.45, 0.72], ['#7e98ff', 0.5, 0.98]],
+    [['Violet', [3, 4]], ['Glow', [5, 6]], ['Black', [0, 1, 2]]], { count: 11, strength: 2.5, light: 1, shadow: 0.6, curve: 0.3, irregular: 0.1 }),
+  flutedPreset('fluted-ember', 'Ember Column', [['#020204', 0.1, 0.08], ['#04040a', 0.92, 0.3], ['#a82814', 0.4, 0.28], ['#c8401e', 0.46, 0.45], ['#7a2a18', 0.95, 0.08], ['#3a0e0a', 0.46, 0.66], ['#030306', 0.3, 0.92], ['#020204', 0.1, 0.5]],
+    [['Ember', [2, 3]], ['Edge', [4, 5]], ['Black', [0, 1, 6, 7]]], { count: 64 }),
+  flutedPreset('fluted-amber', 'Amber Dusk', [['#000000', 0.2, 0.04], ['#000000', 0.8, 0.3], ['#000000', 0.15, 0.4], ['#8a8a8a', 0.8, 0.48], ['#ffa000', 0.6, 0.64], ['#f07800', 0.1, 0.68], ['#6c6c6c', 0.35, 0.9], ['#929292', 0.85, 0.95]],
+    [['Amber', [4, 5]], ['Silver', [3, 6, 7]], ['Black', [0, 1, 2]]], { count: 40 }),
+  flutedPreset('fluted-crimson', 'Crimson Band', [['#1a1a1a', 0.25, 0.02], ['#9c9c9c', 0.7, 0.22], ['#ff1450', 0.1, 0.62], ['#c8083a', 0.8, 0.68], ['#16181c', 0.42, 0.86], ['#2a3038', 0.9, 0.98]],
+    [['Crimson', [2, 3]], ['Silver', [1]], ['Shadow', [0, 4, 5]]], { count: 44 }),
+  flutedPreset('fluted-pearl', 'Pearl Flute', [['#a6aec0', 0.1, 0.08], ['#d4dae6', 0.8, 0.05], ['#4c5a7a', 0.3, 0.45], ['#ffffff', 0.84, 0.52], ['#9aa6bc', 0.55, 0.5], ['#bcc4d6', 0.2, 0.92], ['#eef1f8', 0.9, 0.96]],
+    [['Pearl', [0, 1, 5, 6]], ['Steel', [2, 4]], ['Shine', [3]]], { count: 44, light: 0.9, shadow: 0.5, dispersion: 0.5 }, { glow: 0.15 }),
+  flutedPreset('fluted-tiger', 'Tiger Flute', [['#ff6a00', 0.3, 0.02], ['#ff7a10', 0.8, 0.12], ['#f0f0f0', 0.62, 0.32], ['#0e1216', 0.22, 0.4], ['#c4c4c4', 0.18, 0.6], ['#3a3e44', 0.72, 0.58], ['#ff6a00', 0.5, 0.86], ['#e64e00', 0.5, 1.0]],
+    [['Orange', [0, 1, 6, 7]], ['White', [2, 4]], ['Black', [3, 5]]], { count: 64, wave: 0.18, slideSpeed: 1 }),
   reliefPreset('navy-wells', 'Navy Wells', RELIEF.NAVY, 1, { layout: 'wells', scale: 0.5, depth: 0.6, warm: 0.9, gloss: 0.6, glow: 0.5, height: 0.5, swing: 0.5, flow: 0.5 }, { glow: 0.12 }),
   reliefPreset('copper-wells', 'Copper Wells', RELIEF.COPPER, 5, { layout: 'wells', scale: 0.5, depth: 0.6, warm: 0.9, gloss: 0.6, glow: 0.5, height: 0.5, swing: 0.5, flow: 0.5 }, { glow: 0.12 }),
   reliefPreset('silver-wells', 'Silver Wells', RELIEF.SILVER, 2, { layout: 'wells', scale: 0.55, depth: 0.55, warm: 0.8, gloss: 0.65, glow: 0.4, height: 0.45, swing: 0.5, flow: 0.5 }, { glow: 0.12 }),
