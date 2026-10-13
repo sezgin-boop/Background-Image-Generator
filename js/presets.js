@@ -562,15 +562,35 @@ const RELIEF_SLABS = [['interlock', 'Interlock'], ['steps', 'Steps'], ['arches',
 const RELIEF_SHAPES = [['wells', 'Wells'], ['slabs', 'Slabs'], ['liquid', 'Liquid'], ['crest', 'Crest'], ['channels', 'Channel'], ['arcs', 'Arcs'], ['ribbons', 'Waves']].map(([value, label]) => ({ value, label }));
 /**
  * Fluted glass: soft glows of color laid out as a mesh behind reeded glass, every rib with a
- * bright sweep and a dark seam. points: [color, x, y] (the light where the picture has it);
+ * bright sweep and a dark seam. points: [color, x, y] (the light where the picture has it; just
+ * [color] with o.shape a radial or linear gradient);
  * groups: [label, [stop indexes]] for the Customize colors.
  */
+/**
+ * Light grids: a soft gradient of light with clean lines, marks or dots over it (no textures).
+ * points: [pos, color, x, y]; state: the rest of the design (shape, patterns, shadows, dots…);
+ * groups: [label, [stop indexes]] for the Customize colors. The controls follow what it has.
+ */
+function gridPreset(id, name, points, state, groups) {
+  const controls = groups.map(([label, idx]) => C.stops(idx, label));
+  if (state.patterns?.length) {
+    const marks = state.patterns[0].type === 'marks';
+    controls.push(C.color('patterns.0.color', marks ? 'Marks' : 'Lines'), C.num('patterns.0.opacity', marks ? 'Marks strength' : 'Grid strength', 0, 1), C.num('patterns.0.scale', marks ? 'Marks spacing' : 'Grid size', 10, 220, 1));
+  }
+  if (state.shadows) {
+    controls.push(C.num('shadows.strength', 'Light stripes', 0, 1), C.num('shadows.items.0.rotation', 'Stripes angle', -90, 90, 0.5, { unit: '°' }), C.int('shadows.items.0.count', 'Stripes', 1, 10), C.num('shadows.items.0.blur', 'Stripes softness', 0, 0.12, 0.001));
+  }
+  if (state.dots) controls.push(C.color('dots.color', 'Dots'), C.num('dots.opacity', 'Dots strength', 0, 1), C.num('dots.spacing', 'Dot spacing', 4, 60, 1));
+  controls.push(ctl.glow);
+  return { id, name, tags: ['new', 'lightgrid', 'grid'], added: '2026-10-13', state: { gradient: { space: 'oklab', stops: stops(points) }, ...state }, controls };
+}
+
 function flutedPreset(id, name, points, groups, g = {}, o = {}) {
   return {
     id, name, tags: ['new', 'fluted', 'glass'], added: '2026-10-13',
     state: {
       gradient: { space: 'oklab', stops: stops(points.map(([c, x, y], i) => [i / (points.length - 1), c, x, y])) },
-      shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.5, zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5 },
+      shape: o.shape || { mode: 'mesh', meshSoftness: o.soft ?? 1.5, zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5 },
       distort: { warp: 0, liquid: 0 },
       glass: { style: 'reeded', count: 30, strength: 4, curve: 0.1, light: 2, shadow: 1, angle: 0, wave: 0, irregular: 0.2, sway: 0.02, swayCycles: 1, ...g },
       effects: { grain: o.grain ?? 0.03, glow: o.glow ?? 0.25, glowThreshold: 0.5, vignette: o.vignette ?? 0.05 },
@@ -1112,6 +1132,7 @@ export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
   { id: 'fluted', label: 'Fluted glass' },
+  { id: 'lightgrid', label: 'Light grids' },
   { id: 'relief', label: 'Sculpted light' },
   { id: 'ambience', label: 'Ambience' },
   { id: 'black', label: 'Black' },
@@ -2024,6 +2045,18 @@ export const SCENE_PRESETS = [
   petalsPreset('sage-leaves', 'Sage Leaves', [[0.5, 0.5, '#eee8da', 'Paper'], [0.3, 0.25, '#8a9a74', 'Sage'], [0.7, 0.3, '#a3b08a', 'Pale'], [0.5, 0.55, '#7a8f86', 'Grey'], [0.22, 0.78, '#9aa983', 'Pale'], [0.76, 0.8, '#6e8469', 'Sage']], 13, { form: 'leaf', size: 0.28, pigment: 0.75 }),
   petalsPreset('single-bloom', 'Single Bloom', [[0.5, 0.5, '#f5ede6', 'Paper'], [0.5, 0.47, '#e39aa8', 'Bloom']], 14, { size: 0.38, petals: 5, pigment: 0.8, wetness: 0.6 }, { vignette: 0.12 }),
   // ---- Sculpted light: dark Apple-style wallpapers drawn in lines of light (the Relief style).
+  // ---- Light grids: clean grids, marks and dots over soft light (from the user's references; no textures).
+  gridPreset('lg-ember-marks', 'Ember Marks', [[0.0, '#c8401a', 0.2, 0.1], [0.25, '#e8642a', 0.7, 0.3], [0.5, '#b83414', 0.3, 0.6], [0.75, '#d65524', 0.8, 0.8], [1.0, '#a82a10', 0.2, 0.95]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.15}, patterns: [{type: 'marks', color: '#ffd9c4', blend: 'normal', opacity: 0.7, scale: 44, weight: 0.06, markShape: 'plus', markSize: 0.16}], anim: {duration: 12}, shadows: {on: true, color: '#7a1a06', strength: 0.7, light: '#ffb07a', glow: 0.35, items: [{type: 'blinds', x: 0.5, y: 0.45, size: 1.8, rotation: -35, blur: 0.035, opacity: 1.0, count: 5, skew: 0.2, sway: 0.1}]}, shapes: [{kind: 'line', x: 0.6, y: 0.72, w: 1.1, rotation: -48, color: '#ffe0cc', width: 1, opacity: 0.55, glow: 0}]}, [['Light', [1, 3]], ['Red', [0, 2, 4]]]),
+  gridPreset('lg-teal-blinds', 'Teal Blinds', [[0.0, '#3c9c7c', 0.2, 0.05], [0.25, '#2e8a6a', 0.8, 0.3], [0.5, '#1e6e52', 0.3, 0.6], [0.75, '#145a42', 0.7, 0.85], [1.0, '#0c3e2c', 0.4, 1.0]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.15}, patterns: [{type: 'grid', color: '#e8fff4', blend: 'normal', opacity: 0.55, scale: 110, weight: 0.025}], anim: {duration: 12}, shadows: {on: true, color: '#05261a', strength: 0.6, light: '#bfffe4', glow: 0.2, items: [{type: 'blinds', x: 0.5, y: 0.4, size: 1.8, rotation: -40, blur: 0.05, opacity: 0.9, count: 4, skew: 0.2, sway: 0.1}]}}, [['Teal', [0, 1]], ['Deep', [2, 3, 4]]]),
+  gridPreset('lg-lime-grid', 'Lime Glow Grid', [[0.0, '#2e6a2e', 0.1, 0.1], [0.16666666666666666, '#a8d860', 0.2, 0.25], [0.3333333333333333, '#3a7a34', 0.6, 0.15], [0.5, '#2a5e2a', 0.8, 0.5], [0.6666666666666666, '#b4e070', 0.55, 0.62], [0.8333333333333334, '#3c7c34', 0.2, 0.8], [1.0, '#2a5a28', 0.8, 0.95]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.1}, patterns: [{type: 'grid', color: '#eef4c8', blend: 'normal', opacity: 0.35, scale: 34, weight: 0.05}], anim: {duration: 12}}, [['Glow', [1, 4]], ['Green', [0, 2, 3, 5, 6]]]),
+  gridPreset('lg-graphite-grid', 'Graphite Grid', [[0.0, '#2a2a2c', 0.5, 0.4], [0.25, '#1a1a1c', 0.1, 0.1], [0.5, '#1c1c1e', 0.9, 0.9], [0.75, '#202022', 0.1, 0.9], [1.0, '#1e1e20', 0.9, 0.1]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.35}, patterns: [{type: 'grid', color: '#8a8a8e', blend: 'screen', opacity: 0.35, scale: 120, weight: 0.03, subdiv: 4, minor: 0.4}], anim: {duration: 12}}, [['Center', [0]], ['Edges', [1, 2, 3, 4]]]),
+  gridPreset('lg-mint-halftone', 'Mint Halftone', [[0.0, '#d8f2e6', 0.5, 0], [0.25, '#9ab8aa', 0.5, 0.35], [0.5, '#28403a', 0.5, 0.6], [0.75, '#0c1a18', 0.5, 0.82], [1.0, '#050808', 0.5, 1]], {shape: {mode: 'linear', angle: 90, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.15}, patterns: [], anim: {duration: 12}, dots: {on: true, layout: 'grid', shape: 'circle', color: '#000000', blend: 'multiply', opacity: 0.55, spacing: 7, size: 0.45, halftone: 1, softness: 0.15}}, [['Mint', [0, 1]], ['Deep', [2, 3, 4]]]),
+  gridPreset('lg-amber-edge', 'Amber Edge', [[0.0, '#120806', 0, 0], [0.25, '#140a06', 0.42, 0], [0.5, '#5a2a10', 0.7, 0], [0.75, '#a8602e', 0.88, 0], [1.0, '#e8c8a4', 1, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95, aspect: 0.75}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [{type: 'marks', color: '#f0c8a0', blend: 'screen', opacity: 0.4, scale: 40, weight: 0.05, markShape: 'dot', markSize: 0.07}], anim: {duration: 12}}, [['Center', [0, 1]], ['Amber', [2, 3]], ['Light', [4]]]),
+  gridPreset('lg-violet-edge', 'Violet Edge', [[0.0, '#020104', 0, 0], [0.25, '#030106', 0.42, 0], [0.5, '#3a1248', 0.7, 0], [0.75, '#843494', 0.88, 0], [1.0, '#ecc8f6', 1, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95, aspect: 0.75}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [], anim: {duration: 12}, dots: {on: true, layout: 'grid', shape: 'circle', color: '#f0d0ff', blend: 'screen', opacity: 0.5, spacing: 18, size: 0.12, softness: 0.2}}, [['Center', [0, 1]], ['Violet', [2, 3]], ['Light', [4]]]),
+  gridPreset('lg-olive-grid', 'Olive Grid', [[0.0, '#3a4220', 0.1, 0.1], [0.2, '#8a9a4a', 0.7, 0.25], [0.4, '#4a5428', 0.3, 0.55], [0.6, '#b8c070', 0.6, 0.7], [0.8, '#363e1c', 0.85, 0.9], [1.0, '#2c3218', 0.15, 0.95]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.2}, patterns: [{type: 'grid', color: '#eef0d0', blend: 'normal', opacity: 0.3, scale: 40, weight: 0.05}, {type: 'marks', color: '#f6f8e0', blend: 'normal', opacity: 0.7, scale: 160, weight: 0.05, markShape: 'plus', markSize: 0.06}], anim: {duration: 12}}, [['Glow', [1, 3]], ['Olive', [0, 2, 4, 5]]]),
+  gridPreset('lg-cobalt-blinds', 'Cobalt Blinds', [[0.0, '#1a3aa8', 0.2, 0.1], [0.25, '#2e5ae0', 0.7, 0.3], [0.5, '#14308c', 0.3, 0.6], [0.75, '#2a52d0', 0.8, 0.8], [1.0, '#0e2470', 0.2, 0.95]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.15}, patterns: [{type: 'marks', color: '#dfe8ff', blend: 'normal', opacity: 0.6, scale: 44, weight: 0.06, markShape: 'plus', markSize: 0.14}], anim: {duration: 12}, shadows: {on: true, color: '#081a5a', strength: 0.65, light: '#9ab8ff', glow: 0.3, items: [{type: 'blinds', x: 0.5, y: 0.45, size: 1.8, rotation: 35, blur: 0.035, opacity: 1.0, count: 5, skew: 0.2, sway: 0.1}]}}, [['Light', [1, 3]], ['Cobalt', [0, 2, 4]]]),
+  gridPreset('lg-amber-halftone', 'Amber Halftone', [[0.0, '#120806', 0, 0], [0.25, '#140a06', 0, 0], [0.5, '#5a2a10', 0, 0], [0.75, '#a8602e', 0, 0], [1.0, '#e8c8a4', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [], anim: {duration: 12}, dots: {on: true, layout: 'grid', shape: 'circle', color: '#000000', blend: 'multiply', opacity: 0.6, spacing: 8, size: 0.45, halftone: 1, softness: 0.15}}, [['Center', [0, 1]], ['Amber', [2, 3]], ['Light', [4]]]),
+  gridPreset('lg-violet-marks', 'Violet Marks', [[0.0, '#020104', 0, 0], [0.25, '#030106', 0, 0], [0.5, '#3a1248', 0, 0], [0.75, '#843494', 0, 0], [1.0, '#ecc8f6', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [{type: 'marks', color: '#f4dcff', blend: 'screen', opacity: 0.55, scale: 46, weight: 0.05, markShape: 'plus', markSize: 0.12}], anim: {duration: 12}}, [['Center', [0, 1]], ['Violet', [2, 3]], ['Light', [4]]]),
   // ---- Fluted glass: premium glows behind reeded glass (from the user's references).
   flutedPreset('fluted-red', 'Red Flute', [['#2a0606', 0.02, 0.5], ['#ff2410', 0.28, 0.42], ['#ff3a10', 0.45, 0.22], ['#ff9a1c', 0.62, 0.55], ['#ff6a10', 0.8, 0.66], ['#22202e', 0.98, 0.12], ['#2c1c26', 0.97, 0.95], ['#26141e', 0.35, 0.96]],
     [['Red', [1, 2]], ['Orange', [3, 4]], ['Shadow', [0, 5, 6, 7]]], { count: 24, light: 2.2 }, { soft: 1.5 }),
@@ -2043,6 +2076,14 @@ export const SCENE_PRESETS = [
     [['Crimson', [2, 3]], ['Silver', [1]], ['Shadow', [0, 4, 5]]], { count: 44 }),
   flutedPreset('fluted-pearl', 'Pearl Flute', [['#a6aec0', 0.1, 0.08], ['#d4dae6', 0.8, 0.05], ['#4c5a7a', 0.3, 0.45], ['#ffffff', 0.84, 0.52], ['#9aa6bc', 0.55, 0.5], ['#bcc4d6', 0.2, 0.92], ['#eef1f8', 0.9, 0.96]],
     [['Pearl', [0, 1, 5, 6]], ['Steel', [2, 4]], ['Shine', [3]]], { count: 44, light: 0.9, shadow: 0.5, dispersion: 0.5 }, { glow: 0.15 }),
+  flutedPreset('fluted-olive', 'Olive Flute', [['#1a1e0c', 0.1, 0.08], ['#2a3014', 0.9, 0.15], ['#9aa858', 0.35, 0.4], ['#c8d080', 0.6, 0.55], ['#5a6630', 0.85, 0.6], ['#20260e', 0.2, 0.9], ['#3a4220', 0.8, 0.95]],
+    [['Olive light', [2, 3]], ['Olive', [4, 6]], ['Shadow', [0, 1, 5]]], { count: 36, light: 1.8 }),
+  flutedPreset('fluted-hourglass', 'Indigo Hourglass', [['#f2eee6', 0.08, 0.08], ['#f2eee6', 0.92, 0.92], ['#f2eee6', 0.5, 0.1], ['#f2eee6', 0.5, 0.9], ['#0a1878', 0.5, 0.4], ['#f4f2ee', 0.24, 0.5], ['#0a1878', 0.5, 0.6], ['#f4f2ee', 0.76, 0.5]],
+    [['Indigo', [4, 6]], ['Paper', [0, 1, 2, 3, 5, 7]]], { count: 36, strength: 1.5, light: 0.4, shadow: 0.2 }, { soft: 2.2, glow: 0, vignette: 0 }),
+  flutedPreset('fluted-amber-halo', 'Amber Halo', [['#120806'], ['#140a06'], ['#5a2a10'], ['#a8602e'], ['#e8c8a4']],
+    [['Center', [0, 1]], ['Amber', [2, 3]], ['Light', [4]]], { count: 30, light: 1.6, shadow: 0.9 }, { shape: { mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95 }, vignette: 0 }),
+  flutedPreset('fluted-violet-halo', 'Violet Halo', [['#020104'], ['#030106'], ['#3a1248'], ['#843494'], ['#ecc8f6']],
+    [['Center', [0, 1]], ['Violet', [2, 3]], ['Light', [4]]], { count: 30, light: 1.6, shadow: 0.9 }, { shape: { mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95 }, vignette: 0 }),
   flutedPreset('fluted-tiger', 'Tiger Flute', [['#ff6a00', 0.3, 0.02], ['#ff7a10', 0.8, 0.12], ['#f0f0f0', 0.62, 0.32], ['#0e1216', 0.22, 0.4], ['#c4c4c4', 0.18, 0.6], ['#3a3e44', 0.72, 0.58], ['#ff6a00', 0.5, 0.86], ['#e64e00', 0.5, 1.0]],
     [['Orange', [0, 1, 6, 7]], ['White', [2, 4]], ['Black', [3, 5]]], { count: 64, wave: 0.18, slideSpeed: 1 }),
   reliefPreset('navy-wells', 'Navy Wells', RELIEF.NAVY, 1, { layout: 'wells', scale: 0.5, depth: 0.6, warm: 0.9, gloss: 0.6, glow: 0.5, height: 0.5, swing: 0.5, flow: 0.5 }, { glow: 0.12 }),
