@@ -535,6 +535,7 @@ export function objectControls(store, ui) {
     R('wave', { label: 'Wave height', min: 0, max: 0.4, step: 0.001, when: (s) => is('ribbon')(s) && cur(s).mode !== 'ring' }),
     R('waves', { label: 'Waves', min: 0, max: 6, step: 0.05, when: (s) => is('ribbon')(s) && cur(s).mode !== 'ring' && cur(s).wave > 0 }),
     R('fade', { label: 'End fade', min: 0, max: 1, step: 0.01, when: (s) => is('ribbon')(s) && cur(s).mode !== 'ring', hint: 'The ends fade out and thin' }),
+    R('head', { label: 'Light trail', min: 0, max: 1, step: 0.01, when: (s) => is('ribbon')(s) && cur(s).mode !== 'ring', hint: 'Starts the ribbon at a bright head on its left end and fades it, spreading, toward the other, like a light dragged through a long exposure' }),
     R('wobble', { label: 'Wobble', min: 0, max: 0.4, step: 0.001, when: (s) => is('ribbon')(s) && cur(s).mode === 'ring', hint: 'How far the ring bends in and out' }),
     R('wobbleCount', { label: 'Wobbles', min: 1, max: 12, step: 1, integer: true, when: (s) => is('ribbon')(s) && cur(s).mode === 'ring' && cur(s).wobble > 0 }),
     R('offset', { label: 'Offset', min: 0, max: 0.5, step: 0.001, when: (s) => is('ribbon')(s) && cur(s).mode === 'ring', hint: 'Shifts the strands one way, so the ring opens up into a tube on one side' }),

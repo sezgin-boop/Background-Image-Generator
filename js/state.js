@@ -236,12 +236,13 @@ export function defaultElement(type = 'orb') {
       // around a ring (size: the radius). spread is half its thickness, twist how many times the
       // strands turn over along it (whole turns around a ring), dots draws them as rows of particles.
       // A ring can be left open (arc: how much of the circle is drawn, its gap at gapAngle, its ends
-      // fraying), wind outward as a spiral, and have its particles orbit and twinkle.
+      // fraying), wind outward as a spiral, and have its particles orbit and twinkle. Across the canvas,
+      // head turns it into a light trail: a bright head at one end, fading and spreading behind it.
       return {
         ...common, size: 1, mode: 'wave', strands: 18, spread: 0.07, twist: 1.5, width: 0.0011, wave: 0.07, waves: 1.6,
         wobble: 0, wobbleCount: 3, haze: 0.35, hazeSize: 0.05, dots: 0, dotCount: 260, brightness: 0.55, offset: 0,
         offsetAngle: 45, rotation: 0, depth: 0.5, fade: 0.85, wander: 0.3, dust: 0, flow: 1, waveSpeed: 1, phase: 0,
-        arc: 1, gapAngle: 0, spiral: 0, fray: 0.5, orbit: 0, twinkle: 0,
+        arc: 1, gapAngle: 0, spiral: 0, fray: 0.5, orbit: 0, twinkle: 0, head: 0,
         color: '#f3e8ff', glowColor: '#9a6bff', accent: '#5b2bd6',
       };
     case 'pills':
@@ -388,6 +389,9 @@ export function defaultState() {
       blurFocus: 0,
       motionBlur: 0,
       motionAngle: 30,
+      motionMode: 'line',
+      motionX: 0.5,
+      motionY: 0.5,
       seed: 7,
     },
     glass: {

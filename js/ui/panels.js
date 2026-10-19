@@ -340,7 +340,15 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'distort.blur', label: 'Blur', min: 0, max: 1, step: 0.005, hint: 'Smooth, lens-like blur of the whole background (objects too). Patterns, dots and grain stay sharp' }),
       slider(store, { path: 'distort.blurFocus', label: 'Keep focus sharp', min: 0, max: 1, step: 0.01, when: (s) => s.distort.blur > 0, hint: 'Keeps the area around the focus point sharp, like a shallow depth of field' }),
       slider(store, { path: 'distort.motionBlur', label: 'Motion blur', min: 0, max: 1, step: 0.005, hint: 'Streaks the whole background along one direction, like a camera swept past it' }),
-      slider(store, { path: 'distort.motionAngle', label: 'Motion direction', min: 0, max: 180, step: 1, unit: '°', when: (s) => s.distort.motionBlur > 0 }),
+      segmented(store, {
+        path: 'distort.motionMode', label: 'Camera move', when: (s) => s.distort.motionBlur > 0,
+        hint: 'Swept along a line, zoomed in during the exposure, or turned around a point', options: [
+          { value: 'line', label: 'Sweep' }, { value: 'zoom', label: 'Zoom' }, { value: 'spin', label: 'Spin' },
+        ],
+      }),
+      slider(store, { path: 'distort.motionAngle', label: 'Motion direction', min: 0, max: 180, step: 1, unit: '°', when: (s) => s.distort.motionBlur > 0 && s.distort.motionMode === 'line' }),
+      slider(store, { path: 'distort.motionX', label: 'Center X', min: 0, max: 1, step: 0.001, when: (s) => s.distort.motionBlur > 0 && s.distort.motionMode !== 'line' }),
+      slider(store, { path: 'distort.motionY', label: 'Center Y', min: 0, max: 1, step: 0.001, when: (s) => s.distort.motionBlur > 0 && s.distort.motionMode !== 'line' }),
     ],
   }), { label: 'Warp', active: (s) => s.distort.warp > 0 || s.distort.liquid > 0 || s.distort.blur > 0 || s.distort.motionBlur > 0 });
 
