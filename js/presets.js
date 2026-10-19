@@ -605,6 +605,60 @@ function cosmicPreset(id, name, points, state, groups, o = {}) {
   return { id, name, tags: ['new', 'cosmic', 'gradient'], added: '2026-10-13', state: { gradient: { space: 'oklab', stops: stops(points) }, ...state }, controls };
 }
 
+// ---- Long exposure: photographs taken while the camera moves, from the user's references. Mesh
+// points [x, y, color, role] are warped and stretched along the sweep, then dragged further by the
+// motion blur (along motionAngle when it differs from the stretch), under film grain and a soft
+// bloom. Light objects ride in the same sweep: blades of light (lxStreaks), bundles of fine light
+// strands (lxRibbon) and glowing petal outlines with a filled body (lxPetal: a closed loop of points).
+const lxStreaks = (o) => ({
+  type: 'streaks', x: 0.5, y: 0.5, size: 1.1, count: 26, length: 0.7, width: 0.05, angle: 72, fan: 6, jitter: 8, bend: 0.02, sharpness: 0.5,
+  dispersion: 1, haze: 0.4, brightness: 2, depth: 0.6, speed: 1, travel: 0.4, gap: 0.02, shimmer: 0.2, seed: 4,
+  color: '#f4f8ff', glowColor: '#ff2a3a', accent: '#38c8ff', ...o,
+});
+const lxRibbon = (o) => ({
+  type: 'ribbon', x: 0.45, y: 0.5, size: 0.12, mode: 'wave', strands: 8, spread: 0.016, twist: 0.5, width: 0.0016, wave: 0.035, waves: 1.2,
+  haze: 0.45, hazeSize: 0.03, brightness: 1.3, rotation: -8, fade: 0.9, wander: 0.4, depth: 0.5,
+  color: '#fff1dc', glowColor: '#ffb07a', accent: '#ff7a3c', ...o,
+});
+const lxPetal = (points, o) => ({
+  type: 'line', x: 0, y: 0, size: 0.0025, points, glow: 0.02, rimWidth: 0.01, haze: 0.12, hazeSide: 1, reach: 0.4, peak: 0.5, fadeIn: 0, fadeOut: 1,
+  intensity: 0.5, rimAmount: 0.6, hazeAmount: 0.3, fill: 1, fillSoft: 0.03, fillReach: 0, fillSide: 1,
+  sway: 0.006, fillColor: '#f2a414', color: '#ffe2a0', rimColor: '#ffb72e', hazeColor: '#b85a06', ...o,
+});
+/** d: the warp and blur (filmDistort); o: soft (mesh softness), grain, glow, vignette, elements. */
+function longExposure(id, name, pts, d, o = {}) {
+  const els = o.elements || [];
+  const all = (type) => els.flatMap((e, i) => (e.type === type ? [i] : []));
+  const lights = [['streaks', 'Light streaks'], ['ribbon', 'Light trails']].flatMap(([type, label]) => {
+    const idx = all(type);
+    if (!idx.length) return [];
+    const paths = (key) => idx.map((i) => `elements.${i}.${key}`);
+    return [C.colors(paths('color'), label), C.colors(paths('glowColor'), `${label} glow`),
+      { kind: 'slider', paths: paths('brightness'), label: `${label} brightness`, min: 0, max: 4, step: 0.01 }];
+  });
+  const petals = all('line');
+  if (petals.length) lights.push(C.colors(petals.map((i) => `elements.${i}.fillColor`), 'Petals'), C.colors(petals.map((i) => `elements.${i}.rimColor`), 'Petal edges'));
+  return {
+    id, name, tags: ['new', 'longexp', 'gradient'], added: '2026-10-19',
+    state: {
+      gradient: meshStops(pts),
+      shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.4, zoom: 1 },
+      distort: filmDistort({ ...d, motionAngle: d.motionAngle ?? d.warpStretchAngle }),
+      effects: filmEffects({ grain: o.grain ?? 0.18, glow: o.glow ?? 0.3, glowThreshold: 0.55, glowRadius: 0.6, vignette: o.vignette ?? 0.15 }),
+      anim: filmAnim({ meshMotion: 0.2 }),
+      ...(els.length ? { elements: els } : {}),
+    },
+    controls: [
+      ...roleColors(pts), ...lights,
+      C.num('distort.motionBlur', 'Motion blur', 0, 3, 0.01, { hint: 'How far the camera drags the light' }),
+      { kind: 'slider', paths: ['distort.motionAngle', 'distort.warpStretchAngle'], label: 'Direction', min: 0, max: 180, step: 1, unit: '°' },
+      C.num('distort.warpStretch', 'Streaks', 0, 5, 0.01, { hint: 'How far the colors smear into streaks' }),
+      ctl.blur, ctl.warp, ctl.grain, ctl.glow, ctl.vignette,
+      C.num('anim.meshMotion', 'Wander', 0, 1, 0.01, { when: onMotion, hint: 'How far the colors wander over a loop' }), ctl.speed,
+    ],
+  };
+}
+
 function flutedPreset(id, name, points, groups, g = {}, o = {}) {
   return {
     id, name, tags: ['new', 'fluted', 'glass', ...(o.tags || [])], added: '2026-10-13',
@@ -1151,6 +1205,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'longexp', label: 'Long exposure' },
   { id: 'fluted', label: 'Fluted glass' },
   { id: 'lightgrid', label: 'Light grids' },
   { id: 'cosmic', label: 'Cosmic glow' },
@@ -2078,6 +2133,71 @@ export const SCENE_PRESETS = [
   gridPreset('lg-cobalt-blinds', 'Cobalt Blinds', [[0.0, '#1a3aa8', 0.2, 0.1], [0.25, '#2e5ae0', 0.7, 0.3], [0.5, '#14308c', 0.3, 0.6], [0.75, '#2a52d0', 0.8, 0.8], [1.0, '#0e2470', 0.2, 0.95]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.15}, patterns: [{type: 'marks', color: '#dfe8ff', blend: 'normal', opacity: 0.6, scale: 44, weight: 0.06, markShape: 'plus', markSize: 0.14}], anim: {duration: 12}, shadows: {on: true, color: '#081a5a', strength: 0.65, light: '#9ab8ff', glow: 0.3, items: [{type: 'blinds', x: 0.5, y: 0.45, size: 1.8, rotation: 35, blur: 0.035, opacity: 1.0, count: 5, skew: 0.2, sway: 0.1}]}}, [['Light', [1, 3]], ['Cobalt', [0, 2, 4]]]),
   gridPreset('lg-amber-halftone', 'Amber Halftone', [[0.0, '#120806', 0, 0], [0.25, '#140a06', 0, 0], [0.5, '#5a2a10', 0, 0], [0.75, '#a8602e', 0, 0], [1.0, '#e8c8a4', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [], anim: {duration: 12}, dots: {on: true, layout: 'grid', shape: 'circle', color: '#000000', blend: 'multiply', opacity: 0.6, spacing: 8, size: 0.45, halftone: 1, softness: 0.15}}, [['Center', [0, 1]], ['Amber', [2, 3]], ['Light', [4]]]),
   gridPreset('lg-violet-marks', 'Violet Marks', [[0.0, '#020104', 0, 0], [0.25, '#030106', 0, 0], [0.5, '#3a1248', 0, 0], [0.75, '#843494', 0, 0], [1.0, '#ecc8f6', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [{type: 'marks', color: '#f4dcff', blend: 'screen', opacity: 0.55, scale: 46, weight: 0.05, markShape: 'plus', markSize: 0.12}], anim: {duration: 12}}, [['Center', [0, 1]], ['Violet', [2, 3]], ['Light', [4]]]),
+  // ---- Long exposure: light and color dragged by a moving camera (from the user's references, plus four of our own).
+  longExposure('lx-meadow-pan', 'Meadow Pan', [[0.3, 0.04, '#b9cbc8', 'Main'], [0.85, 0.12, '#e6eeea', 'Light'], [0.15, 0.3, '#d9dccb', 'Light'], [0.55, 0.34, '#fbf4dc', 'Light'], [0.35, 0.4, '#3c4636', 'Shadow'], [0.8, 0.43, '#e8dcbc', 'Light'], [0.15, 0.5, '#262f22', 'Shadow'], [0.6, 0.52, '#8a8e6a', 'Main'], [0.4, 0.64, '#5d7a40', 'Main'], [0.85, 0.7, '#2a3c1e', 'Shadow'], [0.2, 0.8, '#41612c', 'Main'], [0.7, 0.9, '#16220f', 'Shadow'], [0.1, 0.97, '#2e4a20', 'Shadow']],
+    { warp: 0.7, warpScale: 1.6, warpDetail: 3, liquid: 0.3, warpStretch: 3.2, warpStretchAngle: 6, blur: 0.04, motionBlur: 1, seed: 7 },
+    { soft: 1.4, grain: 0.16, glow: 0.45, vignette: 0.15, elements: [
+    lxStreaks({ y: 0.42, size: 0.12, count: 18, length: 1.2, width: 0.004, angle: 4, fan: 3, jitter: 3, bend: 0.05, sharpness: 0.6, dispersion: 0, haze: 0.3, brightness: 1.1, seed: 6, color: '#fff8e8', glowColor: '#e8dcb0', accent: '#ffffff' }),
+  ] }),
+  longExposure('lx-neon-rain', 'Neon Rain', [[0.3, 0.3, '#c8202c', 'Main'], [0.55, 0.35, '#2ab0ff', 'Light'], [0.65, 0.42, '#fff4d8', 'Light'], [0.8, 0.45, '#e02a38', 'Main'], [0.4, 0.6, '#e83040', 'Light'], [0.5, 0.72, '#1e7ad8', 'Light'], [0.72, 0.76, '#b01a28', 'Main'], [0.1, 0.12, '#060609', 'Shadow'], [0.9, 0.08, '#08070a', 'Shadow'], [0.08, 0.86, '#050508', 'Shadow'], [0.92, 0.95, '#08070b', 'Shadow'], [0.2, 0.5, '#0c0c12', 'Shadow'], [0.95, 0.6, '#100c12', 'Main']],
+    { warp: 0.6, warpScale: 3, warpDetail: 2, liquid: 0.3, warpStretch: 4, warpStretchAngle: 74, blur: 0.02, motionBlur: 1, seed: 7 },
+    { soft: 2.4, grain: 0.14, glow: 0.55, vignette: 0.35, elements: [
+    lxStreaks({ size: 0.8, count: 24, width: 0.01, angle: 74, jitter: 10, sharpness: 0.6, haze: 0.2, brightness: 1 }),
+  ] }),
+  longExposure('lx-golden-petal', 'Golden Petal', [[0.5, 0.04, '#f0a020', 'Light'], [0.12, 0.14, '#d88a10', 'Light'], [0.86, 0.22, '#5a2a06', 'Main'], [0.2, 0.45, '#5a2806', 'Main'], [0.82, 0.55, '#220c02', 'Shadow'], [0.3, 0.82, '#070302', 'Shadow'], [0.8, 0.92, '#040201', 'Shadow']],
+    { warp: 0, warpScale: 1, warpDetail: 2, liquid: 0.3, warpStretch: 2.5, warpStretchAngle: 120, blur: 0.04, motionBlur: 0, seed: 7 },
+    { soft: 1.6, grain: 0.14, glow: 0.35, vignette: 0.15, elements: [
+    lxPetal([[-0.05,  0.36],  [0.3,  0.32],  [0.52,  0.42],  [0.64,  0.6],  [0.46,  0.48],  [0.18,  0.45],  [-0.05,  0.36]]),
+    lxPetal([[0.08,  0.6],  [0.45,  0.58],  [0.68,  0.7],  [0.75,  0.9],  [0.56,  0.75],  [0.28,  0.71],  [0.08,  0.6]], { fillColor: '#f6b020' }),
+  ] }),
+  longExposure('lx-light-trails', 'Light Trails', [[0.15, 0.15, '#a82818', 'Shadow'], [0.85, 0.25, '#b8341e', 'Main'], [0.45, 0.5, '#e8643c', 'Light'], [0.5, 0.3, '#d24a2a', 'Main'], [0.15, 0.88, '#8a1e10', 'Shadow'], [0.85, 0.85, '#962410', 'Shadow'], [0.42, 0.75, '#d0502c', 'Light']],
+    { warp: 0, warpScale: 1, warpDetail: 2, liquid: 0, warpStretch: 0, warpStretchAngle: 100, blur: 0.03, motionBlur: 0.25, seed: 7, motionAngle: 4 },
+    { soft: 1.4, grain: 0.16, glow: 0.6, vignette: 0.15, elements: [
+    lxRibbon({ x: 0.52, y: 0.2, size: 0.17, strands: 5, spread: 0.01, twist: 0, width: 0.0007, wave: 0.015, waves: 0.35, haze: 0.25, hazeSize: 0.02, brightness: 1.2, rotation: -16, fade: 0.95, wander: 0.5, seed: 1, accent: '#ff8a50' }),
+    lxRibbon({ x: 0.4, y: 0.32, strands: 5, spread: 0.01, twist: 0, width: 0.0007, wave: 0.015, waves: 0.35, haze: 0.25, hazeSize: 0.02, brightness: 1, rotation: -4, fade: 0.95, wander: 0.5, seed: 2, accent: '#ff8a50' }),
+    lxRibbon({ x: 0.48, y: 0.46, size: 0.19, strands: 5, spread: 0.01, twist: 0, width: 0.0007, wave: 0.015, waves: 0.35, haze: 0.25, hazeSize: 0.02, brightness: 1.9, rotation: -12, fade: 0.95, wander: 0.5, seed: 3, accent: '#ff8a50' }),
+    lxRibbon({ x: 0.38, y: 0.6, size: 0.13, strands: 5, spread: 0.01, twist: 0, width: 0.0007, wave: 0.015, waves: 0.35, haze: 0.25, hazeSize: 0.02, brightness: 1.1, rotation: -2, fade: 0.95, wander: 0.5, seed: 4, accent: '#ff8a50' }),
+    lxRibbon({ x: 0.47, y: 0.72, size: 0.16, strands: 5, spread: 0.01, twist: 0, width: 0.0007, wave: 0.015, waves: 0.35, haze: 0.25, hazeSize: 0.02, rotation: -18, fade: 0.95, wander: 0.5, seed: 5, accent: '#ff8a50' }),
+    lxRibbon({ x: 0.36, y: 0.86, size: 0.1, strands: 5, spread: 0.01, twist: 0, width: 0.0007, wave: 0.015, waves: 0.35, haze: 0.25, hazeSize: 0.02, brightness: 0.8, rotation: -7, fade: 0.95, wander: 0.5, seed: 6, accent: '#ff8a50' }),
+  ] }),
+  longExposure('lx-ember-smear', 'Ember Smear', [[0.2, 0.1, '#1a0c05', 'Main'], [0.7, 0.08, '#c87040', 'Main'], [0.92, 0.22, '#07080a', 'Shadow'], [0.42, 0.3, '#f4a86a', 'Light'], [0.08, 0.42, '#3a1206', 'Main'], [0.6, 0.5, '#ff8a3a', 'Light'], [0.86, 0.6, '#ffd8b4', 'Light'], [0.3, 0.68, '#f0661a', 'Main'], [0.62, 0.85, '#ff7a24', 'Light'], [0.15, 0.9, '#0c0603', 'Shadow'], [0.9, 0.95, '#1c0a04', 'Shadow'], [0.05, 0.2, '#060505', 'Shadow']],
+    { warp: 0.9, warpScale: 1.3, warpDetail: 3, liquid: 0.3, warpStretch: 3, warpStretchAngle: 160, blur: 0.04, motionBlur: 1, seed: 7 },
+    { soft: 3.2, grain: 0.2, glow: 0.55, vignette: 0.4 }),
+  longExposure('lx-green-sweep', 'Green Sweep', [[0.1, 0.15, '#0b200d', 'Shadow'], [0.35, 0.08, '#b4d2a2', 'Light'], [0.85, 0.05, '#081408', 'Shadow'], [0.6, 0.3, '#3f7a32', 'Main'], [0.25, 0.45, '#eef4ea', 'Light'], [0.55, 0.55, '#163c14', 'Shadow'], [0.85, 0.45, '#7fb066', 'Main'], [0.3, 0.7, '#5b8f48', 'Main'], [0.7, 0.78, '#f2f6ee', 'Light'], [0.1, 0.9, '#c8dcb8', 'Light'], [0.9, 0.92, '#0d260c', 'Shadow'], [0.6, 0.12, '#4c9a2c', 'Main']],
+    { warp: 1.5, warpScale: 1.2, warpDetail: 3, liquid: 0.9, warpStretch: 1.7, warpStretchAngle: 118, blur: 0.15, motionBlur: 0.65, seed: 7 },
+    { soft: 1.7, grain: 0.18, glow: 0.35, vignette: 0.15 }),
+  longExposure('lx-gold-flare', 'Gold Flare', [[0, 0.4, '#fff4c0', 'Light'], [0.06, 0.52, '#e8c040', 'Light'], [0.25, 0.2, '#6a5408', 'Main'], [0.7, 0.15, '#5c4a06', 'Main'], [0.5, 0.5, '#6e5a0a', 'Main'], [0.85, 0.6, '#4a3c04', 'Shadow'], [0.3, 0.8, '#57460a', 'Shadow'], [0.8, 0.92, '#3c3004', 'Shadow']],
+    { warp: 0.4, warpScale: 1.4, warpDetail: 2, liquid: 0.3, warpStretch: 2, warpStretchAngle: 4, blur: 0.06, motionBlur: 0.4, seed: 7 },
+    { soft: 2.4, grain: 0.42, glow: 0.7, vignette: 0.15, elements: [
+    lxRibbon({ x: 0.3, y: 0.42, size: 0.3, strands: 7, spread: 0.05, twist: 1.2, width: 0.0009, wave: 0.05, waves: 1.4, haze: 0.3, hazeSize: 0.05, brightness: 1.8, rotation: 2, color: '#fff6d0', glowColor: '#ffe070', accent: '#fff0a0', seed: 3 }),
+    lxRibbon({ x: 0.2, y: 0.3, size: 0.18, strands: 4, spread: 0.03, wave: 0.04, brightness: 1.2, rotation: -14, color: '#fff0b0', glowColor: '#ffe070', accent: '#fff0a0', seed: 8 }),
+  ] }),
+  longExposure('lx-amber-room', 'Amber Room', [[0.2, 0.08, '#c48e30', 'Light'], [0.72, 0.14, '#8a6418', 'Main'], [0.5, 0.36, '#2c220e', 'Shadow'], [0.28, 0.42, '#3c2c12', 'Shadow'], [0.82, 0.44, '#d9a842', 'Light'], [0.14, 0.62, '#e8c45c', 'Light'], [0.52, 0.7, '#a87a22', 'Main'], [0.82, 0.84, '#4a3410', 'Shadow'], [0.3, 0.93, '#6c4c16', 'Main']],
+    { warp: 0.15, warpScale: 0.6, warpDetail: 1, liquid: 0.3, warpStretch: 0, warpStretchAngle: 104, blur: 0.12, motionBlur: 1.1, seed: 7, motionAngle: 60 },
+    { soft: 3.6, grain: 0.2, glow: 0.35, vignette: 0.15 }),
+  longExposure('lx-pine-haze', 'Pine Haze', [[0.06, 0.1, '#f2d6aa', 'Light'], [0.5, 0.05, '#dedacb', 'Light'], [0.92, 0.18, '#d0d4c8', 'Light'], [0.3, 0.3, '#e4d8be', 'Light'], [0.75, 0.36, '#d8ccb0', 'Main'], [0.15, 0.5, '#a88864', 'Main'], [0.6, 0.52, '#8a6a4a', 'Main'], [0.9, 0.6, '#6e4c30', 'Main'], [0.3, 0.7, '#4a2e1c', 'Shadow'], [0.7, 0.8, '#3a2416', 'Shadow'], [0.2, 0.94, '#22130a', 'Shadow'], [0.85, 0.96, '#1c1008', 'Shadow']],
+    { warp: 0.25, warpScale: 7, warpDetail: 3, liquid: 0.1, warpStretch: 0.8, warpStretchAngle: 84, blur: 0.18, motionBlur: 0.25, seed: 7 },
+    { soft: 2.2, grain: 0.36, glow: 0.3, vignette: 0.15 }),
+  longExposure('lx-city-pan', 'City Pan', [[0.5, 0.5, '#0a0814', 'Main'], [0.1, 0.1, '#060410', 'Shadow'], [0.9, 0.9, '#08060e', 'Shadow'], [0.2, 0.55, '#2a0a3a', 'Main'], [0.8, 0.42, '#0c1a3c', 'Light']],
+    { warp: 0.3, warpScale: 2, warpDetail: 2, liquid: 0.3, warpStretch: 3, warpStretchAngle: 0, blur: 0.02, motionBlur: 0.8, seed: 7 },
+    { soft: 1.4, grain: 0.16, glow: 0.6, vignette: 0.3, elements: [
+    lxStreaks({ y: 0.38, size: 0.22, count: 30, length: 1.3, width: 0.012, angle: 0, fan: 2, jitter: 2, bend: 0.03, dispersion: 0.6, haze: 0.35, seed: 2, color: '#fff0fa', glowColor: '#ff2aa8', accent: '#3a7aff' }),
+    lxStreaks({ y: 0.62, size: 0.18, count: 22, length: 1.3, width: 0.01, angle: 0, fan: 2, jitter: 2, bend: 0.03, dispersion: 0.6, haze: 0.35, brightness: 1.6, seed: 7, color: '#f0f8ff', glowColor: '#20d0ff', accent: '#ffb040' }),
+  ] }),
+  longExposure('lx-dusk-drive', 'Dusk Drive', [[0.3, 0.04, '#3a2a5a', 'Main'], [0.85, 0.1, '#6a4a7a', 'Main'], [0.15, 0.28, '#e88a6a', 'Light'], [0.55, 0.33, '#ffd2a0', 'Light'], [0.35, 0.4, '#3a1e2e', 'Main'], [0.82, 0.43, '#ffb070', 'Light'], [0.15, 0.5, '#1c1020', 'Shadow'], [0.6, 0.52, '#a8546a', 'Light'], [0.4, 0.64, '#3a2040', 'Main'], [0.85, 0.7, '#1a1028', 'Shadow'], [0.2, 0.8, '#2a1838', 'Shadow'], [0.7, 0.9, '#0c0814', 'Shadow'], [0.1, 0.97, '#1a1024', 'Shadow']],
+    { warp: 0.7, warpScale: 1.6, warpDetail: 3, liquid: 0.3, warpStretch: 3.2, warpStretchAngle: 6, blur: 0.04, motionBlur: 1, seed: 7 },
+    { soft: 1.4, grain: 0.16, glow: 0.5, vignette: 0.15 }),
+  longExposure('lx-moon-tide', 'Moon Tide', [[0.3, 0.04, '#c8d4e0', 'Light'], [0.85, 0.12, '#eef2f6', 'Light'], [0.15, 0.3, '#9fb2c8', 'Light'], [0.55, 0.36, '#f4f6f8', 'Light'], [0.35, 0.42, '#2a3a52', 'Main'], [0.8, 0.46, '#7a90ac', 'Main'], [0.15, 0.54, '#18243a', 'Shadow'], [0.6, 0.58, '#4a6488', 'Main'], [0.4, 0.7, '#1c2c46', 'Shadow'], [0.85, 0.76, '#0e1a2e', 'Shadow'], [0.2, 0.86, '#2a4060', 'Main'], [0.7, 0.95, '#0a1222', 'Shadow']],
+    { warp: 0.6, warpScale: 1.8, warpDetail: 3, liquid: 0.3, warpStretch: 3.6, warpStretchAngle: 2, blur: 0.04, motionBlur: 1, seed: 7 },
+    { soft: 1.4, grain: 0.16, glow: 0.45, vignette: 0.15, elements: [
+    lxStreaks({ y: 0.39, size: 0.08, count: 14, length: 1.3, width: 0.004, angle: 2, fan: 2, jitter: 2, dispersion: 0, haze: 0.3, brightness: 1.2, seed: 6, color: '#ffffff', glowColor: '#cfe0ff', accent: '#ffffff' }),
+  ] }),
+  longExposure('lx-champagne-trail', 'Champagne Trail', [[0.5, 0.5, '#120c04', 'Shadow'], [0.15, 0.2, '#2a1c08', 'Light'], [0.85, 0.8, '#080502', 'Shadow'], [0.3, 0.75, '#1e1406', 'Main']],
+    { warp: 0.2, warpScale: 1, warpDetail: 2, liquid: 0.3, warpStretch: 2.5, warpStretchAngle: 95, blur: 0.02, motionBlur: 0.25, seed: 7 },
+    { soft: 1.4, grain: 0.22, glow: 0.65, vignette: 0.35, elements: [
+    lxRibbon({ x: 0.5, size: 0.65, strands: 34, spread: 0.12, twist: 1.4, width: 0.0009, wave: 0.09, waves: 1.3, haze: 0.35, hazeSize: 0.05, brightness: 1.4, rotation: -58, color: '#fff3d6', glowColor: '#e8b048', accent: '#a8681a', seed: 4 }),
+    lxRibbon({ x: 0.62, y: 0.3, size: 0.35, strands: 14, spread: 0.05, twist: 2, width: 0.0007, wave: 0.06, waves: 1.1, haze: 0.25, brightness: 0.9, rotation: -40, color: '#fff3d6', glowColor: '#e8b048', accent: '#a8681a', seed: 9 }),
+  ] }),
   // ---- Cosmic: grainy glows split by a curve of light (from the user's references).
   cosmicPreset('cosmic-ember-arc', 'Ember Arc', [[0, '#2a2410', 0.05, 0.1], [0.167, '#3a2a10', 0.1, 0.7], [0.333, '#7a3010', 0.45, 0.55], [0.5, '#c85418', 0.7, 0.95], [0.667, '#3a1a0a', 0.95, 0.1], [0.833, '#22140a', 0.98, 0.6], [1, '#2a1a0a', 0.05, 1]],
     {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.6}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[0.4, -0.05], [0.52, 0.2], [0.63, 0.45], [0.7, 0.7], [0.74, 1.05]], size: 0.008, core: 0.3, glow: 0.02, rimWidth: 0.05, haze: 0.35, hazeSide: -1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.7, hazeAmount: 0.9, sway: 0.015, swaySpeed: 1, color: '#ffb060', rimColor: '#ff7a20', hazeColor: '#d84a10'}], effects: {grain: 0.1, glow: 0.35, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.15}, anim: {evolve: 1, drift: 0, duration: 12}},
