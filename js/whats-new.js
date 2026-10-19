@@ -7,6 +7,21 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-19',
+    date: '2026-10-19',
+    title: 'Long exposure',
+    summary: 'Long exposure: thirteen backgrounds that look like photographs taken while the camera moves, with light and color dragged into streaks under film grain, from a meadow seen from a moving train to neon rain and glowing golden petals.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'amber', title: 'Long exposure',
+        short: 'Thirteen grainy backgrounds of light and color dragged into streaks by a moving camera.',
+        text: 'A new group that looks like intentional camera movement photography: Meadow Pan, Neon Rain, Golden Petal, Light Trails, Ember Smear, Green Sweep, Gold Flare, Amber Room and Pine Haze, plus four of our own, City Pan, Dusk Drive, Moon Tide and Champagne Trail. Colors are smeared along the sweep and blurred by the motion, with blades of light, fine light trails and glowing petals riding in it, under film grain and a soft bloom. In Customize, change the colors, the light, the motion blur and its direction, the streaks, warp, grain and glow; in motion the colors wander slowly and the light drifts.',
+        presets: ['lx-meadow-pan', 'lx-neon-rain', 'lx-golden-petal', 'lx-light-trails', 'lx-city-pan', 'lx-dusk-drive', 'lx-ember-smear', 'lx-champagne-trail'],
+        try: { type: 'filter', id: 'longexp', label: 'See Long exposure' },
+      },
+    ],
+  },
+  {
     id: '2026-10-13',
     date: '2026-10-13',
     title: 'Cosmic glow, Fluted glass, and Create with AI from words or a picture',
@@ -35,7 +50,7 @@ export const RELEASES = [
       },
       {
         icon: 'sparkles', tone: 'violet', title: 'Create with AI',
-        short: 'Describe a background or add a picture, and AI designs it from the best of 525 presets.',
+        short: 'Describe a background or add a picture, and AI designs it from the best of 538 presets.',
         text: 'At the top of the presets, Create with AI turns a few words into a finished background. The AI reads every preset (what it is made of and its mood), opens the best starting point and then reshapes its colors, light, density and motion into what you asked for, and names it. Or add a reference picture (pick one, drop it or paste it): the AI looks at it, picks the closest kind of design (or starts from a blank canvas), rebuilds it to match: places the light and dark where the picture has them, adds glass like reeded ribs, removes objects the picture doesn’t have and matches its colors, measured from the picture, its grain and glow; then it checks its result against your picture and corrects it once, and Make it closer runs another round whenever you want; add a few words to change something. Save it to My designs, ask for another one, or Undo to go back. On phones it is at the top of the Presets tool. Each design counts as one of your AI designs for the day: 1 with a free account and 10 with Pro, shared with With AI in Customize.',
       },
     ],
@@ -841,6 +856,7 @@ const FEATURES = {
   film: '2026-10-08',
   black: '2026-10-06',
   folds: '2026-10-06',
+  longexp: '2026-10-19',
   cosmic: '2026-10-13',
   fluted: '2026-10-13',
   lightgrid: '2026-10-13',
