@@ -3596,6 +3596,7 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   float band = 0.0;  // how wide the ribbon is there
   float fade = 1.0;
   float hzEnv = 1.0;  // how much of the haze is left where a ring opens
+  float hzFade = -1.0; // the haze's own fade where it differs from the strands' (a light trail's head)
   float hs0 = sp + D.y + w;
   float hazeReach = hs0 * (F.w > 0.0 ? 4.5 : 3.2) + E.y * L;
   // Only near the strands is each one worked out; further out there is only haze.
@@ -3606,7 +3607,18 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     // Across the canvas: x runs along the ribbon, the middle follows a wave.
     float x = q.x / L;
     fade = 1.0 - F.y * smoothstep(0.3, 1.0, abs(x));
-    if (fade <= 0.0) return col;
+    // A light trail (G.x: how much): it starts at a bright head at x = -1 and fades along its tail
+    // toward x = 1, its strands gathered at the head and spreading out behind it.
+    // Its haze goes round the head instead of stopping short at it, fading over a haze width.
+    float head = G.x;
+    if (head > 0.0) {
+      float xc = max(x, -1.0);
+      float prof = (1.0 - F.y * smoothstep(0.3, 1.0, x)) * (0.25 + 0.75 * exp(-1.6 * (xc + 1.0)) + 1.2 * exp(-pow((xc + 0.97) / 0.025, 2.0)));
+      float lead = max(-1.0 - x, 0.0) * L / hs0 * 1.6;
+      hzFade = mix(fade, prof * exp(-lead * lead), head);
+      fade = mix(fade, prof * smoothstep(-1.01, -0.975, x), head);
+    }
+    if (fade <= 0.0 && hzFade <= 0.0) return col;
     float a = C.y * PI * x + M.w;
     float dc = C.x * C.y * PI / L * cos(a);
     dv0 = q.y - C.x * sin(a);
@@ -3614,7 +3626,7 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     float tA = tw * PI * x + M.z;
     float ct = cos(tA);
     float st = sin(tA);
-    float thick = sp * (1.0 - 0.4 * F.y * x * x);
+    float thick = sp * (1.0 - 0.4 * F.y * x * x) * mix(1.0, 0.3 + 0.7 * sat((x + 1.0) * 0.5), head);
     band = thick * abs(ct);
     float slope0 = abs(dc) + thick * (tw * PI + wander * 2.3 * PI) / L;
     if (abs(dv0) < thick * (1.0 + wander) + w * 5.0 * sqrt(1.0 + slope0 * slope0)) {
@@ -3690,7 +3702,7 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   acc *= fade * wk;
   // A soft haze around the ribbon.
   float hs = band + D.y + w;
-  float hz = exp(-dv0 * dv0 / (hs * hs)) * fade;
+  float hz = exp(-dv0 * dv0 / (hs * hs)) * (hzFade >= 0.0 ? hzFade : fade);
   // A ring's haze spills mostly outward; inside it stays darker.
   if (M.y > 0.5) hz *= mix(0.35, 1.0, smoothstep(-hs, 0.3 * hs, dv0)) * hzEnv;
   float b = E.x * A.w;
@@ -4093,6 +4105,7 @@ uniform int u_crtMask;    // 0 shadow mask (dots), 1 aperture grille, 2 slot mas
 #endif
 uniform vec2 u_blur;      // radius (px), focus falloff
 uniform vec3 u_motion;    // motion blur: half-length (px), direction
+uniform vec3 u_motion2;   // motion blur kind (0 line, 1 zoom, 2 spin), its center (uv)
 uniform vec4 u_split;     // shadow tint ab, highlight tint ab (OKLab)
 uniform vec2 u_split2;    // amount, balance
 uniform float u_elDisp;   // any orb dispersion
@@ -4444,8 +4457,29 @@ vec3 blurLine(vec2 uv, float len, vec2 dir, float rad) {
   }
   return acc / ws;
 }
+// Zoom and spin blur: the camera zoomed (kind 1) or turned (kind 2) during the exposure, around
+// the center c (uv). The taps run toward the center or around it, as far as len (px) half a frame
+// height out from the center: nothing at the center itself, more further out.
+vec3 blurRadial(vec2 uv, float len, float kind, vec2 c, float rad) {
+  vec2 v = (uv - c) * u_res;
+  float r = max(length(v), 1.0);
+  float reach = len * min(r / (0.5 * u_res.y), 2.0);
+  float lod = clamp(log2(max(max(rad, reach / 10.0) / 2.5, 1.0)), 0.0, u_lodMax);
+  vec3 acc = vec3(0.0);
+  float ws = 0.0;
+  for (int i = -10; i <= 10; i++) {
+    float t = float(i) / 10.0;
+    float w = exp(-t * t * 1.6);
+    float a = t * reach / r;
+    vec2 q = kind < 1.5 ? v * (1.0 + a) : mat2(cos(a), sin(a), -sin(a), cos(a)) * v;
+    acc += textureLod(u_scene, c + q / u_res, lod).rgb * w;
+    ws += w;
+  }
+  return acc / ws;
+}
 vec3 postBlur(vec2 uv, float rad) {
-  return u_motion.x > 0.5 ? blurLine(uv, u_motion.x, u_motion.yz, rad) : blurHQ(uv, rad);
+  if (u_motion.x <= 0.5) return blurHQ(uv, rad);
+  return u_motion2.x > 0.5 ? blurRadial(uv, u_motion.x, u_motion2.x, u_motion2.yz, rad) : blurLine(uv, u_motion.x, u_motion.yz, rad);
 }
 
 float aaStep(float edge, float x) {
@@ -7269,7 +7303,8 @@ void main() {
           v4(E.D, el.haze ?? 0.3, el.hazeSize ?? 0.04, el.dots || 0, Math.max(1, Math.round(el.dotCount ?? 220)));
           v4(E.E, el.brightness ?? 1, el.offset || 0, (el.offsetAngle ?? 45) * rad + pose.spin, (el.rotation || 0) * rad);
           v4(E.F, el.depth ?? 0.5, ring ? el.fray ?? 0.5 : el.fade ?? 0.8, el.wander ?? 0.3, el.dust || 0);
-          v4(E.G, Math.max(0.05, Math.min(1, el.arc ?? 1)), (el.gapAngle ?? 0) * rad + pose.spin, el.spiral || 0, ph);
+          // A ring's open arc; across the canvas the same slot carries the light-trail head.
+          v4(E.G, ring ? Math.max(0.05, Math.min(1, el.arc ?? 1)) : el.head || 0, (el.gapAngle ?? 0) * rad + pose.spin, el.spiral || 0, ph);
           col(E.c1, el.color);
           col(E.c2, el.glowColor);
           col(E.c3, el.accent);
@@ -7511,6 +7546,7 @@ void main() {
     this._set(pp, 'u_blur', (d.blur || 0) * 0.1 * height, d.blurFocus || 0);
     const ma = (d.motionAngle ?? 30) * (Math.PI / 180);
     this._set(pp, 'u_motion', (d.motionBlur || 0) * 0.12 * height, Math.cos(ma), -Math.sin(ma));
+    this._set(pp, 'u_motion2', { zoom: 1, spin: 2 }[d.motionMode] || 0, d.motionX ?? 0.5, d.motionY ?? 0.5);
     const sa = R.oklabAB(adj.shadowTint || '#000000');
     const ha = R.oklabAB(adj.highlightTint || '#000000');
     const norm = (v) => { const m = Math.hypot(v[0], v[1]) || 1; return [(v[0] / m) * 0.09, (v[1] / m) * 0.09]; };
