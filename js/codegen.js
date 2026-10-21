@@ -789,6 +789,12 @@ export function aiPrompt(state, m, target = 'image') {
     silk: 'draped silk fabric in soft flowing folds, with a glossy sheen and bright highlights along the folds',
     folds: 'smooth abstract sheets curving over one another like soft fabric, with crisp edges catching the light, deep soft shadows and a thin bright filament, an elegant minimal wallpaper',
     paper: `layered cut-paper art: ${{ waves: 'sheets of paper cut into rolling hills, stacked one in front of another', rings: 'a tunnel of cut-paper frames around a deep center, each hole a little smaller than the one in front', arches: 'nested cut-paper arches rising from the bottom' }[state.style?.paper?.layout] || 'stacked sheets of cut paper'}, each sheet casting a soft shadow on the ones behind it, with crisp cut edges and fine paper fibres`,
+    sheet: (() => {
+      const k = state.style?.sheet || {};
+      const paper = { smooth: 'smooth paper', watercolor: 'cold-pressed watercolor paper with a soft bumpy tooth', kraft: 'brown kraft paper with fine fibres and specks', handmade: 'handmade paper with long fibres and pressed bits of petals and threads', laid: 'laid paper with fine laid lines' }[k.paper] || 'paper';
+      const form = { flat: `a flat sheet of ${paper}, lit from the side`, crumpled: `a sheet of ${paper}, crumpled and smoothed out again, with sharp creases and flat facets catching the light`, folded: `a sheet of ${paper}, ${(k.folds ?? 3) <= 2 ? 'folded in thirds like a letter' : 'folded into panels like a map'}, with soft ridges and valleys${(k.edges ?? 0) > 0.2 ? ' worn pale along the folds' : ''}`, torn: `strips of ${paper} torn across and layered like a collage, with rough torn edges showing the white paper core and a fringe of fibres, each strip casting a soft shadow` }[k.form] || `a sheet of ${paper}`;
+      return `a paper texture, a close-up of ${form}${(k.age ?? 0) > 0.3 ? ', aged and yellowed toward the edges, with faint stains and foxing' : ''}, a flat lay photograph`;
+    })(),
     relief: `a premium minimal wallpaper: ${RELIEF_WORDS[state.style?.relief?.layout] || RELIEF_WORDS.wells}`,
     seascape: 'a misty sea painted in soft watercolor, a hazy horizon and thin broken lines of white foam and glints on the waves, on textured paper with fine grain',
     ocean: 'an aerial satellite view of the ocean from high above, with a coastline, turquoise shallows over sand, white surf breaking on the shore, lines of waves rolling in and wisps of cloud',

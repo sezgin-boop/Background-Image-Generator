@@ -9,9 +9,21 @@ export const RELEASES = [
   {
     id: '2026-10-21',
     date: '2026-10-21',
-    title: 'Paper cut',
-    summary: 'Paper cut: a new Paper style and twelve backgrounds made of layered cut paper, with soft shadows between the sheets, crisp cut edges and real paper grain, from paper hills and mountain ridges to portals and arches.',
+    title: 'Paper cut and paper textures',
+    summary: 'Paper: twelve backgrounds of layered cut paper, and fifteen paper textures: crumpled, folded and torn paper, and fine papers (watercolor, kraft, handmade with petals, old laid paper). Two new styles in Design, Paper and Paper sheet, make them in your own colors.',
     items: [
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Paper textures',
+        short: 'Fifteen paper backgrounds: crumpled, folded and torn paper, and watercolor, kraft, handmade and old paper.',
+        text: 'Real paper, lit from the side: Crumpled White, Crumpled Kraft, Black Crumple and Blush Crumple (crumpled and smoothed out again, every facet catching the light its own way); Old Letter, Folded Note and Navy Fold (folded like a letter or a map, worn pale along the folds); Torn Pastels, Torn Collage, Torn Sunset and Torn Forest (strips torn across and laid one over another, the white core of the paper showing along each tear, with a fringe of fibres and a soft shadow); and Watercolor Paper, Kraft Paper, Petal Paper (handmade, with bits of petal and thread) and Parchment (old laid paper with stains and foxing). In Customize, change the colors, the form, the paper, the wrinkles, the folds or strips, where the light comes from, the grain, fibres, specks and age; in motion the light sways across the paper.',
+        presets: ['sheet-crumpled-white', 'sheet-crumpled-kraft', 'sheet-black-crumple', 'sheet-old-letter', 'sheet-torn-pastels', 'sheet-torn-collage', 'sheet-petal-paper', 'sheet-watercolor-paper'],
+        try: { type: 'filter', id: 'sheets', label: 'See Paper textures' },
+      },
+      {
+        icon: 'sparkles', tone: 'mint', title: 'Paper sheet style',
+        short: 'A new style in Design: one sheet of paper, crumpled, folded or torn, in your own colors.',
+        text: 'In Design, the Paper sheet style draws one sheet of paper lit from the side. Pick its form (flat, crumpled, folded like a letter or a map, or torn into strips laid one over another) and its paper (smooth, cold-pressed watercolor, kraft, handmade with flecks in your colors, or laid paper with the fine lines of old paper), then set the wrinkles and their size, the folds, the strips and how rough the tears are, the white edges, where the light comes from and how low it is, the grain, fibres, specks and age.',
+      },
       {
         icon: 'sparkles', tone: 'amber', title: 'Paper cut',
         short: 'Twelve backgrounds of layered cut paper, each sheet casting a soft shadow on the ones behind it.',
@@ -75,7 +87,7 @@ export const RELEASES = [
       },
       {
         icon: 'sparkles', tone: 'violet', title: 'Create with AI',
-        short: 'Describe a background or add a picture, and AI designs it from the best of 550 presets.',
+        short: 'Describe a background or add a picture, and AI designs it from the best of 565 presets.',
         text: 'At the top of the presets, Create with AI turns a few words into a finished background. The AI reads every preset (what it is made of and its mood), opens the best starting point and then reshapes its colors, light, density and motion into what you asked for, and names it. Or add a reference picture (pick one, drop it or paste it): the AI looks at it, picks the closest kind of design (or starts from a blank canvas), rebuilds it to match: places the light and dark where the picture has them, adds glass like reeded ribs, removes objects the picture doesn’t have and matches its colors, measured from the picture, its grain and glow; then it checks its result against your picture and corrects it once, and Make it closer runs another round whenever you want; add a few words to change something. Save it to My designs, ask for another one, or Undo to go back. On phones it is at the top of the Presets tool. Each design counts as one of your AI designs for the day: 1 with a free account and 10 with Pro, shared with With AI in Customize.',
       },
     ],
@@ -882,6 +894,8 @@ const FEATURES = {
   black: '2026-10-06',
   folds: '2026-10-06',
   paper: '2026-10-21',
+  sheet: '2026-10-21',
+  sheets: '2026-10-21',
   longexp: '2026-10-19',
   cosmic: '2026-10-13',
   fluted: '2026-10-13',

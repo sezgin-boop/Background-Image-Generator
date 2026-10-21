@@ -281,6 +281,31 @@ export function styleControls(store) {
     R('paper', 'rough', { label: 'Hand cut', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Little wobbles along the edges, as if cut by hand' }),
     R('paper', 'fibres', { label: 'Fibres', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Fine paper fibres through every sheet' }),
     R('paper', 'speed', { label: 'Breathe', min: 0, max: 4, step: 1, integer: true, when: (s) => is('paper')(s) && motion(s), hint: 'How many times the sheets breathe and drift per loop', format: cycles('Still') }),
+    // Paper sheet
+    segmented(store, { path: 'style.sheet.form', label: 'Form', when: is('sheet'), hint: 'A flat sheet, crumpled and smoothed out again, folded like a letter or a map, or torn into strips laid one over another', options: [
+      { value: 'flat', label: 'Flat' }, { value: 'crumpled', label: 'Crumpled' }, { value: 'folded', label: 'Folded' }, { value: 'torn', label: 'Torn' },
+    ] }),
+    segmented(store, { path: 'style.sheet.paper', label: 'Paper', when: is('sheet'), hint: 'Smooth, cold-pressed watercolor paper, kraft, handmade (cloudy, with flecks in your colors) or laid paper with the fine lines of old paper', options: [
+      { value: 'smooth', label: 'Smooth' }, { value: 'watercolor', label: 'Watercolor' }, { value: 'kraft', label: 'Kraft' }, { value: 'handmade', label: 'Handmade' }, { value: 'laid', label: 'Laid' },
+    ] }),
+    R('sheet', 'wrinkles', { label: 'Wrinkles', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('sheet')(s) && s.style.sheet.form !== 'flat', hint: 'How crumpled the paper is' }),
+    R('sheet', 'size', { label: 'Crease size', min: 0, max: 1, step: 0.01, when: (s) => is('sheet')(s) && s.style.sheet.form !== 'flat' && s.style.sheet.wrinkles > 0, hint: 'Many small creases or a few big ones' }),
+    R('sheet', 'folds', { label: 'Folds', min: 1, max: 8, step: 1, integer: true, when: (s) => is('sheet')(s) && s.style.sheet.form === 'folded', hint: 'Folds across the sheet first, like a letter, then down it, like a map' }),
+    R('sheet', 'sheets', { label: 'Strips', min: 2, max: 8, step: 1, integer: true, when: (s) => is('sheet')(s) && s.style.sheet.form === 'torn' }),
+    R('sheet', 'tear', { label: 'Tear', min: 0, max: 1, step: 0.01, when: (s) => is('sheet')(s) && s.style.sheet.form === 'torn', hint: 'How rough and wandering the torn edges are' }),
+    R('sheet', 'edges', { label: 'White edges', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('sheet')(s) && (s.style.sheet.form === 'torn' || s.style.sheet.form === 'folded'), hint: 'The paper\'s white core showing along the tears, or worn along the folds' }),
+    R('sheet', 'shadow', { label: 'Shadow', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('sheet')(s) && s.style.sheet.form === 'torn', hint: 'The soft shadow each strip casts on the one under it' }),
+    R('sheet', 'spread', { label: 'Spread', min: 0, max: 1, step: 0.01, hint: 'How far the colors (or the strips) spread across the sheet' }),
+    R('sheet', 'position', { label: 'Position', min: -0.5, max: 0.5, step: 0.01 }),
+    R('sheet', 'angle', { label: 'Angle', min: -180, max: 180, step: 1, unit: '°' }),
+    R('sheet', 'variety', { label: 'Variety', min: 0, max: 1, step: 0.01, when: (s) => is('sheet')(s) && s.style.sheet.form !== 'flat' && s.style.sheet.form !== 'crumpled', hint: 'How uneven the folds or the strips are' }),
+    R('sheet', 'light', { label: 'Light from', min: -180, max: 180, step: 1, unit: '°', hint: 'Where the light comes from (90° is the top)' }),
+    R('sheet', 'contrast', { label: 'Contrast', min: 0, max: 1, step: 0.01, hint: 'A high light (soft) or a low, raking one that shows every crease' }),
+    R('sheet', 'grain', { label: 'Grain', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The paper\'s tooth' }),
+    R('sheet', 'fibres', { label: 'Fibres', min: 0, max: 1, step: 0.01, format: offOr }),
+    R('sheet', 'specks', { label: 'Specks', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Flecks in the paper (in your colors on handmade paper)' }),
+    R('sheet', 'age', { label: 'Age', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Yellowed toward the edges, with stains and foxing' }),
+    R('sheet', 'speed', { label: 'Light sway', min: 0, max: 4, step: 1, integer: true, when: (s) => is('sheet')(s) && motion(s), hint: 'How many times the light sways across the paper per loop', format: cycles('Still') }),
     // Relief
     segmented(store, { path: 'style.relief.layout', label: 'Shape', when: is('relief'), hint: 'Glowing channels with light pooled in their wells, interlocking slabs with hairline edges, liquid metal, a glowing wave crest, or sculpted channels, arcs and waves', options: [
       { value: 'wells', label: 'Wells' }, { value: 'slabs', label: 'Slabs' }, { value: 'liquid', label: 'Liquid' }, { value: 'crest', label: 'Crest' }, { value: 'channels', label: 'Channel' }, { value: 'arcs', label: 'Arcs' }, { value: 'ribbons', label: 'Waves' },
