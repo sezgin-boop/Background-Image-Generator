@@ -4,13 +4,14 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
   static OCEAN_LAYOUTS = { coast: 0, islands: 1, atoll: 2, open: 3 };
   static RELIEF_SLABS = { interlock: 0, steps: 1, arches: 2, capsules: 3 };
   static RELIEF_LAYOUTS = { channels: 0, arcs: 1, ribbons: 2, liquid: 3, wells: 4, slabs: 5, crest: 6 };
+  static PAPER_LAYOUTS = { waves: 0, rings: 1, arches: 2 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -2232,6 +2233,104 @@ float seascapeT(vec2 p) {
   return t;
 }
 
+// Paper: sheets of cut paper stacked one in front of another, the back sheet in the first color
+// and the front one in the last. Every sheet casts a soft shadow on the sheets behind it, its cut edge
+// catches the light, and fine fibres run through the paper. Layouts: waves (layered hills across the
+// canvas), rings (a tunnel of frames, the deepest sheet in the middle), arches (nested arches rising
+// from the bottom). In motion the sheets breathe and drift a little, whole cycles per loop.
+// [0] layout, sheets, wave, speed (cycles). [1] angle (radians), detail, shadow, softness.
+// [2] depth, light angle (radians, 90° = from the top), edge light, fibres. [4] roughness, spread,
+// position, variety.
+float paperF(vec2 p, float k, float n) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S4 = u_style[4];
+  float lt = u_style[3].x;
+  int lay = int(S0.x + 0.5);
+  float z = max(u_zoom, 0.05);
+  vec2 hk = hash22(vec2(k * 7.13 + 1.7, k * 3.31) + u_seed * 0.031);
+  vec2 hk2 = hash22(vec2(k * 2.71 + 9.1, k * 5.17) + u_seed * 0.017);
+  float br = S0.w > 0.0 ? sin(TAU * (lt * S0.w + hk.x)) : 0.0;
+  float vary = S4.w;
+  float amp = S0.z * (1.0 + vary * (hk2.x - 0.5)) * (1.0 + 0.12 * br);
+  float f = k / n;
+  float sp = mix(0.35, 1.0, S4.y);
+  vec2 g;
+  if (lay == 0) {
+    vec2 q = rot(-S1.x) * (p - vec2(u_center.x, 0.0)) / z;
+    float fq = mix(1.5, 9.0, S1.y) * (1.0 + vary * (hk.y - 0.5));
+    float x = q.x + 0.03 * br * (hk2.y - 0.5);
+    float ph = hk.x * 40.0 + 0.2 * br;
+    float a1 = x * fq + ph, a2 = x * fq * 2.13 + ph * 1.7 + 1.3, a3 = x * fq * 4.7 + ph * 2.3;
+    float hgt = 0.6 * sin(a1) + 0.3 * sin(a2) + 0.1 * sin(a3);
+    float dh = (0.6 * cos(a1) + 0.64 * cos(a2) + 0.47 * cos(a3)) * fq;
+    float e = (f - 0.5) * sp + S4.z + amp * 0.12 * hgt + 0.005 * br;
+    float de = amp * 0.12 * dh;
+    float sd = (q.y - e) / sqrt(1.0 + de * de);
+    return sd + S4.x * 0.003 * psrd(q * 70.0 + k * 9.1, 0.0, g);
+  }
+  // Rings and arches go round a center; arches round one below the bottom edge.
+  vec2 c = lay == 2 ? vec2(u_center.x, 0.52 + S4.z) : u_center + vec2(0.0, S4.z);
+  vec2 q = rot(-S1.x) * (p - c) / z;
+  float r = length(q);
+  float th = atan(q.y, q.x);
+  // Whole numbers of lobes, so each ring closes on itself.
+  float lobes = floor(mix(3.0, 12.0, S1.y) + vary * hk.y * 3.0);
+  float ph = hk.x * TAU + 0.2 * br;
+  float hgt = 0.65 * sin(th * lobes + ph) + 0.35 * sin(th * (lobes * 2.0 + 1.0) + ph * 1.9);
+  float rough = S4.x * 0.003 * psrd(q * 70.0 + k * 9.1, 0.0, g);
+  if (lay == 1) {
+    float R = mix(0.06, 0.62, f) * sp * (1.0 + amp * 0.16 * hgt) + 0.004 * br;
+    return r - R + rough;
+  }
+  float R = mix(0.62, 0.1, f) * mix(0.75, 1.15, S4.y) * (1.0 + amp * 0.12 * hgt) + 0.004 * br;
+  return R - r + rough;
+}
+vec3 paperView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  int n = int(clamp(S0.y + 0.5, 2.0, 9.0));
+  float fn = float(n);
+  float px = 1.0 / u_res.y;
+  float soft = mix(0.006, 0.09, S1.w) * max(u_zoom, 0.05);
+  // Shadows fall away from the light (p has y down), further for sheets that stand further out.
+  vec2 ld = vec2(-cos(S2.y), sin(S2.y));
+  float dep = 0.03 * S2.x * max(u_zoom, 0.05);
+  vec2 g;
+  vec3 col = gradAt(curveAt(wrapT(u_offset), 2.0));
+  col *= 1.0 + 0.025 * psrd(p * 3.0 + 0.7, 0.0, g);
+  tv = 0.0;
+  for (int i = 1; i < 9; i++) {
+    if (i >= n) break;
+    float k = float(i);
+    float fk = paperF(p, k, fn);
+    float aa = fwidth(fk) * 0.75 + 1e-5;
+    float cov = smoothstep(-aa, aa, fk);
+    // The shadow this sheet casts on everything behind it, just outside its edge.
+    float fs = paperF(p - ld * dep, k, fn);
+    col *= 1.0 - 0.6 * S1.z * exp(min(fs, 0.0) / soft);
+    float t = k / (fn - 1.0);
+    vec3 c = gradAt(curveAt(wrapT(t + u_offset), 2.0));
+    // Each sheet's own soft mottling, and its cut edge catching the light (more where it faces it).
+    c *= 1.0 + 0.03 * psrd(p * 2.6 + k * 4.3, 0.0, g);
+    vec2 nrm = vec2(dFdx(fk), dFdy(fk));
+    nrm /= max(length(nrm), 1e-6);
+    // The cut edges catch a light from above, whichever way the shadows fall.
+    float facing = 0.35 + 0.65 * sat(nrm.y);
+    float rim = exp(-max(fk, 0.0) / (1.4 * px)) * facing * S2.z;
+    float lift = exp(-max(fk, 0.0) / (0.06 * max(u_zoom, 0.05))) * facing * S2.z;
+    // A slight curl: a touch lighter near the cut edge, a touch deeper further into the sheet.
+    float curl = 1.0 - 0.07 * S2.z * smoothstep(0.0, 0.3 * max(u_zoom, 0.05), max(fk, 0.0));
+    c = (c * (1.0 + 0.06 * lift + 0.35 * rim) + 0.05 * rim) * curl;
+    col = mix(col, c, cov);
+    tv = mix(tv, t, cov);
+  }
+  // Paper fibres: fine streaks with a little tooth, over every sheet.
+  float fib = psrd(p * vec2(420.0, 140.0) + 3.1, 0.0, g) * 0.6 + psrd(p * 900.0 + 7.7, 0.0, g) * 0.4;
+  col *= 1.0 + S2.w * 0.07 * fib;
+  return max(col, 0.0);
+}
 // Folds: smooth sheets curving over one another, like soft fabric or a bent sheet of light. Each
 // has a crisp front edge where the light catches it, fading into deep shade away from the edge (and,
 // for the narrower ones, softly into the background behind), with a soft shadow cast on what lies
@@ -3923,6 +4022,8 @@ void main() {
     col = oceanView(p, tv);
   } else if (u_mode == 20) {
     col = reliefView(p, tv);
+  } else if (u_mode == 21) {
+    col = paperView(p, tv);
 #endif
   } else {
     float t;
@@ -7094,6 +7195,12 @@ void main() {
       S.set([k.angle * rad, k.swing, k.flow, k.form === 'carved' ? 1 : 0], 16);
       S[20] = k.glow || 0;
       S[21] = R.RELIEF_SLABS[k.slab] ?? 0;
+    } else if (mode === 'paper' && st.paper) {
+      const k = st.paper;
+      S.set([R.PAPER_LAYOUTS[k.layout] ?? 0, k.sheets, k.wave, cyc(k.speed)], 0);
+      S.set([k.angle * rad, k.detail, k.shadow, k.softness], 4);
+      S.set([k.depth, k.light * rad, k.edge, k.fibres], 8);
+      S.set([k.rough, k.spread, k.position, k.variety], 16);
     } else if (mode === 'seascape' && st.seascape) {
       const k = st.seascape;
       S.set([k.horizon, k.haze, k.waves, cyc(k.speed)], 0);
