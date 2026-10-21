@@ -10,12 +10,12 @@ export const RELEASES = [
     id: '2026-10-19',
     date: '2026-10-19',
     title: 'Long exposure',
-    summary: 'Long exposure: thirteen backgrounds that look like photographs taken while the camera moves, with light and color dragged into streaks under film grain, from a meadow seen from a moving train to neon rain and gold sparkler trails. Motion blur can now zoom or spin as well as sweep.',
+    summary: 'Long exposure: thirteen backgrounds that look like photographs taken while the camera moves, with light and color dragged into streaks under film grain, from a meadow seen from a moving train to neon streaks and gold sparkler trails. Motion blur can now zoom or spin as well as sweep.',
     items: [
       {
         icon: 'sparkles', tone: 'amber', title: 'Long exposure',
         short: 'Thirteen grainy backgrounds of light and color dragged into streaks by a moving camera.',
-        text: 'A new group that looks like intentional camera movement photography: Meadow Pan, Neon Rain, Light Trails, Ember Smear, Green Sweep, Gold Flare, Amber Room and Pine Haze, plus five of our own, Gold Sparkler, City Pan, Dusk Drive, Moon Tide and Champagne Trail. Colors are smeared along the sweep and blurred by the motion, with blades of light and light trails riding in it, under film grain and a soft bloom. In Customize, change the colors, the light, the motion blur and its direction, the streaks, warp, grain and glow; in motion the colors wander slowly and the light drifts.',
+        text: 'A new group that looks like intentional camera movement photography: Meadow Pan, Neon Streak, Light Trails, Ember Smear, Green Sweep, Gold Flare, Amber Room and Pine Haze, plus five of our own, Gold Sparkler, City Pan, Dusk Drive, Moon Tide and Champagne Trail. Colors are smeared along the sweep and blurred by the motion, with blades of light and light trails riding in it, under film grain and a soft bloom. In Customize, change the colors, the light, the motion blur and its direction, the streaks, warp, grain and glow; in motion the colors wander slowly and the light drifts.',
         presets: ['lx-meadow-pan', 'lx-neon-rain', 'lx-gold-sparkler', 'lx-light-trails', 'lx-city-pan', 'lx-dusk-drive', 'lx-ember-smear', 'lx-champagne-trail'],
         try: { type: 'filter', id: 'longexp', label: 'See Long exposure' },
       },

@@ -668,7 +668,8 @@ const SHAPE_WORDS = {
   polygon: 'polygons', star: 'stars', squiggle: 'squiggles', arc: 'arcs',
 };
 
-function objectWords(el) {
+/** names: the main color(s) in words, when several objects of a kind are described together. */
+function objectWords(el, names) {
   switch (el.type) {
     case 'sun': {
       const base = el.style === 'eclipse' ? 'a solar eclipse with a thin bright rim' : el.style === 'ring' ? 'a glowing ring of light'
@@ -678,7 +679,9 @@ function objectWords(el) {
     case 'orb': return el.edge > 0.4 ? 'a clear crystal ball that curls the horizon light around its rim' : 'a clear glass lens sphere refracting the background';
     case 'blackhole': return 'a black hole with a glowing, lensed accretion disk';
     case 'bubble': return el.style === 'soap' ? 'iridescent soap bubbles' : el.style === 'bowl' ? 'a glossy Apple-style glass bowl' : 'a glossy glass sphere';
-    case 'line': return el.rainbow > 0.2 ? 'a curving streak of prismatic rainbow light' : `a thin curving line of ${colorName(el.color)} light with a soft glow`;
+    case 'line':
+      if (el.fill > 0.5) return `${names ? 'glowing curved edges' : 'a glowing curved edge'} of ${names || colorName(el.color)} light, like the lit rim of a planet, dividing the colors`;
+      return el.rainbow > 0.2 ? 'a curving streak of prismatic rainbow light' : `a thin curving line of ${colorName(el.color)} light with a soft glow`;
     case 'halo': return 'a thin elliptical ring of light fading into a smoky trail';
     case 'particles': return el.layout === 'globe' && el.wave > 0.2 ? `a sphere of tiny ${colorName(el.color)} dots rippling like cloth, its folds glowing ${colorName(el.accent)}` : el.layout === 'slab' ? 'a glowing 3D block made of columns of tiny particles, with dust streaming off it' : el.layout === 'globe' ? 'a 3D globe made of tiny white dots' : el.layout === 'sphere' ? 'a sphere made of tiny glowing particles' : el.layout === 'spiral' ? 'a spiral galaxy of glowing particles' : el.layout === 'rays' ? 'bursts of glowing particles' : el.layout === 'disc' ? 'a disc of glowing particles' : 'a ring of glowing particles';
     case 'beams': return el.soften > 0.5 && el.spread < 20 ? `a narrow ${colorName(el.color)} spotlight shining down from a small bright source` : `soft ${colorName(el.color)} light rays shining through haze`;
@@ -688,7 +691,11 @@ function objectWords(el) {
       const surf = el.style === 'dots' ? 'a surface of tiny dots' : el.style === 'chrome' ? 'a mirror-chrome surface' : el.style === 'plain' ? 'a smooth matte surface' : el.style === 'prism' ? 'wedges of light fanning out like a crystal ball splitting light' : 'swirling marbled bands';
       return `a 3D sphere with ${surf}${el.lightSide > 1 ? ', lit from behind as a thin crescent' : ''}${el.gap > 0 ? ', sliced by a thin gap' : ''}`;
     }
-    case 'streaks': return `sharp diagonal streaks of ${colorName(el.glowColor)} light with white cores and ${colorName(el.accent)} prism edges, fanning out from a dark center line`;
+    case 'streaks': {
+      const a = ((el.angle % 180) + 180) % 180;
+      const dir = a < 20 || a > 160 ? 'horizontal' : a > 82 && a < 98 ? 'vertical' : a > 60 && a < 120 ? 'steep diagonal' : 'diagonal';
+      return `${el.fan > 12 ? 'a fan of ' : ''}${el.count > 30 ? 'many fine' : 'sharp'} ${dir} streaks of ${names || colorName(el.glowColor)} light with ${colorName(el.color)} cores${el.dispersion > 0.3 ? ` and ${colorName(el.accent)} prism edges` : ''}`;
+    }
     case 'sparks': return `${el.feather > 0.6 ? 'soft, out-of-focus' : 'tiny glowing'} ${colorName(el.color)} sparks rising from the bottom${el.flare > 0.3 ? ', glinting like little stars' : ''}${el.haze > 0.3 ? ` above a warm ${colorName(el.glowColor)} glow` : ''}`;
     case 'shape3d': {
       const solid = { sphere: 'sphere', torus: 'torus (donut)', cube: 'rounded cube', pill: 'capsule', cylinder: 'cylinder', gem: 'faceted gem', cone: 'cone', blob: 'organic blob', plus: 'plus sign', asterisk: 'asterisk', hash: 'hash sign (#)', star: 'five-pointed star' }[el.shape] || 'shape';
@@ -698,10 +705,38 @@ function objectWords(el) {
     case 'rings': return el.count > 1
       ? `${el.count} nested ${el.arc < 1 || el.nest > 0.5 ? 'arches' : 'rings'} of thin ${colorName(el.color)} light, each glowing ${colorName(el.glowColor)} toward the middle`
       : `a large circle with a thin ${colorName(el.color)} rim of light glowing ${colorName(el.glowColor)} inward`;
-    case 'ribbon': return `${el.mode === 'ring' ? 'a ring' : 'a flowing wave'} of ${el.strands} fine ${colorName(el.glowColor)} strands of light twisting around one another, brightening to ${colorName(el.color)} where they cross${el.dots > 0.3 ? ', drawn as fine particles' : ''}${el.haze > 0.2 ? ` in a soft ${colorName(el.accent)} haze` : ''}`;
+    case 'ribbon':
+      if (el.mode !== 'ring' && el.head > 0.5) return `comet-like light trails: bright ${colorName(el.color)} heads trailing fine strands of ${names || colorName(el.glowColor)} light that fade and spread out behind them`;
+      return `${el.mode === 'ring' ? (names ? 'rings' : 'a ring') : names ? 'flowing waves' : 'a flowing wave'} of fine ${names || colorName(el.glowColor)} strands of light twisting around one another, brightening to ${colorName(el.color)} where they cross${el.dots > 0.3 ? ', drawn as fine particles' : ''}${el.haze > 0.2 ? ` in a soft ${colorName(el.accent)} haze` : ''}`;
     case 'pills': return `a stack of ${el.count} glossy glass pills seen from slightly above, lit from one side in ${colorName(el.color)} fading into ${colorName(el.accent)} and black, with bright thin rims${el.glow > 0.2 ? ` and a ${colorName(el.glowColor)} glow` : ''}`;
     default: return '';
   }
+}
+
+const andList = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] || '');
+
+const RELIEF_WORDS = {
+  channels: 'glowing outlines of winding channels cut into a smooth surface, with light pooled inside them',
+  arcs: 'nested arcs raised from a smooth surface, each edge catching a thin line of light',
+  ribbons: 'smooth raised ribbons on a matte surface, their edges catching thin lines of light',
+  liquid: 'liquid metal with thin neon reflections running along its ripples',
+  wells: 'round wells sunk into a smooth surface, each rimmed with a thin line of light',
+  slabs: 'interlocking slabs separated by hairline seams of light',
+  crest: 'the crest of a smooth wave, a thin line of light along its edge',
+};
+const SHADOW_WORDS = {
+  palm: 'palm leaves', branch: 'leafy branches', monstera: 'monstera leaves', window: 'a sunlit window frame', blinds: 'window blinds',
+  shape: 'simple geometric shapes', arch: 'an arched window', lattice: 'a lattice screen', picture: 'a cut-out silhouette',
+};
+
+/** How the motion blur moves the picture, or '' when there is (almost) none. */
+function motionWords(d) {
+  if (!(d.motionBlur > 0.25)) return '';
+  if (d.motionMode === 'zoom') return `zoom-burst blur: everything streaks outward from a point ${where(d.motionX ?? 0.5, d.motionY ?? 0.5)}, as if the lens zoomed during a long exposure`;
+  if (d.motionMode === 'spin') return `spin blur: everything swirls around a point ${where(d.motionX ?? 0.5, d.motionY ?? 0.5)}, as if the camera turned during a long exposure`;
+  const a = (((d.motionAngle ?? 30) % 180) + 180) % 180;
+  const dir = a < 20 || a > 160 ? 'horizontal' : a > 82 && a < 98 ? 'vertical' : a > 60 && a < 120 ? 'steep diagonal' : 'diagonal';
+  return `smeared into long ${dir} streaks by camera motion blur, like an intentional-camera-movement long-exposure photo`;
 }
 
 /**
@@ -713,8 +748,11 @@ export function aiPrompt(state, m, target = 'image') {
   const d = state.distort;
   const e = state.effects;
   const stops = state.gradient.stops.slice().sort((a, b) => a.pos - b.pos);
-  const names = [...new Set(stops.map((q) => colorName(q.color)))].slice(0, 5);
-  const colors = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  // The colors the design uses most (blacks counted as one), in the order they first appear.
+  const tally = new Map();
+  stops.forEach((q) => { const n = colorName(q.color).replace(/^jet black$/, 'black'); tally.set(n, (tally.get(n) || 0) + 1); });
+  const top = [...tally.entries()].map(([n, c], i) => [n, c, i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).slice(0, 5).sort((x, y) => x[2] - y[2]).map((e) => e[0]);
+  const colors = andList(top);
   const labs = stops.map((q) => labOf(q.color));
   const L = labs.reduce((acc, l) => acc + l[0], 0) / labs.length;
   // Vivid patterns and objects count toward how colorful the design feels.
@@ -744,33 +782,56 @@ export function aiPrompt(state, m, target = 'image') {
     sky: 'a bright sky with soft, fluffy clouds drifting across it, lighter toward the horizon',
     aurora: 'northern lights: curtains of glowing light rising from a folding band over a dark, starry night sky',
     flow: 'a soft, flowing fluid blend of colors, like silk in water',
-    retro: 'big soft retro color blobs on a plain ground, 1970s poster style',
+    retro: (d.blur || 0) > 0.5 || (d.motionBlur || 0) > 0.8 ? 'soft spots of color melted into a deep, hazy blur' : 'big soft retro color blobs on a plain ground, 1970s poster style',
+    pools: 'soft pools of glowing color merging into one another, like blurred eclipses',
     mist: 'layered mountain ranges one behind another, fading into soft mist and haze toward a glowing sky with a low sun',
     watercolor: WC_WORDS[state.style?.watercolor?.form] || WC_WORDS.wash,
     silk: 'draped silk fabric in soft flowing folds, with a glossy sheen and bright highlights along the folds',
     folds: 'smooth abstract sheets curving over one another like soft fabric, with crisp edges catching the light, deep soft shadows and a thin bright filament, an elegant minimal wallpaper',
-    relief: 'a premium dark minimal wallpaper drawn in lines of light: glowing outlines of winding channels with light pooled in their wells, or interlocking slabs with hairline edges, or liquid metal with thin neon reflections, or the glowing crest of a dark wave',
+    relief: `a premium minimal wallpaper: ${RELIEF_WORDS[state.style?.relief?.layout] || RELIEF_WORDS.wells}`,
     seascape: 'a misty sea painted in soft watercolor, a hazy horizon and thin broken lines of white foam and glints on the waves, on textured paper with fine grain',
     ocean: 'an aerial satellite view of the ocean from high above, with a coastline, turquoise shallows over sand, white surf breaking on the shore, lines of waves rolling in and wisps of cloud',
     skyline: 'a city skyline silhouette against the sky, with rows of buildings fading into haze, lit windows and a reflection in the water',
   };
   const parts = [`${shapeWords[s.mode] || 'an abstract gradient'} in ${colors}`];
   if (s.bands >= 2) parts.push(`posterized into ${Math.round(s.bands)} soft layered bands`);
-  if ((d.warp || 0) + (d.liquid || 0) > 0.35) parts.push(d.warpStretch > 0.3 ? 'stretched into long silky strands' : 'with liquid, marbled flow');
+  const blurMove = motionWords(d);
+  if ((d.warp || 0) + (d.liquid || 0) > 0.35 && !(blurMove && d.warpStretch > 0.3)) parts.push(d.warpStretch > 0.3 ? 'stretched into long silky strands' : 'with liquid, marbled flow');
+  if (blurMove) parts.push(blurMove);
   if (d.waves > 0.2) parts.push('rippling in gentle waves');
   if (d.ripple > 0.2) parts.push('with concentric ripples');
   if (d.swirl) parts.push('twisted into a swirl');
   if (d.kaleido >= 2) parts.push(`in ${Math.round(d.kaleido)}-fold kaleidoscopic symmetry`);
   if (d.burst > 0.2) parts.push('splashed outward like an ink burst');
   if (d.mirror !== 'off') parts.push('mirrored symmetrically');
-  const objs = (state.elements || []).filter((el) => el.on !== false).map(objectWords).filter(Boolean);
-  if (objs.length) parts.push(`featuring ${[...new Set(objs)].join(', ')}`);
+  const live = (state.elements || []).filter((el) => el.on !== false);
+  const plainLines = live.filter((el) => el.type === 'line' && !(el.fill > 0.5) && !(el.rainbow > 0.2));
+  // Objects of the same kind are described once, with all their colors.
+  const byKind = new Map();
+  live.filter((el) => !plainLines.includes(el)).forEach((el) => {
+    const k = `${el.type}:${el.mode || el.style || el.layout || ''}:${el.head > 0.5}:${el.fill > 0.5}`;
+    if (!byKind.has(k)) byKind.set(k, []);
+    byKind.get(k).push(el);
+  });
+  const mainColor = (el) => colorName(el.type === 'line' ? el.color : el.glowColor || el.color);
+  const objs = [...byKind.values()].map((g) => {
+    const cs = [...new Set(g.map(mainColor))];
+    return g.length > 1 && ['streaks', 'ribbon', 'line'].includes(g[0].type) ? objectWords(g[0], andList(cs)) : objectWords(g[0]);
+  }).filter(Boolean);
+  if (plainLines.length === 1) objs.push(objectWords(plainLines[0]));
+  else if (plainLines.length) objs.push(`thin curving lines of ${andList([...new Set(plainLines.map((el) => colorName(el.color)))])} light with a soft glow`);
+  if (objs.length) parts.push(`featuring ${andList([...new Set(objs)])}`);
   const drawn = (state.shapes || []).filter((sh) => sh.on !== false);
   if (drawn.length) {
     const kinds = [...new Set(drawn.map((sh) => SHAPE_WORDS[sh.kind]).filter(Boolean))].slice(0, 4);
     const hand = drawn.some((sh) => sh.sketch > 0.3);
     const glow = drawn.some((sh) => sh.glow > 0.6);
-    parts.push(`with ${hand ? 'hand-drawn doodles' : glow ? 'glowing neon outlines' : 'thin minimal line marks'} (${kinds.join(', ')}) in ${[...new Set(drawn.map((sh) => colorName(sh.color)))].slice(0, 2).join(' and ')}`);
+    parts.push(`with ${hand ? 'hand-drawn' : glow ? 'glowing neon' : 'thin minimal'} ${andList(kinds)} drawn in ${andList([...new Set(drawn.map((sh) => colorName(sh.color)))].slice(0, 2))}`);
+  }
+  const sh = state.shadows?.on ? (state.shadows.items || []).filter((it) => it.opacity !== 0) : [];
+  if (sh.length) {
+    const what = [...new Set(sh.map((it) => (it.type === 'stamp' ? `${it.stamp || 'plant'} silhouettes` : SHADOW_WORDS[it.type])).filter(Boolean))].slice(0, 3);
+    parts.push(`with soft natural shadows of ${andList(what)} falling across it, as if lit by sunlight`);
   }
   if (state.glass.style !== 'none') parts.push(state.glass.maskShape === 'card' ? 'with a frosted glass card in the middle' : GLASS_WORDS[state.glass.style] || 'behind glass');
   const pats = (state.patterns || []).filter((l) => l.on && PATTERN_WORDS[l.type]).map((l) => `${PATTERN_WORDS[l.type]} in ${colorName(l.color)}`);
@@ -781,6 +842,7 @@ export function aiPrompt(state, m, target = 'image') {
   const tex = state.texture?.type !== 'none' && state.texture?.amount > 0.15 ? {
     paper: 'printed on fine textured paper', crumpled: 'printed on crumpled, creased paper', scratched: 'a scratched, worn surface texture',
     dusty: 'dust specks and hairs like an old scan', film: 'old film scratches, dust and flicker', canvas: 'woven canvas texture', plaster: 'rough plaster wall texture',
+    folded: 'printed on pebbled paper folded into soft creases', frost: 'frost creeping in from the edges, with ice crystals and glints',
   }[state.texture.type] : '';
   if (tex) fx.push(tex);
   if (e.stipple > 0.3) fx.push('stippled, grainy speck texture');
@@ -790,6 +852,7 @@ export function aiPrompt(state, m, target = 'image') {
   if (e.soft > 0.3 || d.blur > 0.1) fx.push('dreamy soft focus');
   if (e.vignette > 0.3) fx.push('subtle vignette');
   if (e.dither >= 2) fx.push('retro dithering');
+  if (e.crt > 0.15) fx.push('shown on an old CRT screen, with a visible phosphor mask and scanlines');
   const text = state.text?.on && state.text.content
     ? (state.text.content.includes('{time}') ? 'a large, minimal clock showing the time' : `the text "${state.text.content.replace(/\n/g, ' ')}" in ${['serif', 'playfair', 'instrument'].includes(state.text.font) ? 'elegant serif' : 'clean sans-serif'} lettering`)
     : '';
@@ -815,6 +878,7 @@ export function aiPrompt(state, m, target = 'image') {
       if (el.pulse) mv.push('the light breathes softly');
       if (el.type === 'streaks' && el.speed > 0) mv.push('streaks of light slide outward and fade in and out');
       if (el.type === 'sparks') mv.push(`sparks drift upward${el.sway > 0.01 ? ', swaying gently' : ''} and fade out as they rise`);
+      if (el.type === 'ribbon') mv.push(el.head > 0.5 ? 'the light trails drift and flicker slowly' : 'the strands of light flow slowly');
     });
     if (state.tracks?.some((tr) => tr.on !== false)) mv.push('the scene gradually changes over the loop');
     if (state.glitter.amount > 0) mv.push('stars twinkle');
