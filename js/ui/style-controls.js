@@ -262,6 +262,25 @@ export function styleControls(store) {
     R('folds', 'shadow', { label: 'Shadow', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The soft shadow each sheet casts on what lies beneath' }),
     R('folds', 'rim', { label: 'Filament', min: 0, max: 1, step: 0.01, format: offOr, hint: 'A thin bright line running alongside the front sheet' }),
     R('folds', 'speed', { label: 'Sway', min: 0, max: 4, step: 1, integer: true, when: (s) => is('folds')(s) && motion(s), hint: 'How many times the sheets sway per loop', format: cycles('Still') }),
+    // Paper
+    segmented(store, { path: 'style.paper.layout', label: 'Layout', when: is('paper'), hint: 'Layered hills across the picture, a tunnel of frames around the center, or nested arches rising from the bottom', options: [
+      { value: 'waves', label: 'Waves' }, { value: 'rings', label: 'Rings' }, { value: 'arches', label: 'Arches' },
+    ] }),
+    R('paper', 'sheets', { label: 'Sheets', min: 2, max: 9, step: 1, integer: true }),
+    R('paper', 'wave', { label: 'Wave', min: 0, max: 1.5, step: 0.01, hint: 'How far the cut edges curve' }),
+    R('paper', 'detail', { label: 'Detail', min: 0, max: 1, step: 0.01, hint: 'Few broad curves or many small ones' }),
+    R('paper', 'variety', { label: 'Variety', min: 0, max: 1, step: 0.01, hint: 'How different the sheets are from one another' }),
+    R('paper', 'spread', { label: 'Spread', min: 0, max: 1, step: 0.01, hint: 'How much of the picture the stack fills' }),
+    R('paper', 'position', { label: 'Position', min: -0.5, max: 0.5, step: 0.01 }),
+    R('paper', 'angle', { label: 'Angle', min: -180, max: 180, step: 1, unit: '°' }),
+    R('paper', 'shadow', { label: 'Shadow', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The soft shadow each sheet casts on the sheets behind it' }),
+    R('paper', 'softness', { label: 'Shadow softness', min: 0, max: 1, step: 0.01, when: (s) => is('paper')(s) && s.style.paper.shadow > 0 }),
+    R('paper', 'depth', { label: 'Depth', min: 0, max: 1, step: 0.01, when: (s) => is('paper')(s) && s.style.paper.shadow > 0, hint: 'How far the sheets stand apart, so how far the shadows reach' }),
+    R('paper', 'light', { label: 'Light from', min: -180, max: 180, step: 1, unit: '°', when: (s) => is('paper')(s) && s.style.paper.shadow > 0, hint: 'Where the light comes from (90° is the top); from below, each sheet\'s shadow falls on the sheet above it' }),
+    R('paper', 'edge', { label: 'Edge light', min: 0, max: 1, step: 0.01, format: offOr, hint: 'The cut edges catching the light, and a slight curl in each sheet' }),
+    R('paper', 'rough', { label: 'Hand cut', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Little wobbles along the edges, as if cut by hand' }),
+    R('paper', 'fibres', { label: 'Fibres', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Fine paper fibres through every sheet' }),
+    R('paper', 'speed', { label: 'Breathe', min: 0, max: 4, step: 1, integer: true, when: (s) => is('paper')(s) && motion(s), hint: 'How many times the sheets breathe and drift per loop', format: cycles('Still') }),
     // Relief
     segmented(store, { path: 'style.relief.layout', label: 'Shape', when: is('relief'), hint: 'Glowing channels with light pooled in their wells, interlocking slabs with hairline edges, liquid metal, a glowing wave crest, or sculpted channels, arcs and waves', options: [
       { value: 'wells', label: 'Wells' }, { value: 'slabs', label: 'Slabs' }, { value: 'liquid', label: 'Liquid' }, { value: 'crest', label: 'Crest' }, { value: 'channels', label: 'Channel' }, { value: 'arcs', label: 'Arcs' }, { value: 'ribbons', label: 'Waves' },

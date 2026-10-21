@@ -7,6 +7,26 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-21',
+    date: '2026-10-21',
+    title: 'Paper cut',
+    summary: 'Paper cut: a new Paper style and twelve backgrounds made of layered cut paper, with soft shadows between the sheets, crisp cut edges and real paper grain, from paper hills and mountain ridges to portals and arches.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'amber', title: 'Paper cut',
+        short: 'Twelve backgrounds of layered cut paper, each sheet casting a soft shadow on the ones behind it.',
+        text: 'Sheets of cut paper stacked one in front of another: Teal Portal, Peach Hills, White Paper, Midnight Ridge, Rose Portal, Desert Arches, Sunset Paper, Sage Layers, Ocean Paper, Lavender Dream, Mint Arches and Autumn Cut. Every sheet has a crisp, slightly hand-cut edge catching the light, casts a soft shadow on the sheets behind it, and has fine paper fibres, under a paper texture. In Customize, change the color of each sheet, the layout (waves, rings or arches), how many sheets there are, how far their edges curve, the shadow and its depth, where the light comes from and the paper texture; in motion the sheets breathe and drift gently.',
+        presets: ['paper-teal-portal', 'paper-peach-hills', 'paper-white-paper', 'paper-midnight-ridge', 'paper-rose-portal', 'paper-desert-arches', 'paper-sunset-paper', 'paper-mint-arches'],
+        try: { type: 'filter', id: 'paper', label: 'See Paper cut' },
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Paper style',
+        short: 'A new style in Design: sheets of cut paper with soft shadows, in your own colors.',
+        text: 'In Design, the Paper style turns your colors into stacked sheets of cut paper, the first color at the back and the last at the front: layered hills (Waves), a tunnel of frames (Rings) or nested arches (Arches). Set the number of sheets, how far and how finely their edges curve, how different the sheets are, the shadow, its softness and depth, where the light comes from, the light on the cut edges, a hand-cut wobble and the paper fibres.',
+      },
+    ],
+  },
+  {
     id: '2026-10-19',
     date: '2026-10-19',
     title: 'Long exposure',
@@ -55,7 +75,7 @@ export const RELEASES = [
       },
       {
         icon: 'sparkles', tone: 'violet', title: 'Create with AI',
-        short: 'Describe a background or add a picture, and AI designs it from the best of 538 presets.',
+        short: 'Describe a background or add a picture, and AI designs it from the best of 550 presets.',
         text: 'At the top of the presets, Create with AI turns a few words into a finished background. The AI reads every preset (what it is made of and its mood), opens the best starting point and then reshapes its colors, light, density and motion into what you asked for, and names it. Or add a reference picture (pick one, drop it or paste it): the AI looks at it, picks the closest kind of design (or starts from a blank canvas), rebuilds it to match: places the light and dark where the picture has them, adds glass like reeded ribs, removes objects the picture doesn’t have and matches its colors, measured from the picture, its grain and glow; then it checks its result against your picture and corrects it once, and Make it closer runs another round whenever you want; add a few words to change something. Save it to My designs, ask for another one, or Undo to go back. On phones it is at the top of the Presets tool. Each design counts as one of your AI designs for the day: 1 with a free account and 10 with Pro, shared with With AI in Customize.',
       },
     ],
@@ -861,6 +881,7 @@ const FEATURES = {
   film: '2026-10-08',
   black: '2026-10-06',
   folds: '2026-10-06',
+  paper: '2026-10-21',
   longexp: '2026-10-19',
   cosmic: '2026-10-13',
   fluted: '2026-10-13',

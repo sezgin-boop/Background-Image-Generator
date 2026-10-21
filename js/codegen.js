@@ -788,6 +788,7 @@ export function aiPrompt(state, m, target = 'image') {
     watercolor: WC_WORDS[state.style?.watercolor?.form] || WC_WORDS.wash,
     silk: 'draped silk fabric in soft flowing folds, with a glossy sheen and bright highlights along the folds',
     folds: 'smooth abstract sheets curving over one another like soft fabric, with crisp edges catching the light, deep soft shadows and a thin bright filament, an elegant minimal wallpaper',
+    paper: `layered cut-paper art: ${{ waves: 'sheets of paper cut into rolling hills, stacked one in front of another', rings: 'a tunnel of cut-paper frames around a deep center, each hole a little smaller than the one in front', arches: 'nested cut-paper arches rising from the bottom' }[state.style?.paper?.layout] || 'stacked sheets of cut paper'}, each sheet casting a soft shadow on the ones behind it, with crisp cut edges and fine paper fibres`,
     relief: `a premium minimal wallpaper: ${RELIEF_WORDS[state.style?.relief?.layout] || RELIEF_WORDS.wells}`,
     seascape: 'a misty sea painted in soft watercolor, a hazy horizon and thin broken lines of white foam and glints on the waves, on textured paper with fine grain',
     ocean: 'an aerial satellite view of the ocean from high above, with a coastline, turquoise shallows over sand, white surf breaking on the shore, lines of waves rolling in and wisps of cloud',

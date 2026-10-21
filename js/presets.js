@@ -663,6 +663,34 @@ function longExposure(id, name, pts, d, o = {}) {
   };
 }
 
+// ---- Paper cut: sheets of cut paper stacked one in front of another with soft shadows between
+// them (the Paper style), under a paper texture. colors: the back sheet first, the front one last,
+// one sheet per color. p: the Paper settings that differ from these; o.paper: the texture amount.
+function paperPreset(id, name, colors, p = {}, o = {}) {
+  const n = colors.length;
+  return {
+    id, name, tags: ['new', 'paper', 'gradient'], added: '2026-10-21',
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (n - 1), c])) },
+      shape: { mode: 'paper', zoom: 1 },
+      style: { paper: { layout: 'waves', sheets: n, wave: 0.6, detail: 0.3, angle: 0, shadow: 0.7, softness: 0.4, depth: 0.5, light: -90, edge: 0.7, fibres: 0.5, rough: 0.25, spread: 0.8, position: 0, variety: 0.5, speed: 1, ...p } },
+      distort: { warp: 0, liquid: 0, seed: 7 },
+      effects: { grain: 0.03 },
+      texture: { type: 'paper', amount: o.paper ?? 0.35, marks: 'both' },
+    },
+    controls: [
+      ...colors.map((_, i) => C.stop(i, i === 0 ? 'Back sheet' : i === n - 1 ? 'Front sheet' : `Sheet ${i + 1}`)),
+      C.seg('style.paper.layout', 'Layout', [['waves', 'Waves'], ['rings', 'Rings'], ['arches', 'Arches']].map(([value, label]) => ({ value, label }))),
+      C.int('style.paper.sheets', 'Sheets', 2, 9), C.num('style.paper.wave', 'Wave', 0, 1.5), C.num('style.paper.detail', 'Detail', 0, 1),
+      C.num('style.paper.variety', 'Variety', 0, 1), C.num('style.paper.spread', 'Spread', 0, 1), C.num('style.paper.angle', 'Angle', -180, 180, 1, { unit: '°' }),
+      C.num('style.paper.shadow', 'Shadow', 0, 1), C.num('style.paper.depth', 'Depth', 0, 1), C.num('style.paper.softness', 'Shadow softness', 0, 1),
+      C.num('style.paper.light', 'Light from', -180, 180, 1, { unit: '°' }), C.num('style.paper.edge', 'Edge light', 0, 1), C.num('style.paper.rough', 'Hand cut', 0, 1),
+      C.num('texture.amount', 'Paper texture', 0, 1), C.int('distort.seed', 'Seed', 0, 999),
+      C.int('style.paper.speed', 'Breathe', 0, 4, { when: onMotion, hint: 'How many times the sheets breathe and drift per loop' }), ctl.speed,
+    ],
+  };
+}
+
 function flutedPreset(id, name, points, groups, g = {}, o = {}) {
   return {
     id, name, tags: ['new', 'fluted', 'glass', ...(o.tags || [])], added: '2026-10-13',
@@ -1209,6 +1237,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'paper', label: 'Paper cut' },
   { id: 'longexp', label: 'Long exposure' },
   { id: 'fluted', label: 'Fluted glass' },
   { id: 'lightgrid', label: 'Light grids' },
@@ -2137,6 +2166,19 @@ export const SCENE_PRESETS = [
   gridPreset('lg-cobalt-blinds', 'Cobalt Blinds', [[0.0, '#1a3aa8', 0.2, 0.1], [0.25, '#2e5ae0', 0.7, 0.3], [0.5, '#14308c', 0.3, 0.6], [0.75, '#2a52d0', 0.8, 0.8], [1.0, '#0e2470', 0.2, 0.95]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.15}, patterns: [{type: 'marks', color: '#dfe8ff', blend: 'normal', opacity: 0.6, scale: 44, weight: 0.06, markShape: 'plus', markSize: 0.14}], anim: {duration: 12}, shadows: {on: true, color: '#081a5a', strength: 0.65, light: '#9ab8ff', glow: 0.3, items: [{type: 'blinds', x: 0.5, y: 0.45, size: 1.8, rotation: 35, blur: 0.035, opacity: 1.0, count: 5, skew: 0.2, sway: 0.1}]}}, [['Light', [1, 3]], ['Cobalt', [0, 2, 4]]]),
   gridPreset('lg-amber-halftone', 'Amber Halftone', [[0.0, '#120806', 0, 0], [0.25, '#140a06', 0, 0], [0.5, '#5a2a10', 0, 0], [0.75, '#a8602e', 0, 0], [1.0, '#e8c8a4', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [], anim: {duration: 12}, dots: {on: true, layout: 'grid', shape: 'circle', color: '#000000', blend: 'multiply', opacity: 0.6, spacing: 8, size: 0.45, halftone: 1, softness: 0.15}}, [['Center', [0, 1]], ['Amber', [2, 3]], ['Light', [4]]]),
   gridPreset('lg-violet-marks', 'Violet Marks', [[0.0, '#020104', 0, 0], [0.25, '#030106', 0, 0], [0.5, '#3a1248', 0, 0], [0.75, '#843494', 0, 0], [1.0, '#ecc8f6', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [{type: 'marks', color: '#f4dcff', blend: 'screen', opacity: 0.55, scale: 46, weight: 0.05, markShape: 'plus', markSize: 0.12}], anim: {duration: 12}}, [['Center', [0, 1]], ['Violet', [2, 3]], ['Light', [4]]]),
+  // ---- Paper cut: stacked sheets of cut paper with soft shadows between them.
+  paperPreset('paper-teal-portal', 'Teal Portal', ['#0f2a3a', '#1d4a5e', '#2f7486', '#4fa3a5', '#8fcfbf', '#e3f2e4', '#f6fbf3'], { layout: 'rings', wave: 0.5, detail: 0.35, shadow: 0.85, depth: 0.6, light: 90 }),
+  paperPreset('paper-peach-hills', 'Peach Hills', ['#f6e7d8', '#f2c9b0', '#e9a487', '#d77c63', '#b5554a', '#7e3438'], {}),
+  paperPreset('paper-white-paper', 'White Paper', ['#f3f2ee', '#f1f0eb', '#eeede8', '#ecebe5', '#e9e8e2', '#e6e5de', '#e3e2db'], { wave: 0.7, detail: 0.35, shadow: 0.8, softness: 0.45, depth: 0.7, edge: 0.9 }, { paper: 0.45 }),
+  paperPreset('paper-midnight-ridge', 'Midnight Ridge', ['#f2d7b6', '#c98f8a', '#7b5f86', '#4a4677', '#2b2f5c', '#171b3b', '#0b0e24'], { wave: 1.1, detail: 0.6, shadow: 0.8, variety: 0.7 }),
+  paperPreset('paper-rose-portal', 'Rose Portal', ['#2a0f2e', '#4a1d4f', '#7a3270', '#b0508a', '#e08aa8', '#f8d2d6', '#fdeef0'], { layout: 'rings', wave: 0.7, detail: 0.2, shadow: 0.85, depth: 0.6, light: 90, variety: 0.8 }),
+  paperPreset('paper-desert-arches', 'Desert Arches', ['#fbf3e6', '#f3d9b8', '#e8b98d', '#d5946a', '#b5704f', '#874b37'], { layout: 'arches', wave: 0.12, shadow: 0.75, depth: 0.6, spread: 1 }),
+  paperPreset('paper-sunset-paper', 'Sunset Paper', ['#fbe7c2', '#f7b98a', '#ee8a7a', '#c96584', '#874f86', '#3f3368', '#221d45'], { wave: 0.7, detail: 0.35, variety: 0.6 }),
+  paperPreset('paper-sage-layers', 'Sage Layers', ['#f1f2ea', '#d8e0cb', '#b6c7a3', '#8fa883', '#668563', '#425e48'], { wave: 0.45, detail: 0.2 }),
+  paperPreset('paper-ocean-paper', 'Ocean Paper', ['#eef3f7', '#c9dbea', '#9cbfdd', '#6e9ccb', '#4775b0', '#2b4f8c', '#172f5e'], { wave: 0.8, detail: 0.45, angle: -8 }),
+  paperPreset('paper-lavender-dream', 'Lavender Dream', ['#fff7f4', '#f7e1ea', '#e9c8e2', '#d2b0dc', '#b597d0', '#9180c0', '#6f69a8'], { layout: 'rings', wave: 0.4, detail: 0.5, shadow: 0.6, softness: 0.5, light: 90 }),
+  paperPreset('paper-mint-arches', 'Mint Arches', ['#f2faf6', '#d2efe3', '#a6dcc9', '#74c2ad', '#4aa093', '#2c7a73', '#1b5355'], { layout: 'arches', wave: 0.1, shadow: 0.75, depth: 0.6, spread: 1 }),
+  paperPreset('paper-autumn-cut', 'Autumn Cut', ['#f7ecd6', '#e9c98d', '#d59a4c', '#b8692f', '#8a4626', '#5a2f22'], { wave: 0.65, detail: 0.45, angle: 6 }),
   // ---- Long exposure: light and color dragged by a moving camera (from the user's references, plus four of our own).
   longExposure('lx-meadow-pan', 'Meadow Pan', [[0.3, 0.04, '#b9cbc8', 'Main'], [0.85, 0.12, '#e6eeea', 'Light'], [0.15, 0.3, '#d9dccb', 'Light'], [0.55, 0.34, '#fbf4dc', 'Light'], [0.35, 0.4, '#3c4636', 'Shadow'], [0.8, 0.43, '#e8dcbc', 'Light'], [0.15, 0.5, '#262f22', 'Shadow'], [0.6, 0.52, '#8a8e6a', 'Main'], [0.4, 0.64, '#5d7a40', 'Main'], [0.85, 0.7, '#2a3c1e', 'Shadow'], [0.2, 0.8, '#41612c', 'Main'], [0.7, 0.9, '#16220f', 'Shadow'], [0.1, 0.97, '#2e4a20', 'Shadow']],
     { warp: 0.7, warpScale: 1.6, warpDetail: 3, liquid: 0.3, warpStretch: 3.2, warpStretchAngle: 6, blur: 0.04, motionBlur: 1, seed: 7 },
