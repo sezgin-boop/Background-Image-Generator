@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-21',
     date: '2026-10-21',
     title: 'Paper cut and paper textures',
-    summary: 'Paper: twelve backgrounds of layered cut paper, and fifteen paper textures: crumpled, folded and torn paper, and fine papers (watercolor, kraft, handmade with petals, old laid paper). Two new styles in Design, Paper and Paper sheet, make them in your own colors.',
+    summary: 'Paper: twelve backgrounds of layered cut paper, and fifteen paper textures: crumpled, folded and torn paper, and fine papers (watercolor, kraft, handmade with petals, old laid paper). Two new styles in Design, Paper and Paper sheet, make them in your own colors. And the Code tab now writes code that looks like your design.',
     items: [
       {
         icon: 'sparkles', tone: 'pink', title: 'Paper textures',
@@ -35,6 +35,11 @@ export const RELEASES = [
         icon: 'sparkles', tone: 'violet', title: 'Paper style',
         short: 'A new style in Design: sheets of cut paper with soft shadows, in your own colors.',
         text: 'In Design, the Paper style turns your colors into stacked sheets of cut paper, the first color at the back and the last at the front: layered hills (Waves), a tunnel of frames (Rings) or nested arches (Arches). Set the number of sheets, how far and how finely their edges curve, how different the sheets are, the shadow, its softness and depth, where the light comes from, the light on the cut edges, a hand-cut wobble and the paper fibres.',
+      },
+      {
+        icon: 'code', tone: 'blue', title: 'Code that looks like your design',
+        short: 'CSS, Tailwind, SVG, React, SwiftUI and Flutter now match your design much more closely.',
+        text: 'Every gradient the Code tab writes is now checked against your design before you get it. Plain gradients stay real gradients, with suns, eclipses, rings, planets and the vignette drawn the way they look in the studio. Designs with more going on (shadows, textures, styles like Paper or Ocean, objects that aren\'t round) become a smooth version of the whole picture instead of a few soft blobs, so the colors are where they are in your design. Film grain now sits under your content, the website embed picks black or white text to suit your colors, and the SwiftUI and Flutter files build on older versions too.',
       },
     ],
   },

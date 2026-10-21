@@ -718,12 +718,12 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   };
   const codeNote = h('p', { class: 'note' });
   const CODE_NOTES = {
-    css: 'Paste it into your stylesheet and add class="hueloop-bg" to any element. The colors are sampled from your design, so the gradient matches the preview.',
+    css: 'Paste it into your stylesheet and add class="hueloop-bg" to any element. Plain gradients come out as real CSS gradients, checked against your design; designs with more going on come out as a smooth version of the whole picture.',
     tailwind: 'Needs Tailwind CSS 3.3 or newer (it uses arbitrary values). Your palette is included as theme colors.',
     svg: 'A scalable vector file: opens in Figma, Illustrator, Sketch and every browser.',
     react: 'Save it as HueloopBackground.jsx and wrap your page with <HueloopBackground>. Works with Next.js, Vite and friends.',
-    swiftui: 'For iOS 15+ and macOS 12+. Add the file to your Xcode project and use HueloopBackground() as a background.',
-    flutter: 'Wrap any widget: HueloopBackground(child: …).',
+    swiftui: 'For iOS 15+ and macOS 12+. Add the file to your Xcode project and use HueloopBackground() as a background, e.g. .background(HueloopBackground()).',
+    flutter: 'Save it as hueloop_background.dart and wrap any widget: HueloopBackground(child: …).',
     tokens: 'Import the JSON into Tokens Studio for Figma or Style Dictionary, or use the CSS variables directly.',
     embed: 'A hero section with your design moving behind the content, using the live wallpaper (or a video) with a CSS fallback.',
     ai: 'Paste it into your favorite AI generator. Each model reads prompts a little differently, so treat it as a starting point.',
