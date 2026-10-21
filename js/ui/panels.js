@@ -57,8 +57,9 @@ const MODES = [
   { value: 'folds', label: 'Folds', desc: 'Smooth sheets folding over one another', fresh: 'folds' },
   { value: 'relief', label: 'Relief', desc: 'Sculpted dark metal lit along its curves', fresh: 'relief' },
   { value: 'paper', label: 'Paper', desc: 'Layers of cut paper with soft shadows', fresh: 'paper' },
+  { value: 'sheet', label: 'Paper sheet', desc: 'Crumpled, folded or torn paper', fresh: 'sheet' },
 ];
-const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper'];
+const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet'];
 /** Modes whose colors are dots you place on the canvas. */
 const SPOT_MODES = ['mesh', 'flow', 'retro', 'watercolor'];
 

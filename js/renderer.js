@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -12,6 +12,8 @@ export class Renderer {
   static RELIEF_SLABS = { interlock: 0, steps: 1, arches: 2, capsules: 3 };
   static RELIEF_LAYOUTS = { channels: 0, arcs: 1, ribbons: 2, liquid: 3, wells: 4, slabs: 5, crest: 6 };
   static PAPER_LAYOUTS = { waves: 0, rings: 1, arches: 2 };
+  static SHEET_FORMS = { flat: 0, crumpled: 1, folded: 2, torn: 3 };
+  static SHEET_PAPERS = { smooth: 0, watercolor: 1, kraft: 2, handmade: 3, laid: 4 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -2331,6 +2333,345 @@ vec3 paperView(vec2 p, out float tv) {
   col *= 1.0 + S2.w * 0.07 * fib;
   return max(col, 0.0);
 }
+// Paper sheet: one sheet of paper filling the picture, lit from one side. Forms: flat, crumpled
+// (facets of three sizes, each catching the light its own way, with creases between them), folded
+// (letter and map folds, each a ridge or a valley worn white along it) and torn (strips of paper
+// torn across and laid one over another, each with its white core showing along the tear, a fringe
+// of fibres and a soft shadow). Papers: smooth, watercolor (cold-pressed tooth), kraft (fibres and
+// specks), handmade (cloudy, with long fibres and flecks in the palette's colors) and laid (the fine
+// lines of old paper). Age yellows the edges and adds stains and foxing. In motion the light sways.
+// [0] form, paper, wrinkles, size. [1] folds, sheets, tear, white edges. [2] light angle (radians,
+// 90° = from the top), contrast, grain, fibres. [4] specks, age, angle (radians), spread.
+// [5] position, shadow, speed (cycles), variety.
+
+// The nearest cell of a jittered grid, so a flat facet: its slope (xy), blended with the
+// neighbour's right at the edge so the crease is smooth, and the distance to that edge (z).
+vec3 sheetFacet(vec2 x, vec2 sd) {
+  vec2 i = floor(x), f = fract(x);
+  float d1 = 8.0;
+  vec2 mr = vec2(0.0), mg = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+    vec2 g = vec2(float(k), float(j));
+    vec2 r = g + hash22(i + g + sd) - f;
+    float d = dot(r, r);
+    if (d < d1) { d1 = d; mr = r; mg = g; }
+  }
+  float ed = 8.0;
+  vec2 ng = mg;
+  for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+    vec2 g = mg + vec2(float(k), float(j));
+    vec2 r = g + hash22(i + g + sd) - f;
+    vec2 dr = r - mr;
+    if (dot(dr, dr) > 1e-5) {
+      float e = dot(0.5 * (mr + r), normalize(dr));
+      if (e < ed) { ed = e; ng = g; }
+    }
+  }
+  vec2 a = hash22(i + mg + sd + 17.3) * 2.0 - 1.0;
+  vec2 b = hash22(i + ng + sd + 17.3) * 2.0 - 1.0;
+  float w = max(fwidth(x.x) * 1.5, 0.004);
+  return vec3(mix(b, a, 0.5 + 0.5 * smoothstep(0.0, w, ed)), ed);
+}
+// Crumpled paper as a mesh of triangles: a grid of points each nudged off its place and raised or
+// sunk at random, each square split along one diagonal or the other. Every triangle is a flat facet
+// sharing its edges (the creases) with its neighbours. Returns the facet's slope (xy) and the
+// distance to its nearest crease (z), in cells.
+vec3 sheetMesh(vec2 x, vec2 sd) {
+  vec2 i0 = floor(x);
+  vec3 res = vec3(0.0, 0.0, 8.0);
+  for (int j = -1; j <= 0; j++) for (int k = -1; k <= 0; k++) {
+    vec2 c = i0 + vec2(float(k), float(j));
+    vec2 ja = hash22(c + sd), jb = hash22(c + vec2(1.0, 0.0) + sd), jc = hash22(c + vec2(0.0, 1.0) + sd), jd = hash22(c + vec2(1.0, 1.0) + sd);
+    vec2 a = c + (ja - 0.5) * 0.55, b = c + vec2(1.0, 0.0) + (jb - 0.5) * 0.55, cc = c + vec2(0.0, 1.0) + (jc - 0.5) * 0.55, d = c + vec2(1.0) + (jd - 0.5) * 0.55;
+    vec2 sh = sd + vec2(51.3, 17.9);
+    float ha = hash22(c + sh).x * 2.0 - 1.0, hb = hash22(c + vec2(1.0, 0.0) + sh).x * 2.0 - 1.0;
+    float hc = hash22(c + vec2(0.0, 1.0) + sh).x * 2.0 - 1.0, hd = hash22(c + vec2(1.0, 1.0) + sh).x * 2.0 - 1.0;
+    bool alt = hash22(c + sh).y < 0.5;
+    for (int t = 0; t < 2; t++) {
+      // The two triangles of this square, split along a-d or b-c.
+      vec2 p0, p1, p2;
+      float h0, h1, h2;
+      if (alt) {
+        if (t == 0) { p0 = a; p1 = b; p2 = d; h0 = ha; h1 = hb; h2 = hd; } else { p0 = a; p1 = d; p2 = cc; h0 = ha; h1 = hd; h2 = hc; }
+      } else {
+        if (t == 0) { p0 = a; p1 = b; p2 = cc; h0 = ha; h1 = hb; h2 = hc; } else { p0 = b; p1 = d; p2 = cc; h0 = hb; h1 = hd; h2 = hc; }
+      }
+      vec2 e0 = p1 - p0, e1 = p2 - p1, e2 = p0 - p2;
+      float ar = e0.x * (p2.y - p0.y) - e0.y * (p2.x - p0.x);
+      float sg = sign(ar);
+      // Distances inside each edge (positive inside the triangle).
+      float d0 = sg * (e0.x * (x.y - p0.y) - e0.y * (x.x - p0.x)) / length(e0);
+      float d1 = sg * (e1.x * (x.y - p1.y) - e1.y * (x.x - p1.x)) / length(e1);
+      float d2 = sg * (e2.x * (x.y - p2.y) - e2.y * (x.x - p2.x)) / length(e2);
+      float m = min(d0, min(d1, d2));
+      if (m >= -1e-4 && res.z > 7.0) {
+        vec2 u = p1 - p0, v = p2 - p0;
+        float dh1 = h1 - h0, dh2 = h2 - h0;
+        float det = u.x * v.y - u.y * v.x;
+        vec2 gr = vec2(dh1 * v.y - dh2 * u.y, u.x * dh2 - v.x * dh1) / det;
+        // Thin slivers would tip too steeply: keep every facet to a moderate slope.
+        res = vec3(gr / max(1.0, length(gr) / 1.6), max(m, 0.0));
+      }
+    }
+  }
+  if (res.z > 7.0) res.z = 0.0;
+  return res;
+}
+// Short curved fibres (or round flecks when len is 0), one or none in each cell: how much of one
+// covers this point, and in sg a number of its own (to pick light or dark, or a color).
+float sheetHairs(vec2 x, float len, float dens, float wid, vec2 sd, out float sg) {
+  vec2 i = floor(x), f = fract(x);
+  float m = 0.0;
+  sg = 0.0;
+  wid = max(wid, fwidth(x.x) * 0.6);
+  for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+    vec2 g = vec2(float(k), float(j));
+    vec2 h = hash22(i + g + sd);
+    vec2 h2 = hash22(i + g + sd + 31.7);
+    if (h2.x > dens) continue;
+    vec2 c = f - g - h;
+    float cv;
+    if (len > 0.0) {
+      float a = h2.y * 18.85;
+      vec2 dir = vec2(cos(a), sin(a));
+      float u = dot(c, dir);
+      float v = dot(c, vec2(-dir.y, dir.x)) - (h.x - 0.5) * 0.7 * u * u / len;
+      float L = len * (0.45 + 0.55 * h.y);
+      cv = (1.0 - smoothstep(L * 0.7, L, abs(u))) * exp(-v * v / (wid * wid));
+    } else {
+      float r = wid * (0.5 + h.y);
+      cv = exp(-dot(c, c) / (r * r));
+    }
+    if (cv > m) { m = cv; sg = fract(h2.x * 13.7 + h.y * 3.1); }
+  }
+  return m;
+}
+// A torn sheet's edge: the signed distance below its tear (positive on the sheet) along its own
+// across-coordinate u, with the tear's big meander and its small jags.
+float sheetTear(vec2 p, float k, float n, out float u) {
+  vec4 S1 = u_style[1];
+  vec4 S4 = u_style[4];
+  vec4 S5 = u_style[5];
+  float z = max(u_zoom, 0.05);
+  vec2 hk = hash22(vec2(k * 7.13 + 1.7, k * 3.31) + u_seed * 0.031);
+  vec2 hk2 = hash22(vec2(k * 2.71 + 9.1, k * 5.17) + u_seed * 0.017);
+  float br = S5.z > 0.0 ? sin(TAU * (u_style[3].x * S5.z + hk.x)) : 0.0;
+  float a = S4.z - 0.5 * PI + S5.w * (hk.y - 0.5) * 0.35;
+  vec2 q = rot(-a) * (p - vec2(u_center.x, 0.0)) / z;
+  u = q.x;
+  float f = k / n;
+  float e = (f - 0.5) * mix(0.3, 1.1, S4.w) + S5.x + S5.w * (hk2.x - 0.5) * 0.08 + 0.004 * br;
+  vec2 g;
+  float tear = S1.z;
+  float x = q.x + hk.x * 50.0;
+  float big = psrd(vec2(x * 1.6, k * 3.7), 0.0, g) * 0.6 + psrd(vec2(x * 4.1, k * 5.3 + 2.0), 0.0, g) * 0.4;
+  float jag = psrd(vec2(x * 14.0, k * 7.7), 0.0, g) * 0.5 + psrd(vec2(x * 38.0, k * 9.1), 0.0, g) * 0.3 + psrd(vec2(x * 110.0, k * 2.3), 0.0, g) * 0.2;
+  e += tear * (0.035 * big + 0.009 * jag);
+  return q.y - e;
+}
+vec3 sheetView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  vec4 S4 = u_style[4];
+  vec4 S5 = u_style[5];
+  int form = int(S0.x + 0.5);
+  int kind = int(S0.y + 0.5);
+  float z = max(u_zoom, 0.05);
+  float px = 1.0 / u_res.y;
+  vec2 sd = u_seed * vec2(0.013, 0.029) * 100.0;
+  vec2 g;
+  // The light, swaying a little in motion so the creases shimmer.
+  float la = S2.x + (S5.z > 0.0 ? 0.45 * sin(TAU * u_style[3].x * S5.z) : 0.0);
+  float el = mix(1.25, 0.32, S2.y);
+  vec3 L = vec3(vec2(cos(la), -sin(la)) * cos(el), sin(el));
+  vec2 slope = vec2(0.0);
+  float crease = 0.0;
+  float worn = 0.0;
+  vec2 q = p / z;
+  // Crumples: a mesh of flat facets at three sizes, each turned its own way to the light, with a
+  // few long creases across them (also a little in the other forms when wrinkled).
+  float wr = S0.z * (form == 1 ? 1.0 : 0.4);
+  if (wr > 0.0 && form != 0) {
+    float sc = mix(16.0, 4.0, S0.w);
+    // A gentle warp, so no grid shows through.
+    vec2 qw = q + 0.12 / sc * vec2(psrd(q * sc * 0.3, 0.0, g), psrd(q * sc * 0.3 + 5.2, 0.0, g));
+    vec3 a = sheetMesh(rot(0.45) * qw * sc, sd);
+    vec3 b = sheetMesh(rot(1.3) * qw * sc * 2.4 + 7.7, sd + 3.0);
+    vec3 c = sheetMesh(rot(2.4) * q * sc * 5.5 + 2.9, sd + 6.0);
+    a.xy = a.xy * rot(0.45);
+    b.xy = b.xy * rot(1.3);
+    c.xy = c.xy * rot(2.4);
+    slope += (a.xy * 0.42 + b.xy * 0.2 + c.xy * 0.09) * wr;
+    float ew = max(1.2 * px / z, 1e-5);
+    crease = ((1.0 - smoothstep(0.0, ew * sc * 1.5, a.z)) * 0.5 + (1.0 - smoothstep(0.0, ew * sc * 3.6, b.z)) * 0.25) * wr;
+    psrd(q * 3.0 + 3.3, 0.0, g);
+    slope += g * 0.03 * wr;
+  }
+  // Folds: across the sheet (like a letter in thirds) and down it (like a map), ridges and valleys
+  // in turn, each worn a little white along it.
+  if (form == 2) {
+    int nf = int(clamp(S1.x + 0.5, 1.0, 8.0));
+    int nh = (nf + 1) / 2;
+    int nv = nf / 2;
+    float hw = 0.5 * u_aspect;
+    for (int i = 0; i < 8; i++) {
+      if (i >= nf) break;
+      bool across = i < nh;
+      int idx = across ? i : i - nh;
+      int cnt = across ? nh : nv;
+      vec2 hh = hash22(vec2(float(i) * 3.7 + 1.1, 5.3) + sd);
+      float pos = (float(idx + 1) / float(cnt + 1) - 0.5) + (hh.x - 0.5) * 0.06 * S5.w;
+      float tilt = (hh.y - 0.5) * 0.08 * S5.w;
+      vec2 nd = across ? vec2(tilt, 1.0) : vec2(1.0, tilt);
+      nd = normalize(nd);
+      float d = dot(p, nd) - pos * (across ? 1.0 : 2.0 * hw);
+      float along = across ? p.x : p.y;
+      d += 0.0015 * psrd(vec2(along * 9.0, float(i) * 4.0), 0.0, g);
+      float m = mod(float(i), 2.0) < 0.5 ? 1.0 : -1.0;
+      float side = clamp(d / max(1.2 * px, 1e-4), -1.0, 1.0);
+      slope -= nd * m * side * (0.12 + 0.22 * exp(-abs(d) / 0.05)) * mix(0.4, 1.0, S0.z);
+      float wear = smoothstep(0.45, 0.9, (psrd(vec2(along * 9.0, float(i) * 9.0), 0.0, g) * 0.6 + psrd(vec2(along * 47.0, float(i) * 3.0), 0.0, g) * 0.4) * 0.5 + 0.5);
+      worn = max(worn, exp(-d * d / pow(max(0.0016 * S1.w, 0.8 * px), 2.0)) * (0.2 + 0.8 * wear) * S1.w);
+      crease += exp(-abs(d) / 0.006) * 0.25 * (m < 0.0 ? 1.0 : 0.3);
+    }
+  }
+  // The paper's own surface.
+  float tooth = S2.z;
+  float mottle = 0.0;
+  if (kind == 1) {
+    // Cold-pressed watercolor paper: a soft, bumpy tooth of two sizes.
+    psrd(q * 70.0 + 1.3, 0.0, g);
+    vec2 g1 = g;
+    psrd(rot(1.1) * q * 170.0 + 4.1, 0.0, g);
+    slope += (g1 * 0.055 + g * 0.03) * tooth;
+    mottle = (psrd(q * 6.0 + 2.0, 0.0, g) * 0.6 + psrd(q * 19.0, 0.0, g) * 0.4) * 0.035 * tooth;
+  } else if (kind == 2) {
+    // Kraft: a fine, even tooth and a cloudy tone.
+    psrd(q * 420.0 + 2.3, 0.0, g);
+    slope += g * 0.05 * tooth;
+    mottle = (psrd(q * 7.0 + 7.0, 0.0, g) * 0.45 + psrd(q * 24.0 + 1.0, 0.0, g) * 0.35 + psrd(q * vec2(60.0, 200.0) + 4.0, 0.0, g) * 0.2) * 0.09 * tooth;
+  } else if (kind == 3) {
+    // Handmade: cloudy where the pulp settled thick and thin, and a soft, uneven tooth.
+    psrd(q * 110.0 + 5.1, 0.0, g);
+    slope += g * 0.06 * tooth;
+    psrd(q * 300.0 + 2.1, 0.0, g);
+    slope += g * 0.03 * tooth;
+    mottle = (fbm(q * 4.0 + 9.0, 0.0, 4, 0.0) * 0.7 + psrd(q * 40.0, 0.0, g) * 0.3) * 0.1 * tooth;
+  } else if (kind == 4) {
+    // Laid paper: the fine laid lines of the mould, and the chain lines across them.
+    psrd(q * 380.0 + 6.2, 0.0, g);
+    slope += g * 0.06 * tooth;
+    float laid = sin(q.y * 700.0 + 0.4 * psrd(q * 20.0, 0.0, g)) * 0.5 + 0.5;
+    float chain = exp(-pow(fract(q.x * 9.0 + 0.02 * sin(q.y * 7.0)) - 0.5, 2.0) / 0.0006);
+    mottle = (laid - 0.5) * 0.06 * tooth + chain * 0.06 * tooth + psrd(q * 7.0, 0.0, g) * 0.04 * tooth;
+  } else {
+    psrd(q * 600.0 + 3.7, 0.0, g);
+    slope += g * 0.04 * tooth;
+    mottle = psrd(q * 5.0 + 1.0, 0.0, g) * 0.015 * tooth;
+  }
+  vec3 N = normalize(vec3(-slope, 1.0));
+  float shade = mix(1.0, max(dot(N, L), 0.0) / L.z, 0.9);
+  shade = 1.0 + (shade - 1.0) * mix(0.55, 1.25, S2.y);
+  // The sheet's color: the gradient across it, or for torn paper, each strip's own.
+  float ga = S4.z;
+  vec2 dir = vec2(cos(ga), sin(ga));
+  float ext = abs(u_aspect * cos(ga)) + abs(sin(ga));
+  float t = 0.5 + dot(p, dir) / (ext * mix(0.4, 1.4, S4.w) * z) + S5.x;
+  vec3 col;
+  vec3 core = vec3(0.95, 0.94, 0.91);
+  if (form == 3) {
+    int n = int(clamp(S1.y + 0.5, 2.0, 8.0));
+    float fn = float(n);
+    col = gradAt(curveAt(wrapT(u_offset), 2.0));
+    tv = 0.0;
+    vec2 ld = vec2(-cos(la), sin(la));
+    for (int i = 1; i < 8; i++) {
+      if (i >= n) break;
+      float k = float(i);
+      float u;
+      float d = sheetTear(p, k, fn, u);
+      float tk = k / (fn - 1.0);
+      vec3 c = gradAt(curveAt(wrapT(tk + u_offset), 2.0));
+      // The shadow this strip casts on what lies under it.
+      float us;
+      float ds = sheetTear(p - ld * 0.006 * z, k, fn, us);
+      col *= 1.0 - 0.55 * S5.y * exp(min(ds, 0.0) / (0.014 * z));
+      // A fringe of fibres past the tear, the white core along it, then the colored face.
+      float fib = psrd(vec2(u * 900.0, d * 55.0 / z) + k * 3.1, 0.0, g) * 0.5 + 0.5;
+      float fz = max(px * 1.2, 0.0006 * z);
+      float flen = 0.0012 + 0.003 * sat(psrd(vec2(u * 30.0, k * 6.1), 0.0, g) * 0.7 + 0.4);
+      float fringe = smoothstep(0.7, 0.92, fib) * exp(min(d, 0.0) / (flen * z)) * step(-0.012 * z, d);
+      float on = smoothstep(-fz, fz, d);
+      float band = S1.w * 0.014 * z * (0.15 + 1.5 * sat(psrd(vec2(u * 7.0, k * 2.9), 0.0, g) * 0.6 + psrd(vec2(u * 26.0, k * 4.1), 0.0, g) * 0.4 + 0.25));
+      float face = smoothstep(band - fz * 2.0, band + fz * 2.0, d + (fib - 0.5) * 0.004 * z * S1.w);
+      vec3 cc = mix(core, c, 0.08) * (0.94 + 0.08 * fib);
+      vec3 sheet = mix(cc, c, face);
+      // The torn edge stands a little proud of the strip under it: lighter where it faces the light.
+      sheet *= 1.0 + 0.05 * (1.0 - face) * on;
+      col = mix(col, cc * (0.96 + 0.06 * fib), fringe * (1.0 - on) * 0.7);
+      col = mix(col, sheet, on);
+      tv = mix(tv, tk, on);
+    }
+  } else {
+    // Handmade paper is the first color; the others are its flecks.
+    float tc = kind == 3 ? curveAt(wrapT(u_offset), 2.0) : curveAt(wrapT(t + u_offset), 2.0);
+    col = gradAt(tc);
+    tv = tc;
+  }
+  col *= shade * (1.0 + mottle) * (1.0 - 0.18 * crease);
+  col = mix(col, max(col, mix(col, core, 0.75)), sat(worn) * 0.8);
+  // Fibres and specks.
+  float sg;
+  float fibA = S2.w;
+  if (fibA > 0.0) {
+    // Kraft: dense, short, mostly dark fibres. Handmade: long, pale, wandering ones. Others: fine
+    // hairs, light and dark.
+    float fl = kind == 3 ? 0.95 : kind == 2 ? 0.35 : 0.4;
+    float fs = kind == 3 ? 30.0 : kind == 2 ? 80.0 : 60.0;
+    float fh = sheetHairs(q * fs, fl, kind == 2 ? 0.9 : 0.45, kind == 2 ? 0.045 : 0.035, sd + 41.0, sg);
+    float lightF = kind == 3 ? 0.75 : kind == 2 ? 0.2 : 0.45;
+    vec3 fc = sg < 1.0 - lightF ? col * (kind == 2 ? 0.62 : 0.78) : min(col * (kind == 3 ? 1.18 : 1.12) + 0.03, vec3(1.0));
+    col = mix(col, fc, fh * fibA * (kind == 0 || kind == 4 ? 0.5 : 0.8));
+    float sg2;
+    float fh2 = sheetHairs(rot(0.7) * q * fs * 2.2 + 9.0, fl, 0.5, 0.045, sd + 77.0, sg2);
+    col = mix(col, sg2 < 1.0 - lightF ? col * 0.84 : min(col * 1.08 + 0.02, vec3(1.0)), fh2 * fibA * 0.45);
+  }
+  if (S4.x > 0.0) {
+    if (kind == 3) {
+      // Handmade paper's flecks: soft, uneven bits of petal and fine threads in the palette's other
+      // colors, pressed into the paper and showing through it a little.
+      float sk = sheetHairs(q * 9.0 + 5.0, 0.0, 0.3 * S4.x, 0.13, sd + 13.0, sg);
+      float pet = smoothstep(0.3, 0.6, sk * (0.75 + 0.5 * psrd(q * 70.0 + sg * 40.0, 0.0, g)));
+      vec3 pc = gradAt(curveAt(wrapT(mix(0.25, 1.0, sg) + u_offset), 2.0));
+      col = mix(col, pc * (0.92 + 0.12 * psrd(q * 160.0, 0.0, g)), pet * 0.6);
+      float sg3;
+      float th = sheetHairs(rot(1.1) * q * 16.0 + 2.0, 0.9, 0.35 * S4.x, 0.025, sd + 29.0, sg3);
+      col = mix(col, gradAt(curveAt(wrapT(mix(0.25, 1.0, sg3) + u_offset), 2.0)), th * 0.7);
+    } else {
+      float sk = sheetHairs(q * 26.0 + 3.0, 0.0, 0.3 * S4.x, 0.035, sd + 13.0, sg);
+      col = mix(col, col * mix(vec3(0.35, 0.3, 0.25), vec3(0.6), 0.3), sk * 0.85);
+    }
+  }
+  // Age: a warmer tone, browner toward the edges, a few stains with darker tide lines, and foxing.
+  float age = S4.y;
+  if (age > 0.0) {
+    vec3 tea = vec3(0.86, 0.68, 0.45);
+    col *= mix(vec3(1.0), vec3(1.0, 0.96, 0.86), age * 0.7);
+    vec2 hb = vec2(0.5 * u_aspect, 0.5) - abs(p);
+    float ed = min(hb.x, hb.y) + 0.03 * fbm(p * 6.0 + sd, 0.0, 3, 0.0);
+    col *= mix(vec3(1.0), tea, sat(exp(-ed / 0.09)) * age * 0.75);
+    float st = fbm(p * 2.2 + sd * 0.7 + 5.0, 0.0, 4, 0.0);
+    float th0 = 0.32 - 0.12 * age;
+    float stain = smoothstep(th0, th0 + 0.04, st);
+    float tide = exp(-abs(st - th0 - 0.01) / 0.012) * stain;
+    col *= mix(vec3(1.0), mix(vec3(0.93, 0.86, 0.74), tea * 0.9, tide), (stain * 0.8 + tide) * age);
+    float sf;
+    float fox = sheetHairs(p * 18.0 + 7.0, 0.0, 0.35 * age, 0.06, sd + 23.0, sf);
+    col *= mix(vec3(1.0), tea * 0.85, fox * age * 0.8);
+  }
+  return max(col, 0.0);
+}
 // Folds: smooth sheets curving over one another, like soft fabric or a bent sheet of light. Each
 // has a crisp front edge where the light catches it, fading into deep shade away from the edge (and,
 // for the narrower ones, softly into the background behind), with a soft shadow cast on what lies
@@ -4024,6 +4365,8 @@ void main() {
     col = reliefView(p, tv);
   } else if (u_mode == 21) {
     col = paperView(p, tv);
+  } else if (u_mode == 22) {
+    col = sheetView(p, tv);
 #endif
   } else {
     float t;
@@ -7201,6 +7544,13 @@ void main() {
       S.set([k.angle * rad, k.detail, k.shadow, k.softness], 4);
       S.set([k.depth, k.light * rad, k.edge, k.fibres], 8);
       S.set([k.rough, k.spread, k.position, k.variety], 16);
+    } else if (mode === 'sheet' && st.sheet) {
+      const k = st.sheet;
+      S.set([R.SHEET_FORMS[k.form] ?? 1, R.SHEET_PAPERS[k.paper] ?? 0, k.wrinkles, k.size], 0);
+      S.set([k.folds, k.sheets, k.tear, k.edges], 4);
+      S.set([k.light * rad, k.contrast, k.grain, k.fibres], 8);
+      S.set([k.specks, k.age, k.angle * rad, k.spread], 16);
+      S.set([k.position, k.shadow, cyc(k.speed), k.variety], 20);
     } else if (mode === 'seascape' && st.seascape) {
       const k = st.seascape;
       S.set([k.horizon, k.haze, k.waves, cyc(k.speed)], 0);

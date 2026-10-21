@@ -284,7 +284,8 @@ export function segmented(store, { path: rawPath, label, options, when, hint }) 
       o.icon ? icon(o.icon, 14) : null, o.label));
   const row = h('div', { class: 'ctl ctl-seg' },
     label ? h('label', { class: 'ctl-label', title: hint || '' }, label) : null,
-    h('div', { class: options.length > 5 ? 'segmented wrap' : 'segmented' }, btns));
+    // Many options, or long labels, wrap onto two rows instead of squeezing together.
+    h('div', { class: options.length > 5 || options.reduce((n, o) => n + (o.label ? String(o.label).length : 0), 0) > 30 ? 'segmented wrap' : 'segmented' }, btns));
   return {
     el: row,
     when,

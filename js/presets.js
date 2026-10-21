@@ -691,6 +691,40 @@ function paperPreset(id, name, colors, p = {}, o = {}) {
   };
 }
 
+// Paper sheet presets: one sheet of paper, crumpled, folded or torn into strips, on smooth,
+// watercolor, kraft, handmade or laid paper. Colors run across the sheet (torn: from the bottom
+// strip to the top one; handmade: the paper, then its flecks).
+const SHEET_FORMS = [['flat', 'Flat'], ['crumpled', 'Crumpled'], ['folded', 'Folded'], ['torn', 'Torn']].map(([value, label]) => ({ value, label }));
+const SHEET_PAPERS = [['smooth', 'Smooth'], ['watercolor', 'Watercolor'], ['kraft', 'Kraft'], ['handmade', 'Handmade'], ['laid', 'Laid']].map(([value, label]) => ({ value, label }));
+function sheetPreset(id, name, colors, p = {}) {
+  const n = colors.length;
+  const k = { form: 'crumpled', paper: 'smooth', wrinkles: 0.6, size: 0.5, folds: 3, sheets: n, tear: 0.6, edges: 0.6, light: 120, contrast: 0.5, grain: 0.5, fibres: 0.4, specks: 0.2, age: 0, angle: 90, spread: 0.8, position: 0, shadow: 0.6, variety: 0.5, speed: 1, ...p };
+  const torn = k.form === 'torn';
+  const label = (i) => (torn ? (i === 0 ? 'Back sheet' : `Strip ${i}`) : k.paper === 'handmade' ? (i === 0 ? 'Paper' : `Fleck ${i}`) : n === 2 ? (i === 0 ? 'Paper' : 'Shade') : `Color ${i + 1}`);
+  return {
+    id, name, tags: ['new', 'sheets', 'gradient'], added: '2026-10-21',
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (n - 1), c])) },
+      shape: { mode: 'sheet', zoom: 1 },
+      style: { sheet: k },
+      distort: { warp: 0, liquid: 0, seed: p.seed ?? 7 },
+      effects: { grain: 0.02, glow: 0, vignette: 0 },
+      anim: { evolve: 0, drift: 0, duration: 12 },
+    },
+    controls: [
+      ...colors.map((_, i) => C.stop(i, label(i))),
+      C.seg('style.sheet.form', 'Form', SHEET_FORMS), C.seg('style.sheet.paper', 'Paper', SHEET_PAPERS),
+      ...(k.form === 'flat' ? [] : [C.num('style.sheet.wrinkles', 'Wrinkles', 0, 1), C.num('style.sheet.size', 'Crease size', 0, 1)]),
+      ...(k.form === 'folded' ? [C.int('style.sheet.folds', 'Folds', 1, 8), C.num('style.sheet.edges', 'Worn folds', 0, 1)] : []),
+      ...(torn ? [C.int('style.sheet.sheets', 'Strips', 2, 8), C.num('style.sheet.tear', 'Tear', 0, 1), C.num('style.sheet.edges', 'White edges', 0, 1), C.num('style.sheet.shadow', 'Shadow', 0, 1), C.num('style.sheet.spread', 'Spread', 0, 1), C.num('style.sheet.position', 'Position', -0.5, 0.5)] : []),
+      C.num('style.sheet.angle', 'Angle', -180, 180, 1, { unit: '°' }), C.num('style.sheet.light', 'Light from', -180, 180, 1, { unit: '°' }), C.num('style.sheet.contrast', 'Contrast', 0, 1),
+      C.num('style.sheet.grain', 'Grain', 0, 1), C.num('style.sheet.fibres', 'Fibres', 0, 1), C.num('style.sheet.specks', 'Specks', 0, 1), C.num('style.sheet.age', 'Age', 0, 1),
+      C.int('distort.seed', 'Seed', 0, 999),
+      C.int('style.sheet.speed', 'Light sway', 0, 4, { when: onMotion, hint: 'How many times the light sways across the paper per loop' }), ctl.speed,
+    ],
+  };
+}
+
 function flutedPreset(id, name, points, groups, g = {}, o = {}) {
   return {
     id, name, tags: ['new', 'fluted', 'glass', ...(o.tags || [])], added: '2026-10-13',
@@ -1237,6 +1271,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'sheets', label: 'Paper textures' },
   { id: 'paper', label: 'Paper cut' },
   { id: 'longexp', label: 'Long exposure' },
   { id: 'fluted', label: 'Fluted glass' },
@@ -2166,6 +2201,22 @@ export const SCENE_PRESETS = [
   gridPreset('lg-cobalt-blinds', 'Cobalt Blinds', [[0.0, '#1a3aa8', 0.2, 0.1], [0.25, '#2e5ae0', 0.7, 0.3], [0.5, '#14308c', 0.3, 0.6], [0.75, '#2a52d0', 0.8, 0.8], [1.0, '#0e2470', 0.2, 0.95]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.15}, patterns: [{type: 'marks', color: '#dfe8ff', blend: 'normal', opacity: 0.6, scale: 44, weight: 0.06, markShape: 'plus', markSize: 0.14}], anim: {duration: 12}, shadows: {on: true, color: '#081a5a', strength: 0.65, light: '#9ab8ff', glow: 0.3, items: [{type: 'blinds', x: 0.5, y: 0.45, size: 1.8, rotation: 35, blur: 0.035, opacity: 1.0, count: 5, skew: 0.2, sway: 0.1}]}}, [['Light', [1, 3]], ['Cobalt', [0, 2, 4]]]),
   gridPreset('lg-amber-halftone', 'Amber Halftone', [[0.0, '#120806', 0, 0], [0.25, '#140a06', 0, 0], [0.5, '#5a2a10', 0, 0], [0.75, '#a8602e', 0, 0], [1.0, '#e8c8a4', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [], anim: {duration: 12}, dots: {on: true, layout: 'grid', shape: 'circle', color: '#000000', blend: 'multiply', opacity: 0.6, spacing: 8, size: 0.45, halftone: 1, softness: 0.15}}, [['Center', [0, 1]], ['Amber', [2, 3]], ['Light', [4]]]),
   gridPreset('lg-violet-marks', 'Violet Marks', [[0.0, '#020104', 0, 0], [0.25, '#030106', 0, 0], [0.5, '#3a1248', 0, 0], [0.75, '#843494', 0, 0], [1.0, '#ecc8f6', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [{type: 'marks', color: '#f4dcff', blend: 'screen', opacity: 0.55, scale: 46, weight: 0.05, markShape: 'plus', markSize: 0.12}], anim: {duration: 12}}, [['Center', [0, 1]], ['Violet', [2, 3]], ['Light', [4]]]),
+  // ---- Paper textures: crumpled, folded and torn paper, and fine papers (watercolor, kraft, handmade, laid).
+  sheetPreset('sheet-crumpled-white', 'Crumpled White', ['#f4f2ee', '#e9e7e1'], { wrinkles: 0.7, contrast: 0.55, fibres: 0.3, specks: 0.1 }),
+  sheetPreset('sheet-crumpled-kraft', 'Crumpled Kraft', ['#c99f70', '#a97d51'], { paper: 'kraft', wrinkles: 0.75, size: 0.55, contrast: 0.6, fibres: 0.7, specks: 0.45, angle: 120 }),
+  sheetPreset('sheet-black-crumple', 'Black Crumple', ['#3c3c41', '#232327'], { wrinkles: 0.85, size: 0.45, contrast: 0.75, light: 135, fibres: 0.15, specks: 0, seed: 21 }),
+  sheetPreset('sheet-blush-crumple', 'Blush Crumple', ['#f7ddd5', '#e8b9b0'], { wrinkles: 0.65, size: 0.65, contrast: 0.55, fibres: 0.3, angle: 60, seed: 4 }),
+  sheetPreset('sheet-old-letter', 'Old Letter', ['#f1e4c6', '#e2cfa6'], { form: 'folded', paper: 'laid', folds: 2, wrinkles: 0.35, edges: 0.7, age: 0.75, contrast: 0.55, specks: 0.3, fibres: 0.3 }),
+  sheetPreset('sheet-folded-map', 'Folded Note', ['#f5f4f0', '#eae8e2'], { form: 'folded', folds: 4, wrinkles: 0.25, edges: 0.4, contrast: 0.6, light: 110, fibres: 0.3, specks: 0.05 }),
+  sheetPreset('sheet-folded-navy', 'Navy Fold', ['#253a5e', '#1a2a46'], { form: 'folded', folds: 3, wrinkles: 0.45, edges: 0.7, contrast: 0.7, light: 130, fibres: 0.2, specks: 0, seed: 12 }),
+  sheetPreset('sheet-torn-pastels', 'Torn Pastels', ['#f6efe4', '#f4c7b8', '#bcd6cf', '#9fb5d9'], { form: 'torn', wrinkles: 0.2, tear: 0.6, edges: 0.7, shadow: 0.6, contrast: 0.45, specks: 0.1 }),
+  sheetPreset('sheet-torn-collage', 'Torn Collage', ['#b48a5e', '#1f1f23', '#f3efe6'], { form: 'torn', paper: 'kraft', wrinkles: 0.3, tear: 0.8, edges: 0.8, shadow: 0.7, spread: 0.55, angle: 80, variety: 0.8, fibres: 0.5, specks: 0.3, seed: 9 }),
+  sheetPreset('sheet-torn-sunset', 'Torn Sunset', ['#fbe7c2', '#f7b98a', '#ee8a7a', '#c96584', '#3f3368'], { form: 'torn', wrinkles: 0.15, tear: 0.55, edges: 0.6, shadow: 0.65, spread: 0.95, variety: 0.6, seed: 3 }),
+  sheetPreset('sheet-torn-forest', 'Torn Forest', ['#dfe5cf', '#86a77f', '#3f6b4f', '#1e3a2f'], { form: 'torn', paper: 'handmade', wrinkles: 0.2, tear: 0.7, edges: 0.7, shadow: 0.7, angle: 100, fibres: 0.25, specks: 0, seed: 15 }),
+  sheetPreset('sheet-watercolor-paper', 'Watercolor Paper', ['#f8f5ee', '#efeadf'], { form: 'flat', paper: 'watercolor', grain: 0.75, contrast: 0.55, fibres: 0.2, specks: 0.05 }),
+  sheetPreset('sheet-kraft-paper', 'Kraft Paper', ['#c89c6c', '#b8895a'], { form: 'flat', paper: 'kraft', grain: 0.85, fibres: 0.9, specks: 0.6, angle: 30, contrast: 0.6 }),
+  sheetPreset('sheet-petal-paper', 'Petal Paper', ['#f3ede2', '#e7a3a3', '#f0c66f', '#9cb88f', '#b39bd0'], { form: 'flat', paper: 'handmade', grain: 0.6, fibres: 0.75, specks: 0.7, seed: 5 }),
+  sheetPreset('sheet-parchment', 'Parchment', ['#efdcb3', '#dcc08e'], { form: 'flat', paper: 'laid', grain: 0.7, fibres: 0.4, specks: 0.35, age: 0.7, angle: 45, seed: 18 }),
   // ---- Paper cut: stacked sheets of cut paper with soft shadows between them.
   paperPreset('paper-teal-portal', 'Teal Portal', ['#0f2a3a', '#1d4a5e', '#2f7486', '#4fa3a5', '#8fcfbf', '#e3f2e4', '#f6fbf3'], { layout: 'rings', wave: 0.5, detail: 0.35, shadow: 0.85, depth: 0.6, light: 90 }),
   paperPreset('paper-peach-hills', 'Peach Hills', ['#f6e7d8', '#f2c9b0', '#e9a487', '#d77c63', '#b5554a', '#7e3438'], {}),

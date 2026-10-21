@@ -17,7 +17,7 @@
 // Relief runs from the dark surface and its body through the warm light and the cool light to the
 // brightest highlight.
 
-export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper'];
+export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet'];
 
 export const STYLE_INFO = {
   sky: { label: 'Sky', hint: 'Soft clouds drifting over a sky that gets lighter toward the horizon. Colors run from the clouds to the top of the sky.' },
@@ -29,6 +29,7 @@ export const STYLE_INFO = {
   silk: { label: 'Silk', hint: 'Fabric draped in soft folds with a sheen. Colors run from the highlights to the deepest folds.' },
   skyline: { label: 'Skyline', hint: 'A city against the sky with lit windows and a reflection in the water. Colors run from the sun and windows through the sky to the nearest buildings.' },
   paper: { label: 'Paper', hint: 'Sheets of cut paper stacked one in front of another, each casting a soft shadow on the ones behind it. Colors run from the back sheet to the front one.' },
+  sheet: { label: 'Paper sheet', hint: 'One sheet of paper lit from the side: crumpled, folded or torn into strips, on smooth, watercolor, kraft, handmade or laid paper. Colors run across the sheet, or from the bottom strip to the top one when torn.' },
   folds: { label: 'Folds', hint: 'Smooth sheets curving over one another with a crisp edge, light rolling along it, a soft shadow beneath and a thin bright filament. Colors run from the darkest shade to the brightest light.' },
   relief: { label: 'Relief', hint: 'A dark surface sculpted into raised or carved shapes, or liquid metal, lit by two low lights so only its curves catch the light. Colors: the surface, its body, the warm light, the cool light and the highlight.' },
   seascape: { label: 'Seascape', hint: 'A misty sea painted in watercolor: a soft horizon in haze, thin lines of foam and glints on the waves, or the sea seen from above. Colors run from the sky and the light on the waves to the nearest, deepest water.' },
@@ -152,6 +153,16 @@ export const STYLE_PALETTES = {
     P('Sunset', ['#fbe7c2', '#f7b98a', '#ee8a7a', '#c96584', '#874f86', '#3f3368']),
     P('White', ['#f4f3ef', '#f1f0ec', '#efeee9', '#ecebe6', '#e9e8e2', '#e6e5df']),
   ],
+  sheet: [
+    P('White', ['#f3f1ec', '#ecebe5']),
+    P('Kraft', ['#c49a6c', '#a87c50']),
+    P('Cream', ['#f4ead6', '#e8d9bb']),
+    P('Blush', ['#f3d9d3', '#e7bfb7']),
+    P('Sage', ['#dfe5d4', '#c3cfb3']),
+    P('Sky', ['#dce8f2', '#bccfe2']),
+    P('Charcoal', ['#3a3a3d', '#2a2a2d']),
+    P('Torn pastels', ['#f6efe4', '#f4c7b8', '#bcd6cf', '#9fb5d9']),
+  ],
   relief: [
     P('Navy & copper', ['#04060b', '#1c2740', '#b0643a', '#8fb4f0', '#f4f8ff']),
     P('Graphite', ['#070708', '#2a2b30', '#6c6e75', '#c9ccd3', '#ffffff']),
@@ -223,6 +234,7 @@ const SURPRISE = {
   silk: (r, k) => ({ ...k, folds: r(0.15, 0.6), depth: r(0.4, 0.8), drape: r(0.2, 0.7), angle: Math.round(r(-60, 60)), gather: r(0, 0.6), closeup: r(0, 0.4), light: Math.round(r(-120, 60)), lustre: r(0.3, 0.9), highlights: r(0.4, 0.9) }),
   folds: (r, k, pick) => ({ ...k, sheets: pick([1, 2, 2, 3]), bend: r(0.3, 1), wave: r(0.1, 0.7), angle: Math.round(r(-80, 80)), softness: r(0.3, 0.7), rim: r(0, 0.8), shadow: r(0.4, 0.8), sheen: r(0.7, 1), depth: r(0.5, 0.85), spacing: r(0.2, 0.6), offset: r(-0.15, 0.15) }),
   paper: (r, k, pick) => ({ ...k, layout: pick(['waves', 'waves', 'rings', 'arches']), sheets: pick([5, 6, 7, 8]), wave: r(0.3, 0.9), detail: r(0.15, 0.5), angle: Math.round(r(-15, 15)), shadow: r(0.5, 0.85), softness: r(0.25, 0.55), depth: r(0.3, 0.7), edge: r(0.4, 0.9), rough: r(0.1, 0.5), variety: r(0.3, 0.8) }),
+  sheet: (r, k, pick) => ({ ...k, form: pick(['crumpled', 'crumpled', 'folded', 'torn']), paper: pick(['smooth', 'watercolor', 'kraft', 'handmade', 'laid']), wrinkles: r(0.35, 0.9), size: r(0.3, 0.7), folds: pick([2, 3, 4]), sheets: pick([3, 4, 5]), tear: r(0.4, 0.9), edges: r(0.4, 0.9), light: Math.round(r(60, 150)), contrast: r(0.35, 0.75), grain: r(0.3, 0.7), fibres: r(0.2, 0.7), specks: r(0, 0.4) }),
   relief: (r, k, pick, rand) => ({ ...k, layout: pick(['wells', 'slabs', 'liquid', 'crest']), slab: pick(['interlock', 'steps', 'arches', 'capsules']), form: rand() < 0.5 ? 'raised' : 'carved', scale: r(0.4, 0.8), width: r(0.35, 0.7), depth: r(0.4, 0.8), round: r(0.3, 1), light: Math.round(r(50, 130)), height: r(0.05, 0.3), gloss: r(0.6, 0.95), warm: r(0.3, 0.8), falloff: r(0.2, 0.6) }),
   seascape: (r, k, pick, rand) => ({ ...k, horizon: rand() < 0.25 ? 0 : r(0.2, 0.45), haze: r(0.3, 0.8), waves: r(0.3, 0.8), glints: rand() < 0.4 ? r(0.3, 0.9) : 0, length: r(0.3, 0.8), angle: Math.round(r(-50, 0)), softness: r(0.3, 0.8), washes: r(0.3, 0.9) }),
   ocean: (r, k, pick) => ({ ...k, layout: pick(['coast', 'coast', 'islands', 'atoll', 'open']), scale: r(0.3, 0.75), land: r(0.3, 0.6), detail: r(0.4, 0.9), angle: Math.round(r(-180, 180)), shallows: r(0.25, 0.7), surf: r(0.35, 0.9), waves: r(0.2, 0.8), sparkle: r(0, 0.5), relief: r(0.2, 0.8) }),
