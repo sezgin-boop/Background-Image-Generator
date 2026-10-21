@@ -94,12 +94,22 @@ function variationRow(store) {
   let builtFor = null;
   let chips = [];
   let queue = [];
-  let timer = 0;
+  // The next thumbnail: in idle time, but not later than 300 ms (a playing preview may leave the
+  // page no idle time at all).
+  let timer = null;
+  const schedule = (fn, wait) => {
+    timer = wait || !window.requestIdleCallback ? { t: setTimeout(fn, wait || 16) } : { i: window.requestIdleCallback(fn, { timeout: 300 }) };
+  };
+  const cancel = () => {
+    if (timer?.t) clearTimeout(timer.t);
+    if (timer?.i) window.cancelIdleCallback(timer.i);
+    timer = null;
+  };
 
   // Each thumbnail is read back in the background (see renderThumbnailAsync), one after another.
   let gen = 0;
   function drawNext() {
-    timer = 0;
+    timer = null;
     const job = queue.shift();
     if (!job) return;
     if (!job.img.isConnected) {
@@ -122,7 +132,7 @@ function variationRow(store) {
       })
       .catch(() => { /* no WebGL: the name alone still works */ })
       .finally(() => {
-        if (mine === gen) timer = (window.requestIdleCallback || ((fn) => setTimeout(fn, 16)))(drawNext);
+        if (mine === gen) schedule(drawNext);
       });
   }
 
@@ -130,7 +140,7 @@ function variationRow(store) {
     builtFor = state.preset || '';
     queue = [];
     gen++;
-    (window.cancelIdleCallback || clearTimeout)(timer);
+    cancel();
     const preset = SCENE_PRESETS.find((p) => p.id === state.preset);
     if (!preset) {
       chips = [];
@@ -172,7 +182,7 @@ function variationRow(store) {
       return { btn, v };
     });
     grid.replaceChildren(...chips.map((c) => c.btn));
-    if (queue.length) timer = setTimeout(drawNext, 60);
+    if (queue.length) schedule(drawNext, 60);
   }
 
   return custom(el, {

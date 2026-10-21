@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-21',
     date: '2026-10-21',
     title: 'Paper cut and paper textures',
-    summary: 'Paper: twelve backgrounds of layered cut paper, and fifteen paper textures: crumpled, folded and torn paper, and fine papers (watercolor, kraft, handmade with petals, old laid paper). Two new styles in Design, Paper and Paper sheet, make them in your own colors. And the Code tab now writes code that looks like your design.',
+    summary: 'Paper: twelve backgrounds of layered cut paper, and fifteen paper textures: crumpled, folded and torn paper, and fine papers (watercolor, kraft, handmade with petals, old laid paper). Two new styles in Design, Paper and Paper sheet, make them in your own colors. And the Code tab now writes code that looks like your design, and every preset\'s color variations were checked and made better.',
     items: [
       {
         icon: 'sparkles', tone: 'pink', title: 'Paper textures',
@@ -40,6 +40,12 @@ export const RELEASES = [
         icon: 'code', tone: 'blue', title: 'Code that looks like your design',
         short: 'CSS, Tailwind, SVG, React, SwiftUI and Flutter now match your design much more closely.',
         text: 'Every gradient the Code tab writes is now checked against your design before you get it. Plain gradients stay real gradients, with suns, eclipses, rings, planets and the vignette drawn the way they look in the studio. Designs with more going on (shadows, textures, styles like Paper or Ocean, objects that aren\'t round) become a smooth version of the whole picture instead of a few soft blobs, so the colors are where they are in your design. Film grain now sits under your content, the website embed picks black or white text to suit your colors, and the SwiftUI and Flutter files build on older versions too.',
+      },
+      {
+        icon: 'palette', tone: 'mint', title: 'Better color variations',
+        short: 'Every color variation now looks clearly different from the original and from the others, and keeps the design\'s look.',
+        text: 'The color variations at the top of Customize were checked on every preset. Rainbow designs (Holographic, Heat Map, Liquid Glass, Candy Swirl…) now gather their colors into the family you pick instead of turning into the same rainbow again, so Heat Map in Ember glows red and gold. White light on black (Horizon Arc, Particle Sphere, Grain Ring…) turns properly colored. Torn and confetti paper keep their colored strips and flecks, the Ambience presets and the dark watercolor flowers keep their look, the Teal and Rose portals keep their dark middle in every palette, and variations that looked the same as the original or as each other are gone. The thumbnails also fill in quickly while the preview plays.',
+        presets: ['heat-map', 'holographic', 'horizon-arc', 'sheet-torn-sunset', 'muted-tide', 'paper-teal-portal'],
       },
     ],
   },
