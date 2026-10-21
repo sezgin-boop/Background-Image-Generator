@@ -2143,7 +2143,7 @@ export const SCENE_PRESETS = [
     { soft: 1.4, grain: 0.16, glow: 0.45, vignette: 0.15, elements: [
     lxStreaks({ y: 0.42, size: 0.12, count: 18, length: 1.2, width: 0.004, angle: 4, fan: 3, jitter: 3, bend: 0.05, sharpness: 0.6, dispersion: 0, haze: 0.3, brightness: 1.1, seed: 6, color: '#fff8e8', glowColor: '#e8dcb0', accent: '#ffffff' }),
   ] }),
-  longExposure('lx-neon-rain', 'Neon Rain', [[0.3, 0.3, '#c8202c', 'Main'], [0.55, 0.35, '#2ab0ff', 'Light'], [0.65, 0.42, '#fff4d8', 'Light'], [0.8, 0.45, '#e02a38', 'Main'], [0.4, 0.6, '#e83040', 'Light'], [0.5, 0.72, '#1e7ad8', 'Light'], [0.72, 0.76, '#b01a28', 'Main'], [0.1, 0.12, '#060609', 'Shadow'], [0.9, 0.08, '#08070a', 'Shadow'], [0.08, 0.86, '#050508', 'Shadow'], [0.92, 0.95, '#08070b', 'Shadow'], [0.2, 0.5, '#0c0c12', 'Shadow'], [0.95, 0.6, '#100c12', 'Main']],
+  longExposure('lx-neon-rain', 'Neon Streak', [[0.3, 0.3, '#c8202c', 'Main'], [0.55, 0.35, '#2ab0ff', 'Light'], [0.65, 0.42, '#fff4d8', 'Light'], [0.8, 0.45, '#e02a38', 'Main'], [0.4, 0.6, '#e83040', 'Light'], [0.5, 0.72, '#1e7ad8', 'Light'], [0.72, 0.76, '#b01a28', 'Main'], [0.1, 0.12, '#060609', 'Shadow'], [0.9, 0.08, '#08070a', 'Shadow'], [0.08, 0.86, '#050508', 'Shadow'], [0.92, 0.95, '#08070b', 'Shadow'], [0.2, 0.5, '#0c0c12', 'Shadow'], [0.95, 0.6, '#100c12', 'Main']],
     { warp: 0.6, warpScale: 3, warpDetail: 2, liquid: 0.3, warpStretch: 4, warpStretchAngle: 74, blur: 0.02, motionBlur: 1, seed: 7 },
     { soft: 2.4, grain: 0.14, glow: 0.55, vignette: 0.35, elements: [
     lxStreaks({ size: 0.8, count: 24, width: 0.01, angle: 74, jitter: 10, sharpness: 0.6, haze: 0.2, brightness: 1 }),
