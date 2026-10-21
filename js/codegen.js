@@ -6,7 +6,7 @@
 // Everything else (mesh, curves, noise, objects, glass...) becomes a "mesh" of soft color blobs: the
 // design's own mesh points, or colors sampled from a small render of the design.
 
-import { hexToRgb, rgbToHex, linearToOklab, toSrgb, LUT_SIZE } from './color.js';
+import { hexToRgb, rgbToHex, linearToOklab, toSrgb, toLinear, LUT_SIZE } from './color.js';
 import { bakeLuts } from './luts.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -120,44 +120,147 @@ function gradientOnly(state) {
 const hexA = (hex, a) => `${hex}${Math.round(clamp01(a) * 255).toString(16).padStart(2, '0')}`;
 const mixHex = (h1, h2, t) => { const a = hexToRgb(h1); const b = hexToRgb(h2); return rgbToHex(a.map((v, i) => v + (b[i] - v) * t)); };
 
+const smoothstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+/**
+ * A round, soft layer from a light profile: `at(r)` gives [r, g, b, alpha] (premultiplied, sRGB) at
+ * distance r from the center (in the object's own radius), out to `outer` where it has faded out.
+ * The profile is sampled finely (more finely at the radii in `marks`, where it changes fast), then
+ * only the stops a browser needs to draw it within about 1/255 are kept. Returns { x, y, r (outer
+ * radius, a fraction of the height), stops }.
+ */
+function profileLayer(x, y, R, outer, at, marks = []) {
+  const rs = new Set();
+  for (let k = 0; k <= 400; k++) rs.add((outer * k) / 400);
+  for (const m of marks) if (m >= 0 && m <= outer) rs.add(m);
+  const pts = [...rs].sort((a, b) => a - b).map((r) => ({ r, v: at(r) }));
+  // Douglas–Peucker: keep a point only where straight-line interpolation would miss it.
+  const keep = new Set([0, pts.length - 1]);
+  const split = (i, j) => {
+    let worst = -1;
+    let at0 = 0;
+    for (let k = i + 1; k < j; k++) {
+      const f = (pts[k].r - pts[i].r) / (pts[j].r - pts[i].r || 1);
+      const d = Math.max(...pts[k].v.map((v, c) => Math.abs(v - (pts[i].v[c] + (pts[j].v[c] - pts[i].v[c]) * f))));
+      if (d > worst) { worst = d; at0 = k; }
+    }
+    if (worst > 0.004) { keep.add(at0); split(i, at0); split(at0, j); }
+  };
+  split(0, pts.length - 1);
+  const stops = [...keep].sort((a, b) => a - b).map((k) => {
+    const [pr, pg, pb, a] = pts[k].v;
+    const inv = a > 1e-4 ? 1 / a : 0;
+    return { color: rgbToHex([pr * inv, pg * inv, pb * inv]), a: clamp01(a), pos: pts[k].r / outer };
+  });
+  return { x, y, r: R * outer, stops };
+}
+
+/**
+ * A sun, eclipse or ring of light, as the renderer draws it: the disc, its soft edge, its glow and
+ * the bright rim. A partly lit rim (an arc) can't be drawn round, so it is drawn as bright as the
+ * part of the ring that is in the picture is lit on average.
+ */
+function sunLayer(el, blur, aspect) {
+  const R = Math.max(0.002, el.size);
+  // The design's blur softens the edge as well.
+  const soft = Math.min(0.9, Math.hypot(Math.max(0.002, el.softness ?? 0.02), blur / R));
+  const gs = Math.max(0.01, el.glowSize ?? 0.3);
+  const glow = Math.max(0, el.glow ?? 0);
+  const rim = Math.max(0, el.rim ?? 0);
+  const rw = Math.max(el.rimWidth ?? 0.01, 0.002) + soft * 0.5;
+  const ring = el.style === 'ring';
+  const eclipse = el.style === 'eclipse';
+  const arc = el.arc ?? 1;
+  const focus = el.focus ?? 0;
+  // How lit the ring is (rim and glow), on average over the part of it inside the picture.
+  let kM = 1;
+  let kW = 1;
+  if (arc < 0.999) {
+    const a0 = ((el.rimAngle ?? -90) * Math.PI) / 180;
+    let n = 0;
+    let sm = 0;
+    let sw = 0;
+    for (let pass = 0; pass < 2 && !n; pass++) {
+      for (let k = 0; k < 360; k++) {
+        const th = (k * Math.PI) / 180;
+        const u = el.x + (R * Math.cos(th)) / aspect;
+        const v = el.y + R * Math.sin(th);
+        if (pass === 0 && (u < 0 || u > 1 || v < 0 || v > 1)) continue;
+        const da = Math.abs(((th - a0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+        sm += Math.exp(-((da / (Math.max(arc, 0.02) * Math.PI)) ** 2));
+        const w = Math.exp(-((da / (Math.min(Math.max(arc, 0.02) * 2.2, 1) * Math.PI)) ** 2));
+        sw += 1 + (0.25 + 0.75 * w - 1) * focus;
+        n++;
+      }
+    }
+    kM = sm / n;
+    kW = sw / n;
+  }
+  const op = clamp01(el.opacity ?? 1);
+  // The renderer adds the glow and the rim as light (in linear light), so a faint glow shows well
+  // beyond where it would as a see-through color. Worked out over black, then given the opacity that
+  // gives that color: exact over dark grounds, a close match over light ones.
+  const lin = (hex) => hexToRgb(hex).map(toLinear);
+  const c1 = lin(el.color);
+  const c2 = lin(el.glowColor || el.color);
+  const c3 = lin(el.rimColor || el.color);
+  // A ring is only its light; the others' rim runs from the glow color to the rim color where lit.
+  const rimC = ring ? c3 : c2.map((v, i) => v + (c3[i] - v) * kM);
+  const glowAt = (r) => {
+    const out = ring ? Math.abs(r - 1) : Math.max(r - 1, 0);
+    return glow * (Math.exp(-out / gs) + 0.6 * Math.exp(-out / (gs * 0.18))) * kW;
+  };
+  const at = (r) => {
+    const g = glowAt(r);
+    const disc = ring ? 0 : 1 - smoothstep(1 - soft, 1 + soft, r);
+    let rl = ring ? rim * Math.exp(-Math.abs(r - 1) / rw) * (0.35 + 0.95 * kM) : rim * (Math.exp(-Math.abs(r - 1) / rw) * 0.7 + (r >= 1 ? 0.3 * Math.exp(-(r - 1) / (rw * 4)) : 0)) * (0.3 + 1.3 * kM);
+    if (eclipse && r < 1) rl *= 0.45;
+    // Glow (under the disc for an eclipse, round it for a sun), the disc, the rim: in linear light, over black.
+    const light = [0, 1, 2].map((i) => c2[i] * g * (1 - disc) + c1[i] * disc * (eclipse || ring ? 1 : 1 + 0.35 * Math.max(0, 1 - r * r)) + rimC[i] * rl);
+    const P = light.map((v) => toSrgb(Math.min(1, v)));
+    const a = Math.min(1, Math.max(disc, ...P));
+    return P.map((v) => v * op).concat(a * op);
+  };
+  // Out to where the glow has faded to nothing you'd see (in linear light that is very faint).
+  const reach = Math.max(1 + soft + (glow > 0 ? gs * Math.log(Math.max(1.01, (glow * 1.6) / 0.0008)) : 0.02), rim > 0 ? 1 + rw * 12 : 0);
+  const marks = [1 - soft, 1 - soft / 2, 1, 1 + soft / 2, 1 + soft];
+  for (const k of [0.25, 0.5, 1, 2, 3, 4, 6, 8, 12]) marks.push(1 - k * rw, 1 + k * rw, 1 - k * soft, 1 + k * soft);
+  return profileLayer(el.x, el.y, R, reach, at, marks);
+}
+
 /**
  * Objects that can be drawn as soft circles: { x, y, r (radius as a fraction of the height),
  * stops: [{ color, a (opacity), pos (fraction of r) }] }. Returns [layers, names of objects left out].
  */
-function objectLayers(state) {
+function objectLayers(state, aspect) {
   const layers = [];
   const skipped = new Set();
+  const blur = (state.distort.blur || 0) * 0.1;
   for (const el of state.elements || []) {
     if (el.on === false) continue;
     const R = Math.max(0.002, el.size);
-    if (el.type === 'sun') {
-      const g = Math.max(0.05, el.glowSize || 0.3);
-      const outer = R * (1 + g * 2.5);
-      const k = R / outer;
-      // A partly lit rim (eclipse arcs) glows less all the way around.
-      const glowA = Math.min(1, 0.35 + (el.glow || 0) * 0.4) * (el.arc >= 0.999 ? 1 : 0.3 + 0.7 * (el.arc ?? 1));
-      const stops = el.style === 'ring'
-        ? [{ color: el.glowColor, a: 0, pos: 0 }, { color: el.glowColor, a: 0, pos: k * 0.8 }, { color: el.rimColor || el.color, a: 1, pos: k }, { color: el.glowColor, a: glowA * 0.6, pos: k * 1.1 }, { color: el.glowColor, a: 0, pos: 1 }]
-        : [{ color: el.color, a: 1, pos: 0 }, { color: el.color, a: 1, pos: k * 0.97 }, { color: el.style === 'eclipse' ? el.rimColor || el.glowColor : el.glowColor, a: glowA, pos: k * 1.02 }, { color: el.glowColor, a: glowA * 0.35, pos: k * 1.4 }, { color: el.glowColor, a: 0, pos: 1 }];
-      layers.push({ x: el.x, y: el.y, r: outer, stops });
+    const op = clamp01(el.opacity ?? 1);
+    if (el.type === 'sun' && (el.style === 'sun' || el.style === 'eclipse' || el.style === 'ring' || !el.style)) {
+      layers.push(sunLayer(el, blur, aspect));
     } else if (el.type === 'planet' || el.type === 'blob' || el.type === 'bubble') {
       const light = el.color || '#ffffff';
       const dark = el.shadowColor || mixHex(light, '#000000', 0.7);
       const rim = el.rimColor || light;
       const mid = el.type === 'planet' && el.lightSide > 1 ? dark : mixHex(light, dark, 0.45);
-      layers.push({ x: el.x, y: el.y, r: R * 1.01, stops: [{ color: el.type === 'planet' && el.lightSide > 1 ? dark : light, a: 1, pos: 0 }, { color: mid, a: 1, pos: 0.7 }, { color: dark, a: 1, pos: 0.93 }, { color: rim, a: 1, pos: 0.975 }, { color: rim, a: 0, pos: 1 }] });
+      const edge = Math.min(0.3, 0.025 + blur / R);
+      layers.push({ x: el.x, y: el.y, r: R * (1 + edge), stops: [{ color: el.type === 'planet' && el.lightSide > 1 ? dark : light, a: op, pos: 0 }, { color: mid, a: op, pos: 0.7 / (1 + edge) }, { color: dark, a: op, pos: 0.93 / (1 + edge) }, { color: rim, a: op, pos: (1 - edge / 2) / (1 + edge) }, { color: rim, a: 0, pos: 1 }] });
     } else if (el.type === 'halo') {
-      layers.push({ x: el.x, y: el.y, r: R * 1.2, stops: [{ color: el.glowColor || el.color, a: 0, pos: 0 }, { color: el.glowColor || el.color, a: 0, pos: 0.7 }, { color: el.color, a: 1, pos: 0.83 }, { color: el.glowColor || el.color, a: 0, pos: 1 }] });
+      layers.push({ x: el.x, y: el.y, r: R * 1.2, stops: [{ color: el.glowColor || el.color, a: 0, pos: 0 }, { color: el.glowColor || el.color, a: 0, pos: 0.7 }, { color: el.color, a: op, pos: 0.83 }, { color: el.glowColor || el.color, a: 0, pos: 1 }] });
     } else if (el.type === 'streaks') {
       // A soft glow in the streaks' color; the streaks themselves need the live version.
-      layers.push({ x: el.x, y: el.y, r: Math.max(0.2, (el.size || 1) * 0.6), stops: [{ color: el.glowColor, a: 0.35, pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
+      layers.push({ x: el.x, y: el.y, r: Math.max(0.2, (el.size || 1) * 0.6), stops: [{ color: el.glowColor, a: 0.35 * op, pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
       skipped.add('light streaks');
     } else if (el.type === 'sparks') {
       // The warm glow the sparks rise from; the sparks themselves need the live version.
-      if (el.haze > 0) layers.push({ x: el.x, y: el.y, r: Math.max(0.1, (el.rise || 0.8) * 0.45), stops: [{ color: el.glowColor, a: Math.min(0.7, el.haze * 0.35), pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
+      if (el.haze > 0) layers.push({ x: el.x, y: el.y, r: Math.max(0.1, (el.rise || 0.8) * 0.45), stops: [{ color: el.glowColor, a: Math.min(0.7, el.haze * 0.35) * op, pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
       skipped.add('sparks');
     } else {
-      skipped.add({ orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams', shape3d: '3D shapes', rings: 'light rings', pills: 'glass stacks', ribbon: 'light ribbons' }[el.type] || 'objects');
+      skipped.add({ sun: 'light rings', orb: 'lens orbs', blackhole: 'black holes', line: 'light lines', particles: 'particles', beams: 'light beams', shape3d: '3D shapes', rings: 'light rings', pills: 'glass stacks', ribbon: 'light ribbons' }[el.type] || 'objects');
     }
   }
   // Stops must run from 0 to 1 in order (SwiftUI and Flutter reject anything else).
@@ -171,10 +274,121 @@ function objectLayers(state) {
   return [layers, [...skipped]];
 }
 
+/** A round vignette as a layer of black that thickens toward the corners (null for none). */
+function vignetteLayer(state, aspect) {
+  const e = state.effects;
+  if (!(e.vignette > 0) || e.vignetteShape === 'frame') return null;
+  // The renderer darkens the light itself; over the finished colors that is a little more black.
+  const inner = 0.85 + (0.05 - 0.85) * (e.vignetteSoft ?? 0.6);
+  const at = (r) => [0, 0, 0, 1 - (1 - smoothstep(inner, 1.3, r) * Math.min(1, e.vignette)) ** (1 / 2.2)];
+  return profileLayer(0.5, 0.5, 0.5 * Math.hypot(aspect, 1), 1.3, at, [inner]);
+}
+
+// ------------------------------------------------------------------ checking a gradient against the render
+
+const rgba = (q) => { const c = hexToRgb(q.color); const a = q.a ?? 1; return [c[0] * a, c[1] * a, c[2] * a, a]; };
+/** The color (premultiplied) of a list of CSS-style stops at t, as a browser interpolates it. */
+function stopAt(stops, t) {
+  if (t <= stops[0].pos) return rgba(stops[0]);
+  for (let i = 1; i < stops.length; i++) {
+    if (t <= stops[i].pos) {
+      const a = rgba(stops[i - 1]);
+      const b = rgba(stops[i]);
+      const f = (t - stops[i - 1].pos) / (stops[i].pos - stops[i - 1].pos || 1);
+      return a.map((v, k) => v + (b[k] - v) * f);
+    }
+  }
+  return rgba(stops[stops.length - 1]);
+}
+const over = (dst, src) => [0, 1, 2].map((i) => src[i] + dst[i] * (1 - src[3]));
+
+/** The color a gradient model draws at (u, v) (fractions of the width and height), as sRGB 0..1. */
+function modelColorAt(m, u, v) {
+  const W = m.aspect;
+  let c = hexToRgb(m.base);
+  if (m.kind === 'linear') {
+    const th = (m.angle * Math.PI) / 180;
+    const dx = Math.sin(th);
+    const dy = -Math.cos(th);
+    const L = Math.abs(W * dx) + Math.abs(dy);
+    c = over(c, stopAt(m.stops, ((u - 0.5) * W * dx + (v - 0.5) * dy) / L + 0.5));
+  } else if (m.kind === 'radial') {
+    c = over(c, stopAt(m.stops, Math.hypot((u - m.cx) * W, v - m.cy) / m.R));
+  } else if (m.kind === 'conic') {
+    const a = (Math.atan2((u - m.cx) * W, -(v - m.cy)) * 180) / Math.PI;
+    c = over(c, stopAt(m.stops, ((((a - m.from) % 360) + 360) % 360) / 360));
+  } else if (m.kind === 'mesh') {
+    for (let i = m.blobs.length - 1; i >= 0; i--) {
+      const b = m.blobs[i];
+      const k = clamp01(1 - Math.hypot((u - b.x) / b.sx, (v - b.y) / b.sy));
+      const bc = hexToRgb(b.color);
+      c = c.map((x, j) => x + (bc[j] - x) * k);
+    }
+  }
+  for (let i = (m.layers || []).length - 1; i >= 0; i--) {
+    const l = m.layers[i];
+    c = over(c, stopAt(l.stops, Math.hypot((u - l.x) * W, v - l.y) / l.r));
+  }
+  return c;
+}
+
+/** How far a gradient model is from the render: the mean difference over a grid of samples (0..255). */
+function modelError(m, fine) {
+  const { cols, rows, colors } = fine;
+  let sum = 0;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      // Each sample is the average of its cell, so average the model over the cell too.
+      const acc = [0, 0, 0];
+      for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) {
+        const c = modelColorAt(m, (i + 0.25 + sx * 0.5) / cols, (j + 0.25 + sy * 0.5) / rows);
+        for (let k = 0; k < 3; k++) acc[k] += c[k] / 4;
+      }
+      const s = hexToRgb(colors[j * cols + i]);
+      sum += (Math.abs(acc[0] - s[0]) + Math.abs(acc[1] - s[1]) + Math.abs(acc[2] - s[2])) / 3;
+    }
+  }
+  return (sum / (cols * rows)) * 255;
+}
+
+/** How far the smooth sampled version is from the render (0..255): its grid, interpolated, against the finer samples. */
+function gridError(samples) {
+  const { cols, rows, colors } = samples;
+  const { fine } = samples;
+  const c = colors.map(hexToRgb);
+  const at = (x, y) => c[Math.min(rows - 1, Math.max(0, y)) * cols + Math.min(cols - 1, Math.max(0, x))];
+  let sum = 0;
+  for (let j = 0; j < fine.rows; j++) {
+    for (let i = 0; i < fine.cols; i++) {
+      const gx = ((i + 0.5) / fine.cols) * cols - 0.5;
+      const gy = ((j + 0.5) / fine.rows) * rows - 0.5;
+      const x0 = Math.floor(gx);
+      const y0 = Math.floor(gy);
+      const fx = gx - x0;
+      const fy = gy - y0;
+      const s = hexToRgb(fine.colors[j * fine.cols + i]);
+      for (let k = 0; k < 3; k++) {
+        const v = (at(x0, y0)[k] * (1 - fx) + at(x0 + 1, y0)[k] * fx) * (1 - fy) + (at(x0, y0 + 1)[k] * (1 - fx) + at(x0 + 1, y0 + 1)[k] * fx) * fy;
+        sum += Math.abs(v - s[k]) / 3;
+      }
+    }
+  }
+  return (sum / (fine.cols * fine.rows)) * 255;
+}
+
+/**
+ * A gradient model is used when it looks like the design (up to this mean difference, 0..255), or
+ * when it is at least as close as the smooth sampled version.
+ */
+const MAX_MODEL_ERROR = 7;
+
 /**
  * Describe the design for code: { kind, ... , base, colors, notes, grain, duration, motion, aspect }.
- * `samples` (optional): { cols, rows, colors } averaged from a render of the design, used when the
- * design can't be written as a single gradient.
+ * `samples` ({ cols, rows, colors, fine }, from sampleGrid) are averaged from a render of the
+ * design. A plain gradient (linear, radial, conic or mesh, with round objects and a vignette on top)
+ * is written as real gradients when it matches the render; anything else, or a gradient that
+ * doesn't match (shadows, textures, objects that can't be drawn as circles...), becomes a smooth
+ * version of the sampled picture (kind 'grid').
  */
 export function buildModel(state, samples) {
   const s = state.shape;
@@ -195,58 +409,68 @@ export function buildModel(state, samples) {
   if (state.text?.on) notes.push('text');
   if (state.image?.on && state.image.asset) notes.push('the image layer');
   if ((state.shapes || []).some((sh) => sh.on !== false)) notes.push('drawn shapes');
-  let model;
-  const native = gradientOnly(state) || !samples;
-  const [layers, skipped] = native ? objectLayers(state) : [[], []];
-  notes.push(...skipped);
-  if (s.mode === 'linear' && native) {
-    const a = s.angle * rad;
-    const ext = Math.abs(aspect * Math.cos(a)) + Math.abs(Math.sin(a));
-    const proj = Math.cos(a) * (s.cx - 0.5) * aspect + Math.sin(a) * (s.cy - 0.5);
-    const zoom = Math.max(0.02, s.zoom);
-    const tAt = (p) => 0.5 + ((p - 0.5) * ext - proj) / (ext * zoom);
-    model = { kind: 'linear', angle: r2((((s.angle + 90) % 360) + 360) % 360), stops: sampleStops((p) => colorAt(tAt(p)), 0, 1, n) };
-  } else if ((s.mode === 'radial' || s.mode === 'diamond') && native) {
-    const R = Math.max(0.02, s.zoom) * 0.5 * Math.hypot(aspect, 1);
-    const cx = s.cx;
-    const cy = s.cy;
-    // Farthest corner, in radii, so repeating designs keep going to the edges.
-    const far = Math.max(...[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => Math.hypot((x - cx) * aspect, y - cy))) / R;
-    const reach = s.wrap === 'clamp' ? Math.min(far, 1) : far;
-    let fx = s.mode === 'radial' ? s.focalX || 0 : 0;
-    let fy = s.mode === 'radial' ? s.focalY || 0 : 0;
-    const fl = Math.hypot(fx, fy);
-    if (fl > 0.95) { fx *= 0.95 / fl; fy *= 0.95 / fl; }
-    model = { kind: 'radial', cx, cy, R, reach, fx, fy, aspect, stops: sampleStops((p) => colorAt(p), 0, reach, n) };
-    if (s.mode === 'diamond') notes.push('the diamond shape (drawn as a circle)');
-    if (fx || fy) notes.push('the focal point in CSS (SVG and Flutter keep it)');
-  } else if ((s.mode === 'conic' || s.mode === 'spiral') && native) {
-    const mirror = s.wrap === 'mirror';
-    // Shader: t = angle / TAU + 0.5 from the direction `angle` (or |angle| / PI when mirrored).
-    const tAt = (u) => {
-      const ang = (u - 0.5) * 2 * Math.PI;
-      return mirror ? Math.abs(ang) / Math.PI : u;
-    };
-    model = { kind: 'conic', from: r2((((s.angle + 270) % 360) + 360) % 360), cx: s.cx, cy: s.cy, stops: sampleStops((u) => colorAt(tAt(u)), 0, 1, n) };
-    if (s.mode === 'spiral') notes.push('the spiral twist');
-  } else if (s.mode === 'mesh' && (native || gradientOnly(state))) {
-    const soft = s.meshSoftness || 1.6;
-    const blobs = state.gradient.stops.map((st) => ({ x: st.x, y: st.y, color: colorAt(st.pos), sx: 0.45 + 0.18 * soft, sy: 0.45 + 0.18 * soft }));
-    model = { kind: 'mesh', blobs, base: averageHex(blobs.map((b) => b.color)) };
+  // The design as gradients, when its shape is one (or when there is no render to sample).
+  let model = null;
+  const own = [];
+  if (gradientOnly(state) || !samples) {
+    if (s.mode === 'linear') {
+      const a = s.angle * rad;
+      const ext = Math.abs(aspect * Math.cos(a)) + Math.abs(Math.sin(a));
+      const proj = Math.cos(a) * (s.cx - 0.5) * aspect + Math.sin(a) * (s.cy - 0.5);
+      const zoom = Math.max(0.02, s.zoom);
+      const tAt = (p) => 0.5 + ((p - 0.5) * ext - proj) / (ext * zoom);
+      model = { kind: 'linear', angle: r2((((s.angle + 90) % 360) + 360) % 360), stops: sampleStops((p) => colorAt(tAt(p)), 0, 1, n) };
+    } else if (s.mode === 'radial' || s.mode === 'diamond') {
+      const R = Math.max(0.02, s.zoom) * 0.5 * Math.hypot(aspect, 1);
+      const cx = s.cx;
+      const cy = s.cy;
+      // Farthest corner, in radii, so repeating designs keep going to the edges.
+      const far = Math.max(...[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => Math.hypot((x - cx) * aspect, y - cy))) / R;
+      const reach = s.wrap === 'clamp' ? Math.min(far, 1) : far;
+      let fx = s.mode === 'radial' ? s.focalX || 0 : 0;
+      let fy = s.mode === 'radial' ? s.focalY || 0 : 0;
+      const fl = Math.hypot(fx, fy);
+      if (fl > 0.95) { fx *= 0.95 / fl; fy *= 0.95 / fl; }
+      model = { kind: 'radial', cx, cy, R, reach, fx, fy, aspect, stops: sampleStops((p) => colorAt(p), 0, reach, n) };
+      if (s.mode === 'diamond') own.push('the diamond shape (drawn as a circle)');
+      if (fx || fy) own.push('the focal point in CSS (SVG and Flutter keep it)');
+    } else if (s.mode === 'conic' || s.mode === 'spiral') {
+      const mirror = s.wrap === 'mirror';
+      // Shader: t = angle / TAU + 0.5 from the direction `angle` (or |angle| / PI when mirrored).
+      const tAt = (u) => (mirror ? Math.abs((u - 0.5) * 2 * Math.PI) / Math.PI : u);
+      model = { kind: 'conic', from: r2((((s.angle + 270) % 360) + 360) % 360), cx: s.cx, cy: s.cy, stops: sampleStops((u) => colorAt(tAt(u)), 0, 1, n) };
+      if (s.mode === 'spiral') own.push('the spiral twist');
+    } else if (s.mode === 'mesh') {
+      const soft = s.meshSoftness || 1.6;
+      const blobs = state.gradient.stops.map((st) => ({ x: st.x, y: st.y, color: colorAt(st.pos), sx: 0.45 + 0.18 * soft, sy: 0.45 + 0.18 * soft }));
+      model = { kind: 'mesh', blobs, base: averageHex(blobs.map((b) => b.color)) };
+    }
+  }
+  if (model) {
+    const [layers, skipped] = objectLayers(state, aspect);
+    const vig = vignetteLayer(state, aspect);
+    model.layers = vig ? [vig, ...layers] : layers;
+    model.aspect = aspect;
+    model.base ||= averageHex(model.kind === 'mesh' ? model.blobs.map((b) => b.color) : model.stops.map((q) => q.color));
+    own.push(...skipped);
+    // Checked against the render: a gradient that doesn't look like the design isn't used.
+    if (samples?.fine) {
+      const err = modelError(model, samples.fine);
+      if (err > MAX_MODEL_ERROR && err > gridError(samples)) model = null;
+    }
+  }
+  if (model) {
+    notes.push(...own);
   } else if (samples) {
     const { cols, rows, colors } = samples;
-    const blobs = [];
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) blobs.push({ x: (i + 0.5) / cols, y: (j + 0.5) / rows, color: colors[j * cols + i], sx: 1.3 / cols, sy: 1.3 / rows });
-    model = { kind: 'mesh', blobs, base: averageHex(colors), sampled: true };
-    notes.push('fine detail (this code is a soft approximation of the whole picture)');
+    model = { kind: 'grid', cols, rows, colors, base: averageHex(colors), layers: [], sampled: true };
+    notes.push('fine detail (this code is a smooth version of the whole picture)');
   } else {
     // No render to sample (should not happen in the app): fall back to a vertical gradient.
-    model = { kind: 'linear', angle: 180, stops: sampleStops(colorAt, 0, 1, n) };
+    model = { kind: 'linear', angle: 180, stops: sampleStops(colorAt, 0, 1, n), layers: [] };
+    model.base = averageHex(model.stops.map((q) => q.color));
     notes.push('the shape (drawn as a vertical gradient)');
   }
-  const colors = model.kind === 'mesh' ? model.blobs.map((b) => b.color) : model.stops.map((q) => q.color);
-  model.base ||= averageHex(colors);
-  model.layers = layers;
   const [patterns, allPatterns] = cssPatterns(state, aspect);
   model.patterns = patterns;
   const anyPattern = (state.patterns || []).some((l) => l.on && l.type !== 'none');
@@ -266,7 +490,7 @@ export function buildModel(state, samples) {
 }
 
 /** Average colors of a rows × cols grid of an RGBA image (for sampled designs). */
-export function sampleGrid(data, width, height, cols, rows) {
+function averageGrid(data, width, height, cols, rows) {
   const colors = [];
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
@@ -288,32 +512,77 @@ export function sampleGrid(data, width, height, cols, rows) {
       colors.push(rgbToHex(acc.map((v) => Math.sqrt(v / Math.max(1, count)))));
     }
   }
-  return { cols, rows, colors };
+  return colors;
 }
 
-/** Grid size for sampling a design of this shape. */
+/**
+ * The grid the code draws a sampled design from, and a grid twice as fine to check a gradient
+ * version against the render.
+ */
+export function sampleGrid(data, width, height, cols, rows) {
+  return { cols, rows, colors: averageGrid(data, width, height, cols, rows), fine: { cols: cols * 2, rows: rows * 2, colors: averageGrid(data, width, height, cols * 2, rows * 2) } };
+}
+
+/** Grid size for sampling a design of this shape (render it at 16 pixels a cell). */
 export function gridFor(aspect) {
-  return aspect >= 1
-    ? { cols: Math.max(3, Math.min(9, Math.round(5 * aspect))), rows: 5 }
-    : { cols: 5, rows: Math.max(3, Math.min(9, Math.round(5 / aspect))) };
+  const long = (k) => Math.max(12, Math.min(30, Math.round(12 * k)));
+  return aspect >= 1 ? { cols: long(aspect), rows: 12 } : { cols: 12, rows: long(1 / aspect) };
+}
+
+// ------------------------------------------------------------------ sampled designs
+// A sampled design is drawn as one horizontal gradient per row of samples (through the row's
+// colors, so it runs smoothly across), blurred down the rows so they run into one another. It is
+// measured in cells, so it stretches to any size.
+
+const GRID_BLUR = 0.6;
+
+/** The rows as SVG: { defs, body } in cells. `id` prefixes the ids, `q` is the attribute quote. */
+function gridSvg(m, id, q = '"') {
+  const { cols: C, rows: R, colors } = m;
+  const at = (k, v) => `${k}=${q}${v}${q}`;
+  const off = (v) => String(Math.round(v * 1000) / 1000).replace(/^0\./, '.');
+  const defs = [`<filter ${at('id', `${id}f`)} ${at('filterUnits', 'userSpaceOnUse')} ${at('x', 0)} ${at('y', -1)} ${at('width', C)} ${at('height', R + 2)} ${at('color-interpolation-filters', 'sRGB')}><feGaussianBlur ${at('stdDeviation', `0 ${GRID_BLUR}`)}/></filter>`];
+  const rects = [];
+  for (let j = 0; j < R; j++) {
+    const stops = [];
+    for (let i = 0; i < C; i++) stops.push(`<stop ${at('offset', off((i + 0.5) / C))} ${at('stop-color', colors[j * C + i])}/>`);
+    defs.push(`<linearGradient ${at('id', `${id}${j}`)}>${stops.join('')}</linearGradient>`);
+    // The first and last rows reach past the edges, so the blur has no empty border to fade into.
+    const y0 = j === 0 ? -1 : j;
+    const y1 = j === R - 1 ? R + 1 : j + 1;
+    rects.push(`<rect ${at('y', y0)} ${at('width', C)} ${at('height', y1 - y0)} ${at('fill', `url(#${id}${j})`)}/>`);
+  }
+  return { defs, body: `<g ${at('filter', `url(#${id}f)`)} ${at('shape-rendering', 'crispEdges')}>${rects.join('')}</g>` };
+}
+
+/**
+ * The sampled design as an SVG data URL for CSS (stretched to the element: background-size 100% 100%).
+ * `bare`: encoded so it needs no quotes, spaces or brackets (for a Tailwind class).
+ */
+function gridDataUrl(m, bare = false) {
+  const { defs, body } = gridSvg(m, 'r', "'");
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${m.cols} ${m.rows}' preserveAspectRatio='none'><defs>${defs.join('')}</defs>${body}</svg>`;
+  if (!bare) return `url("data:image/svg+xml,${svg.replace(/%/g, '%25').replace(/#/g, '%23')}")`;
+  return `url(data:image/svg+xml,${svg.replace(/%/g, '%25').replace(/#/g, '%23').replace(/</g, '%3C').replace(/>/g, '%3E').replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/ /g, '%20')})`;
 }
 
 // ------------------------------------------------------------------ CSS
 
 const cssStops = (stops, scale = 1, unit = '%') => stops.map((q) => `${q.color} ${r2(q.pos * scale)}${unit}`).join(', ');
 
-/** CSS background-image value(s). `vars` uses custom properties so the motion can animate them. */
+/** An object (or the vignette) as a CSS radial gradient: a circle `r` heights across. */
 function cssLayer(l, aspect) {
   const stops = l.stops.map((q) => `${hexA(q.color, q.a)} ${r2(q.pos * 100)}%`).join(', ');
   return `radial-gradient(${r2((l.r / aspect) * 100)}% ${r2(l.r * 100)}% at ${pct(l.x)} ${pct(l.y)}, ${stops})`;
 }
 
-function cssImage(m, vars = false) {
+/** CSS background-image value(s), top layer first. `vars` uses custom properties so the motion can animate them. */
+function cssImage(m, vars = false, bare = false) {
   const top = [...(m.patterns || []), ...(m.layers || []).map((l) => cssLayer(l, m.aspect))].map((x) => `${x},\n    `).join('');
-  return top + cssBase(m, vars);
+  return top + cssBase(m, vars, bare);
 }
 
-function cssBase(m, vars = false) {
+function cssBase(m, vars = false, bare = false) {
   if (m.kind === 'linear') return `linear-gradient(${vars ? `calc(${m.angle}deg + var(--hl-angle, 0deg))` : `${m.angle}deg`}, ${cssStops(m.stops, 100)})`;
   if (m.kind === 'radial') {
     const size = `${r2((m.R / m.aspect) * 100)}% ${r2(m.R * 100)}%`;
@@ -323,10 +592,18 @@ function cssBase(m, vars = false) {
   if (m.kind === 'conic') {
     return `conic-gradient(from ${vars ? `calc(${m.from}deg + var(--hl-angle, 0deg))` : `${m.from}deg`} at ${pct(m.cx)} ${pct(m.cy)}, ${cssStops(m.stops, 360, 'deg')})`;
   }
+  if (m.kind === 'grid') return gridDataUrl(m, bare);
   return m.blobs.map((b) => `radial-gradient(${pct(b.sx)} ${pct(b.sy)} at ${pct(b.x)} ${pct(b.y)}, ${b.color} 0%, ${b.color}00 100%)`).join(',\n    ');
 }
 
-const GRAIN_SVG = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
+/** Whether the layers must not tile (they don't fill the element on their own). */
+const noRepeat = (m) => m.kind === 'mesh' || m.kind === 'grid' || m.layers.length > 0 || m.patterns.length > 0;
+
+// Film grain: fractal noise, laid over the background (under the content) in overlay.
+const GRAIN_MARKUP = "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>";
+const GRAIN_SVG = `url("data:image/svg+xml;utf8,${GRAIN_MARKUP.replace(/#/g, '%23')}")`;
+// The same with nothing that needs quoting, for a Tailwind class.
+const GRAIN_URL = `url(data:image/svg+xml,${GRAIN_MARKUP.replace(/%/g, '%25').replace(/#/g, '%23').replace(/</g, '%3C').replace(/>/g, '%3E').replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/ /g, '%20')})`;
 
 function cssMotion(m) {
   const d = r2(m.duration);
@@ -350,6 +627,7 @@ function cssMotion(m) {
       extra: `@property --hl-x { syntax: '<percentage>'; inherits: false; initial-value: ${x}%; }\n@property --hl-y { syntax: '<percentage>'; inherits: false; initial-value: ${y}%; }\n@keyframes hl-drift {\n  0%, 100% { --hl-x: ${x}%; --hl-y: ${y}%; }\n  25% { --hl-x: ${r2(x + 6)}%; --hl-y: ${r2(y - 4)}%; }\n  50% { --hl-x: ${x}%; --hl-y: ${r2(y + 5)}%; }\n  75% { --hl-x: ${r2(x - 6)}%; --hl-y: ${r2(y - 4)}%; }\n}\n`,
     };
   }
+  // Mesh and sampled designs: the whole picture, a little larger than the element, drifts slowly.
   return {
     props: `  background-size: 130% 130%;\n  animation: hl-drift ${d}s ease-in-out infinite;\n`,
     extra: `@keyframes hl-drift {\n  0%, 100% { background-position: 0% 0%; }\n  50% { background-position: 100% 100%; }\n}\n`,
@@ -367,15 +645,16 @@ function header(m, lang = 'css', css = false) {
 
 export function toCSS(m, { animate = false, selector = '.hueloop-bg' } = {}) {
   const mo = animate && m.motion ? cssMotion(m) : null;
-  const vars = !!mo && m.kind !== 'mesh';
+  const vars = !!mo && m.kind !== 'mesh' && m.kind !== 'grid';
   let out = header(m, 'css', true);
   out += `${selector} {\n  background-color: ${m.base};\n  background-image: ${cssImage(m, vars)};\n`;
-  out += (m.kind === 'mesh' || m.layers.length || m.patterns.length) && !mo ? '  background-repeat: no-repeat;\n' : '';
+  out += noRepeat(m) && !mo ? '  background-repeat: no-repeat;\n' : '';
+  out += m.kind === 'grid' && !mo ? '  background-size: 100% 100%;\n' : '';
   out += mo ? mo.props : '';
   if (m.grain) out += `  position: relative;\n  isolation: isolate;\n`;
   out += '}\n';
   if (m.grain) {
-    out += `/* Film grain */\n${selector}::after {\n  content: "";\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  opacity: ${r2(m.grain)};\n  mix-blend-mode: overlay;\n  background-image: ${GRAIN_SVG};\n}\n`;
+    out += `/* Film grain, over the background and under your content */\n${selector}::after {\n  content: "";\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  pointer-events: none;\n  opacity: ${r2(m.grain)};\n  mix-blend-mode: overlay;\n  background-image: ${GRAIN_SVG};\n}\n`;
   }
   if (mo) out += `${mo.extra}@media (prefers-reduced-motion: reduce) {\n  ${selector} { animation: none; }\n}\n`;
   return out;
@@ -383,14 +662,17 @@ export function toCSS(m, { animate = false, selector = '.hueloop-bg' } = {}) {
 
 // ------------------------------------------------------------------ Tailwind
 
+/** A CSS value as a Tailwind arbitrary value: no spaces (underscores stand for them). */
+const twValue = (v) => v.replace(/\n\s*/g, '').replace(/, /g, ',').replace(/ /g, '_');
+
 export function toTailwind(m) {
-  const img = cssImage(m).replace(/\n\s*/g, '').replace(/, /g, ',').replace(/ /g, '_');
-  const cls = `min-h-screen bg-[${m.base}] bg-[${img}]${m.kind === 'mesh' || m.layers.length || m.patterns.length ? ' bg-no-repeat' : ''}`;
-  const names = m.palette.map((c, i) => [`hueloop-${i + 1}`, c]);
+  const cls = ['min-h-screen', `bg-[${m.base}]`, `bg-[${twValue(cssImage(m, false, true))}]`];
+  if (noRepeat(m)) cls.push('bg-no-repeat');
+  if (m.kind === 'grid') cls.push('bg-[length:100%_100%]');
+  if (m.grain) cls.push('relative', 'isolate', 'after:pointer-events-none', 'after:absolute', 'after:inset-0', 'after:-z-10', `after:opacity-[${r2(m.grain)}]`, 'after:mix-blend-overlay', `after:bg-[${GRAIN_URL}]`);
   let out = header(m, 'html', true);
-  out += `<div class="${cls}">\n  <!-- your content -->\n</div>\n\n`;
-  out += `<!-- Your palette as theme colors (Tailwind v4, in your CSS) -->\n<style type="text/tailwindcss">\n@theme {\n${names.map(([k, v]) => `  --color-${k}: ${v};`).join('\n')}\n}\n</style>\n\n`;
-  out += `<!-- Tailwind v3: tailwind.config.js → theme.extend.colors -->\n<!--\ncolors: {\n  hueloop: {\n${m.palette.map((c, i) => `    ${i + 1}: '${c}',`).join('\n')}\n  },\n},\n-->\n`;
+  out += `<div class="${cls.join(' ')}">\n  <!-- your content -->\n</div>\n\n`;
+  out += `<!-- Your palette as theme colors (bg-hueloop-1, text-hueloop-2…).\n\n  Tailwind v4, in your CSS:\n  @theme {\n${m.palette.map((c, i) => `    --color-hueloop-${i + 1}: ${c};`).join('\n')}\n  }\n\n  Tailwind v3, in tailwind.config.js → theme.extend.colors:\n  hueloop: {\n${m.palette.map((c, i) => `    ${i + 1}: '${c}',`).join('\n')}\n  },\n-->\n`;
   return out;
 }
 
@@ -424,14 +706,29 @@ export function svgParts(m) {
     const cy = m.cy * H;
     defs.push(`    <radialGradient id="hl" gradientUnits="userSpaceOnUse" cx="${r2(cx)}" cy="${r2(cy)}" r="${r2(m.R * m.reach * H)}" fx="${r2(cx + m.fx * m.R * H)}" fy="${r2(cy + m.fy * m.R * H)}">\n${stops(m.stops, m.reach)}\n    </radialGradient>`);
     body.push(`  <rect width="${W}" height="${H}" fill="url(#hl)"/>`);
+  } else if (m.kind === 'conic') {
+    // SVG has no conic gradient: thin wedges round the center, each in the color at its middle
+    // (each reaching a little into the next, so no seams show).
+    const cx = m.cx * W;
+    const cy = m.cy * H;
+    const far = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - cx, y - cy))) + 2;
+    const N = 120;
+    const pt = (deg) => { const a = ((deg - 90) * Math.PI) / 180; return `${r2(cx + far * Math.cos(a))} ${r2(cy + far * Math.sin(a))}`; };
+    body.push(`  <rect width="${W}" height="${H}" fill="${m.base}"/>`, '  <g shape-rendering="crispEdges">');
+    for (let i = 0; i < N; i++) {
+      const c = stopAt(m.stops, (i + 0.5) / N);
+      const a0 = m.from + (i * 360) / N;
+      body.push(`    <path d="M${r2(cx)} ${r2(cy)}L${pt(a0)}L${pt(a0 + 360 / N + 0.6)}Z" fill="${rgbToHex(c)}"/>`);
+    }
+    body.push('  </g>');
+  } else if (m.kind === 'grid') {
+    const g = gridSvg(m, 'hlr');
+    defs.push(...g.defs.map((x) => `    ${x}`));
+    body.push(`  <rect width="${W}" height="${H}" fill="${m.base}"/>`, `  <svg width="${W}" height="${H}" viewBox="0 0 ${m.cols} ${m.rows}" preserveAspectRatio="none">\n    ${g.body}\n  </svg>`);
   } else {
-    // SVG has no conic gradient: conic designs are drawn as soft color blobs around the center.
-    const blobs = m.kind === 'mesh' ? m.blobs : m.stops.filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 8)) === 0).map((q) => {
-      const ang = ((m.from + q.pos * 360 - 90) * Math.PI) / 180;
-      return { x: m.cx + (0.35 * Math.cos(ang)) / m.aspect, y: m.cy + 0.35 * Math.sin(ang), color: q.color, sx: 0.5 / m.aspect, sy: 0.5 };
-    });
     body.push(`  <rect width="${W}" height="${H}" fill="${m.base}"/>`);
-    blobs.forEach((b, i) => {
+    // The first blob is the top layer in CSS, so draw them in reverse.
+    m.blobs.slice().reverse().forEach((b, i) => {
       defs.push(oval(`b${i}`, b));
       body.push(`  <rect width="${W}" height="${H}" fill="url(#b${i})"/>`);
     });
@@ -460,23 +757,30 @@ export function toSVG(m) {
 
 export function toReact(m, { animate = false } = {}) {
   const mo = animate && m.motion ? cssMotion(m) : null;
-  const img = cssImage(m, !!mo && m.kind !== 'mesh').replace(/\n\s*/g, ' ');
+  const img = cssImage(m, !!mo && m.kind !== 'mesh' && m.kind !== 'grid').replace(/\n\s*/g, ' ');
   let css = '';
   if (mo) css += `.hueloop-bg {\n${mo.props}}\n${mo.extra}@media (prefers-reduced-motion: reduce) { .hueloop-bg { animation: none; } }\n`;
-  if (m.grain) css += `.hueloop-bg::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: ${r2(m.grain)}; mix-blend-mode: overlay; background-image: ${GRAIN_SVG}; }\n`;
+  if (m.grain) css += `.hueloop-bg::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: ${r2(m.grain)}; mix-blend-mode: overlay; background-image: ${GRAIN_SVG}; }\n`;
+  const style = [
+    "        position: 'relative',",
+    "        isolation: 'isolate',",
+    "        minHeight: '100vh',",
+    `        backgroundColor: '${m.base}',`,
+    `        backgroundImage: \`${img}\`,`,
+    ...(noRepeat(m) && !mo ? ["        backgroundRepeat: 'no-repeat',"] : []),
+    ...(m.kind === 'grid' && !mo ? ["        backgroundSize: '100% 100%',"] : []),
+    '        ...style,',
+  ];
   let out = header(m, 'js', true);
   out += `// HueloopBackground.jsx: a full-screen background. Put your page inside it.\n`;
-  out += css ? `const css = \`\n${css.replace(/`/g, '\\`')}\`;\n\n` : '';
-  out += `export default function HueloopBackground({ children, style }) {\n  return (\n    <div\n      className="hueloop-bg"\n      style={{\n        position: 'relative',\n        isolation: 'isolate',\n        minHeight: '100vh',\n        backgroundColor: '${m.base}',\n        backgroundImage: \`${img}\`,\n${m.kind === 'mesh' || m.layers.length || m.patterns.length ? "        backgroundRepeat: 'no-repeat',\n" : ''}        ...style,\n      }}\n    >\n${css ? '      <style>{css}</style>\n' : ''}      {children}\n    </div>\n  );\n}\n`;
+  out += css ? `const css = \`\n${css.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')}\`;\n\n` : '';
+  out += `export default function HueloopBackground({ children, style }) {\n  return (\n    <div\n      className="hueloop-bg"\n      style={{\n${style.join('\n')}\n      }}\n    >\n${css ? '      <style>{css}</style>\n' : ''}      {children}\n    </div>\n  );\n}\n`;
   return out;
 }
 
 // ------------------------------------------------------------------ SwiftUI
 
-const swiftColor = (hex) => {
-  const [r, g, b] = hexToRgb(hex);
-  return `Color(red: ${r3(r)}, green: ${r3(g)}, blue: ${r3(b)})`;
-};
+const swiftColor = (hex) => `Color(hueloop: 0x${hex.replace('#', '').toUpperCase()})`;
 
 export function toSwiftUI(m) {
   const stops = (list, scale = 1, ind = '              ') => list.map((q) => `${ind}.init(color: ${swiftColor(q.color)}, location: ${r3(clamp01(q.pos / scale))})`).join(',\n');
@@ -493,11 +797,21 @@ export function toSwiftUI(m) {
     base = `            RadialGradient(\n              stops: [\n${stops(m.stops, m.reach, '                ')}\n              ],\n              center: UnitPoint(x: ${r3(m.cx)}, y: ${r3(m.cy)}),\n              startRadius: 0,\n              endRadius: geo.size.height * ${r3(m.R * m.reach)}\n            )`;
   } else if (m.kind === 'conic') {
     base = `            AngularGradient(\n              stops: [\n${stops(m.stops, 1, '                ')}\n              ],\n              center: UnitPoint(x: ${r3(m.cx)}, y: ${r3(m.cy)}),\n              angle: .degrees(${r2(m.from - 90)})\n            )`;
+  } else if (m.kind === 'grid') {
+    // One gradient per row of samples, blurred into one another.
+    const rows = [];
+    for (let j = 0; j < m.rows; j++) {
+      const row = [];
+      for (let i = 0; i < m.cols; i++) row.push(`.init(color: ${swiftColor(m.colors[j * m.cols + i])}, location: ${r3((i + 0.5) / m.cols)})`);
+      rows.push(`              LinearGradient(stops: [${row.join(', ')}], startPoint: .leading, endPoint: .trailing)`);
+    }
+    base = `            VStack(spacing: 0) {\n${rows.join('\n')}\n            }\n            .blur(radius: geo.size.height * ${r3(GRID_BLUR / m.rows)}, opaque: true)`;
   } else {
-    base = `            ${swiftColor(m.base)}\n` + m.blobs.map((b) => `            RadialGradient(colors: [${swiftColor(b.color)}, ${swiftColor(b.color)}.opacity(0)], center: UnitPoint(x: ${r3(b.x)}, y: ${r3(b.y)}), startRadius: 0, endRadius: max(geo.size.width * ${r3(b.sx)}, geo.size.height * ${r3(b.sy)}))`).join('\n');
+    // Soft blobs, each an ellipse fitted to the view like the CSS version.
+    base = `            ${swiftColor(m.base)}\n` + m.blobs.slice().reverse().map((b) => `            EllipticalGradient(colors: [${swiftColor(b.color)}, ${swiftColor(b.color)}.opacity(0)], center: UnitPoint(x: ${r3(b.x)}, y: ${r3(b.y)}), startRadiusFraction: 0, endRadiusFraction: ${r3(b.sx)})`).join('\n');
   }
   const objects = (m.layers || []).slice().reverse().map((l) => `            RadialGradient(\n              stops: [\n${l.stops.map((q) => `                .init(color: ${swiftColor(q.color)}.opacity(${r3(q.a)}), location: ${r3(q.pos)})`).join(',\n')}\n              ],\n              center: UnitPoint(x: ${r3(l.x)}, y: ${r3(l.y)}),\n              startRadius: 0,\n              endRadius: geo.size.height * ${r3(l.r)}\n            )`).join('\n');
-  return `${header(m, 'js')}import SwiftUI\n\nstruct HueloopBackground: View {\n    var body: some View {\n        GeometryReader { geo in\n          ZStack {\n${base}\n${objects ? `${objects}\n` : ''}          }\n        }\n        .ignoresSafeArea()\n    }\n}\n\n#Preview { HueloopBackground() }\n`;
+  return `${header(m, 'js')}import SwiftUI\n\nstruct HueloopBackground: View {\n    var body: some View {\n        GeometryReader { geo in\n          ZStack {\n${base}\n${objects ? `${objects}\n` : ''}          }\n        }\n        .ignoresSafeArea()\n    }\n}\n\nstruct HueloopBackground_Previews: PreviewProvider {\n    static var previews: some View { HueloopBackground() }\n}\n\n// sRGB colors written as hex, like 0xE5CEBA.\nfileprivate extension Color {\n    init(hueloop hex: UInt32) {\n        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)\n    }\n}\n`;
 }
 
 // ------------------------------------------------------------------ Flutter
@@ -509,6 +823,7 @@ export function toFlutter(m) {
   const stopsOf = (list, scale = 1) => list.map((q) => r3(clamp01(q.pos / scale))).join(', ');
   // Flutter measures a RadialGradient's radius against the shorter side of the box.
   const short = Math.min(1, m.aspect);
+  const I = '                '; // inside a gradient
   let deco;
   if (m.kind === 'linear') {
     const th = (m.angle * Math.PI) / 180;
@@ -517,24 +832,38 @@ export function toFlutter(m) {
     const L = Math.abs(m.aspect * dx) + Math.abs(dy);
     const sx = (0.5 - (dx * L) / (2 * m.aspect)) * 2 - 1;
     const sy = (0.5 - (dy * L) / 2) * 2 - 1;
-    deco = `LinearGradient(\n              begin: Alignment(${r3(sx)}, ${r3(sy)}),\n              end: Alignment(${r3(-sx)}, ${r3(-sy)}),\n              colors: [${colors(m.stops)}],\n              stops: [${stopsOf(m.stops)}],\n            )`;
+    deco = `LinearGradient(\n${I}begin: Alignment(${r3(sx)}, ${r3(sy)}),\n${I}end: Alignment(${r3(-sx)}, ${r3(-sy)}),\n${I}colors: [${colors(m.stops)}],\n${I}stops: [${stopsOf(m.stops)}],\n              )`;
   } else if (m.kind === 'radial') {
-    deco = `RadialGradient(\n              center: Alignment(${r3(m.cx * 2 - 1)}, ${r3(m.cy * 2 - 1)}),\n              radius: ${r3((m.R * m.reach) / short)},\n              focal: Alignment(${r3((m.cx + (m.fx * m.R) / m.aspect) * 2 - 1)}, ${r3((m.cy + m.fy * m.R) * 2 - 1)}),\n              colors: [${colors(m.stops)}],\n              stops: [${stopsOf(m.stops, m.reach)}],\n            )`;
+    const focal = m.fx || m.fy ? `${I}focal: Alignment(${r3((m.cx + (m.fx * m.R) / m.aspect) * 2 - 1)}, ${r3((m.cy + m.fy * m.R) * 2 - 1)}),\n` : '';
+    deco = `RadialGradient(\n${I}center: Alignment(${r3(m.cx * 2 - 1)}, ${r3(m.cy * 2 - 1)}),\n${I}radius: ${r3((m.R * m.reach) / short)},\n${focal}${I}colors: [${colors(m.stops)}],\n${I}stops: [${stopsOf(m.stops, m.reach)}],\n              )`;
   } else if (m.kind === 'conic') {
-    deco = `SweepGradient(\n              center: Alignment(${r3(m.cx * 2 - 1)}, ${r3(m.cy * 2 - 1)}),\n              transform: const GradientRotation(${r3(((m.from - 90) * Math.PI) / 180)}),\n              colors: [${colors(m.stops)}],\n              stops: [${stopsOf(m.stops)}],\n            )`;
+    deco = `SweepGradient(\n${I}center: Alignment(${r3(m.cx * 2 - 1)}, ${r3(m.cy * 2 - 1)}),\n${I}transform: const GradientRotation(${r3(((m.from - 90) * Math.PI) / 180)}),\n${I}colors: [${colors(m.stops)}],\n${I}stops: [${stopsOf(m.stops)}],\n              )`;
   }
   const layer = (g) => `        Positioned.fill(\n          child: DecoratedBox(\n            decoration: BoxDecoration(\n              gradient: ${g},\n            ),\n          ),\n        ),`;
   const children = [];
+  let extra = '';
+  let uiImport = '';
   if (deco) children.push(layer(deco));
-  else {
+  else if (m.kind === 'grid') {
+    // One gradient per row of samples, blurred into one another.
+    uiImport = "import 'dart:ui' show ImageFilter, TileMode;\n";
+    const rows = [];
+    for (let j = 0; j < m.rows; j++) rows.push(`    [${m.colors.slice(j * m.cols, (j + 1) * m.cols).map(dartColor).join(', ')}],`);
+    const stopsList = Array.from({ length: m.cols }, (_, i) => r3((i + 0.5) / m.cols)).join(', ');
+    extra = `\n  static const _rows = <List<Color>>[\n${rows.join('\n')}\n  ];\n  static const _stops = <double>[${stopsList}];\n`;
+    children.push(`        Positioned.fill(\n          child: LayoutBuilder(\n            builder: (context, box) => ImageFiltered(\n              imageFilter: ImageFilter.blur(sigmaX: 0, sigmaY: box.maxHeight * ${r3(GRID_BLUR / m.rows)}, tileMode: TileMode.clamp),\n              child: Column(\n                children: [\n                  for (final row in _rows)\n                    Expanded(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: row, stops: _stops)))),\n                ],\n              ),\n            ),\n          ),\n        ),`);
+  } else {
+    // Soft blobs, each an ellipse fitted to the box like the CSS version.
     children.push(`        Positioned.fill(child: ColoredBox(color: ${dartColor(m.base)})),`);
-    m.blobs.forEach((b) => children.push(`        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(${r3(b.x * 2 - 1)}, ${r3(b.y * 2 - 1)}), radius: ${r3(Math.max(b.sx * m.aspect, b.sy) / short)}, colors: [${dartColor(b.color)}, ${dartColor(b.color)}.withValues(alpha: 0)])))),`));
+    m.blobs.slice().reverse().forEach((b) => children.push(`        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(${r3(b.x * 2 - 1)}, ${r3(b.y * 2 - 1)}), radius: ${r3(b.sy / short)}, transform: const _Fit(), colors: [${dartColor(b.color)}, ${dartColor(b.color)}.withAlpha(0)])))),`));
+    extra = '';
   }
   (m.layers || []).slice().reverse().forEach((l) => {
-    children.push(layer(`RadialGradient(\n              center: Alignment(${r3(l.x * 2 - 1)}, ${r3(l.y * 2 - 1)}),\n              radius: ${r3(l.r / short)},\n              colors: [${l.stops.map((q) => `${dartColor(q.color)}.withValues(alpha: ${r3(q.a)})`).join(', ')}],\n              stops: [${l.stops.map((q) => r3(q.pos)).join(', ')}],\n            )`));
+    children.push(layer(`RadialGradient(\n${I}center: Alignment(${r3(l.x * 2 - 1)}, ${r3(l.y * 2 - 1)}),\n${I}radius: ${r3(l.r / short)},\n${I}colors: [${l.stops.map((q) => `${dartColor(q.color)}.withAlpha(${Math.round(clamp01(q.a) * 255)})`).join(', ')}],\n${I}stops: [${l.stops.map((q) => r3(q.pos)).join(', ')}],\n              )`));
   });
+  const fit = m.kind === 'mesh' ? `\n/// Stretches a round gradient across the box (around its center), so each blob is an ellipse\n/// the shape of the box, as in CSS.\nclass _Fit extends GradientTransform {\n  const _Fit();\n\n  @override\n  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {\n    final c = bounds.center;\n    return Matrix4.translationValues(c.dx, c.dy, 0)\n      ..multiply(Matrix4.diagonal3Values(bounds.width / bounds.height, 1, 1))\n      ..multiply(Matrix4.translationValues(-c.dx, -c.dy, 0));\n  }\n}\n` : '';
   const body = `    return Stack(\n      children: [\n${children.join('\n')}\n        if (child != null) Positioned.fill(child: child!),\n      ],\n    );`;
-  return `${header(m, 'js')}import 'package:flutter/material.dart';\n\nclass HueloopBackground extends StatelessWidget {\n  const HueloopBackground({super.key, this.child});\n  final Widget? child;\n\n  @override\n  Widget build(BuildContext context) {\n${body}\n  }\n}\n`;
+  return `${header(m, 'js')}${uiImport}import 'package:flutter/material.dart';\n\nclass HueloopBackground extends StatelessWidget {\n  const HueloopBackground({super.key, this.child});\n  final Widget? child;\n${extra}\n  @override\n  Widget build(BuildContext context) {\n${body}\n  }\n}\n${fit}`;
 }
 
 // ------------------------------------------------------------------ design tokens
@@ -546,24 +875,32 @@ export function toTokens(m) {
     hueloop: {
       $description: `Colors of “${m.name}”, made with https://hueloop.app`,
       color: { ...color, background: { $type: 'color', $value: m.base } },
-      ...(m.kind !== 'mesh' ? { gradient: { $type: 'gradient', $value: m.stops.filter((_, i, a) => a.length <= 12 || i % Math.ceil(a.length / 12) === 0 || i === a.length - 1).map((q) => ({ color: q.color, position: r3(clamp01(m.kind === 'radial' ? q.pos / m.reach : q.pos)) })) } } : {}),
+      ...(m.stops ? { gradient: { $type: 'gradient', $value: m.stops.filter((_, i, a) => a.length <= 12 || i % Math.ceil(a.length / 12) === 0 || i === a.length - 1).map((q) => ({ color: q.color, position: r3(clamp01(m.kind === 'radial' ? q.pos / m.reach : q.pos)) })) } } : {}),
     },
   };
-  const vars = [...m.palette.map((c, i) => `  --hueloop-${i + 1}: ${c};`), `  --hueloop-background: ${m.base};`, `  --hueloop-gradient: ${cssImage(m).replace(/\n\s*/g, ' ')};`];
-  return `/* Design tokens (W3C format), for Figma Tokens Studio, Style Dictionary and friends */\n${JSON.stringify(tokens, null, 2)}\n\n/* The same as CSS custom properties */\n:root {\n${vars.join('\n')}\n}\n`;
+  const vars = [...m.palette.map((c, i) => `  --hueloop-${i + 1}: ${c};`), `  --hueloop-background: ${m.base};`, `  --hueloop-${m.kind === 'grid' ? 'image' : 'gradient'}: ${cssImage(m).replace(/\n\s*/g, ' ')};`];
+  const use = m.kind === 'grid' ? '\n/* Use: background: var(--hueloop-background) var(--hueloop-image) no-repeat center / 100% 100%; */\n' : '';
+  return `/* Design tokens (W3C format), for Figma Tokens Studio, Style Dictionary and friends */\n${JSON.stringify(tokens, null, 2)}\n\n/* The same as CSS custom properties */\n:root {\n${vars.join('\n')}\n}\n${use}`;
 }
 
 // ------------------------------------------------------------------ website embed
 
+/** Black or white text, whichever reads better on this color. */
+function inkOn(hex) {
+  const lum = hexToRgb(hex).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const L = 0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2];
+  return (L + 0.05) / 0.05 >= 1.05 / (L + 0.05) ? '#111111' : '#ffffff';
+}
+
 export function toEmbed(m, slugName) {
   const file = `${slugName || 'hueloop'}-live.html`;
   const fallback = cssImage(m).replace(/\n\s*/g, ' ');
-  return `${header(m, 'html')}<!--
+  return `${header(m, 'html', true)}<!--
   Animated website background, two ways:
   1. Live wallpaper: Export → Live wallpaper → Download .html, and upload it next to your page as "${file}".
      It renders live on the GPU at any screen size (about 150 KB).
   2. Video: Export → Video → MP4, and upload it as "${slugName || 'hueloop'}.mp4".
-  Both fall back to a CSS gradient of your design, and people who ask for less motion get the still gradient.
+  Both fall back to a CSS version of your design, and people who ask for less motion get the still one.
 -->
 <section class="hero">
   <iframe class="hero-bg" src="${file}" title="" aria-hidden="true" tabindex="-1" loading="lazy"></iframe>
@@ -582,7 +919,7 @@ export function toEmbed(m, slugName) {
     display: grid;
     place-items: center;
     background-color: ${m.base};
-    background-image: ${fallback};
+    background-image: ${fallback};${noRepeat(m) ? '\n    background-repeat: no-repeat;' : ''}${m.kind === 'grid' ? '\n    background-size: 100% 100%;' : ''}
   }
   .hero-bg {
     position: absolute;
@@ -593,7 +930,7 @@ export function toEmbed(m, slugName) {
     object-fit: cover;
     pointer-events: none;
   }
-  .hero-content { position: relative; z-index: 1; text-align: center; color: #fff; }
+  .hero-content { position: relative; z-index: 1; text-align: center; color: ${inkOn(m.base)}; }
   @media (prefers-reduced-motion: reduce) {
     .hero-bg { display: none; }
   }
