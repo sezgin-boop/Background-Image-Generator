@@ -2118,6 +2118,10 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
   .pro-modal.playing, .pro-modal.leaving, .pro-modal.playing .pro-anim, .pro-modal.playing .pro-hero-text,
   .pro-plan.best, .pro-buy-btn.primary::after, .pro-modal.playing .pro-own-ring { animation: none !important; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .padlock, .padlock.shake, .otp.checking .otp-box.filled { animation: none !important; }
+  .pl-shackle { transition-duration: 0.15s; }
+}
 
 /* ---- Code export */
 .code-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -2344,12 +2348,54 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 .acct-go:hover:not(:disabled) { filter: brightness(1.08); }
 .acct-go .icon { transform: rotate(-90deg); }
 .acct-go.busy { opacity: 0.7; }
-.acct-mailicon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--grad); color: #fff; box-shadow: 0 10px 30px rgba(197, 92, 240, 0.35); }
-.otp { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; cursor: text; }
-.otp-box { display: grid; place-items: center; height: 54px; border-radius: 12px; background: #16161d; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font: 650 24px/1 var(--mono); transition: box-shadow 0.15s, background 0.15s; }
-.otp-box.filled { background: #1b1826; box-shadow: inset 0 0 0 1px rgba(170, 140, 255, 0.45); }
-.otp-box.active { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 4px rgba(139, 108, 255, 0.18); }
-.otp-box.active:empty::after { content: ""; width: 2px; height: 24px; background: var(--accent-2); animation: blink 1s steps(1) infinite; }
+/* The code: a padlock over six glass boxes (js/ui/padlock.js). The wordmark moves to the corner
+   and the lock rises into the live picture above. */
+.acct-modal.on-code .acct-title { top: 18px; bottom: auto; }
+.acct-modal.on-code .acct-wm { font-size: 24px; }
+/* The picture fades into the window under the lock (no edge across it). */
+.acct-modal.on-code .acct-hero { -webkit-mask: linear-gradient(180deg, #000 45%, transparent 100%); mask: linear-gradient(180deg, #000 45%, transparent 100%); }
+.acct-code { align-items: center; text-align: center; }
+.acct-code .acct-h { font-size: 22px; }
+.acct-code .acct-sub { max-width: 330px; margin-top: -8px; }
+.acct-lockstage { position: relative; z-index: 1; display: grid; place-items: center; width: 100%; margin: -96px 0 -8px; pointer-events: none; }
+/* Faint lines behind the lock, like brushed metal, fading out at the edges. */
+.acct-lockstage::before { content: ""; position: absolute; inset: 18% 0 0; z-index: -1; background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 4px); -webkit-mask: radial-gradient(60% 70% at 50% 45%, #000 20%, transparent 75%); mask: radial-gradient(60% 70% at 50% 45%, #000 20%, transparent 75%); }
+.padlock { --pl-p: 0; width: 150px; animation: pl-float 5s ease-in-out infinite; }
+.pl-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pl-glow { opacity: calc(0.55 + var(--pl-p) * 0.45); transform-origin: 80px 112px; transform: scale(calc(0.9 + var(--pl-p) * 0.2)); transition: opacity 0.3s, transform 0.4s; }
+.pl-spark-lit { opacity: calc(0.42 + var(--pl-p) * 0.58); filter: drop-shadow(0 0 calc(1px + var(--pl-p) * 5px) rgba(224, 123, 242, calc(0.25 + var(--pl-p) * 0.6))); transition: opacity 0.25s, filter 0.25s; }
+.pl-shackle { transition: transform 0.5s cubic-bezier(0.3, 1.8, 0.45, 1); }
+.padlock.open .pl-shackle { transform: translateY(-17px); }
+.padlock.open .pl-spark-lit { opacity: 1; filter: drop-shadow(0 0 8px rgba(255, 140, 200, 0.9)); }
+.padlock.open .pl-glow { opacity: 1; transform: scale(1.15); }
+.padlock.shake { animation: pro-shake 0.38s ease; }
+@keyframes pl-float { 50% { transform: translateY(-4px); } }
+.otp { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: 100%; cursor: text; }
+.otp-box {
+  display: grid; place-items: center; height: 56px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 13px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02)) padding-box, #14121f;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 18px -10px rgba(0, 0, 0, 0.8);
+  color: var(--text); font: 650 23px/1 var(--font); transition: box-shadow 0.15s;
+}
+.otp-box.filled { border-color: rgba(170, 140, 255, 0.32); color: #fff; }
+/* The box you type into next: a ring in the brand's colors. */
+.otp-box.active { border: 1.5px solid transparent; background: linear-gradient(#19162a, #19162a) padding-box, var(--grad) border-box; box-shadow: 0 0 0 4px rgba(197, 92, 240, 0.16), 0 0 22px -4px rgba(197, 92, 240, 0.55); }
+.otp-box.active:empty::after { content: ""; width: 2px; height: 24px; border-radius: 1px; background: linear-gradient(180deg, #a78bfa, #ff5e8a); animation: blink 1s steps(1) infinite; }
+.otp.checking .otp-box.filled { animation: otp-pulse 0.9s ease-in-out infinite; }
+.otp.checking .otp-box:nth-child(2) { animation-delay: 0.08s; }
+.otp.checking .otp-box:nth-child(3) { animation-delay: 0.16s; }
+.otp.checking .otp-box:nth-child(4) { animation-delay: 0.24s; }
+.otp.checking .otp-box:nth-child(5) { animation-delay: 0.32s; }
+.otp.checking .otp-box:nth-child(6) { animation-delay: 0.4s; }
+.otp.done .otp-box { border-color: rgba(110, 231, 183, 0.6); box-shadow: 0 0 18px -6px rgba(110, 231, 183, 0.7); }
+@keyframes otp-pulse { 50% { border-color: rgba(224, 123, 242, 0.75); box-shadow: 0 0 16px -4px rgba(197, 92, 240, 0.6); } }
+.acct-resend { margin: 0; color: var(--text-2); font-size: 13px; }
+.acct-resend .link-btn { font-size: 13px; }
+.acct-resend .link-btn:disabled { color: var(--text); opacity: 1; cursor: default; text-decoration: none; }
+.acct-code .acct-links { width: 100%; align-items: center; }
+.acct-verify { height: 34px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--grad); color: #fff; font: 650 13px/1 var(--font); cursor: pointer; box-shadow: 0 8px 22px -8px rgba(197, 92, 240, 0.6); }
+.acct-verify:hover:not(:disabled) { filter: brightness(1.08); }
+.acct-verify:disabled { opacity: 0.6; cursor: default; }
 @keyframes blink { 50% { opacity: 0; } }
 .otp-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; caret-color: transparent; }
 .otp.shake, .acct-error.shake { animation: pro-shake 0.38s ease; }
@@ -2366,7 +2412,9 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
   .acct-modal { width: 100%; max-height: calc(100dvh - 28px); border-radius: 22px; }
   .acct-hero { height: 128px; }
   .acct-body { padding: 8px 18px 18px; }
-  .otp-box { height: 48px; font-size: 21px; }
+  .otp-box { height: 50px; font-size: 21px; }
+  .padlock { width: 128px; }
+  .acct-lockstage { margin-top: -84px; }
 }
 .acct-menu { min-width: 260px; max-width: calc(100vw - 16px); }
 .acct-menu-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
