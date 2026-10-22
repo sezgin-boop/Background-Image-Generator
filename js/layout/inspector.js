@@ -513,8 +513,10 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     return group('Animation', items);
   }
 
-  function group(label, items) {
+  /** Settings under a title. `tab` makes it a tab of its own on phones (without a title on computers). */
+  function group(label, items, tab = '') {
     const el = h('div', { class: 'lp-group' }, label ? h('div', { class: 'subhead' }, label) : null, ...items.map((c) => c.el || c));
+    if (tab) el.dataset.tab = tab;
     return { el, items: items.filter((c) => c.sync) };
   }
 
@@ -702,7 +704,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       sync: () => {},
     }]),
     group('', [videoBox]),
-    group('', [photoCollage]),
+    group('', [photoCollage], 'Collage'),
     group('', [segmented(elStore, { path: 'mono', label: 'Logo color', options: [{ value: '', label: 'Its own' }, { value: '#ffffff', label: 'White' }, { value: '#15151a', label: 'Black' }], when: (s) => s.role === 'logo' })]),
     group('Frame', [
       segmented(elStore, { path: 'shape', label: 'Shape', options: FRAME_SHAPES, when: (s) => !s.pts }),
@@ -851,7 +853,7 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
   const pageCollage = collageBox();
   const pagePane = [
     group('', [pageInfo]),
-    group('', [pageCollage]),
+    group('', [pageCollage], 'Collage'),
     group('Background', [bgCard]),
     group('', [safeRow]),
     group('Tips', [h('ul', { class: 'lp-tips' },
@@ -889,9 +891,13 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     Font: 'text', Color: 'palette', Background: 'layout', Outline: 'shapes', Effects: 'sparkles', '3D': 'cube',
     Animation: 'motion', Position: 'target', Frame: 'crop', Adjust: 'sliders', Fill: 'palette', 'Outline & effects': 'sparkles',
     '3D shape': 'cube', Surface: 'aperture', 'Angle & light': 'sun', Motion: 'motion', Align: 'alignC', 'Space evenly': 'distH',
-    Order: 'front', Tips: 'bulb',
+    Order: 'front', Tips: 'bulb', Collage: 'grid',
   };
   const lastTab = {};
+  // Which tabs of their own are showing (a collage's only on a collage page): when that changes,
+  // the tabs are made again.
+  let tabSig = '';
+  const sigOf = () => [...body.children].filter((g) => g.dataset.tab).map((g) => (g.hidden ? 0 : 1)).join('');
   function buildTabs(kind) {
     const on = phoneTabs.matches;
     body.classList.toggle('lp-ctx-on', on);
@@ -901,9 +907,11 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     if (!on) return;
     // Each labelled group is a tab; groups without a label belong to the tab before them (the
     // first ones to the element's own tab: Edit, Photo, Shape…).
+    tabSig = sigOf();
     const tabs = [];
     for (const g of groups) {
-      const label = g.querySelector(':scope > .subhead')?.textContent.trim();
+      // A tab of its own that has nothing to show right now is no tab.
+      const label = g.querySelector(':scope > .subhead')?.textContent.trim() || (g.hidden ? '' : g.dataset.tab);
       if (label || !tabs.length) tabs.push({ label: label || MAIN_TAB[kind] || 'Edit', groups: [g] });
       else tabs[tabs.length - 1].groups.push(g);
     }
@@ -969,10 +977,16 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
         c.sync(st);
       }
     }
+    if (phoneTabs.matches && sigOf() !== tabSig) buildTabs(kind);
   }
 
   return {
     sync,
+    /** On phones: show this tab (e.g. 'Collage') when `kind`'s settings show, now or next. */
+    prefer(kind, label) {
+      lastTab[kind] = label;
+      if (shown === kind) buildTabs(kind);
+    },
     /** Only the numbers change while something is dragged. */
     syncLive() {
       if (store.sel.length === 1) pos.sync();

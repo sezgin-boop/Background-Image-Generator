@@ -63,15 +63,19 @@
   /* ---- sheets, like the Studio's: only as tall as what is in them, a title with a close arrow,
      and things to pick in rows that swipe sideways (not tall grids), so the page stays big. */
   body.lp .panel-views, body.lp .lp-insp { bottom: var(--lph-rail); }
-  body.lp .panel-views { height: auto !important; padding-top: 0 !important; border-radius: 16px 16px 0 0; background: var(--d-121218); box-shadow: 0 -12px 40px var(--sh-60); }
+  body.lp .panel-views { height: auto !important; padding-top: 14px !important; border-radius: 16px 16px 0 0; background: var(--d-121218); box-shadow: 0 -12px 40px var(--sh-60); }
   /* About two rows of things tall; the rest scrolls up inside, so the page above stays big. */
   body.lp .panel-view.active { max-height: min(40dvh, 270px); }
-  body.lp .lp-insp, body.lp .lp-insp.sized { height: auto !important; max-height: min(44dvh, 320px); }
+  body.lp .lp-insp { height: auto !important; max-height: min(44dvh, 320px); }
+  /* Dragged by its bar (sheet.js): as tall as you leave it, up to the top bar. */
+  body.lp .panel-views.sized { height: var(--sheet-h) !important; }
+  body.lp .panel-views.sized .panel-view.active { max-height: none; }
+  body.lp .lp-insp.sized { height: var(--sheet-h) !important; max-height: none; }
   body.lp .view-body { overscroll-behavior-y: contain; }
   body.lp .view-body .subhead { margin: 10px 0 6px; }
   body.lp .view-body > .subhead:first-child, body.lp .view-body > :first-child > .subhead:first-child { margin-top: 2px; }
-  body.lp .lp-grip { display: none !important; }
-  body.lp .lp-insp-head { padding-top: 10px; }
+  body.lp .lp-grip { height: 16px; }
+  body.lp .lp-insp-head { padding-top: 16px; }
   body.lp .lp-pagesbar { height: 54px; }
   body.lp .view-head { gap: 8px; padding: 6px 10px 2px 16px; }
   body.lp .view-title-row { min-height: 32px; }
@@ -97,6 +101,23 @@
   body.lp .lp-tpl-name { display: block; overflow: hidden; font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
   body.lp .lp-tpl-n { display: none; }
   body.lp .lp-niche-box { margin-bottom: 8px; }
+  /* Every kit: the open list takes the sheet and scrolls in it. */
+  body.lp .panel-view.kits-open > .view-head { flex: 1 1 auto; min-height: 0; }
+  body.lp .panel-view.kits-open > .view-head > * { flex-shrink: 0; }
+  body.lp .panel-view.kits-open .lp-kit-menu { flex-shrink: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  body.lp .panel-view.kits-open .lp-tabs, body.lp .panel-view.kits-open .lp-cats, body.lp .panel-view.kits-open > .view-body { display: none !important; }
+  /* A sheet dragged taller shows them in a grid that scrolls up, as many as fit. */
+  body.lp .panel-views.sized .lp-tpl-grid, body.lp .panel-views.sized .lp-photo-grid, body.lp .panel-views.sized .lp-styles, body.lp .panel-views.sized .lp-el-grid {
+    grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(var(--tile, 96px), 1fr)) !important; overflow: visible; margin: 0; padding: 2px 0 4px;
+  }
+  body.lp .panel-views.sized .lp-tpl-grid { --tile: 104px; }
+  body.lp .panel-views.sized .lp-tpl-grid.tall:not(.carousel), body.lp .panel-views.sized .lp-tpl-grid.collages:not(.carousel) { --tile: 76px; }
+  body.lp .panel-views.sized .lp-tpl-grid.carousel { --tile: 160px; }
+  body.lp .panel-views.sized .lp-photo-grid { --tile: 78px; }
+  body.lp .panel-views.sized .lp-styles { --tile: 132px; }
+  body.lp .panel-views.sized .lp-el-grid { --tile: 68px; }
+  body.lp .panel-views.sized .lp-tpl-sec { display: flex; }
+  body.lp .panel-views.sized .lp-tpl-grid > .note { grid-column: 1 / -1; white-space: normal; }
   /* Photos: one button to add, then yours in a row. */
   body.lp .lp-drop { flex-direction: row; justify-content: center; gap: 10px; min-height: 0; padding: 14px; margin-bottom: 10px; }
   body.lp .lp-drop span:not(.icon) { display: none; }

@@ -265,9 +265,12 @@ async function main() {
       panels.sync('uploads');
     },
     onEditStudio: (scope) => editInStudio(scope),
+    onCollageSettings: () => openCollageSettings(),
     onChange: () => {
       // A panel put away gives the selected photo or text its settings back.
       if (document.body.classList.contains('left-collapsed')) document.body.classList.remove('panel-over');
+      // A panel opened puts the page's settings sheet away (phones).
+      else document.body.classList.remove('page-insp');
       requestAnimationFrame(() => board.layout());
     },
   });
@@ -303,7 +306,14 @@ async function main() {
   });
   // On phones both are sheets from the bottom with a grab bar: drag them taller or shorter, or away.
   sheetGrip($('panel-views'), { key: 'panels', onClose: () => panels.setView('') });
-  sheetGrip($('panel-right'), { key: 'inspector', onClose: () => store.select([]), gripHost: $('panel-right').querySelector('.lp-insp-head') });
+  sheetGrip($('panel-right'), {
+    key: 'inspector',
+    onClose: () => {
+      document.body.classList.remove('page-insp');
+      store.select([]);
+    },
+    gripHost: $('panel-right').querySelector('.lp-insp-head'),
+  });
   // ...and the page fits above whichever is open, so what you change in it shows as you change it.
   fitBoardAbove($('stage'), board.el, [$('panel-views'), $('panel-right')]);
   // Phones: a slim top bar with a ⋯ menu, and the tools along the bottom like the Studio's.
@@ -596,13 +606,27 @@ async function main() {
   // On phones the panels are sheets over the board: touching the board puts them away.
   const narrow = window.matchMedia('(max-width: 1000px)');
   stage.addEventListener('pointerdown', () => {
-    if (narrow.matches && !document.body.classList.contains('left-collapsed')) panels.setView('');
+    if (!narrow.matches) return;
+    if (!document.body.classList.contains('left-collapsed')) panels.setView('');
+    document.body.classList.remove('page-insp');
   }, true);
+  /**
+   * Phones and tablets: the page's settings as a sheet, on the collage's own tab (photos, edges,
+   * shape, spacing, variations). On a computer they are on the right all along.
+   */
+  function openCollageSettings() {
+    if (store.sel.length) store.select([]);
+    panels.setView('');
+    inspector.prefer('page', 'Collage');
+    document.body.classList.add('page-insp');
+    inspector.sync();
+  }
   // A tab tapped while something is selected opens its panel over that one's settings. The
   // selection stays, so a photo picked in Photos still goes into the selected frame.
   $('rail').addEventListener('click', (e) => {
     const b = e.target.closest('.rail-btn[data-view]');
     if (!b || !narrow.matches) return;
+    document.body.classList.remove('page-insp');
     if (board.cropId) board.setCrop('');
     if (!store.sel.length || document.body.classList.contains('panel-over')) return;
     e.stopPropagation();

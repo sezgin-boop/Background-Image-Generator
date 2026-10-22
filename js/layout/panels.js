@@ -103,7 +103,7 @@ const STICKERS = [
   { name: 'Quote', props: { text: '“', font: 'dmserif', size: 240, lineHeight: 0.8, hug: true, accent: 'color' } },
 ];
 
-export function createPanels({ host, rail, store, actions, board, getBrand, brandKit, account, favorites, onUpload, getUploads, removeUpload, onEditStudio, onChange }) {
+export function createPanels({ host, rail, store, actions, board, getBrand, brandKit, account, favorites, onUpload, getUploads, removeUpload, onEditStudio, onChange, onCollageSettings }) {
   const views = new Map();
   let current = '';
   let lastKind = '';
@@ -155,6 +155,8 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     let tab = 'single';
     let cat = 'all';
     let count = 'all';
+    // A kind of collage (shapes, with words, for stories), on top of the number of photos.
+    let kind = '';
     // A niche kit (Beauty & makeup…): its own templates and carousels, shown on their own
     // backgrounds unless you'd rather see them on yours.
     let niche = '';
@@ -171,6 +173,9 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     function toggleKits(v = kitMenu.hidden) {
       kitMenu.hidden = !v;
       kitBtn.setAttribute('aria-expanded', String(v));
+      // On a phone the open list takes the sheet and scrolls in it (the rest waits underneath).
+      viewEl.classList.toggle('kits-open', v);
+      if (v) kitMenu.scrollTop = 0;
     }
     const nicheRow = h('div', { class: 'lp-niches', role: 'group', 'aria-label': 'Templates for' },
       h('button', { type: 'button', class: 'lp-niche', 'data-niche': '', onclick: () => {
@@ -192,19 +197,36 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     const chips = h('div', { class: 'cat-strip lp-cats' }, TEMPLATE_CATS.map((c) => h('button', { type: 'button', class: 'filter-chip', 'data-cat': c.id, onclick: () => setCat(c.id) }, c.label)));
     // Collages made for stories, and by how many photos they hold.
     const pc = (t) => t.photos || 0;
-    const COUNTS = [['all', 'All', () => true], ['2', '2 photos', (t) => pc(t) === 2], ['3', '3', (t) => pc(t) === 3], ['4', '4', (t) => pc(t) === 4], ['5', '5', (t) => pc(t) === 5], ['6', '6', (t) => pc(t) === 6], ['7', '7+', (t) => pc(t) >= 7], ['shapes', 'Shapes', (t) => !!t.shaped], ['words', 'With words', (t) => !t.kit], ['story', 'For stories', (t) => !!t.story]];
+    const COUNTS = [['all', 'All', () => true], ['2', '2 photos', (t) => pc(t) === 2], ['3', '3', (t) => pc(t) === 3], ['4', '4', (t) => pc(t) === 4], ['5', '5', (t) => pc(t) === 5], ['6', '6', (t) => pc(t) === 6], ['7', '7+', (t) => pc(t) >= 7]];
+    // These go with a number: 3 then Shapes shows the shaped collages for 3 photos.
+    const KINDS = [['shapes', 'Shapes', (t) => !!t.shaped], ['words', 'With words', (t) => !t.kit], ['story', 'For stories', (t) => !!t.story]];
     // With all of them shown, the library's collages come in sections by how many photos they
     // hold, then the ones with words, frames and stickers.
     const SECTIONS = [['2 photos', (t) => pc(t) === 2], ['3 photos', (t) => pc(t) === 3], ['4 photos', (t) => pc(t) === 4], ['5 photos', (t) => pc(t) === 5], ['6 photos', (t) => pc(t) === 6], ['7 to 9 photos', (t) => pc(t) >= 7 && pc(t) <= 9], ['10 photos or more', (t) => pc(t) >= 10]];
-    const counts = h('div', { class: 'cat-strip lp-cats' }, COUNTS.map(([id, label]) => h('button', { type: 'button', class: 'filter-chip', 'data-count': id, onclick: () => {
-      count = id;
-      render();
-    } }, label)));
+    const counts = h('div', { class: 'cat-strip lp-cats' },
+      COUNTS.map(([id, label]) => h('button', { type: 'button', class: 'filter-chip', 'data-count': id, onclick: () => {
+        count = id;
+        // "All" is all of them: no kind either.
+        if (id === 'all') kind = '';
+        render();
+      } }, label)),
+      h('span', { class: 'lp-cats-sep', 'aria-hidden': 'true' }),
+      KINDS.map(([id, label]) => h('button', { type: 'button', class: 'filter-chip', 'data-kind': id, 'aria-pressed': 'false', onclick: () => {
+        kind = kind === id ? '' : id;
+        render();
+      } }, label)));
     const fillBtn = h('button', { type: 'button', class: 'btn small lp-fill', onclick: () => photosUi.pick() }, icon('upload', 14), 'Add photos to fill the frames');
+    // Phones and tablets: the collage's own settings (photos, edges, shape, spacing, variations)
+    // are a sheet of their own; this opens it. (Computers show them on the right all along.)
+    const editBtn = h('button', { type: 'button', class: 'btn small lp-coll-edit', onclick: () => onCollageSettings?.() }, icon('sliders', 14), 'Customize this collage');
+    const collActs = h('div', { class: 'lp-coll-acts' }, editBtn, fillBtn);
     const hint = h('p', { class: 'note lp-hint' });
     const grid = h('div', { class: 'lp-tpl-grid' });
-    const body = h('div', { class: 'view-body lp-pad' }, hint, nicheBox, fillBtn, grid);
-    const { head } = view('templates', 'Templates', body);
+    const body = h('div', { class: 'view-body lp-pad' }, hint, nicheBox, collActs, grid);
+    const { el: viewEl, head } = view('templates', 'Templates', body);
+    function syncEdit() {
+      editBtn.hidden = tab !== 'collage' || !!niche || !actions.collageOf(store.doc, store.page);
+    }
     head.append(nicheRow, kitMenu, tabs, chips, tagChips, counts);
 
     const cache = new Map(); // key -> object URL of the thumbnail
@@ -275,10 +297,18 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       nicheBox.hidden = !n;
       counts.hidden = tab !== 'collage';
       fillBtn.hidden = tab !== 'collage';
+      collActs.hidden = tab !== 'collage' || !!n;
+      syncEdit();
       chips.querySelectorAll('.filter-chip').forEach((b) => b.classList.toggle('active', b.dataset.cat === cat));
       tagChips.querySelectorAll('.filter-chip').forEach((b) => b.classList.toggle('active', b.dataset.tag === tag));
-      counts.querySelectorAll('.filter-chip').forEach((b) => b.classList.toggle('active', b.dataset.count === count));
-      const fits = COUNTS.find((c) => c[0] === count)?.[2] || (() => true);
+      counts.querySelectorAll('.filter-chip[data-count]').forEach((b) => b.classList.toggle('active', b.dataset.count === count && !(count === 'all' && kind)));
+      counts.querySelectorAll('.filter-chip[data-kind]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.kind === kind);
+        b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
+      });
+      const byCount = COUNTS.find((c) => c[0] === count)?.[2] || (() => true);
+      const byKind = KINDS.find((c) => c[0] === kind)?.[2] || (() => true);
+      const fits = (t) => byCount(t) && byKind(t);
       const inKit = (t) => t.niche === niche && (tag === 'all' || t.tag === tag);
       const list = n ? (tab === 'carousel' ? CAROUSELS : TEMPLATES).filter(inKit)
         : tab === 'single' ? TEMPLATES.filter((t) => t.cat !== 'collage' && !t.niche && (cat === 'all' || t.cat === cat))
@@ -291,7 +321,9 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
             ? 'Photo collages on your background. Add several photos at once and they fill the frames in order; drag one photo onto another to swap them. Pick one, then change it: more or fewer photos, the edges, the shape, spacing and corners, or one of its variations.'
             : 'A whole carousel: a cover, content pages and an end page. Set how many pages below the board.';
       if (!list.length) {
-        grid.replaceChildren(h('p', { class: 'note' }, 'Nothing here yet.'));
+        const what = tab === 'collage' && kind ? `${KINDS.find((c) => c[0] === kind)[1].toLowerCase()} collages` : '';
+        const many = tab === 'collage' && count !== 'all' ? ` for ${COUNTS.find((c) => c[0] === count)[1].replace(' photos', '')} photos` : '';
+        grid.replaceChildren(h('p', { class: 'note' }, what ? `No ${what}${many} yet: try another number of photos.` : 'Nothing here yet.'));
         return;
       }
       const { w, h: th } = tileSize();
@@ -318,7 +350,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
         h('span', { class: 'lp-tpl-img' }, img, t.seamless ? h('span', { class: 'lp-chip-seam' }, 'Seamless') : null),
         h('span', { class: 'lp-tpl-name' }, t.name, note ? h('span', { class: 'lp-tpl-n' }, note) : null));
       };
-      if (tab === 'collage' && !n && count === 'all') {
+      if (tab === 'collage' && !n && count === 'all' && !kind) {
         const head = (label, k) => h('div', { class: 'lp-tpl-sec' }, h('span', null, label), h('span', { class: 'lp-tpl-n' }, String(k)));
         const parts = [];
         for (const [label, fits] of SECTIONS) {
@@ -421,6 +453,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       },
       setTab,
       setNiche,
+      syncEdit,
     };
   })();
 
@@ -1046,6 +1079,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     /** Something changed in the layout: refresh what shows it. */
     sync(kind) {
       lastKind = kind;
+      if (current === 'templates') templatesUi.syncEdit();
       if (current === 'layers' && ['elements', 'sel', 'page', 'doc', 'pages'].includes(kind)) layersUi.sync();
       if (current === 'background' && ['bg', 'page', 'doc', 'pages', 'motion', 'moment'].includes(kind)) bgUi.sync();
       if (['bg', 'format', 'doc', 'pages', 'brand', 'moment', 'collage'].includes(kind) || (kind === 'page' && current === 'templates')) templatesUi.refresh();
