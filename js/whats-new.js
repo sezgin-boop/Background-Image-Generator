@@ -10,8 +10,13 @@ export const RELEASES = [
     id: '2026-10-22',
     date: '2026-10-22',
     title: 'Layouts on phones, easier',
-    summary: 'On a phone, drag the Layouts panels taller by their bar to see more at once, find collages by number of photos and shape together, change a collage right after picking it, and see every kit for your business.',
+    summary: 'On a phone, drag the Layouts panels taller by their bar to see more at once, find collages by number of photos and shape together, change a collage right after picking it, and see every kit for your business. And signing in has a new code screen with a padlock that opens.',
     items: [
+      {
+        icon: 'lock', tone: 'violet', title: 'A new sign-in code screen',
+        short: 'Type your 6-digit code under a glowing padlock: it lights up digit by digit and springs open when the code is right.',
+        text: 'The screen for the code we email you is new: six glass boxes under a padlock in Hueloop\'s violet and pink, with our spark set into it. The spark lights up as you type, the lock shakes if a code is wrong and opens when it\'s right, and the code checks itself once all six digits are in (Verify is there too). Having trouble? Resend code counts down its 30 seconds and sends a new one.',
+      },
       {
         icon: 'layout', tone: 'blue', title: 'Bigger panels on phones',
         short: 'Drag a panel up by the bar on top to see more at once: templates, photos and elements become a grid.',

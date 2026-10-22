@@ -6,6 +6,7 @@ import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, LAYOUT_EXPORTS_DAY } from '../pro
 import { createLiveHero } from './live-hero.js';
 import { themePicker } from './theme-picker.js';
 import { standalone } from '../app-install.js';
+import { padlock } from './padlock.js';
 
 const HERO_PRESETS = ['aurora-night', 'aura-galactic-bloom', 'aura-aurora-mesh', 'sparko', 'aura-phantom-arc'];
 const SPARK = 'M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z';
@@ -47,22 +48,25 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   const codeInput = h('input', { type: 'text', class: 'otp-input', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, 'aria-label': 'Sign-in code', spellcheck: 'false' });
   const boxes = Array.from({ length: 6 }, () => h('span', { class: 'otp-box' }));
   const otp = h('label', { class: 'otp' }, ...boxes, codeInput);
-  const verifyBtn = h('button', { type: 'submit', class: 'btn primary wide acct-go' }, h('span', null, 'Sign in'));
-  const resendBtn = h('button', { type: 'button', class: 'link-btn', onclick: () => send(true) }, 'Send a new code');
+  // The code checks itself once all six digits are in; Enter (or this button) checks it too.
+  const verifyBtn = h('button', { type: 'submit', class: 'acct-verify' }, 'Verify');
+  const resendBtn = h('button', { type: 'button', class: 'link-btn acct-resend-btn', onclick: () => send(true) }, 'Resend code');
   const devNote = h('p', { class: 'note', hidden: true });
-  const codeStep = h('form', { class: 'acct-step', hidden: true },
-    h('div', { class: 'acct-mailicon', 'aria-hidden': 'true' }, icon('mail', 22)),
-    h('h3', { class: 'acct-h' }, 'Check your email'),
+  // A padlock over the code: it lights up digit by digit and opens at the right code.
+  const lock = padlock();
+  const codeStep = h('form', { class: 'acct-step acct-code', hidden: true },
+    h('div', { class: 'acct-lockstage' }, lock.el),
+    h('h3', { class: 'acct-h' }, '6-digit code'),
     // In the app on the home screen, the email's link would open in the browser instead (an
     // iPhone keeps the app's sign-in apart from Safari's), and so would it from the Figma plugin:
     // there it's the code.
-    h('p', { class: 'acct-sub' }, 'Enter the 6-digit code we sent to ', sentTo, standalone() || codeOnly ? ' here.' : ', or click the link in the email.'),
+    h('p', { class: 'acct-sub' }, 'Enter the code we sent to ', sentTo, standalone() || codeOnly ? '.' : ', or click the link in the email.'),
     otp,
-    verifyBtn,
     devNote,
+    h('p', { class: 'acct-resend' }, 'Having trouble? ', resendBtn),
     h('div', { class: 'acct-links' },
       h('button', { type: 'button', class: 'link-btn', onclick: () => showStep('email') }, 'Use a different email'),
-      resendBtn));
+      verifyBtn));
   function syncBoxes() {
     const v = codeInput.value;
     const focused = document.activeElement === codeInput;
@@ -71,6 +75,7 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
       b.classList.toggle('filled', i < v.length);
       b.classList.toggle('active', focused && i === Math.min(v.length, 5));
     });
+    lock.progress(v.length / 6);
   }
   ['focus', 'blur', 'keyup', 'select'].forEach((ev) => codeInput.addEventListener(ev, syncBoxes));
 
@@ -106,6 +111,8 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   function showStep(which, focus = true) {
     emailStep.hidden = which !== 'email';
     codeStep.hidden = which !== 'code';
+    dialog.classList.toggle('on-code', which === 'code');
+    if (which === 'code') lock.reset();
     showError('');
     if (focus) (which === 'email' ? emailInput : codeInput).focus({ preventScroll: true });
     syncBoxes();
@@ -116,7 +123,7 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
     let left = RESEND_S;
     const tick = () => {
       resendBtn.disabled = left > 0;
-      resendBtn.textContent = left > 0 ? `Send a new code (${left}s)` : 'Send a new code';
+      resendBtn.textContent = left > 0 ? `Resend code in ${left} sec` : 'Resend code';
       left--;
       if (left < -1) clearInterval(resendTimer);
     };
@@ -156,21 +163,27 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
       return;
     }
     verifyBtn.disabled = true;
-    verifyBtn.classList.add('busy');
+    otp.classList.add('checking');
     showError('');
     try {
       await account.verify(email, code);
+      // The lock springs open, then the window goes.
+      otp.classList.remove('checking');
+      otp.classList.add('done');
+      await lock.unlock();
       toast(`Signed in as ${account.email}${pro.isPro() ? ' · Pro' : ''}`);
       close(true);
+      otp.classList.remove('done');
     } catch (e) {
       showError(e.message);
+      lock.shake();
       otp.classList.remove('shake');
       void otp.offsetWidth;
       otp.classList.add('shake');
       codeInput.select();
     } finally {
       verifyBtn.disabled = false;
-      verifyBtn.classList.remove('busy');
+      otp.classList.remove('checking');
     }
   }
   emailStep.addEventListener('submit', (e) => {
