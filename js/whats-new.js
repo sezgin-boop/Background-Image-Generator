@@ -7,6 +7,25 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-22',
+    date: '2026-10-22',
+    title: 'Layouts on phones, easier',
+    summary: 'On a phone, drag the Layouts panels taller by their bar to see more at once, find collages by number of photos and shape together, change a collage right after picking it, and see every kit for your business.',
+    items: [
+      {
+        icon: 'layout', tone: 'blue', title: 'Bigger panels on phones',
+        short: 'Drag a panel up by the bar on top to see more at once: templates, photos and elements become a grid.',
+        text: 'Every panel in Layouts on a phone has a bar on top: drag it up and the panel grows (a tap makes it tall or back to half), and the templates, photos, text styles and elements show as a grid you scroll, instead of one row. Drag it down to make it smaller or put it away; your size is remembered. Kits for your business now lists all 18 kits, scrolling in the panel.',
+      },
+      {
+        icon: 'grid', tone: 'mint', title: 'Collage filters together, and customize on phones',
+        short: 'Pick 3 then Shapes for shaped collages with 3 photos; Customize this collage opens its settings on a phone.',
+        text: 'The collage filters now work together: pick a number of photos and then Shapes, With words or For stories, and you see only those (tap it again to drop it). On a phone, Customize this collage under the filters opens the collage\'s own settings: more or fewer photos, its variations, the edges, the shape, spacing, corners and margin. A selected photo of a collage has the same Collage tab.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+    ],
+  },
+  {
     id: '2026-10-21',
     date: '2026-10-21',
     title: 'Paper cut and paper textures',

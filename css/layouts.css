@@ -764,6 +764,10 @@ body.lp { background: var(--d-07070a); }
     box-shadow: 0 -20px 60px var(--sh-60);
   }
   body.lp.has-sel .lp-insp { display: flex; }
+  /* The page's settings (a collage's photos, edges, shape…) opened from Templates, nothing selected. */
+  body.lp.page-insp .lp-insp { display: flex; }
+  body.lp.page-insp:not(.has-sel) .panel-views { display: none !important; }
+  body.lp .lp-coll-edit:not([hidden]) { display: inline-flex; margin: 2px 0 10px; }
   /* A size you dragged them to (see sheet.js), settling smoothly when you let go. */
   body.lp .panel-views { height: var(--sheet-h, min(58dvh, 560px)); padding-top: 16px; transition: height 0.26s cubic-bezier(0.2, 0.9, 0.25, 1); }
   body.lp .lp-insp { transition: height 0.26s cubic-bezier(0.2, 0.9, 0.25, 1), max-height 0.26s cubic-bezier(0.2, 0.9, 0.25, 1); }
@@ -845,6 +849,12 @@ body.lp { background: var(--d-07070a); }
 
 /* ------------------------------------------------------------------ collages */
 .lp-fill { align-self: flex-start; margin: 2px 0 10px; }
+.lp-coll-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lp-coll-acts[hidden] { display: none; }
+.lp-coll-acts .lp-fill { margin: 2px 0 10px; }
+/* On computers the collage's settings are on the right all along. */
+.lp-coll-edit { display: none; }
+.lp-cats-sep { flex: none; width: 1px; margin: 5px 3px; background: var(--line); }
 .lp-collage { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 12px; background: rgba(139, 108, 255, 0.07); }
 .lp-collage-head { display: flex; align-items: center; gap: 8px; color: var(--t-d9d0ff); font-size: 12.5px; }
 .lp-collage-btns { display: flex; flex-wrap: wrap; gap: 6px; }
