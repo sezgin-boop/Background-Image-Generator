@@ -373,6 +373,17 @@ python3 -m http.server 8000
 
 Then open the printed URL. You need Chrome, Edge, Firefox or Safari 15 or later, with hardware acceleration enabled. MP4 export needs H.264 encoding support, which Chrome, Edge and Safari 17+ have.
 
+**The code bundle.** The pages don't load `js/` directly: each loads its bundle from `build/app/` (`home`, `studio`, `layouts`, `edit`, `plugin`, `preset-page`, `canva-connect`), made from `js/` by `tools/build.mjs` with esbuild. Everything a page shares with others or loads later (the video muxers, the ZIP writer…) is in `build/chunks/`, named by a fingerprint of its contents. So a visit loads about 20 files instead of up to a hundred, and on the next visit only the page's own small file is checked again: the chunks are kept by the browser for a year (`_headers`). **After changing anything in `js/`, run the build and commit `build/` with it**:
+
+```bash
+cd tools && npm ci && cd ..        # once: esbuild and Playwright, pinned in tools/package.json
+node tools/build.mjs               # writes build/ and points the pages at it
+```
+
+The chunks of the build before are kept, so a page opened before a deploy can still load what it asks for later. `js/` is still published: the live-wallpaper HTML export reads a few of its files, and the template pages load `js/track.js`.
+
+**Checks.** Every pull request runs `.github/workflows/check.yml`: `node tools/build.mjs --check` (fails if `build/` isn't what `js/` makes), every server function parses, and `node tools/smoke-test.mjs`, which serves the site like Cloudflare Pages and opens it in Chromium: the home page, the studio (it draws and downloads an image), Layouts (a post on a background from a `?bg=` link), Edit, the studio on a phone, a background page playing, and the template, background, stats and legal pages; any error or missing file fails it, with screenshots attached to the run. Run the same locally with `node tools/smoke-test.mjs` (after `npx playwright install chromium` in `tools/`).
+
 ## Deploy
 
 The app itself is static. The only server code is the license check in `functions/api/license.js`, a [Cloudflare Pages Function](https://developers.cloudflare.com/pages/functions/), so **Cloudflare Pages** is the recommended host: it runs both from one repo, allows commercial use, and deploys from private repositories.
@@ -495,6 +506,11 @@ tools/make-template-pages.mjs  Makes templates/ and sitemap-templates.xml (words
 css/templates.css       The template pages' look (the background pages use it too)
 backgrounds/            A page per preset and per collection, with their pictures (made by tools/make-background-pages.mjs)
 tools/make-background-pages.mjs  Makes backgrounds/ and sitemap-backgrounds.xml (words in tools/background-pages-copy.mjs)
+build/                  The pages' code bundles (app/, checked on every visit) and shared chunks (chunks/, kept a year), made from js/ by tools/build.mjs
+tools/build.mjs         Bundles js/ into build/ with esbuild and points the pages at it; --check fails if build/ is out of date
+tools/smoke-test.mjs    Opens the whole site in Chromium (its own server, like Cloudflare Pages) and fails on any error
+tools/package.json      The tools' own packages (esbuild, Playwright), pinned
+.github/workflows/check.yml  Runs the bundle check, the functions check and the smoke test on every pull request
 css/backgrounds.css     The background pages' look
 js/preset-page.js       Plays a background page's preset live, and counts its views and clicks
 tools/sitemap.mjs       Writes a part of the sitemap and sitemap.xml, the list of parts

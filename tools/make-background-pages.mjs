@@ -288,7 +288,7 @@ function head({ title, desc, url, og, ld, type = 'website' }) {
   <link rel="stylesheet" href="/css/templates.css">
   <link rel="stylesheet" href="/css/backgrounds.css">
   <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
-  <script type="module" src="/js/preset-page.js"></script>
+  <script type="module" src="/build/app/preset-page.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>

@@ -1,0 +1,201 @@
+// A quick check of the whole site in a real browser, run on every pull request (and before shipping):
+// every main page and app opens without an error or a missing file, the studio draws its background
+// and downloads an image, Layouts makes a post on a background from a link, Edit opens, and a
+// background page plays its preview. It serves the site itself, the way Cloudflare Pages does (clean
+// URLs, no server functions: /api/ answers 404, as when accounts aren't set up, so exports are
+// counted in the browser).
+//
+//   cd tools && npm ci && npx playwright install chromium     (once)
+//   node tools/smoke-test.mjs [--headed] [--only=studio]
+//
+// Exits with an error (and says what failed) if anything is wrong. Screenshots of failures go to
+// tools/smoke-results/.
+
+import { chromium } from 'playwright';
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const OUT = path.join(root, 'tools', 'smoke-results');
+const args = process.argv.slice(2);
+const only = args.find((a) => a.startsWith('--only='))?.slice(7);
+
+// ---------------------------------------------------------------- a static server like Pages
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+function resolve(urlPath) {
+  const clean = decodeURIComponent(urlPath.split('?')[0]);
+  if (clean.includes('..')) return null;
+  const p = path.join(root, clean);
+  const tries = clean.endsWith('/') ? [path.join(p, 'index.html')] : [p, `${p}.html`, path.join(p, 'index.html')];
+  return tries.find((f) => fs.existsSync(f) && fs.statSync(f).isFile()) || null;
+}
+const server = http.createServer((req, res) => {
+  if (req.url.startsWith('/api/')) {
+    // Not JSON: the app then knows accounts aren't set up, and counts free exports itself.
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    return res.end('No server functions here');
+  }
+  const file = resolve(req.url);
+  if (!file) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    return res.end('Not found');
+  }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${server.address().port}`;
+
+// ---------------------------------------------------------------- the browser
+
+const exe = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p) && fs.statSync(p).isFile());
+const browser = await chromium.launch({
+  headless: !args.includes('--headed'),
+  ...(exe ? { executablePath: exe } : {}),
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+const failures = [];
+const passed = [];
+let current = null; // the window the running check opened
+
+/** Open `url` in a fresh window; every error and missing file in it is a failure of `name`. */
+async function open(name, url, opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, acceptDownloads: true, ...opts });
+  const page = await ctx.newPage();
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(`error: ${e.message}`));
+  page.on('console', (m) => {
+    // Missing files are reported below with their address; these are the same, without it.
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`console: ${m.text().slice(0, 300)}`);
+  });
+  page.on('response', (r) => {
+    const u = new URL(r.url());
+    if (r.status() >= 400 && u.origin === BASE && !u.pathname.startsWith('/api/')) problems.push(`${r.status()} ${u.pathname}`);
+  });
+  page.on('requestfailed', (r) => {
+    const u = new URL(r.url());
+    // Fonts and other sites aren't ours to check (and there may be no network).
+    if (u.origin === BASE && !/net::ERR_ABORTED/.test(r.failure()?.errorText || '')) problems.push(`failed ${u.pathname}`);
+  });
+  current = { page, ctx, problems };
+  await page.goto(BASE + url, { waitUntil: 'load', timeout: 60000 });
+  return current;
+}
+
+async function test(name, fn) {
+  if (only && !name.includes(only)) return;
+  const t = Date.now();
+  current = null;
+  let opened;
+  try {
+    await fn();
+    opened = current;
+    if (opened?.problems.length) throw new Error(opened.problems.join('\n    '));
+    passed.push(`${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+    console.log(`ok    ${name}`);
+  } catch (e) {
+    opened = current;
+    failures.push(`${name}\n    ${e.message.split('\n')[0]}${opened?.problems.length ? `\n    ${opened.problems.join('\n    ')}` : ''}`);
+    console.log(`FAIL  ${name}: ${e.message.split('\n')[0]}`);
+    if (opened?.page) {
+      fs.mkdirSync(OUT, { recursive: true });
+      await opened.page.screenshot({ path: path.join(OUT, `${name.replace(/\W+/g, '-')}.png`) }).catch(() => {});
+    }
+  } finally {
+    await opened?.ctx.close().catch(() => {});
+  }
+}
+
+/** True once the canvas matching `sel` shows more than one color (it was drawn). */
+const drawn = (page, sel) => page.waitForFunction((s) => {
+  const c = document.querySelector(s);
+  if (!c || !c.width) return false;
+  const t = document.createElement('canvas');
+  t.width = 24;
+  t.height = 24;
+  const x = t.getContext('2d');
+  x.drawImage(c, 0, 0, 24, 24);
+  const d = x.getImageData(0, 0, 24, 24).data;
+  let min = 255;
+  let max = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = d[i] + d[i + 1] + d[i + 2];
+    min = Math.min(min, v);
+    max = Math.max(max, v);
+  }
+  return max - min > 12;
+}, sel, { timeout: 45000 });
+
+// ---------------------------------------------------------------- the checks
+
+for (const [name, url] of [
+  ['page: privacy', '/privacy.html'],
+  ['page: terms', '/terms.html'],
+  ['page: stats', '/stats'],
+  ['page: templates', '/templates/'],
+  ['page: template kit', '/templates/fitness'],
+  ['page: backgrounds hub', '/backgrounds/'],
+  ['page: background collection', '/backgrounds/collection/glass'],
+]) {
+  await test(name, async () => {
+    const o = await open(name, url);
+    await o.page.waitForTimeout(1500);
+    return o;
+  });
+}
+
+await test('home', async () => {
+  const o = await open('home', '/');
+  await drawn(o.page, '#hero-canvas');
+  const href = await o.page.getAttribute('#hero-start', 'href');
+  if (!/^\/studio\?preset=/.test(href || '')) throw new Error(`Start creating goes to ${href}, not a preset in the studio`);
+  return o;
+});
+
+await test('background page plays', async () => {
+  const o = await open('background page', '/backgrounds/aura-phantom-arc');
+  await o.page.waitForSelector('.bg-stage.live', { timeout: 45000 });
+  return o;
+});
+
+await test('studio: draws and downloads an image', async () => {
+  const o = await open('studio', '/studio');
+  await drawn(o.page, '#view');
+  await o.page.click('#export');
+  const button = o.page.getByRole('button', { name: /Download image/ });
+  await button.waitFor({ timeout: 15000 });
+  const [download] = await Promise.all([o.page.waitForEvent('download', { timeout: 60000 }), button.click()]);
+  const file = await download.path();
+  const size = file ? fs.statSync(file).size : 0;
+  if (size < 10000) throw new Error(`the downloaded image is only ${size} bytes`);
+  return o;
+});
+
+await test('layouts: a post on a background from a link', async () => {
+  const o = await open('layouts', '/layouts?bg=cloud-dancer');
+  await o.page.getByText('Square post').first().click({ timeout: 30000 });
+  await o.page.locator('text=Cloud Dancer >> visible=true').first().waitFor({ timeout: 30000 });
+  return o;
+});
+
+await test('edit: opens', async () => {
+  const o = await open('edit', '/edit');
+  await o.page.waitForTimeout(3000);
+  return o;
+});
+
+await test('studio on a phone', async () => {
+  const o = await open('studio phone', '/studio', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await o.page.waitForTimeout(4000);
+  return o;
+});
+
+await browser.close();
+server.close();
+console.log(`\n${passed.length} passed, ${failures.length} failed`);
+if (failures.length) {
+  console.log(`\n${failures.join('\n\n')}`);
+  process.exit(1);
+}

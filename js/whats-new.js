@@ -24,6 +24,11 @@ export const RELEASES = [
         text: 'The first time you open the studio it starts on Phantom Arc, a deep blue eclipse that moves, instead of a still gradient. On the home page, Start creating opens the background playing at the top at that moment, so what you liked is what you get.',
       },
       {
+        icon: 'gauge', tone: 'blue', title: 'Faster to open',
+        short: 'The studio and Layouts load a few files instead of nearly a hundred, and open almost at once on your next visit.',
+        text: 'Each page now loads its code as a handful of compact files instead of up to a hundred small ones, and your browser keeps them, so coming back to the studio or Layouts only checks one small file before you\'re working. The top of the home page is tidier too: Open Studio leads, with Layouts and Edit beside it.',
+      },
+      {
         icon: 'tag', tone: 'mint', title: 'New means new',
         short: 'The New tab and badges show the backgrounds added in the last two weeks.',
         text: 'The New tab in the presets, and the New badges, now show the backgrounds added in the last two weeks (always at least the latest twelve), so it stays a short list of what\'s really new.',
@@ -987,7 +992,6 @@ const FEATURES = {
   lumen: '2026-10-01',
   ribbon: '2026-10-01',
   texture: '2026-10-01',
-  film: '2026-10-01',
   pools: '2026-10-01',
 };
 const NEW_DAYS = 14;

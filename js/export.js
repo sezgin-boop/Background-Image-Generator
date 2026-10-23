@@ -484,6 +484,9 @@ function f32ToBase64(f32) {
 // Keyframes and pacing need the same frame code as the app. The modules are inlined as plain
 // scripts (each in its own scope) so the file keeps working offline.
 const FRAME_MODULES = ['color', 'curves', 'keyframes', 'luts', 'layers', 'frame'];
+// Where those source files are: next to this file, or in /js/ when this runs from the bundled
+// build (/build/, made by tools/build.mjs), which keeps no separate files.
+const SOURCE_DIR = /\/build\//.test(import.meta.url) ? new URL('/js/', import.meta.url) : import.meta.url;
 let bundlePromise = null;
 
 function inlineModule(name, src) {
@@ -497,7 +500,7 @@ function inlineModule(name, src) {
 function frameBundle() {
   if (!bundlePromise) {
     bundlePromise = Promise.all(FRAME_MODULES.map(async (name) => {
-      const res = await fetch(new URL(`./${name}.js`, import.meta.url));
+      const res = await fetch(new URL(`./${name}.js`, SOURCE_DIR));
       if (!res.ok) throw new Error(`Could not load ${name}.js for the live wallpaper`);
       return inlineModule(name, await res.text());
     })).then((parts) => parts.join('\n')).catch((e) => {
