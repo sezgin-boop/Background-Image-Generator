@@ -24,6 +24,11 @@ export const RELEASES = [
         text: 'The first time you open the studio it starts on Phantom Arc, a deep blue eclipse that moves, instead of a still gradient. On the home page, Start creating opens the background playing at the top at that moment, so what you liked is what you get.',
       },
       {
+        icon: 'image', tone: 'amber', title: 'Share it in the showcase',
+        short: 'After an export, share a picture of your work: the ones we pick appear on hueloop.app.',
+        text: 'After you export an image or a video in the studio, or a post in Layouts, a small card asks whether you\'d like to share a picture of it in the Hueloop showcase, with your name or @handle if you like. We look at each one, and the ones we pick appear on the home page in What people make. Nothing is shared unless you tick the box and tap Share, and Don\'t ask again turns the question off.',
+      },
+      {
         icon: 'gauge', tone: 'blue', title: 'Faster to open',
         short: 'The studio and Layouts load a few files instead of nearly a hundred, and open almost at once on your next visit.',
         text: 'Each page now loads its code as a handful of compact files instead of up to a hundred small ones, and your browser keeps them, so coming back to the studio or Layouts only checks one small file before you\'re working. The top of the home page is tidier too: Open Studio leads, with Layouts and Edit beside it.',

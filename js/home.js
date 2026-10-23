@@ -1613,6 +1613,46 @@ async function heroIntro() {
   });
 }
 
+// ---- Made with Hueloop: approved work people shared (functions/api/showcase). The section stays
+// hidden until there are a few, so it never looks empty.
+
+const SHOWCASE_MIN = 4;
+async function setupShowcase() {
+  const section = $('#showcase');
+  if (!section) return;
+  let items = [];
+  try {
+    const res = await fetch('/api/showcase');
+    if (res.ok) items = (await res.json()).items || [];
+  } catch {
+    return;
+  }
+  if (items.length < SHOWCASE_MIN) return;
+  const known = new Set(SCENE_PRESETS.map((p) => p.id));
+  $('#showcase-grid').replaceChildren(...items.slice(0, 12).map((it) => {
+    const link = it.app === 'studio' && known.has(it.preset) ? `/backgrounds/${it.preset}` : '';
+    const el = document.createElement(link ? 'a' : 'figure');
+    el.className = 'sc-item';
+    if (link) el.href = link;
+    const img = document.createElement('img');
+    img.src = `/api/showcase/img/${it.id}`;
+    img.width = it.w;
+    img.height = it.h;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = it.name ? `${it.name}, made with Hueloop` : 'Made with Hueloop';
+    const cap = document.createElement('figcaption');
+    const who = document.createElement('span');
+    who.textContent = it.credit || 'Made with Hueloop';
+    const what = document.createElement('small');
+    what.textContent = it.app === 'layouts' ? 'Layouts' : 'Studio';
+    cap.append(who, what);
+    el.append(img, cap);
+    return el;
+  }));
+  section.hidden = false;
+}
+
 // ---- Start
 
 function start() {
@@ -1632,6 +1672,7 @@ function start() {
   setupFeatures();
   setupNews();
   setupGallery();
+  setupShowcase();
   bigLive($('.final'), $('#final-canvas'), 'ring-of-fire', { speed: 0.55, offset: 0.3 });
   setupMograph();
   setupApp();

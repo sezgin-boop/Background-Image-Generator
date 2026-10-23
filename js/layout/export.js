@@ -13,6 +13,7 @@ import { LAYOUT_EXPORTS_DAY } from '../pro.js';
 import { rgbaToI420, I420_COLOR_SPACE } from '../yuv.js';
 import { nextTask, encoderRoom } from '../yield.js';
 import { startJob } from '../ui/background-job.js';
+import { offerShowcase } from '../showcase.js';
 import { zipStore } from '../zip.js';
 import { formatById, pageBg, timelineLength } from './doc.js';
 import { drawPage, picturesReady, fontsReadyFor, bounds } from './draw.js';
@@ -725,6 +726,12 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
       if (saved) {
         const mb = (files.reduce((s, f) => s + f.blob.size, 0) / 1048576).toFixed(1);
         toast(`${files.length > 1 ? `${files.length} files` : kind === 'pdf' ? 'PDF' : kind === 'mp4' ? 'Video' : 'Picture'} ready · ${mb} MB`);
+        // Maybe share it in the showcase: the picture just made, or one of the page for a video or PDF.
+        const page = idx.includes(store.page) ? store.page : idx[0];
+        offerShowcase({
+          account, app: 'layouts', name: d.name || '',
+          picture: async () => (files[0].blob.type.startsWith('image/') ? files[0].blob : (await pagePictures(d, [page], { brand, scale: 1, format: 'jpg' }))[0].blob),
+        });
       }
     } catch (e) {
       if (e.name === 'AbortError') toast('Export cancelled');
