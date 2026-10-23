@@ -5,7 +5,7 @@
 // Settings (Cloudflare → your Pages project → Settings):
 //   DB          the D1 database binding
 //   STATS_KEY   (secret) any long random text; type it into hueloop.app/stats once to see the counts.
-//               Without it this answers 404.
+//               Without it this answers 404 and says the key is missing.
 
 import { json } from './license.js';
 import { readyEvents } from './event.js';
@@ -29,7 +29,8 @@ async function tryAll(stmt) {
 }
 
 export async function onRequestGet({ request, env }) {
-  if (!env.STATS_KEY) return json({ ok: false, error: 'Not found.' }, 404);
+  // Without the key the stats are off (and say so, without saying anything else about the site).
+  if (!env.STATS_KEY) return json({ ok: false, off: true, error: 'Stats are off: this deployment has no STATS_KEY secret (Cloudflare → the Pages project → Settings → Variables and Secrets, Production; then deploy again).' }, 404);
   const key = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!sameKey(key, env.STATS_KEY)) return json({ ok: false, error: 'That key isn’t right.' }, 401);
   if (!env.DB) return json({ ok: false, error: 'No database is connected (DB).' }, 503);
