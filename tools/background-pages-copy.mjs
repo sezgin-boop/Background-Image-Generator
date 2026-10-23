@@ -1,0 +1,203 @@
+// The words on the background pages (tools/make-background-pages.mjs): one page per collection of
+// presets (by its id in PRESET_CATEGORIES, js/presets.js). Collections not listed here get no page
+// of their own; their presets are still on the hub and on the other collections they belong to.
+
+export const COLLECTIONS = {
+  everyday: {
+    h1: 'Everyday backgrounds',
+    lede: 'Calm, useful backgrounds for phones, desktops, video calls and slides: soft gradients that move slowly enough to sit behind anything.',
+  },
+  clean: {
+    h1: 'Clean, minimal backgrounds',
+    lede: 'Quiet gradients, soft glass and simple shapes with plenty of room for your words. Made for slides, websites and product shots.',
+  },
+  gradient: {
+    h1: 'Animated gradient backgrounds',
+    lede: 'Mesh, radial and linear gradients that drift, breathe and loop: every color story from pastel to midnight, ready to change to your own colors.',
+  },
+  glass: {
+    h1: 'Glass backgrounds',
+    lede: 'Fluted, reeded, frosted and clear glass over glowing color. Light bends through the ribs as the gradient moves behind them.',
+  },
+  fluted: {
+    h1: 'Fluted glass backgrounds',
+    lede: 'Vertical glass ribs over deep, glowing color: the ribbed-glass look of hotel lobbies and perfume ads, slowly sliding as it plays.',
+  },
+  lumen: {
+    h1: 'Lumen glass backgrounds',
+    lede: 'Glowing pills, reeds and arches of glass lit from inside, like a product stage. Each one moves and every color can change.',
+  },
+  relief: {
+    h1: 'Sculpted light backgrounds',
+    lede: 'Soft wells, slabs, steps and arches carved out of light, in metal, stone and midnight tones: the calm 3D look of a product launch.',
+  },
+  cosmic: {
+    h1: 'Cosmic glow backgrounds',
+    lede: 'Eclipses, solar arcs, nebulae and event horizons glowing in the dark: dramatic backgrounds for launches, music and title screens.',
+  },
+  space: {
+    h1: 'Sun, moon & space backgrounds',
+    lede: 'Planets, eclipses, aurora skies and starfields that slowly turn and shimmer. For streams, album art, lock screens and openers.',
+  },
+  light: {
+    h1: 'Light & chrome backgrounds',
+    lede: 'Glowing halos, light strands, chrome arcs and beams on dark: the bright, sharp light of a keynote stage.',
+  },
+  chromatic: {
+    h1: 'Chromatic backgrounds',
+    lede: 'Prism orbs, spectrum eclipses and light slabs that split into color at the edges, like light through a lens.',
+  },
+  aura: {
+    h1: 'Aura backgrounds',
+    lede: 'Soft halos of color that glow, blur and breathe: the aura gradient look for wellness, music and personal brands.',
+  },
+  moodboard: {
+    h1: 'Moodboard backgrounds',
+    lede: 'Satin ribbons, glowing beams, chrome and aura rings: a hand-picked board of the looks people save and share.',
+  },
+  ambience: {
+    h1: 'Ambience backgrounds',
+    lede: 'Muted, blurred bands of color that drift on a diagonal: quiet backgrounds that set a mood without asking for attention.',
+  },
+  black: {
+    h1: 'Black backgrounds',
+    lede: 'Black and graphite smoke, veils and beams that move slowly in the dark. Elegant behind white type and bright product shots.',
+  },
+  film: {
+    h1: 'Film grain backgrounds',
+    lede: 'Grainy, blurred color with the soft texture of film: warm reds, cold blues and slow drifting light.',
+  },
+  crimson: {
+    h1: 'Crimson haze backgrounds',
+    lede: 'Grainy red, black and white flows with the glow of an old transmission, some with a CRT screen over them.',
+  },
+  longexp: {
+    h1: 'Long exposure backgrounds',
+    lede: 'Light trails, sparkler streaks and motion-blurred color, like a camera left open in the dark.',
+  },
+  lightgrid: {
+    h1: 'Light grid backgrounds',
+    lede: 'Glowing grids, blinds, edges and halftone over soft color: clean, technical backgrounds for products and slides.',
+  },
+  grid: {
+    h1: 'Grid & line backgrounds',
+    lede: 'Grids, contours, scan lines, crosses and marks over gradients: structured backgrounds for tech, design and data.',
+  },
+  shadow: {
+    h1: 'Shadow backgrounds',
+    lede: 'Palm leaves, window blinds and arches casting soft, swaying shadows on warm walls: the sunlit look of a slow afternoon.',
+  },
+  '3d': {
+    h1: '3D shape backgrounds',
+    lede: 'Glass plus signs, rings, stars and asterisks floating over color, reflecting and bending the gradient behind them.',
+  },
+  bubbles: {
+    h1: 'Bubble backgrounds',
+    lede: 'Soap bubbles, glossy spheres and magnifying glass orbs floating over soft color.',
+  },
+  thermal: {
+    h1: 'Thermal & warp backgrounds',
+    lede: 'Heat maps, infrared glow, molten silk and warped haze: color that bends and flows like heat.',
+  },
+  neon: {
+    h1: 'Neon backgrounds',
+    lede: 'Bright neon light on dark: glowing reeds, arches, halos and pools in electric violet, pink and blue.',
+  },
+  dots: {
+    h1: 'Dot & bokeh backgrounds',
+    lede: 'Bokeh lights, falling snow, stippled planets and dotted horizons over moving gradients.',
+  },
+  sparkle: {
+    h1: 'Sparkle backgrounds',
+    lede: 'Starry skies, glitter, stardust and twinkling crystals: backgrounds for celebrations, launches and the holidays.',
+  },
+  sheets: {
+    h1: 'Paper texture backgrounds',
+    lede: 'Crumpled, folded and torn paper in white, kraft, black and pastel, with soft light moving over it.',
+  },
+  paper: {
+    h1: 'Paper cut backgrounds',
+    lede: 'Layered paper hills, portals and arches with soft shadows between the layers, gently shifting.',
+  },
+  folds: {
+    h1: 'Flowing fold backgrounds',
+    lede: 'Smooth folds and curves of color that roll like fabric: calm, elegant and easy to write over.',
+  },
+  waves: {
+    h1: 'Pastel wave backgrounds',
+    lede: 'Layers of pastel silk waves in peach, mint, lavender and baby blue that roll slowly across the frame.',
+  },
+  petals: {
+    h1: 'Floral watercolor backgrounds',
+    lede: 'Watercolor peonies, irises, sprigs and blossoms that sway softly: pretty backgrounds for beauty, weddings and spring.',
+  },
+  'garden-haze': {
+    h1: 'Garden haze backgrounds',
+    lede: 'Grainy, motion-blurred flowers and light: the dreamy look of a garden photographed through movement.',
+  },
+  terra: {
+    h1: 'Moody botanical backgrounds',
+    lede: 'Dark watercolor anemones, ferns, poppies and canopies in ink and earth tones.',
+  },
+  sea: {
+    h1: 'Sea backgrounds',
+    lede: 'Soft seascapes with foam lines, glints and haze: calm water that moves slowly at the horizon.',
+  },
+  ocean: {
+    h1: 'Ocean from above backgrounds',
+    lede: 'Coasts, atolls, fjords and sandbanks seen from space, with surf that rolls in and out.',
+  },
+  ink: {
+    h1: 'Watercolor ink backgrounds',
+    lede: 'Tides of watercolor ink bleeding into paper: deep blues, sea foam and glacier whites.',
+  },
+  rust: {
+    h1: 'Rusted horizon backgrounds',
+    lede: 'Vertical bleeds and textured horizon bands in rust, copper, ochre and burgundy.',
+  },
+  earth: {
+    h1: 'Earth tone backgrounds',
+    lede: 'Stone, clay, sand, sage and driftwood: soft, natural color for calm brands and slow living.',
+  },
+  jewel: {
+    h1: 'Jewel tone backgrounds',
+    lede: 'Rich emerald, sapphire, amethyst, ruby and topaz gradients with a deep, polished glow.',
+  },
+  sorbet: {
+    h1: 'Sorbet pastel backgrounds',
+    lede: 'Strawberry milk, peach, pistachio and lavender: sweet pastel gradients that melt into each other.',
+  },
+  coastal: {
+    h1: 'Coastal backgrounds',
+    lede: 'Sea glass, lagoon, sandbar and salt air: the soft blues, greens and sand of the coast.',
+  },
+  cafe: {
+    h1: 'Café backgrounds',
+    lede: 'Latte, mocha, caramel, chai and matcha: warm, cozy gradients for coffee shops, bakeries and slow mornings.',
+  },
+  autumn: {
+    h1: 'Autumn backgrounds',
+    lede: 'Pumpkin, maple, cranberry, chestnut and harvest gold: warm fall gradients that glow.',
+  },
+  botanical: {
+    h1: 'Botanical green backgrounds',
+    lede: 'Moss, fern, eucalyptus, olive and pine: deep, calm greens for plant shops, wellness and nature.',
+  },
+  neutrals: {
+    h1: 'Neutral backgrounds',
+    lede: 'Ivory, oat, linen, greige and taupe: quiet neutral gradients that let your words and products lead.',
+  },
+  y2k: {
+    h1: 'Y2K chrome backgrounds',
+    lede: 'Holographic pearl, liquid silver, cyber pink and aqua holo: shiny, playful Y2K chrome.',
+  },
+};
+
+/** Questions on every background page ({name} is the background's name; the first answer depends on
+ * whether the background is free or Pro, see make-background-pages.mjs). */
+export const FAQ = [
+  ['Can I change the colors?', 'Yes, every color, and much more: the speed, the grain, the glass, the objects and the size. The Customize panel has the settings that matter most for {name}, and every other setting is one tab away.'],
+  ['What sizes can I download?', 'Any size: phone wallpaper (9:16), desktop (16:9), square, Instagram post and story, YouTube, presentation slides, or your own size in pixels.'],
+  ['Does the video loop?', 'Yes. Every Hueloop background is made to loop: the last frame leads straight back into the first, so it plays forever with no jump.'],
+  ['Can I use it for my business?', 'Yes. What you make in Hueloop is yours to use in your own posts, videos, websites, apps and products.'],
+];

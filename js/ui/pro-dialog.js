@@ -9,6 +9,7 @@ import { hydrate, clone } from '../state.js';
 import { renderThumbnail } from '../export.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { FREE_EXPORTS_DAY } from '../pro.js';
+import { track } from '../track.js';
 
 // Pro presets shown fanned out on the "Every Pro preset" tile.
 const PERK_PRESETS = ['chrome-ribbons', 'deep-spotlight', 'crimson-wave'];
@@ -58,6 +59,7 @@ export function createProDialog({ pro, me = null }) {
       class: `btn wide pro-buy-btn${best ? ' primary' : ''}`, href: url, target: '_blank', rel: 'noopener',
       onclick: () => {
         checkoutAt = Date.now();
+        track(`checkout_${best ? 'lifetime' : 'monthly'}`);
       },
     }, h('span', null, `Get ${name}`));
     buyLinks.push({ a, url });
@@ -82,6 +84,7 @@ export function createProDialog({ pro, me = null }) {
         if (wait) await new Promise((r) => setTimeout(r, wait));
         if (await pro.checkPurchase()) {
           checkoutAt = 0;
+          track('pro_on');
           toast('Payment confirmed. Welcome to Hueloop Pro: every feature is now unlocked.', { ms: 5000 });
           break;
         }

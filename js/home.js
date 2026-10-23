@@ -14,6 +14,7 @@ import { RELEASES, formatDate } from './whats-new.js';
 import { canInstall, install, onInstallChange, offerBanner } from './app-install.js';
 import { icon } from './ui/dom.js';
 import { staticThumb } from './preset-thumbs.js';
+import { track } from './track.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -235,6 +236,9 @@ function showHero(i, first = false) {
   hero.fadeIn = true;
   $('#hero-name').textContent = byId.get(id).name;
   $('#hero-open').href = studioLink(id);
+  // "Start creating" opens the studio on the background you are looking at.
+  const start = $('#hero-start');
+  if (start) start.href = studioLink(id);
   hero.dots.forEach((d, j) => {
     d.setAttribute('aria-selected', String(j === hero.i));
     d.style.setProperty('--fill', j < hero.i ? 1 : 0);
@@ -1588,6 +1592,7 @@ function setupPricing() {
   $$('[data-checkout]').forEach((a) => {
     const url = a.dataset.checkout === 'monthly' ? PRO.checkoutMonthly : PRO.checkoutLifetime;
     a.href = url || '/studio?upgrade';
+    a.addEventListener('click', () => track(`checkout_${a.dataset.checkout === 'monthly' ? 'monthly' : 'lifetime'}`));
   });
   const num = (s) => parseFloat(String(s).replace(/[^0-9.,]/g, '').replace(',', '.'));
   const months = Math.round(num(PRO.priceLifetime) / num(PRO.priceMonthly));
@@ -1635,3 +1640,7 @@ function start() {
 }
 
 start();
+
+// Counted for the site's stats (js/track.js): this visit, and "Start creating".
+track('view_home');
+document.getElementById('hero-start')?.addEventListener('click', () => track('cta_start'));

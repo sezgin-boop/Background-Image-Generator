@@ -7,6 +7,30 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-23',
+    date: '2026-10-23',
+    title: 'A page for every background',
+    summary: 'Every one of Hueloop\'s backgrounds now has its own page, moving live, with its colors by name, what you can change and backgrounds like it, grouped in collections at hueloop.app/backgrounds. The studio now opens on a moving background, Start creating opens the one you were looking at, and New shows the backgrounds of the last two weeks.',
+    items: [
+      {
+        icon: 'globe', tone: 'violet', title: 'A page for every background',
+        short: 'See any background move, its colors by name and what you can change, then open it in the studio or put it in a post.',
+        text: 'hueloop.app/backgrounds lists every background, in collections like Glass, Cosmic glow, Florals or Neutrals. Each one has its own page: it moves live (tap play on a phone), names its colors with their codes, says how long its loop is and what its Customize panel changes, and shows backgrounds like it. Open it in the studio, or Use it in a post to start a post in Layouts with it behind.',
+        try: { type: 'link', href: '/backgrounds/', label: 'See the backgrounds' },
+      },
+      {
+        icon: 'sparkles', tone: 'pink', title: 'A moving start',
+        short: 'The studio opens on Phantom Arc, and Start creating opens the background you were watching on the home page.',
+        text: 'The first time you open the studio it starts on Phantom Arc, a deep blue eclipse that moves, instead of a still gradient. On the home page, Start creating opens the background playing at the top at that moment, so what you liked is what you get.',
+      },
+      {
+        icon: 'tag', tone: 'mint', title: 'New means new',
+        short: 'The New tab and badges show the backgrounds added in the last two weeks.',
+        text: 'The New tab in the presets, and the New badges, now show the backgrounds added in the last two weeks (always at least the latest twelve), so it stays a short list of what\'s really new.',
+      },
+    ],
+  },
+  {
     id: '2026-10-22',
     date: '2026-10-22',
     title: 'Layouts on phones, easier',
@@ -966,7 +990,7 @@ const FEATURES = {
   film: '2026-10-01',
   pools: '2026-10-01',
 };
-const NEW_DAYS = 42;
+const NEW_DAYS = 14;
 
 export function isNew(key, now = Date.now()) {
   const d = FEATURES[key];

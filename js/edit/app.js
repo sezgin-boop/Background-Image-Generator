@@ -23,6 +23,10 @@ import { Develop, drawEdit } from './engine.js';
 import { CAMERAS, STOCKS, PROFILES, lutList, addLut, removeLut, getLut, cachedLut } from './film.js';
 import { FORMATS, TEXTURE_CHOICES, editDefaults, hydrateEdit, frameAspect, sizeFor } from './model.js';
 import { exportPhoto, exportClip, exportSize, clipSpan, openClip, EDIT_VIDEO_MAX } from './export.js';
+import { track } from '../track.js';
+
+// Counted for the site's stats (js/track.js).
+track('view_edit');
 
 rememberTool('edit');
 

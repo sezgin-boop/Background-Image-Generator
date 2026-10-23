@@ -16,6 +16,7 @@ import { h, icon, toast } from '../ui/dom.js';
 import { restoreAssets, addAsset, persistAsset, fileToDataUrl, onLayersChange, getAsset } from '../layers.js';
 import { isVideo, addVideoFile, restoreVideos, playerStates, syncPlayers, tickPlayers, hasVideos, videoCount, VIDEO_LIMITS, VIDEO_TYPES } from './media.js';
 import { hydrate } from '../state.js';
+import { SCENE_PRESETS } from '../presets.js';
 import { newDoc, hydrateDoc, docAssets, docVideos, pageBg, formatById, presetBg, timelineLength, brandKey } from './doc.js';
 import { LayoutStore } from './store.js';
 import { createBoard } from './board.js';
@@ -37,6 +38,10 @@ import { createOpenDialog } from './open-dialog.js';
 import { saveLayout, loadLayout } from './library.js';
 import { composePage } from './bg.js';
 import { createLayoutsPhone } from './phone.js';
+import { track } from '../track.js';
+
+// Counted for the site's stats (js/track.js).
+track('view_layouts');
 
 // The installed app opens here next time (see app.html).
 rememberTool('layouts');
@@ -941,7 +946,10 @@ async function main() {
   // ?format=<id> when it says (else an Instagram post, or carousel).
   const linkTpl = templateById(params.get('template') || '');
   const linkCar = linkTpl ? null : carouselById(params.get('carousel') || '');
-  if (params.has('from') || params.has('new') || linkTpl || linkCar) history.replaceState(null, '', location.pathname);
+  // A link from a background's page (hueloop.app/backgrounds/…): ?bg=<preset id> starts a new
+  // layout on that background.
+  const linkBg = SCENE_PRESETS.find((p) => p.id === params.get('bg'));
+  if (params.has('from') || params.has('new') || params.has('bg') || linkTpl || linkCar) history.replaceState(null, '', location.pathname);
   if (!handoff && (linkTpl || linkCar)) {
     const t = linkTpl || linkCar;
     const asked = formatById(params.get('format') || '');
@@ -955,6 +963,10 @@ async function main() {
   } else if (handoff === 'studio') {
     formats.open({ start: true });
     toast('Pick a format: your studio design becomes its background');
+  } else if (linkBg) {
+    pendingBg = presetBg(linkBg.id);
+    formats.open({ start: true });
+    toast(`Pick a format: ${linkBg.name} becomes its background`);
   } else if ((fresh && handoff !== true) || params.has('new')) formats.open({ start: true });
   templateFonts();
   void presetBg;

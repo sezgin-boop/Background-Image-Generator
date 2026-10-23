@@ -1,0 +1,80 @@
+/* Hueloop background pages (/backgrounds/…): made by tools/make-background-pages.mjs, on top of
+   css/templates.css. The preview at the top comes alive with js/preset-page.js. */
+
+/* ---- a background's page */
+.bg-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 36px; align-items: center; margin: 30px 0 40px; }
+.bg-stage { position: relative; margin: 0; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 22px; background: #111118; box-shadow: 0 0 0 1px var(--line-2), 0 40px 80px -30px rgba(0, 0, 0, 0.8); }
+.bg-stage img, .bg-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bg-stage canvas { opacity: 0; transition: opacity 0.6s var(--ease); }
+.bg-stage.live canvas { opacity: 1; }
+.bg-play {
+  position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 46px; height: 46px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(10, 10, 14, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); color: #fff; cursor: pointer;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: background 0.2s, transform 0.2s var(--ease);
+}
+.bg-play:hover { background: rgba(10, 10, 14, 0.75); transform: scale(1.05); }
+.bg-play svg { width: 20px; height: 20px; fill: currentColor; }
+.bg-play .i-pause, .bg-stage.playing .bg-play .i-play { display: none; }
+.bg-stage.playing .bg-play .i-pause { display: inline; }
+.bg-head h1 { font-size: clamp(38px, 4.6vw, 64px); line-height: 1; letter-spacing: -0.045em; text-wrap: balance; }
+.bg-head h1 span { display: block; margin-top: 8px; color: var(--muted); font-size: 0.42em; font-weight: 600; letter-spacing: -0.02em; }
+.bg-head .tp-lede { font-size: 17px; }
+.bg-price { margin-top: 14px; color: var(--muted); font-size: 13.5px; }
+
+.bg-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.bg-body > section { padding: 22px; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.bg-body h2 { margin-bottom: 14px; font-size: 22px; }
+.bg-body p { color: var(--ink-2); font-size: 15px; }
+.bg-body p + p { margin-top: 12px; }
+.bg-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.bg-swatches li { display: grid; grid-template-columns: 38px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
+.bg-swatches i { grid-row: span 2; width: 38px; height: 38px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.bg-swatches b { font-size: 14px; font-weight: 600; }
+.bg-swatches code { color: var(--muted); font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; }
+.bg-facts dl { display: grid; gap: 10px; margin: 0; }
+.bg-facts dl div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+.bg-facts dt { color: var(--muted); font-size: 14px; }
+.bg-facts dd { margin: 0; color: var(--ink-2); font-size: 14.5px; }
+.bg-facts a { color: #d6c8ff; }
+.bg-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bg-chips span { margin-right: 4px; color: var(--muted); font-size: 13px; }
+.bg-chips em { padding: 4px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 13.5px; font-style: normal; }
+.bg-uses ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bg-uses li { position: relative; padding-left: 22px; color: var(--ink-2); font-size: 15px; }
+.bg-uses li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 8px; height: 8px; border-radius: 50%; background: conic-gradient(from 200deg, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77); }
+
+/* ---- grids of backgrounds */
+.bg-related { margin-top: 60px; }
+.bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px 18px; }
+.bg-grid.small { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px 12px; }
+.bg-card { display: flex; flex-direction: column; gap: 9px; color: var(--ink); text-decoration: none; }
+.bg-card-img { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 10; border-radius: 14px; background: #121218; box-shadow: 0 0 0 1px var(--line), 0 18px 40px -18px rgba(0, 0, 0, 0.7); transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease); }
+.bg-card-img img { width: 100%; height: 100%; object-fit: cover; }
+.bg-card:hover .bg-card-img { transform: translateY(-3px); box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50px -18px rgba(124, 92, 255, 0.45); }
+.bg-card-name { padding: 0 2px; font-size: 14.5px; font-weight: 600; }
+.bg-grid.small .bg-card-name { font-size: 13.5px; }
+.bg-badge { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(10, 10, 14, 0.7); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.bg-badge.pro { background: linear-gradient(135deg, #7c5cff, #ff5e8a); }
+
+/* ---- hub: collections */
+.bg-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.bg-col { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); text-decoration: none; transition: background 0.25s, box-shadow 0.25s, transform 0.25s var(--ease); }
+.bg-col:hover { background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(180, 150, 255, 0.45); transform: translateY(-2px); }
+.bg-col-imgs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.bg-col-imgs img { aspect-ratio: 16 / 10; object-fit: cover; border-radius: 9px; }
+
+@media (max-width: 900px) {
+  .bg-hero { grid-template-columns: 1fr; gap: 24px; margin-top: 20px; }
+  .bg-body { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .bg-stage { border-radius: 16px; }
+  .bg-body > section { padding: 18px; }
+  .bg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; }
+  .bg-grid.small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bg-cols { grid-template-columns: 1fr; }
+  .bg-facts dl div { grid-template-columns: 92px 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bg-stage canvas, .bg-card-img, .bg-col, .bg-play { transition: none; }
+}

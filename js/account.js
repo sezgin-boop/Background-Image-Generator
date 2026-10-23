@@ -6,6 +6,7 @@
 
 import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, LAYOUT_EXPORTS_DAY } from './pro.js';
 import { cleanFavorites } from './favorites.js';
+import { track, appName } from './track.js';
 
 const API = '/api/account/';
 
@@ -174,12 +175,14 @@ export function createAccount({ pro, favorites }) {
   async function start(email) {
     const data = await call('start', { method: 'POST', body: { email } });
     if (!data.ok) throw new Error(data.error || 'Couldn’t send the code.');
+    track('signin_code');
     return data;
   }
 
   async function verify(email, code) {
     const data = await call('verify', { method: 'POST', body: { email, code, ...(saveSessionToken ? { client: 'token' } : {}) } });
     if (!data.signedIn) throw new Error(data.error || 'That code didn’t work.');
+    track('signin_done');
     if (data.sessionToken) keepToken(data.sessionToken);
     delete data.sessionToken;
     apply(data);
@@ -200,7 +203,13 @@ export function createAccount({ pro, favorites }) {
    * 'month' | 'layout-day' }. `app: 'layouts'` counts it against Layouts' own daily allowance.
    * Pro exports are unlimited and need no account.
    */
-  async function reserveExport(kind, { app = '' } = {}) {
+  async function reserveExport(kind, opts = {}) {
+    const res = await reserve(kind, opts);
+    // Counted for the site's stats: an export, or what stopped one (sign in first, a limit reached).
+    track(res.ok ? `export_${opts.app || appName()}` : `blocked_${String(res.reason || 'other').replace(/-/g, '_')}`);
+    return res;
+  }
+  async function reserve(kind, { app = '' } = {}) {
     if (pro.isPro()) return { ok: true, pro: true };
     if (enabled === null) await refresh();
     const layouts = app === 'layouts';
