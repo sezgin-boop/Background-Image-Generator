@@ -5,12 +5,13 @@ import { h, icon, toast, downloadBlob, slug } from './dom.js';
 import { addAsset, persistAsset, assetUrls, usedAssets } from '../layers.js';
 import {
   exportImage, exportVideo, exportGif, exportPack, exportHTML, exportFigmaSVG, exportPaletteCard, outputSize, sizeForShortSide, videoSupport,
-  videoBitrate, PACK_SIZES, renderPixels, renderThumbnail,
+  videoBitrate, PACK_SIZES, renderPixels, renderThumbnail, renderThumbnailAsync,
 } from '../export.js';
 import { luminance } from '../color-names.js';
 import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS } from '../codegen.js';
 import { encodeShare, hydrate, clone } from '../state.js';
 import { startJob } from './background-job.js';
+import { offerShowcase } from '../showcase.js';
 import { proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT, FREE_MAX_FPS, FREE_VIDEO_QUALITY, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
 import { ALL_SIZES } from '../presets.js';
@@ -100,6 +101,15 @@ function progressUI() {
       el.hidden = true;
     },
   };
+}
+
+/** A still of a design (its first frame), 960 px on the long side: what the showcase gets for a video. */
+async function stillOf(st) {
+  const s = clone(st);
+  const k = 960 / Math.max(s.canvas.width, s.canvas.height);
+  s.canvas.width = Math.max(64, Math.round(s.canvas.width * k));
+  s.canvas.height = Math.max(64, Math.round(s.canvas.height * k));
+  return (await fetch(await renderThumbnailAsync(s, s.canvas.width, s.canvas.height))).blob();
 }
 
 export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion, pro, account }) {
@@ -1026,7 +1036,10 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
         ? { ...(await exportFigmaSVG(shaped(store.state), getLoopT(), { ...opts, model: free ? null : codeModel() })), ext: 'svg' }
         : await exportImage(shaped(store.state), getLoopT(), { ...opts, format: prefs.format, quality: prefs.quality });
       saved = await downloadBlob(res.blob, `${slug(store.state.name)}-${res.width}x${res.height}.${res.ext}`);
-      if (saved) toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
+      if (saved) {
+        toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
+        if (res.ext !== 'svg') offerShowcase({ account, app: 'studio', preset: store.state.preset, name: store.state.name, picture: () => res.blob });
+      }
     } catch (e) {
       console.error(e);
       toast(e.message || 'Image export failed', { error: true });
@@ -1165,6 +1178,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       } else {
         toast(`Saved ${res.ext.toUpperCase()} · ${res.width}×${res.height} · ${mb} MB`);
       }
+      if (saved) offerShowcase({ account, app: 'studio', preset: st.preset, name: st.name, picture: () => stillOf(st) });
     } catch (e) {
       if (e.name === 'AbortError') toast('Export cancelled');
       else {
