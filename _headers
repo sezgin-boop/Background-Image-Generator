@@ -4,6 +4,12 @@
   Cache-Control: public, max-age=0, must-revalidate
 /css/*
   Cache-Control: public, max-age=0, must-revalidate
+# The bundled code (tools/build.mjs): each page's own file is checked on every visit; the parts it
+# loads have their contents' fingerprint in their names, so they never change and are kept a year.
+/build/app/*
+  Cache-Control: public, max-age=0, must-revalidate
+/build/chunks/*
+  Cache-Control: public, max-age=31536000, immutable
 /
   Cache-Control: public, max-age=0, must-revalidate
 /index.html

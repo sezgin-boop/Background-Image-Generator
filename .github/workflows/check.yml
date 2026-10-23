@@ -1,0 +1,51 @@
+# On every pull request (and push to main): the code bundle matches the source, the server functions
+# parse, and the site works in a real browser (tools/smoke-test.mjs). A failure shows on the pull
+# request before it can reach hueloop.app; the screenshots of what failed are attached to the run.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+
+      - name: Install the tools
+        working-directory: tools
+        run: npm ci
+
+      - name: The bundle (build/) matches js/
+        run: node tools/build.mjs --check
+
+      - name: The server functions parse
+        run: for f in $(find functions -name '*.js'); do node --check "$f" || exit 1; done
+
+      - name: Install Chromium
+        working-directory: tools
+        run: npx playwright install --with-deps chromium
+
+      - name: The site works in a browser
+        run: node tools/smoke-test.mjs
+
+      - name: Screenshots of what failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-results
+          path: tools/smoke-results/
+          if-no-files-found: ignore
