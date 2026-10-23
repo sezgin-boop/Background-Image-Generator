@@ -20,6 +20,10 @@ import { createAccountDialog } from '../ui/account-dialog.js';
 import { createFavorites } from '../favorites.js';
 import { h, icon, toast, downloadBlob, slug } from '../ui/dom.js';
 import { createBridge } from './bridge.js';
+import { track } from '../track.js';
+
+// Counted for the site's stats (js/track.js).
+track('view_plugin');
 
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'hueloop:plugin:session';

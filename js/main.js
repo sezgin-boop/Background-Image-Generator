@@ -40,6 +40,10 @@ import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
 import { createPhoneStudio } from './ui/phone-studio.js';
 import { createTour } from './ui/tour.js';
+import { track } from './track.js';
+
+// Counted for the site's stats (js/track.js).
+track('view_studio');
 
 // The installed app opens here next time (see app.html).
 rememberTool('studio');
@@ -59,6 +63,7 @@ function presetState(p, keepCanvas) {
 const LAYOUT_EDIT = 'hueloop:layout:bg-edit';
 const LAYOUT_DONE = 'hueloop:layout:bg-done';
 const LAYOUT_FROM = 'hueloop:layout:from-studio';
+const FIRST_PRESET = 'aura-phantom-arc';
 
 async function initialState() {
   if (new URLSearchParams(location.search).has('layoutbg')) {
@@ -86,7 +91,8 @@ async function initialState() {
   } catch {
     /* storage unavailable */
   }
-  return { state: presetState(SCENE_PRESETS[0]), from: 'default' };
+  // A first visit opens on a showpiece that moves (the home page's first), not a quiet one.
+  return { state: presetState(SCENE_PRESETS.find((p) => p.id === FIRST_PRESET) || SCENE_PRESETS[0]), from: 'default' };
 }
 
 function showFatal(message) {

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Hueloop stats</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <style>
+    :root { color-scheme: dark; --bg: #09090d; --card: #14141b; --line: rgba(255, 255, 255, 0.09); --text: #f2f2f7; --muted: #9d9dac; --accent: #a78bfa; --pink: #ff5e8a; --green: #6ee7b7; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+    main { max-width: 1080px; margin: 0 auto; padding: 28px 16px 60px; }
+    h1 { margin: 0 0 4px; font-size: 24px; }
+    h2 { margin: 28px 0 10px; font-size: 15px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+    .sub { margin: 0 0 18px; color: var(--muted); }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
+    button, select, input { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--text); font: inherit; }
+    button { cursor: pointer; }
+    input { width: min(360px, 100%); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+    .card { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+    .card b { display: block; font-size: 26px; line-height: 1.1; }
+    .card span { color: var(--muted); font-size: 12.5px; }
+    .card small { display: block; margin-top: 4px; color: var(--muted); font-size: 11.5px; }
+    .funnel { display: grid; gap: 6px; }
+    .step { display: grid; grid-template-columns: 170px 1fr 120px; gap: 10px; align-items: center; }
+    .step i { display: block; height: 22px; border-radius: 6px; background: linear-gradient(90deg, var(--accent), var(--pink)); min-width: 2px; }
+    .step em { color: var(--muted); font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+    .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; position: sticky; top: 0; background: var(--card); }
+    tr:last-child td { border-bottom: 0; }
+    .chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+    .chart div { flex: 1; min-width: 3px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, var(--accent), rgba(167, 139, 250, 0.35)); position: relative; }
+    .chart div:hover::after { content: attr(data-t); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding: 3px 6px; border-radius: 6px; background: #000; font-size: 11px; white-space: nowrap; }
+    .err { color: var(--pink); }
+    .note { color: var(--muted); font-size: 12.5px; }
+    @media (max-width: 560px) { .step { grid-template-columns: 110px 1fr 90px; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Hueloop stats</h1>
+  <p class="sub">Anonymous counts: no cookies, no IP addresses, nobody's identity. Bots and local copies aren't counted.</p>
+  <form class="bar" id="login" hidden>
+    <input id="key" type="password" placeholder="Stats key (STATS_KEY)" autocomplete="current-password">
+    <button type="submit">Show</button>
+  </form>
+  <div class="bar" id="controls" hidden>
+    <select id="days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+    <button id="refresh" type="button">Refresh</button>
+    <button id="forget" type="button">Forget the key on this device</button>
+  </div>
+  <p id="msg" class="note"></p>
+  <div id="out"></div>
+</main>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const KEY = 'hueloop:stats-key';
+  let key = '';
+  try { key = localStorage.getItem(KEY) || ''; } catch { /* no storage */ }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const fmt = (n) => Number(n || 0).toLocaleString('en');
+  const pct = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : '–');
+
+  // What the event names mean, in the order they are shown.
+  const LABELS = {
+    view_home: 'Home page', view_studio: 'Studio opened', view_layouts: 'Layouts opened', view_edit: 'Edit opened',
+    view_templates: 'Template pages', view_backgrounds: 'Background pages', view_plugin: 'Plugin page',
+    cta_start: 'Home: Start creating', cta_background: 'Background page: Open in studio', cta_background_layouts: 'Background page: Use in a post',
+    export_studio: 'Exports · studio', export_layouts: 'Exports · Layouts', export_edit: 'Exports · Edit', export_plugin: 'Exports · plugin',
+    blocked_signin: 'Export asked to sign in', blocked_day: 'Hit the daily limit', blocked_month: 'Hit the monthly limit', blocked_layout_day: 'Hit the Layouts daily limit',
+    signin_code: 'Sign-in code sent', signin_done: 'Signed in',
+    checkout_monthly: 'Checkout · Monthly', checkout_lifetime: 'Checkout · Lifetime', pro_on: 'Pro turned on',
+    ai_create: 'Created with AI',
+  };
+
+  async function load() {
+    $('msg').textContent = 'Loading…';
+    $('out').replaceChildren();
+    let res;
+    try {
+      res = await fetch(`/api/stats?days=${$('days').value}`, { headers: { Authorization: `Bearer ${key}` }, cache: 'no-store' });
+    } catch {
+      $('msg').textContent = 'Couldn’t reach the server.';
+      return;
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      $('msg').innerHTML = `<span class="err">${esc(data?.error || `Error ${res.status}`)}</span>`;
+      if (res.status === 401) showLogin();
+      return;
+    }
+    $('msg').textContent = `Since ${data.since} · updated ${new Date().toLocaleTimeString()}`;
+    render(data);
+  }
+
+  function render(data) {
+    const totals = {};
+    const byDay = {};
+    const dev = {};
+    for (const r of data.events) {
+      totals[r.name] = (totals[r.name] || 0) + r.n;
+      dev[r.name] ||= { d: 0, m: 0 };
+      dev[r.name][r.device] += r.n;
+      (byDay[r.day] ||= {})[r.name] = (byDay[r.day][r.name] || 0) + r.n;
+    }
+    const sum = (prefix) => Object.entries(totals).filter(([k]) => k.startsWith(prefix)).reduce((s, [, v]) => s + v, 0);
+    const views = sum('view_');
+    const opens = (totals.view_studio || 0) + (totals.view_layouts || 0) + (totals.view_edit || 0);
+    const exportsN = sum('export_');
+    const signins = totals.signin_done || 0;
+    const checkouts = sum('checkout_');
+    const newAccounts = Object.values(data.accounts.new).reduce((s, v) => s + v, 0);
+    const phoneShare = (() => {
+      let m = 0;
+      let all = 0;
+      for (const [k, v] of Object.entries(dev)) if (k.startsWith('view_')) { m += v.m; all += v.d + v.m; }
+      return all ? Math.round((m / all) * 100) : 0;
+    })();
+
+    const card = (n, label, small = '') => `<div class="card"><b>${fmt(n)}</b><span>${esc(label)}</span>${small ? `<small>${esc(small)}</small>` : ''}</div>`;
+    const days = [];
+    for (let t = Date.parse(`${data.since}T00:00:00Z`); t <= Date.now(); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
+    const viewsOf = (d) => Object.entries(byDay[d] || {}).filter(([k]) => k.startsWith('view_')).reduce((s, [, v]) => s + v, 0);
+    const maxV = Math.max(1, ...days.map(viewsOf));
+    const funnel = [
+      ['Page views', views], ['Opened an app', opens], ['Exported', exportsN], ['Signed in', signins], ['Went to checkout', checkouts],
+    ];
+    const names = [...Object.keys(LABELS).filter((k) => totals[k] != null), ...Object.keys(totals).filter((k) => !LABELS[k]).sort()];
+    const recentDays = days.slice(-14).reverse();
+    $('out').innerHTML = `
+      <div class="cards">
+        ${card(views, 'Page views', `${phoneShare}% on phones`)}
+        ${card(opens, 'App opens', 'Studio, Layouts and Edit')}
+        ${card(exportsN, 'Exports')}
+        ${card(signins, 'Sign-ins', `${fmt(newAccounts)} new accounts`)}
+        ${card(checkouts, 'Checkout clicks')}
+        ${card(data.accounts.total, 'Accounts in all', `${fmt(data.accounts.pro)} with Pro`)}
+      </div>
+      <h2>Page views by day</h2>
+      <div class="chart">${days.map((d) => `<div style="height:${(viewsOf(d) / maxV) * 100}%" data-t="${d}: ${fmt(viewsOf(d))}"></div>`).join('')}</div>
+      <h2>From a view to a sale</h2>
+      <div class="funnel">${funnel.map(([l, n], i) => `<div class="step"><span>${esc(l)}</span><i style="width:${views ? Math.max(0.5, (n / views) * 100) : 0}%"></i><em>${fmt(n)}${i ? ` · ${pct(n, funnel[i - 1][1])}` : ''}</em></div>`).join('')}</div>
+      <h2>Every event</h2>
+      <div class="wrap"><table><thead><tr><th>Event</th><th>Total</th><th>Computers</th><th>Phones</th>${recentDays.map((d) => `<th>${d.slice(5)}</th>`).join('')}</tr></thead><tbody>
+        ${names.map((k) => `<tr><td>${esc(LABELS[k] || k)}</td><td><b>${fmt(totals[k])}</b></td><td>${fmt(dev[k]?.d)}</td><td>${fmt(dev[k]?.m)}</td>${recentDays.map((d) => `<td>${fmt(byDay[d]?.[k])}</td>`).join('')}</tr>`).join('') || '<tr><td>Nothing counted yet</td></tr>'}
+      </tbody></table></div>
+      <h2>Where visits come from</h2>
+      <div class="wrap"><table><thead><tr><th>Site or campaign</th><th>Visits</th></tr></thead><tbody>
+        ${data.refs.map((r) => `<tr><td>${esc(r.source)}</td><td>${fmt(r.n)}</td></tr>`).join('') || '<tr><td>No visits from other sites yet</td><td></td></tr>'}
+      </tbody></table></div>
+      <p class="note">Visits typed in or from apps that hide where they came from aren’t listed above. Add <code>?utm_source=instagram</code> (or any name) to links you post to see them here.</p>`;
+  }
+
+  function showLogin() {
+    $('login').hidden = false;
+    $('controls').hidden = true;
+  }
+  $('login').addEventListener('submit', (e) => {
+    e.preventDefault();
+    key = $('key').value.trim();
+    if (!key) return;
+    try { localStorage.setItem(KEY, key); } catch { /* kept for this visit only */ }
+    $('login').hidden = true;
+    $('controls').hidden = false;
+    load();
+  });
+  $('days').addEventListener('change', load);
+  $('refresh').addEventListener('click', load);
+  $('forget').addEventListener('click', () => {
+    try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
+    key = '';
+    $('out').replaceChildren();
+    $('msg').textContent = '';
+    showLogin();
+  });
+  if (key) {
+    $('controls').hidden = false;
+    load();
+  } else showLogin();
+</script>
+</body>
+</html>

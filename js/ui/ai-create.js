@@ -11,6 +11,7 @@ import { presetCatalog } from '../ai-catalog.js';
 import { describeDesign, applyVariation } from './variation-maker.js';
 import { palettesFromImage } from '../palettes.js';
 import { renderThumbnailAsync } from '../export.js';
+import { track } from '../track.js';
 
 const REF_MAX = 1024; // longest side of the picture sent to the AI
 
@@ -255,6 +256,7 @@ export function aiCreator({ store, account, pro, applyPreset, saveDesign }) {
   let startDepth = -1;
   /** The AI's colors and settings, and the parts it rebuilt, as one Undo step. */
   function applyAi(v) {
+    track('ai_create');
     if (v.compose) store.update((s) => applyCompose(s, v.compose), { path: '*' });
     applyVariation(store, v);
   }

@@ -6992,3 +6992,18 @@ export const SCENE_PRESETS = [
     ],
   },
 ];
+
+// "New": presets added in the last two weeks (and always the dozen newest, so the New shelf is
+// never empty), worked out from each preset's `added` date rather than kept as a tag that
+// never comes off. Every other "new" tag is dropped.
+export const NEW_PRESET_DAYS = 14;
+{
+  const now = Date.now();
+  const dated = SCENE_PRESETS.filter((p) => p.added).sort((a, b) => b.added.localeCompare(a.added));
+  const newest = new Set(dated.slice(0, 12));
+  for (const p of SCENE_PRESETS) {
+    const recent = !!p.added && now - Date.parse(`${p.added}T00:00:00Z`) < NEW_PRESET_DAYS * 864e5;
+    const tags = (p.tags || []).filter((t) => t !== 'new');
+    p.tags = recent || newest.has(p) ? [...tags, 'new'] : tags;
+  }
+}

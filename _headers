@@ -45,6 +45,10 @@
   Cache-Control: public, max-age=86400
 /templates/og/*
   Cache-Control: public, max-age=86400
+# Pictures on the background pages (/backgrounds/…, remade by tools/make-background-pages.mjs when a
+# preset changes): their links carry the preset's fingerprint (?v=...), so they can be kept long.
+/backgrounds/img/*
+  Cache-Control: public, max-age=2592000
 # Ready-made preset thumbnails: their links carry the preset's fingerprint (?v=...), so they can
 # be kept for a long time.
 /thumbs/*

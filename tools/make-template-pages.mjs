@@ -1,7 +1,8 @@
 // Makes the template pages search engines can find: /templates/ (every kind), a page per line of
 // work (/templates/fitness…) and per format (/templates/instagram-story…). Each shows pictures of
 // the real templates (drawn by the app itself, templates/img/*.webp) that open in Layouts with one
-// click, and has a picture for sharing (templates/og/*.jpg). Also writes sitemap.xml.
+// click, and has a picture for sharing (templates/og/*.jpg). Also writes sitemap-templates.xml
+// (tools/sitemap.mjs).
 //
 //   python3 -m http.server 8123 &          (from the repository root; or any static server)
 //   node tools/make-template-pages.mjs [http://127.0.0.1:8123] [--html-only] [--redraw]
@@ -13,6 +14,7 @@ import { chromium } from 'playwright';
 import fs from 'fs';
 import path from 'path';
 import { NICHE_PAGES, FORMAT_PAGES, FAQ } from './template-pages-copy.mjs';
+import { writeSitemap } from './sitemap.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const args = process.argv.slice(2);
@@ -23,7 +25,6 @@ const SITE = 'https://hueloop.app';
 const OUT = path.join(root, 'templates');
 const IMG = path.join(OUT, 'img');
 const OG = path.join(OUT, 'og');
-const today = new Date().toISOString().slice(0, 10);
 fs.mkdirSync(IMG, { recursive: true });
 fs.mkdirSync(OG, { recursive: true });
 
@@ -278,6 +279,7 @@ function head({ title, desc, url, og, ld }) {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Outfit:wght@600;700;800;900&amp;display=swap">
   <link rel="stylesheet" href="/css/templates.css">
   <script type="application/ld+json">${JSON.stringify(ld)}</script>
+  <script type="module">import { track } from '/js/track.js'; track('view_templates');</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -285,6 +287,7 @@ function head({ title, desc, url, og, ld }) {
     <a class="wordmark" href="/" aria-label="Hueloop home">${WORDMARK}</a>
     <nav class="nav-links" aria-label="Site">
       <a href="/templates/">Templates</a>
+      <a href="/backgrounds/">Backgrounds</a>
       <a href="/layouts">Layouts</a>
       <a href="/studio">Studio</a>
       <a href="/#pricing">Pricing</a>
@@ -303,7 +306,7 @@ function foot() {
     <nav class="foot-cols" aria-label="Footer">
       <div><h4>Templates</h4>${nicheList.map((n) => `<a href="/templates/${NICHE_PAGES[n.id].slug}">${esc(NICHE_PAGES[n.id].short)}</a>`).join('')}</div>
       <div><h4>Formats</h4>${FORMAT_PAGES.map((P) => `<a href="/templates/${P.slug}">${esc(P.short)}</a>`).join('')}</div>
-      <div><h4>Hueloop</h4><a href="/layouts">Layouts</a><a href="/studio">Studio</a><a href="/#pricing">Pricing</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
+      <div><h4>Hueloop</h4><a href="/layouts">Layouts</a><a href="/studio">Studio</a><a href="/backgrounds/">Backgrounds</a><a href="/#pricing">Pricing</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
     </nav>
     <p class="copy">© 2026 Hueloop. All rights reserved.</p>
   </footer>
@@ -451,12 +454,8 @@ ${foot()}`;
 
 // ---------------------------------------------------------------- sitemap
 
-const urls = [`${SITE}/`, `${SITE}/studio`, `${SITE}/layouts`, `${SITE}/templates/`, ...pages.map(urlOf)];
-fs.writeFileSync(path.join(root, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}
-</urlset>
-`);
+const urls = pages.map(urlOf);
+writeSitemap(root, 'templates', urls);
 
 await browser.close();
-console.log(`${written.length} pages, ${allCards.length} pictures, sitemap.xml with ${urls.length} addresses`);
+console.log(`${written.length} pages, ${allCards.length} pictures, sitemap-templates.xml with ${urls.length} addresses`);
