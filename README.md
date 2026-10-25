@@ -534,6 +534,7 @@ functions/api/event.js  Cloudflare Pages Function: adds those counts up per day 
 functions/api/stats.js  Cloudflare Pages Function: the counts for hueloop.app/stats (stats.html), with the STATS_KEY secret
 functions/api/showcase/  Cloudflare Pages Function: the showcase (pictures people shared, their review, the approved list)
 js/showcase.js          The "Show it in the Hueloop showcase?" card after an export (studio and Layouts)
+tools/make-reels.mjs    Makes the promo reels (tools/reels/: 1080×1920 MP4s with a hook that says what Hueloop is and a moving end card with hueloop.app) into tools/reels/out/
 tools/make-samples.mjs  Makes samples/ from Hueloop presets (and the kits' presets with 3D shapes), real layouts, and the walls of the home page's Make a post scene; --only=walls makes one part
 vendor/                 mp4-muxer and webm-muxer (MIT) for video containers
 functions/api/license.js  Cloudflare Pages Function: checks Pro license keys with Lemon Squeezy and signs license tokens

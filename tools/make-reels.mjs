@@ -1,0 +1,65 @@
+// Makes the Hueloop reels (tools/reels/reels.js) as MP4 files for Instagram Reels, TikTok and
+// YouTube Shorts (1080 × 1920, 30 fps, silent: add music in the app), with a cover picture each.
+// Each opens on a hook that says what Hueloop is, and ends on a moving end card with the address.
+//
+//   node tools/make-reels.mjs                         every reel, into tools/reels/out/
+//   node tools/make-reels.mjs --only=showcase         one reel
+//   node tools/make-reels.mjs --only=showcase --at=1.5,6,13   just those moments, as pictures
+//   --out=<folder>                                    somewhere else
+
+import { chromium } from 'playwright';
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const OUT = path.resolve(arg('out') || path.join(root, 'tools', 'reels', 'out'));
+const at = arg('at');
+const { REELS } = await import(path.join(root, 'tools/reels/reels.js'));
+const names = arg('only') ? arg('only').split(',') : Object.keys(REELS);
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const server = http.createServer((q, r) => {
+  const c = decodeURIComponent(q.url.split('?')[0]);
+  const p = path.join(root, c);
+  if (c.includes('..') || !fs.existsSync(p) || !fs.statSync(p).isFile()) {
+    r.writeHead(404);
+    return r.end();
+  }
+  r.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
+  fs.createReadStream(p).pipe(r);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${server.address().port}`;
+
+const exe = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p) && fs.statSync(p).isFile());
+// A real graphics chip makes this much faster; without one, Chromium draws in software.
+const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+fs.mkdirSync(OUT, { recursive: true });
+for (const name of names) {
+  if (!REELS[name]) throw new Error(`No reel called ${name}: ${Object.keys(REELS).join(', ')}`);
+  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 400, height: 600 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.error(`  ${name}: ${e.message}`));
+  const saved = [];
+  page.on('download', async (d) => {
+    const file = path.join(OUT, d.suggestedFilename());
+    saved.push(d.saveAs(file).then(() => file));
+  });
+  await page.goto(`${BASE}/tools/reels/reel.html?reel=${name}${at ? `&at=${at}` : ''}`);
+  await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
+  const t0 = Date.now();
+  const tick = setInterval(async () => {
+    const p = await page.evaluate(() => window.__progress || 0).catch(() => 0);
+    if (p) process.stdout.write(`\r  ${name}: ${Math.round(p * 100)}%`);
+  }, 5000);
+  const res = await page.evaluate(() => window.__run());
+  clearInterval(tick);
+  await page.waitForTimeout(500);
+  const files = await Promise.all(saved);
+  console.log(`\r${name}: ${res.seconds.toFixed(1)} s reel, made in ${Math.round((Date.now() - t0) / 1000)} s\n  ${files.map((f) => path.relative(process.cwd(), f)).join('\n  ')}`);
+  await ctx.close();
+}
+await browser.close();
+server.close();
