@@ -1,17 +1,22 @@
-// Packs the After Effects panel (integrations/after-effects) into the zip people download from
-// hueloop.app/downloads/hueloop-after-effects.zip: one folder, with the installers kept runnable on
-// a Mac. The zip comes out the same byte for byte from the same files, so it can be checked.
+// Packs what people download from hueloop.app/plugins:
+//   downloads/hueloop-after-effects.zip   the After Effects panel (integrations/after-effects), as
+//                                          one folder, with the installers kept runnable on a Mac
+//   downloads/hueloop-claude.mcpb         the Hueloop connector for the Claude desktop app
+//                                          (integrations/claude): a zip with manifest.json on top,
+//                                          which Claude installs with a double-click
+// Each comes out the same byte for byte from the same files, so it can be checked.
 //
-//   node tools/pack-after-effects.mjs           after changing anything in integrations/after-effects
-//   node tools/pack-after-effects.mjs --check   fails if the zip isn't what the folder makes
+//   node tools/pack-downloads.mjs           after changing anything in those folders
+//   node tools/pack-downloads.mjs --check   fails if a download isn't what its folder makes
 
 import fs from 'fs';
 import path from 'path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const SRC = path.join(root, 'integrations', 'after-effects');
-const OUT = path.join(root, 'downloads', 'hueloop-after-effects.zip');
-const FOLDER = 'Hueloop for After Effects';
+const PACKS = [
+  { src: 'integrations/after-effects', out: 'downloads/hueloop-after-effects.zip', folder: 'Hueloop for After Effects' },
+  { src: 'integrations/claude', out: 'downloads/hueloop-claude.mcpb', folder: '' },
+];
 /** The developer notes stay in the repository. */
 const SKIP = new Set(['README.md']);
 
@@ -36,14 +41,14 @@ function walk(dir, rel = '') {
 }
 
 /** A stored (uncompressed) zip; files made by Unix, so their permissions travel with them. */
-function zip(files) {
+function zip(files, folder) {
   // 1 January 2026, 00:00 (a fixed time, so the zip is the same each time).
   const date = ((2026 - 1980) << 9) | (1 << 5) | 1;
   const local = [];
   const central = [];
   let offset = 0;
   for (const f of files) {
-    const name = Buffer.from(`${FOLDER}/${f.name}`, 'utf8');
+    const name = Buffer.from(folder ? `${folder}/${f.name}` : f.name, 'utf8');
     const exec = /\.command$/.test(f.name);
     const mode = (exec ? 0o100755 : 0o100644) >>> 0;
     const crc = crc32(f.data);
@@ -87,15 +92,20 @@ function zip(files) {
   return Buffer.concat([...local, dir, end]);
 }
 
-const made = zip(walk(SRC));
-if (process.argv.includes('--check')) {
-  if (!fs.existsSync(OUT) || !made.equals(fs.readFileSync(OUT))) {
-    console.error('downloads/hueloop-after-effects.zip is out of date; run node tools/pack-after-effects.mjs and commit it');
-    process.exit(1);
+const check = process.argv.includes('--check');
+let bad = 0;
+for (const p of PACKS) {
+  const made = zip(walk(path.join(root, p.src)), p.folder);
+  const out = path.join(root, p.out);
+  if (check) {
+    if (!fs.existsSync(out) || !made.equals(fs.readFileSync(out))) {
+      console.error(`${p.out} is out of date; run node tools/pack-downloads.mjs and commit it`);
+      bad++;
+    } else console.log(`${p.out} matches ${p.src}`);
+  } else {
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, made);
+    console.log(`${p.out} · ${(made.length / 1024).toFixed(0)} KB`);
   }
-  console.log('downloads/hueloop-after-effects.zip matches integrations/after-effects');
-} else {
-  fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  fs.writeFileSync(OUT, made);
-  console.log(`downloads/hueloop-after-effects.zip · ${(made.length / 1024).toFixed(0)} KB`);
 }
+if (bad) process.exit(1);

@@ -8,6 +8,7 @@
 import { h, icon, toast } from './dom.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { presetCatalog } from '../ai-catalog.js';
+import { layoutOf, applyCompose, BLANK } from '../ai-design.js';
 import { describeDesign, applyVariation } from './variation-maker.js';
 import { palettesFromImage } from '../palettes.js';
 import { renderThumbnailAsync } from '../export.js';
@@ -62,61 +63,6 @@ async function readReference(file) {
     URL.revokeObjectURL(url);
   }
 }
-
-const OBJECT_LAYERS = (s) => [
-  ...(s.elements || []).map((e) => e.type),
-  ...(s.patterns || []).map((p) => `${p.type} pattern`),
-  ...(s.dots?.on ? ['dots'] : []),
-  ...(s.glitter?.amount > 0 ? ['glitter'] : []),
-  ...(s.shapes?.length ? ['drawn shapes'] : []),
-  ...(s.shadows?.on ? ['cast shadows'] : []),
-];
-
-/** How a design is built, for the AI: its background, glass, objects and effects. */
-function layoutOf(s) {
-  const g = s.glass || {};
-  return {
-    background: { mode: s.shape?.mode, style: Object.keys(s.style || {})[0] || undefined, angle: s.shape?.angle, points: (s.gradient?.stops || []).map((p) => ({ color: p.color, x: p.x, y: p.y })) },
-    glass: !g.style || g.style === 'none' ? { style: 'none' } : { style: g.style, count: g.count, strength: g.strength, curve: g.curve, light: g.light, shadow: g.shadow, angle: g.angle, wave: g.wave, irregular: g.irregular },
-    objects: OBJECT_LAYERS(s),
-    effects: { grain: s.effects?.grain, glow: s.effects?.glow, vignette: s.effects?.vignette, warp: s.distort?.warp },
-  };
-}
-
-/** Put the parts the AI rebuilt (see functions/api/ai.js, cleanCompose) on the design. */
-function applyCompose(s, c) {
-  const bg = c.background;
-  if (bg.mode !== 'keep' && bg.points.length >= 2) {
-    s.shape.mode = bg.mode;
-    if (bg.mode === 'linear') s.shape.angle = bg.angle;
-    s.gradient.stops = bg.points.map((p, i) => ({ id: i + 1, pos: i / (bg.points.length - 1), color: p.color, x: p.x, y: p.y }));
-  }
-  if (c.glass.style === 'none') s.glass.style = 'none';
-  else if (c.glass.style !== 'keep') Object.assign(s.glass, c.glass);
-  if (c.objects === 'remove') {
-    s.elements = [];
-    s.patterns = [];
-    s.shapes = [];
-    if (s.dots) s.dots.on = false;
-    if (s.glitter) s.glitter.amount = 0;
-    if (s.shadows) s.shadows.on = false;
-  }
-  Object.assign(s.effects, { grain: c.effects.grain, glow: c.effects.glow, vignette: c.effects.vignette });
-  s.distort.warp = c.effects.warp;
-  if (c.effects.warp === 0) s.distort.liquid = 0;
-}
-
-/** "blank": an empty canvas for the AI to build on (a soft gradient, nothing else). */
-const BLANK = {
-  id: '', name: 'Blank canvas',
-  state: {
-    gradient: { space: 'oklab', stops: [{ pos: 0, color: '#101018', x: 0.2, y: 0.2 }, { pos: 1, color: '#e8e4dc', x: 0.8, y: 0.8 }] },
-    shape: { mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5 },
-    distort: { warp: 0, liquid: 0 },
-    effects: { grain: 0.04, glow: 0.15, vignette: 0.1 },
-    anim: { duration: 12 },
-  },
-};
 
 /** A small picture of the design as it is now (same shape as the canvas), for the AI's correction pass. */
 async function snapshot(state) {

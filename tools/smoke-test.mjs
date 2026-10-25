@@ -139,6 +139,7 @@ for (const [name, url] of [
   ['page: backgrounds hub', '/backgrounds/'],
   ['page: background collection', '/backgrounds/collection/glass'],
   ['page: plugins', '/plugins'],
+  ['page: Figma panel', '/plugin'],
 ]) {
   await test(name, async () => {
     const o = await open(name, url);
@@ -195,6 +196,10 @@ await test('after effects panel: draws, and offers a new comp outside After Effe
   if (!/After Effects/.test(label)) throw new Error(`the panel says it is ${label}`);
   const res = await o.page.textContent('.pl-res .pl-dim');
   if (!/1920×1080 · 30 fps/.test(res)) throw new Error(`a new HD comp renders ${res}`);
+  // Customize: the design's own sliders, and its loop length changes what is rendered.
+  await o.page.click('.pl-tab[data-tab="customize"]');
+  await o.page.locator('.pl-cz-slider', { hasText: 'Loop length' }).locator('input').fill('20');
+  if (!/20 s loop/.test(await o.page.textContent('.pl-res .pl-dim'))) throw new Error('the loop length in Customize doesn’t reach the render');
   return o;
 });
 

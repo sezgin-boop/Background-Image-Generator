@@ -99,3 +99,34 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-after { background: rgba(70, 200, 140, 0.13); }
 .pl-after .icon { color: #46c88c; }
 .pl-brief { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+
+/* Ask Claude (js/plugin/ask.js): one line under the preview, with what it does and what's left. */
+.pl-ask { display: flex; flex-direction: column; gap: 5px; margin: 0 0 9px; }
+.pl-ask[hidden] { display: none; }
+.pl-ask-row { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 4px 0 10px; border: 1px solid rgba(139, 108, 255, 0.4); border-radius: 10px; background: linear-gradient(90deg, rgba(139, 108, 255, 0.12), rgba(255, 94, 168, 0.06)), var(--field); }
+.pl-ask-row:focus-within { border-color: rgba(139, 108, 255, 0.85); }
+.pl-ask-row > .icon { flex: none; color: var(--accent-2); }
+.pl-ask-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 12.5px; }
+.pl-ask-input::placeholder { color: var(--muted); }
+.pl-ask-go { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: var(--grad); color: #fff; cursor: pointer; }
+.pl-ask.busy .pl-ask-go { cursor: progress; }
+.pl-ask-spin { width: 12px; height: 12px; border: 2px solid rgba(255, 255, 255, 0.4); border-top-color: #fff; border-radius: 50%; animation: pl-spin 0.8s linear infinite; }
+@keyframes pl-spin { to { transform: rotate(360deg); } }
+.pl-ask-meta { display: flex; align-items: center; gap: 8px; }
+.pl-ask-seg { display: flex; gap: 2px; }
+.pl-ask-seg button { height: 20px; padding: 0 7px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; }
+.pl-ask-seg button.active { background: rgba(var(--ink-rgb), 0.1); color: var(--text); }
+.pl-ask-left { margin-left: auto; color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+
+/* Customize (js/plugin/customize.js): the design's colors, then its sliders. */
+.pl-cz-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 8px 0 12px; }
+.pl-cz-color { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 4px 6px 4px 4px; border-radius: 9px; background: var(--field); border: 1px solid var(--line); font-size: 11.5px; cursor: pointer; }
+.pl-cz-color span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pl-cz-color input { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.pl-cz-color input::-webkit-color-swatch-wrapper { padding: 0; }
+.pl-cz-color input::-webkit-color-swatch { border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), 0.18); }
+.pl-cz-sliders { display: flex; flex-direction: column; gap: 9px; }
+.pl-cz-slider { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.pl-cz-head { display: flex; justify-content: space-between; gap: 8px; }
+.pl-cz-slider input { width: 100%; accent-color: #8b6cff; }
+.pl-cz-reset { display: inline-flex; align-items: center; gap: 5px; margin-top: 12px; }

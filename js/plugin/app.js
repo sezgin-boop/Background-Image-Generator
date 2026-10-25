@@ -24,6 +24,8 @@ import { createFavorites } from '../favorites.js';
 import { h, icon, toast, downloadBlob, slug } from '../ui/dom.js';
 import { createBridge } from './bridge.js';
 import { createAETarget } from './ae.js';
+import { createAsk } from './ask.js';
+import { paintCustomize } from './customize.js';
 import { track } from '../track.js';
 
 /** The After Effects panel's page (ae.html), rather than Figma's. */
@@ -160,7 +162,8 @@ async function main() {
   let base = null; // the design before any color look, for "Original colors"
   const past = [];
   const future = [];
-  function setDesign(next, { keepBase = false, record = true } = {}) {
+  /** `keepPanel`: the Customize tab made this change, so it stays as it is (a drag goes on). */
+  function setDesign(next, { keepBase = false, record = true, keepPanel = false } = {}) {
     if (record && state) {
       past.push({ state, base });
       if (past.length > 40) past.shift();
@@ -173,6 +176,7 @@ async function main() {
     syncNote();
     syncActive();
     aeTarget?.sync(); // the loop's length is the design's
+    if (tab === 'customize' && !keepPanel && body.isConnected) paintBody();
   }
   function step(from, to) {
     if (!from.length) return;
@@ -243,12 +247,16 @@ async function main() {
     else window.open(url, '_blank', 'noopener');
   });
 
+  // ---- Ask Claude, under the preview (shows once AI designs are on).
+  $('preview').after(createAsk({ account, pro, getState: () => state, setDesign }).el);
+
   // ---- After Effects: the comp, and the loop that goes in it (js/plugin/ae.js).
   if (FOR_AE) {
     aeTarget = createAETarget({
       bridge, inAE, hello, target: $('target'), insertBtn: $('insert'),
       getState: () => state, setDesign, isPro,
-      reserve: () => reserve('video'),
+      account,
+      reserve: (o) => reserve('video', o),
       release: (t) => account.releaseExport(t).catch(() => {}),
       setShape: (w, hh) => {
         aspect = Math.max(0.2, Math.min(5, w / Math.max(1, hh)));
@@ -386,9 +394,18 @@ async function main() {
   }
 
   // ---- Insert
-  async function reserve(kind = 'image') {
+  /** `quiet` (a request from Claude): no sign-in or Pro window, just { ok: false, message }. */
+  async function reserve(kind = 'image', { quiet = false } = {}) {
     if (isPro()) return { ok: true, pro: true };
     let r = await account.reserveExport(kind);
+    if (quiet && !r.ok) {
+      return {
+        ok: false,
+        message: r.reason === 'signin'
+          ? 'Hueloop needs a sign-in for this: sign in in the Hueloop panel in After Effects (top right, free), then try again.'
+          : `Today's free backgrounds are used up (${FREE_EXPORTS_DAY} a day, ${FREE_EXPORTS_MONTH} a month). Hueloop Pro is unlimited; backgrounds already made can be added again without counting.`,
+      };
+    }
     if (r.reason === 'signin') {
       const ok = await account.requestSignIn(`Sign in to add backgrounds. It’s free: ${FREE_EXPORTS_DAY} a day, ${FREE_EXPORTS_MONTH} a month.`);
       if (!ok) return null;
@@ -538,6 +555,12 @@ async function main() {
       }, c.label)));
       body.replaceChildren(search, chips, grid);
       fill();
+    } else if (tab === 'customize') {
+      paintCustomize(body, {
+        getState: () => state,
+        setDesign: (s, { record }) => setDesign(s, { record, keepPanel: true }),
+        reset: () => byId.get(state.preset) && setDesign(presetState(byId.get(state.preset))),
+      });
     } else if (tab === 'colors') {
       const groups = h('div', { class: 'pl-chips' }, PALETTE_GROUPS.map((g) => h('button', {
         type: 'button', class: `filter-chip${palGroup === g.id ? ' active' : ''}`, onclick: () => { palGroup = g.id; paintBody(); },

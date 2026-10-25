@@ -5,7 +5,7 @@ Hueloop page itself, at **hueloop.app/ae** (`ae.html`, `js/plugin/`, with the Af
 `js/plugin/ae.js`), so new presets and fixes reach everyone the moment the site is deployed; this
 folder holds only the small part that runs inside After Effects. People download it as
 **hueloop.app/downloads/hueloop-after-effects.zip** (made from this folder by
-`node tools/pack-after-effects.mjs`; run it after changing anything here and commit the zip).
+`node tools/pack-downloads.mjs`; run it after changing anything here and commit the zip).
 
 - `CSXS/manifest.xml`: the panel's description for After Effects 2023 and newer (CEP 11+).
 - `index.html`, `panel.js`: the panel's own page. It shows hueloop.app/ae in a frame and does what
@@ -18,7 +18,9 @@ folder holds only the small part that runs inside After Effects. People download
   Footage → Loop) for the comp's length and 10 minutes at least, as the comp's bottom layer scaled
   to fill. With a Hueloop layer selected it replaces that layer's footage instead, keeping its
   transforms, timing and effects. One undo step each. The footage's comment holds the design, so
-  selecting the layer again lets the panel open it.
+  selecting the layer again lets the panel open it. Also `hlComps` and `hlLayer` (every comp and
+  its Hueloop layers, one layer's design: for Claude) and `hlSwap` (the full-quality loop in place
+  of the quick version: every layer using it keeps its size on screen).
 - `install-mac.command`, `install-windows.cmd`: copy the panel into the user's CEP extensions
   folder and let After Effects load it (`PlayerDebugMode`, as the panel isn't signed for Adobe
   Exchange yet). `HOW-TO-INSTALL.txt` is the same in plain words.
@@ -33,6 +35,14 @@ folder holds only the small part that runs inside After Effects. People download
   at any frame rate (29.97 too), as H.264 MP4, or as a JPEG sequence where the panel's browser
   can't make H.264. A PNG still of its first frame is saved and imported with it.
 - **Replace it**: select a Hueloop layer, **Edit it** to open its design, change it, and replace it.
+- **Ask Claude** under the preview ("darker, teal and orange, slower", or a new background from
+  words) and a **Customize** tab with the design's own colors, sliders and loop length.
+- A loop bigger than about 720 × 400 goes in at once as a quick 360p version, and the full-quality
+  loop replaces it when it's ready; a design made before at the same size is put in again from its
+  saved files, without rendering or counting.
+- **Claude** (the Hueloop connector for the Claude desktop app, `integrations/claude`): `panel.js`
+  connects to it on this computer and carries out its requests (find the comp and layer, then
+  the page makes and puts in the background, `js/plugin/agent.js`).
 - **Copy brief for Claude**: the brief from Export → For Claude (`js/claude-brief.js`), naming the
   saved files, their folder, the comp and the layer, so Claude builds on this exact background.
 

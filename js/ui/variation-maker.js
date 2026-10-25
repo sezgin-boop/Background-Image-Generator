@@ -5,35 +5,12 @@
 import { h, icon, toast } from './dom.js';
 import { custom } from './controls.js';
 import { getPath, setPath } from '../state.js';
-import { designControls, numberControls } from '../design-controls.js';
-import { colorPaths } from '../variations.js';
 import { remix } from '../remix.js';
+import { describeDesign } from '../ai-design.js';
+
+export { describeDesign };
 
 const IDEAS = ['Warmer', 'Cooler', 'Calmer', 'Bolder', 'Minimal', 'Neon', 'Pastel', 'Dark and moody'];
-
-/** A readable name for a color the Customize controls don't name. */
-function colorLabel(state, path) {
-  const p = path.split('.');
-  if (p[0] === 'gradient') return `Background color ${Number(p[2]) + 1}`;
-  if (p[0] === 'elements') return `${state.elements[Number(p[1])]?.type || 'Object'} ${p.slice(2).join(' ')}`;
-  return p.join(' ');
-}
-
-/** What the AI gets: the design's name and kind, its main settings with their ranges, and its colors. */
-export function describeDesign(state) {
-  const { preset, controls } = designControls(state);
-  const named = new Map();
-  for (const c of controls) {
-    if (c.kind !== 'color') continue;
-    for (const p of c.paths || [typeof c.path === 'function' ? c.path(state) : c.path]) named.set(p, c.label);
-  }
-  return {
-    name: state.name || preset?.name || 'Untitled',
-    kind: preset ? `${preset.name} preset (${(preset.tags || []).join(', ')})` : 'custom design',
-    numbers: numberControls(state).map(({ label, path, min, max, integer, value }) => ({ label, path, min, max, integer, value })),
-    colors: colorPaths(state).slice(0, 48).map((path) => ({ path, label: named.get(path) || colorLabel(state, path), value: getPath(state, path) })),
-  };
-}
 
 export function variationMaker(store, { account, pro }) {
   // ---- Remix

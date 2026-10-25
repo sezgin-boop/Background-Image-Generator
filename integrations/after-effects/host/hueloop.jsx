@@ -6,12 +6,18 @@
 //                layer selected in it, if any (with its design, so the panel can open it again)
 //   hlFolder()   where the loops are saved: "Hueloop Backgrounds" next to the project (in
 //                Documents while the project hasn't been saved)
+//   hlComps()    every comp, with the Hueloop layers in it (for Claude, through the connector)
+//   hlLayer(o)   one Hueloop layer's design ({ compId, index })
 //   hlImport(o)  import a saved loop (and its still) into the project's "Hueloop" folder, set it to
 //                loop for the comp's whole length and put it in the comp as the bottom layer, scaled
-//                to fill; or replace the selected Hueloop layer's footage, keeping its transforms
+//                to fill; or replace a Hueloop layer's footage (the selected one, or o.layerIndex),
+//                keeping its transforms
+//   hlSwap(o)    put the full-quality loop in place of the quick draft the panel placed first:
+//                every layer using it keeps its place and size on screen
 
 var HL_TAG = 'hueloop:'; // a footage item's comment: the design it was made from
 var HL_MAX_LOOPS = 9999;
+// Text outside ASCII is written as \u escapes: After Effects may read this file in the system's own encoding.
 var hlLastComp = 0;
 
 function hlQuote(s) {
@@ -21,7 +27,7 @@ function hlQuote(s) {
     var c = s.charAt(i);
     var n = s.charCodeAt(i);
     if (c === '"' || c === '\\') out += '\\' + c;
-    else if (n < 32 || n === 0x2028 || n === 0x2029) out += '\\u' + ('000' + n.toString(16)).slice(-4);
+    else if (n < 32 || n > 126) out += '\\u' + ('000' + n.toString(16)).slice(-4);
     else out += c;
   }
   return out + '"';
@@ -80,6 +86,55 @@ function hlSelectedLayer(comp) {
     if (hlShareOf(sel[i])) return sel[i];
   }
   return null;
+}
+
+/** The Hueloop layers of a comp: { index, name, selected }. */
+function hlLayersOf(comp) {
+  var out = [];
+  for (var i = 1; i <= comp.numLayers; i++) {
+    var l = comp.layer(i);
+    if (hlShareOf(l)) out.push({ index: i, name: l.name, selected: !!l.selected });
+  }
+  return out;
+}
+
+function hlComps() {
+  try {
+    var p = app.project;
+    var active = hlActiveComp();
+    var list = [];
+    for (var i = 1; i <= p.numItems && list.length < 200; i++) {
+      var c = p.item(i);
+      if (!(c instanceof CompItem)) continue;
+      list.push({ id: c.id, name: c.name, width: c.width, height: c.height, fps: c.frameRate, duration: c.duration, active: !!active && active.id === c.id, hueloopLayers: hlLayersOf(c) });
+    }
+    return hlJson({ comps: list, project: p.file ? p.file.name : '' });
+  } catch (e) {
+    return hlError(e);
+  }
+}
+
+function hlCompById(id) {
+  try {
+    var c = app.project.itemByID(id);
+    return c instanceof CompItem ? c : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function hlLayer(o) {
+  try {
+    var c = hlCompById(o.compId);
+    if (!c) throw new Error('That comp isn\u2019t in the project any more.');
+    if (!(o.index >= 1 && o.index <= c.numLayers)) throw new Error('That layer isn\u2019t in the comp any more.');
+    var l = c.layer(o.index);
+    var share = hlShareOf(l);
+    if (!share) throw new Error('\u201c' + l.name + '\u201d isn\u2019t a Hueloop background.');
+    return hlJson({ name: l.name, share: share, compName: c.name });
+  } catch (e) {
+    return hlError(e);
+  }
 }
 
 function hlComp() {
@@ -159,22 +214,22 @@ function hlImport(o) {
     var bin = hlBin();
 
     var item = hlImportFile(o.file, o.sequence);
-    item.mainSource.conformFrameRate = o.fps;
-    // One loop is item.duration long: repeat it for the comp's length, and for 10 minutes at least,
-    // so the comp can be made longer later.
-    var loops = Math.ceil(Math.max(comp.duration, 600) / item.duration);
-    item.mainSource.loop = Math.max(1, Math.min(HL_MAX_LOOPS, loops));
-    item.name = 'Hueloop · ' + o.name + ' (loop)';
+    hlLoop(item, o.fps, o.loopSecs || item.duration, comp.duration);
+    item.name = 'Hueloop \u00b7 ' + o.name + ' (loop)';
     item.comment = HL_TAG + o.share;
     item.parentFolder = bin;
     if (o.still) {
       var still = hlImportFile(o.still, false);
-      still.name = 'Hueloop · ' + o.name + ' (still)';
+      still.name = 'Hueloop \u00b7 ' + o.name + ' (still)';
       still.comment = HL_TAG + o.share;
       still.parentFolder = bin;
     }
 
-    var layer = o.replace ? hlSelectedLayer(comp) : null;
+    var layer = null;
+    if (o.layerIndex) {
+      if (o.layerIndex > comp.numLayers || !hlShareOf(comp.layer(o.layerIndex))) throw new Error('That Hueloop layer isn\u2019t in the comp any more.');
+      layer = comp.layer(o.layerIndex);
+    } else if (o.replace) layer = hlSelectedLayer(comp);
     var replaced = !!layer;
     if (layer) {
       // Its transforms, timing and effects stay; only a change of resolution is made up for.
@@ -193,10 +248,59 @@ function hlImport(o) {
       if (layer.outPoint > comp.duration) layer.outPoint = comp.duration;
       hlCover(layer, comp);
     }
-    layer.name = 'Hueloop · ' + o.name;
+    layer.name = 'Hueloop \u00b7 ' + o.name;
     if (o.newComp) comp.openInViewer();
     app.endUndoGroup();
-    return hlJson({ comp: comp.name, layer: layer.name, replaced: replaced });
+    return hlJson({ comp: comp.name, compId: comp.id, layer: layer.name, layerIndex: layer.index, itemId: item.id, replaced: replaced });
+  } catch (e) {
+    app.endUndoGroup();
+    return hlError(e);
+  }
+}
+
+/** Conform the footage to the loop's frame rate and repeat it for the comp's length (10 minutes at least, so the comp can grow). */
+function hlLoop(item, fps, loopSecs, compSecs) {
+  item.mainSource.conformFrameRate = fps;
+  var loops = Math.ceil(Math.max(compSecs, 600) / loopSecs);
+  item.mainSource.loop = Math.max(1, Math.min(HL_MAX_LOOPS, loops));
+}
+
+function hlSwap(o) {
+  app.beginUndoGroup('Hueloop background: full quality');
+  try {
+    var item = app.project.itemByID(o.itemId);
+    if (!item || !item.mainSource) throw new Error('The quick version was removed from the project.');
+    var f = new File(o.file);
+    if (!f.exists) throw new Error('The saved file is missing: ' + o.file);
+    var before = item.width;
+    if (o.sequence) item.replaceWithSequence(f, true);
+    else item.replace(f);
+    var longest = 0;
+    var comps = item.usedIn;
+    for (var i = 0; i < comps.length; i++) longest = Math.max(longest, comps[i].duration);
+    hlLoop(item, o.fps, o.loopSecs, longest);
+    if (o.still) {
+      var still = hlImportFile(o.still, false);
+      still.name = 'Hueloop \u00b7 ' + o.name + ' (still)';
+      still.comment = HL_TAG + o.share;
+      still.parentFolder = hlBin();
+    }
+    // Bigger footage: every layer showing it is scaled down by as much, so it covers the same area.
+    var k = before / item.width;
+    if (k !== 1) {
+      for (var c = 0; c < comps.length; c++) {
+        for (var j = 1; j <= comps[c].numLayers; j++) {
+          var l = comps[c].layer(j);
+          if (!l.source || l.source.id !== item.id) continue;
+          var sc = l.property('ADBE Transform Group').property('ADBE Scale');
+          if (sc.numKeys) continue;
+          var v = sc.value;
+          sc.setValue(v.length > 2 ? [v[0] * k, v[1] * k, v[2]] : [v[0] * k, v[1] * k]);
+        }
+      }
+    }
+    app.endUndoGroup();
+    return hlJson({ ok: true, width: item.width, height: item.height });
   } catch (e) {
     app.endUndoGroup();
     return hlError(e);
