@@ -372,6 +372,89 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
   };
 }
 
+/**
+ * One seamless loop for an editing app (the After Effects panel): exactly `size`, at any frame rate
+ * (29.97 too), its frames spread evenly over the loop so the last leads straight back into the first.
+ * H.264 MP4 when the browser can make it (editing apps don't take VP9); otherwise, with `onFrame`,
+ * each frame as a JPEG handed to onFrame(i, blob) in turn (an image sequence). `loops`: passes of
+ * the animation (2 when its keyframes bounce back, so it ends where it starts).
+ * Returns { blob, ext: 'mp4', frames, codec, ...size } or { ext: 'jpg', frames, ...size }.
+ */
+export async function exportLoop(state, { size, fps, loops = 1, watermark = false, quality = 'high', onFrame, onProgress, signal }) {
+  const total = Math.max(2, Math.round(state.anim.duration * loops * fps));
+  const cancelled = () => {
+    if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+  };
+  const picked = videoSupport().webcodecs
+    ? await pickEncoderConfig('mp4', size.width, size.height, fps, videoBitrate(size.width, size.height, fps, quality))
+    : null;
+  const r = prepare(state);
+  const draw = (i) => {
+    const x = (i / total) * loops;
+    const pass = Math.floor(x + 1e-9);
+    renderFrame(r, state, Math.max(0, x - pass), size, pass);
+    if (r.gl.isContextLost()) throw new Error('The render was interrupted: the browser took back the graphics memory. Please try again.');
+  };
+
+  if (!picked || picked.mux !== 'avc') {
+    if (!onFrame) throw new Error('This browser cannot make H.264 video.');
+    for (let i = 0; i < total; i++) {
+      cancelled();
+      draw(i);
+      const out = finished(r, watermark);
+      const blob = await new Promise((resolve, reject) =>
+        out.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this frame.'))), 'image/jpeg', 0.95));
+      await onFrame(i, blob);
+      onProgress?.((i + 1) / total);
+    }
+    return { ext: 'jpg', frames: total, ...size };
+  }
+
+  const mod = await import('../vendor/mp4-muxer.mjs');
+  const target = new mod.ArrayBufferTarget();
+  // The file's time scale: the frame rate, or 30000 for 29.97 (so every frame is exactly 1001 ticks).
+  const timescale = Number.isInteger(fps) ? fps : Math.round(fps * 1001);
+  const muxer = new mod.Muxer({ target, video: { codec: 'avc', width: size.width, height: size.height, frameRate: timescale }, firstTimestampBehavior: 'offset', fastStart: 'in-memory' });
+  let encodeError = null;
+  const encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { encodeError = e; } });
+  encoder.configure(picked.config);
+  const frameDur = 1e6 / fps;
+  const keyEvery = Math.max(1, Math.round(fps * 2));
+  const bufs = {};
+  let yuv = true;
+  try {
+    for (let i = 0; i < total; i++) {
+      cancelled();
+      if (encodeError) throw encodeError;
+      draw(i);
+      const timing = { timestamp: Math.round(i * frameDur), duration: Math.round(frameDur) };
+      let frame = null;
+      if (yuv) {
+        try {
+          frame = new VideoFrame(frameI420(r, watermark, size, bufs), { format: 'I420', codedWidth: size.width, codedHeight: size.height, colorSpace: I420_COLOR_SPACE, ...timing });
+        } catch {
+          yuv = false; // this browser only takes canvas frames
+        }
+      }
+      if (!frame) frame = new VideoFrame(finished(r, watermark), timing);
+      encoder.encode(frame, { keyFrame: i % keyEvery === 0 });
+      frame.close();
+      await encoderRoom(encoder, 4);
+      if (i % 2 === 0) {
+        onProgress?.((i + 1) / total);
+        await nextTask();
+      }
+    }
+    await encoder.flush();
+    if (encodeError) throw encodeError;
+  } finally {
+    if (encoder.state !== 'closed') encoder.close();
+  }
+  muxer.finalize();
+  onProgress?.(1);
+  return { blob: new Blob([target.buffer], { type: 'video/mp4' }), ext: 'mp4', codec: picked.config.codec, frames: total, ...size };
+}
+
 async function recordRealtime(state, size, { fps, total, bitrate, watermark, onProgress, signal }) {
   const r = prepare(state);
   renderFrame(r, state, 0, size);

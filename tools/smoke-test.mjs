@@ -1,7 +1,7 @@
 // A quick check of the whole site in a real browser, run on every pull request (and before shipping):
 // every main page and app opens without an error or a missing file, the studio draws its background
-// and downloads an image, Layouts makes a post on a background from a link, Edit opens, and a
-// background page plays its preview. It serves the site itself, the way Cloudflare Pages does (clean
+// and downloads an image, Layouts makes a post on a background from a link, Edit opens, the After
+// Effects panel draws on its own (as a preview), and a background page plays its preview. It serves the site itself, the way Cloudflare Pages does (clean
 // URLs, no server functions: /api/ answers 404, as when accounts aren't set up, so exports are
 // counted in the browser).
 //
@@ -183,6 +183,17 @@ await test('layouts: a post on a background from a link', async () => {
   const o = await open('layouts', '/layouts?bg=cloud-dancer');
   await o.page.getByText('Square post').first().click({ timeout: 30000 });
   await o.page.locator('text=Cloud Dancer >> visible=true').first().waitFor({ timeout: 30000 });
+  return o;
+});
+
+await test('after effects panel: draws, and offers a new comp outside After Effects', async () => {
+  const o = await open('after effects', '/ae');
+  await drawn(o.page, '#canvas');
+  await o.page.locator('#insert:has-text("Download loop")').waitFor({ timeout: 15000 });
+  const label = await o.page.textContent('#host-label');
+  if (!/After Effects/.test(label)) throw new Error(`the panel says it is ${label}`);
+  const res = await o.page.textContent('.pl-res .pl-dim');
+  if (!/1920×1080 · 30 fps/.test(res)) throw new Error(`a new HD comp renders ${res}`);
   return o;
 });
 

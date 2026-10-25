@@ -12,7 +12,7 @@ import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS, aiPrompt } fro
 import { encodeShare, hydrate, clone } from '../state.js';
 import { startJob } from './background-job.js';
 import { offerShowcase } from '../showcase.js';
-import { claudeBrief, CLAUDE_TARGETS } from '../claude-brief.js';
+import { claudeBrief, lookFromPrompt, CLAUDE_TARGETS } from '../claude-brief.js';
 import { proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT, FREE_MAX_FPS, FREE_VIDEO_QUALITY, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
 import { ALL_SIZES } from '../presets.js';
@@ -868,9 +868,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     const st = store.state;
     let look = '';
     try {
-      // The description written for AI image tools, without what only an image generator needs.
-      look = aiPrompt(st, codeModel(), 'image').split('\n')[0].replace(/\s*--\S.*$/, '').replace(/^Abstract background:\s*/i, '')
-        .split(/(?<=\.)\s+/).filter((x) => !/resolution|watermark|no people|no text|\d+\s*[×x]\s*\d+/i.test(x)).join(' ');
+      look = lookFromPrompt(aiPrompt(st, codeModel(), 'image'));
     } catch {
       /* no description */
     }
