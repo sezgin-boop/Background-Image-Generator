@@ -5,6 +5,7 @@
 // deploy updates everyone's panel, so this runs on every pull request.
 //
 //   node tools/test-ae-panel.mjs        (after npx playwright install chromium, as for the smoke test)
+//   NO_H264=1 node tools/test-ae-panel.mjs   as a browser that can't make H.264 (JPEG sequences)
 
 import { chromium } from 'playwright';
 import http from 'http';
@@ -78,6 +79,8 @@ const exe = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) =>
 const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 360, height: 900 } });
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+// NO_H264=1: as a browser without an H.264 encoder (the way CI's Chromium is).
+if (process.env.NO_H264) await ctx.addInitScript(() => { delete window.VideoEncoder; });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -100,6 +103,10 @@ try {
   await fr.locator('#insert:has-text("Add to comp")').waitFor({ timeout: 90000 });
   check(true, 'the installed page loaded the panel’s code and its After Effects script from the site');
   check(!(await fr.locator('.pl-update').count()), 'an up-to-date panel isn’t asked to reinstall');
+  // Browsers without an H.264 encoder (Playwright's own Chromium) make JPEG sequences instead, with
+  // no quick version first: both ways are checked, whichever this browser does.
+  const avc = await page.evaluate(async () => typeof VideoEncoder === 'function' && (await VideoEncoder.isConfigSupported({ codec: 'avc1.42e01f', width: 640, height: 360, bitrate: 2e6, framerate: 10 })).supported);
+  console.log(`      this browser makes ${avc ? 'H.264 MP4 (quick version, then full quality)' : 'JPEG sequences (no H.264 encoder)'}`);
 
   // By hand: Add to comp, then the brief.
   await fr.locator('.pl-cz-slider').count();
@@ -110,7 +117,8 @@ try {
   let s = await ae();
   check(s.layers.length === 1 && s.layers[0].name.startsWith('Hueloop · '), `Add to comp: a layer in Main title (${s.layers[0]?.name})`);
   await fr.locator('.pl-after button:has-text("Copy brief")').waitFor({ timeout: 600000 });
-  await page.waitForFunction(() => !!window.__swapped, null, { timeout: 600000 });
+  if (avc) await page.waitForFunction(() => !!window.__swapped, null, { timeout: 600000 });
+  else await fr.locator('#insert:has-text("Add to comp")').waitFor({ timeout: 600000 });
 
   // Claude.
   let r = await call('hueloop_status');
@@ -123,16 +131,19 @@ try {
   check(r.json?.settings?.some((x) => x.setting === 'Grain') && r.json.colorLooks.length > 5, 'Claude: options include general settings and color looks');
   const look = r.json.colorLooks[3];
   r = await call('hueloop_add_background', { preset: 'phantom-arc', colors: ['#0b1d3a', '#1e6091', '#f2a65a'], loop_seconds: 4, name: 'Brand Arc' });
-  check(!r.isError && r.json.layer === 'Hueloop · Brand Arc' && /quick/.test(r.json.quality), 'Claude: add puts a quick version in first');
+  check(!r.isError && r.json.layer === 'Hueloop · Brand Arc' && (avc ? /quick/.test(r.json.quality) : r.json.quality === 'full'), `Claude: add puts it in (${r.json?.quality})`);
   check(/#0B1D3A/i.test(r.content[1]?.text || '') && /#F2A65A/i.test(r.content[1]?.text || ''), 'Claude: brand colors are exact, and the brief has them');
   s = await ae();
-  const draft = s.layers.find((l) => /-draft\.mp4$/.test(l.src));
-  check(draft && Math.abs(draft.scale - (800 / draft.w) * 100) < 0.01, `the quick version covers the comp (${draft?.scale}%)`);
-  await page.waitForFunction(() => window.__comp.layers.list.every((l) => !/-draft\.mp4$/.test(l.source.file)), null, { timeout: 600000 });
-  s = await ae();
+  if (avc) {
+    const draft = s.layers.find((l) => /-draft\.mp4$/.test(l.src));
+    check(draft && Math.abs(draft.scale - (800 / draft.w) * 100) < 0.01, `the quick version covers the comp (${draft?.scale}%)`);
+    await page.waitForFunction(() => window.__comp.layers.list.every((l) => !/-draft\.mp4$/.test(l.source.file)), null, { timeout: 600000 });
+    s = await ae();
+  }
   const arc = s.layers.find((l) => l.name === 'Hueloop · Brand Arc');
-  check(arc && arc.w === 800 && Math.abs(arc.scale - 100) < 0.01, `full quality replaced it at the same size on screen (${arc?.scale}%)`);
-  check(s.deleted.some((f) => /-draft\.mp4$/.test(f)), 'the quick version’s file was removed');
+  check(arc && arc.w === 800 && Math.abs(arc.scale - 100) < 0.01, `${avc ? 'full quality replaced it' : 'the image sequence is in'} at the comp’s size (${arc?.scale}%)`);
+  if (avc) check(s.deleted.some((f) => /-draft\.mp4$/.test(f)), 'the quick version’s file was removed');
+  else check(/_00000\.jpg$/.test(arc?.src || ''), 'a JPEG sequence was imported');
   check(arc?.fps === 10 && arc.loop >= 100, `conformed to 10 fps, looping ${arc?.loop}×`);
   r = await call('hueloop_add_background', { comp: 'main', preset: 'phantom-arc', colors: ['#0b1d3a', '#1e6091', '#f2a65a'], loop_seconds: 4, name: 'Brand Arc' });
   check(!r.isError && /made before/.test(r.json.quality), 'Claude: the same background again goes in without rendering');
@@ -148,6 +159,10 @@ try {
   check(r.isError && /sign-in|switched on/.test(r.content[0].text), 'Claude: describe without a sign-in says what to do');
   r = await call('hueloop_add_background', { new_comp: { name: 'Teaser', width: 640, height: 360, fps: 10, duration: 6 }, preset: 'aurora', loop_seconds: 3 });
   check(!r.isError && r.json.comp === 'Teaser' && r.json.quality === 'full', 'Claude: a new small comp, no quick version needed');
+  if (!avc) {
+    s = await ae();
+    check(s.files.filter((f) => f.endsWith('.jpg')).length > 30, 'the sequences’ frames were all saved');
+  }
   r = await call('hueloop_list_comps');
   check(r.json?.comps?.length === 2 && r.json.comps.find((c) => c.name === 'Teaser')?.hueloopLayers.length === 1, 'Claude: list comps with their Hueloop layers');
   s = await ae();
