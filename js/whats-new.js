@@ -24,6 +24,17 @@ export const RELEASES = [
         text: 'Download it from the new Plugins page (hueloop.app/plugins, in the menu on the home page), install it (After Effects 2023 or newer, Mac or Windows) and open Window → Extensions → Hueloop. Pick a preset, remix it or change its colors, and press Add to comp: it is rendered at the comp’s size and frame rate, saved next to your project and added as the bottom layer, looping for the whole comp. Select it later to edit and replace it, and Copy brief for Claude to have Claude build on it.',
         try: { type: 'link', href: '/plugins', label: 'Get the panel' },
       },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Claude puts backgrounds in your comps',
+        short: 'With the Hueloop connector for the Claude app, ask Claude to add a background to a comp or change one.',
+        text: 'Install Hueloop for Claude from the Plugins page (one double-click in the Claude desktop app), keep the After Effects panel open, and ask: “put a slow dark-blue background under Main title in our brand colors”, “make the outro warmer and calmer”. Claude finds a background, sets its colors, pace and settings, adds it or replaces it in the comp, and builds titles on top with colors that read on it.',
+        try: { type: 'link', href: '/plugins#claude', label: 'Get it for Claude' },
+      },
+      {
+        icon: 'sliders', tone: 'pink', title: 'Ask Claude and Customize, in the panels',
+        short: 'Change a background in words, or with its own colors and sliders, right in the After Effects and Figma panels.',
+        text: 'Under the preview, Ask Claude: “darker, teal and orange, slower” changes the background, or describe a new one. The new Customize tab has the background’s own colors and sliders and its loop length, with Ctrl+Z to step back. In After Effects, a big comp gets a quick version in seconds, and the full-quality loop replaces it by itself; a background you made before goes in again at once, without rendering or counting.',
+      },
     ],
   },
   {

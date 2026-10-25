@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Plugins: Hueloop for After Effects and Figma | Hueloop</title>
+  <title>Plugins: Hueloop for After Effects, Claude and Figma | Hueloop</title>
   <meta name="description" content="Hueloop in the apps you work in: a panel for After Effects that adds any animated background to your comp as a seamless loop, and a Figma plugin that fills your frames. Free to download.">
   <link rel="canonical" href="https://hueloop.app/plugins">
   <meta name="theme-color" content="#060609">
@@ -30,6 +30,12 @@
     .pg-icon { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 14px; background: #15151c; box-shadow: inset 0 0 0 1px var(--line-2); }
     .pg-icon svg { width: 28px; height: 28px; }
     .pg-icon.ae { background: linear-gradient(135deg, #2b1e5a, #120d2a); color: #c9b8ff; }
+    .pg-icon.cl { background: linear-gradient(135deg, #3b2216, #1a0f0a); color: #f3b38c; }
+    .pg-app.claude { background: linear-gradient(135deg, rgba(243, 179, 140, 0.1), rgba(124, 92, 255, 0.08)), var(--card); box-shadow: inset 0 0 0 1px rgba(243, 179, 140, 0.25); }
+    .pg-say { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .pg-say li { padding: 10px 14px; border-radius: 14px 14px 14px 4px; background: rgba(255, 255, 255, 0.06); color: var(--ink); font-size: 14.5px; }
+    .pg-steps-mini { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 14px; }
+    .pg-steps-mini li + li { margin-top: 3px; }
     .pg-icon.pr { background: linear-gradient(135deg, #3a1446, #170a1f); color: #f0b8ff; }
     .pg-head h2 { font-size: 26px; line-height: 1.1; }
     .pg-app:not(.main) .pg-head h2 { font-size: 21px; }
@@ -84,8 +90,9 @@
           <p>A panel inside After Effects. Pick a background, remix it or change its colors, and press <b>Add to comp</b>: it’s rendered at your comp’s size and frame rate, saved next to your project and added as the bottom layer, looping for the whole comp. Nothing to download or upload each time.</p>
           <ul class="pg-list">
             <li>Every Hueloop preset, your favorites and the designs you saved in the Studio</li>
+            <li><b>Ask Claude</b> right in the panel (“darker, teal and orange, slower”), or change its colors, grain and loop length under Customize</li>
+            <li>A quick version is in your comp within seconds; the full-quality loop replaces it by itself</li>
             <li>Select the layer later to edit it and replace it, keeping your transforms and effects</li>
-            <li><b>Copy brief for Claude</b>: a text that has Claude build your graphics on this exact background</li>
           </ul>
           <div class="pg-ctas">
             <a class="btn btn-light" id="ae-download" href="/downloads/hueloop-after-effects.zip" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg><span>Download for After Effects</span></a>
@@ -93,6 +100,30 @@
           </div>
         </div>
         <img class="pg-shot" src="/icons/screens/ae-panel.jpg" width="340" height="640" alt="The Hueloop panel: a background preview, the active comp, and Add to comp" loading="lazy" decoding="async">
+      </article>
+
+      <article class="pg-app main claude" id="claude">
+        <div class="pg-main-text">
+          <div class="pg-head">
+            <span class="pg-icon cl" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M9 10h6M9 13h4"/></svg></span>
+            <div><h2>Hueloop for Claude</h2><span class="pg-badge">New · Claude desktop app</span></div>
+          </div>
+          <p>Ask Claude, and it puts backgrounds into your After Effects comps and changes them for you, through the Hueloop panel: it picks a background, sets your brand colors and the pace, and builds your titles on top with colors that read on it.</p>
+          <ol class="pg-steps-mini">
+            <li>Have the After Effects panel above installed and open.</li>
+            <li>Download the connector and double-click it: the Claude app installs it (Settings → Extensions).</li>
+            <li>Ask Claude in a new chat. It tells you if the panel isn’t open.</li>
+          </ol>
+          <div class="pg-ctas">
+            <a class="btn btn-light" id="claude-download" href="/downloads/hueloop-claude.mcpb" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg><span>Download for Claude</span></a>
+            <span class="pg-meta">For the Claude desktop app on Mac and Windows · free</span>
+          </div>
+        </div>
+        <ul class="pg-say" aria-label="Things to ask Claude">
+          <li>Put a slow, dark blue Hueloop background under “Main title” in our brand colors #0B1D3A and #F2A65A.</li>
+          <li>Make the outro’s background warmer and calmer, and less grainy.</li>
+          <li>Make a 9:16 comp for a story with a soft pastel background, then add a title that reads well on it.</li>
+        </ul>
       </article>
 
       <article class="pg-app" id="figma">
@@ -127,6 +158,7 @@
 
     <section class="tp-faq">
       <h2>Questions</h2>
+      <details><summary>What can Claude do with Hueloop?</summary><p>With the connector and the panel open, Claude can see your comps, search Hueloop’s backgrounds, add one to a comp or a new comp, and change one that’s already there: other colors (your brand colors), a calmer or faster loop, its own settings, or a change you describe in words. It uses your Hueloop plan like you would in the panel. It needs the Claude desktop app; on claude.ai in the browser, use Copy brief for Claude in the panel instead.</p></details>
       <details><summary>Is it free?</summary><p>Yes. Sign in with your Hueloop account (we email you a code) for 5 free backgrounds a day, as loops up to 1080p at 30 fps. Hueloop Pro is unlimited, renders at your comp’s full size (up to 4096 pixels a side) and up to 60 fps, and removes the small mark on Pro presets.</p></details>
       <details><summary>Where are the files saved?</summary><p>In a “Hueloop Backgrounds” folder next to your project (in Documents while the project hasn’t been saved), and in a “Hueloop” folder in the Project panel: the loop and a still of its first frame.</p></details>
       <details><summary>Do I need to update it for new backgrounds?</summary><p>No. The panel loads from hueloop.app, so new presets and fixes appear by themselves. It needs an internet connection.</p></details>
@@ -140,7 +172,7 @@
       <p>Animated backgrounds and social posts, made in your browser.</p>
     </div>
     <nav class="foot-cols" aria-label="Footer">
-      <div><h4>Plugins</h4><a href="#after-effects">After Effects</a><a href="#figma">Figma</a><a href="/support">Support</a></div>
+      <div><h4>Plugins</h4><a href="#after-effects">After Effects</a><a href="#claude">Claude</a><a href="#figma">Figma</a><a href="/support">Support</a></div>
       <div><h4>Hueloop</h4><a href="/studio">Studio</a><a href="/layouts">Layouts</a><a href="/edit">Edit</a><a href="/backgrounds/">Backgrounds</a><a href="/templates/">Post templates</a><a href="/#pricing">Pricing</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
     </nav>
     <p class="copy">© 2026 Hueloop. All rights reserved.</p>
@@ -150,6 +182,7 @@
     import { track } from '/js/track.js';
     track('view_plugins');
     document.getElementById('ae-download').addEventListener('click', () => track('download_ae'));
+    document.getElementById('claude-download').addEventListener('click', () => track('download_claude'));
   </script>
 </body>
 </html>

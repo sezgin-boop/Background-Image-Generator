@@ -7,11 +7,12 @@
 // Opened on its own (hueloop.app/ae), the page is a preview of the panel: the loop is downloaded.
 
 import { clone, encodeShare, decodeShare, hydrate } from '../state.js';
-import { exportLoop, exportImage, maxOutputSide } from '../export.js';
+import { exportLoop, exportImage, maxOutputSide, pickEncoderConfig, videoBitrate, videoSupport } from '../export.js';
 import { proContent, FREE_MAX_FPS, FREE_VIDEO_SHORT } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
 import { claudeBrief } from '../claude-brief.js';
 import { h, icon, toast, downloadBlob, slug } from '../ui/dom.js';
+import { findPresets, findPreset, presetState, designOptions, designFrom, summary } from './agent.js';
 
 /** Sizes for a new comp. */
 const NEW_COMPS = [
@@ -27,6 +28,8 @@ const FREE_SHORT = Math.max(...FREE_VIDEO_SHORT);
 /** H.264 (level 5.2) goes up to 4096 pixels a side. */
 const MAX_SIDE = 4096;
 const PREFS_KEY = 'hueloop:ae:new';
+/** The quick version's shorter side, in pixels. */
+const DRAFT_SHORT = 360;
 
 const rateText = (f) => String(Number.isInteger(f) ? f : +f.toFixed(3));
 const secsText = (s) => `${s < 10 ? s.toFixed(1).replace(/\.0$/, '') : Math.round(s)} s`;
@@ -63,8 +66,8 @@ const write = (k, v) => {
 
 /**
  * Build the target section and the button. `ctx`: { bridge, inAE, hello, target, insertBtn, getState,
- * setDesign, isPro, reserve, release, setShape, syncNote, describe } where describe(state) is a
- * short description of the look for the brief. Returns { sync } (call it when the plan changes).
+ * setDesign, isPro, account, reserve({ quiet }), release, setShape, syncNote, describe } where
+ * describe(state) is a short description of the look for the brief. Returns { sync } (call it when the plan changes).
  */
 export function createAETarget(ctx) {
   const { bridge, inAE, target, insertBtn, getState, setDesign, isPro } = ctx;
@@ -192,80 +195,148 @@ export function createAETarget(ctx) {
       h('button', { type: 'button', class: 'link-btn', title: 'A brief that tells Claude to build on this exact background', onclick: copyBrief }, 'Copy brief for Claude'));
   }
 
-  // ---- Render it and put it in.
+  // ---- Render it and put it in. One job at a time (a click, or a request from Claude, waits for the
+  // one before it). A design rendered before at the same size is put in again without rendering.
+  // A big loop goes in twice: a quick small version at once (the layer is there to work with in
+  // seconds), then the full-quality loop takes its place when it's ready.
   async function send(folder, name, blob, sub = '') {
     const bytes = await blob.arrayBuffer();
     await bridge.request({ type: 'write', folder, sub, name, bytes }, 120000, [bytes]);
   }
+  let chain = Promise.resolve();
+  function enqueue(fn) {
+    const p = chain.then(fn, fn);
+    chain = p.catch(() => {});
+    return p;
+  }
 
-  async function run() {
+  /**
+   * Render `job.state` for a comp of t = { w, h, fps } and put it in: `where` = { compId, newComp,
+   * replace (the selected Hueloop layer), layerIndex }. `quiet` (Claude): errors are thrown, not
+   * shown. `onPlaced(info)` is called as soon as a layer is in (the quick version, if there is one).
+   * Resolves the info of the finished layer, or null when it was stopped.
+   */
+  async function place({ state, t, where = {}, quiet = false, onPlaced }) {
     abort = new AbortController();
+    const signal = abort.signal;
     insertBtn.classList.add('busy');
     let ticket = null;
-    const progress = (p) => label(`Rendering ${Math.round(p * 100)}% · Cancel`, 'stop');
+    let draft = null;
+    const progress = (what) => (p) => label(`${what} ${Math.round(p * 100)}% · Cancel`, 'stop');
     try {
-      ticket = await ctx.reserve();
-      if (!ticket) return;
-      progress(0);
-      const state = clone(getState());
-      const t = current();
+      label('Getting ready… · Cancel', 'stop');
       const pro = isPro();
       const size = loopSize(t.w, t.h, pro);
       const fps = loopRate(t.fps, pro);
       const loops = bounces(state) ? 2 : 1;
-      const s = { ...clone(state), canvas: { ...state.canvas, preset: 'custom', width: size.width, height: size.height } };
+      const frames = Math.max(2, Math.round(state.anim.duration * loops * fps));
+      const secs = frames / fps;
+      const sized = (sz) => ({ ...clone(state), canvas: { ...state.canvas, preset: 'custom', width: sz.width, height: sz.height } });
+      const s = sized(size);
       const watermark = !pro && proContent(state).length > 0;
-      const base = `${slug(state.name || 'hueloop')}-${size.width}x${size.height}-${Date.now().toString(36).slice(-4)}`;
-      const opts = { size, fps, loops, watermark, onProgress: progress, signal: abort.signal };
+      const share = await encodeShare(state);
+      // The same design, size, frame rate and mark make the same file: its name says so.
+      const base = `${slug(state.name || 'hueloop')}-${size.width}x${size.height}-${await shortHash(`${share}|${size.width}x${size.height}|${fps}|${loops}|${watermark ? 1 : 0}`)}`;
       const files = { base, still: { w: size.width, h: size.height } };
+      const opts = { size, fps, loops, watermark, signal };
 
       if (!inAE) {
-        const res = await exportLoop(s, opts);
+        ticket = await ctx.reserve({ quiet });
+        if (!ticket?.ok) return null;
+        const res = await exportLoop(s, { ...opts, onProgress: progress('Rendering') });
         files.video = { w: size.width, h: size.height, fps, secs: res.frames / fps, seamless: true };
         await downloadBlob(res.blob, `${base}-loop.mp4`);
         last = { state, files };
         toast('Downloaded. In After Effects, the panel adds it to your comp instead.');
         ticket = null;
-        return;
+        return { downloaded: `${base}-loop.mp4` };
       }
 
       const { folder } = await bridge.request({ type: 'folder' }, 20000);
+      const loopName = `${base}-loop.mp4`;
+      const stillName = `${base}-still.png`;
       const seq = `${base}-frames`;
       const frameName = (i) => `${base}_${String(i).padStart(5, '0')}.jpg`;
-      // As H.264 MP4, or (where this After Effects can't make one) as JPEG frames, saved one by one.
-      const res = await exportLoop(s, { ...opts, onFrame: (i, blob) => send(folder, frameName(i), blob, seq) });
-      const sequence = !res.blob;
-      if (res.blob) await send(folder, `${base}-loop.mp4`, res.blob);
-      const still = await exportImage(s, 0, { format: 'png', size, watermark });
-      await send(folder, `${base}-still.png`, still.blob);
+      const newComp = where.newComp ? { name: where.newComp.name || state.name || 'Hueloop', width: t.w, height: t.h, fps: t.fps, duration: where.newComp.duration || secs * Math.max(1, Math.ceil(10 / secs)) } : null;
+      const importArgs = (file, sequence, still) => ({
+        type: 'import', folder, sequence, fps, loopSecs: secs, share, file, still, name: state.name || 'Hueloop',
+        replace: !!where.replace, layerIndex: where.layerIndex || 0, compId: where.compId || 0, newComp,
+      });
+      const info = (placed, { sequence, quality }) => {
+        files.video = { w: size.width, h: size.height, fps, secs, seamless: true, sequence };
+        files.names = { video: sequence ? `${seq}/${base}_[00000-${String(frames - 1).padStart(5, '0')}].jpg` : loopName, still: stillName };
+        files.folder = folder;
+        files.placed = { comp: placed.comp, layer: placed.layer };
+        last = { state, files };
+        return { comp: placed.comp, compId: placed.compId, layer: placed.layer, replaced: !!placed.replaced, size: `${size.width}×${size.height}`, fps, loopSeconds: secs, quality, folder };
+      };
 
-      label('Adding it…', 'plus');
-      const secs = res.frames / fps;
-      const placed = await bridge.request({
-        type: 'import', folder, sequence, fps, share: await encodeShare(state),
-        file: sequence ? `${seq}/${frameName(0)}` : `${base}-loop.mp4`,
-        still: `${base}-still.png`,
-        name: state.name || 'Hueloop',
-        replace: replacing(),
-        compId: mode === 'comp' && comp ? comp.id : 0,
-        // A new comp: at least 10 s, a whole number of loops.
-        newComp: mode === 'new' || !comp ? { name: state.name || 'Hueloop', width: t.w, height: t.h, fps: t.fps, duration: secs * Math.max(1, Math.ceil(10 / secs)) } : null,
-      }, 60000);
-      files.video = { w: size.width, h: size.height, fps, secs, seamless: true, sequence };
-      files.names = { video: sequence ? `${seq}/${base}_[00000-${String(res.frames - 1).padStart(5, '0')}].jpg` : `${base}-loop.mp4`, still: `${base}-still.png` };
-      files.folder = folder;
-      files.placed = { comp: placed.comp, layer: placed.layer };
-      last = { state, files };
-      toast(placed.replaced ? `Replaced in ${placed.comp}` : `Added to ${placed.comp}`);
-      ticket = null;
-    } catch (e) {
-      if (e.name === 'AbortError') toast('Cancelled');
-      else {
-        console.error(e);
-        toast(e.message || 'That didn’t work', { error: true, ms: 6000 });
+      // Made before: put the saved files in again.
+      const have = (await bridge.request({ type: 'exists', folder, names: [stillName, loopName, `${seq}/${frameName(0)}`] }, 10000)).exists || [];
+      if (have[0] && (have[1] || have[2])) {
+        const sequence = !have[1];
+        const placed = await bridge.request(importArgs(sequence ? `${seq}/${frameName(0)}` : loopName, sequence, stillName), 60000);
+        const out = info(placed, { sequence, quality: 'full (made before, not rendered again)' });
+        onPlaced?.(out);
+        toast(placed.replaced ? `Replaced in ${placed.comp}` : `Added to ${placed.comp}`);
+        return out;
       }
+
+      ticket = await ctx.reserve({ quiet });
+      if (!ticket?.ok) {
+        if (quiet) throw new Error(ticket?.message || 'Hueloop couldn’t count this background.');
+        return null;
+      }
+
+      // A quick version first, for loops bigger than about 720 × 400 (H.264 only).
+      const avc = videoSupport().webcodecs && (await pickEncoderConfig('mp4', size.width, size.height, fps, videoBitrate(size.width, size.height, fps, 'high')))?.mux === 'avc';
+      if (avc && size.width * size.height > 720 * 400) {
+        const k = DRAFT_SHORT / Math.min(size.width, size.height);
+        const dsize = { width: Math.max(2, Math.round((size.width * k) / 2) * 2), height: Math.max(2, Math.round((size.height * k) / 2) * 2) };
+        const dres = await exportLoop(sized(dsize), { ...opts, size: dsize, quality: 'standard', onProgress: progress('Quick version') });
+        if (dres.blob) {
+          await send(folder, `${base}-draft.mp4`, dres.blob);
+          const placed = await bridge.request(importArgs(`${base}-draft.mp4`, false, ''), 60000);
+          draft = placed;
+          ticket = null; // it's in: counted
+          onPlaced?.(info(placed, { sequence: false, quality: 'quick version now; full quality replaces it by itself when ready' }));
+          toast(`${placed.replaced ? 'Replaced' : 'Added'} in ${placed.comp} · finishing full quality`);
+        }
+      }
+
+      // Full quality: H.264, or JPEG frames where this After Effects can't make H.264.
+      const res = await exportLoop(s, { ...opts, onProgress: progress(draft ? 'Full quality' : 'Rendering'), onFrame: (i, blob) => send(folder, frameName(i), blob, seq) });
+      const sequence = !res.blob;
+      if (res.blob) await send(folder, loopName, res.blob);
+      const still = await exportImage(s, 0, { format: 'png', size, watermark });
+      await send(folder, stillName, still.blob); // last: a still means the loop beside it is complete
+      label('Putting it in…', 'plus');
+      let placed;
+      if (draft) {
+        await bridge.request({ type: 'swap', folder, itemId: draft.itemId, file: sequence ? `${seq}/${frameName(0)}` : loopName, sequence, fps, loopSecs: secs, still: stillName, name: state.name || 'Hueloop', share }, 60000);
+        bridge.request({ type: 'remove', folder, name: `${base}-draft.mp4` }, 10000).catch(() => {});
+        placed = draft;
+        toast(`Full quality is in ${placed.comp}`);
+      } else {
+        placed = await bridge.request(importArgs(sequence ? `${seq}/${frameName(0)}` : loopName, sequence, stillName), 60000);
+        toast(placed.replaced ? `Replaced in ${placed.comp}` : `Added to ${placed.comp}`);
+      }
+      ticket = null;
+      const out = info(placed, { sequence, quality: 'full' });
+      if (!draft) onPlaced?.(out);
+      return out;
+    } catch (e) {
+      if (e.name === 'AbortError') {
+        toast(draft ? 'Stopped: the quick version stays in. Add it again for full quality.' : 'Cancelled');
+        if (quiet && !draft) throw new Error('The person stopped the render in the panel.');
+        return null;
+      }
+      console.error(e);
+      if (quiet && !draft) throw e; // Claude hears about it; after the quick version only the panel can say
+      toast(e.message || 'That didn’t work', { error: true, ms: 6000 });
+      return null;
     } finally {
-      if (ticket && !ticket.pro) ctx.release(ticket);
+      if (ticket?.ok && !ticket.pro) ctx.release(ticket);
       abort = null;
       insertBtn.classList.remove('busy');
       sync();
@@ -274,11 +345,81 @@ export function createAETarget(ctx) {
     }
   }
 
+  function placeFromPanel() {
+    const t = current();
+    return place({
+      state: clone(getState()), t,
+      where: mode === 'new' || !comp ? { newComp: { name: getState().name } } : { compId: comp.id, replace: replacing() },
+    });
+  }
+
   insertBtn.addEventListener('click', () => {
     if (abort) abort.abort();
-    else run();
+    else enqueue(placeFromPanel);
   });
+
+  // ---- Claude, through the Hueloop connector (integrations/claude): the panel's page passes its
+  // requests on with the comp they are for already found (integrations/after-effects/panel.js).
+  async function agentOp(op, a) {
+    if (op === 'status') {
+      return {
+        design: summary(getState()), signedIn: ctx.account.signedIn, pro: isPro(),
+        freeLeftToday: isPro() ? 'unlimited (Pro)' : ctx.account.remaining()?.day ?? null,
+        aiDesigns: ctx.account.ai.on ? { left: ctx.account.ai.left ?? null } : 'off', rendering: !!abort,
+        limits: isPro() ? 'Pro: the comp’s full size up to 4096 px, up to 60 fps' : `Free: up to ${FREE_SHORT}p at ${FREE_MAX_FPS} fps, scaled to fill the comp`,
+      };
+    }
+    if (op === 'find') return { backgrounds: findPresets(a.query || '', a.limit || 12) };
+    if (op === 'options') {
+      const p = a.preset ? findPreset(a.preset) : null;
+      if (a.preset && !p) throw new Error(`There's no background called "${a.preset}".`);
+      return designOptions(p ? presetState(p) : getState());
+    }
+    if (op === 'add') {
+      const { state, notes } = await designFrom(a, getState(), ctx.account);
+      setDesign(state);
+      const t = a.newComp ? { w: a.newComp.width, h: a.newComp.height, fps: a.newComp.fps } : { w: a.comp.width, h: a.comp.height, fps: a.comp.fps };
+      const where = a.newComp ? { newComp: a.newComp } : { compId: a.comp.id, layerIndex: a.layerIndex || 0 };
+      let early = null;
+      const done = await new Promise((resolve, reject) => {
+        enqueue(() => place({ state, t, where, quiet: true, onPlaced: (i) => resolve((early = i)) })).then((i) => resolve(i), reject);
+      });
+      if (!done) throw new Error('The render was stopped in the panel.');
+      let look = '';
+      try {
+        look = (await ctx.describe?.(state)) || '';
+      } catch {
+        /* no description */
+      }
+      return {
+        ...done, design: summary(state), notes, early: !!early,
+        brief: claudeBrief(state, { target: 'ae', files: last?.files || { base: 'hueloop', video: { w: t.w, h: t.h, fps: t.fps, secs: state.anim.duration, seamless: true }, still: { w: t.w, h: t.h } }, look }),
+      };
+    }
+    throw new Error(`Unknown request: ${op}`);
+  }
+  if (inAE) {
+    bridge.on('agent', async (m) => {
+      try {
+        bridge.send({ type: 'agent-result', aid: m.aid, ok: true, result: await agentOp(m.op, m.args || {}) });
+      } catch (e) {
+        bridge.send({ type: 'agent-result', aid: m.aid, ok: false, error: e.message || String(e) });
+      }
+    });
+  }
 
   sync();
   return { sync };
+}
+
+/** 8 hex characters that change with `text`. */
+async function shortHash(text) {
+  try {
+    const d = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text));
+    return [...new Uint8Array(d).slice(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
 }

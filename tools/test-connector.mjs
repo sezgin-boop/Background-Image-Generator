@@ -1,0 +1,119 @@
+// Checks the Hueloop connector for Claude (integrations/claude/server/index.js) without Claude or
+// After Effects: it answers MCP (initialize, tools/list, tools/call), turns away a website that
+// tries to connect as the panel, says so when the panel isn't open, and passes a tool call to a
+// stand-in panel and its answer back.
+//
+//   node tools/test-connector.mjs
+
+import { spawn } from 'child_process';
+import http from 'http';
+import crypto from 'crypto';
+import path from 'path';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const PORT = 47000 + Math.floor(Math.random() * 900);
+const srv = spawn(process.execPath, [path.join(root, 'integrations/claude/server/index.js')], { env: { ...process.env, HUELOOP_PORT: String(PORT), HUELOOP_PANEL_WAIT: '1500' }, stdio: ['pipe', 'pipe', 'inherit'] });
+let out = '';
+const replies = new Map();
+srv.stdout.on('data', (d) => {
+  out += d;
+  let i;
+  while ((i = out.indexOf('\n')) >= 0) {
+    const line = out.slice(0, i);
+    out = out.slice(i + 1);
+    const m = JSON.parse(line);
+    replies.get(m.id)?.(m);
+  }
+});
+let seq = 0;
+const rpc = (method, params) => new Promise((resolve, reject) => {
+  const id = ++seq;
+  const t = setTimeout(() => reject(new Error(`no answer to ${method}`)), 10000);
+  replies.set(id, (m) => {
+    clearTimeout(t);
+    resolve(m);
+  });
+  srv.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+});
+const fail = (m) => {
+  console.error(`FAIL ${m}`);
+  srv.kill();
+  process.exit(1);
+};
+const ok = (m) => console.log(`ok    ${m}`);
+
+/** Open a WebSocket to the connector as `origin`; resolves { status, socket }. */
+function connectAs(origin) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/hueloop', headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': crypto.randomBytes(16).toString('base64'), ...(origin ? { Origin: origin } : {}) } });
+    req.on('upgrade', (res, socket) => resolve({ status: 101, socket }));
+    req.on('response', (res) => resolve({ status: res.statusCode }));
+    req.on('error', (e) => (/socket hang up|ECONNRESET/.test(e.message) ? resolve({ status: 403 }) : reject(e)));
+    req.end();
+  });
+}
+/** A masked client text frame. */
+function clientFrame(text) {
+  const payload = Buffer.from(text);
+  const mask = crypto.randomBytes(4);
+  const len = payload.length;
+  const head = len < 126 ? Buffer.from([0x81, 0x80 | len]) : Buffer.from([0x81, 0x80 | 126, len >> 8, len & 255]);
+  return Buffer.concat([head, mask, Buffer.from(payload.map((b, i) => b ^ mask[i % 4]))]);
+}
+function readFrames(socket, onText) {
+  let buf = Buffer.alloc(0);
+  socket.on('data', (c) => {
+    buf = Buffer.concat([buf, c]);
+    while (buf.length >= 2) {
+      let len = buf[1] & 0x7f;
+      let at = 2;
+      if (len === 126) {
+        len = buf.readUInt16BE(2);
+        at = 4;
+      }
+      if (buf.length < at + len) return;
+      const op = buf[0] & 0x0f;
+      const data = buf.subarray(at, at + len);
+      buf = buf.subarray(at + len);
+      if (op === 1) onText(data.toString());
+    }
+  });
+}
+
+await new Promise((r) => setTimeout(r, 400));
+const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+if (init.result?.serverInfo?.name !== 'hueloop' || !init.result.capabilities.tools) fail('initialize');
+ok('initialize');
+srv.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
+const list = await rpc('tools/list', {});
+const names = list.result.tools.map((t) => t.name);
+for (const n of ['hueloop_status', 'hueloop_add_background', 'hueloop_change_background', 'hueloop_find_backgrounds']) if (!names.includes(n)) fail(`tools/list lacks ${n}`);
+ok(`tools/list: ${names.join(', ')}`);
+
+const none = await rpc('tools/call', { name: 'hueloop_status', arguments: {} });
+if (!none.result?.isError || !/panel isn’t open/.test(none.result.content[0].text)) fail(`no panel: ${JSON.stringify(none)}`);
+ok('no panel: says to open it');
+
+const evil = await connectAs('https://evil.example');
+if (evil.status === 101) fail('a website was let in');
+ok(`a website is turned away (${evil.status})`);
+
+const panel = await connectAs('file://');
+if (panel.status !== 101) fail(`the panel couldn't connect (${panel.status})`);
+readFrames(panel.socket, (text) => {
+  const m = JSON.parse(text);
+  const result = m.op === 'add' ? { comp: 'Main title', layer: 'Hueloop · Aurora', brief: 'BRIEF TEXT' } : { echo: m.op, args: m.args };
+  panel.socket.write(clientFrame(JSON.stringify({ re: m.id, ok: true, result })));
+});
+panel.socket.write(clientFrame(JSON.stringify({ type: 'hello', app: 'after-effects', version: 'test' })));
+const found = await rpc('tools/call', { name: 'hueloop_find_backgrounds', arguments: { query: 'blue glass', limit: 3 } });
+const body = JSON.parse(found.result.content[0].text);
+if (found.result.isError || body.echo !== 'find' || body.args.query !== 'blue glass') fail(`find: ${JSON.stringify(found)}`);
+ok('a tool call goes to the panel and its answer comes back');
+const added = await rpc('tools/call', { name: 'hueloop_add_background', arguments: { preset: 'aurora', colors: ['#000000', '#ffffff'] } });
+if (added.result.content.length !== 2 || !/BRIEF TEXT/.test(added.result.content[1].text)) fail(`add: ${JSON.stringify(added)}`);
+ok('add: the result and the brief come back separately');
+panel.socket.destroy();
+srv.kill();
+console.log('the connector works');
+process.exit(0);

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Hueloop for After Effects: the panel (Window > Extensions > Hueloop). See ../README.md. -->
-<ExtensionManifest Version="7.0" ExtensionBundleId="app.hueloop.ae" ExtensionBundleVersion="1.0.0" ExtensionBundleName="Hueloop"
+<ExtensionManifest Version="7.0" ExtensionBundleId="app.hueloop.ae" ExtensionBundleVersion="1.1.0" ExtensionBundleName="Hueloop"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="app.hueloop.ae.panel" Version="1.0.0" />
+    <Extension Id="app.hueloop.ae.panel" Version="1.1.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
