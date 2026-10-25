@@ -5,3 +5,4 @@ tools/smoke-results/
 .build-check-*/
 .wrangler/
 tools/reels/out/
+tools/pins/out/

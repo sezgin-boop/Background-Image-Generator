@@ -158,6 +158,10 @@ for (const f of fs.readdirSync(IMG)) {
 }
 fs.writeFileSync(hashFile, `${JSON.stringify(hashes, null, 1)}\n`);
 const imgOf = (p) => `/backgrounds/img/${p.id}.jpg?v=${hashes[p.id] || p.hash}`;
+// Its tall Pinterest picture (pins/<id>.jpg, tools/make-pins.mjs), when there is one: Pinterest saves
+// that one instead of the wide picture, from the Save button or its own Save from a URL.
+const pinOf = (p) => (fs.existsSync(path.join(root, 'pins', `${p.id}.jpg`)) ? `${SITE}/pins/${p.id}.jpg?v=${fs.statSync(path.join(root, 'pins', `${p.id}.jpg`)).size.toString(36)}` : '');
+const PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.64 19.31c-.09-.79-.17-2 .03-2.86l1.18-5s-.3-.6-.3-1.49c0-1.4.81-2.44 1.82-2.44.86 0 1.27.64 1.27 1.41 0 .86-.55 2.15-.83 3.34-.24 1 .5 1.81 1.48 1.81 1.78 0 3.15-1.88 3.15-4.58 0-2.39-1.72-4.07-4.18-4.07-2.85 0-4.52 2.14-4.52 4.35 0 .86.33 1.78.74 2.28.08.1.1.19.07.29l-.27 1.13c-.05.18-.15.22-.34.13-1.25-.58-2.03-2.42-2.03-3.89 0-3.17 2.3-6.08 6.64-6.08 3.48 0 6.19 2.48 6.19 5.8 0 3.46-2.18 6.24-5.21 6.24-1.02 0-1.97-.53-2.3-1.15l-.62 2.38c-.23.87-.84 1.97-1.25 2.63A10 10 0 1 0 12 2Z"/></svg>';
 
 // ---------------------------------------------------------------- words from the preset
 
@@ -387,7 +391,7 @@ for (const p of presets) {
   const html = `${head({ title: `${d.title} | Hueloop`, desc, url, og: { src: `${SITE}${imgOf(p)}`, w: IMG_W, h: IMG_H }, ld, type: 'article' })}  <main id="main" class="tp bg">
 ${crumbs(trail)}    <header class="bg-hero">
       <figure class="bg-stage" data-preset="${p.id}">
-        <img src="${imgOf(p)}" width="${IMG_W}" height="${IMG_H}" alt="${esc(`${p.name}: ${d.colorWord.toLowerCase()} ${d.kind} animated background`)}" fetchpriority="high">
+        <img src="${imgOf(p)}" width="${IMG_W}" height="${IMG_H}" alt="${esc(`${p.name}: ${d.colorWord.toLowerCase()} ${d.kind} animated background`)}" fetchpriority="high"${pinOf(p) ? ` data-pin-media="${pinOf(p)}"` : ''}>
         <canvas aria-hidden="true"></canvas>
         <button class="bg-play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l11-6.5z"/><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
       </figure>
@@ -395,7 +399,7 @@ ${crumbs(trail)}    <header class="bg-hero">
         <p class="eyebrow">Animated background · ${p.duration} s loop · ${p.pro ? 'Pro' : 'Free'}</p>
         <h1>${esc(p.name)} <span>animated background</span></h1>
         <p class="tp-lede">${esc(d.about)} ${esc(d.loop)}</p>
-        <div class="tp-ctas"><a class="btn btn-light" href="${studio(p)}" data-track="cta_background">Open in the studio <span class="arrow" aria-hidden="true">→</span></a><a class="btn btn-glass" href="/layouts?bg=${encodeURIComponent(p.id)}" data-track="cta_background_layouts">Use it in a post</a></div>
+        <div class="tp-ctas"><a class="btn btn-light" href="${studio(p)}" data-track="cta_background">Open in the studio <span class="arrow" aria-hidden="true">→</span></a><a class="btn btn-glass" href="/layouts?bg=${encodeURIComponent(p.id)}" data-track="cta_background_layouts">Use it in a post</a>${pinOf(p) ? `<a class="btn btn-glass bg-pin" href="https://www.pinterest.com/pin/create/button/?url=${encodeURIComponent(`${SITE}/backgrounds/${p.id}?utm_source=pinterest&utm_medium=save`)}&amp;media=${encodeURIComponent(pinOf(p))}&amp;description=${encodeURIComponent(`${p.name} animated background · free 4K loop and wallpaper at hueloop.app`)}" target="_blank" rel="noopener" data-track="pin_background" aria-label="Save to Pinterest">${PIN_ICON}Save</a>` : ''}</div>
         <p class="bg-price">${esc(price)}</p>
       </div>
     </header>

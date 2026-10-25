@@ -31,6 +31,12 @@ export const RELEASES = [
         try: { type: 'link', href: '/plugins#claude', label: 'Get it for Claude' },
       },
       {
+        icon: 'bookmark', tone: 'pink', title: 'Save backgrounds to Pinterest',
+        short: 'Every background’s page has a Save button that pins a tall picture of it.',
+        text: 'On any background’s page (hueloop.app/backgrounds), Save puts it on one of your Pinterest boards as a tall pin made for Pinterest, with its name and a link back to it, so you can collect the ones you like for later.',
+        try: { type: 'link', href: '/backgrounds/', label: 'See the backgrounds' },
+      },
+      {
         icon: 'sliders', tone: 'pink', title: 'Ask Claude and Customize, in the panels',
         short: 'Change a background in words or with its own sliders in the panels; the After Effects panel now updates itself.',
         text: 'The After Effects panel now updates itself, like the Figma plugin: install it once more (it tells you), and from then on new features and fixes arrive whenever you open it. Under the preview, Ask Claude: “darker, teal and orange, slower” changes the background, or describe a new one. The new Customize tab has the background’s own colors and sliders and its loop length, with Ctrl+Z to step back. In After Effects, a big comp gets a quick version in seconds, and the full-quality loop replaces it by itself; a background you made before goes in again at once, without rendering or counting.',
