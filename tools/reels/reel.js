@@ -1,7 +1,8 @@
 // Draws and encodes one Hueloop reel (tools/reels/reels.js) in the browser, for tools/make-reels.mjs:
 // the backgrounds with Hueloop's own renderer, the words on top with a 2D canvas, frame by frame,
 // into an H.264 MP4 (1080 × 1920, 30 fps). ?reel=<name>; &at=1.2,5,12 draws only those moments
-// (for checking the design), as PNGs.
+// (for checking the design), as PNGs; &bg=0.67 draws the backgrounds at that share of the size and
+// scales them up (much quicker without a graphics chip; the words stay sharp).
 
 import { Renderer } from '/js/renderer.js';
 import { renderFrame } from '/js/frame.js';
@@ -16,6 +17,9 @@ const FPS = 30;
 const FADE = 0.28; // seconds a cut between backgrounds takes
 const q = new URLSearchParams(location.search);
 const name = q.get('reel');
+const BG = Math.min(1, Math.max(0.25, Number(q.get('bg')) || 1));
+const BW = Math.round((W * BG) / 2) * 2;
+const BH = Math.round((H * BG) / 2) * 2;
 const reel = REELS[name];
 
 const out = document.getElementById('out');
@@ -30,7 +34,7 @@ function stateOf(id, paletteName) {
   const p = SCENE_PRESETS.find((x) => x.id === id);
   if (!p) throw new Error(`no preset ${id}`);
   const s = hydrate(clone(p.state));
-  s.canvas = { ...s.canvas, preset: 'custom', width: W, height: H };
+  s.canvas = { ...s.canvas, preset: 'custom', width: BW, height: BH };
   if (paletteName) {
     const look = PALETTES.find((x) => x.name === paletteName);
     if (!look) throw new Error(`no color look ${paletteName}`);
@@ -53,9 +57,10 @@ const TOTAL = endFrom + reel.end.seconds;
 
 /** Draw a design at time t (seconds, its own loop) onto the 2D canvas. */
 function background(s, t, alpha = 1) {
-  renderFrame(gl, s, (t / (s.anim.duration || 12)) % 1, { width: W, height: H });
+  renderFrame(gl, s, (t / (s.anim.duration || 12)) % 1, { width: BW, height: BH });
   ctx.globalAlpha = alpha;
-  ctx.drawImage(gl.canvas, 0, 0, W, H);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(gl.canvas, 0, 0, BW, BH, 0, 0, W, H);
   ctx.globalAlpha = 1;
 }
 
