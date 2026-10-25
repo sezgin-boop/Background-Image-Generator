@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-25',
+    date: '2026-10-25',
+    title: 'For Claude',
+    summary: 'A new place in Export for editors who build with Claude: download your background as a seamless loop and its first frame, and copy a brief that tells Claude to use exactly that background in your motion graphics code, After Effects comp or edit, with its size, frame rate, loop length and colors.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Your exact background, in what Claude makes',
+        short: 'Export → For Claude: the loop, the still and a brief to paste into Claude with them.',
+        text: 'Pick what you work in (code such as HTML, React or Remotion; After Effects; or Premiere, DaVinci and CapCut), download the loop (MP4, with your Video settings) and the still (its first frame at the same size), and copy the brief. Paste it into Claude with the two files: it tells Claude to use them as they are instead of drawing something similar, and gives it the size, frame rate and loop length to set up and time everything to, the colors with their codes, and which text color reads on them.',
+        try: { type: 'export', tab: 'claude', label: 'Open For Claude' },
+      },
+    ],
+  },
+  {
     id: '2026-10-23',
     date: '2026-10-23',
     title: 'A page for every background',
