@@ -160,7 +160,7 @@ await test('background page plays', async () => {
   return o;
 });
 
-await test('studio: draws and downloads an image', async () => {
+await test('studio: draws and downloads an image, and the For Claude still', async () => {
   const o = await open('studio', '/studio');
   await drawn(o.page, '#view');
   await o.page.click('#export');
@@ -170,6 +170,12 @@ await test('studio: draws and downloads an image', async () => {
   const file = await download.path();
   const size = file ? fs.statSync(file).size : 0;
   if (size < 10000) throw new Error(`the downloaded image is only ${size} bytes`);
+  // For Claude: the brief names the two files, and the still downloads under its name.
+  await o.page.click('.xnav-claude');
+  const brief = await o.page.textContent('.claude-brief');
+  if (!/-loop\.mp4/.test(brief) || !/-still\.png/.test(brief)) throw new Error('the For Claude brief doesn’t name the loop and the still');
+  const [still] = await Promise.all([o.page.waitForEvent('download', { timeout: 60000 }), o.page.getByRole('button', { name: /Download still/ }).click()]);
+  if (!/-still\.png$/.test(still.suggestedFilename())) throw new Error(`the still downloaded as ${still.suggestedFilename()}`);
   return o;
 });
 

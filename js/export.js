@@ -220,9 +220,10 @@ export function renderPixels(state, width, height, loopT = 0) {
 
 const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
 
-export async function exportImage(state, loopT, { format = 'png', scale = 1, quality = 0.92, maxSide, watermark = false } = {}) {
+export async function exportImage(state, loopT, { format = 'png', scale = 1, quality = 0.92, maxSide, watermark = false, size: exact } = {}) {
   const r = prepare(state);
-  const size = outputSize(state, scale, { max: maxSide });
+  // `size`: exactly this many pixels (a video's frame size), instead of the canvas times `scale`.
+  const size = exact || outputSize(state, scale, { max: maxSide });
   renderFrame(r, state, loopT, size);
   const out = finished(r, watermark);
   const blob = await new Promise((resolve, reject) =>

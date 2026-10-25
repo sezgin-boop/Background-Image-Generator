@@ -2127,6 +2127,13 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 .code-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .code-box { max-height: 300px; margin: 0; overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #0b0b10; color: #d9dae6; font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; tab-size: 2; user-select: text; }
 .code-box.wrap { white-space: pre-wrap; font-size: 12.5px; }
+/* Export → For Claude: the files to download, then the brief */
+.claude-step { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, 0.025); }
+.claude-step > b { font-size: 13px; font-weight: 650; }
+.claude-files { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.claude-files small { color: var(--text-2); font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+.claude-step .btn-row { flex-wrap: wrap; }
+.claude-brief { max-height: 240px; font-size: 11.5px; }
 .code-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Export shape: horizontal, vertical, square, 4:5 or a custom size, with a preview */

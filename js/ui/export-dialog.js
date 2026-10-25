@@ -8,10 +8,11 @@ import {
   videoBitrate, PACK_SIZES, renderPixels, renderThumbnail, renderThumbnailAsync,
 } from '../export.js';
 import { luminance } from '../color-names.js';
-import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS } from '../codegen.js';
+import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS, aiPrompt } from '../codegen.js';
 import { encodeShare, hydrate, clone } from '../state.js';
 import { startJob } from './background-job.js';
 import { offerShowcase } from '../showcase.js';
+import { claudeBrief, CLAUDE_TARGETS } from '../claude-brief.js';
 import { proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT, FREE_MAX_FPS, FREE_VIDEO_QUALITY, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
 import { ALL_SIZES } from '../presets.js';
@@ -28,6 +29,7 @@ function loadPrefs() {
     cardTheme: 'light',
     codeFmt: 'css', aiTarget: 'image', codeAnim: true,
     shape: 'canvas', shapeW: 1080, shapeH: 1350,
+    claudeTarget: 'code',
     post: '', postKind: 'video', postLen: 0,
   };
   try {
@@ -844,11 +846,105 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     fileInput,
     h('p', { class: 'note' }, 'Share links contain the whole design — anyone who opens one gets an editable copy. Your latest work is also autosaved in this browser.'));
 
+  // ---- For Claude: the exact background, as files, and a brief to paste into Claude with them.
+  const claudeTarget = seg(CLAUDE_TARGETS, get('claudeTarget'), set('claudeTarget'));
+  const cProgress = progressUI();
+  const cCancel = h('button', { type: 'button', class: 'btn wide', hidden: true, onclick: () => abort?.abort() }, 'Cancel');
+  const cBase = () => slug(store.state.name || 'background');
+  /** The loop's size, frame rate and length: the Video & GIF settings (always MP4 here). */
+  function claudeFiles() {
+    const st = shaped(store.state);
+    const v = sizeForShortSide(st, effShort());
+    const secs = st.anim.duration * effLoops();
+    const bounces = st.anim.keyBounce !== false && st.tracks.some((tr) => tr.on !== false && trackJumps(tr));
+    return {
+      base: cBase(),
+      video: { w: v.width, h: v.height, fps: effFps(), secs, seamless: st.output !== 'still' && !(bounces && effLoops() % 2 === 1) },
+      still: { w: v.width, h: v.height },
+      live: isPro(),
+    };
+  }
+  function claudeText() {
+    const st = store.state;
+    let look = '';
+    try {
+      // The description written for AI image tools, without what only an image generator needs.
+      look = aiPrompt(st, codeModel(), 'image').split('\n')[0].replace(/\s*--\S.*$/, '').replace(/^Abstract background:\s*/i, '')
+        .split(/(?<=\.)\s+/).filter((x) => !/resolution|watermark|no people|no text|\d+\s*[×x]\s*\d+/i.test(x)).join(' ');
+    } catch {
+      /* no description */
+    }
+    return claudeBrief(st, { target: prefs.claudeTarget || 'code', files: claudeFiles(), look });
+  }
+  const cBrief = h('pre', { class: 'code-box wrap claude-brief', tabindex: '0', 'aria-label': 'The brief for Claude' });
+  const cLoopInfo = h('small');
+  const cStillInfo = h('small');
+  async function doClaudeStill() {
+    const ticket = await beginExport('image');
+    if (!ticket) return;
+    let saved = false;
+    setWorking(true);
+    try {
+      const st = clone(shaped(store.state));
+      const f = claudeFiles();
+      const free = !isPro();
+      // Exactly the loop's first frame, at the loop's size.
+      const res = await exportImage(st, 0, { format: 'png', size: { width: f.still.w, height: f.still.h }, watermark: free && proContent(st).length > 0 });
+      saved = await downloadBlob(res.blob, `${f.base}-still.png`);
+      if (saved) toast(`Saved ${f.base}-still.png · ${res.width} × ${res.height}`);
+    } catch (e) {
+      console.error(e);
+      toast(e.message || 'Image export failed', { error: true });
+    } finally {
+      setWorking(false);
+      if (!saved) await account?.releaseExport(ticket);
+      syncQuota();
+    }
+  }
+  const cLoopBtn = h('button', { type: 'button', class: 'btn primary', onclick: () => doVideo(null, { name: `${cBase()}-loop`, progress: cProgress, cancel: cCancel }) }, icon('film', 16), 'Download loop (MP4)');
+  const cStillBtn = h('button', { type: 'button', class: 'btn', onclick: doClaudeStill }, icon('image', 16), 'Download still (PNG)');
+  async function copyBrief() {
+    const text = claudeText();
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Copied. Paste it into Claude and attach the two files.', { ms: 4000 });
+    } catch {
+      window.prompt('Copy this brief:', text);
+    }
+  }
+  const claudeTab = h('div', { class: 'tab-pane' },
+    h('p', { class: 'lead' }, 'Use this exact background in what you make with Claude. Download the loop and the still, then paste the brief into Claude with the two files: it builds your graphics on top of the real background instead of drawing a lookalike.'),
+    field('Working in', claudeTarget.el),
+    h('div', { class: 'claude-step' },
+      h('b', null, '1 · Download the background'),
+      h('ul', { class: 'claude-files' }, h('li', null, cLoopInfo), h('li', null, cStillInfo)),
+      h('div', { class: 'btn-row' }, cLoopBtn, cStillBtn),
+      cProgress.el, cCancel,
+      h('p', { class: 'note' }, 'The loop uses your Video & GIF settings (resolution, frame rate, quality, loops), always as MP4; the still is its first frame at the same size. ',
+        h('button', { type: 'button', class: 'link-btn', onclick: () => set('tab')('video') }, 'Change the video settings'))),
+    h('div', { class: 'claude-step' },
+      h('b', null, '2 · Paste this into Claude, with the two files'),
+      cBrief,
+      h('p', { class: 'note' }, 'Ask for what you want after it, for example "Make a 15 s lower third in my brand colors over this background". If you rename the files, rename them in the brief too.')),
+    quotaNote());
+  const claudeFoot = h('div', { class: 'export-foot' },
+    h('div', { class: 'foot-row' },
+      h('div', { class: 'foot-info' }, 'The real background, not a description of it'),
+      h('div', { class: 'foot-actions' },
+        h('button', { type: 'button', class: 'btn primary', onclick: copyBrief }, icon('copy', 16), 'Copy brief for Claude'))));
+  function updateClaude() {
+    const f = claudeFiles();
+    cLoopInfo.textContent = `${f.base}-loop.mp4 · ${f.video.w} × ${f.video.h} · ${f.video.fps} fps · ${f.video.secs.toFixed(f.video.secs % 1 ? 1 : 0)} s${f.video.seamless ? ' · seamless loop' : ''}`;
+    cStillInfo.textContent = `${f.base}-still.png · ${f.still.w} × ${f.still.h} · its first frame`;
+    cBrief.textContent = claudeText();
+  }
+
   const tabs = [
     { id: 'post', label: 'Make a post', desc: 'Instagram, TikTok, YouTube…', title: 'Sized for Instagram, TikTok, YouTube and more', icon: 'send', el: postTab, foot: postFoot },
     { id: 'image', label: 'Image', desc: 'PNG, JPG or WebP, up to 8K', icon: 'image', el: imageTab, foot: imageFoot },
     { id: 'video', label: 'Video & GIF', desc: 'Seamless MP4, WebM or GIF', title: 'Video (MP4, WebM) and GIF', icon: 'film', el: videoTab, foot: videoFoot },
     { id: 'wallpaper', label: 'Live wallpaper', desc: 'Wallpaper or web page', icon: 'monitor', el: wallTab, foot: wallFoot },
+    { id: 'claude', label: 'For Claude', desc: 'Exact background for edits', title: 'Files and a brief for Claude: motion graphics code, After Effects or your edit', icon: 'sparkles', el: claudeTab, foot: claudeFoot },
     { id: 'code', label: 'Code', desc: 'CSS, React, SwiftUI, AI prompts', icon: 'code', el: codeTab, foot: codeFoot },
     { id: 'project', label: 'Project', desc: 'Share link or .json file', icon: 'file', el: projectTab, foot: null },
   ];
@@ -911,6 +1007,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     video: 'Rendered frame by frame, so the loop is perfectly smooth.',
     wallpaper: 'Your background, running live on any screen.',
     code: 'Use your design in websites, apps, design tools and AI generators.',
+    claude: 'For motion graphics code, After Effects and your edit: the real background, ready to build on.',
     project: 'Keep an editable copy, or send it to someone.',
   };
 
@@ -928,7 +1025,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     subEl.textContent = SUBS[tab.id] || '';
     docEl.textContent = store.state.name;
     syncPlan();
-    [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps, wKind, cardTheme, codeFmt, aiTarget, codeAnim].forEach((x) => x.refresh());
+    [imgFormat, imgScale, vFormat, vShort, vFps, gifWidth, gifFps, vLoops, vQuality, wMax, wFps, wKind, cardTheme, codeFmt, aiTarget, codeAnim, claudeTarget].forEach((x) => x.refresh());
+    if (prefs.tab === 'claude') updateClaude();
     pageFields.hidden = prefs.wkind !== 'page';
     if (prefs.tab === 'code') {
       fAi.hidden = prefs.codeFmt !== 'ai';
@@ -1019,7 +1117,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   function setWorking(on) {
     busy = on;
     syncBusy();
-    [imgBtn, copyBtn, cardBtn, vBtn, packBtn, postBtn].forEach((b) => (b.disabled = on));
+    [imgBtn, copyBtn, cardBtn, vBtn, packBtn, postBtn, cLoopBtn, cStillBtn].forEach((b) => (b.disabled = on));
     // An image is quick: the window stays until it's done. A render can be left to run (job).
     closeBtn.disabled = on && !job;
   }
@@ -1142,16 +1240,20 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     }
   }
 
-  async function doVideo() {
-    const ticket = await beginExport(prefs.vformat === 'gif' ? 'gif' : 'video');
+  /** Render the video. From the For Claude tab (`over`): always MP4, under its own file name, with its own progress. */
+  async function doVideo(_e, over = {}) {
+    const forClaude = !!over.name;
+    const isGif = !forClaude && prefs.vformat === 'gif';
+    const progress = over.progress || vProgress;
+    const cancel = over.cancel || cancelBtn;
+    const ticket = await beginExport(isGif ? 'gif' : 'video');
     if (!ticket) return;
     let saved = false;
     setWorking(true);
     abort = new AbortController();
-    vProgress.start();
-    cancelBtn.hidden = false;
-    vBtn.hidden = true;
-    const isGif = prefs.vformat === 'gif';
+    progress.start();
+    cancel.hidden = false;
+    if (!forClaude) vBtn.hidden = true;
     // A copy: the design can be edited while it renders.
     const st = clone(shaped(store.state));
     const fps = isGif ? prefs.gifFps : effFps();
@@ -1160,14 +1262,14 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       const opts = {
         loops: effLoops(), watermark: !isPro() && proContent(st).length > 0, signal: abort.signal,
         onProgress: (p) => {
-          vProgress.set(p);
+          progress.set(p);
           job?.set(p);
         },
       };
       const res = isGif
         ? await exportGif(st, { ...opts, width: prefs.gifWidth, fps: prefs.gifFps })
-        : await exportVideo(st, { ...opts, container: prefs.vformat, short: effShort(), fps, quality: effQuality() });
-      saved = await downloadBlob(res.blob, `${slug(st.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
+        : await exportVideo(st, { ...opts, container: forClaude ? 'mp4' : prefs.vformat, short: effShort(), fps, quality: effQuality() });
+      saved = await downloadBlob(res.blob, forClaude ? `${over.name}.${res.ext}` : `${slug(st.name)}-${res.width}x${res.height}-${fps}fps.${res.ext}`);
       const mb = (res.blob.size / 1048576).toFixed(1);
       if (!saved) {
         // The save was declined or failed; downloadBlob already said why.
@@ -1186,8 +1288,8 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
         toast(e.message || 'Video export failed', { error: true, ms: 5000 });
       }
     } finally {
-      vProgress.stop();
-      cancelBtn.hidden = true;
+      progress.stop();
+      cancel.hidden = true;
       vBtn.hidden = false;
       abort = null;
       job?.end(saved ? (isGif ? 'GIF saved' : 'Video saved') : null);
