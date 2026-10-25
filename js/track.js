@@ -40,6 +40,7 @@ export function appName() {
   if (p.startsWith('/layouts')) return 'layouts';
   if (p.startsWith('/edit')) return 'edit';
   if (p.startsWith('/plugin')) return 'plugin';
+  if (p === '/ae' || p.startsWith('/ae.')) return 'ae';
   if (p.startsWith('/studio') || p === '/app' || p.startsWith('/app.')) return 'studio';
   return 'site';
 }

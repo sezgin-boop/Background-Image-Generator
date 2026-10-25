@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hueloop</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0a0d; color: #e8e8ee; font: 13px/1.45 -apple-system, "Segoe UI", sans-serif; }
+    #app { display: block; width: 100%; height: 100%; border: 0; }
+    #offline { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: #0a0a0d; }
+    #offline[hidden] { display: none; }
+    #offline b { font-size: 15px; }
+    #offline p { margin: 0; max-width: 280px; color: #a3a3b2; }
+    #offline button { padding: 8px 18px; border: 0; border-radius: 9px; background: #8b6cff; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <!-- The panel is the Hueloop page itself, so new presets and fixes arrive without reinstalling. -->
+  <iframe id="app" title="Hueloop" allow="clipboard-write"></iframe>
+  <div id="offline" hidden>
+    <b>Hueloop can’t be reached</b>
+    <p>The panel loads from hueloop.app. Check your internet connection, then try again.</p>
+    <button id="retry" type="button">Try again</button>
+  </div>
+  <script src="panel.js"></script>
+</body>
+</html>

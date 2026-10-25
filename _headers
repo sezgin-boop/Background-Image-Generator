@@ -85,3 +85,18 @@
   ! Content-Security-Policy
   Content-Security-Policy: frame-ancestors https://www.figma.com https://figma.com
   Cache-Control: public, max-age=0, must-revalidate
+# The After Effects panel's page (ae.html): the panel (integrations/after-effects) shows it inside
+# a page of its own, which is a file on the computer and has no web address to name here, so any
+# page may frame it. A sign-in is handed only to the panel itself (js/plugin/bridge.js).
+/ae
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Cache-Control: public, max-age=0, must-revalidate
+/ae.html
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Cache-Control: public, max-age=0, must-revalidate
+# The After Effects panel, to download (tools/pack-after-effects.mjs).
+/downloads/*
+  Cache-Control: public, max-age=3600
+  Content-Disposition: attachment

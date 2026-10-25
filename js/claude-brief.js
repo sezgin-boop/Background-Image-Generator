@@ -49,24 +49,35 @@ function textAdvice(colors) {
   return `${label} text reads well on ${ok.length ? ok.map((r) => r.name).join(', ') : 'none of its colors'}; it is weak on ${where}: keep text off those areas, or add a soft shadow or a dark/light panel behind it.`;
 }
 
+/** A short description of the look, from the prompt written for AI image tools (aiPrompt), without what only an image generator needs. */
+export function lookFromPrompt(prompt) {
+  return String(prompt || '').split('\n')[0].replace(/\s*--\S.*$/, '').replace(/^Abstract background:\s*/i, '')
+    .split(/(?<=\.)\s+/).filter((x) => !/resolution|watermark|no people|no text|\d+\s*[×x]\s*\d+/i.test(x)).join(' ');
+}
+
 const secsText = (s) => `${Number.isInteger(s) ? s : s.toFixed(1)} s`;
 
 /**
- * The brief. `files`: { base, video: { w, h, fps, secs, seamless }, still: { w, h }, live } where live
- * (Pro) means a live-wallpaper .html can be exported too. `look`: a short description of it.
+ * The brief. `files`: { base, video: { w, h, fps, secs, seamless, sequence }, still: { w, h }, live,
+ * names, folder, placed } where live (Pro) means a live-wallpaper .html can be exported too; the
+ * After Effects panel adds the names it saved the files under (names: { video, still }), their
+ * folder, and where it put the loop (placed: { comp, layer }); sequence: the loop is JPEG frames.
+ * `look`: a short description of it.
  */
 export function claudeBrief(state, { target = 'code', files, look = '' }) {
-  const { base, video, still } = files;
-  const mp4 = `${base}-loop.mp4`;
-  const png = `${base}-still.png`;
+  const { base, video, still, placed } = files;
+  const mp4 = files.names?.video || `${base}-loop.mp4`;
+  const png = files.names?.still || `${base}-still.png`;
+  const fps = Number.isInteger(video.fps) ? video.fps : video.fps.toFixed(2);
   const frames = Math.round(video.secs * video.fps);
   const colors = designColors(state);
   const lines = [];
   lines.push(`I'm using a background I made in Hueloop. Use it exactly as it is: it's the two files below. Don't redraw, recreate, recolor, blur, crop differently or restyle it, and don't generate a background of your own; keep it as the bottom layer, full frame, and build everything else on top.`);
   lines.push('');
   lines.push(`BACKGROUND: "${state.name || 'Hueloop background'}"`);
-  lines.push(`- Motion: ${mp4} · ${video.w} × ${video.h} px · ${video.fps} fps · ${secsText(video.secs)} (${frames} frames) · ${video.seamless ? 'a seamless loop: the last frame leads straight back into the first, so it can repeat forever with no jump' : 'plays once (it ends on a different frame than it starts)'} · H.264 MP4`);
+  lines.push(`- Motion: ${mp4} · ${video.w} × ${video.h} px · ${fps} fps · ${secsText(video.secs)} (${frames} frames) · ${video.seamless ? 'a seamless loop: the last frame leads straight back into the first, so it can repeat forever with no jump' : 'plays once (it ends on a different frame than it starts)'} · ${video.sequence ? 'a JPEG image sequence' : 'H.264 MP4'}`);
   lines.push(`- Still: ${png} · ${still.w} × ${still.h} px · exactly the first frame of the loop (use it for still versions, as the video's poster, and when motion is turned off)`);
+  if (files.folder) lines.push(`- Both are saved in: ${files.folder}`);
   if (colors.length) lines.push(`- Colors, darkest to lightest: ${colors.map((c) => `${c.hex} ${c.name}`).join(', ')}`);
   const text = textAdvice(colors);
   if (text) lines.push(`- Text on it: ${text}`);
@@ -76,15 +87,22 @@ export function claudeBrief(state, { target = 'code', files, look = '' }) {
   const cycle = `${frames} frames (${secsText(video.secs)})`;
   if (target === 'ae') {
     lines.push('HOW TO USE IT IN AFTER EFFECTS');
-    lines.push(`- Make the composition ${video.w} × ${video.h}, square pixels, ${video.fps} fps, so the footage maps 1:1 and nothing is resampled.`);
-    lines.push(`- Import ${mp4} and put it on the bottom layer at 100% scale, centered. Don't add effects, color correction or motion blur to it.`);
-    if (video.seamless) lines.push(`- For a longer comp, loop it: select the footage in the Project panel, File > Interpret Footage > Main > Loop, and set enough loops; it repeats with no visible jump. Make the comp length a multiple of ${cycle} if the end should join the start.`);
+    if (placed) {
+      lines.push(`- It's already in the project: the layer "${placed.layer}" at the bottom of the comp "${placed.comp}", scaled to fill the frame, looping for the comp's whole length (the footage is set to loop in Interpret Footage). Keep it there as it is: no effects, color correction or motion blur on it, and build the other layers above it.`);
+      lines.push(`- Make the comp length a multiple of ${cycle} if the end should join the start.`);
+    } else {
+      lines.push(`- Make the composition ${video.w} × ${video.h}, square pixels, ${fps} fps, so the footage maps 1:1 and nothing is resampled.`);
+      lines.push(`- Import ${mp4} and put it on the bottom layer at 100% scale, centered. Don't add effects, color correction or motion blur to it.`);
+      if (video.seamless) lines.push(`- For a longer comp, loop it: select the footage in the Project panel, File > Interpret Footage > Main > Loop, and set enough loops; it repeats with no visible jump. Make the comp length a multiple of ${cycle} if the end should join the start.`);
+    }
     lines.push(`- Time the animation on top to the loop when it helps (e.g. land key moments at 0, ${secsText(video.secs / 2)} and ${secsText(video.secs)}). If you write expressions that cycle, use loopOut("cycle") on keys spanning ${cycle}.`);
     lines.push(`- For a still (a thumbnail or poster), use ${png} in a ${video.w} × ${video.h} comp instead of the video.`);
-    lines.push('- If you write a script (ExtendScript/.jsx), import the files by these names from the same folder as the project, and build the layers above the background.');
+    lines.push(placed
+      ? `- If you write a script (ExtendScript/.jsx), find the background by its layer name ("${placed.layer}") and build the layers above it; don't import it again.`
+      : '- If you write a script (ExtendScript/.jsx), import the files by these names from the same folder as the project, and build the layers above the background.');
   } else if (target === 'nle') {
     lines.push('HOW TO USE IT IN THE EDIT (Premiere Pro, DaVinci Resolve or CapCut)');
-    lines.push(`- Sequence/timeline settings: ${video.w} × ${video.h}, ${video.fps} fps, square pixels, so it isn't scaled or frame-rate converted.`);
+    lines.push(`- Sequence/timeline settings: ${video.w} × ${video.h}, ${fps} fps, square pixels, so it isn't scaled or frame-rate converted.`);
     lines.push(`- Put ${mp4} on the lowest video track at 100% (Premiere: don't "Scale to frame size"; it already fits). No color effects on it.`);
     if (video.seamless) lines.push(`- For longer sections, place copies back to back with no gap (or Resolve: Loop on the clip); the loop has no visible seam. Each copy is ${cycle}.`);
     lines.push(`- Titles, lower thirds and graphics go on the tracks above. For a still frame use ${png}.`);

@@ -37,6 +37,7 @@ const PAGES = {
   'layouts.html': 'layouts',
   'edit.html': 'edit',
   'plugin.html': 'plugin',
+  'ae.html': 'plugin',
   'canva/connect.html': 'canva-connect',
 };
 

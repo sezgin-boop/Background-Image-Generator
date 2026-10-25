@@ -33,6 +33,9 @@ jobs:
       - name: The bundle (build/) matches js/
         run: node tools/build.mjs --check
 
+      - name: The After Effects zip matches its folder
+        run: node tools/pack-after-effects.mjs --check
+
       - name: The server functions parse
         run: for f in $(find functions -name '*.js'); do node --check "$f" || exit 1; done
 

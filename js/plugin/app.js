@@ -3,6 +3,9 @@
 // add it as a new frame. The free and Pro plans work as on the site: sign in for 5 free
 // backgrounds a day, Pro for unlimited ones at up to 4× (Figma keeps pictures up to 4096 pixels).
 // Each layer remembers its design, so selecting it again lets you change it.
+//
+// The same page is the Hueloop panel in After Effects (hueloop.app/ae, <body data-app="ae">): there
+// the background goes into a comp as a looping layer instead (js/plugin/ae.js).
 
 import '../ui/no-zoom.js';
 import { Renderer } from '../renderer.js';
@@ -12,7 +15,7 @@ import { hydrate, clone, encodeShare, decodeShare } from '../state.js';
 import { remix } from '../remix.js';
 import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss } from '../palettes.js';
 import { staticThumb } from '../preset-thumbs.js';
-import { exportImage } from '../export.js';
+import { exportImage, renderPixels } from '../export.js';
 import { createPro, PRO_PRESETS, proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { createProDialog } from '../ui/pro-dialog.js';
 import { createAccount, useSessionToken } from '../account.js';
@@ -20,10 +23,14 @@ import { createAccountDialog } from '../ui/account-dialog.js';
 import { createFavorites } from '../favorites.js';
 import { h, icon, toast, downloadBlob, slug } from '../ui/dom.js';
 import { createBridge } from './bridge.js';
+import { createAETarget } from './ae.js';
 import { track } from '../track.js';
 
+/** The After Effects panel's page (ae.html), rather than Figma's. */
+const FOR_AE = document.body.dataset.app === 'ae';
+
 // Counted for the site's stats (js/track.js).
-track('view_plugin');
+track(FOR_AE ? 'view_ae' : 'view_plugin');
 
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'hueloop:plugin:session';
@@ -73,27 +80,34 @@ function presetState(p) {
 
 async function main() {
   const bridge = createBridge();
-  const inFigma = bridge.host === 'figma';
-  document.body.classList.toggle('pl-web', !inFigma);
-  if (!inFigma) $('host-label').textContent = 'for Figma · preview';
+  const inFigma = bridge.host === 'figma' && !FOR_AE;
+  const inAE = bridge.host === 'ae' && FOR_AE;
+  const inHost = inFigma || inAE;
+  document.body.classList.toggle('pl-web', !inHost);
+  if (!inHost) $('host-label').textContent = FOR_AE ? 'for After Effects · preview' : 'for Figma · preview';
 
   const body = $('body');
   let tab = 'presets';
+  let aeTarget = null; // After Effects: where the background goes (js/plugin/ae.js)
 
-  // ---- What Figma tells us: the selection, and a sign-in kept by the plugin.
+  // ---- What Figma tells us: the selection, and a sign-in kept by the plugin (After Effects: the
+  // active comp, and a sign-in kept by the panel).
   let selection = [];
   let hello = null;
-  if (inFigma) {
+  if (inHost) {
     hello = await new Promise((resolve) => {
       bridge.on('hello', resolve);
-      setTimeout(() => resolve(null), 2500);
+      // After Effects may be busy for a moment; the comp is sent again anyway.
+      setTimeout(() => resolve(null), inAE ? 5000 : 2500);
       bridge.send({ type: 'ready' });
     });
     selection = hello?.selection || [];
-    bridge.on('selection', (m) => {
-      selection = m.selection || [];
-      syncTarget();
-    });
+    if (inFigma) {
+      bridge.on('selection', (m) => {
+        selection = m.selection || [];
+        syncTarget();
+      });
+    }
     // Links open in the browser, not inside the panel.
     document.addEventListener('click', (e) => {
       const a = e.target.closest?.('a[href]');
@@ -101,11 +115,12 @@ async function main() {
       e.preventDefault();
       bridge.send({ type: 'open', url: new URL(a.getAttribute('href'), location.href).href });
     }, true);
-    // The panel keeps no cookie for hueloop.app: the session is a token, kept by the plugin too.
-    const token = hello?.token || read(TOKEN_KEY) || '';
+    // The panel keeps no cookie for hueloop.app: the session is a token, kept by the plugin too
+    // (only by the plugin's own code: never by a website that frames this page).
+    const token = (bridge.trusted && hello?.token) || read(TOKEN_KEY) || '';
     useSessionToken(token, (t) => {
       write(TOKEN_KEY, t);
-      bridge.send({ type: 'token', token: t });
+      if (bridge.trusted) bridge.send({ type: 'token', token: t });
     });
   }
 
@@ -116,7 +131,7 @@ async function main() {
   pro.refresh().catch(() => {});
   const favorites = createFavorites();
   const account = createAccount({ pro, favorites });
-  accountDialog = createAccountDialog({ account, pro, button: $('account'), codeOnly: inFigma });
+  accountDialog = createAccountDialog({ account, pro, button: $('account'), codeOnly: inHost });
   account.onChange(() => {
     pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
     pro.unlinkFromAccount = account.signedIn ? () => account.unlinkLicense() : null;
@@ -134,7 +149,8 @@ async function main() {
   const syncPro = () => {
     proBtn.classList.toggle('active', isPro());
     proBtn.querySelector('.label').textContent = isPro() ? 'Pro' : 'Go Pro';
-    syncScale();
+    if (aeTarget) aeTarget.sync();
+    else syncScale();
     syncNote();
   };
   pro.onChange(syncPro);
@@ -156,6 +172,7 @@ async function main() {
     $('preview-name').replaceChildren(...[h('span', null, state.name || 'Untitled'), PRO_PRESETS.has(state.preset) ? h('span', { class: 'pro-chip' }, 'PRO') : null].filter(Boolean));
     syncNote();
     syncActive();
+    aeTarget?.sync(); // the loop's length is the design's
   }
   function step(from, to) {
     if (!from.length) return;
@@ -219,11 +236,33 @@ async function main() {
   studioBtn.append(icon('external', 15));
   studioBtn.addEventListener('click', async () => {
     const url = `${location.origin}/studio#${await encodeShare(state)}`;
-    if (inFigma) bridge.send({ type: 'open', url });
+    if (inHost) bridge.send({ type: 'open', url });
     else window.open(url, '_blank', 'noopener');
   });
 
-  // ---- What gets filled: the selection, or a new frame.
+  // ---- After Effects: the comp, and the loop that goes in it (js/plugin/ae.js).
+  if (FOR_AE) {
+    aeTarget = createAETarget({
+      bridge, inAE, hello, target: $('target'), insertBtn: $('insert'),
+      getState: () => state, setDesign, isPro,
+      reserve: () => reserve('video'),
+      release: (t) => account.releaseExport(t).catch(() => {}),
+      setShape: (w, hh) => {
+        aspect = Math.max(0.2, Math.min(5, w / Math.max(1, hh)));
+        layoutPreview();
+      },
+      syncNote: () => syncNote(),
+      // What it looks like, in words (loaded when a brief is copied: Figma's panel never needs it).
+      describe: async (s) => {
+        const [{ buildModel, sampleGrid, gridFor, aiPrompt }, { lookFromPrompt }] = await Promise.all([import('../codegen.js'), import('../claude-brief.js')]);
+        const g = gridFor(s.canvas.width / s.canvas.height);
+        const px = renderPixels(s, g.cols * 16, g.rows * 16, 0);
+        return lookFromPrompt(aiPrompt(s, buildModel(s, sampleGrid(px.data, px.width, px.height, g.cols, g.rows)), 'image'));
+      },
+    });
+  }
+
+  // ---- What gets filled: the selection, or a new frame (Figma; After Effects has its own, above).
   let mode = 'frame';
   let frameId = 'desktop';
   let scale = 2;
@@ -236,7 +275,7 @@ async function main() {
   const targetInfo = h('div', { class: 'pl-target-info' });
   const editRow = h('div', { class: 'pl-edit-row', hidden: true });
   const pxInfo = h('span', { class: 'pl-dim' });
-  target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Resolution'), scaleSeg, pxInfo));
+  if (!FOR_AE) target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Resolution'), scaleSeg, pxInfo));
 
   function syncScale() {
     scaleSeg.replaceChildren(...[1, 2, 3, 4].map((k) => {
@@ -316,8 +355,10 @@ async function main() {
     const insertBtn = $('insert');
     insertBtn.replaceChildren(icon(mode === 'fill' ? 'image' : 'plus', 16), h('span', null, mode === 'fill' ? (fills.length > 1 ? `Fill ${fills.length} layers` : 'Fill selection') : (inFigma ? 'Add as a new frame' : 'Download picture')));
   }
-  syncScale();
-  syncTarget();
+  if (!FOR_AE) {
+    syncScale();
+    syncTarget();
+  }
   // Opened from a layer's "Edit with Hueloop" button: its design opens straight away.
   if (inFigma && (hello?.command === 'edit' || new URLSearchParams(location.search).has('edit'))) {
     editRow.querySelector('.link-btn')?.click();
@@ -342,14 +383,14 @@ async function main() {
   }
 
   // ---- Insert
-  async function reserve() {
+  async function reserve(kind = 'image') {
     if (isPro()) return { ok: true, pro: true };
-    let r = await account.reserveExport('image');
+    let r = await account.reserveExport(kind);
     if (r.reason === 'signin') {
       const ok = await account.requestSignIn(`Sign in to add backgrounds. It’s free: ${FREE_EXPORTS_DAY} a day, ${FREE_EXPORTS_MONTH} a month.`);
       if (!ok) return null;
       if (isPro()) return { ok: true, pro: true };
-      r = await account.reserveExport('image');
+      r = await account.reserveExport(kind);
     }
     if (r.ok) return r;
     pro.upgrade(r.reason === 'month'
@@ -368,7 +409,7 @@ async function main() {
   }
 
   let busy = false;
-  $('insert').addEventListener('click', async () => {
+  if (!FOR_AE) $('insert').addEventListener('click', async () => {
     if (busy) return;
     busy = true;
     const btn = $('insert');

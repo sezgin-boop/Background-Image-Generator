@@ -1,0 +1,16 @@
+Hueloop for After Effects
+
+Needs After Effects 2023 or newer, on a Mac or a Windows PC, and an internet connection.
+
+Mac:     double-click install-mac.command
+         (if macOS won't open it: right-click it, choose Open, then Open again)
+Windows: double-click install-windows.cmd
+
+Then restart After Effects and open Window > Extensions > Hueloop.
+
+Pick a background, and press Add to comp: it is rendered at the comp's size and frame rate,
+saved in "Hueloop Backgrounds" next to your project, and added as the bottom layer, looping for
+the whole comp. Select that layer later to edit or replace it. "Copy brief for Claude" gives you
+a text to paste into Claude so it builds on this exact background.
+
+Help: https://hueloop.app/support
