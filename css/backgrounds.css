@@ -78,3 +78,5 @@
 @media (prefers-reduced-motion: reduce) {
   .bg-stage canvas, .bg-card-img, .bg-col, .bg-play { transition: none; }
 }
+/* Save to Pinterest (only where the background has its tall pin picture). */
+.bg-pin svg { width: 18px; height: 18px; color: #e60023; }

@@ -105,3 +105,6 @@
 /integrations/after-effects/live/*
   Cache-Control: no-cache
   Access-Control-Allow-Origin: *
+# The Pinterest pictures (tools/make-pins.mjs): Pinterest fetches them; their links carry a version.
+/pins/*
+  Cache-Control: public, max-age=2592000
