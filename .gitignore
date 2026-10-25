@@ -4,3 +4,4 @@ node_modules/
 tools/smoke-results/
 .build-check-*/
 .wrangler/
+tools/reels/out/

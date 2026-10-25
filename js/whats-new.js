@@ -32,8 +32,8 @@ export const RELEASES = [
       },
       {
         icon: 'sliders', tone: 'pink', title: 'Ask Claude and Customize, in the panels',
-        short: 'Change a background in words, or with its own colors and sliders, right in the After Effects and Figma panels.',
-        text: 'Under the preview, Ask Claude: “darker, teal and orange, slower” changes the background, or describe a new one. The new Customize tab has the background’s own colors and sliders and its loop length, with Ctrl+Z to step back. In After Effects, a big comp gets a quick version in seconds, and the full-quality loop replaces it by itself; a background you made before goes in again at once, without rendering or counting.',
+        short: 'Change a background in words or with its own sliders in the panels; the After Effects panel now updates itself.',
+        text: 'The After Effects panel now updates itself, like the Figma plugin: install it once more (it tells you), and from then on new features and fixes arrive whenever you open it. Under the preview, Ask Claude: “darker, teal and orange, slower” changes the background, or describe a new one. The new Customize tab has the background’s own colors and sliders and its loop length, with Ctrl+Z to step back. In After Effects, a big comp gets a quick version in seconds, and the full-quality loop replaces it by itself; a background you made before goes in again at once, without rendering or counting.',
       },
     ],
   },

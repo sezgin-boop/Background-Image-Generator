@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hueloop reel</title>
+  <!-- Made by tools/make-reels.mjs: one reel at a time, from tools/reels/reels.js. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;family=Outfit:wght@600;700;800;900&amp;display=swap">
+  <style>
+    html, body { margin: 0; background: #000; }
+    canvas { display: block; width: 270px; height: 480px; }
+    /* The fonts load only when something on the page uses them. */
+    .warm { position: absolute; left: -9999px; }
+    .warm b { font: 900 20px Outfit; }
+    .warm i { font: 700 20px Inter; font-style: normal; }
+    .warm s { font: 600 20px Inter; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="warm"><b>hueloop</b><i>hueloop</i><s>hueloop</s></div>
+  <canvas id="out"></canvas>
+  <script type="module" src="/tools/reels/reel.js"></script>
+</body>
+</html>

@@ -11,6 +11,10 @@ Hueloop panel open in After Effects (`integrations/after-effects`), which does t
   over stdin/stdout, and the panel connects to it over a WebSocket on this computer only
   (`ws://127.0.0.1:47613/hueloop`; a connection from a website, which would carry its address as
   its Origin, is turned away). Each tool call goes to the panel, and its answer back to Claude.
+  The panel sends its own list of tools when it connects (they are defined in
+  `integrations/after-effects/live/panel.js`, which loads from the site), and Claude is told the
+  list changed: new tools and better descriptions arrive with a deploy, without a new connector.
+  The list here is what Claude sees until the panel connects.
 - `icon.png`: the Hueloop icon.
 
 `node tools/pack-downloads.mjs` makes the `.mcpb` (a zip of this folder, without this README);

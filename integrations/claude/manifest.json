@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "hueloop",
   "display_name": "Hueloop for After Effects",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Let Claude put animated Hueloop backgrounds into your After Effects comps, and change them, through the Hueloop panel.",
   "long_description": "With the Hueloop panel open in After Effects (Window > Extensions > Hueloop), Claude can find a background by words, add it to a comp as a seamless loop at the comp's size and frame rate, and change it later: other colors (your brand colors), a calmer or faster loop, its own settings, or a change described in words. The layer keeps its place, size and effects. Get the panel at https://hueloop.app/plugins.",
   "author": { "name": "Hueloop", "url": "https://hueloop.app" },

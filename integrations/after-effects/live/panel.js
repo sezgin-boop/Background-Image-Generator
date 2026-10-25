@@ -1,8 +1,11 @@
-// Hueloop for After Effects: the panel's own page. The panel shows the Hueloop page itself
-// (hueloop.app/ae), which draws the backgrounds and signs people in; this page does what only the
-// panel can: it tells that page which comp is open, saves the loops it renders next to the project
-// (in "Hueloop Backgrounds"), and has After Effects import them (host/hueloop.jsx). It answers only
-// the Hueloop page, writes only into the folders it handed out, and opens links in the browser.
+// Hueloop for After Effects: the code of the panel's own page. The installed panel is only its
+// index.html, which loads this file from hueloop.app each time it opens; this file loads the After
+// Effects script (hueloop.jsx, beside it) into After Effects, so a deploy of the site updates the
+// whole panel. The panel shows the Hueloop page itself (hueloop.app/ae), which draws the
+// backgrounds and signs people in; this code does what only the panel can: it tells that page
+// which comp is open, saves the loops it renders next to the project (in "Hueloop Backgrounds"),
+// and has After Effects import them. It answers only the Hueloop page, writes only into the
+// folders it handed out, and opens links in the browser.
 //
 // It also carries out what Claude asks through the Hueloop connector for the Claude desktop app
 // (integrations/claude), which listens on this computer only: it finds the comp and the layer
@@ -11,11 +14,12 @@
 (function () {
   'use strict';
 
-  // For testing against a local server (npx wrangler pages dev), set this to 'http://localhost:8788'.
-  var SITE = 'https://hueloop.app';
-  var VERSION = '1.1.0';
+  // The site the installed page names (index.html), and its version of the panel's page.
+  var SITE = window.HUELOOP_SITE || 'https://hueloop.app';
+  var SHELL = window.HUELOOP_SHELL || 0;
+  var VERSION = '2.0.0';
   // The Hueloop connector (integrations/claude/server/index.js), when the Claude app runs it.
-  var CONNECTOR = 'ws://127.0.0.1:47613/hueloop';
+  var CONNECTOR = window.HUELOOP_CONNECTOR || 'ws://127.0.0.1:47613/hueloop';
   var TOKEN_KEY = 'hueloop:session';
   var NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$/;
 
@@ -36,15 +40,40 @@
       if (!ready) offline.hidden = false;
     }, 20000);
   }
-  document.getElementById('retry').addEventListener('click', load);
+  if (!SHELL) document.getElementById('retry').addEventListener('click', load);
+
+  // The After Effects script, from beside this file: loaded into After Effects before anything asks it.
+  var hostReady = fetch(SITE + '/integrations/after-effects/live/hueloop.jsx?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) {
+      if (!r.ok) throw new Error('The Hueloop script couldn’t be loaded (' + r.status + ').');
+      return r.text();
+    })
+    .then(function (code) {
+      return new Promise(function (resolve, reject) {
+        if (!cep) return resolve();
+        cep.evalScript(code + '\n"hueloop-ready";', function (res) {
+          if (res === 'hueloop-ready') resolve();
+          else reject(new Error('After Effects couldn’t load the Hueloop script (' + String(res).slice(0, 120) + ').'));
+        });
+      });
+    });
+  hostReady.catch(function (e) {
+    console.error(e);
+    offline.hidden = false;
+  });
 
   function post(msg) {
     msg.hueloop = 1;
     frame.contentWindow.postMessage(msg, SITE);
   }
 
-  /** Run a function of host/hueloop.jsx; it answers with JSON ({ error } when it couldn't). */
+  /** Run a function of hueloop.jsx; it answers with JSON ({ error } when it couldn't). */
   function host(fn, arg) {
+    return hostReady.then(function () {
+      return hostCall(fn, arg);
+    });
+  }
+  function hostCall(fn, arg) {
     return new Promise(function (resolve, reject) {
       if (!cep) return reject(new Error('This only works inside After Effects.'));
       // JSON is also a valid ExtendScript literal; everything outside ASCII goes as \u escapes.
@@ -127,7 +156,7 @@
         try {
           token = localStorage.getItem(TOKEN_KEY) || '';
         } catch (e) { /* no storage */ }
-        post({ type: 'hello', token: token, comp: comp });
+        post({ type: 'hello', token: token, comp: comp, shell: SHELL, panel: VERSION });
       });
     },
     token: function (m) {
@@ -242,6 +271,79 @@
     });
   });
 
+  // ---- What Claude can do: the tools the connector shows Claude, sent to it when the panel connects
+  // (so new tools come with the site). Each is carried out by `ops` below; `wait`: seconds it may take.
+  var DESIGN = {
+    preset: { type: 'string', description: 'A Hueloop background by id or name (from hueloop_find_backgrounds), e.g. "phantom-arc" or "Aurora Veil".' },
+    describe: { type: 'string', description: 'A new background described in words ("calm teal ocean at dusk, soft light"): Hueloop’s AI starts from the closest preset and reshapes it. Uses one AI design of the person’s daily allowance.' },
+    change: { type: 'string', description: 'A change in words to the background ("darker, warmer, slower, less grain"), done by Hueloop’s AI. Uses one AI design of the daily allowance. Prefer colors/settings/loop_seconds when they say it exactly.' },
+    colors: {
+      description: 'New colors: a list of 2 to 8 hex colors (e.g. brand colors ["#0b1d3a", "#1e6091", "#f2a65a"]), or the name of a Hueloop color look (hueloop_background_options lists them).',
+      anyOf: [{ type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 8 }, { type: 'string' }],
+    },
+    loop_seconds: { type: 'number', minimum: 2, maximum: 60, description: 'Loop length in seconds: longer is slower, calmer motion.' },
+    settings: { type: 'object', additionalProperties: { type: ['number', 'string'] }, description: 'The background’s own settings by name, as hueloop_background_options lists them, e.g. {"Grain": 0.1, "Softness": 2}. Colors as hex.' },
+    name: { type: 'string', description: 'A name for the background (the layer is called "Hueloop · <name>").' },
+  };
+
+  var TOOLS = [
+    {
+      name: 'hueloop_status',
+      description: 'Check that the Hueloop panel is open in After Effects, and see the project, the open comp, the design in the panel, the person’s plan and what’s left today. Call this first.',
+      inputSchema: { type: 'object', properties: {} },
+      op: 'status', wait: 20,
+    },
+    {
+      name: 'hueloop_list_comps',
+      description: 'List the comps in the After Effects project (name, size, frame rate, length, whether it’s the open one) and the Hueloop background layers already in each.',
+      inputSchema: { type: 'object', properties: {} },
+      op: 'list_comps', wait: 20,
+    },
+    {
+      name: 'hueloop_find_backgrounds',
+      description: 'Search Hueloop’s 500+ animated backgrounds by words (colors, moods, styles: "blue glass", "warm sunset", "minimal dark", "aurora"). Returns preset ids, names, tags, whether they need Pro, and their colors.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 40, default: 12 } }, required: ['query'] },
+      op: 'find', wait: 20,
+    },
+    {
+      name: 'hueloop_background_options',
+      description: 'The settings a background can change (names, ranges and values now), its colors, and the names of Hueloop’s color looks. For the background open in the panel, or a preset.',
+      inputSchema: { type: 'object', properties: { preset: { type: 'string', description: 'A preset id or name; leave out for the background open in the panel.' } } },
+      op: 'options', wait: 20,
+    },
+    {
+      name: 'hueloop_add_background',
+      description: 'Put a Hueloop background into an After Effects comp as its bottom layer: rendered at the comp’s size and frame rate as a seamless loop, saved next to the project, looping for the whole comp. Start from a preset, words (describe), or the background open in the panel, then optionally change, recolor, retime and set settings. Large comps get a quick version at once that is swapped for full quality when ready. Returns the layer, and a brief with the colors and which text color reads on it, to design the layers on top.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          comp: { type: 'string', description: 'The comp by name (or id); leave out for the comp open in After Effects.' },
+          new_comp: {
+            type: 'object', description: 'Make a new comp instead.',
+            properties: { name: { type: 'string' }, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, fps: { type: 'number', default: 30 }, duration: { type: 'number', description: 'Seconds; default: at least 10 s, whole loops.' } },
+          },
+        },
+      },
+      op: 'add', wait: 900,
+    },
+    {
+      name: 'hueloop_change_background',
+      description: 'Change a Hueloop background that is already in a comp: its footage is replaced and the layer keeps its place, size, timing and effects. Pick the layer by name; otherwise the selected Hueloop layer, or the comp’s only one. Change it in words, with colors, loop_seconds or settings, or swap in another preset.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          comp: { type: 'string', description: 'The comp by name (or id); leave out for the open comp.' },
+          layer: { type: 'string', description: 'The Hueloop layer by name or layer number.' },
+        },
+      },
+      op: 'change', wait: 900,
+    },
+  ];
+  // Adding and changing take the same description of a design.
+  TOOLS.forEach(function (t) {
+    if (t.op === 'add' || t.op === 'change') Object.assign(t.inputSchema.properties, DESIGN);
+  });
+
   // ---- Claude, through the Hueloop connector. It listens on this computer (only the panel's page, a
   // local file, may connect: it turns websites away), sends what Claude asks, and gets the answers.
   var agentWaiting = {};
@@ -352,7 +454,7 @@
     }
     var sock = ws;
     sock.onopen = function () {
-      sock.send(JSON.stringify({ type: 'hello', app: 'after-effects', version: VERSION }));
+      sock.send(JSON.stringify({ type: 'hello', app: 'after-effects', version: VERSION, tools: TOOLS }));
     };
     sock.onmessage = function (e) {
       var m;

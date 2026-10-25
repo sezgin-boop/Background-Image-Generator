@@ -15,6 +15,7 @@ const PORT = 47000 + Math.floor(Math.random() * 900);
 const srv = spawn(process.execPath, [path.join(root, 'integrations/claude/server/index.js')], { env: { ...process.env, HUELOOP_PORT: String(PORT), HUELOOP_PANEL_WAIT: '1500' }, stdio: ['pipe', 'pipe', 'inherit'] });
 let out = '';
 const replies = new Map();
+const notes = [];
 srv.stdout.on('data', (d) => {
   out += d;
   let i;
@@ -22,7 +23,8 @@ srv.stdout.on('data', (d) => {
     const line = out.slice(0, i);
     out = out.slice(i + 1);
     const m = JSON.parse(line);
-    replies.get(m.id)?.(m);
+    if (m.method) notes.push(m.method);
+    else replies.get(m.id)?.(m);
   }
 });
 let seq = 0;
@@ -102,13 +104,22 @@ const panel = await connectAs('file://');
 if (panel.status !== 101) fail(`the panel couldn't connect (${panel.status})`);
 readFrames(panel.socket, (text) => {
   const m = JSON.parse(text);
-  const result = m.op === 'add' ? { comp: 'Main title', layer: 'Hueloop · Aurora', brief: 'BRIEF TEXT' } : { echo: m.op, args: m.args };
+  const result = /^add/.test(m.op) ? { comp: 'Main title', layer: 'Hueloop · Aurora', brief: 'BRIEF TEXT' } : { echo: m.op, args: m.args };
   panel.socket.write(clientFrame(JSON.stringify({ re: m.id, ok: true, result })));
 });
-panel.socket.write(clientFrame(JSON.stringify({ type: 'hello', app: 'after-effects', version: 'test' })));
+// The panel brings its own tool list (from the site): Claude is told, and the new tool works.
+const panelTools = [...list.result.tools.map((t) => ({ ...t, op: t.name.replace('hueloop_', ''), wait: 30 })), { name: 'hueloop_brand_kit', op: 'brand_kit', wait: 10, description: 'A tool only the newer panel has.', inputSchema: { type: 'object', properties: {} } }];
+panel.socket.write(clientFrame(JSON.stringify({ type: 'hello', app: 'after-effects', version: 'test', tools: panelTools })));
+await new Promise((r) => setTimeout(r, 300));
+if (!notes.includes('notifications/tools/list_changed')) fail('Claude wasn’t told the tools changed');
+const list2 = await rpc('tools/list', {});
+if (!list2.result.tools.some((t) => t.name === 'hueloop_brand_kit')) fail('the panel’s new tool isn’t listed');
+const kit = await rpc('tools/call', { name: 'hueloop_brand_kit', arguments: {} });
+if (JSON.parse(kit.result.content[0].text).echo !== 'brand_kit') fail(`the new tool: ${JSON.stringify(kit)}`);
+ok('tools from the panel: Claude is told, and a new one works');
 const found = await rpc('tools/call', { name: 'hueloop_find_backgrounds', arguments: { query: 'blue glass', limit: 3 } });
 const body = JSON.parse(found.result.content[0].text);
-if (found.result.isError || body.echo !== 'find' || body.args.query !== 'blue glass') fail(`find: ${JSON.stringify(found)}`);
+if (found.result.isError || body.echo !== 'find_backgrounds' || body.args.query !== 'blue glass') fail(`find: ${JSON.stringify(found)}`);
 ok('a tool call goes to the panel and its answer comes back');
 const added = await rpc('tools/call', { name: 'hueloop_add_background', arguments: { preset: 'aurora', colors: ['#000000', '#ffffff'] } });
 if (added.result.content.length !== 2 || !/BRIEF TEXT/.test(added.result.content[1].text)) fail(`add: ${JSON.stringify(added)}`);

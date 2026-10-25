@@ -17,8 +17,8 @@ const PACKS = [
   { src: 'integrations/after-effects', out: 'downloads/hueloop-after-effects.zip', folder: 'Hueloop for After Effects' },
   { src: 'integrations/claude', out: 'downloads/hueloop-claude.mcpb', folder: '' },
 ];
-/** The developer notes stay in the repository. */
-const SKIP = new Set(['README.md']);
+/** The developer notes stay in the repository; the panel's live code is loaded from the site. */
+const SKIP = new Set(['README.md', 'live']);
 
 const CRC = new Uint32Array(256).map((_, n) => {
   let c = n;

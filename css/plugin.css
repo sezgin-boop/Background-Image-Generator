@@ -97,6 +97,8 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-select.pl-fps { flex: 0 0 auto; width: 88px; }
 .pl-ae .pl-insert.busy { opacity: 1; cursor: pointer; }
 .pl-after { background: rgba(70, 200, 140, 0.13); }
+.pl-update { background: rgba(255, 201, 112, 0.14); }
+.pl-update .icon { color: #ffc970; }
 .pl-after .icon { color: #46c88c; }
 .pl-brief { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
 

@@ -7,12 +7,22 @@ folder holds only the small part that runs inside After Effects. People download
 **hueloop.app/downloads/hueloop-after-effects.zip** (made from this folder by
 `node tools/pack-downloads.mjs`; run it after changing anything here and commit the zip).
 
+**It updates itself.** What gets installed is only `index.html` (and the manifest and icon): each
+time the panel opens, it loads `live/panel.js` from hueloop.app, which loads `live/hueloop.jsx`
+into After Effects and shows the Hueloop page. So every deploy of the site updates the whole
+panel, with nothing to reinstall; `tools/test-ae-panel.mjs` checks it end to end on every pull
+request (CI), since a change here reaches everyone at once. Only a change to the manifest or
+`index.html` needs a reinstall (keep them as they are). A panel installed before it updated itself
+says once, in the panel, to reinstall (`hello.shell` is missing).
+
 - `CSXS/manifest.xml`: the panel's description for After Effects 2023 and newer (CEP 11+).
-- `index.html`, `panel.js`: the panel's own page. It shows hueloop.app/ae in a frame and does what
+- `index.html`: the installed page, which loads the rest from the site (`live/`, served with
+  `Cache-Control: no-cache` and open to any origin, `_headers`).
+- `live/panel.js`: the code of the panel's own page. It shows hueloop.app/ae in a frame and does what
   only the panel can: tells that page which comp is open (and whether a Hueloop layer is selected),
   saves the files it renders, imports them and opens links in the browser. It answers only
   messages from hueloop.app, writes only into the folders it handed out, and keeps the sign-in.
-- `host/hueloop.jsx`: runs in After Effects (ExtendScript). It reads the comp, says where to save
+- `live/hueloop.jsx`: runs in After Effects (ExtendScript, loaded by `panel.js` with `evalScript`). It reads the comp, says where to save
   (`Hueloop Backgrounds` next to the project, or in Documents while it's unsaved), and imports a
   loop: into the project's **Hueloop** folder, conformed to its frame rate, set to loop (Interpret
   Footage → Loop) for the comp's length and 10 minutes at least, as the comp's bottom layer scaled
@@ -21,7 +31,7 @@ folder holds only the small part that runs inside After Effects. People download
   selecting the layer again lets the panel open it. Also `hlComps` and `hlLayer` (every comp and
   its Hueloop layers, one layer's design: for Claude) and `hlSwap` (the full-quality loop in place
   of the quick version: every layer using it keeps its size on screen).
-- `install-mac.command`, `install-windows.cmd`: copy the panel into the user's CEP extensions
+- `install-mac.command`, `install-windows.cmd`: copy the panel (replacing an older one) into the user's CEP extensions
   folder and let After Effects load it (`PlayerDebugMode`, as the panel isn't signed for Adobe
   Exchange yet). `HOW-TO-INSTALL.txt` is the same in plain words.
 
@@ -56,8 +66,9 @@ file (`bridge.trusted`), never to a website framing hueloop.app/ae.
 1. Run the installer for your system (it copies this folder; or link the folder itself into
    `~/Library/Application Support/Adobe/CEP/extensions/` or `%APPDATA%\Adobe\CEP\extensions\` to
    work on it), then restart After Effects.
-2. To try changes to the page before they are deployed, run the site locally
-   (`npx wrangler pages dev .`, port 8788) and set `SITE` at the top of `panel.js` to
-   `'http://localhost:8788'`.
+2. To try changes before they are deployed, run the site locally (`npx wrangler pages dev .`,
+   port 8788) and set `window.HUELOOP_SITE` in the installed `index.html` to
+   `'http://localhost:8788'`; or run `node tools/test-ae-panel.mjs`, which does it with a stand-in
+   for After Effects (`tools/ae-mock.js`).
 3. To inspect the panel, add a `.debug` file here naming a port for `app.hueloop.ae.panel` and open
    `http://localhost:<port>` in Chrome (don't ship it: it opens a debugging port on the computer).
