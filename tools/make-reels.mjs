@@ -6,6 +6,8 @@
 //   node tools/make-reels.mjs --only=showcase         one reel
 //   node tools/make-reels.mjs --only=showcase --at=1.5,6,13   just those moments, as pictures
 //   --out=<folder>                                    somewhere else
+//   --bg=0.67                                         backgrounds drawn smaller and scaled up: much
+//                                                     quicker without a graphics chip (words stay sharp)
 
 import { chromium } from 'playwright';
 import http from 'http';
@@ -16,6 +18,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const OUT = path.resolve(arg('out') || path.join(root, 'tools', 'reels', 'out'));
 const at = arg('at');
+const bg = arg('bg');
 const { REELS } = await import(path.join(root, 'tools/reels/reels.js'));
 const names = arg('only') ? arg('only').split(',') : Object.keys(REELS);
 
@@ -47,7 +50,7 @@ for (const name of names) {
     const file = path.join(OUT, d.suggestedFilename());
     saved.push(d.saveAs(file).then(() => file));
   });
-  await page.goto(`${BASE}/tools/reels/reel.html?reel=${name}${at ? `&at=${at}` : ''}`);
+  await page.goto(`${BASE}/tools/reels/reel.html?reel=${name}${at ? `&at=${at}` : ''}${bg ? `&bg=${bg}` : ''}`);
   await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
   const t0 = Date.now();
   const tick = setInterval(async () => {
