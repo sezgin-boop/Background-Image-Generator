@@ -910,9 +910,14 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       window.prompt('Copy this brief:', text);
     }
   }
+  // In After Effects the panel does all of this in one click: say so there.
+  const cAePanel = h('p', { class: 'claude-plugin', hidden: true }, icon('film', 15),
+    h('span', null, 'In After Effects? The Hueloop panel adds the background straight to your comp, no downloads. '),
+    h('a', { href: '/plugins#after-effects', target: '_blank', rel: 'noopener' }, 'Get the panel'));
   const claudeTab = h('div', { class: 'tab-pane' },
     h('p', { class: 'lead' }, 'Use this exact background in what you make with Claude. Download the loop and the still, then paste the brief into Claude with the two files: it builds your graphics on top of the real background instead of drawing a lookalike.'),
     field('Working in', claudeTarget.el),
+    cAePanel,
     h('div', { class: 'claude-step' },
       h('b', null, '1 · Download the background'),
       h('ul', { class: 'claude-files' }, h('li', null, cLoopInfo), h('li', null, cStillInfo)),
@@ -935,6 +940,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     cLoopInfo.textContent = `${f.base}-loop.mp4 · ${f.video.w} × ${f.video.h} · ${f.video.fps} fps · ${f.video.secs.toFixed(f.video.secs % 1 ? 1 : 0)} s${f.video.seamless ? ' · seamless loop' : ''}`;
     cStillInfo.textContent = `${f.base}-still.png · ${f.still.w} × ${f.still.h} · its first frame`;
     cBrief.textContent = claudeText();
+    cAePanel.hidden = prefs.claudeTarget !== 'ae';
   }
 
   const tabs = [

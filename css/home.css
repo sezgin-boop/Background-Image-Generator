@@ -99,13 +99,15 @@ p { margin: 0; }
 .btn-light:hover { box-shadow: 0 10px 40px rgba(180, 150, 255, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.12); }
 .btn-layouts { background: linear-gradient(135deg, #8b6cff 0%, #c85cf0 55%, #ff5ea8 100%); color: #fff; box-shadow: 0 8px 30px rgba(139, 108, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
 .btn-layouts:hover { box-shadow: 0 10px 40px rgba(200, 92, 240, 0.5), 0 0 0 4px rgba(200, 140, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
-@media (max-width: 1180px) { .nav-links .nav-lay-link { display: none; } }
+/* Layouts has its own button beside Open Studio: its link in the menu goes first when room runs out. */
+@media (min-width: 901px) { .nav-links .nav-lay-link { display: none; } }
 /* The studio leads: Open Studio is the one bright button; Layouts and Edit sit beside it in glass,
    Layouts marked with its colors. Nothing in the bar wraps; between phone and wide screens the links
    that only scroll down the page (How it works, FAQ) step aside. */
 .nav-lay i { width: 9px; height: 9px; margin-right: -2px; border-radius: 50%; background: linear-gradient(135deg, #8b6cff, #c85cf0 55%, #ff5ea8); box-shadow: 0 0 10px rgba(200, 92, 240, 0.7); }
 .nav-links a, .nav-signin-wide, .nav-actions .btn { white-space: nowrap; }
-@media (min-width: 901px) and (max-width: 1240px) { .nav-links .nav-wide { display: none; } }
+@media (min-width: 901px) and (max-width: 1280px) { .nav-links .nav-wide { display: none; } }
+@media (min-width: 901px) and (max-width: 1060px) { .nav-links .nav-mid { display: none; } }
 @media (max-width: 1060px) { .nav-studio .arrow { display: none; } }
 @media (max-width: 600px) { .nav-actions .nav-edit { display: none; } }
 /* The three apps, on phones: tiles at the top of the menu, and shortcuts under the hero's buttons. */
