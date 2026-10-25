@@ -21,8 +21,8 @@ export const RELEASES = [
       {
         icon: 'film', tone: 'pink', title: 'Hueloop in After Effects',
         short: 'A panel that puts any Hueloop background into your comp as a seamless loop, in one click.',
-        text: 'Install the Hueloop panel (After Effects 2023 or newer, Mac or Windows) and open Window → Extensions → Hueloop. Pick a preset, remix it or change its colors, and press Add to comp: it is rendered at the comp’s size and frame rate, saved next to your project and added as the bottom layer, looping for the whole comp. Select it later to edit and replace it, and Copy brief for Claude to have Claude build on it.',
-        try: { type: 'link', href: '/support#after-effects', label: 'Get the panel' },
+        text: 'Download it from the new Plugins page (hueloop.app/plugins, in the menu on the home page), install it (After Effects 2023 or newer, Mac or Windows) and open Window → Extensions → Hueloop. Pick a preset, remix it or change its colors, and press Add to comp: it is rendered at the comp’s size and frame rate, saved next to your project and added as the bottom layer, looping for the whole comp. Select it later to edit and replace it, and Copy brief for Claude to have Claude build on it.',
+        try: { type: 'link', href: '/plugins', label: 'Get the panel' },
       },
     ],
   },

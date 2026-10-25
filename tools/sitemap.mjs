@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 
 export const SITE = 'https://hueloop.app';
-const PAGES = ['/', '/studio', '/layouts', '/edit', '/templates/', '/backgrounds/'];
+const PAGES = ['/', '/studio', '/layouts', '/edit', '/templates/', '/backgrounds/', '/plugins'];
 const today = () => new Date().toISOString().slice(0, 10);
 
 function urlset(urls) {

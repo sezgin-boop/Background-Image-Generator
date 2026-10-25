@@ -2130,6 +2130,10 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 /* Export → For Claude: the files to download, then the brief */
 .claude-step { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, 0.025); }
 .claude-step > b { font-size: 13px; font-weight: 650; }
+.claude-plugin { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(139, 108, 255, 0.13); font-size: 12.5px; line-height: 1.45; }
+.claude-plugin[hidden] { display: none; }
+.claude-plugin .icon { flex: none; margin-top: 1px; color: var(--accent-2, #b69cff); }
+.claude-plugin a { color: #c9b8ff; font-weight: 600; white-space: nowrap; }
 .claude-files { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .claude-files small { color: var(--text-2); font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
 .claude-step .btn-row { flex-wrap: wrap; }

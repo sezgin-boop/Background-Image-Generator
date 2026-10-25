@@ -138,6 +138,7 @@ for (const [name, url] of [
   ['page: template kit', '/templates/fitness'],
   ['page: backgrounds hub', '/backgrounds/'],
   ['page: background collection', '/backgrounds/collection/glass'],
+  ['page: plugins', '/plugins'],
 ]) {
   await test(name, async () => {
     const o = await open(name, url);

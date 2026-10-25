@@ -198,7 +198,10 @@ async function main() {
   let aspect = 16 / 10;
   let size = { width: 320, height: 200 };
   function layoutPreview() {
-    const maxW = preview.parentElement.clientWidth - 2;
+    // The room inside the stage's padding (clientWidth includes it).
+    const box = preview.parentElement;
+    const pad = parseFloat(getComputedStyle(box).paddingLeft) + parseFloat(getComputedStyle(box).paddingRight);
+    const maxW = box.clientWidth - pad - 2;
     const maxH = 190;
     let w = maxW;
     let hh = w / aspect;
