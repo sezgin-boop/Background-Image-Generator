@@ -3,7 +3,8 @@
 // integrations/claude/manifest.json) that lets Claude put Hueloop backgrounds into After Effects
 // and change them. It does nothing itself: the Hueloop panel in After Effects does the work. The
 // panel connects to this server on this computer (ws://127.0.0.1:47613/hueloop); each tool Claude
-// calls is sent to the panel, and its answer goes back to Claude.
+// calls is sent to the panel, and its answer goes back to Claude. The panel also sends the list of
+// tools (it loads from hueloop.app, so new tools arrive with the site, without updating this).
 //
 // No packages: MCP is JSON-RPC, one message per line on stdin and stdout, and the WebSocket the
 // panel connects with is a few frames read and written here. Messages for people go to stderr.
@@ -16,7 +17,7 @@ const http = require('http');
 const crypto = require('crypto');
 const readline = require('readline');
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const PORT = Number(process.env.HUELOOP_PORT) || 47613;
 const PANEL_WAIT_MS = Number(process.env.HUELOOP_PANEL_WAIT) || 8000; // how long a tool waits for the panel to connect
 const log = (...a) => console.error('[hueloop]', ...a);
@@ -138,6 +139,11 @@ function onPanelMessage(text) {
   }
   if (m.type === 'hello') {
     panelInfo = { app: m.app, version: m.version };
+    const next = cleanTools(m.tools);
+    if (next && JSON.stringify(next) !== JSON.stringify(panelTools)) {
+      panelTools = next;
+      if (initialized) write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+    }
     log(`panel connected (${m.app} ${m.version})`);
     return;
   }
@@ -179,6 +185,9 @@ server.listen(PORT, '127.0.0.1', () => log(`waiting for the Hueloop panel on ws:
 
 // ------------------------------------------------------------------ the tools
 
+// The tools Claude sees until the panel connects; the panel then sends its own list (the newest,
+// with the site), and Claude is told it changed. Each is passed to the panel as `op`; `wait` is how
+// many seconds the panel may take.
 const DESIGN = {
   preset: { type: 'string', description: 'A Hueloop background by id or name (from hueloop_find_backgrounds), e.g. "phantom-arc" or "Aurora Veil".' },
   describe: { type: 'string', description: 'A new background described in words ("calm teal ocean at dusk, soft light"): Hueloop’s AI starts from the closest preset and reshapes it. Uses one AI design of the person’s daily allowance.' },
@@ -192,30 +201,30 @@ const DESIGN = {
   name: { type: 'string', description: 'A name for the background (the layer is called "Hueloop · <name>").' },
 };
 
-const TOOLS = [
+const DEFAULT_TOOLS = [
   {
     name: 'hueloop_status',
     description: 'Check that the Hueloop panel is open in After Effects, and see the project, the open comp, the design in the panel, the person’s plan and what’s left today. Call this first.',
     inputSchema: { type: 'object', properties: {} },
-    run: () => ask('status', {}, 20000),
+    op: 'status', wait: 20,
   },
   {
     name: 'hueloop_list_comps',
     description: 'List the comps in the After Effects project (name, size, frame rate, length, whether it’s the open one) and the Hueloop background layers already in each.',
     inputSchema: { type: 'object', properties: {} },
-    run: () => ask('list_comps', {}, 20000),
+    op: 'list_comps', wait: 20,
   },
   {
     name: 'hueloop_find_backgrounds',
     description: 'Search Hueloop’s 500+ animated backgrounds by words (colors, moods, styles: "blue glass", "warm sunset", "minimal dark", "aurora"). Returns preset ids, names, tags, whether they need Pro, and their colors.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 40, default: 12 } }, required: ['query'] },
-    run: (a) => ask('find', a, 20000),
+    op: 'find', wait: 20,
   },
   {
     name: 'hueloop_background_options',
     description: 'The settings a background can change (names, ranges and values now), its colors, and the names of Hueloop’s color looks. For the background open in the panel, or a preset.',
     inputSchema: { type: 'object', properties: { preset: { type: 'string', description: 'A preset id or name; leave out for the background open in the panel.' } } },
-    run: (a) => ask('options', a, 20000),
+    op: 'options', wait: 20,
   },
   {
     name: 'hueloop_add_background',
@@ -231,7 +240,7 @@ const TOOLS = [
         ...DESIGN,
       },
     },
-    run: (a) => ask('add', a, 15 * 60000),
+    op: 'add', wait: 900,
   },
   {
     name: 'hueloop_change_background',
@@ -244,11 +253,23 @@ const TOOLS = [
         ...DESIGN,
       },
     },
-    run: (a) => ask('change', a, 15 * 60000),
+    op: 'change', wait: 900,
   },
 ];
 
 const INSTRUCTIONS = 'Hueloop puts animated, seamlessly looping backgrounds into the person’s After Effects comps through the Hueloop panel. Call hueloop_status first. To pick a background, search with hueloop_find_backgrounds, or describe one in words; set exact colors (brand colors) with colors and the pace with loop_seconds. A background is always the bottom layer: build titles and graphics above it, using the colors and text advice in the brief that hueloop_add_background returns. Free accounts get 5 new backgrounds a day (re-adding one made before is free) and one AI design (describe/change) a day; Pro has more.';
+
+/** The panel's tools, checked: names Claude can call, a description and a schema each. */
+function cleanTools(list) {
+  if (!Array.isArray(list) || !list.length || list.length > 40) return null;
+  const out = list.filter((t) => t && /^hueloop_[a-z_]{2,40}$/.test(t.name) && typeof t.op === 'string' && /^[a-z_]{2,40}$/.test(t.op)
+    && typeof t.description === 'string' && t.description.length < 4000 && t.inputSchema && t.inputSchema.type === 'object')
+    .map((t) => ({ name: t.name, op: t.op, wait: Math.min(3600, Math.max(5, Number(t.wait) || 120)), description: t.description, inputSchema: t.inputSchema }));
+  return out.length ? out : null;
+}
+let panelTools = null;
+const tools = () => panelTools || DEFAULT_TOOLS;
+let initialized = false;
 
 // ------------------------------------------------------------------ MCP over stdio
 
@@ -258,23 +279,24 @@ function write(msg) {
 
 async function handle(msg) {
   const { id, method, params } = msg;
+  if (method === 'notifications/initialized') initialized = true;
   if (id === undefined || id === null) return; // a notification (initialized, cancelled…)
   try {
     if (method === 'initialize') {
       return write({
         jsonrpc: '2.0', id,
-        result: { protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'hueloop', title: 'Hueloop', version: VERSION }, instructions: INSTRUCTIONS },
+        result: { protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: { listChanged: true } }, serverInfo: { name: 'hueloop', title: 'Hueloop', version: VERSION }, instructions: INSTRUCTIONS },
       });
     }
     if (method === 'ping') return write({ jsonrpc: '2.0', id, result: {} });
     if (method === 'tools/list') {
-      return write({ jsonrpc: '2.0', id, result: { tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) } });
+      return write({ jsonrpc: '2.0', id, result: { tools: tools().map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) } });
     }
     if (method === 'tools/call') {
-      const tool = TOOLS.find((t) => t.name === params?.name);
+      const tool = tools().find((t) => t.name === params?.name);
       if (!tool) return write({ jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${params?.name}` } });
       try {
-        const out = await tool.run(params.arguments || {});
+        const out = await ask(tool.op, params.arguments || {}, tool.wait * 1000);
         const { brief, ...rest } = out && typeof out === 'object' ? out : { result: out };
         const content = [{ type: 'text', text: JSON.stringify(rest, null, 2) }];
         if (brief) content.push({ type: 'text', text: `Brief for building on this background:\n${brief}` });

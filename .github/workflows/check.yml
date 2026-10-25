@@ -16,7 +16,7 @@ jobs:
   check:
     # Pinned: the Playwright in tools/package.json installs its Chromium on 24.04 (not yet on newer).
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +48,10 @@ jobs:
 
       - name: The site works in a browser
         run: node tools/smoke-test.mjs
+
+      # Every deploy updates everyone's After Effects panel (it loads its code from the site).
+      - name: The After Effects panel and the Claude connector work, end to end
+        run: node tools/test-ae-panel.mjs
 
       - name: Screenshots of what failed
         if: failure()

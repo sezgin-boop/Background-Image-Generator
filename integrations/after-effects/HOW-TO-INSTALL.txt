@@ -13,4 +13,6 @@ saved in "Hueloop Backgrounds" next to your project, and added as the bottom lay
 the whole comp. Select that layer later to edit or replace it. "Copy brief for Claude" gives you
 a text to paste into Claude so it builds on this exact background.
 
+The panel updates itself: everything in it loads from hueloop.app when you open it.
+
 Help: https://hueloop.app/support

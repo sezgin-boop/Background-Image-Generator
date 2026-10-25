@@ -100,6 +100,12 @@ export function createAETarget(ctx) {
   const afterRow = h('div', { class: 'pl-edit-row pl-after', hidden: true });
   target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Renders'), pxInfo), afterRow);
   const keep = () => write(PREFS_KEY, { id: newId, fps: newFps });
+  // A panel installed before it updated itself (no `shell` in its hello): one last reinstall.
+  if (inAE && ctx.hello && !ctx.hello.shell) {
+    target.prepend(h('div', { class: 'pl-edit-row pl-update' }, icon('download', 14),
+      h('span', { title: 'A new panel is ready: reinstall it once, and from then on it updates itself.' }, 'Reinstall once: then it updates itself'),
+      h('a', { class: 'link-btn', href: 'https://hueloop.app/plugins#after-effects', target: '_blank', rel: 'noopener' }, 'Get it')));
+  }
 
   /** What the background is for: { w, h, fps, name, duration }. */
   function current() {
@@ -272,7 +278,9 @@ export function createAETarget(ctx) {
       };
 
       // Made before: put the saved files in again.
-      const have = (await bridge.request({ type: 'exists', folder, names: [stillName, loopName, `${seq}/${frameName(0)}`] }, 10000)).exists || [];
+      // (The first panel, 1.0, can't check files or swap them: no reuse and no quick version there.)
+      const legacy = !ctx.hello?.shell && (await bridge.request({ type: 'exists', folder, names: [] }, 4000).then(() => false, () => true));
+      const have = legacy ? [] : (await bridge.request({ type: 'exists', folder, names: [stillName, loopName, `${seq}/${frameName(0)}`] }, 10000)).exists || [];
       if (have[0] && (have[1] || have[2])) {
         const sequence = !have[1];
         const placed = await bridge.request(importArgs(sequence ? `${seq}/${frameName(0)}` : loopName, sequence, stillName), 60000);
@@ -290,7 +298,7 @@ export function createAETarget(ctx) {
 
       // A quick version first, for loops bigger than about 720 × 400 (H.264 only).
       const avc = videoSupport().webcodecs && (await pickEncoderConfig('mp4', size.width, size.height, fps, videoBitrate(size.width, size.height, fps, 'high')))?.mux === 'avc';
-      if (avc && size.width * size.height > 720 * 400) {
+      if (avc && !legacy && size.width * size.height > 720 * 400) {
         const k = DRAFT_SHORT / Math.min(size.width, size.height);
         const dsize = { width: Math.max(2, Math.round((size.width * k) / 2) * 2), height: Math.max(2, Math.round((size.height * k) / 2) * 2) };
         const dres = await exportLoop(sized(dsize), { ...opts, size: dsize, quality: 'standard', onProgress: progress('Quick version') });
