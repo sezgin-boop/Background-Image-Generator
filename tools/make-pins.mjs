@@ -1,8 +1,9 @@
 // Pinterest: a pin picture for every background (pins/<id>.jpg, 1000 × 1500, served by the site so
 // Pinterest can fetch it) and the files for Pinterest's bulk upload (Create → Bulk create Pins):
-// CSVs of 150 pins each, in Pinterest's columns, every pin with a title people search for, a
-// description, its board, keywords, a link to its background page (tagged utm_source=pinterest,
-// so /stats shows the visits) and a publish date, a few a day so they go out over weeks.
+// one CSV per category (Glass, Cosmic glow, Paper cut…, small ones paired up so each has 10 or
+// more), in Pinterest's columns, every pin with a title people search for, a description, its
+// board, keywords, a link to its background page (tagged utm_source=pinterest, so /stats shows
+// the visits) and a publish date: the categories go out one after another, a few pins a day.
 //
 //   node tools/make-pins.mjs                    pictures (only the missing ones) and the CSVs
 //   node tools/make-pins.mjs --start=2026-11-01 --per-day=12   from that day, that many a day
@@ -10,7 +11,8 @@
 //   node tools/make-pins.mjs --csv-only         just the CSVs
 //
 // The boards must exist on the Pinterest account first, named exactly as BOARDS below. The CSVs
-// go to tools/pins/out/ (not committed); the pictures to pins/ (committed: the site serves them).
+// go to tools/pins/out/ (not committed), numbered in the order to upload them; the pictures to
+// pins/ (committed: the site serves them).
 
 import { chromium } from 'playwright';
 import http from 'http';
@@ -23,7 +25,22 @@ const has = (k) => process.argv.includes(`--${k}`);
 const SITE = 'https://hueloop.app';
 const PINS = path.join(root, 'pins');
 const OUT = path.join(root, 'tools', 'pins', 'out');
-const PER_FILE = 150;
+/**
+ * The categories, in the order they go out: the collections a background calls home (its first
+ * collection that isn't a general one, as on its page), small ones paired with their neighbors.
+ */
+const GROUPS = [
+  ['glass', 'Glass'], ['cosmic', 'Cosmic glow'], ['aura', 'Aura'], ['fluted', 'Fluted glass'], ['space', 'Sun, moon & space'],
+  ['lumen', 'Lumen glass'], ['petals', 'Floral watercolor'], ['longexp', 'Long exposure'], ['light', 'Light & chrome'],
+  ['ocean', 'Ocean from above'], ['relief', 'Sculpted light'], ['paper', 'Paper cut'], ['crimson+neon+thermal', 'Neon, crimson & thermal'],
+  ['moodboard', 'Moodboard'], ['chromatic', 'Chromatic'], ['garden-haze', 'Garden haze'], ['black', 'Black'], ['folds', 'Flowing folds'],
+  ['autumn+botanical', 'Autumn & botanical'], ['lightgrid', 'Light grid'], ['terra', 'Moody botanical'], ['sheets', 'Paper texture'],
+  ['dots+sparkle', 'Dots, bokeh & sparkle'], ['jewel+sorbet', 'Jewel & sorbet pastel'], ['waves', 'Pastel waves'], ['y2k+3d+bubbles', 'Y2K, 3D & bubbles'],
+  ['ink', 'Watercolor ink'], ['coastal+sea', 'Coastal & sea'], ['ambience', 'Ambience'], ['rust', 'Rusted horizon'], ['earth', 'Earth tone'],
+  ['neutrals+cafe', 'Neutral & café'], ['shadow', 'Shadow'], ['grid', 'Grid & line'], ['film', 'Film grain'], ['gradient', 'Gradient'],
+  ['everyday+clean', 'Everyday & minimal'],
+];
+const GENERIC = new Set(['gradient', 'everyday', 'clean', 'styles', 'signature', 'type', 'film']);
 const PER_DAY = Number(arg('per-day')) || 15;
 const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const START = arg('start') || tomorrow;
@@ -41,6 +58,9 @@ const ORDER = ['Aesthetic Wallpapers', 'Gradient Backgrounds', 'Dark & Cosmic Ba
 const AESTHETIC = ['petals', 'garden-haze', 'botanical', 'paper', 'folds', 'terra', 'earth', 'rust', 'ink', 'autumn', 'neutrals', 'jewel', 'coastal', 'cafe', 'sea', 'ocean', 'moodboard', 'warm'];
 
 const { SCENE_PRESETS } = await import(path.join(root, 'js/presets.js'));
+const { COLLECTIONS } = await import(path.join(root, 'tools/background-pages-copy.mjs'));
+/** The collection a background calls home, as its page does (tools/make-background-pages.mjs). */
+const homeOf = (p) => (p.tags || []).find((t) => !GENERIC.has(t) && COLLECTIONS[t]) || (p.tags || []).find((t) => COLLECTIONS[t]) || 'everyday';
 const presets = SCENE_PRESETS.filter((p) => fs.existsSync(path.join(root, 'backgrounds', `${p.id}.html`)));
 
 function boardOf(p) {
@@ -119,33 +139,38 @@ async function drawPictures() {
 // ---------------------------------------------------------------- the CSVs
 
 function writeCsvs() {
-  const rows = presets.map(pinRow);
-  // Take turns between the boards, so every day has some of each.
-  const queues = ORDER.map((name) => rows.filter((r) => r.board === name));
-  const ordered = [];
-  while (queues.some((q) => q.length)) for (const q of queues) if (q.length) ordered.push(q.shift());
-  // A few a day, on the hour from 08:00 UTC.
+  const rows = presets.map((p) => ({ ...pinRow(p), home: homeOf(p) }));
+  const groups = GROUPS.map(([ids, label]) => ({ label, rows: rows.filter((r) => ids.split('+').includes(r.home)) }));
+  const placed = new Set(groups.flatMap((g) => g.rows));
+  const left = rows.filter((r) => !placed.has(r));
+  if (left.length) groups[groups.length - 1].rows.push(...left); // a category not listed: with the last
+  // One category after another, a few pins a day on the hour from 08:00 UTC.
   const hours = Array.from({ length: PER_DAY }, (_, i) => 8 + Math.floor((i * 14) / PER_DAY));
-  ordered.forEach((r, i) => {
-    const day = new Date(`${START}T00:00:00Z`);
-    day.setUTCDate(day.getUTCDate() + Math.floor(i / PER_DAY));
-    const hh = String(hours[i % PER_DAY]).padStart(2, '0');
-    const mm = String((i % PER_DAY) % 2 ? 30 : 0).padStart(2, '0');
-    r['Publish date'] = `${day.toISOString().slice(0, 10)}T${hh}:${mm}:00`;
-  });
+  let n = 0;
+  for (const g of groups) {
+    for (const r of g.rows) {
+      const day = new Date(`${START}T00:00:00Z`);
+      day.setUTCDate(day.getUTCDate() + Math.floor(n / PER_DAY));
+      const hh = String(hours[n % PER_DAY]).padStart(2, '0');
+      const mm = (n % PER_DAY) % 2 ? '30' : '00';
+      r['Publish date'] = `${day.toISOString().slice(0, 10)}T${hh}:${mm}:00`;
+      n++;
+    }
+  }
   const HEAD = ['Title', 'Media URL', 'Pinterest board', 'Thumbnail', 'Description', 'Link', 'Publish date', 'Keywords'];
   const cell = (v) => (/[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const slug = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
-  for (const f of fs.readdirSync(OUT)) if (/^hueloop-pins-\d+\.csv$/.test(f)) fs.rmSync(path.join(OUT, f));
-  const files = [];
-  for (let i = 0; i < ordered.length; i += PER_FILE) {
-    const part = ordered.slice(i, i + PER_FILE);
-    const file = path.join(OUT, `hueloop-pins-${files.length + 1}.csv`);
-    fs.writeFileSync(file, `${[HEAD.join(','), ...part.map((r) => HEAD.map((h) => cell(r[h])).join(','))].join('\r\n')}\r\n`);
-    files.push(`${path.relative(process.cwd(), file)} · ${part.length} pins, ${part[0]['Publish date'].slice(0, 10)} to ${part[part.length - 1]['Publish date'].slice(0, 10)}`);
-  }
-  const per = Object.fromEntries(ORDER.map((n) => [n, rows.filter((r) => r.board === n).length]));
-  console.log(`${rows.length} pins, ${PER_DAY} a day from ${START}\n  ${Object.entries(per).map(([k, v]) => `${k}: ${v}`).join('\n  ')}\n${files.map((f) => `  ${f}`).join('\n')}`);
+  const lines = [];
+  groups.forEach((g, i) => {
+    if (!g.rows.length) return;
+    const name = `${String(i + 1).padStart(2, '0')}-${slug(g.label)}.csv`;
+    fs.writeFileSync(path.join(OUT, name), `${[HEAD.join(','), ...g.rows.map((r) => HEAD.map((h) => cell(r[h])).join(','))].join('\r\n')}\r\n`);
+    lines.push(`${name.padEnd(36)} ${String(g.rows.length).padStart(3)} pins · ${g.rows[0]['Publish date'].slice(0, 10)} to ${g.rows[g.rows.length - 1]['Publish date'].slice(0, 10)}`);
+  });
+  const per = Object.fromEntries(ORDER.map((b) => [b, rows.filter((r) => r.board === b).length]));
+  console.log(`${rows.length} pins in ${lines.length} categories, ${PER_DAY} a day from ${START}, into ${path.relative(process.cwd(), OUT)}/\n  ${lines.join('\n  ')}\nboards:\n  ${Object.entries(per).map(([k, v]) => `${k}: ${v}`).join('\n  ')}`);
 }
 
 if (!has('csv-only')) await drawPictures();
