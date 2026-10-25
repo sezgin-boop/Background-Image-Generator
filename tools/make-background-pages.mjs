@@ -30,7 +30,9 @@ const IMG_W = 960;
 const IMG_H = 540;
 for (const d of [IMG, COL]) fs.mkdirSync(d, { recursive: true });
 
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// A Chromium already on the machine when there is one (as the other tools do), else Playwright's.
+const exe = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p) && fs.statSync(p).isFile());
+const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 page.on('pageerror', (e) => console.warn('page error:', e.message));
 await page.goto(`${base}/robots.txt`);
