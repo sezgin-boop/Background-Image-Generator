@@ -9,8 +9,8 @@ export const RELEASES = [
   {
     id: '2026-10-26',
     date: '2026-10-26',
-    title: 'Grunge textures',
-    summary: 'Grunge textures: twenty-five worn, stained backgrounds like the scanned paper, concrete and plaster textures designers put under their work, in many colors: stained paper, watercolor washes, sponged and suede specks, brushed plaster, corduroy ribs, sprayed fades and grainy light. A new Grunge style in Design makes them in your own colors, and in motion the stains drift slowly over the grain.',
+    title: 'Grunge textures, and an easier After Effects panel',
+    summary: 'Grunge textures: twenty-five worn, stained backgrounds like the scanned paper, concrete and plaster textures designers put under their work, in many colors: stained paper, watercolor washes, sponged and suede specks, brushed plaster, corduroy ribs, sprayed fades and grainy light. A new Grunge style in Design makes them in your own colors, and in motion the stains drift slowly over the grain. And the After Effects panel fits however you dock it, with Claude in the same download.',
     items: [
       {
         icon: 'sparkles', tone: 'violet', title: 'Grunge textures',
@@ -23,6 +23,18 @@ export const RELEASES = [
         icon: 'sparkles', tone: 'mint', title: 'Grunge style',
         short: 'A new style in Design: a worn, stained surface in your own colors.',
         text: 'In Design, the Grunge style draws a worn surface from your colors, lightest to darkest. Pick its surface: Stained (soft clouds of tone, like old paper or concrete), Wash (watercolor blotches with darker edges, and drops), Speckle (sponged or suede specks, thicker in the clouds), Plaster (brush strokes and chalky patches), Ribbed (like corduroy), Spray (a fade sprayed in fine specks) or Glow (bands of light in grain). Then set the size, contrast and roughness of the stains, the grain and the size of the specks, a fade across the picture, a band of light, burnt edges, specks of dirt, cracks and scratches, and how much the surface catches a low light.',
+      },
+      {
+        icon: 'film', tone: 'pink', title: 'The After Effects panel fits any size',
+        short: 'Dock it short, tall or wide: the presets and Customize are always there.',
+        text: 'In a short panel everything now scrolls together, with the tabs staying at the top, so the presets, Customize, Colors and Saved are always a scroll away instead of hidden under the preview. Make the panel wide and the presets sit beside the preview, as many across as fit. Nothing to reinstall: the panel loads the newest version each time it opens.',
+        try: { type: 'link', href: '/plugins', label: 'See the panel' },
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'One download for After Effects and Claude',
+        short: 'The After Effects zip now includes the Claude part, and the installer offers to add it.',
+        text: 'Hueloop for After Effects and Hueloop for Claude are one plugin in two apps: the panel does the work in your comp, and the Claude part lets Claude ask it to. Now they come in one download, and the installer asks if you want Claude too. On a Mac or PC that asks to confirm the installer, paste one line in Terminal or PowerShell instead (shown on the Plugins page), or follow the Privacy & Security steps there.',
+        try: { type: 'link', href: '/plugins#install', label: 'How to install' },
       },
     ],
   },

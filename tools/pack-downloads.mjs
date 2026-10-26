@@ -1,6 +1,7 @@
 // Packs what people download from hueloop.app/plugins:
 //   downloads/hueloop-after-effects.zip   the After Effects panel (integrations/after-effects), as
-//                                          one folder, with the installers kept runnable on a Mac
+//                                          one folder, with the installers kept runnable on a Mac,
+//                                          and the Claude connector beside them
 //   downloads/hueloop-claude.mcpb         the Hueloop connector for the Claude desktop app
 //                                          (integrations/claude): a zip with manifest.json on top,
 //                                          which Claude installs with a double-click
@@ -13,9 +14,11 @@ import fs from 'fs';
 import path from 'path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+// The Claude connector first: the After Effects zip carries it too, so one download (and one
+// installer, which offers to add it to the Claude app) gets both.
 const PACKS = [
-  { src: 'integrations/after-effects', out: 'downloads/hueloop-after-effects.zip', folder: 'Hueloop for After Effects' },
   { src: 'integrations/claude', out: 'downloads/hueloop-claude.mcpb', folder: '' },
+  { src: 'integrations/after-effects', out: 'downloads/hueloop-after-effects.zip', folder: 'Hueloop for After Effects', with: { 'Hueloop for Claude.mcpb': 'downloads/hueloop-claude.mcpb' } },
 ];
 /** The developer notes stay in the repository; the panel's live code is loaded from the site. */
 const SKIP = new Set(['README.md', 'live']);
@@ -94,8 +97,11 @@ function zip(files, folder) {
 
 const check = process.argv.includes('--check');
 let bad = 0;
+const made_ = {};
 for (const p of PACKS) {
-  const made = zip(walk(path.join(root, p.src)), p.folder);
+  const extra = Object.entries(p.with || {}).map(([name, out]) => ({ name, data: made_[out] }));
+  const made = zip([...walk(path.join(root, p.src)), ...extra].sort((a, b) => (a.name < b.name ? -1 : 1)), p.folder);
+  made_[p.out] = made;
   const out = path.join(root, p.out);
   if (check) {
     if (!fs.existsSync(out) || !made.equals(fs.readFileSync(out))) {

@@ -70,7 +70,7 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-chips { display: flex; gap: 5px; margin: 0 -12px 10px; padding: 0 12px 2px; overflow-x: auto; scrollbar-width: none; }
 .pl-chips::-webkit-scrollbar { display: none; }
 .pl-chips .filter-chip { flex: none; }
-.pl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .pl-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text-2); text-align: left; cursor: pointer; }
 .pl-card-pic { position: relative; display: block; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 8px; background: rgba(var(--ink-rgb), 0.07); box-shadow: 0 0 0 1px var(--line); }
 .pl-card-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -132,3 +132,24 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-cz-head { display: flex; justify-content: space-between; gap: 8px; }
 .pl-cz-slider input { width: 100%; accent-color: #8b6cff; }
 .pl-cz-reset { display: inline-flex; align-items: center; gap: 5px; margin-top: 12px; }
+
+/* Fitting the panel to its size (After Effects panels can be docked any shape).
+   Short and narrow: the whole panel scrolls as one, with the tabs staying at the top, so the
+   presets and Customize are always a scroll away instead of squeezed out under the preview.
+   Wide: the preview and the comp on the left, the presets and Customize beside them. */
+@media (max-height: 640px) and (max-width: 619px) {
+  html.pl-html, body.pl { height: auto; min-height: 100%; overflow: visible; }
+  html.pl-html { overflow-y: auto; }
+  .pl-app { height: auto; min-height: 100vh; }
+  .pl-body { flex: none; overflow: visible; }
+  .pl-tabs { position: sticky; top: 0; z-index: 5; background: var(--bg); }
+  .pl-stage { padding: 8px 10px 6px; }
+}
+@media (min-width: 620px) {
+  .pl-app { display: grid; grid-template-columns: minmax(270px, 38%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  .pl-top { grid-column: 1 / -1; }
+  .pl-stage { grid-column: 1; grid-row: 2 / 4; min-height: 0; overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--line); scrollbar-width: thin; }
+  .pl-tabs { grid-column: 2; grid-row: 2; }
+  .pl-body { grid-column: 2; grid-row: 3; }
+  .pl-web .pl-app { max-width: 1100px; }
+}

@@ -105,6 +105,11 @@
 /integrations/after-effects/live/*
   Cache-Control: no-cache
   Access-Control-Allow-Origin: *
+# The one-line installers for the After Effects panel (curl … | bash, irm … | iex): plain text,
+# always the newest.
+/install/*
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-cache
 # The Pinterest pictures (tools/make-pins.mjs): Pinterest fetches them; their links carry a version.
 /pins/*
   Cache-Control: public, max-age=2592000
