@@ -4,6 +4,7 @@
 // (tools/ppro-mock.js). Every deploy updates everyone's panel, so this runs on every pull request.
 //
 //   node tools/test-ppro-panel.mjs        (after npx playwright install chromium, as for the smoke test)
+//   NO_H264=1 node tools/test-ppro-panel.mjs   as a browser that can't make H.264 (JPEG frames)
 
 import { chromium } from 'playwright';
 import http from 'http';
@@ -42,7 +43,10 @@ fs.writeFileSync(path.join(dir, 'index.html'), shell
 
 const exe = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p) && fs.statSync(p).isFile());
 const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 380, height: 900 } });
+const ctx = await browser.newContext({ viewport: { width: 380, height: 900 } });
+// NO_H264=1: as a browser without an H.264 encoder (the way CI's Chromium is): JPEG frames.
+if (process.env.NO_H264) await ctx.addInitScript(() => { delete window.VideoEncoder; });
+const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => {
@@ -81,7 +85,8 @@ try {
   check(v2.length === 10 && seamless(v2) && v2[0].start === 0 && Math.abs(v2[9].end - 30) < 1e-6, `Add to sequence: 10 copies of the 3 s loop on V2, end to end over the 30 s (${v2.length})`);
   check(s.tracks[0].length === 1 && s.tracks[0][0].item === 'interview.mov', 'the clip on V1 is untouched');
   check(v2.every((c) => c.scale === 100), 'at the sequence’s own size: no scaling');
-  check(await page.evaluate(() => Object.keys(window.__files).some((f) => /-loop\.mp4$/.test(f))), 'the loop is saved in “Hueloop Backgrounds” next to the project');
+  // (A browser without an H.264 encoder, like CI's, saves JPEG frames, imported as one clip.)
+  check(await page.evaluate(() => Object.keys(window.__files).some((f) => /^\/Users\/me\/Work\/Hueloop Backgrounds\/.*(-loop\.mp4|_00000\.jpg)$/.test(f))), 'the loop is saved in “Hueloop Backgrounds” next to the project');
 
   // Select one of its clips: the panel knows it (from the design saved beside the loop) and replaces it.
   await page.evaluate(() => { window.__selection = [window.__seq._tracks[1]._clips[4]]; });

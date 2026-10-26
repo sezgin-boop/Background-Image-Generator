@@ -126,9 +126,11 @@
       activeSequence: main,
       sequences: Collection(seqs, 'numSequences'),
       openSequence: function (id) { for (var i = 0; i < seqs.length; i++) if (seqs[i].sequenceID === id) app.project.activeSequence = seqs[i]; return true; },
-      importFiles: function (paths, quiet, bin) {
+      importFiles: function (paths, quiet, bin, numbered) {
         for (var i = 0; i < paths.length; i++) {
           if (!files.hasOwnProperty(paths[i])) return false;
+          // Numbered JPEG frames come in as one clip only when asked to.
+          if (/_\d+\.jpg$/.test(paths[i]) && !numbered) throw new Error('A frame of a sequence was imported as a single still.');
           bin._kids.push(new Media(paths[i]));
         }
         return true;

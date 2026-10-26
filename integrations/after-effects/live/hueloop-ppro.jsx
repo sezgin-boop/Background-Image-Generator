@@ -228,13 +228,16 @@ function hlFindItem(bin, path) {
   return null;
 }
 
-/** The file's item in the bin: imported now, or the one imported before. */
-function hlImportFile(path, bin) {
+/**
+ * The file's item in the bin: imported now, or the one imported before. `frames`: it is the first of
+ * numbered JPEG frames (where the panel can't make H.264), imported as one clip.
+ */
+function hlImportFile(path, bin, frames) {
   var f = new File(path);
   if (!f.exists) throw new Error('The saved file is missing: ' + path);
   var item = hlFindItem(bin, f.fsName);
   if (item) return item;
-  if (!app.project.importFiles([f.fsName], true, bin, false)) throw new Error('Premiere Pro couldn’t import ' + f.fsName);
+  if (!app.project.importFiles([f.fsName], true, bin, !!frames)) throw new Error('Premiere Pro couldn’t import ' + f.fsName);
   item = hlFindItem(bin, f.fsName);
   if (!item) throw new Error('Premiere Pro imported ' + f.name + ' but it isn’t in the Hueloop bin.');
   return item;
@@ -304,7 +307,7 @@ function hlImport(o) {
   try {
     var bin = hlBin();
     var label = 'Hueloop · ' + o.name + (o.image ? ' (still)' : ' (loop)');
-    var item = hlImportFile(o.file, bin);
+    var item = hlImportFile(o.file, bin, o.sequence);
     item.name = label;
     hlWriteShare(o.file, o.share);
     if (o.still) {
