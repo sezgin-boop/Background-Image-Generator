@@ -4,7 +4,7 @@ import './ui/no-zoom.js';
 import './theme.js';
 import { themeButton, themePicker } from './ui/theme-picker.js';
 import { offerBanner, rememberTool } from './app-install.js';
-import { Store, hydrate, clone, decodeShare, defaultState } from './state.js';
+import { Store, hydrate, clone, decodeShare, encodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
 import { SCENE_PRESETS } from './presets.js';
@@ -675,6 +675,34 @@ async function main() {
   $('surprise').addEventListener('click', surprise);
   $('share').prepend(icon('share', 16));
   $('share').addEventListener('click', () => exportDialog.copyLink());
+  // Send to After Effects: shown when the studio was opened from the After Effects panel (and from
+  // then on in this browser). The design goes to the panel signed in to the same account, which
+  // opens it within a few seconds (js/plugin/app.js).
+  const sendAe = $('send-ae');
+  const AE_KEY = 'hueloop:ae:studio';
+  let fromAe = new URLSearchParams(location.search).get('from') === 'ae';
+  try {
+    if (fromAe) localStorage.setItem(AE_KEY, '1');
+    else fromAe = localStorage.getItem(AE_KEY) === '1';
+  } catch {
+    /* storage unavailable */
+  }
+  sendAe.hidden = !fromAe;
+  sendAe.prepend(icon('send', 16));
+  sendAe.addEventListener('click', async () => {
+    await account.ready;
+    if (!account.enabled) return toast('Sending to After Effects needs Hueloop accounts, which aren’t on yet.', { error: true });
+    if (!account.signedIn && !(await account.requestSignIn('Sign in with the same email as in the After Effects panel, and your design goes straight to it.'))) return;
+    sendAe.disabled = true;
+    try {
+      await account.sendTo('ae', { name: store.state.name || 'Hueloop', data: await encodeShare(store.state) });
+      toast('Sent. It opens in the After Effects panel in a few seconds.', { ms: 5000 });
+    } catch (e) {
+      toast(e.message || 'Couldn’t send it.', { error: true });
+    } finally {
+      sendAe.disabled = false;
+    }
+  });
   // Top-bar Pro button: "Go Pro" for free users, a Pro badge once a license is active.
   const proBtn = $('pro');
   proBtn.prepend(icon('sparkles', 16));

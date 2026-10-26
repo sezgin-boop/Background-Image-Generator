@@ -214,8 +214,9 @@ function hlImport(o) {
     var bin = hlBin();
 
     var item = hlImportFile(o.file, o.sequence);
-    hlLoop(item, o.fps, o.loopSecs || item.duration, comp.duration);
-    item.name = 'Hueloop \u00b7 ' + o.name + ' (loop)';
+    // A still image is held for the comp's length; a loop is set to repeat.
+    if (!o.image) hlLoop(item, o.fps, o.loopSecs || item.duration, comp.duration);
+    item.name = 'Hueloop \u00b7 ' + o.name + (o.image ? ' (still)' : ' (loop)');
     item.comment = HL_TAG + o.share;
     item.parentFolder = bin;
     if (o.still) {
@@ -245,7 +246,7 @@ function hlImport(o) {
       layer = comp.layers.add(item);
       layer.moveToEnd();
       layer.startTime = 0;
-      if (layer.outPoint > comp.duration) layer.outPoint = comp.duration;
+      if (o.image || layer.outPoint > comp.duration) layer.outPoint = comp.duration;
       hlCover(layer, comp);
     }
     layer.name = 'Hueloop \u00b7 ' + o.name;

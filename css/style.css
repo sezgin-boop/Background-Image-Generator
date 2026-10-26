@@ -1109,6 +1109,7 @@ select:focus, .text-input:focus { box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.2)
 .modal-backdrop.show { opacity: 1; }
 .modal {
   width: min(480px, 100%);
+  max-height: calc(100vh - 32px); /* older browsers (After Effects' panels) don't know dvh */
   max-height: calc(100dvh - 32px);
   overflow: auto;
   border: 1px solid var(--glass-edge);
@@ -1293,7 +1294,7 @@ kbd {
   .doc-name { width: 140px; }
 }
 @media (max-width: 900px) {
-  #save .label, #share .label, #account .label { display: none; }
+  #save .label, #share .label, #account .label, #send-ae .label { display: none; }
   .top-actions .sep:last-of-type { display: none; }
 }
 /* "Make a post" keeps its full label on wide screens, then "Post", then its tinted send icon alone. */
@@ -1968,6 +1969,8 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 .pro-wm .wm-o svg { fill: #f7f4ee; }
 .pro-wm-ro { color: #c7b5ff; }
 .pro-tagline { margin: 8px 0 0; color: #e7e2f2; font-size: 14px; font-weight: 500; }
+/* A close button pinned to the top of a scrolling window: it takes no room of its own. */
+.modal-pin { position: sticky; top: 0; z-index: 5; height: 0; }
 .pro-close { position: absolute; top: 12px; right: 12px; z-index: 2; background: rgba(8, 8, 12, 0.45); color: #fff; backdrop-filter: blur(6px); }
 .pro-close:hover:not(:disabled) { background: rgba(8, 8, 12, 0.7); color: #fff; }
 .pro-modal.playing .pro-hero-text { animation: pro-rise 0.6s 0.12s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
@@ -2103,7 +2106,7 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 /* Phones: the Pro window slides up from the bottom as a sheet. */
 @media (max-width: 560px) {
   .pro-backdrop { place-items: end center; padding: 0; }
-  .pro-modal { width: 100%; max-height: 94dvh; border-radius: 22px 22px 0 0; }
+  .pro-modal { width: 100%; max-height: 94vh; max-height: 94dvh; border-radius: 22px 22px 0 0; }
   .pro-modal.playing { animation: pro-sheet-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
   .pro-modal.leaving { animation: pro-sheet-out 0.2s ease-in both; }
   .pro-hero { height: 160px; }
@@ -2207,6 +2210,8 @@ body.is-pro .frame:fullscreen .fs-mark { display: none; }
 
 /* Saved designs: the Save button, its popover and "My designs" */
 .save-btn { position: relative; }
+.send-ae-btn { border-color: rgba(153, 153, 255, 0.45); background: rgba(40, 40, 140, 0.35); color: #d6d6ff; }
+.send-ae-btn:hover:not(:disabled) { background: rgba(60, 60, 170, 0.5); }
 .save-icons { display: inline-grid; }
 .save-icons > .icon { grid-area: 1 / 1; display: inline-flex; transition: opacity 0.2s, transform 0.25s; }
 .save-icons > .icon:last-child { opacity: 0; transform: scale(0.5); color: var(--t-7ee2a8); }
@@ -2420,7 +2425,7 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 /* Phones: the sign-in window sits in the middle of the screen, like on a computer. */
 @media (max-width: 560px) {
   .acct-backdrop { place-items: center; padding: 14px; padding-top: max(14px, env(safe-area-inset-top)); padding-bottom: max(14px, env(safe-area-inset-bottom)); }
-  .acct-modal { width: 100%; max-height: calc(100dvh - 28px); border-radius: 22px; }
+  .acct-modal { width: 100%; max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); border-radius: 22px; }
   .acct-hero { height: 128px; }
   .acct-body { padding: 8px 18px 18px; }
   .otp-box { height: 50px; font-size: 21px; }
@@ -2512,6 +2517,7 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
   width: min(980px, 100%);
+  height: min(720px, calc(100vh - 32px));
   height: min(720px, calc(100dvh - 32px));
   max-height: none;
   padding: 0;
@@ -2611,7 +2617,7 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 .export-modal .post-card { transition: background 0.15s, transform 0.15s, border-color 0.15s; }
 
 @media (max-width: 760px) {
-  .export-modal { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: calc(100dvh - 24px); }
+  .export-modal { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: calc(100vh - 24px); height: calc(100dvh - 24px); }
   .export-side { flex-direction: row; align-items: center; gap: 0; padding: 0; border-right: 0; border-bottom: 1px solid var(--line); }
   .export-side-head, .export-plan { display: none; }
   .xnav { flex-direction: row; gap: 4px; padding: 8px 10px; overflow-x: auto; scrollbar-width: none; }
@@ -2790,7 +2796,7 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 
 /* The window */
 .wn-backdrop { z-index: 60; }
-.wn-modal { position: relative; display: flex; flex-direction: column; width: min(780px, 100%); max-height: min(86dvh, 900px); overflow: hidden; padding: 0; }
+.wn-modal { position: relative; display: flex; flex-direction: column; width: min(780px, 100%); max-height: min(86vh, 900px); max-height: min(86dvh, 900px); overflow: hidden; padding: 0; }
 .wn-hero { position: relative; flex: none; display: flex; align-items: flex-start; gap: 12px; padding: 24px 22px 20px; overflow: hidden; border-bottom: 1px solid var(--line); }
 .wn-hero-text { position: relative; z-index: 1; flex: 1; }
 .wn-hero h2 { margin: 6px 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; background: linear-gradient(100deg, #fff 20%, #ffc4e6 60%, #c7b4ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
