@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Hueloop for After Effects: the panel (Window > Extensions > Hueloop). See ../README.md. The panel
-     is only index.html: its code and its After Effects script load from hueloop.app each time it
-     opens, so it keeps itself up to date. -->
-<ExtensionManifest Version="7.0" ExtensionBundleId="app.hueloop.ae" ExtensionBundleVersion="2.0.0" ExtensionBundleName="Hueloop"
+<!-- Hueloop for After Effects and Premiere Pro: the panel (Window > Extensions > Hueloop). See
+     ../README.md. The panel is only index.html: its code and its script for the app load from
+     hueloop.app each time it opens, so it keeps itself up to date. -->
+<ExtensionManifest Version="7.0" ExtensionBundleId="app.hueloop.ae" ExtensionBundleVersion="2.1.0" ExtensionBundleName="Hueloop"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="app.hueloop.ae.panel" Version="2.0.0" />
+    <Extension Id="app.hueloop.ae.panel" Version="2.1.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
-      <!-- After Effects 2023 and newer (their panels are Chromium 99 or newer: WebGL 2 and WebCodecs). -->
+      <!-- After Effects and Premiere Pro 2023 and newer (their panels are Chromium 99 or newer: WebGL 2
+           and WebCodecs). The same panel works in both; it asks which app it's in. -->
       <Host Name="AEFT" Version="[23.0,99.9]" />
+      <Host Name="PPRO" Version="[23.0,99.9]" />
     </HostList>
     <LocaleList>
       <Locale Code="All" />

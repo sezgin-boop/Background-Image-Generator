@@ -1,7 +1,8 @@
 // Checks the Hueloop connector for Claude (integrations/claude/server/index.js) without Claude or
 // After Effects: it answers MCP (initialize, tools/list, tools/call), turns away a website that
-// tries to connect as the panel, says so when the panel isn't open, and passes a tool call to a
-// stand-in panel and its answer back.
+// tries to connect as the panel, says so when the panel isn't open, passes a tool call to a
+// stand-in panel and its answer back, and with panels in After Effects and Premiere Pro at once,
+// sends each call to the app it names.
 //
 //   node tools/test-connector.mjs
 
@@ -124,6 +125,34 @@ ok('a tool call goes to the panel and its answer comes back');
 const added = await rpc('tools/call', { name: 'hueloop_add_background', arguments: { preset: 'aurora', colors: ['#000000', '#ffffff'] } });
 if (added.result.content.length !== 2 || !/BRIEF TEXT/.test(added.result.content[1].text)) fail(`add: ${JSON.stringify(added)}`);
 ok('add: the result and the brief come back separately');
+
+// A second panel, in Premiere Pro: both stay connected, and each call goes to the app it names.
+const ppro = await connectAs('file://');
+readFrames(ppro.socket, (text) => {
+  const m = JSON.parse(text);
+  ppro.socket.write(clientFrame(JSON.stringify({ re: m.id, ok: true, result: { from: 'premiere', echo: m.op } })));
+});
+ppro.socket.write(clientFrame(JSON.stringify({ type: 'hello', app: 'premiere-pro', version: 'test', tools: panelTools })));
+await new Promise((r) => setTimeout(r, 300));
+const both = await rpc('tools/call', { name: 'hueloop_status', arguments: {} });
+const bothBody = JSON.parse(both.result.content[0].text);
+if (both.result.isError || bothBody.apps?.length !== 2 || !bothBody.apps.some((a) => a.app === 'Premiere Pro') || !bothBody.apps.some((a) => a.app === 'After Effects')) fail(`status with both: ${JSON.stringify(both)}`);
+ok('both apps open: status answers for each');
+const which = await rpc('tools/call', { name: 'hueloop_add_background', arguments: { preset: 'aurora' } });
+if (!which.result.isError || !/both After Effects and Premiere Pro/.test(which.result.content[0].text)) fail(`no app named: ${JSON.stringify(which)}`);
+ok('both open, no app named: Claude is asked to say which');
+const toPr = await rpc('tools/call', { name: 'hueloop_find_backgrounds', arguments: { query: 'teal', app: 'premiere-pro' } });
+const toAe = await rpc('tools/call', { name: 'hueloop_find_backgrounds', arguments: { query: 'teal', app: 'after-effects' } });
+if (JSON.parse(toPr.result.content[0].text).from !== 'premiere' || JSON.parse(toAe.result.content[0].text).from === 'premiere') fail('calls didn’t go to the app they named');
+ok('each call goes to the app it names');
+const listed = (await rpc('tools/list', {})).result.tools;
+if (!listed.every((t) => t.inputSchema.properties.app)) fail('the tools can’t name the app');
+ok('every tool can name the app');
+ppro.socket.destroy();
+await new Promise((r) => setTimeout(r, 300));
+const onlyAe = await rpc('tools/call', { name: 'hueloop_find_backgrounds', arguments: { query: 'teal' } });
+if (onlyAe.result.isError) fail(`after Premiere Pro closed: ${JSON.stringify(onlyAe)}`);
+ok('Premiere Pro closed: After Effects’ panel answers alone again');
 panel.socket.destroy();
 srv.kill();
 console.log('the connector works');

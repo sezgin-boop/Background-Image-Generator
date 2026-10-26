@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs the Hueloop panel for After Effects on this Mac (for your user account): double-click it.
+# Installs the Hueloop panel for After Effects and Premiere Pro on this Mac (for your user account): double-click it.
 # If macOS says it can't be verified: System Settings > Privacy & Security > Open Anyway. Or paste
 # this in Terminal instead, which needs no zip at all: curl -fsSL https://hueloop.app/install/mac.sh | bash
 set -e
@@ -12,7 +12,7 @@ xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
 # The panel isn't from Adobe's store, so After Effects is told to load it (CEP 11 and 12, 2023 on).
 for v in 11 12 13; do defaults write "com.adobe.CSXS.$v" PlayerDebugMode 1; done
 echo
-echo "Hueloop is installed. Restart After Effects, then open Window > Extensions > Hueloop."
+echo "Hueloop is installed. Restart After Effects or Premiere Pro, then open Window > Extensions > Hueloop."
 # Hueloop for Claude (optional): the same panel, driven by Claude. Offered when the Claude app is here.
 MCPB="Hueloop for Claude.mcpb"
 if [ -f "$MCPB" ] && { [ -d /Applications/Claude.app ] || [ -d "$HOME/Applications/Claude.app" ]; }; then

@@ -1,10 +1,13 @@
 # The Hueloop connector for Claude
 
-Lets Claude, in the **Claude desktop app**, put Hueloop backgrounds into After Effects and change
-them: "put a slow dark-blue background under Main title in our brand colors", "make the outro's
-background warmer and calmer". People download it as **hueloop.app/downloads/hueloop-claude.mcpb**
-(from the Plugins page) and double-click it: Claude installs it as an extension. It needs the
-Hueloop panel open in After Effects (`integrations/after-effects`), which does the work.
+Lets Claude, in the **Claude desktop app**, put Hueloop backgrounds into After Effects comps and
+Premiere Pro sequences and change them: "put a slow dark-blue background under Main title in our
+brand colors", "make the outro's background warmer and calmer". People download it as
+**hueloop.app/downloads/hueloop-claude.mcpb** (from the Plugins page, also inside the After Effects
+zip) and double-click it: Claude installs it as an extension. It needs the Hueloop panel open in
+After Effects or Premiere Pro (`integrations/after-effects`, the same panel), which does the work.
+The panel connects once from each app it is open in; the connector keeps one panel per app and
+sends each call to the app it names (`app`), or the only one open.
 
 - `manifest.json`: the extension's description for Claude (an MCP bundle, manifest version 0.3).
 - `server/index.js`: the MCP server Claude runs with its own Node. No packages: MCP is JSON-RPC

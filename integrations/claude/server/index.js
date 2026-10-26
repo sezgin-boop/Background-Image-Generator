@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // The Hueloop connector for Claude: an MCP server (the Claude desktop app runs it, from
 // integrations/claude/manifest.json) that lets Claude put Hueloop backgrounds into After Effects
-// and change them. It does nothing itself: the Hueloop panel in After Effects does the work. The
-// panel connects to this server on this computer (ws://127.0.0.1:47613/hueloop); each tool Claude
-// calls is sent to the panel, and its answer goes back to Claude. The panel also sends the list of
+// comps and Premiere Pro sequences and change them. It does nothing itself: the Hueloop panel does
+// the work. The panel connects to this server on this computer (ws://127.0.0.1:47613/hueloop), once
+// from each app it is open in; each tool Claude calls is sent to the panel of the app it names (or
+// the only one open), and its answer goes back to Claude. The panel also sends the list of
 // tools (it loads from hueloop.app, so new tools arrive with the site, without updating this).
 //
 // No packages: MCP is JSON-RPC, one message per line on stdin and stdout, and the WebSocket the
@@ -17,22 +18,23 @@ const http = require('http');
 const crypto = require('crypto');
 const readline = require('readline');
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const PORT = Number(process.env.HUELOOP_PORT) || 47613;
 const PANEL_WAIT_MS = Number(process.env.HUELOOP_PANEL_WAIT) || 8000; // how long a tool waits for the panel to connect
 const log = (...a) => console.error('[hueloop]', ...a);
 
 // ------------------------------------------------------------------ the panel's connection
 
-let panel = null; // { send(obj), close() }
-let panelInfo = null;
-const waiting = new Map();
+// One panel per app: the Hueloop panel can be open in After Effects and in Premiere Pro at once.
+const APPS = { 'after-effects': 'After Effects', 'premiere-pro': 'Premiere Pro' };
+const panels = new Map(); // app → { conn, version }
+const waiting = new Map(); // request id → { resolve, reject, timer, conn }
 let seq = 0;
 let listenError = null;
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain' });
-  res.end('The Hueloop connector for Claude. The Hueloop panel in After Effects connects here.\n');
+  res.end('The Hueloop connector for Claude. The Hueloop panel in After Effects and Premiere Pro connects here.\n');
 });
 
 server.on('upgrade', (req, socket) => {
@@ -67,11 +69,10 @@ function attach(socket) {
   let buf = Buffer.alloc(0);
   let parts = [];
   const conn = {
+    app: '', // known once it says hello
     send: (obj) => socket.write(frame(1, Buffer.from(JSON.stringify(obj)))),
     close: () => socket.destroy(),
   };
-  if (panel) panel.close(); // the newest panel wins (After Effects reopened, say)
-  panel = conn;
   const ping = setInterval(() => socket.write(frame(9, Buffer.alloc(0))), 20000);
 
   socket.on('data', (chunk) => {
@@ -109,28 +110,28 @@ function attach(socket) {
         if (fin) {
           const text = Buffer.concat(parts).toString('utf8');
           parts = [];
-          onPanelMessage(text);
+          onPanelMessage(conn, text);
         }
       }
     }
   });
   const gone = () => {
     clearInterval(ping);
-    if (panel === conn) {
-      panel = null;
-      panelInfo = null;
-      for (const [id, w] of waiting) {
-        clearTimeout(w.timer);
-        w.reject(new Error('The Hueloop panel closed before it answered (was After Effects closed?).'));
-        waiting.delete(id);
-      }
+    if (panels.get(conn.app)?.conn === conn) panels.delete(conn.app);
+    for (const [id, w] of waiting) {
+      if (w.conn !== conn) continue;
+      clearTimeout(w.timer);
+      w.reject(new Error(`The Hueloop panel closed before it answered (was ${APPS[conn.app] || 'the app'} closed?).`));
+      waiting.delete(id);
     }
   };
+  // (A panel that goes away may only end its side: that counts too.)
+  socket.on('end', gone);
   socket.on('close', gone);
   socket.on('error', gone);
 }
 
-function onPanelMessage(text) {
+function onPanelMessage(conn, text) {
   let m;
   try {
     m = JSON.parse(text);
@@ -138,7 +139,12 @@ function onPanelMessage(text) {
     return;
   }
   if (m.type === 'hello') {
-    panelInfo = { app: m.app, version: m.version };
+    const app = APPS[m.app] ? m.app : 'after-effects';
+    // The newest panel of an app wins (After Effects reopened, say); the other app's stays.
+    const before = panels.get(app);
+    if (before && before.conn !== conn) before.conn.close();
+    conn.app = app;
+    panels.set(app, { conn, version: m.version });
     const next = cleanTools(m.tools);
     if (next && JSON.stringify(next) !== JSON.stringify(panelTools)) {
       panelTools = next;
@@ -155,26 +161,55 @@ function onPanelMessage(text) {
   else w.reject(new Error(m.error || 'The Hueloop panel couldn’t do that.'));
 }
 
-async function waitForPanel() {
-  const until = Date.now() + PANEL_WAIT_MS;
-  while (!panel && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
-  if (panel) return;
-  if (listenError) throw new Error(`The Hueloop connector couldn't listen on port ${PORT} (${listenError}). Another copy may be running: quit and reopen the Claude app.`);
-  throw new Error('The Hueloop panel isn’t open in After Effects. Ask the person to open After Effects and Window → Extensions → Hueloop (it connects by itself within a few seconds), or to get it at https://hueloop.app/plugins.');
+/** The app a tool call names ("premiere", "Premiere Pro", "ae"…), or '' for none. */
+function appOf(v) {
+  const t = String(v || '').toLowerCase();
+  if (/premiere|ppro|^pr$/.test(t)) return 'premiere-pro';
+  if (/after|aeft|^ae$/.test(t)) return 'after-effects';
+  return '';
 }
 
-/** Send a request to the panel and wait for its answer. */
-async function ask(op, args, ms = 120000) {
-  await waitForPanel();
+/**
+ * The panel a call is for: the app it names, or the only one open. With both open and none named,
+ * Claude is asked to say which (status and list_comps answer for both instead).
+ */
+async function panelFor(app) {
+  const until = Date.now() + PANEL_WAIT_MS;
+  for (;;) {
+    if (app && panels.has(app)) return [panels.get(app)];
+    if (!app && panels.size) return [...panels.values()];
+    if (Date.now() >= until) break;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  if (listenError) throw new Error(`The Hueloop connector couldn't listen on port ${PORT} (${listenError}). Another copy may be running: quit and reopen the Claude app.`);
+  const where = app ? APPS[app] : 'After Effects or Premiere Pro';
+  throw new Error(`The Hueloop panel isn’t open in ${where}. Ask the person to open ${app ? APPS[app] : 'the app'} and Window → Extensions → Hueloop (it connects by itself within a few seconds), or to get it at https://hueloop.app/plugins.`);
+}
+
+/** Send a request to one panel and wait for its answer. */
+function askPanel(p, op, args, ms) {
   const id = `r${++seq}`;
+  const name = APPS[p.conn.app] || 'the app';
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       waiting.delete(id);
-      reject(new Error('The Hueloop panel didn’t answer in time. It may still be rendering: check the panel in After Effects.'));
+      reject(new Error(`The Hueloop panel didn’t answer in time. It may still be rendering: check the panel in ${name}.`));
     }, ms);
-    waiting.set(id, { resolve, reject, timer });
-    panel.send({ id, op, args });
+    waiting.set(id, { resolve, reject, timer, conn: p.conn });
+    p.conn.send({ id, op, args });
   });
+}
+
+/** Send a tool's request to the panel it's for. Status and the list of comps answer for every open app. */
+async function ask(op, args, ms = 120000) {
+  const app = appOf(args.app);
+  const list = await panelFor(app);
+  if (list.length === 1) return askPanel(list[0], op, args, ms);
+  if (op === 'status' || op === 'list_comps') {
+    const out = await Promise.all(list.map((p) => askPanel(p, op, args, ms).then((r) => ({ app: APPS[p.conn.app], ...r }), (e) => ({ app: APPS[p.conn.app], error: e.message }))));
+    return { note: 'The Hueloop panel is open in both apps: name one with app ("after-effects" or "premiere-pro") when adding or changing a background.', apps: out };
+  }
+  throw new Error('The Hueloop panel is open in both After Effects and Premiere Pro. Say which with app: "after-effects" or "premiere-pro".');
 }
 
 server.on('error', (e) => {
@@ -257,18 +292,23 @@ const DEFAULT_TOOLS = [
   },
 ];
 
-const INSTRUCTIONS = 'Hueloop puts animated, seamlessly looping backgrounds into the person’s After Effects comps through the Hueloop panel. Call hueloop_status first. To pick a background, search with hueloop_find_backgrounds, or describe one in words; set exact colors (brand colors) with colors and the pace with loop_seconds. A background is always the bottom layer: build titles and graphics above it, using the colors and text advice in the brief that hueloop_add_background returns. Free accounts get 5 new backgrounds a day (re-adding one made before is free) and one AI design (describe/change) a day; Pro has more.';
+const INSTRUCTIONS = 'Hueloop puts animated, seamlessly looping backgrounds into the person’s After Effects comps and Premiere Pro sequences through the Hueloop panel. Call hueloop_status first; when the panel is open in both apps, name the app in each call. To pick a background, search with hueloop_find_backgrounds, or describe one in words; set exact colors (brand colors) with colors and the pace with loop_seconds. A background is always the bottom layer: build titles and graphics above it, using the colors and text advice in the brief that hueloop_add_background returns. Free accounts get 5 new backgrounds a day (re-adding one made before is free) and one AI design (describe/change) a day; Pro has more.';
 
 /** The panel's tools, checked: names Claude can call, a description and a schema each. */
 function cleanTools(list) {
   if (!Array.isArray(list) || !list.length || list.length > 40) return null;
   const out = list.filter((t) => t && /^hueloop_[a-z_]{2,40}$/.test(t.name) && typeof t.op === 'string' && /^[a-z_]{2,40}$/.test(t.op)
     && typeof t.description === 'string' && t.description.length < 4000 && t.inputSchema && t.inputSchema.type === 'object')
-    .map((t) => ({ name: t.name, op: t.op, wait: Math.min(3600, Math.max(5, Number(t.wait) || 120)), description: t.description, inputSchema: t.inputSchema }));
+    .map((t) => ({ name: t.name, op: t.op, wait: Math.min(3600, Math.max(5, Number(t.wait) || 120)), description: t.description, inputSchema: withApp(t.inputSchema) }));
   return out.length ? out : null;
 }
+/** Every tool can name the app (when the panel is open in both). */
+function withApp(schema) {
+  return { ...schema, properties: { ...(schema.properties || {}), app: APP_PROP } };
+}
+const APP_PROP = { type: 'string', enum: ['after-effects', 'premiere-pro'], description: 'Which app: After Effects or Premiere Pro. Needed only when the Hueloop panel is open in both.' };
 let panelTools = null;
-const tools = () => panelTools || DEFAULT_TOOLS;
+const tools = () => panelTools || DEFAULT_TOOLS.map((t) => ({ ...t, inputSchema: withApp(t.inputSchema) }));
 let initialized = false;
 
 // ------------------------------------------------------------------ MCP over stdio

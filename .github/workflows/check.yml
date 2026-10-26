@@ -53,6 +53,10 @@ jobs:
       - name: The After Effects panel and the Claude connector work, end to end
         run: node tools/test-ae-panel.mjs
 
+      # The same panel in Premiere Pro (live/hueloop-ppro.jsx): sequences, tracks, copies end to end.
+      - name: The Premiere Pro panel works, end to end
+        run: node tools/test-ppro-panel.mjs
+
       - name: Screenshots of what failed
         if: failure()
         uses: actions/upload-artifact@v4

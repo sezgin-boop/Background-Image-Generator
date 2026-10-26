@@ -1,5 +1,5 @@
 @echo off
-rem Installs the Hueloop panel for After Effects on this PC (for your user account): double-click it.
+rem Installs the Hueloop panel for After Effects and Premiere Pro on this PC (for your user account): double-click it.
 rem If Windows says it protected your PC: More info, then Run anyway. Or paste this in PowerShell
 rem instead, which needs no zip at all: irm https://hueloop.app/install/windows.ps1 ^| iex
 set "DEST=%APPDATA%\Adobe\CEP\extensions\app.hueloop.ae"
@@ -12,7 +12,7 @@ if %ERRORLEVEL% GEQ 8 (
 rem The panel is not from Adobe's store, so After Effects is told to load it (CEP 11 and 12, 2023 on).
 for %%v in (11 12 13) do reg add "HKCU\Software\Adobe\CSXS.%%v" /v PlayerDebugMode /t REG_SZ /d 1 /f >nul
 echo.
-echo Hueloop is installed. Restart After Effects, then open Window ^> Extensions ^> Hueloop.
+echo Hueloop is installed. Restart After Effects or Premiere Pro, then open Window ^> Extensions ^> Hueloop.
 rem Hueloop for Claude (optional): the same panel, driven by Claude, for people with the Claude app.
 if not exist "%~dp0Hueloop for Claude.mcpb" goto done
 echo.

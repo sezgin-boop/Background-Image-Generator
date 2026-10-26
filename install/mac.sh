@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs Hueloop for After Effects on this Mac, from Terminal:
+# Installs Hueloop for After Effects and Premiere Pro on this Mac, from Terminal:
 #
 #   curl -fsSL https://hueloop.app/install/mac.sh | bash
 #

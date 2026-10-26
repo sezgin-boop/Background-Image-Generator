@@ -23,7 +23,7 @@ import { createAccountDialog } from '../ui/account-dialog.js';
 import { createFavorites } from '../favorites.js';
 import { h, icon, toast, downloadBlob, slug } from '../ui/dom.js';
 import { createBridge } from './bridge.js';
-import { createAETarget } from './ae.js';
+import { createAETarget, PPRO } from './ae.js';
 import { createAsk } from './ask.js';
 import { paintCustomize } from './customize.js';
 import { track } from '../track.js';
@@ -32,7 +32,7 @@ import { track } from '../track.js';
 const FOR_AE = document.body.dataset.app === 'ae';
 
 // Counted for the site's stats (js/track.js).
-track(FOR_AE ? 'view_ae' : 'view_plugin');
+track(FOR_AE ? (PPRO ? 'view_ppro' : 'view_ae') : 'view_plugin');
 
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'hueloop:plugin:session';
@@ -104,7 +104,9 @@ async function main() {
       target.scrollBy({ left: dx, top: dy });
     });
   }
-  if (!inHost) $('host-label').textContent = FOR_AE ? 'for After Effects · preview' : 'for Figma · preview';
+  const hostName = FOR_AE ? (PPRO ? 'for Premiere Pro' : 'for After Effects') : 'for Figma';
+  $('host-label').textContent = inHost ? hostName : `${hostName} · preview`;
+  if (PPRO) document.title = 'Hueloop for Premiere Pro';
 
   const body = $('body');
   let tab = 'presets';
@@ -271,7 +273,7 @@ async function main() {
   let studioOpened = 0;
   studioBtn.addEventListener('click', async () => {
     studioOpened = Date.now();
-    const url = `${location.origin}/studio${FOR_AE ? '?from=ae' : ''}#${await encodeShare(state)}`;
+    const url = `${location.origin}/studio${FOR_AE ? `?from=${PPRO ? 'ppro' : 'ae'}` : ''}#${await encodeShare(state)}`;
     if (inHost) bridge.send({ type: 'open', url });
     else window.open(url, '_blank', 'noopener');
   });
