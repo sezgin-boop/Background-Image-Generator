@@ -84,10 +84,11 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   const hero = h('header', { class: 'acct-hero' },
     heroCanvas,
     h('div', { class: 'acct-hero-shade' }),
-    h('h2', { id: 'acct-title', class: 'acct-title' }, wordmark(), h('span', { class: 'sr-only' }, 'Sign in to Hueloop')),
-    closeBtn);
+    h('h2', { id: 'acct-title', class: 'acct-title' }, wordmark(), h('span', { class: 'sr-only' }, 'Sign in to Hueloop')));
   const liveHero = createLiveHero(hero, heroCanvas, HERO_PRESETS);
   const dialog = h('div', { class: 'modal acct-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'acct-title' },
+    // Close stays in reach however far down the window is scrolled (a small window scrolls).
+    h('div', { class: 'modal-pin' }, closeBtn),
     hero,
     h('div', { class: 'acct-body' }, reasonEl, emailStep, codeStep, errorEl,
       h('p', { class: 'acct-legal' }, 'By signing in you agree to the ', h('a', { href: 'terms.html', target: '_blank' }, 'Terms'), ' and ', h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy policy'), '.')));

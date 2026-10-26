@@ -288,6 +288,9 @@ export function createAccount({ pro, favorites }) {
   // The Layouts brand kit kept with the account (js/layout/app.js decides which copy wins).
   const getBrandKit = async () => (await designCall('brand', {}, 'Couldn’t load your brand kit.')).brand || null;
   const putBrandKit = async (brand) => (await designCall('brand', { method: 'PUT', body: { brand } }, 'Couldn’t save your brand kit.')).brand;
+  // Send to After Effects: the studio hands a design to the panel signed in to the same account.
+  const sendTo = async (app, d) => (await designCall(`send/${app}`, { method: 'PUT', body: { name: d.name, data: d.data } }, 'Couldn’t send it.')).sent;
+  const sentTo = async (app, after = 0) => (await designCall(`send/${app}?after=${Math.floor(Number(after) || 0)}`, {}, 'Couldn’t check for designs sent from the studio.')).send || null;
 
   /** One AI request; throws with the server's message and `reason` ('signin', 'free-limit', 'limit', 'off', 'busy', 'expired'). */
   async function aiCall(route, body) {
@@ -356,6 +359,8 @@ export function createAccount({ pro, favorites }) {
     deleteDesign,
     getBrandKit,
     putBrandKit,
+    sendTo,
+    sentTo,
     aiVariation,
     aiPick,
     /** AI variations: { on } and, once signed in, { pro, left, limit } for today. */

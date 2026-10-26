@@ -165,6 +165,13 @@ try {
   }
   r = await call('hueloop_list_comps');
   check(r.json?.comps?.length === 2 && r.json.comps.find((c) => c.name === 'Teaser')?.hueloopLayers.length === 1, 'Claude: list comps with their Hueloop layers');
+  // A still image instead of a loop: one PNG, held for the comp's length.
+  await fr.locator('.seg-btn', { hasText: 'Still image' }).click();
+  await fr.locator('#insert:has-text("still")').click();
+  await fr.locator('#toast', { hasText: /Still added to/ }).waitFor({ timeout: 120000 });
+  s = await ae();
+  check(s.files.some((f) => /-image\.png$/.test(f)), 'Still image: a PNG saved and added to the comp');
+  await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
   s = await ae();
   check(s.undo === 0, 'every undo group was closed');
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);

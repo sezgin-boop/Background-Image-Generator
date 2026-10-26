@@ -67,6 +67,18 @@
     frame.contentWindow.postMessage(msg, SITE);
   }
 
+  // After Effects on a Mac draws its panels off screen, and that way its browser doesn't pass the
+  // mouse wheel on to a page from another site inside the panel (clicks do get through): the wheel
+  // reaches this page instead. So it is handed to the Hueloop page, which scrolls what's under the
+  // pointer. Where the wheel does reach the Hueloop page, this page never sees it.
+  window.addEventListener('wheel', function (e) {
+    if (!frame.contentWindow) return;
+    var r = frame.getBoundingClientRect();
+    var k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1;
+    post({ type: 'wheel', x: e.clientX - r.left, y: e.clientY - r.top, dx: e.deltaX * k, dy: e.deltaY * k });
+    e.preventDefault();
+  }, { passive: false });
+
   /** Run a function of hueloop.jsx; it answers with JSON ({ error } when it couldn't). */
   function host(fn, arg) {
     return hostReady.then(function () {
@@ -230,6 +242,7 @@
         file: inside(m.folder, m.file),
         still: m.still ? inside(m.folder, m.still) : '',
         sequence: !!m.sequence,
+        image: !!m.image,
         fps: num(m.fps, 1, 120),
         loopSecs: Number(m.loopSecs) || 0,
         layerIndex: Math.floor(Number(m.layerIndex) || 0),

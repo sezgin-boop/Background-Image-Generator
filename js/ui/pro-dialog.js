@@ -255,11 +255,12 @@ export function createProDialog({ pro, me = null }) {
   const hero = h('header', { class: 'pro-hero' },
     heroCanvas,
     h('div', { class: 'pro-hero-shade' }),
-    h('div', { class: 'pro-hero-text' }, h('h2', { id: 'pro-title', class: 'pro-title' }, proWordmark()), tagline),
-    closeBtn);
+    h('div', { class: 'pro-hero-text' }, h('h2', { id: 'pro-title', class: 'pro-title' }, proWordmark()), tagline));
 
   const meSlot = h('div', { class: 'pro-me', hidden: true });
   const dialog = h('div', { class: 'modal pro-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pro-title' },
+    // Close stays in reach however far down the window is scrolled (a small window scrolls).
+    h('div', { class: 'modal-pin' }, closeBtn),
     hero,
     h('div', { class: 'pro-body' }, meSlot, buyView, ownView),
     h('footer', { class: 'pro-foot' },

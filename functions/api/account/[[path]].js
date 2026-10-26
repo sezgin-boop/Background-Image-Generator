@@ -18,6 +18,8 @@
 // (app 'layouts' counts against Layouts' own daily allowance)
 // · GET designs · PUT designs/<id> {name, data} · DELETE designs/<id>
 // · GET brand · PUT brand {brand} (the Layouts brand kit: details, logo, colors, fonts)
+// · PUT send/ae {name, data} · GET send/ae?after=<ms> (Send to After Effects: the studio hands a design
+//   to the After Effects panel signed in to the same account; only the latest one is kept)
 // · POST ai-variation {name, kind, prompt, numbers, colors, ticket?} (AI variations: see functions/api/ai.js;
 //   with closer: true, image and current, Make it closer: one more correction pass, counted as an AI use)
 // · POST ai-pick {prompt, catalog} (Create with AI: the presets to start from, and a ticket that makes
@@ -61,6 +63,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS layout_usage (user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day))',
   'CREATE TABLE IF NOT EXISTS brands (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS ai_tickets (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS sends (user_id TEXT NOT NULL, app TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, sent INTEGER NOT NULL, PRIMARY KEY (user_id, app))',
 ];
 let schemaReady = null;
 export function ready(db) {
@@ -499,6 +502,31 @@ async function deleteDesign(db, user, id) {
   return json({ ok: true });
 }
 
+// ---------------------------------------------------------------- send to an app
+
+// Send to After Effects: the studio puts a design here, and the After Effects panel, signed in to
+// the same account, picks it up when it asks for anything sent after the last one it took.
+const SEND_APPS = new Set(['ae']);
+
+async function putSend(db, user, app, body) {
+  const name = (typeof body.name === 'string' ? body.name.trim() : '').slice(0, 60) || 'Untitled';
+  const data = typeof body.data === 'string' ? body.data : '';
+  if (!SEND_APPS.has(app) || !/^[sj]=[A-Za-z0-9_-]+$/.test(data)) return json({ ok: false, error: 'Bad request.' }, 400);
+  if (data.length > MAX_DESIGN_SIZE) return json({ ok: false, error: 'This design is too large to send.' }, 413);
+  if (await throttled(db, `send:${user.id}`, 300, 3600e3)) return json({ ok: false, error: 'Too many sends. Please try again in a little while.' }, 429);
+  const sent = now();
+  await db.prepare(`INSERT INTO sends (user_id, app, name, data, sent) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (user_id, app) DO UPDATE SET name = excluded.name, data = excluded.data, sent = excluded.sent`).bind(user.id, app, name, data, sent).run();
+  return json({ ok: true, sent });
+}
+
+async function getSend(db, user, app, request) {
+  if (!SEND_APPS.has(app)) return json({ ok: false, error: 'Bad request.' }, 400);
+  const after = Number(new URL(request.url).searchParams.get('after')) || 0;
+  const row = await db.prepare('SELECT name, data, sent FROM sends WHERE user_id = ? AND app = ? AND sent > ?').bind(user.id, app, after).first();
+  return json({ ok: true, send: row || null });
+}
+
 // ---------------------------------------------------------------- brand kit
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -594,5 +622,7 @@ export async function onRequest({ request, env, params }) {
   if (route.startsWith('designs/') && method === 'DELETE') return deleteDesign(db, user, route.slice(8));
   if (route === 'brand' && method === 'GET') return getBrand(db, user);
   if (route === 'brand' && method === 'PUT') return putBrand(db, user, body);
+  if (route.startsWith('send/') && method === 'PUT') return putSend(db, user, route.slice(5), body);
+  if (route.startsWith('send/') && method === 'GET') return getSend(db, user, route.slice(5), request);
   return json({ ok: false, error: 'Not found.' }, 404);
 }

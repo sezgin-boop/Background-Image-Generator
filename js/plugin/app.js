@@ -86,6 +86,21 @@ async function main() {
   const inAE = bridge.host === 'ae' && FOR_AE;
   const inHost = inFigma || inAE;
   document.body.classList.toggle('pl-web', !inHost);
+  // After Effects hands over the mouse wheel when its browser doesn't pass it to this page
+  // (integrations/after-effects/live/panel.js): scroll what's under the pointer, as the wheel would.
+  if (inAE) {
+    const scrolls = (el, ax) => {
+      const cs = getComputedStyle(el);
+      return ax === 'y' ? /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1 : /(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1;
+    };
+    bridge.on('wheel', ({ x, y, dx, dy }) => {
+      const ax = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      let el = document.elementFromPoint(x, y);
+      while (el && el !== document.body && el !== document.documentElement && !scrolls(el, ax)) el = el.parentElement;
+      const target = el && el !== document.body && el !== document.documentElement ? el : document.scrollingElement;
+      target.scrollBy({ left: dx, top: dy });
+    });
+  }
   if (!inHost) $('host-label').textContent = FOR_AE ? 'for After Effects · preview' : 'for Figma · preview';
 
   const body = $('body');
@@ -249,8 +264,11 @@ async function main() {
   remixBtn.addEventListener('click', () => setDesign(remix(clone(state)), { keepBase: false }));
   const studioBtn = $('studio');
   studioBtn.append(icon('external', 15));
+  // From the After Effects panel, the Studio shows Send to After Effects, which sends the design back.
+  let studioOpened = 0;
   studioBtn.addEventListener('click', async () => {
-    const url = `${location.origin}/studio#${await encodeShare(state)}`;
+    studioOpened = Date.now();
+    const url = `${location.origin}/studio${FOR_AE ? '?from=ae' : ''}#${await encodeShare(state)}`;
     if (inHost) bridge.send({ type: 'open', url });
     else window.open(url, '_blank', 'noopener');
   });
@@ -570,7 +588,7 @@ async function main() {
     } else if (tab === 'customize') {
       paintCustomize(body, {
         getState: () => state,
-        setDesign: (s, { record }) => setDesign(s, { record, keepPanel: true }),
+        setDesign: (s, { record, repaint }) => setDesign(s, { record, keepPanel: !repaint }),
         reset: () => byId.get(state.preset) && setDesign(presetState(byId.get(state.preset))),
       });
     } else if (tab === 'colors') {
@@ -594,28 +612,49 @@ async function main() {
     }
   }
 
+  // A Hueloop link pasted in (a share link from the Studio, or a design someone sent): opened here.
+  function pasteBox() {
+    const input = h('input', { class: 'pl-search', type: 'text', placeholder: 'Paste a Hueloop link to open it here', spellcheck: 'false', 'aria-label': 'A Hueloop link' });
+    const open = async () => {
+      const text = input.value.trim();
+      const hash = text.includes('#') ? text.slice(text.indexOf('#') + 1) : text;
+      try {
+        const raw = /^[sj]=/.test(hash) ? await decodeShare(hash) : null;
+        if (!raw) throw new Error('bad');
+        setDesign(hydrate(raw));
+        input.value = '';
+        toast(`Opened ${raw.name || 'the design'}`);
+      } catch {
+        toast('That isn’t a Hueloop link. In the Studio, press Share to copy one.', { error: true });
+      }
+    };
+    input.addEventListener('keydown', (e) => e.key === 'Enter' && open());
+    return h('div', { class: 'pl-paste' }, input, h('button', { type: 'button', class: 'btn', onclick: open }, 'Open'));
+  }
+  const showSaved = (...nodes) => body.replaceChildren(pasteBox(), ...nodes);
+
   async function paintSaved() {
     if (account.enabled === false) {
-      body.replaceChildren(h('p', { class: 'pl-empty' }, 'Saved designs come with a Hueloop account.'));
+      showSaved(h('p', { class: 'pl-empty' }, 'Saved designs come with a Hueloop account.'));
       return;
     }
     if (!account.signedIn) {
-      body.replaceChildren(h('div', { class: 'pl-empty' },
+      showSaved(h('div', { class: 'pl-empty' },
         h('p', null, 'Sign in to use the designs you saved in the Hueloop Studio.'),
         h('button', { type: 'button', class: 'btn primary', onclick: () => account.requestSignIn('Sign in to see your saved designs.') }, 'Sign in')));
       return;
     }
-    body.replaceChildren(h('p', { class: 'pl-empty' }, 'Loading your designs…'));
+    showSaved(h('p', { class: 'pl-empty' }, 'Loading your designs…'));
     let list = [];
     try {
       list = await account.listDesigns();
     } catch (e) {
-      if (tab === 'saved') body.replaceChildren(h('p', { class: 'pl-empty' }, e.message || 'Couldn’t load your designs.'));
+      if (tab === 'saved') showSaved(h('p', { class: 'pl-empty' }, e.message || 'Couldn’t load your designs.'));
       return;
     }
     if (tab !== 'saved') return;
     if (!list.length) {
-      body.replaceChildren(h('div', { class: 'pl-empty' }, h('p', null, 'No saved designs yet. Save one in the Studio and it shows here.'),
+      showSaved(h('div', { class: 'pl-empty' }, h('p', null, 'No saved designs yet. Save one in the Studio and it shows here.'),
         h('a', { class: 'btn', href: '/studio', target: '_blank', rel: 'noopener' }, 'Open the Studio')));
       return;
     }
@@ -636,9 +675,43 @@ async function main() {
         });
       }).catch(() => card.remove());
     }
-    body.replaceChildren(grid);
+    showSaved(grid);
   }
   paintBody();
+
+  // ---- Send to After Effects (the Studio's button): a design sent from the Studio to this account
+  // opens here. Checked every few seconds for a while after the Studio was opened from the panel,
+  // then every half minute. One sent before the panel opened opens too, if it's recent.
+  if (FOR_AE) {
+    const SENT_KEY = 'hueloop:ae:sent';
+    let lastSent = Number(read(SENT_KEY)) || Date.now() - 10 * 60e3;
+    let busySend = false;
+    let nextCheck = 0;
+    setInterval(async () => {
+      const t = Date.now();
+      if (busySend || t < nextCheck || !account.signedIn || document.hidden) return;
+      busySend = true;
+      nextCheck = t + (t - studioOpened < 10 * 60e3 ? 5000 : 30000);
+      try {
+        const sent = await account.sentTo('ae', lastSent);
+        if (sent && sent.sent > lastSent) {
+          lastSent = sent.sent;
+          write(SENT_KEY, String(lastSent));
+          const raw = await decodeShare(sent.data);
+          if (raw) {
+            const next = hydrate(raw);
+            next.name = sent.name;
+            setDesign(next);
+            toast(`From the Studio: ${sent.name}`, { ms: 4000 });
+          }
+        }
+      } catch {
+        nextCheck = Date.now() + 60000; // offline or signed out: try again later
+      } finally {
+        busySend = false;
+      }
+    }, 1000);
+  }
 
   // ---- Keys: Ctrl+Z steps back through what you picked, Ctrl+Shift+Z or Ctrl+Y forward.
   window.addEventListener('keydown', (e) => {

@@ -4,6 +4,7 @@
 // comp's size and frame rate, saved next to the project (in "Hueloop Backgrounds") and set to loop
 // for the comp's whole length. Selecting a layer it added lets the panel open that design again and
 // replace it. Afterwards, a brief for Claude names the files and the layer, so Claude builds on it.
+// Or it goes in as a still image (a PNG of its first frame), for a background that doesn't move.
 // Opened on its own (hueloop.app/ae), the page is a preview of the panel: the loop is downloaded.
 
 import { clone, encodeShare, decodeShare, hydrate } from '../state.js';
@@ -76,6 +77,7 @@ export function createAETarget(ctx) {
   const saved = read(PREFS_KEY) || {};
   let newId = NEW_COMPS.some((c) => c.id === saved.id) ? saved.id : 'hd';
   let newFps = RATES.includes(saved.fps) ? saved.fps : 30;
+  let output = saved.output === 'still' ? 'still' : 'video'; // a looping video, or a still image
   let abort = null;
   let last = null; // what was added last, for the brief
 
@@ -90,6 +92,7 @@ export function createAETarget(ctx) {
   }
 
   const modeSeg = h('div', { class: 'seg pl-mode' });
+  const outSeg = h('div', { class: 'seg pl-mode' });
   const sizeSel = h('select', { class: 'pl-select', 'aria-label': 'Comp size', onchange: () => { newId = sizeSel.value; keep(); sync(); } },
     NEW_COMPS.map((c) => h('option', { value: c.id }, `${c.label} · ${c.w} × ${c.h}`)));
   const fpsSel = h('select', { class: 'pl-select pl-fps', 'aria-label': 'Frame rate', onchange: () => { newFps = Number(fpsSel.value); keep(); sync(); } },
@@ -98,8 +101,8 @@ export function createAETarget(ctx) {
   const editRow = h('div', { class: 'pl-edit-row', hidden: true });
   const pxInfo = h('span', { class: 'pl-dim' });
   const afterRow = h('div', { class: 'pl-edit-row pl-after', hidden: true });
-  target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Renders'), pxInfo), afterRow);
-  const keep = () => write(PREFS_KEY, { id: newId, fps: newFps });
+  target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, h('div', { class: 'pl-row' }, outSeg), h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Renders'), pxInfo), afterRow);
+  const keep = () => write(PREFS_KEY, { id: newId, fps: newFps, output });
   // A panel installed before it updated itself (no `shell` in its hello): one last reinstall.
   if (inAE && ctx.hello && !ctx.hello.shell) {
     target.prepend(h('div', { class: 'pl-edit-row pl-update' }, icon('download', 14),
@@ -125,6 +128,9 @@ export function createAETarget(ctx) {
     modeSeg.replaceChildren(
       h('button', { type: 'button', class: `seg-btn${mode === 'comp' ? ' active' : ''}`, disabled: !comp, title: comp ? 'The comp open in After Effects' : 'Open a comp in After Effects to add to it', onclick: () => { mode = 'comp'; sync(); } }, 'Active comp'),
       h('button', { type: 'button', class: `seg-btn${mode === 'new' ? ' active' : ''}`, onclick: () => { mode = 'new'; sync(); } }, 'New comp'));
+    outSeg.replaceChildren(
+      h('button', { type: 'button', class: `seg-btn${output === 'video' ? ' active' : ''}`, title: 'A seamless loop that moves, at the comp’s frame rate', onclick: () => { output = 'video'; keep(); sync(); } }, icon('motion', 13), ' Video loop'),
+      h('button', { type: 'button', class: `seg-btn${output === 'still' ? ' active' : ''}`, title: 'A still image (PNG) of its first frame, for the whole comp', onclick: () => { output = 'still'; keep(); sync(); } }, icon('image', 13), ' Still image'));
     if (mode === 'comp' && comp) {
       targetInfo.replaceChildren(icon('film', 14), h('span', { class: 'pl-target-name' }, comp.name), h('span', { class: 'pl-dim' }, `${comp.width} × ${comp.height} · ${rateText(comp.fps)} fps · ${secsText(comp.duration)}`));
     } else {
@@ -137,7 +143,7 @@ export function createAETarget(ctx) {
     const fps = loopRate(t.fps, pro);
     const s = getState();
     const secs = s.anim.duration * (bounces(s) ? 2 : 1);
-    pxInfo.textContent = `${px.width}×${px.height} · ${rateText(fps)} fps · ${secsText(secs)} loop`;
+    pxInfo.textContent = output === 'still' ? `${px.width}×${px.height} · PNG still` : `${px.width}×${px.height} · ${rateText(fps)} fps · ${secsText(secs)} loop`;
     pxInfo.title = px.scaled || fps !== t.fps
       ? (pro ? 'Loops are up to 4096 pixels a side and 60 fps; After Effects scales it to fill the comp' : `Free loops are up to ${FREE_SHORT}p at ${FREE_MAX_FPS} fps, scaled to fill the comp. Pro renders at the comp’s full size and frame rate.`)
       : 'At the comp’s own size and frame rate: nothing is resampled';
@@ -160,9 +166,10 @@ export function createAETarget(ctx) {
     }
     ctx.setShape(t.w, t.h);
     if (!abort) {
-      if (!inAE) label('Download loop', 'download');
-      else if (replacing()) label('Replace it', 'replace');
-      else label(mode === 'comp' ? 'Add to comp' : 'Create comp and add', 'plus');
+      const still = output === 'still';
+      if (!inAE) label(still ? 'Download still' : 'Download loop', 'download');
+      else if (replacing()) label(still ? 'Replace it with a still' : 'Replace it', 'replace');
+      else label(mode === 'comp' ? (still ? 'Add still to comp' : 'Add to comp') : (still ? 'Create comp with still' : 'Create comp and add'), 'plus');
     }
   }
 
@@ -198,7 +205,7 @@ export function createAETarget(ctx) {
     afterRow.hidden = !last;
     if (!last) return;
     afterRow.replaceChildren(icon('check', 14), h('span', null, last.files.placed ? `In “${last.files.placed.comp}”` : 'Downloaded'),
-      h('button', { type: 'button', class: 'link-btn', title: 'A brief that tells Claude to build on this exact background', onclick: copyBrief }, 'Copy brief for Claude'));
+      last.files.video ? h('button', { type: 'button', class: 'link-btn', title: 'A brief that tells Claude to build on this exact background', onclick: copyBrief }, 'Copy brief for Claude') : null);
   }
 
   // ---- Render it and put it in. One job at a time (a click, or a request from Claude, waits for the
@@ -222,7 +229,8 @@ export function createAETarget(ctx) {
    * shown. `onPlaced(info)` is called as soon as a layer is in (the quick version, if there is one).
    * Resolves the info of the finished layer, or null when it was stopped.
    */
-  async function place({ state, t, where = {}, quiet = false, onPlaced }) {
+  async function place({ state, t, where = {}, quiet = false, onPlaced, still = false }) {
+    if (still) return placeStill({ state, t, where, quiet });
     abort = new AbortController();
     const signal = abort.signal;
     insertBtn.classList.add('busy');
@@ -353,9 +361,71 @@ export function createAETarget(ctx) {
     }
   }
 
+  /** The same, as a still image: one PNG of its first frame, held for the whole comp. */
+  async function placeStill({ state, t, where = {}, quiet = false }) {
+    abort = new AbortController();
+    insertBtn.classList.add('busy');
+    let ticket = null;
+    try {
+      label('Drawing the still…', 'image');
+      const pro = isPro();
+      const size = loopSize(t.w, t.h, pro);
+      const s = { ...clone(state), canvas: { ...state.canvas, preset: 'custom', width: size.width, height: size.height } };
+      const watermark = !pro && proContent(state).length > 0;
+      const share = await encodeShare(state);
+      const base = `${slug(state.name || 'hueloop')}-${size.width}x${size.height}-${await shortHash(`${share}|${size.width}x${size.height}|still|${watermark ? 1 : 0}`)}`;
+      const name = `${base}-image.png`;
+      const files = { base, still: { w: size.width, h: size.height }, names: { still: name } };
+      if (!inAE) {
+        ticket = await ctx.reserve({ quiet });
+        if (!ticket?.ok) return null;
+        const img = await exportImage(s, 0, { format: 'png', size, watermark });
+        await downloadBlob(img.blob, name);
+        last = { state, files };
+        ticket = null;
+        toast('Downloaded. In After Effects, the panel adds it to your comp instead.');
+        return { downloaded: name };
+      }
+      const { folder } = await bridge.request({ type: 'folder' }, 20000);
+      const have = (await bridge.request({ type: 'exists', folder, names: [name] }, 10000).catch(() => ({}))).exists || [];
+      if (!have[0]) {
+        ticket = await ctx.reserve({ quiet });
+        if (!ticket?.ok) return null;
+        const img = await exportImage(s, 0, { format: 'png', size, watermark });
+        await send(folder, name, img.blob);
+      }
+      label('Putting it in…', 'plus');
+      const newComp = where.newComp ? { name: where.newComp.name || state.name || 'Hueloop', width: t.w, height: t.h, fps: t.fps, duration: where.newComp.duration || 10 } : null;
+      const placed = await bridge.request({
+        type: 'import', folder, file: name, image: true, sequence: false, fps: t.fps, loopSecs: 0, still: '', share, name: state.name || 'Hueloop',
+        replace: !!where.replace, layerIndex: where.layerIndex || 0, compId: where.compId || 0, newComp,
+      }, 60000);
+      ticket = null;
+      files.folder = folder;
+      files.placed = { comp: placed.comp, layer: placed.layer };
+      last = { state, files };
+      toast(placed.replaced ? `Replaced with a still in ${placed.comp}` : `Still added to ${placed.comp}`);
+      return { comp: placed.comp, compId: placed.compId, layer: placed.layer, replaced: !!placed.replaced, size: `${size.width}×${size.height}`, still: true, folder };
+    } catch (e) {
+      if (e.name === 'AbortError') return null;
+      console.error(e);
+      if (quiet) throw e;
+      toast(e.message || 'That didn’t work', { error: true, ms: 6000 });
+      return null;
+    } finally {
+      if (ticket?.ok && !ticket.pro) ctx.release(ticket);
+      abort = null;
+      insertBtn.classList.remove('busy');
+      sync();
+      showAfter();
+      ctx.syncNote();
+    }
+  }
+
   function placeFromPanel() {
     const t = current();
     return place({
+      still: output === 'still',
       state: clone(getState()), t,
       where: mode === 'new' || !comp ? { newComp: { name: getState().name } } : { compId: comp.id, replace: replacing() },
     });
