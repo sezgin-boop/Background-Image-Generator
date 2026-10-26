@@ -102,6 +102,7 @@ export function claudeBrief(state, { target = 'code', files, look = '' }) {
       : '- If you write a script (ExtendScript/.jsx), import the files by these names from the same folder as the project, and build the layers above the background.');
   } else if (target === 'nle') {
     lines.push('HOW TO USE IT IN THE EDIT (Premiere Pro, DaVinci Resolve or CapCut)');
+    if (placed) lines.push(`- It's already in the Premiere Pro project: "${placed.layer}", laid on a video track of the sequence "${placed.comp}" copy after copy, end to end. Keep it there as it is and put titles and graphics on the tracks above.`);
     lines.push(`- Sequence/timeline settings: ${video.w} × ${video.h}, ${fps} fps, square pixels, so it isn't scaled or frame-rate converted.`);
     lines.push(`- Put ${mp4} on the lowest video track at 100% (Premiere: don't "Scale to frame size"; it already fits). No color effects on it.`);
     if (video.seamless) lines.push(`- For longer sections, place copies back to back with no gap (or Resolve: Loop on the clip); the loop has no visible seam. Each copy is ${cycle}.`);

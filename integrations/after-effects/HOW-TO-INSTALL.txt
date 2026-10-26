@@ -28,7 +28,8 @@ the whole comp. Select that layer later to edit or replace it. "Copy brief for C
 a text to paste into Claude so it builds on this exact background.
 
 In Premiere Pro, press Add to sequence: the loop is laid on the video track you pick, copy after
-copy for the whole sequence, with no gap. Select one of its clips to replace it later.
+copy for the whole sequence, with no gap. Select one of its clips to replace it later. Claude works
+in both apps.
 
 The panel updates itself: everything in it loads from hueloop.app when you open it.
 

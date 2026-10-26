@@ -63,11 +63,19 @@
     this.createBin = function (n) { var b = new Bin(n); kids.push(b); return b; };
   }
   function Media(path) {
-    var m = /-(\d+)x(\d+)-/.exec(path);
+    var self = this;
     this.name = path.split('/').pop(); this.type = ProjectItemType.CLIP; this.nodeId = 'n' + nextId++;
-    this._w = m ? +m[1] : 1920; this._h = m ? +m[2] : 1080;
     this._secs = /\.png$/.test(path) ? 5 : window.__loopSecs;
-    this.getMediaPath = function () { return path; };
+    // Its size from its name; a quick version (-draft.mp4) is 360 pixels on its shorter side.
+    function size(p) {
+      var m = /-(\d+)x(\d+)-/.exec(p);
+      var w = m ? +m[1] : 1920, h = m ? +m[2] : 1080;
+      if (/-draft\.mp4$/.test(p)) { w = Math.round(w * 360 / Math.min(w, h) / 2) * 2; h = w === 360 ? Math.round(h * 360 / w) : 360; }
+      self._path = p; self._w = w; self._h = h;
+    }
+    size(path);
+    this.getMediaPath = function () { return self._path; };
+    this.changeMediaPath = function (p) { if (!files.hasOwnProperty(p)) return false; size(p); window.__swapped = p; return true; };
   }
   function Clip(item, start, track) {
     var scale = { value: 100, setValue: function (v) { this.value = v; } };

@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "hueloop",
   "display_name": "Hueloop for After Effects",
-  "version": "1.1.0",
-  "description": "Let Claude put animated Hueloop backgrounds into your After Effects comps, and change them, through the Hueloop panel.",
-  "long_description": "With the Hueloop panel open in After Effects (Window > Extensions > Hueloop), Claude can find a background by words, add it to a comp as a seamless loop at the comp's size and frame rate, and change it later: other colors (your brand colors), a calmer or faster loop, its own settings, or a change described in words. The layer keeps its place, size and effects. Get the panel at https://hueloop.app/plugins.",
+  "version": "1.2.0",
+  "description": "Let Claude put animated Hueloop backgrounds into your After Effects comps and Premiere Pro sequences, and change them, through the Hueloop panel.",
+  "long_description": "With the Hueloop panel open in After Effects or Premiere Pro (Window > Extensions > Hueloop), Claude can find a background by words, add it to a comp or sequence as a seamless loop at its size and frame rate, and change it later: other colors (your brand colors), a calmer or faster loop, its own settings, or a change described in words. The layer keeps its place, size and effects. Get the panel at https://hueloop.app/plugins.",
   "author": { "name": "Hueloop", "url": "https://hueloop.app" },
   "homepage": "https://hueloop.app/plugins",
   "support": "https://hueloop.app/support",
@@ -18,8 +18,8 @@
     }
   },
   "tools": [
-    { "name": "hueloop_status", "description": "Check the Hueloop panel is open, and see the project, the open comp and what's left today." },
-    { "name": "hueloop_list_comps", "description": "The comps in the project and the Hueloop backgrounds in them." },
+    { "name": "hueloop_status", "description": "Check the Hueloop panel is open, and see the project, the open comp or sequence and what's left today." },
+    { "name": "hueloop_list_comps", "description": "The comps or sequences in the project and the Hueloop backgrounds in them." },
     { "name": "hueloop_find_backgrounds", "description": "Search Hueloop's animated backgrounds by words." },
     { "name": "hueloop_background_options", "description": "A background's settings, colors and color looks." },
     { "name": "hueloop_add_background", "description": "Put a background into a comp as a seamless looping bottom layer." },

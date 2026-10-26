@@ -12,8 +12,8 @@
 // Claude means, and has the page make and put in the background.
 //
 // The same panel opens in Premiere Pro: there it loads hueloop-ppro.jsx instead, which does the same
-// with sequences (the page says sequence, track and Add to sequence), and Claude stays with After
-// Effects for now.
+// with sequences (the page says sequence, track and Add to sequence), and it connects to Claude too,
+// as "premiere-pro" (the connector keeps one panel per app).
 
 (function () {
   'use strict';
@@ -21,7 +21,7 @@
   // The site the installed page names (index.html), and its version of the panel's page.
   var SITE = window.HUELOOP_SITE || 'https://hueloop.app';
   var SHELL = window.HUELOOP_SHELL || 0;
-  var VERSION = '2.0.0';
+  var VERSION = '2.1.0';
   // The Hueloop connector (integrations/claude/server/index.js), when the Claude app runs it.
   var CONNECTOR = window.HUELOOP_CONNECTOR || 'ws://127.0.0.1:47613/hueloop';
   var TOKEN_KEY = 'hueloop:session';
@@ -34,6 +34,7 @@
     PPRO = !!cep && JSON.parse(cep.getHostEnvironment()).appName === 'PPRO';
   } catch (e) { /* After Effects */ }
   var APP_NAME = PPRO ? 'Premiere Pro' : 'After Effects';
+  var COMP = PPRO ? 'sequence' : 'comp';
   var frame = document.getElementById('app');
   var offline = document.getElementById('offline');
   var folders = {}; // the folders handed to the page: it may write only into these
@@ -231,6 +232,7 @@
         itemId: PPRO ? String(m.itemId || '').slice(0, 80) : Math.floor(Number(m.itemId) || 0), file: inside(m.folder, m.file), sequence: !!m.sequence,
         fps: Number(m.fps) || 30, loopSecs: Number(m.loopSecs) || 12,
         still: m.still ? inside(m.folder, m.still) : '', name: String(m.name || 'Hueloop').slice(0, 80), share: String(m.share || '').slice(0, 20000),
+        width: Math.floor(Number(m.width) || 0), height: Math.floor(Number(m.height) || 0),
       });
     },
     'agent-result': function (m) {
@@ -264,6 +266,7 @@
         track: Math.max(-1, Math.min(99, Math.floor(Number(m.track)))) || 0,
         width: Math.floor(Number(m.width) || 0),
         height: Math.floor(Number(m.height) || 0),
+        replaceItem: PPRO ? String(m.replaceItem || '').slice(0, 80) : '',
         newComp: nc ? { name: String(nc.name || 'Hueloop').slice(0, 80), width: num(nc.width, 4, 30000), height: num(nc.height, 4, 30000), fps: num(nc.fps, 1, 120), duration: num(nc.duration, 0.1, 10800) } : null,
       });
     },
@@ -316,13 +319,13 @@
   var TOOLS = [
     {
       name: 'hueloop_status',
-      description: 'Check that the Hueloop panel is open in After Effects, and see the project, the open comp, the design in the panel, the person’s plan and what’s left today. Call this first.',
+      description: 'Check that the Hueloop panel is open (in After Effects, Premiere Pro or both), and see the project, the open comp or sequence, the design in the panel, the person’s plan and what’s left today. Call this first.',
       inputSchema: { type: 'object', properties: {} },
       op: 'status', wait: 20,
     },
     {
       name: 'hueloop_list_comps',
-      description: 'List the comps in the After Effects project (name, size, frame rate, length, whether it’s the open one) and the Hueloop background layers already in each.',
+      description: 'List the comps of the After Effects project, or the sequences of the Premiere Pro project (name, size, frame rate, length, whether it’s the open one, and in Premiere Pro its video tracks), and the Hueloop backgrounds already in each.',
       inputSchema: { type: 'object', properties: {} },
       op: 'list_comps', wait: 20,
     },
@@ -340,13 +343,14 @@
     },
     {
       name: 'hueloop_add_background',
-      description: 'Put a Hueloop background into an After Effects comp as its bottom layer: rendered at the comp’s size and frame rate as a seamless loop, saved next to the project, looping for the whole comp. Start from a preset, words (describe), or the background open in the panel, then optionally change, recolor, retime and set settings. Large comps get a quick version at once that is swapped for full quality when ready. Returns the layer, and a brief with the colors and which text color reads on it, to design the layers on top.',
+      description: 'Put a Hueloop background into an After Effects comp as its bottom layer, or a Premiere Pro sequence on an empty video track (copies end to end for the whole sequence): rendered at its size and frame rate as a seamless loop, saved next to the project. Start from a preset, words (describe), or the background open in the panel, then optionally change, recolor, retime and set settings. Large ones get a quick version at once that is swapped for full quality when ready. Returns where it went, and a brief with the colors and which text color reads on it, to design what goes on top.',
       inputSchema: {
         type: 'object',
         properties: {
-          comp: { type: 'string', description: 'The comp by name (or id); leave out for the comp open in After Effects.' },
+          comp: { type: 'string', description: 'The comp or sequence by name (or id); leave out for the one open in the app.' },
+          track: { type: 'integer', minimum: 1, description: 'Premiere Pro only: the video track (1 = V1); it must be empty. Leave out for the lowest empty track (or a new track on top).' },
           new_comp: {
-            type: 'object', description: 'Make a new comp instead.',
+            type: 'object', description: 'Make a new comp or sequence instead.',
             properties: { name: { type: 'string' }, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, fps: { type: 'number', default: 30 }, duration: { type: 'number', description: 'Seconds; default: at least 10 s, whole loops.' } },
           },
         },
@@ -355,12 +359,12 @@
     },
     {
       name: 'hueloop_change_background',
-      description: 'Change a Hueloop background that is already in a comp: its footage is replaced and the layer keeps its place, size, timing and effects. Pick the layer by name; otherwise the selected Hueloop layer, or the comp’s only one. Change it in words, with colors, loop_seconds or settings, or swap in another preset.',
+      description: 'Change a Hueloop background that is already in a comp or sequence. After Effects: its footage is replaced and the layer keeps its place, size, timing and effects. Premiere Pro: its copies on that track are replaced over the same stretch. Pick it by name; otherwise the selected one, or the only one. Change it in words, with colors, loop_seconds or settings, or swap in another preset.',
       inputSchema: {
         type: 'object',
         properties: {
-          comp: { type: 'string', description: 'The comp by name (or id); leave out for the open comp.' },
-          layer: { type: 'string', description: 'The Hueloop layer by name or layer number.' },
+          comp: { type: 'string', description: 'The comp or sequence by name (or id); leave out for the open one.' },
+          layer: { type: 'string', description: 'The Hueloop background by name or number, as hueloop_list_comps lists them.' },
         },
       },
       op: 'change', wait: 900,
@@ -404,11 +408,11 @@
       var w = String(want).toLowerCase();
       var hit = comps.filter(function (c) { return String(c.id) === w || c.name.toLowerCase() === w; })[0]
         || comps.filter(function (c) { return c.name.toLowerCase().indexOf(w) >= 0; })[0];
-      if (!hit) throw new Error('There’s no comp called “' + want + '”. The comps: ' + comps.map(function (c) { return c.name; }).join(', ') + '.');
+      if (!hit) throw new Error('There’s no ' + COMP + ' called “' + want + '”. The ' + COMP + 's: ' + comps.map(function (c) { return c.name; }).join(', ') + '.');
       return hit;
     }
     var active = comps.filter(function (c) { return c.active; })[0];
-    if (!active) throw new Error('No comp is open in After Effects. Name one (' + comps.map(function (c) { return c.name; }).join(', ') + ') or ask for a new comp.');
+    if (!active) throw new Error('No ' + COMP + ' is open in ' + APP_NAME + '. Name one (' + comps.map(function (c) { return c.name; }).join(', ') + ') or ask for a new ' + COMP + '.');
     return active;
   }
 
@@ -429,6 +433,19 @@
     throw new Error('“' + comp.name + '” has several Hueloop backgrounds: ' + ls.map(function (l) { return l.name; }).join(', ') + '. Say which one.');
   }
 
+  /** Premiere Pro: the video track Claude named (1 = V1), which must be empty; else the lowest empty one, else a new one (-1). */
+  function trackFor(seq, want) {
+    var tracks = seq.tracks || [];
+    if (want) {
+      var t = tracks[Math.floor(want) - 1];
+      if (!t) throw new Error('“' + seq.name + '” has no V' + Math.floor(want) + '. Its video tracks: ' + tracks.map(function (x) { return x.name; }).join(', ') + '.');
+      if (t.clips) throw new Error(t.name + ' in “' + seq.name + '” has clips: a background never goes over them. Pick an empty track or leave track out.');
+      return t.index;
+    }
+    var empty = tracks.filter(function (x) { return !x.clips; })[0];
+    return empty ? empty.index : -1;
+  }
+
   /** What Claude asked to change, in the page's words. */
   function designArgs(a) {
     return { preset: a.preset, describe: a.describe, change: a.change, colors: a.colors, loopSeconds: a.loop_seconds, settings: a.settings, name: a.name };
@@ -438,7 +455,7 @@
     status: function () {
       return Promise.all([listComps(), toPage('status', {})]).then(function (r) {
         var active = (r[0].comps || []).filter(function (c) { return c.active; })[0];
-        return Object.assign({ panel: 'open', panelVersion: VERSION, project: r[0].project || '(not saved yet)', activeComp: active ? active.name : null, comps: (r[0].comps || []).length }, r[1]);
+        return Object.assign({ app: APP_NAME, panel: 'open', panelVersion: VERSION, project: r[0].project || '(not saved yet)', activeComp: active ? active.name : null, comps: (r[0].comps || []).length }, r[1]);
       });
     },
     list_comps: function () {
@@ -457,7 +474,7 @@
       }
       return listComps().then(function (list) {
         var c = findComp(list, a.comp);
-        return toPage('add', Object.assign(designArgs(a), { comp: { id: c.id, width: c.width, height: c.height, fps: c.fps } }), 900000);
+        return toPage('add', Object.assign(designArgs(a), { comp: { id: c.id, width: c.width, height: c.height, fps: c.fps }, track: PPRO ? trackFor(c, a.track) : 0 }), 900000);
       });
     },
     change: function (a) {
@@ -465,7 +482,9 @@
         var c = findComp(list, a.comp);
         var l = findLayer(c, a.layer);
         return host('hlLayer', { compId: c.id, index: l.index }).then(function (got) {
-          return toPage('add', Object.assign(designArgs(a), { share: got.share, comp: { id: c.id, width: c.width, height: c.height, fps: c.fps }, layerIndex: l.index }), 900000);
+          // Premiere Pro: that loop's copies on its track are replaced (layerIndex means nothing there).
+          var where = PPRO ? { replaceItem: l.item, track: l.track } : { layerIndex: l.index };
+          return toPage('add', Object.assign(designArgs(a), { share: got.share, comp: { id: c.id, width: c.width, height: c.height, fps: c.fps } }, where), 900000);
         });
       });
     },
@@ -481,7 +500,7 @@
     }
     var sock = ws;
     sock.onopen = function () {
-      sock.send(JSON.stringify({ type: 'hello', app: 'after-effects', version: VERSION, tools: TOOLS }));
+      sock.send(JSON.stringify({ type: 'hello', app: PPRO ? 'premiere-pro' : 'after-effects', version: VERSION, tools: TOOLS }));
     };
     sock.onmessage = function (e) {
       var m;
@@ -507,7 +526,7 @@
       if (ws === sock) ws = null;
     };
   }
-  if (!PPRO) setInterval(connect, 4000);
+  setInterval(connect, 4000);
 
   load();
 }());

@@ -11,6 +11,7 @@ import http from 'http';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { spawn } from 'child_process';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.jsx': 'text/plain', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -32,14 +33,43 @@ const web = http.createServer((q, r) => {
 });
 await new Promise((r) => web.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${web.address().port}`;
+const PORT = 46000 + Math.floor(Math.random() * 900);
 
 // The panel as installed, pointed at this site, after the stand-in for Premiere Pro.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hueloop-ppro-'));
 fs.copyFileSync(path.join(root, 'tools/ppro-mock.js'), path.join(dir, 'ppro-mock.js'));
 const shell = fs.readFileSync(path.join(root, 'integrations/after-effects/index.html'), 'utf8');
 fs.writeFileSync(path.join(dir, 'index.html'), shell
-  .replace("window.HUELOOP_SITE = 'https://hueloop.app';", `window.HUELOOP_SITE = '${BASE}';`)
+  .replace("window.HUELOOP_SITE = 'https://hueloop.app';", `window.HUELOOP_SITE = '${BASE}'; window.HUELOOP_CONNECTOR = 'ws://127.0.0.1:${PORT}/hueloop';`)
   .replace('<script>', '<script src="ppro-mock.js"></script>\n  <script>'));
+
+// The Claude connector, as the Claude app runs it, and an MCP client in place of Claude.
+const srv = spawn(process.execPath, [path.join(root, 'integrations/claude/server/index.js')], { env: { ...process.env, HUELOOP_PORT: String(PORT) }, stdio: ['pipe', 'pipe', 'ignore'] });
+let buf = '';
+const replies = new Map();
+let seq = 0;
+srv.stdout.on('data', (d) => {
+  buf += d;
+  let i;
+  while ((i = buf.indexOf('\n')) >= 0) {
+    const m = JSON.parse(buf.slice(0, i));
+    buf = buf.slice(i + 1);
+    if (m.id) replies.get(m.id)?.(m);
+  }
+});
+const rpc = (method, params) => new Promise((res) => {
+  const id = ++seq;
+  replies.set(id, res);
+  srv.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+});
+const call = async (name, args = {}) => {
+  const t0 = Date.now();
+  const r = (await rpc('tools/call', { name, arguments: args })).result;
+  console.log(`      ${name} ${JSON.stringify(args)} · ${((Date.now() - t0) / 1000).toFixed(0)} s${r.isError ? ` · error: ${r.content[0].text.slice(0, 160)}` : ''}`);
+  return { ...r, json: r.isError ? null : JSON.parse(r.content[0].text) };
+};
+await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+srv.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
 
 const exe = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p) && fs.statSync(p).isFile());
 const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -78,13 +108,22 @@ try {
   // A 3-second loop, added to the sequence: copies on V2 from the start to the end, no gaps.
   await fr.locator('.pl-tab[data-tab="customize"]').click();
   await fr.locator('.pl-cz-slider', { hasText: 'Loop length' }).locator('input').fill('3');
+  // Browsers that make H.264 lay a quick version first, then swap the full-quality loop into every copy.
+  const avc = await page.evaluate(async () => typeof VideoEncoder === 'function' && (await VideoEncoder.isConfigSupported({ codec: 'avc1.42e01f', width: 640, height: 360, bitrate: 2e6, framerate: 10 })).supported);
+  console.log(`      this browser makes ${avc ? 'H.264 MP4 (quick version, then full quality)' : 'JPEG frames (no H.264 encoder)'}`);
   await fr.locator('#insert').click();
-  await fr.locator('#toast', { hasText: /Added to Main edit · V2/ }).waitFor({ timeout: 600000 });
+  if (avc) {
+    await fr.locator('#toast', { hasText: /Added in Main edit · finishing full quality/ }).waitFor({ timeout: 600000 });
+    const q = await tracks();
+    check(q.tracks[1].length === 10 && q.tracks[1].every((c) => Math.abs(c.scale - 125) < 0.01), 'the quick version is laid at once, scaled up to fill (360p in a 450p sequence)');
+    await page.waitForFunction(() => !!window.__swapped, null, { timeout: 600000 });
+  } else await fr.locator('#toast', { hasText: /Added to Main edit · V2/ }).waitFor({ timeout: 600000 });
+  await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
   let s = await tracks();
   const v2 = s.tracks[1];
   check(v2.length === 10 && seamless(v2) && v2[0].start === 0 && Math.abs(v2[9].end - 30) < 1e-6, `Add to sequence: 10 copies of the 3 s loop on V2, end to end over the 30 s (${v2.length})`);
   check(s.tracks[0].length === 1 && s.tracks[0][0].item === 'interview.mov', 'the clip on V1 is untouched');
-  check(v2.every((c) => c.scale === 100), 'at the sequence’s own size: no scaling');
+  check(v2.every((c) => Math.abs(c.scale - 100) < 0.01), avc ? 'full quality swapped into every copy, back to 100%' : 'at the sequence’s own size: no scaling');
   // (A browser without an H.264 encoder, like CI's, saves JPEG frames, imported as one clip.)
   check(await page.evaluate(() => Object.keys(window.__files).some((f) => /^\/Users\/me\/Work\/Hueloop Backgrounds\/.*(-loop\.mp4|_00000\.jpg)$/.test(f))), 'the loop is saved in “Hueloop Backgrounds” next to the project');
 
@@ -99,9 +138,30 @@ try {
   await fr.locator('.pl-cz-slider', { hasText: 'Loop length' }).locator('input').fill('3');
   await fr.locator('#insert').click();
   await fr.locator('#toast', { hasText: /Replaced in Main edit/ }).waitFor({ timeout: 600000 });
+  await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
   s = await tracks();
   check(s.tracks[1].length === 10 && s.tracks[1].every((c) => /Moss Grunge/.test(c.item)) && seamless(s.tracks[1]), 'Replace it: the same stretch of V2, now Moss Grunge');
   await page.evaluate(() => { window.__selection = []; });
+
+  // Claude, through the connector: the panel in Premiere Pro connects as "premiere-pro".
+  let r = await call('hueloop_status');
+  check(!r.isError && r.json.app === 'Premiere Pro' && r.json.activeComp === 'Main edit', 'Claude: status (the Premiere Pro panel connected)');
+  const tools = (await rpc('tools/list', {})).result.tools;
+  check(tools.find((t) => t.name === 'hueloop_add_background')?.inputSchema.properties.app && /sequence/.test(tools.find((t) => t.name === 'hueloop_add_background').description), 'Claude: the tools speak of sequences, and can name the app');
+  r = await call('hueloop_list_comps');
+  const mainSeq = r.json?.comps?.find((c) => c.name === 'Main edit');
+  check(mainSeq?.hueloopLayers.length === 1 && mainSeq.hueloopLayers[0].trackName === 'V2' && mainSeq.tracks.length === 3, 'Claude: list sequences, their tracks and the Hueloop loop on V2');
+  r = await call('hueloop_add_background', { preset: 'aurora', loop_seconds: 3, name: 'Brand Aurora' });
+  await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
+  s = await tracks();
+  check(!r.isError && r.json.comp === 'Main edit' && s.tracks[2].length === 10 && seamless(s.tracks[2]) && s.tracks[2].every((c) => /Brand Aurora/.test(c.item)), `Claude: add lays it on the empty V3 (${r.json?.quality})`);
+  check(/already in the Premiere Pro project/.test(r.content[1]?.text || ''), 'Claude: the brief says where it is in Premiere Pro');
+  r = await call('hueloop_add_background', { preset: 'aurora', track: 1 });
+  check(r.isError && /has clips/.test(r.content[0].text), 'Claude: a track with clips is refused');
+  r = await call('hueloop_change_background', { layer: 'Brand Aurora', colors: ['#0B1D3A', '#F2A65A'], loop_seconds: 3 });
+  await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
+  s = await tracks();
+  check(!r.isError && r.json.replaced && s.tracks[2].length === 10 && seamless(s.tracks[2]) && s.tracks[1].every((c) => /Moss Grunge/.test(c.item)), 'Claude: change replaces the loop on V3 only, over the same stretch');
 
   // A still on a new track on top.
   await fr.locator('.seg-btn', { hasText: 'Still image' }).click();
@@ -112,8 +172,10 @@ try {
   check(s.tracks.length === 4 && s.tracks[3].length === 6 && seamless(s.tracks[3]) && Math.abs(s.tracks[3][5].end - 30) < 1e-6, 'Still image on a new track: it covers the whole sequence');
   await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
 
-  // A new sequence: made from the loop, at its size and frame rate, at least 10 s long.
+  // A new sequence: made from the loop, at its size and frame rate, at least 10 s long. (This is the
+  // sixth background today: the free plan's 5 a day are counted again from zero first.)
   await page.evaluate(() => { window.__newSeqFps = 24; });
+  await page.frames().find((f) => f.url().includes('/ae'))?.evaluate(() => localStorage.removeItem('hueloop:usage'));
   await fr.locator('.seg-btn', { hasText: 'New sequence' }).click();
   await fr.locator('.pl-select:not(.pl-fps):not(.pl-track)').selectOption('720');
   await fr.locator('.pl-fps').selectOption('24');
@@ -131,5 +193,6 @@ try {
 }
 await browser.close();
 web.close();
+srv.kill();
 console.log(failed ? `\n${failed} failed` : '\nthe Premiere Pro panel works');
 process.exit(failed ? 1 : 0);

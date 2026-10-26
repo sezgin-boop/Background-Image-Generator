@@ -9,7 +9,11 @@
 //   hlImport(o)  import a saved loop (or still) into the project's "Hueloop" bin and lay it on a video
 //                track from the start of the sequence to its end, copy after copy with no gap (footage
 //                can't be set to loop in Premiere Pro), scaled to fill the frame; or put it in place of
-//                the selected Hueloop clips; or make a new sequence from it
+//                the selected Hueloop clips (or a loop Claude named); or make a new sequence from it
+//   hlSwap(o)    put the full-quality loop in place of the quick version laid first: the loop's media
+//                is changed, so every copy of it on every track shows the new one
+//   hlComps()    every sequence, with its video tracks and the Hueloop loops on them (for Claude)
+//   hlLayer(o)   one of those loops' design ({ compId, index })
 //
 // Premiere Pro keeps no notes on a clip that a script can write, so the design each loop was made from
 // is kept in a small file beside it ("<loop>.hueloop"), and read back when one of its clips is selected.
@@ -277,7 +281,6 @@ function hlLay(seq, track, item, from, until) {
 function hlCover(seq, clips, w, h) {
   if (!w || !h) return;
   var k = Math.max(seq.frameSizeHorizontal / w, seq.frameSizeVertical / h) * 100;
-  if (Math.abs(k - 100) < 0.01) return;
   for (var i = 0; i < clips.length; i++) {
     try {
       var comps = clips[i].components;
@@ -338,12 +341,19 @@ function hlImport(o) {
       var vt = seq.videoTracks;
       var from = 0;
       var until;
-      var sel = o.replace ? hlSelected(seq) : [];
-      if (sel.length) {
-        // In place of the selected Hueloop clips: every copy of that loop on its track goes, and the
-        // new one is laid over the same stretch of time.
-        var old = sel[0].clip.projectItem;
-        trackIndex = sel[0].track;
+      // In place of a Hueloop loop (the one Claude named, or the selected clips'): every copy of it
+      // on its track goes, and the new one is laid over the same stretch of time.
+      var target = null;
+      if (o.replaceItem) {
+        if (!(o.track >= 0 && o.track < vt.numTracks)) throw new Error('That video track isn\u2019t in the sequence any more.');
+        target = { item: o.replaceItem, track: o.track };
+      } else if (o.replace) {
+        var sel = hlSelected(seq);
+        if (sel.length) target = { item: sel[0].clip.projectItem.nodeId, track: sel[0].track };
+      }
+      if (target) {
+        var old = { nodeId: target.item };
+        trackIndex = target.track;
         var tr = vt[trackIndex];
         var start = Infinity;
         var stop = 0;
@@ -354,7 +364,8 @@ function hlImport(o) {
           stop = Math.max(stop, Number(c.end.ticks));
           c.remove(false, false);
         }
-        from = start === Infinity ? 0 : start;
+        if (start === Infinity) throw new Error('That Hueloop background isn\u2019t on V' + (trackIndex + 1) + ' any more.');
+        from = start;
         until = stop || from + Math.max(o.loopSecs || 10, 10) * HL_TICKS;
         replaced = true;
       } else {
@@ -375,14 +386,113 @@ function hlImport(o) {
   }
 }
 
-// After Effects' other functions have no use here yet (the panel makes no quick version in Premiere
-// Pro, and Claude works with After Effects): they say so instead of failing quietly.
-function hlSwap() {
-  return hlError('Premiere Pro has no quick version to swap.');
+/** A project item anywhere in the project, by its id. */
+function hlItemById(id, bin) {
+  bin = bin || app.project.rootItem;
+  for (var i = 0; i < bin.children.numItems; i++) {
+    var c = bin.children[i];
+    if (c.nodeId === id) return c;
+    if (c.type === ProjectItemType.BIN) {
+      var hit = hlItemById(id, c);
+      if (hit) return hit;
+    }
+  }
+  return null;
 }
+
+/** Every clip of `item` on every video track of every sequence: { seq, clip }. */
+function hlUsesOf(item) {
+  var out = [];
+  var list = app.project.sequences;
+  for (var s = 0; s < list.numSequences; s++) {
+    var vt = list[s].videoTracks;
+    for (var t = 0; t < vt.numTracks; t++) {
+      var cl = vt[t].clips;
+      for (var i = 0; i < cl.numItems; i++) {
+        if (cl[i].projectItem && cl[i].projectItem.nodeId === item.nodeId) out.push({ seq: list[s], clip: cl[i] });
+      }
+    }
+  }
+  return out;
+}
+
+function hlSwap(o) {
+  try {
+    var item = hlItemById(o.itemId);
+    if (!item) throw new Error('The quick version was removed from the project.');
+    var f = new File(o.file);
+    if (!f.exists) throw new Error('The saved file is missing: ' + o.file);
+    // The same length (frames at the same rate), so every copy stays exactly where it is.
+    if (!item.changeMediaPath(f.fsName, true)) throw new Error('Premiere Pro couldn’t switch to the full-quality loop.');
+    item.name = 'Hueloop · ' + o.name + ' (loop)';
+    hlWriteShare(f.fsName, o.share);
+    if (o.still) {
+      var still = hlImportFile(o.still, hlBin());
+      still.name = 'Hueloop · ' + o.name + ' (still)';
+      hlWriteShare(o.still, o.share);
+    }
+    var uses = hlUsesOf(item);
+    for (var i = 0; i < uses.length; i++) hlCover(uses[i].seq, [uses[i].clip], o.width, o.height);
+    return hlJson({ ok: true, width: o.width, height: o.height, clips: uses.length });
+  } catch (e) {
+    return hlError(e);
+  }
+}
+
+/** The Hueloop loops of a sequence, one per loop and track: { index, name, track, trackName, item, selected }. */
+function hlLoopsOf(seq) {
+  var out = [];
+  var seen = {};
+  var shares = {};
+  var picked = {};
+  var sel = hlSelected(seq);
+  for (var k = 0; k < sel.length; k++) picked[sel[k].clip.projectItem.nodeId + '@' + sel[k].track] = true;
+  var vt = seq.videoTracks;
+  for (var t = 0; t < vt.numTracks; t++) {
+    var cl = vt[t].clips;
+    for (var i = 0; i < cl.numItems; i++) {
+      var pi = cl[i].projectItem;
+      if (!pi) continue;
+      var key = pi.nodeId + '@' + t;
+      if (seen[key]) continue;
+      seen[key] = true;
+      if (!shares.hasOwnProperty(pi.nodeId)) shares[pi.nodeId] = hlShareOf(cl[i]);
+      if (!shares[pi.nodeId]) continue;
+      out.push({ index: out.length + 1, name: pi.name, track: t, trackName: 'V' + (t + 1), item: pi.nodeId, selected: !!picked[key] });
+    }
+  }
+  return out;
+}
+
 function hlComps() {
-  return hlError('Claude works with Hueloop in After Effects.');
+  try {
+    var list = app.project.sequences;
+    var active = hlActiveSeq();
+    var out = [];
+    for (var i = 0; i < list.numSequences && out.length < 200; i++) {
+      var s = list[i];
+      out.push({
+        id: s.sequenceID, name: s.name, width: s.frameSizeHorizontal, height: s.frameSizeVertical, fps: hlFps(s),
+        duration: Number(s.end) / HL_TICKS, active: !!active && active.sequenceID === s.sequenceID,
+        tracks: hlTracksOf(s), hueloopLayers: hlLoopsOf(s)
+      });
+    }
+    var p = String(app.project.path || '');
+    return hlJson({ comps: out, project: p ? p.replace(/^.*[\/\\]/, '') : '' });
+  } catch (e) {
+    return hlError(e);
+  }
 }
-function hlLayer() {
-  return hlError('Claude works with Hueloop in After Effects.');
+
+function hlLayer(o) {
+  try {
+    var s = hlSeqById(o.compId);
+    if (!s) throw new Error('That sequence isn’t in the project any more.');
+    var l = hlLoopsOf(s)[o.index - 1];
+    if (!l) throw new Error('That Hueloop background isn’t in the sequence any more.');
+    var share = hlReadShare(hlItemById(l.item).getMediaPath());
+    return hlJson({ name: l.name, share: share, compName: s.name, track: l.trackName });
+  } catch (e) {
+    return hlError(e);
+  }
 }

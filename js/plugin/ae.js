@@ -309,10 +309,11 @@ export function createAETarget(ctx) {
       const seq = `${base}-frames`;
       const frameName = (i) => `${base}_${String(i).padStart(5, '0')}.jpg`;
       const newComp = where.newComp ? { name: where.newComp.name || state.name || 'Hueloop', width: t.w, height: t.h, fps: t.fps, duration: where.newComp.duration || secs * Math.max(1, Math.ceil(10 / secs)) } : null;
-      const importArgs = (file, sequence, still) => ({
+      // `sz`: the file's own size (the quick version's is smaller), so it's scaled to fill.
+      const importArgs = (file, sequence, still, sz = size) => ({
         type: 'import', folder, sequence, fps, loopSecs: secs, share, file, still, name: state.name || 'Hueloop',
         replace: !!where.replace, layerIndex: where.layerIndex || 0, compId: where.compId || 0, newComp,
-        track: where.track ?? 0, width: size.width, height: size.height,
+        track: where.track ?? 0, width: sz.width, height: sz.height, replaceItem: where.replaceItem || '',
       });
       const info = (placed, { sequence, quality }) => {
         files.video = { w: size.width, h: size.height, fps, secs, seamless: true, sequence };
@@ -344,14 +345,14 @@ export function createAETarget(ctx) {
 
       // A quick version first, for loops bigger than about 720 × 400 (H.264 only).
       const avc = videoSupport().webcodecs && (await pickEncoderConfig('mp4', size.width, size.height, fps, videoBitrate(size.width, size.height, fps, 'high')))?.mux === 'avc';
-      // (Not in Premiere Pro: its clips are laid copy after copy, which a swap of footage wouldn't follow.)
-      if (avc && !legacy && !PPRO && size.width * size.height > 720 * 400) {
+      // (In Premiere Pro, not for a new sequence: it takes the size of the loop it's made from.)
+      if (avc && !legacy && !(PPRO && where.newComp) && size.width * size.height > 720 * 400) {
         const k = DRAFT_SHORT / Math.min(size.width, size.height);
         const dsize = { width: Math.max(2, Math.round((size.width * k) / 2) * 2), height: Math.max(2, Math.round((size.height * k) / 2) * 2) };
         const dres = await exportLoop(sized(dsize), { ...opts, size: dsize, quality: 'standard', onProgress: progress('Quick version') });
         if (dres.blob) {
           await send(folder, `${base}-draft.mp4`, dres.blob);
-          const placed = await bridge.request(importArgs(`${base}-draft.mp4`, false, ''), 60000);
+          const placed = await bridge.request(importArgs(`${base}-draft.mp4`, false, '', dsize), 60000);
           draft = placed;
           ticket = null; // it's in: counted
           onPlaced?.(info(placed, { sequence: false, quality: 'quick version now; full quality replaces it by itself when ready' }));
@@ -368,7 +369,7 @@ export function createAETarget(ctx) {
       label('Putting it in…', 'plus');
       let placed;
       if (draft) {
-        await bridge.request({ type: 'swap', folder, itemId: draft.itemId, file: sequence ? `${seq}/${frameName(0)}` : loopName, sequence, fps, loopSecs: secs, still: stillName, name: state.name || 'Hueloop', share }, 60000);
+        await bridge.request({ type: 'swap', folder, itemId: draft.itemId, file: sequence ? `${seq}/${frameName(0)}` : loopName, sequence, fps, loopSecs: secs, still: stillName, name: state.name || 'Hueloop', share, width: size.width, height: size.height }, 60000);
         bridge.request({ type: 'remove', folder, name: `${base}-draft.mp4` }, 10000).catch(() => {});
         placed = draft;
         toast(`Full quality is in ${placed.comp}`);
@@ -438,7 +439,7 @@ export function createAETarget(ctx) {
       const placed = await bridge.request({
         type: 'import', folder, file: name, image: true, sequence: false, fps: t.fps, loopSecs: 0, still: '', share, name: state.name || 'Hueloop',
         replace: !!where.replace, layerIndex: where.layerIndex || 0, compId: where.compId || 0, newComp,
-        track: where.track ?? 0, width: size.width, height: size.height,
+        track: where.track ?? 0, width: size.width, height: size.height, replaceItem: where.replaceItem || '',
       }, 60000);
       ticket = null;
       files.folder = folder;
@@ -484,7 +485,7 @@ export function createAETarget(ctx) {
         design: summary(getState()), signedIn: ctx.account.signedIn, pro: isPro(),
         freeLeftToday: isPro() ? 'unlimited (Pro)' : ctx.account.remaining()?.day ?? null,
         aiDesigns: ctx.account.ai.on ? { left: ctx.account.ai.left ?? null } : 'off', rendering: !!abort,
-        limits: isPro() ? 'Pro: the comp’s full size up to 4096 px, up to 60 fps' : `Free: up to ${FREE_SHORT}p at ${FREE_MAX_FPS} fps, scaled to fill the comp`,
+        limits: isPro() ? `Pro: the ${W.comp}’s full size up to 4096 px, up to 60 fps` : `Free: up to ${FREE_SHORT}p at ${FREE_MAX_FPS} fps, scaled to fill the ${W.comp}`,
       };
     }
     if (op === 'find') return { backgrounds: findPresets(a.query || '', a.limit || 12) };
@@ -497,7 +498,8 @@ export function createAETarget(ctx) {
       const { state, notes } = await designFrom(a, getState(), ctx.account);
       setDesign(state);
       const t = a.newComp ? { w: a.newComp.width, h: a.newComp.height, fps: a.newComp.fps } : { w: a.comp.width, h: a.comp.height, fps: a.comp.fps };
-      const where = a.newComp ? { newComp: a.newComp } : { compId: a.comp.id, layerIndex: a.layerIndex || 0 };
+      // Premiere Pro: the track it goes on (or the loop it replaces there), as the panel's page found them.
+      const where = a.newComp ? { newComp: a.newComp } : { compId: a.comp.id, layerIndex: a.layerIndex || 0, track: a.track ?? 0, replaceItem: a.replaceItem || '' };
       let early = null;
       const done = await new Promise((resolve, reject) => {
         enqueue(() => place({ state, t, where, quiet: true, onPlaced: (i) => resolve((early = i)) })).then((i) => resolve(i), reject);
@@ -511,7 +513,7 @@ export function createAETarget(ctx) {
       }
       return {
         ...done, design: summary(state), notes, early: !!early,
-        brief: claudeBrief(state, { target: 'ae', files: last?.files || { base: 'hueloop', video: { w: t.w, h: t.h, fps: t.fps, secs: state.anim.duration, seamless: true }, still: { w: t.w, h: t.h } }, look }),
+        brief: claudeBrief(state, { target: PPRO ? 'nle' : 'ae', files: last?.files || { base: 'hueloop', video: { w: t.w, h: t.h, fps: t.fps, secs: state.anim.duration, seamless: true }, still: { w: t.w, h: t.h } }, look }),
       };
     }
     throw new Error(`Unknown request: ${op}`);
