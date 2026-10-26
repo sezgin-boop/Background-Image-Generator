@@ -87,6 +87,7 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-pal-name { overflow: hidden; font-size: 11.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .pl-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 18px 0; color: var(--muted); text-align: center; line-height: 1.45; }
 .pl-empty p { margin: 0; }
+.pl-grid > .pl-empty { grid-column: 1 / -1; }
 .pl-empty .btn { height: 34px; padding: 0 16px; text-decoration: none; }
 
 /* Opened on its own (not in Figma): a note that it is the plugin's panel. */
@@ -136,7 +137,8 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-cz-sec { margin: 0 0 8px; border: 1px solid var(--line); border-radius: 11px; background: rgba(var(--ink-rgb), 0.025); }
 .pl-cz-sec > summary { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 11px; color: var(--text); font-size: 12.5px; font-weight: 650; list-style: none; cursor: pointer; }
 .pl-cz-sec > summary::-webkit-details-marker { display: none; }
-.pl-cz-sec > summary > span { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pl-cz-sec > summary > .pl-cz-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pl-cz-sec > summary .icon { flex: none; }
 .pl-cz-sec > summary .icon:first-child { color: var(--accent-2); }
 .pl-cz-sec > summary .icon:last-child { color: var(--muted); transition: transform 0.15s; }
 .pl-cz-sec[open] > summary .icon:last-child { transform: rotate(180deg); }

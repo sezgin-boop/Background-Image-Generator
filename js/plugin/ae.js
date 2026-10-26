@@ -204,8 +204,9 @@ export function createAETarget(ctx) {
   function showAfter() {
     afterRow.hidden = !last;
     if (!last) return;
-    afterRow.replaceChildren(icon('check', 14), h('span', null, last.files.placed ? `In “${last.files.placed.comp}”` : 'Downloaded'),
-      last.files.video ? h('button', { type: 'button', class: 'link-btn', title: 'A brief that tells Claude to build on this exact background', onclick: copyBrief }, 'Copy brief for Claude') : null);
+    // (replaceChildren would write out a null as the word "null": only what's there goes in.)
+    afterRow.replaceChildren(...[icon('check', 14), h('span', null, last.files.placed ? `In “${last.files.placed.comp}”` : 'Downloaded'),
+      last.files.video ? h('button', { type: 'button', class: 'link-btn', title: 'A brief that tells Claude to build on this exact background', onclick: copyBrief }, 'Copy brief for Claude') : null].filter(Boolean));
   }
 
   // ---- Render it and put it in. One job at a time (a click, or a request from Claude, waits for the
