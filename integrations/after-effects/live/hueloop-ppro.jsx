@@ -258,8 +258,9 @@ function hlClipAt(track, item, at, half) {
 }
 
 /**
- * Lay `item` on `track` from `from` to at least `until` (ticks): copy after copy, each starting where
- * the one before ends, so a seamless loop plays on with no seam. Returns the clips.
+ * Lay `item` on `track` from `from` to `until` (ticks). The panel makes the loop's file that long
+ * (one clip); a shorter one is laid copy after copy, each starting where the one before ends, so a
+ * seamless loop plays on with no seam. Returns the clips.
  */
 function hlLay(seq, track, item, from, until) {
   var half = hlTimebase(seq) / 2;
@@ -274,7 +275,67 @@ function hlLay(seq, track, item, from, until) {
     if (end >= until - half || end <= at) break;
     at = end;
   }
+  // The last one ends where it should, not part-way into its next pass.
+  var last = out[out.length - 1];
+  if (Number(last.end.ticks) > until + half) {
+    try { last.end = hlTime(until); } catch (e) { /* left whole */ }
+  }
   return out;
+}
+
+/**
+ * A still comes in at Premiere Pro's default length (5 s): it's made `ticks` long instead, so it's
+ * one clip over the whole stretch (if this Premiere Pro won't, it's laid copy after copy).
+ */
+function hlStillLength(item, ticks) {
+  try {
+    item.setOutPoint(ticks / HL_TICKS, 4);
+  } catch (e) {
+    try { item.setOutPoint(hlTime(ticks), 4); } catch (e2) { /* its own length */ }
+  }
+}
+
+/** The Hueloop loop a change is for: the one Claude named ({ replaceItem, track }), or the selected one. */
+function hlTargetOf(seq, o) {
+  if (o.replaceItem) {
+    if (!(o.track >= 0 && o.track < seq.videoTracks.numTracks)) throw new Error('That video track isn\u2019t in the sequence any more.');
+    return { item: o.replaceItem, track: o.track };
+  }
+  if (o.replace) {
+    var sel = hlSelected(seq);
+    if (sel.length) return { item: sel[0].clip.projectItem.nodeId, track: sel[0].track };
+  }
+  return null;
+}
+
+/** Where `target`'s clips are on its track: { start, stop } in ticks, or null. */
+function hlStretchOf(seq, target) {
+  var cl = seq.videoTracks[target.track].clips;
+  var start = Infinity;
+  var stop = 0;
+  for (var i = 0; i < cl.numItems; i++) {
+    if (!cl[i].projectItem || cl[i].projectItem.nodeId !== target.item) continue;
+    start = Math.min(start, Number(cl[i].start.ticks));
+    stop = Math.max(stop, Number(cl[i].end.ticks));
+  }
+  return start === Infinity ? null : { start: start, stop: stop };
+}
+
+/**
+ * How long the loop has to play where it's going, in seconds: the stretch of the one it replaces,
+ * or the whole sequence (10 s at least). The panel makes one file that long.
+ */
+function hlSpan(o) {
+  try {
+    var seq = o.compId ? hlSeqById(o.compId) : null;
+    if (!seq) seq = hlActiveSeq();
+    if (!seq) return hlJson({ seconds: 0 });
+    var target = hlTargetOf(seq, o);
+    var r = target ? hlStretchOf(seq, target) : null;
+    return hlJson({ seconds: r ? (r.stop - r.start) / HL_TICKS : Math.max(Number(seq.end) / HL_TICKS, 10) });
+  } catch (e) {
+    return hlError(e);
+  }
 }
 
 /** Scale clips so footage of w × h covers the sequence's frame (a free loop is at most 1080p). */
@@ -324,13 +385,14 @@ function hlImport(o) {
     var replaced = false;
     var trackIndex = 0;
     if (o.newComp) {
-      // A new sequence with the loop's own settings, then copies up to the length asked for.
+      // A new sequence with the loop's own settings, as long as asked (copies, if the file is shorter).
+      var want = o.newComp.duration * HL_TICKS;
+      if (o.image) hlStillLength(item, want);
       seq = app.project.createNewSequenceFromClips(o.newComp.name, [item], bin);
       if (!seq) throw new Error('Premiere Pro couldn’t make the sequence.');
       app.project.openSequence(seq.sequenceID);
       var v1 = seq.videoTracks[0];
       var first = v1.clips[0];
-      var want = o.newComp.duration * HL_TICKS;
       clips = [first];
       if (Number(first.end.ticks) < want - hlTimebase(seq) / 2) clips = clips.concat(hlLay(seq, v1, item, Number(first.end.ticks), want));
     } else {
@@ -341,32 +403,20 @@ function hlImport(o) {
       var vt = seq.videoTracks;
       var from = 0;
       var until;
-      // In place of a Hueloop loop (the one Claude named, or the selected clips'): every copy of it
+      // In place of a Hueloop loop (the one Claude named, or the selected clips'): every clip of it
       // on its track goes, and the new one is laid over the same stretch of time.
-      var target = null;
-      if (o.replaceItem) {
-        if (!(o.track >= 0 && o.track < vt.numTracks)) throw new Error('That video track isn\u2019t in the sequence any more.');
-        target = { item: o.replaceItem, track: o.track };
-      } else if (o.replace) {
-        var sel = hlSelected(seq);
-        if (sel.length) target = { item: sel[0].clip.projectItem.nodeId, track: sel[0].track };
-      }
+      var target = hlTargetOf(seq, o);
       if (target) {
-        var old = { nodeId: target.item };
         trackIndex = target.track;
+        var stretch = hlStretchOf(seq, target);
+        if (!stretch) throw new Error('That Hueloop background isn\u2019t on V' + (trackIndex + 1) + ' any more.');
         var tr = vt[trackIndex];
-        var start = Infinity;
-        var stop = 0;
         for (var i = tr.clips.numItems - 1; i >= 0; i--) {
           var c = tr.clips[i];
-          if (!c.projectItem || c.projectItem.nodeId !== old.nodeId) continue;
-          start = Math.min(start, Number(c.start.ticks));
-          stop = Math.max(stop, Number(c.end.ticks));
-          c.remove(false, false);
+          if (c.projectItem && c.projectItem.nodeId === target.item) c.remove(false, false);
         }
-        if (start === Infinity) throw new Error('That Hueloop background isn\u2019t on V' + (trackIndex + 1) + ' any more.');
-        from = start;
-        until = stop || from + Math.max(o.loopSecs || 10, 10) * HL_TICKS;
+        from = stretch.start;
+        until = stretch.stop || from + Math.max(o.loopSecs || 10, 10) * HL_TICKS;
         replaced = true;
       } else {
         until = Math.max(Number(seq.end), Math.max(o.loopSecs || 0, 10) * HL_TICKS);
@@ -374,6 +424,7 @@ function hlImport(o) {
         if (trackIndex >= vt.numTracks) throw new Error('That video track isn’t in the sequence any more.');
         if (hlBusy(vt[trackIndex], from, until)) throw new Error('V' + (trackIndex + 1) + ' has clips. Pick an empty track, or New track.');
       }
+      if (o.image) hlStillLength(item, until - from);
       clips = hlLay(seq, vt[trackIndex], item, from, until);
     }
     hlCover(seq, clips, o.width, o.height);

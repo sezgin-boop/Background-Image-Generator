@@ -227,6 +227,14 @@
       window.cep.fs.deleteFile(inside(m.folder, m.name));
       return {};
     },
+    span: function (m) {
+      // Premiere Pro: how long the loop has to play where it's going.
+      if (!PPRO) return { seconds: 0 };
+      return host('hlSpan', {
+        compId: String(m.compId || '').slice(0, 80), replace: !!m.replace,
+        replaceItem: String(m.replaceItem || '').slice(0, 80), track: Math.max(-1, Math.min(99, Math.floor(Number(m.track)))) || 0,
+      });
+    },
     swap: function (m) {
       return host('hlSwap', {
         itemId: PPRO ? String(m.itemId || '').slice(0, 80) : Math.floor(Number(m.itemId) || 0), file: inside(m.folder, m.file), sequence: !!m.sequence,

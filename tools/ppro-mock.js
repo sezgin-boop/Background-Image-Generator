@@ -2,8 +2,8 @@
 // both for the panel's code (integrations/after-effects/live/panel.js) and its Premiere Pro script
 // (live/hueloop-ppro.jsx, run here as plain JavaScript) to do their work in a browser. Files are kept
 // in memory. The project has one sequence, "Main edit", 800 × 450 at 10 fps and 30 s long, with a
-// clip on V1 and V2, V3 empty. A loop's length comes from window.__loopSecs (the test sets it); a
-// still lasts 5 s, Premiere Pro's default.
+// clip on V1 and V2, V3 empty. A loop's length comes from window.__loopSecs (the test sets it), times
+// the passes in its name; a still lasts 5 s, Premiere Pro's default.
 (function () {
   var TICKS = 254016000000;
   var files = {};
@@ -65,7 +65,9 @@
   function Media(path) {
     var self = this;
     this.name = path.split('/').pop(); this.type = ProjectItemType.CLIP; this.nodeId = 'n' + nextId++;
-    this._secs = /\.png$/.test(path) ? 5 : window.__loopSecs;
+    // A loop file made to play n times over is named …-<n>x-loop.mp4 (or -draft.mp4).
+    var times = /-(\d+)x-(loop|draft)\.mp4$/.exec(path);
+    this._secs = /\.png$/.test(path) ? 5 : window.__loopSecs * (times ? +times[1] : 1);
     // Its size from its name; a quick version (-draft.mp4) is 360 pixels on its shorter side.
     function size(p) {
       var m = /-(\d+)x(\d+)-/.exec(p);
@@ -75,6 +77,8 @@
     }
     size(path);
     this.getMediaPath = function () { return self._path; };
+    // (Only a still can be made longer than its media.)
+    this.setOutPoint = function (secs, type) { if (typeof secs !== 'number' || type !== 4) throw new Error('Bad out point'); if (/\.png$/.test(self._path) || secs < self._secs) self._secs = secs; };
     this.changeMediaPath = function (p) { if (!files.hasOwnProperty(p)) return false; size(p); window.__swapped = p; return true; };
   }
   function Clip(item, start, track) {

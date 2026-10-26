@@ -35,6 +35,8 @@ const MAX_SIDE = 4096;
 const PREFS_KEY = 'hueloop:ae:new';
 /** The quick version's shorter side, in pixels. */
 const DRAFT_SHORT = 360;
+/** The biggest loop file for Premiere Pro, in bytes (the panel hands it over in one piece). */
+const MAX_FILE_BYTES = 200e6;
 
 /** In Premiere Pro (the panel's page is opened with ?app=ppro). */
 export const PPRO = new URLSearchParams(location.search).get('app') === 'ppro';
@@ -304,11 +306,23 @@ export function createAETarget(ctx) {
       }
 
       const { folder } = await bridge.request({ type: 'folder' }, 20000);
-      const loopName = `${base}-loop.mp4`;
+      const newComp = where.newComp ? { name: where.newComp.name || state.name || 'Hueloop', width: t.w, height: t.h, fps: t.fps, duration: where.newComp.duration || secs * Math.max(1, Math.ceil(10 / secs)) } : null;
+      // Premiere Pro can't loop a clip, so its file plays the loop over and over for as long as it's
+      // needed: one clip, not many short copies (up to about 200 MB or 10 minutes; past that, copies
+      // of the long one).
+      let repeat = 1;
+      if (PPRO) {
+        const span = newComp ? null : await bridge.request({ type: 'span', compId: where.compId || '', replace: !!where.replace, replaceItem: where.replaceItem || '', track: where.track ?? 0 }, 8000).catch(() => null);
+        const want = newComp ? newComp.duration : span?.seconds || t.duration || 10;
+        const perLoop = (videoBitrate(size.width, size.height, fps, 'high') / 8) * secs;
+        repeat = Math.max(1, Math.min(Math.ceil(want / secs - 1e-3), Math.floor(MAX_FILE_BYTES / perLoop), Math.ceil(600 / secs)));
+      }
+      const times = repeat > 1 ? `-${repeat}x` : '';
+      const loopName = `${base}${times}-loop.mp4`;
+      const draftName = `${base}${times}-draft.mp4`;
       const stillName = `${base}-still.png`;
       const seq = `${base}-frames`;
       const frameName = (i) => `${base}_${String(i).padStart(5, '0')}.jpg`;
-      const newComp = where.newComp ? { name: where.newComp.name || state.name || 'Hueloop', width: t.w, height: t.h, fps: t.fps, duration: where.newComp.duration || secs * Math.max(1, Math.ceil(10 / secs)) } : null;
       // `sz`: the file's own size (the quick version's is smaller), so it's scaled to fill.
       const importArgs = (file, sequence, still, sz = size) => ({
         type: 'import', folder, sequence, fps, loopSecs: secs, share, file, still, name: state.name || 'Hueloop',
@@ -349,10 +363,10 @@ export function createAETarget(ctx) {
       if (avc && !legacy && !(PPRO && where.newComp) && size.width * size.height > 720 * 400) {
         const k = DRAFT_SHORT / Math.min(size.width, size.height);
         const dsize = { width: Math.max(2, Math.round((size.width * k) / 2) * 2), height: Math.max(2, Math.round((size.height * k) / 2) * 2) };
-        const dres = await exportLoop(sized(dsize), { ...opts, size: dsize, quality: 'standard', onProgress: progress('Quick version') });
+        const dres = await exportLoop(sized(dsize), { ...opts, repeat, size: dsize, quality: 'standard', onProgress: progress('Quick version') });
         if (dres.blob) {
-          await send(folder, `${base}-draft.mp4`, dres.blob);
-          const placed = await bridge.request(importArgs(`${base}-draft.mp4`, false, '', dsize), 60000);
+          await send(folder, draftName, dres.blob);
+          const placed = await bridge.request(importArgs(draftName, false, '', dsize), 60000);
           draft = placed;
           ticket = null; // it's in: counted
           onPlaced?.(info(placed, { sequence: false, quality: 'quick version now; full quality replaces it by itself when ready' }));
@@ -361,7 +375,7 @@ export function createAETarget(ctx) {
       }
 
       // Full quality: H.264, or JPEG frames where this After Effects can't make H.264.
-      const res = await exportLoop(s, { ...opts, onProgress: progress(draft ? 'Full quality' : 'Rendering'), onFrame: (i, blob) => send(folder, frameName(i), blob, seq) });
+      const res = await exportLoop(s, { ...opts, repeat, onProgress: progress(draft ? 'Full quality' : 'Rendering'), onFrame: (i, blob) => send(folder, frameName(i), blob, seq) });
       const sequence = !res.blob;
       if (res.blob) await send(folder, loopName, res.blob);
       const still = await exportImage(s, 0, { format: 'png', size, watermark });
@@ -370,7 +384,7 @@ export function createAETarget(ctx) {
       let placed;
       if (draft) {
         await bridge.request({ type: 'swap', folder, itemId: draft.itemId, file: sequence ? `${seq}/${frameName(0)}` : loopName, sequence, fps, loopSecs: secs, still: stillName, name: state.name || 'Hueloop', share, width: size.width, height: size.height }, 60000);
-        bridge.request({ type: 'remove', folder, name: `${base}-draft.mp4` }, 10000).catch(() => {});
+        bridge.request({ type: 'remove', folder, name: draftName }, 10000).catch(() => {});
         placed = draft;
         toast(`Full quality is in ${placed.comp}`);
       } else {

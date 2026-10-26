@@ -105,30 +105,32 @@ try {
   check((await fr.locator('.pl-track').inputValue()) === '1', 'the first empty track (V2) is picked');
   check(/above V1/.test(await fr.locator('.pl-track-row').textContent()), 'it warns that V1’s clips are under it');
 
-  // A 3-second loop, added to the sequence: copies on V2 from the start to the end, no gaps.
+  // A 3-second loop, added to the sequence: one clip on V2 from the start to the end (its file plays
+  // the loop 10 times over). Without H.264 (JPEG frames): copies, end to end.
   await fr.locator('.pl-tab[data-tab="customize"]').click();
   await fr.locator('.pl-cz-slider', { hasText: 'Loop length' }).locator('input').fill('3');
   // Browsers that make H.264 lay a quick version first, then swap the full-quality loop into every copy.
   const avc = await page.evaluate(async () => typeof VideoEncoder === 'function' && (await VideoEncoder.isConfigSupported({ codec: 'avc1.42e01f', width: 640, height: 360, bitrate: 2e6, framerate: 10 })).supported);
   console.log(`      this browser makes ${avc ? 'H.264 MP4 (quick version, then full quality)' : 'JPEG frames (no H.264 encoder)'}`);
+  const n = (copies) => (avc ? 1 : copies); // clips the loop takes
   await fr.locator('#insert').click();
   if (avc) {
     await fr.locator('#toast', { hasText: /Added in Main edit · finishing full quality/ }).waitFor({ timeout: 600000 });
     const q = await tracks();
-    check(q.tracks[1].length === 10 && q.tracks[1].every((c) => Math.abs(c.scale - 125) < 0.01), 'the quick version is laid at once, scaled up to fill (360p in a 450p sequence)');
+    check(q.tracks[1].length === 1 && Math.abs(q.tracks[1][0].end - 30) < 1e-6 && q.tracks[1].every((c) => Math.abs(c.scale - 125) < 0.01), 'the quick version is laid at once, scaled up to fill (360p in a 450p sequence)');
     await page.waitForFunction(() => !!window.__swapped, null, { timeout: 600000 });
   } else await fr.locator('#toast', { hasText: /Added to Main edit · V2/ }).waitFor({ timeout: 600000 });
   await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
   let s = await tracks();
   const v2 = s.tracks[1];
-  check(v2.length === 10 && seamless(v2) && v2[0].start === 0 && Math.abs(v2[9].end - 30) < 1e-6, `Add to sequence: 10 copies of the 3 s loop on V2, end to end over the 30 s (${v2.length})`);
+  check(v2.length === n(10) && seamless(v2) && v2[0].start === 0 && Math.abs(v2.at(-1).end - 30) < 1e-6, `Add to sequence: ${avc ? 'one clip, the 3 s loop 10 times over,' : '10 copies of the 3 s loop'} on V2 over the 30 s (${v2.length})`);
   check(s.tracks[0].length === 1 && s.tracks[0][0].item === 'interview.mov', 'the clip on V1 is untouched');
-  check(v2.every((c) => Math.abs(c.scale - 100) < 0.01), avc ? 'full quality swapped into every copy, back to 100%' : 'at the sequence’s own size: no scaling');
+  check(v2.every((c) => Math.abs(c.scale - 100) < 0.01), avc ? 'full quality swapped in, back to 100%' : 'at the sequence’s own size: no scaling');
   // (A browser without an H.264 encoder, like CI's, saves JPEG frames, imported as one clip.)
-  check(await page.evaluate(() => Object.keys(window.__files).some((f) => /^\/Users\/me\/Work\/Hueloop Backgrounds\/.*(-loop\.mp4|_00000\.jpg)$/.test(f))), 'the loop is saved in “Hueloop Backgrounds” next to the project');
+  check(await page.evaluate(() => Object.keys(window.__files).some((f) => /^\/Users\/me\/Work\/Hueloop Backgrounds\/.*(-10x-loop\.mp4|_00000\.jpg)$/.test(f))), 'the loop is saved in “Hueloop Backgrounds” next to the project');
 
   // Select one of its clips: the panel knows it (from the design saved beside the loop) and replaces it.
-  await page.evaluate(() => { window.__selection = [window.__seq._tracks[1]._clips[4]]; });
+  await page.evaluate(() => { window.__selection = [window.__seq._tracks[1]._clips.at(-1)]; });
   await fr.locator('.pl-edit-row', { hasText: 'is a Hueloop background' }).waitFor({ timeout: 10000 });
   check(true, 'a selected Hueloop clip is recognized');
   await fr.locator('#insert:has-text("Replace it")').waitFor({ timeout: 5000 });
@@ -140,7 +142,7 @@ try {
   await fr.locator('#toast', { hasText: /Replaced in Main edit/ }).waitFor({ timeout: 600000 });
   await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
   s = await tracks();
-  check(s.tracks[1].length === 10 && s.tracks[1].every((c) => /Moss Grunge/.test(c.item)) && seamless(s.tracks[1]), 'Replace it: the same stretch of V2, now Moss Grunge');
+  check(s.tracks[1].length === n(10) && s.tracks[1].every((c) => /Moss Grunge/.test(c.item)) && seamless(s.tracks[1]) && Math.abs(s.tracks[1].at(-1).end - 30) < 1e-6, 'Replace it: the same stretch of V2, now Moss Grunge');
   await page.evaluate(() => { window.__selection = []; });
 
   // Claude, through the connector: the panel in Premiere Pro connects as "premiere-pro".
@@ -151,17 +153,20 @@ try {
   r = await call('hueloop_list_comps');
   const mainSeq = r.json?.comps?.find((c) => c.name === 'Main edit');
   check(mainSeq?.hueloopLayers.length === 1 && mainSeq.hueloopLayers[0].trackName === 'V2' && mainSeq.tracks.length === 3, 'Claude: list sequences, their tracks and the Hueloop loop on V2');
-  r = await call('hueloop_add_background', { preset: 'aurora', loop_seconds: 3, name: 'Brand Aurora' });
+  // (A 4 s loop: 8 passes are 32 s, so it's cut to end with the sequence.)
+  await page.evaluate(() => { window.__loopSecs = 4; });
+  r = await call('hueloop_add_background', { preset: 'aurora', loop_seconds: 4, name: 'Brand Aurora' });
   await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
   s = await tracks();
-  check(!r.isError && r.json.comp === 'Main edit' && s.tracks[2].length === 10 && seamless(s.tracks[2]) && s.tracks[2].every((c) => /Brand Aurora/.test(c.item)), `Claude: add lays it on the empty V3 (${r.json?.quality})`);
+  check(!r.isError && r.json.comp === 'Main edit' && s.tracks[2].length === n(8) && seamless(s.tracks[2]) && Math.abs(s.tracks[2].at(-1).end - 30) < 1e-6 && s.tracks[2].every((c) => /Brand Aurora/.test(c.item)), `Claude: add lays it on the empty V3, ending with the sequence (${r.json?.quality})`);
   check(/already in the Premiere Pro project/.test(r.content[1]?.text || ''), 'Claude: the brief says where it is in Premiere Pro');
   r = await call('hueloop_add_background', { preset: 'aurora', track: 1 });
   check(r.isError && /has clips/.test(r.content[0].text), 'Claude: a track with clips is refused');
+  await page.evaluate(() => { window.__loopSecs = 3; });
   r = await call('hueloop_change_background', { layer: 'Brand Aurora', colors: ['#0B1D3A', '#F2A65A'], loop_seconds: 3 });
   await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
   s = await tracks();
-  check(!r.isError && r.json.replaced && s.tracks[2].length === 10 && seamless(s.tracks[2]) && s.tracks[1].every((c) => /Moss Grunge/.test(c.item)), 'Claude: change replaces the loop on V3 only, over the same stretch');
+  check(!r.isError && r.json.replaced && s.tracks[2].length === n(10) && seamless(s.tracks[2]) && Math.abs(s.tracks[2].at(-1).end - 30) < 1e-6 && s.tracks[1].every((c) => /Moss Grunge/.test(c.item)), 'Claude: change replaces the loop on V3 only, over the same stretch');
 
   // A still on a new track on top.
   await fr.locator('.seg-btn', { hasText: 'Still image' }).click();
@@ -169,7 +174,7 @@ try {
   await fr.locator('#insert:has-text("Add still to sequence")').click();
   await fr.locator('#toast', { hasText: /Still added to Main edit · V4/ }).waitFor({ timeout: 120000 });
   s = await tracks();
-  check(s.tracks.length === 4 && s.tracks[3].length === 6 && seamless(s.tracks[3]) && Math.abs(s.tracks[3][5].end - 30) < 1e-6, 'Still image on a new track: it covers the whole sequence');
+  check(s.tracks.length === 4 && s.tracks[3].length === 1 && Math.abs(s.tracks[3][0].end - 30) < 1e-6, 'Still image on a new track: one clip over the whole sequence (not 5 s ones)');
   await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
 
   // A new sequence: made from the loop, at its size and frame rate, at least 10 s long. (This is the
@@ -183,7 +188,7 @@ try {
   await fr.locator('#toast', { hasText: /Added to/ }).waitFor({ timeout: 600000 });
   s = await tracks('active');
   check(s.name !== 'Main edit' && s.w === 1280 && s.h === 720, `New sequence: made and opened at 1280 × 720 (${s.name}, ${s.w} × ${s.h})`);
-  check(s.tracks[0].length === 4 && seamless(s.tracks[0]) && s.tracks[0][3].end >= 12 - 1e-6, `it holds whole loops, at least 10 s (${s.tracks[0].length} copies)`);
+  check(s.tracks[0].length === n(4) && seamless(s.tracks[0]) && Math.abs(s.tracks[0].at(-1).end - 12) < 1e-6, `it holds whole loops, at least 10 s (${s.tracks[0].length} clip(s))`);
 
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } catch (e) {

@@ -377,10 +377,13 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
  * (29.97 too), its frames spread evenly over the loop so the last leads straight back into the first.
  * H.264 MP4 when the browser can make it (editing apps don't take VP9); otherwise, with `onFrame`,
  * each frame as a JPEG handed to onFrame(i, blob) in turn (an image sequence). `loops`: passes of
- * the animation (2 when its keyframes bounce back, so it ends where it starts).
- * Returns { blob, ext: 'mp4', frames, codec, ...size } or { ext: 'jpg', frames, ...size }.
+ * the animation (2 when its keyframes bounce back, so it ends where it starts). `repeat` (MP4
+ * only): the file plays the loop that many times, back to back, for an app that can't loop a clip
+ * (Premiere Pro: one long clip, not many short copies). It's still drawn and encoded once: the same
+ * compressed frames are written again at later times.
+ * Returns { blob, ext: 'mp4', frames, codec, repeat, ...size } or { ext: 'jpg', frames, ...size }.
  */
-export async function exportLoop(state, { size, fps, loops = 1, watermark = false, quality = 'high', onFrame, onProgress, signal }) {
+export async function exportLoop(state, { size, fps, loops = 1, repeat = 1, watermark = false, quality = 'high', onFrame, onProgress, signal }) {
   const total = Math.max(2, Math.round(state.anim.duration * loops * fps));
   const cancelled = () => {
     if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
@@ -416,9 +419,17 @@ export async function exportLoop(state, { size, fps, loops = 1, watermark = fals
   const timescale = Number.isInteger(fps) ? fps : Math.round(fps * 1001);
   const muxer = new mod.Muxer({ target, video: { codec: 'avc', width: size.width, height: size.height, frameRate: timescale }, firstTimestampBehavior: 'offset', fastStart: 'in-memory' });
   let encodeError = null;
-  const encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { encodeError = e; } });
-  encoder.configure(picked.config);
   const frameDur = 1e6 / fps;
+  const again = repeat > 1 ? [] : null; // the encoded loop, kept to write it again
+  const output = (chunk, meta) => {
+    const data = new Uint8Array(chunk.byteLength);
+    chunk.copyTo(data);
+    const duration = chunk.duration ?? Math.round(frameDur);
+    muxer.addVideoChunkRaw(data, chunk.type, chunk.timestamp, duration, meta);
+    again?.push({ data, type: chunk.type, timestamp: chunk.timestamp, duration });
+  };
+  const encoder = new VideoEncoder({ output, error: (e) => { encodeError = e; } });
+  encoder.configure(picked.config);
   const keyEvery = Math.max(1, Math.round(fps * 2));
   const bufs = {};
   let yuv = true;
@@ -450,9 +461,14 @@ export async function exportLoop(state, { size, fps, loops = 1, watermark = fals
   } finally {
     if (encoder.state !== 'closed') encoder.close();
   }
+  // Again and again: it starts on a key frame, so each pass plays on from the one before.
+  for (let k = 1; k < repeat; k++) {
+    const shift = k * total * frameDur;
+    for (const c of again) muxer.addVideoChunkRaw(c.data, c.type, Math.round(c.timestamp + shift), c.duration);
+  }
   muxer.finalize();
   onProgress?.(1);
-  return { blob: new Blob([target.buffer], { type: 'video/mp4' }), ext: 'mp4', codec: picked.config.codec, frames: total, ...size };
+  return { blob: new Blob([target.buffer], { type: 'video/mp4' }), ext: 'mp4', codec: picked.config.codec, frames: total, repeat: again ? repeat : 1, ...size };
 }
 
 async function recordRealtime(state, size, { fps, total, bitrate, watermark, onProgress, signal }) {
