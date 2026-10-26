@@ -96,6 +96,9 @@ async function main() {
     bridge.on('wheel', ({ x, y, dx, dy }) => {
       const ax = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       let el = document.elementFromPoint(x, y);
+      // Over the row of categories, the wheel scrolls it sideways (as it does there by itself).
+      const row = el?.closest('.pl-chips');
+      if (row) return row.scrollBy({ left: ax === 'y' ? dy : dx });
       while (el && el !== document.body && el !== document.documentElement && !scrolls(el, ax)) el = el.parentElement;
       const target = el && el !== document.body && el !== document.documentElement ? el : document.scrollingElement;
       target.scrollBy({ left: dx, top: dy });
@@ -564,7 +567,8 @@ async function main() {
       const grid = h('div', { class: 'pl-grid' });
       const fill = () => {
         const list = presetList();
-        grid.replaceChildren(...list.slice(0, 240).map(presetCard));
+        // Every one (590 and counting): their pictures are ready-made and load as they scroll into view.
+        grid.replaceChildren(...list.map(presetCard));
         if (!list.length) grid.append(h('p', { class: 'pl-empty' }, query ? 'Nothing found. Try a color, a mood or a style.' : 'Nothing here yet.'));
         syncActive();
       };
@@ -583,6 +587,12 @@ async function main() {
           fill();
         },
       }, c.label)));
+      // The row of categories is wider than the panel: a mouse wheel scrolls it sideways.
+      chips.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+        chips.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }, { passive: false });
       body.replaceChildren(search, chips, grid);
       fill();
     } else if (tab === 'customize') {

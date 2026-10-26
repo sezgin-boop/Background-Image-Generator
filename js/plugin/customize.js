@@ -126,7 +126,7 @@ export function paintCustomize(body, { getState, setDesign, reset }) {
     return [colors.length ? h('div', { class: 'pl-cz-colors' }, colors) : null, h('div', { class: 'pl-cz-sliders' }, rest)];
   }
   function section(id, label, iconName, content, hint) {
-    const d = h('details', { class: 'pl-cz-sec', open: open.has(id) }, h('summary', null, icon(iconName, 14), h('span', null, label), icon('chevron', 12)), hint ? h('p', { class: 'pl-hint' }, hint) : null, ...content);
+    const d = h('details', { class: 'pl-cz-sec', open: open.has(id) }, h('summary', null, icon(iconName, 14), h('span', { class: 'pl-cz-name' }, label), icon('chevron', 12)), hint ? h('p', { class: 'pl-hint' }, hint) : null, ...content);
     d.addEventListener('toggle', () => (d.open ? open.add(id) : open.delete(id)));
     return d;
   }
@@ -145,10 +145,10 @@ export function paintCustomize(body, { getState, setDesign, reset }) {
     return section(sec.id, sec.label, sec.icon, content, sec.hint);
   });
 
-  body.replaceChildren(
+  body.replaceChildren(...[
     section('own', preset ? `${preset.name}` : 'This background', 'sliders', build(own, s0), preset ? 'Its own controls. Changes show in the preview.' : null),
     ...sections,
     h('p', { class: 'pl-hint pl-cz-tip' }, 'Double-click a slider’s name to put it back. Want everything? Open it in the Studio with the button on the preview, then Send to After Effects.'),
     preset ? h('button', { type: 'button', class: 'link-btn pl-cz-reset', onclick: reset }, icon('reset', 13), `Back to ${preset.name} as it was`) : null,
-  );
+  ].filter(Boolean));
 }

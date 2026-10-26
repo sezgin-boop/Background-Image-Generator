@@ -58,7 +58,10 @@ export function summary(state) {
 export function controlsOf(s) {
   const { preset, controls } = designControls(s);
   const labels = new Set(controls.map((c) => norm(c.label)));
-  return { preset, controls: [...controls, ...GENERIC_CONTROLS.filter((g) => !labels.has(norm(g.label)) && controls !== GENERIC_CONTROLS)] };
+  // A general control the preset already has under its own name (the same color or setting) isn't added twice.
+  const paths = new Set(controls.flatMap((c) => c.paths || (typeof c.path === 'string' ? [c.path] : [])));
+  const has = (g) => labels.has(norm(g.label)) || (typeof g.path === 'function' ? paths.has(g.path(s)) : paths.has(g.path));
+  return { preset, controls: [...controls, ...GENERIC_CONTROLS.filter((g) => !has(g) && controls !== GENERIC_CONTROLS)] };
 }
 
 const resolvedPaths = (c, s) => (c.paths || [typeof c.path === 'function' ? c.path(s) : c.path]).filter((p) => p && getPath(s, p) !== undefined);
