@@ -111,6 +111,10 @@ export const COLLECTIONS = {
     h1: 'Sparkle backgrounds',
     lede: 'Starry skies, glitter, stardust and twinkling crystals: backgrounds for celebrations, launches and the holidays.',
   },
+  grunge: {
+    h1: 'Grunge texture backgrounds',
+    lede: 'Stained paper, concrete, plaster, suede, corduroy and grainy spray textures in soft and deep colors, with the stains drifting slowly over the grain.',
+  },
   sheets: {
     h1: 'Paper texture backgrounds',
     lede: 'Crumpled, folded and torn paper in white, kraft, black and pastel, with soft light moving over it.',

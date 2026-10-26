@@ -725,6 +725,43 @@ function sheetPreset(id, name, colors, p = {}) {
   };
 }
 
+// Grunge presets: worn, stained surfaces like scanned paper, concrete and plaster textures.
+// Colors run from the lightest tone to the darkest.
+const GRUNGE_SURFACES = [['stained', 'Stained'], ['wash', 'Wash'], ['speckle', 'Speckle'], ['plaster', 'Plaster'], ['ribbed', 'Ribbed'], ['spray', 'Spray'], ['glow', 'Glow']].map(([value, label]) => ({ value, label }));
+const grungeIs = (...list) => (s) => list.includes(s.style.grunge.surface);
+function grungePreset(id, name, colors, p = {}) {
+  const n = colors.length;
+  const k = { surface: 'stained', scale: 0.5, contrast: 0.5, grain: 0.4, grit: 0.4, specks: 0.15, scratches: 0, relief: 0.3, light: 120, fade: 0, angle: 90, position: 0, burn: 0.2, detail: 0.5, warp: 0.4, speed: 1, glow: 0, lines: 0.5, turn: 0, spots: 0.3, drift: 1, ...p };
+  const label = (i) => (i === 0 ? 'Lightest' : i === n - 1 ? 'Darkest' : `Tone ${i + 1}`);
+  return {
+    id, name, tags: ['new', 'grunge', 'gradient'], added: '2026-10-26',
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (n - 1), c])) },
+      shape: { mode: 'grunge', zoom: 1 },
+      style: { grunge: k },
+      distort: { warp: 0, liquid: 0, seed: p.seed ?? 7 },
+      effects: { grain: 0, glow: 0, vignette: 0 },
+      anim: { evolve: 0, drift: 0, duration: 16 },
+    },
+    controls: [
+      ...colors.map((_, i) => C.stop(i, label(i))),
+      C.seg('style.grunge.surface', 'Surface', GRUNGE_SURFACES),
+      C.num('style.grunge.scale', 'Size', 0, 1), C.num('style.grunge.contrast', 'Contrast', 0, 1), C.num('style.grunge.detail', 'Roughness', 0, 1), C.num('style.grunge.warp', 'Warp', 0, 1),
+      C.num('style.grunge.grain', 'Grain', 0, 1), C.num('style.grunge.grit', 'Speck size', 0, 1, 0.01, { when: grungeIs('speckle', 'spray', 'glow', 'ribbed') }),
+      C.num('style.grunge.spots', 'Drops', 0, 1, 0.01, { when: grungeIs('wash') }),
+      C.num('style.grunge.lines', 'Lines', 0, 1, 0.01, { when: grungeIs('plaster', 'ribbed') }),
+      C.num('style.grunge.turn', 'Turn', -90, 90, 1, { unit: '°', when: (s) => grungeIs('plaster', 'ribbed', 'glow')(s) || s.style.grunge.glow > 0 }),
+      C.num('style.grunge.fade', 'Fade', 0, 1), C.num('style.grunge.angle', 'Fade angle', -180, 180, 1, { unit: '°', when: (s) => s.style.grunge.fade > 0 }), C.num('style.grunge.position', 'Fade position', -0.5, 0.5, 0.01, { when: (s) => s.style.grunge.fade > 0 }),
+      C.num('style.grunge.glow', 'Light', 0, 1, 0.01, { when: (s) => s.style.grunge.surface !== 'glow' }), C.num('style.grunge.burn', 'Burnt edges', 0, 1),
+      C.num('style.grunge.specks', 'Specks', 0, 1), C.num('style.grunge.scratches', 'Scratches', 0, 1), C.num('style.grunge.relief', 'Relief', 0, 1),
+      C.int('distort.seed', 'Seed', 0, 999),
+      C.int('style.grunge.speed', 'Stains shift', 0, 4, { when: onMotion, hint: 'How many times the stains shift and come back per loop' }),
+      C.int('style.grunge.drift', 'Light drift', 0, 4, { when: (s) => onMotion(s) && (s.style.grunge.surface === 'glow' || s.style.grunge.glow > 0), hint: 'How many times the light drifts round per loop' }),
+      ctl.speed,
+    ],
+  };
+}
+
 function flutedPreset(id, name, points, groups, g = {}, o = {}) {
   return {
     id, name, tags: ['new', 'fluted', 'glass', ...(o.tags || [])], added: '2026-10-13',
@@ -1271,6 +1308,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'grunge', label: 'Grunge textures' },
   { id: 'sheets', label: 'Paper textures' },
   { id: 'paper', label: 'Paper cut' },
   { id: 'longexp', label: 'Long exposure' },
@@ -2201,6 +2239,32 @@ export const SCENE_PRESETS = [
   gridPreset('lg-cobalt-blinds', 'Cobalt Blinds', [[0.0, '#1a3aa8', 0.2, 0.1], [0.25, '#2e5ae0', 0.7, 0.3], [0.5, '#14308c', 0.3, 0.6], [0.75, '#2a52d0', 0.8, 0.8], [1.0, '#0e2470', 0.2, 0.95]], {shape: {mode: 'mesh', meshSoftness: 1.5, cx: 0.5, cy: 0.5}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0.15}, patterns: [{type: 'marks', color: '#dfe8ff', blend: 'normal', opacity: 0.6, scale: 44, weight: 0.06, markShape: 'plus', markSize: 0.14}], anim: {duration: 12}, shadows: {on: true, color: '#081a5a', strength: 0.65, light: '#9ab8ff', glow: 0.3, items: [{type: 'blinds', x: 0.5, y: 0.45, size: 1.8, rotation: 35, blur: 0.035, opacity: 1.0, count: 5, skew: 0.2, sway: 0.1}]}}, [['Light', [1, 3]], ['Cobalt', [0, 2, 4]]]),
   gridPreset('lg-amber-halftone', 'Amber Halftone', [[0.0, '#120806', 0, 0], [0.25, '#140a06', 0, 0], [0.5, '#5a2a10', 0, 0], [0.75, '#a8602e', 0, 0], [1.0, '#e8c8a4', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [], anim: {duration: 12}, dots: {on: true, layout: 'grid', shape: 'circle', color: '#000000', blend: 'multiply', opacity: 0.6, spacing: 8, size: 0.45, halftone: 1, softness: 0.15}}, [['Center', [0, 1]], ['Amber', [2, 3]], ['Light', [4]]]),
   gridPreset('lg-violet-marks', 'Violet Marks', [[0.0, '#020104', 0, 0], [0.25, '#030106', 0, 0], [0.5, '#3a1248', 0, 0], [0.75, '#843494', 0, 0], [1.0, '#ecc8f6', 0, 0]], {shape: {mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95}, distort: {warp: 0, liquid: 0}, effects: {grain: 0, glow: 0.1, vignette: 0}, patterns: [{type: 'marks', color: '#f4dcff', blend: 'screen', opacity: 0.55, scale: 46, weight: 0.05, markShape: 'plus', markSize: 0.12}], anim: {duration: 12}}, [['Center', [0, 1]], ['Violet', [2, 3]], ['Light', [4]]]),
+  // ---- Grunge textures: stained paper and concrete, washes, sponged and suede specks, plaster, ribs, spray and grain.
+  grungePreset('grunge-powder-blue', 'Powder Blue', ['#e6f1f4', '#c4dde6', '#9fc4d2', '#7aa8ba'], { scale: 0.45, contrast: 0.22, grain: 0.7, detail: 0.8, specks: 0.15, relief: 0.3 }),
+  grungePreset('grunge-mist-wash', 'Mist Wash', ['#eef2f6', '#d6e0ea', '#bccbdb', '#9eb2c8'], { surface: 'wash', scale: 0.65, contrast: 0.3, detail: 0.1, spots: 0.4, grain: 0.3, specks: 0, relief: 0.15, seed: 11 }),
+  grungePreset('grunge-maroon-suede', 'Maroon Suede', ['#d39aa8', '#b56b7f', '#97506a', '#6c3048'], { surface: 'speckle', scale: 0.55, contrast: 0.3, grain: 0.5, grit: 0.6, specks: 0.1, relief: 0.2, seed: 4 }),
+  grungePreset('grunge-sea-salt', 'Sea Salt', ['#f4f6f5', '#d9ebee', '#a9d3dc', '#6fb3c4'], { surface: 'speckle', fade: 1, angle: 90, contrast: 0.2, grain: 0.5, grit: 0.35, specks: 0, relief: 0.25, burn: 0, seed: 23 }),
+  grungePreset('grunge-moss', 'Moss Grunge', ['#c4d2a4', '#97aa70', '#728650', '#4c5d31'], { contrast: 0.5, grain: 0.6, scratches: 0.6, burn: 0.35, specks: 0.2, detail: 0.8, relief: 0.4, seed: 9 }),
+  grungePreset('grunge-lime-cord', 'Lime Corduroy', ['#e6ebbf', '#cfd894', '#b6c272', '#97a352'], { surface: 'ribbed', scale: 0.7, contrast: 0.4, grain: 0.5, lines: 0.3, turn: 90, relief: 0.5, specks: 0, burn: 0, seed: 14 }),
+  grungePreset('grunge-sage-plaster', 'Sage Plaster', ['#f2f5ef', '#dbe5d6', '#c1d2bb', '#a3b99c'], { surface: 'plaster', contrast: 0.5, lines: 0.5, turn: 80, grain: 0.3, specks: 0, relief: 0.3, burn: 0, seed: 2 }),
+  grungePreset('grunge-spray-fade', 'Spray Fade', ['#e4e4e2', '#1c1c1e'], { surface: 'spray', fade: 1, angle: 90, position: 0.05, contrast: 0.3, grain: 0.9, grit: 0.35, specks: 0, relief: 0, burn: 0, seed: 5 }),
+  grungePreset('grunge-cobalt-grain', 'Cobalt Grain', ['#d4ecff', '#5aa8e6', '#1d5fae', '#0b2c62', '#040e24'], { surface: 'glow', scale: 0.55, contrast: 0.5, grain: 0.55, grit: 0.3, turn: -60, specks: 0, relief: 0, burn: 0.2, seed: 3 }),
+  grungePreset('grunge-kraft-stain', 'Kraft Stain', ['#e6cfa8', '#cdaa7a', '#ab8452', '#7a5a34'], { contrast: 0.4, grain: 0.7, detail: 0.7, specks: 0.45, scratches: 0.25, burn: 0.3, relief: 0.4, seed: 31 }),
+  grungePreset('grunge-concrete', 'Concrete', ['#dcdbd7', '#bdbbb6', '#97958f', '#6a6864'], { scale: 0.4, contrast: 0.35, grain: 0.8, detail: 0.9, specks: 0.5, scratches: 0.45, relief: 0.7, burn: 0.15, seed: 17 }),
+  grungePreset('grunge-charcoal', 'Charcoal Grunge', ['#6a6a6d', '#444447', '#29292b', '#121213'], { contrast: 0.55, grain: 0.7, detail: 0.8, specks: 0.35, scratches: 0.5, burn: 0.5, relief: 0.4, seed: 44 }),
+  grungePreset('grunge-rust', 'Rust Grunge', ['#e8b48a', '#c47440', '#934620', '#56230f'], { contrast: 0.65, grain: 0.7, detail: 0.9, specks: 0.4, scratches: 0.4, burn: 0.55, relief: 0.5, warp: 0.6, seed: 27 }),
+  grungePreset('grunge-lavender', 'Lavender Stain', ['#f1ecf6', '#dcd2ea', '#bfb0da', '#9a88bf'], { scale: 0.5, contrast: 0.3, grain: 0.6, detail: 0.6, specks: 0.1, relief: 0.25, burn: 0.1, seed: 52 }),
+  grungePreset('grunge-blush-wash', 'Blush Wash', ['#fbf0ee', '#f4d8d4', '#e8b9b4', '#d29690'], { surface: 'wash', scale: 0.6, contrast: 0.35, detail: 0.2, spots: 0.45, grain: 0.3, specks: 0, relief: 0.15, burn: 0, seed: 8 }),
+  grungePreset('grunge-mint-wash', 'Mint Wash', ['#eff7f2', '#d3ebdf', '#afd8c5', '#86bfa6'], { surface: 'wash', scale: 0.5, contrast: 0.35, detail: 0.3, spots: 0.3, grain: 0.3, specks: 0, relief: 0.15, burn: 0, fade: 0.4, angle: 120, seed: 36 }),
+  grungePreset('grunge-mustard-suede', 'Mustard Suede', ['#f0d27c', '#d9b04a', '#b88a26', '#83600f'], { surface: 'speckle', scale: 0.5, contrast: 0.35, grain: 0.5, grit: 0.6, specks: 0.1, relief: 0.2, burn: 0.2, seed: 13 }),
+  grungePreset('grunge-forest-suede', 'Forest Suede', ['#7fa38b', '#557a63', '#365744', '#1c3326'], { surface: 'speckle', scale: 0.55, contrast: 0.35, grain: 0.55, grit: 0.55, specks: 0.05, relief: 0.2, burn: 0.3, seed: 48 }),
+  grungePreset('grunge-terracotta-plaster', 'Terracotta Plaster', ['#f6e3d6', '#e8c0a6', '#d39978', '#b5734f'], { surface: 'plaster', contrast: 0.55, lines: 0.4, turn: -60, grain: 0.4, specks: 0.1, relief: 0.35, burn: 0.1, seed: 19 }),
+  grungePreset('grunge-stone-plaster', 'Stone Plaster', ['#f3f1ec', '#dedad2', '#c4bfb4', '#a39d90'], { surface: 'plaster', contrast: 0.5, lines: 0.6, turn: 20, grain: 0.4, specks: 0.15, relief: 0.4, burn: 0, seed: 58 }),
+  grungePreset('grunge-navy-cord', 'Navy Corduroy', ['#5d7598', '#3e5578', '#283c5c', '#15233a'], { surface: 'ribbed', scale: 0.6, contrast: 0.4, grain: 0.5, lines: 0.35, turn: 90, relief: 0.6, specks: 0, burn: 0.3, seed: 22 }),
+  grungePreset('grunge-sunset-spray', 'Sunset Spray', ['#ffe3b8', '#f7a65e', '#d9524c', '#5a2160'], { surface: 'spray', fade: 1, angle: 90, position: 0, contrast: 0.4, grain: 0.75, grit: 0.4, specks: 0, relief: 0, burn: 0, seed: 29 }),
+  grungePreset('grunge-ink-spray', 'Ink Spray', ['#f2efe8', '#1d2a4a'], { surface: 'spray', fade: 1, angle: -60, position: 0.1, contrast: 0.5, grain: 0.95, grit: 0.45, specks: 0, relief: 0, burn: 0, seed: 41 }),
+  grungePreset('grunge-ember-grain', 'Ember Grain', ['#ffe0b0', '#ff8a3c', '#c2341c', '#4a0d0a', '#120403'], { surface: 'glow', scale: 0.5, contrast: 0.5, grain: 0.55, grit: 0.3, turn: 50, specks: 0, relief: 0, burn: 0.25, seed: 15 }),
+  grungePreset('grunge-violet-grain', 'Violet Grain', ['#f0dcff', '#b67ef0', '#6a32c0', '#2a0f5c', '#0b0420'], { surface: 'glow', scale: 0.6, contrast: 0.5, grain: 0.5, grit: 0.3, turn: -30, specks: 0, relief: 0, burn: 0.2, seed: 33 }),
   // ---- Paper textures: crumpled, folded and torn paper, and fine papers (watercolor, kraft, handmade, laid).
   sheetPreset('sheet-crumpled-white', 'Crumpled White', ['#f4f2ee', '#e9e7e1'], { wrinkles: 0.7, contrast: 0.55, fibres: 0.3, specks: 0.1 }),
   sheetPreset('sheet-crumpled-kraft', 'Crumpled Kraft', ['#c99f70', '#a97d51'], { paper: 'kraft', wrinkles: 0.75, size: 0.55, contrast: 0.6, fibres: 0.7, specks: 0.45, angle: 120 }),

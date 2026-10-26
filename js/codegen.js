@@ -1132,6 +1132,12 @@ export function aiPrompt(state, m, target = 'image') {
       const form = { flat: `a flat sheet of ${paper}, lit from the side`, crumpled: `a sheet of ${paper}, crumpled and smoothed out again, with sharp creases and flat facets catching the light`, folded: `a sheet of ${paper}, ${(k.folds ?? 3) <= 2 ? 'folded in thirds like a letter' : 'folded into panels like a map'}, with soft ridges and valleys${(k.edges ?? 0) > 0.2 ? ' worn pale along the folds' : ''}`, torn: `strips of ${paper} torn across and layered like a collage, with rough torn edges showing the white paper core and a fringe of fibres, each strip casting a soft shadow` }[k.form] || `a sheet of ${paper}`;
       return `a paper texture, a close-up of ${form}${(k.age ?? 0) > 0.3 ? ', aged and yellowed toward the edges, with faint stains and foxing' : ''}, a flat lay photograph`;
     })(),
+    grunge: (() => {
+      const k = state.style?.grunge || {};
+      const surface = { stained: 'a subtle grunge texture: old stained paper or concrete with soft mottled clouds of tone and fine grain', wash: 'a soft watercolor wash texture: blotches of pigment dried with slightly darker edges, a few round drops, on paper', speckle: 'a speckled grunge texture, like a sponge print or suede: fine specks of two tones gathering in soft clouds', plaster: 'a hand-troweled plaster wall texture: broad brush strokes and chalky pale patches, dry-brushed streaks', ribbed: 'a ribbed fabric texture like corduroy, fine ribs over soft mottled tone', spray: 'a spray-paint gradient in fine stippled specks, fading from one tone to the other', glow: 'a grainy gradient: soft bands of light coming out of the dark, in heavy speckled grain' }[k.surface] || 'a subtle grunge texture';
+      const extra = [(k.scratches ?? 0) > 0.2 && 'faint cracks and scratches', (k.burn ?? 0) > 0.3 && 'darker, burnt edges', (k.specks ?? 0) > 0.3 && 'specks of dirt'].filter(Boolean);
+      return `${surface}${extra.length ? `, with ${extra.join(' and ')}` : ''}, a scanned texture, flat and evenly lit`;
+    })(),
     relief: `a premium minimal wallpaper: ${RELIEF_WORDS[state.style?.relief?.layout] || RELIEF_WORDS.wells}`,
     seascape: 'a misty sea painted in soft watercolor, a hazy horizon and thin broken lines of white foam and glints on the waves, on textured paper with fine grain',
     ocean: 'an aerial satellite view of the ocean from high above, with a coastline, turquoise shallows over sand, white surf breaking on the shore, lines of waves rolling in and wisps of cloud',

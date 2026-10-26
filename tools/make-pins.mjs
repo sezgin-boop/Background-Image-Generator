@@ -9,6 +9,7 @@
 //   node tools/make-pins.mjs --start=2026-11-01 --per-day=12   from that day, that many a day
 //   node tools/make-pins.mjs --force            draw every picture again
 //   node tools/make-pins.mjs --csv-only         just the CSVs
+//   node tools/make-pins.mjs --only=grunge --start=2026-10-27 --per-day=5   one category's CSV
 //
 // The boards must exist on the Pinterest account first, named exactly as BOARDS below. The CSVs
 // go to tools/pins/out/ (not committed), numbered in the order to upload them; the pictures to
@@ -38,22 +39,24 @@ const GROUPS = [
   ['dots+sparkle', 'Dots, bokeh & sparkle'], ['jewel+sorbet', 'Jewel & sorbet pastel'], ['waves', 'Pastel waves'], ['y2k+3d+bubbles', 'Y2K, 3D & bubbles'],
   ['ink', 'Watercolor ink'], ['coastal+sea', 'Coastal & sea'], ['ambience', 'Ambience'], ['rust', 'Rusted horizon'], ['earth', 'Earth tone'],
   ['neutrals+cafe', 'Neutral & café'], ['shadow', 'Shadow'], ['grid', 'Grid & line'], ['film', 'Film grain'], ['gradient', 'Gradient'],
-  ['everyday+clean', 'Everyday & minimal'],
+  ['grunge', 'Grunge texture'], ['everyday+clean', 'Everyday & minimal'],
 ];
 const GENERIC = new Set(['gradient', 'everyday', 'clean', 'styles', 'signature', 'type', 'film']);
 const PER_DAY = Number(arg('per-day')) || 15;
 const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const START = arg('start') || tomorrow;
+const ONLY = arg('only');
 
 /** The boards (create them on Pinterest with exactly these names), and which tags go to each, first match wins. */
 const BOARDS = [
+  { name: 'Grunge Texture Backgrounds', tags: ['grunge'], title: (n) => `${n} Grunge Texture Background · Free Animated Wallpaper`, words: ['grunge texture', 'texture background', 'grunge aesthetic', 'paper texture background', 'textured wallpaper'] },
   { name: 'Glass & 3D Backgrounds', tags: ['glass', 'fluted', 'lumen', 'relief', '3d', 'bubbles', 'chromatic', 'sheets'], title: (n) => `${n} 3D Glass Background · Free Animated Wallpaper`, words: ['3d background', 'glass aesthetic', 'abstract wallpaper', 'animated background', '3d wallpaper'] },
   { name: 'Dark & Cosmic Backgrounds', tags: ['cosmic', 'space', 'black', 'neon', 'crimson', 'longexp', 'dark', 'thermal'], title: (n) => `${n} Dark Aesthetic Background · Free Animated Wallpaper`, words: ['dark aesthetic wallpaper', 'space background', 'neon background', 'dark wallpaper', 'animated background'] },
   { name: 'Animated Backgrounds', tags: ['lightgrid', 'grid', 'dots', 'sparkle', 'waves', 'shadow', 'film', 'y2k'], title: (n) => `${n} Animated Background Loop · Free 4K Video for Edits`, words: ['animated background', 'motion background', 'video background loop', 'background for edits', '4k background'] },
   { name: 'Gradient Backgrounds', tags: ['aura', 'light', 'ambience', 'sorbet', 'clean', 'gradient'], title: (n) => `${n} Gradient Background · Free Animated Wallpaper`, words: ['gradient background', 'gradient wallpaper', 'aura aesthetic', 'pastel background', 'aesthetic background'] },
   { name: 'Aesthetic Wallpapers', tags: [], title: (n) => `${n} Aesthetic Wallpaper · Free Animated Phone & Desktop Background`, words: ['aesthetic wallpaper', 'phone wallpaper', 'iphone wallpaper aesthetic', 'desktop wallpaper', 'live wallpaper'] },
 ];
-const ORDER = ['Aesthetic Wallpapers', 'Gradient Backgrounds', 'Dark & Cosmic Backgrounds', 'Glass & 3D Backgrounds', 'Animated Backgrounds'];
+const ORDER = ['Grunge Texture Backgrounds', 'Aesthetic Wallpapers', 'Gradient Backgrounds', 'Dark & Cosmic Backgrounds', 'Glass & 3D Backgrounds', 'Animated Backgrounds'];
 // Collections that are about a look more than a technique go to Aesthetic Wallpapers before the rest.
 const AESTHETIC = ['petals', 'garden-haze', 'botanical', 'paper', 'folds', 'terra', 'earth', 'rust', 'ink', 'autumn', 'neutrals', 'jewel', 'coastal', 'cafe', 'sea', 'ocean', 'moodboard', 'warm'];
 
@@ -65,8 +68,10 @@ const presets = SCENE_PRESETS.filter((p) => fs.existsSync(path.join(root, 'backg
 
 function boardOf(p) {
   const tags = p.tags || [];
-  if (tags.some((t) => AESTHETIC.includes(t)) && !tags.some((t) => ['glass', 'cosmic', 'space', 'neon', 'black'].includes(t))) return BOARDS[4];
-  return BOARDS.find((b) => b.tags.some((t) => tags.includes(t))) || BOARDS[4];
+  const aesthetic = BOARDS.find((b) => b.name === 'Aesthetic Wallpapers');
+  if (tags.includes('grunge')) return BOARDS[0];
+  if (tags.some((t) => AESTHETIC.includes(t)) && !tags.some((t) => ['glass', 'cosmic', 'space', 'neon', 'black'].includes(t))) return aesthetic;
+  return BOARDS.find((b) => b.tags.some((t) => tags.includes(t))) || aesthetic;
 }
 
 const unescape = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -140,10 +145,12 @@ async function drawPictures() {
 
 function writeCsvs() {
   const rows = presets.map((p) => ({ ...pinRow(p), home: homeOf(p) }));
-  const groups = GROUPS.map(([ids, label]) => ({ label, rows: rows.filter((r) => ids.split('+').includes(r.home)) }));
+  const groups = GROUPS.map(([ids, label]) => ({ ids, label, rows: rows.filter((r) => ids.split('+').includes(r.home)) }));
   const placed = new Set(groups.flatMap((g) => g.rows));
   const left = rows.filter((r) => !placed.has(r));
   if (left.length) groups[groups.length - 1].rows.push(...left); // a category not listed: with the last
+  // --only=<ids>: just that category (say one added later), its dates starting at --start.
+  if (ONLY) groups.forEach((g) => { if (g.ids !== ONLY) g.rows = []; });
   // One category after another, a few pins a day on the hour from 08:00 UTC.
   const hours = Array.from({ length: PER_DAY }, (_, i) => 8 + Math.floor((i * 14) / PER_DAY));
   let n = 0;
