@@ -1,4 +1,4 @@
-# Installs Hueloop for After Effects on this PC, from PowerShell:
+# Installs Hueloop for After Effects and Premiere Pro on this PC, from PowerShell:
 #
 #   irm https://hueloop.app/install/windows.ps1 | iex
 #
@@ -23,7 +23,7 @@ try {
     Set-ItemProperty -Path $key -Name PlayerDebugMode -Value '1'
   }
   Write-Host ''
-  Write-Host 'Hueloop is installed. Restart After Effects, then open Window > Extensions > Hueloop.'
+  Write-Host 'Hueloop is installed. Restart After Effects or Premiere Pro, then open Window > Extensions > Hueloop.'
   # Hueloop for Claude (optional): the same panel, driven by Claude, for people with the Claude app.
   $ans = Read-Host 'Do you use the Claude desktop app? Add Hueloop to it too, so you can ask Claude to put backgrounds in your comps [y/N]'
   if ($ans -match '^[yY]') {

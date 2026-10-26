@@ -96,6 +96,9 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 /* After Effects (ae.html): a frame-rate menu beside the comp size, the button doubles as Cancel
    while it renders, and the brief for Claude shows in a box when it can't be copied. */
 .pl-select.pl-fps { flex: 0 0 auto; width: 88px; }
+/* Premiere Pro: the video track it goes on, under the sequence's name. */
+.pl-track-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex-basis: 100%; }
+.pl-select.pl-track { flex: 0 0 auto; width: auto; min-width: 150px; }
 .pl-ae .pl-insert.busy { opacity: 1; cursor: pointer; }
 .pl-after { background: rgba(70, 200, 140, 0.13); }
 .pl-update { background: rgba(255, 201, 112, 0.14); }

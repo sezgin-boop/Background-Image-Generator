@@ -9,7 +9,7 @@ export const RELEASES = [
   {
     id: '2026-10-26',
     date: '2026-10-26',
-    title: 'Grunge textures, and an easier After Effects panel',
+    title: 'Grunge textures, and Hueloop in Premiere Pro',
     summary: 'Grunge textures: twenty-five worn, stained backgrounds like the scanned paper, concrete and plaster textures designers put under their work, in many colors: stained paper, watercolor washes, sponged and suede specks, brushed plaster, corduroy ribs, sprayed fades and grainy light. A new Grunge style in Design makes them in your own colors, and in motion the stains drift slowly over the grain. And the After Effects panel fits however you dock it, with Claude in the same download.',
     items: [
       {
@@ -23,6 +23,12 @@ export const RELEASES = [
         icon: 'sparkles', tone: 'mint', title: 'Grunge style',
         short: 'A new style in Design: a worn, stained surface in your own colors.',
         text: 'In Design, the Grunge style draws a worn surface from your colors, lightest to darkest. Pick its surface: Stained (soft clouds of tone, like old paper or concrete), Wash (watercolor blotches with darker edges, and drops), Speckle (sponged or suede specks, thicker in the clouds), Plaster (brush strokes and chalky patches), Ribbed (like corduroy), Spray (a fade sprayed in fine specks) or Glow (bands of light in grain). Then set the size, contrast and roughness of the stains, the grain and the size of the specks, a fade across the picture, a band of light, burnt edges, specks of dirt, cracks and scratches, and how much the surface catches a low light.',
+      },
+      {
+        icon: 'film', tone: 'violet', title: 'Hueloop in Premiere Pro',
+        short: 'The same panel in Premiere Pro: a seamless background on your sequence, in one click.',
+        text: 'Install the panel once and it’s in After Effects and Premiere Pro (2023 or newer, Mac and Windows): Window → Extensions → Hueloop. In Premiere Pro, pick a background and press Add to sequence: it’s made at the sequence’s size and frame rate, saved next to your project, imported into a Hueloop bin and laid on the video track you pick (an empty one, or a new track on top), copy after copy for the whole sequence, with no gap. Make a new sequence with it, add a still instead, or select one of its clips and press Replace it. Customize, color looks, Ask Claude and the Studio’s Send button work there too.',
+        try: { type: 'link', href: '/plugins#premiere', label: 'Get it' },
       },
       {
         icon: 'film', tone: 'pink', title: 'A better After Effects panel',

@@ -1,6 +1,6 @@
-Hueloop for After Effects
+Hueloop for After Effects and Premiere Pro
 
-Needs After Effects 2023 or newer, on a Mac or a Windows PC, and an internet connection.
+Needs After Effects or Premiere Pro 2023 or newer, on a Mac or a Windows PC, and an internet connection.
 
 Mac:     double-click install-mac.command
          macOS says it "can't be verified" (Hueloop isn't signed by Apple yet). To open it:
@@ -16,7 +16,7 @@ Windows: double-click install-windows.cmd
          Or open PowerShell and paste
            irm https://hueloop.app/install/windows.ps1 | iex
 
-Then restart After Effects and open Window > Extensions > Hueloop.
+Then restart After Effects or Premiere Pro and open Window > Extensions > Hueloop.
 
 Use Claude? The installer offers to add "Hueloop for Claude.mcpb" (in this folder) to the Claude
 desktop app too. It is the same panel driven by Claude: ask "put a slow dark-blue background under
@@ -26,6 +26,9 @@ Pick a background, and press Add to comp: it is rendered at the comp's size and 
 saved in "Hueloop Backgrounds" next to your project, and added as the bottom layer, looping for
 the whole comp. Select that layer later to edit or replace it. "Copy brief for Claude" gives you
 a text to paste into Claude so it builds on this exact background.
+
+In Premiere Pro, press Add to sequence: the loop is laid on the video track you pick, copy after
+copy for the whole sequence, with no gap. Select one of its clips to replace it later.
 
 The panel updates itself: everything in it loads from hueloop.app when you open it.
 

@@ -679,24 +679,32 @@ async function main() {
   // then on in this browser). The design goes to the panel signed in to the same account, which
   // opens it within a few seconds (js/plugin/app.js).
   const sendAe = $('send-ae');
+  // (Opened from Premiere Pro, the same panel: the button says so.)
   const AE_KEY = 'hueloop:ae:studio';
-  let fromAe = new URLSearchParams(location.search).get('from') === 'ae';
+  let sentFrom = new URLSearchParams(location.search).get('from');
+  sentFrom = sentFrom === 'ae' || sentFrom === 'ppro' ? sentFrom : '';
   try {
-    if (fromAe) localStorage.setItem(AE_KEY, '1');
-    else fromAe = localStorage.getItem(AE_KEY) === '1';
+    if (sentFrom) localStorage.setItem(AE_KEY, sentFrom === 'ppro' ? 'ppro' : '1');
+    else sentFrom = { 1: 'ae', ppro: 'ppro' }[localStorage.getItem(AE_KEY)] || '';
   } catch {
     /* storage unavailable */
+  }
+  const fromAe = !!sentFrom;
+  const appName = sentFrom === 'ppro' ? 'Premiere Pro' : 'After Effects';
+  if (sentFrom === 'ppro') {
+    sendAe.querySelector('.label').textContent = 'Send to Premiere';
+    sendAe.title = 'Send this design to the Hueloop panel in Premiere Pro (signed in with the same email)';
   }
   sendAe.hidden = !fromAe;
   sendAe.prepend(icon('send', 16));
   sendAe.addEventListener('click', async () => {
     await account.ready;
-    if (!account.enabled) return toast('Sending to After Effects needs Hueloop accounts, which aren’t on yet.', { error: true });
-    if (!account.signedIn && !(await account.requestSignIn('Sign in with the same email as in the After Effects panel, and your design goes straight to it.'))) return;
+    if (!account.enabled) return toast(`Sending to ${appName} needs Hueloop accounts, which aren’t on yet.`, { error: true });
+    if (!account.signedIn && !(await account.requestSignIn(`Sign in with the same email as in the ${appName} panel, and your design goes straight to it.`))) return;
     sendAe.disabled = true;
     try {
       await account.sendTo('ae', { name: store.state.name || 'Hueloop', data: await encodeShare(store.state) });
-      toast('Sent. It opens in the After Effects panel in a few seconds.', { ms: 5000 });
+      toast(`Sent. It opens in the ${appName} panel in a few seconds.`, { ms: 5000 });
     } catch (e) {
       toast(e.message || 'Couldn’t send it.', { error: true });
     } finally {

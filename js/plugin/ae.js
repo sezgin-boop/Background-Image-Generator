@@ -6,6 +6,10 @@
 // replace it. Afterwards, a brief for Claude names the files and the layer, so Claude builds on it.
 // Or it goes in as a still image (a PNG of its first frame), for a background that doesn't move.
 // Opened on its own (hueloop.app/ae), the page is a preview of the panel: the loop is downloaded.
+//
+// The same panel runs in Premiere Pro (hueloop.app/ae?app=ppro): there the words are sequence and
+// track, the loop is laid on a video track for the sequence's length (live/hueloop-ppro.jsx) on the
+// track picked here, and there's no quick version first.
 
 import { clone, encodeShare, decodeShare, hydrate } from '../state.js';
 import { exportLoop, exportImage, maxOutputSide, pickEncoderConfig, videoBitrate, videoSupport } from '../export.js';
@@ -32,6 +36,15 @@ const PREFS_KEY = 'hueloop:ae:new';
 /** The quick version's shorter side, in pixels. */
 const DRAFT_SHORT = 360;
 
+/** In Premiere Pro (the panel's page is opened with ?app=ppro). */
+export const PPRO = new URLSearchParams(location.search).get('app') === 'ppro';
+/** The app's words. */
+const W = PPRO
+  ? { app: 'Premiere Pro', comp: 'sequence', active: 'Active sequence', fresh: 'New sequence', add: 'Add to sequence', create: 'Create sequence and add', addStill: 'Add still to sequence', createStill: 'Create sequence with still', size: 'Sequence size' }
+  : { app: 'After Effects', comp: 'comp', active: 'Active comp', fresh: 'New comp', add: 'Add to comp', create: 'Create comp and add', addStill: 'Add still to comp', createStill: 'Create comp with still', size: 'Comp size' };
+
+/** Where it went: the comp, or in Premiere Pro the sequence and its track. */
+const at = (placed) => (placed.track ? `${placed.comp} · ${placed.track}` : placed.comp);
 const rateText = (f) => String(Number.isInteger(f) ? f : +f.toFixed(3));
 const secsText = (s) => `${s < 10 ? s.toFixed(1).replace(/\.0$/, '') : Math.round(s)} s`;
 
@@ -78,6 +91,7 @@ export function createAETarget(ctx) {
   let newId = NEW_COMPS.some((c) => c.id === saved.id) ? saved.id : 'hd';
   let newFps = RATES.includes(saved.fps) ? saved.fps : 30;
   let output = saved.output === 'still' ? 'still' : 'video'; // a looping video, or a still image
+  let track = null; // Premiere Pro: the video track it goes on (an index, -1 for a new one; null: the best one)
   let abort = null;
   let last = null; // what was added last, for the brief
 
@@ -93,7 +107,7 @@ export function createAETarget(ctx) {
 
   const modeSeg = h('div', { class: 'seg pl-mode' });
   const outSeg = h('div', { class: 'seg pl-mode' });
-  const sizeSel = h('select', { class: 'pl-select', 'aria-label': 'Comp size', onchange: () => { newId = sizeSel.value; keep(); sync(); } },
+  const sizeSel = h('select', { class: 'pl-select', 'aria-label': W.size, onchange: () => { newId = sizeSel.value; keep(); sync(); } },
     NEW_COMPS.map((c) => h('option', { value: c.id }, `${c.label} · ${c.w} × ${c.h}`)));
   const fpsSel = h('select', { class: 'pl-select pl-fps', 'aria-label': 'Frame rate', onchange: () => { newFps = Number(fpsSel.value); keep(); sync(); } },
     RATES.map((f) => h('option', { value: String(f) }, `${rateText(f)} fps`)));
@@ -108,6 +122,27 @@ export function createAETarget(ctx) {
     target.prepend(h('div', { class: 'pl-edit-row pl-update' }, icon('download', 14),
       h('span', { title: 'A new panel is ready: reinstall it once, and from then on it updates itself.' }, 'Reinstall once: then it updates itself'),
       h('a', { class: 'link-btn', href: 'https://hueloop.app/plugins#after-effects', target: '_blank', rel: 'noopener' }, 'Get it')));
+  }
+
+  /**
+   * Premiere Pro: which video track it goes on. Empty tracks can be picked (a background never
+   * overwrites clips), or a new track on top; the lowest empty one to start with.
+   */
+  function trackChoice() {
+    const tracks = comp?.tracks || [];
+    if (track !== null && (track === -1 || tracks.some((x) => x.index === track && !x.clips))) return track;
+    const empty = tracks.find((x) => !x.clips);
+    return empty ? empty.index : -1;
+  }
+  function trackPicker() {
+    const tracks = comp.tracks;
+    const now = trackChoice();
+    const sel = h('select', { class: 'pl-select pl-track', 'aria-label': 'Video track', title: 'The video track the background goes on', onchange: () => { track = Number(sel.value); sync(); } },
+      ...tracks.map((x) => h('option', { value: String(x.index), disabled: x.clips > 0 }, `${x.name}${x.clips ? ' · has clips' : ''}`)),
+      h('option', { value: '-1' }, 'New track on top'));
+    sel.value = String(now);
+    const under = now === -1 ? tracks.filter((x) => x.clips) : tracks.filter((x) => x.index < now && x.clips);
+    return h('span', { class: 'pl-track-row' }, h('span', { class: 'pl-label' }, 'Track'), sel, under.length ? h('span', { class: 'pl-dim warn' }, `It goes above ${under.map((x) => x.name).join(', ')}, which ${under.length > 1 ? 'have' : 'has'} clips: it may cover them.`) : null);
   }
 
   /** What the background is for: { w, h, fps, name, duration }. */
@@ -126,13 +161,14 @@ export function createAETarget(ctx) {
   function sync() {
     const t = current();
     modeSeg.replaceChildren(
-      h('button', { type: 'button', class: `seg-btn${mode === 'comp' ? ' active' : ''}`, disabled: !comp, title: comp ? 'The comp open in After Effects' : 'Open a comp in After Effects to add to it', onclick: () => { mode = 'comp'; sync(); } }, 'Active comp'),
-      h('button', { type: 'button', class: `seg-btn${mode === 'new' ? ' active' : ''}`, onclick: () => { mode = 'new'; sync(); } }, 'New comp'));
+      h('button', { type: 'button', class: `seg-btn${mode === 'comp' ? ' active' : ''}`, disabled: !comp, title: comp ? `The ${W.comp} open in ${W.app}` : `Open a ${W.comp} in ${W.app} to add to it`, onclick: () => { mode = 'comp'; sync(); } }, W.active),
+      h('button', { type: 'button', class: `seg-btn${mode === 'new' ? ' active' : ''}`, onclick: () => { mode = 'new'; sync(); } }, W.fresh));
     outSeg.replaceChildren(
-      h('button', { type: 'button', class: `seg-btn${output === 'video' ? ' active' : ''}`, title: 'A seamless loop that moves, at the comp’s frame rate', onclick: () => { output = 'video'; keep(); sync(); } }, icon('motion', 13), ' Video loop'),
-      h('button', { type: 'button', class: `seg-btn${output === 'still' ? ' active' : ''}`, title: 'A still image (PNG) of its first frame, for the whole comp', onclick: () => { output = 'still'; keep(); sync(); } }, icon('image', 13), ' Still image'));
+      h('button', { type: 'button', class: `seg-btn${output === 'video' ? ' active' : ''}`, title: `A seamless loop that moves, at the ${W.comp}’s frame rate`, onclick: () => { output = 'video'; keep(); sync(); } }, icon('motion', 13), ' Video loop'),
+      h('button', { type: 'button', class: `seg-btn${output === 'still' ? ' active' : ''}`, title: `A still image (PNG) of its first frame, for the whole ${W.comp}`, onclick: () => { output = 'still'; keep(); sync(); } }, icon('image', 13), ' Still image'));
     if (mode === 'comp' && comp) {
       targetInfo.replaceChildren(icon('film', 14), h('span', { class: 'pl-target-name' }, comp.name), h('span', { class: 'pl-dim' }, `${comp.width} × ${comp.height} · ${rateText(comp.fps)} fps · ${secsText(comp.duration)}`));
+      if (PPRO && comp.tracks?.length && !replacing()) targetInfo.append(trackPicker());
     } else {
       sizeSel.value = newId;
       fpsSel.value = String(newFps);
@@ -145,8 +181,8 @@ export function createAETarget(ctx) {
     const secs = s.anim.duration * (bounces(s) ? 2 : 1);
     pxInfo.textContent = output === 'still' ? `${px.width}×${px.height} · PNG still` : `${px.width}×${px.height} · ${rateText(fps)} fps · ${secsText(secs)} loop`;
     pxInfo.title = px.scaled || fps !== t.fps
-      ? (pro ? 'Loops are up to 4096 pixels a side and 60 fps; After Effects scales it to fill the comp' : `Free loops are up to ${FREE_SHORT}p at ${FREE_MAX_FPS} fps, scaled to fill the comp. Pro renders at the comp’s full size and frame rate.`)
-      : 'At the comp’s own size and frame rate: nothing is resampled';
+      ? (pro ? `Loops are up to 4096 pixels a side and 60 fps; ${W.app} scales it to fill the ${W.comp}` : `Free loops are up to ${FREE_SHORT}p at ${FREE_MAX_FPS} fps, scaled to fill the ${W.comp}. Pro renders at the ${W.comp}’s full size and frame rate.`)
+      : `At the ${W.comp}’s own size and frame rate: nothing is resampled`;
     // A layer the panel added: its design can be opened again, and replaced.
     const sel = mode === 'comp' ? comp?.selected : null;
     editRow.hidden = !sel?.share;
@@ -169,7 +205,7 @@ export function createAETarget(ctx) {
       const still = output === 'still';
       if (!inAE) label(still ? 'Download still' : 'Download loop', 'download');
       else if (replacing()) label(still ? 'Replace it with a still' : 'Replace it', 'replace');
-      else label(mode === 'comp' ? (still ? 'Add still to comp' : 'Add to comp') : (still ? 'Create comp with still' : 'Create comp and add'), 'plus');
+      else label(mode === 'comp' ? (still ? W.addStill : W.add) : (still ? W.createStill : W.create), 'plus');
     }
   }
 
@@ -182,7 +218,7 @@ export function createAETarget(ctx) {
     } catch {
       /* no description */
     }
-    const text = claudeBrief(last.state, { target: 'ae', files: last.files, look });
+    const text = claudeBrief(last.state, { target: PPRO ? 'nle' : 'ae', files: last.files, look });
     let ok = false;
     try {
       await navigator.clipboard.writeText(text);
@@ -262,7 +298,7 @@ export function createAETarget(ctx) {
         files.video = { w: size.width, h: size.height, fps, secs: res.frames / fps, seamless: true };
         await downloadBlob(res.blob, `${base}-loop.mp4`);
         last = { state, files };
-        toast('Downloaded. In After Effects, the panel adds it to your comp instead.');
+        toast(`Downloaded. In ${W.app}, the panel adds it to your ${W.comp} instead.`);
         ticket = null;
         return { downloaded: `${base}-loop.mp4` };
       }
@@ -276,6 +312,7 @@ export function createAETarget(ctx) {
       const importArgs = (file, sequence, still) => ({
         type: 'import', folder, sequence, fps, loopSecs: secs, share, file, still, name: state.name || 'Hueloop',
         replace: !!where.replace, layerIndex: where.layerIndex || 0, compId: where.compId || 0, newComp,
+        track: where.track ?? 0, width: size.width, height: size.height,
       });
       const info = (placed, { sequence, quality }) => {
         files.video = { w: size.width, h: size.height, fps, secs, seamless: true, sequence };
@@ -295,7 +332,7 @@ export function createAETarget(ctx) {
         const placed = await bridge.request(importArgs(sequence ? `${seq}/${frameName(0)}` : loopName, sequence, stillName), 60000);
         const out = info(placed, { sequence, quality: 'full (made before, not rendered again)' });
         onPlaced?.(out);
-        toast(placed.replaced ? `Replaced in ${placed.comp}` : `Added to ${placed.comp}`);
+        toast(placed.replaced ? `Replaced in ${placed.comp}` : `Added to ${at(placed)}`);
         return out;
       }
 
@@ -307,7 +344,8 @@ export function createAETarget(ctx) {
 
       // A quick version first, for loops bigger than about 720 × 400 (H.264 only).
       const avc = videoSupport().webcodecs && (await pickEncoderConfig('mp4', size.width, size.height, fps, videoBitrate(size.width, size.height, fps, 'high')))?.mux === 'avc';
-      if (avc && !legacy && size.width * size.height > 720 * 400) {
+      // (Not in Premiere Pro: its clips are laid copy after copy, which a swap of footage wouldn't follow.)
+      if (avc && !legacy && !PPRO && size.width * size.height > 720 * 400) {
         const k = DRAFT_SHORT / Math.min(size.width, size.height);
         const dsize = { width: Math.max(2, Math.round((size.width * k) / 2) * 2), height: Math.max(2, Math.round((size.height * k) / 2) * 2) };
         const dres = await exportLoop(sized(dsize), { ...opts, size: dsize, quality: 'standard', onProgress: progress('Quick version') });
@@ -336,7 +374,7 @@ export function createAETarget(ctx) {
         toast(`Full quality is in ${placed.comp}`);
       } else {
         placed = await bridge.request(importArgs(sequence ? `${seq}/${frameName(0)}` : loopName, sequence, stillName), 60000);
-        toast(placed.replaced ? `Replaced in ${placed.comp}` : `Added to ${placed.comp}`);
+        toast(placed.replaced ? `Replaced in ${placed.comp}` : `Added to ${at(placed)}`);
       }
       ticket = null;
       const out = info(placed, { sequence, quality: 'full' });
@@ -384,7 +422,7 @@ export function createAETarget(ctx) {
         await downloadBlob(img.blob, name);
         last = { state, files };
         ticket = null;
-        toast('Downloaded. In After Effects, the panel adds it to your comp instead.');
+        toast(`Downloaded. In ${W.app}, the panel adds it to your ${W.comp} instead.`);
         return { downloaded: name };
       }
       const { folder } = await bridge.request({ type: 'folder' }, 20000);
@@ -400,12 +438,13 @@ export function createAETarget(ctx) {
       const placed = await bridge.request({
         type: 'import', folder, file: name, image: true, sequence: false, fps: t.fps, loopSecs: 0, still: '', share, name: state.name || 'Hueloop',
         replace: !!where.replace, layerIndex: where.layerIndex || 0, compId: where.compId || 0, newComp,
+        track: where.track ?? 0, width: size.width, height: size.height,
       }, 60000);
       ticket = null;
       files.folder = folder;
       files.placed = { comp: placed.comp, layer: placed.layer };
       last = { state, files };
-      toast(placed.replaced ? `Replaced with a still in ${placed.comp}` : `Still added to ${placed.comp}`);
+      toast(placed.replaced ? `Replaced with a still in ${placed.comp}` : `Still added to ${at(placed)}`);
       return { comp: placed.comp, compId: placed.compId, layer: placed.layer, replaced: !!placed.replaced, size: `${size.width}×${size.height}`, still: true, folder };
     } catch (e) {
       if (e.name === 'AbortError') return null;
@@ -428,7 +467,7 @@ export function createAETarget(ctx) {
     return place({
       still: output === 'still',
       state: clone(getState()), t,
-      where: mode === 'new' || !comp ? { newComp: { name: getState().name } } : { compId: comp.id, replace: replacing() },
+      where: mode === 'new' || !comp ? { newComp: { name: getState().name } } : { compId: comp.id, replace: replacing(), track: PPRO ? trackChoice() : 0 },
     });
   }
 

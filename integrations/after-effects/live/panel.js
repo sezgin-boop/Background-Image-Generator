@@ -10,6 +10,10 @@
 // It also carries out what Claude asks through the Hueloop connector for the Claude desktop app
 // (integrations/claude), which listens on this computer only: it finds the comp and the layer
 // Claude means, and has the page make and put in the background.
+//
+// The same panel opens in Premiere Pro: there it loads hueloop-ppro.jsx instead, which does the same
+// with sequences (the page says sequence, track and Add to sequence), and Claude stays with After
+// Effects for now.
 
 (function () {
   'use strict';
@@ -24,6 +28,12 @@
   var NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$/;
 
   var cep = window.__adobe_cep__;
+  // Which app the panel is in: After Effects (AEFT) or Premiere Pro (PPRO).
+  var PPRO = false;
+  try {
+    PPRO = !!cep && JSON.parse(cep.getHostEnvironment()).appName === 'PPRO';
+  } catch (e) { /* After Effects */ }
+  var APP_NAME = PPRO ? 'Premiere Pro' : 'After Effects';
   var frame = document.getElementById('app');
   var offline = document.getElementById('offline');
   var folders = {}; // the folders handed to the page: it may write only into these
@@ -34,7 +44,7 @@
   function load() {
     ready = false;
     offline.hidden = true;
-    frame.src = SITE + '/ae?host=ae';
+    frame.src = SITE + '/ae?host=ae' + (PPRO ? '&app=ppro' : '');
     clearTimeout(timer);
     timer = setTimeout(function () {
       if (!ready) offline.hidden = false;
@@ -42,8 +52,8 @@
   }
   if (!SHELL) document.getElementById('retry').addEventListener('click', load);
 
-  // The After Effects script, from beside this file: loaded into After Effects before anything asks it.
-  var hostReady = fetch(SITE + '/integrations/after-effects/live/hueloop.jsx?t=' + Date.now(), { cache: 'no-store' })
+  // The app's script, from beside this file: loaded into the app before anything asks it.
+  var hostReady = fetch(SITE + '/integrations/after-effects/live/' + (PPRO ? 'hueloop-ppro.jsx' : 'hueloop.jsx') + '?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) {
       if (!r.ok) throw new Error('The Hueloop script couldn’t be loaded (' + r.status + ').');
       return r.text();
@@ -53,7 +63,7 @@
         if (!cep) return resolve();
         cep.evalScript(code + '\n"hueloop-ready";', function (res) {
           if (res === 'hueloop-ready') resolve();
-          else reject(new Error('After Effects couldn’t load the Hueloop script (' + String(res).slice(0, 120) + ').'));
+          else reject(new Error(APP_NAME + ' couldn’t load the Hueloop script (' + String(res).slice(0, 120) + ').'));
         });
       });
     });
@@ -87,7 +97,7 @@
   }
   function hostCall(fn, arg) {
     return new Promise(function (resolve, reject) {
-      if (!cep) return reject(new Error('This only works inside After Effects.'));
+      if (!cep) return reject(new Error('This only works inside ' + APP_NAME + '.'));
       // JSON is also a valid ExtendScript literal; everything outside ASCII goes as \u escapes.
       var call = fn + '(' + (arg === undefined ? '' : JSON.stringify(arg).replace(/[\u007f-\uffff]/g, function (c) {
         return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4);
@@ -97,7 +107,7 @@
         try {
           out = JSON.parse(res);
         } catch (e) {
-          return reject(new Error('After Effects could not do that (' + String(res).slice(0, 120) + ').'));
+          return reject(new Error(APP_NAME + ' could not do that (' + String(res).slice(0, 120) + ').'));
         }
         if (out && out.error) reject(new Error(out.error));
         else resolve(out);
@@ -168,7 +178,7 @@
         try {
           token = localStorage.getItem(TOKEN_KEY) || '';
         } catch (e) { /* no storage */ }
-        post({ type: 'hello', token: token, comp: comp, shell: SHELL, panel: VERSION });
+        post({ type: 'hello', token: token, comp: comp, shell: SHELL, panel: VERSION, app: PPRO ? 'ppro' : 'ae' });
       });
     },
     token: function (m) {
@@ -218,7 +228,7 @@
     },
     swap: function (m) {
       return host('hlSwap', {
-        itemId: Math.floor(Number(m.itemId) || 0), file: inside(m.folder, m.file), sequence: !!m.sequence,
+        itemId: PPRO ? String(m.itemId || '').slice(0, 80) : Math.floor(Number(m.itemId) || 0), file: inside(m.folder, m.file), sequence: !!m.sequence,
         fps: Number(m.fps) || 30, loopSecs: Number(m.loopSecs) || 12,
         still: m.still ? inside(m.folder, m.still) : '', name: String(m.name || 'Hueloop').slice(0, 80), share: String(m.share || '').slice(0, 20000),
       });
@@ -249,7 +259,11 @@
         name: String(m.name || 'Hueloop').slice(0, 80),
         share: String(m.share || '').slice(0, 20000),
         replace: !!m.replace,
-        compId: Math.floor(Number(m.compId) || 0),
+        // Premiere Pro: sequences have text ids, and the loop goes on a video track (-1: a new one).
+        compId: PPRO ? String(m.compId || '').slice(0, 80) : Math.floor(Number(m.compId) || 0),
+        track: Math.max(-1, Math.min(99, Math.floor(Number(m.track)))) || 0,
+        width: Math.floor(Number(m.width) || 0),
+        height: Math.floor(Number(m.height) || 0),
         newComp: nc ? { name: String(nc.name || 'Hueloop').slice(0, 80), width: num(nc.width, 4, 30000), height: num(nc.height, 4, 30000), fps: num(nc.fps, 1, 120), duration: num(nc.duration, 0.1, 10800) } : null,
       });
     },
@@ -493,7 +507,7 @@
       if (ws === sock) ws = null;
     };
   }
-  setInterval(connect, 4000);
+  if (!PPRO) setInterval(connect, 4000);
 
   load();
 }());
