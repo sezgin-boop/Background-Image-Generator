@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -14,6 +14,7 @@ export class Renderer {
   static PAPER_LAYOUTS = { waves: 0, rings: 1, arches: 2 };
   static SHEET_FORMS = { flat: 0, crumpled: 1, folded: 2, torn: 3 };
   static SHEET_PAPERS = { smooth: 0, watercolor: 1, kraft: 2, handmade: 3, laid: 4 };
+  static GRUNGE_SURFACES = { stained: 0, wash: 1, speckle: 2, plaster: 3, ribbed: 4, spray: 5, glow: 6 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -2672,6 +2673,175 @@ vec3 sheetView(vec2 p, out float tv) {
   }
   return max(col, 0.0);
 }
+// Grunge: a worn, stained surface filling the picture, like the scanned paper, concrete and
+// plaster textures designers lay under their work. Surfaces: stained (soft clouds of tone in fine
+// grain, like old paper or concrete), wash (watercolor blotches with darker edges, and drops),
+// speckle (sponged or suede: specks of two tones, thicker in the clouds), plaster (brushed strokes
+// with chalky patches), ribbed (corduroy or ribbed paper), spray (a fade sprayed in fine specks)
+// and glow (bands of light in heavy grain). Colors run from the lightest tone to the darkest. In
+// motion the stains slowly shift and the light drifts.
+// [0] surface, scale, contrast, grain. [1] grit, specks, scratches, relief. [2] light (radians),
+// fade, angle (radians), position. [3].z drift (cycles). [4] burn, detail, warp, speed (cycles).
+// [5] glow, lines, turn (radians), spots.
+
+// Specks of two tones: 1 where this point is a dark speck at tone t (0 light .. 1 dark), from noise
+// of three sizes thresholded at t, so the specks are uneven, like a sponge print or spray paint.
+float grungeStipple(vec2 q, float t, float freq, vec2 sd) {
+  vec2 g;
+  float n = psrd(q * freq + sd, 0.0, g) * 0.6 + psrd(rot(1.3) * q * freq * 1.7 + sd + 3.7, 0.0, g) * 0.3 + psrd(rot(2.2) * q * freq * 0.35 + sd + 9.1, 0.0, g) * 0.35;
+  // Spread evenly over 0..1 (no pile-up at the ends), so about t of the points are dark specks.
+  n = 0.5 + 0.5 * tanh(n * 1.8);
+  float aa = clamp(fwidth(n) * 0.75, 1e-3, 0.12);
+  // None where the tone is at its lightest and all where it is at its darkest, however small.
+  return max(smoothstep(n - aa, n + aa, t) * smoothstep(0.0, 0.04, t), smoothstep(0.96, 1.0, t));
+}
+// Soft bands of light across the picture, along the turn angle, drifting round in motion.
+float grungeLight(vec2 q, float cl, float ta, float wid) {
+  float ph = u_style[3].y * u_style[3].z;
+  vec2 c = vec2(0.14 * sin(ph), 0.08 * sin(2.0 * ph + 1.0));
+  vec2 nr = vec2(cos(ta), sin(ta));
+  vec2 r = q - c;
+  float d = dot(r, nr) + 0.12 * cl;
+  float a = dot(r, vec2(-nr.y, nr.x));
+  float band = exp(-d * d / (wid * wid)) * (0.8 + 0.2 * sin(a * 2.6 + 1.3));
+  float side = exp(-pow(d + 0.55 + 0.1 * sin(a * 1.7), 2.0) / (wid * wid * 0.45)) * 0.4;
+  return band + side;
+}
+vec3 grungeView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  vec4 S4 = u_style[4];
+  vec4 S5 = u_style[5];
+  int kind = int(S0.x + 0.5);
+  float z = max(u_zoom, 0.05);
+  vec2 q = p / z;
+  vec2 sd = u_seed * vec2(0.013, 0.029) * 100.0;
+  vec2 g;
+  float al = u_style[3].y * S4.w;
+  float sc = mix(6.0, 0.8, S0.y);
+  float con = S0.z;
+  // A gentle warp, so the stains wander, then soft clouds of tone with rougher detail on top. In
+  // motion the stains glide round a small circle over the still grain, and the warp slowly turns.
+  vec2 qm = q + (0.22 / sc) * vec2(cos(al), sin(al));
+  vec2 qw = qm + S4.z * (0.35 / sc) * vec2(fbm(q * sc * 0.6 + sd + 2.3, al, 3, 0.0), fbm(q * sc * 0.6 + sd + 8.1, al, 3, 0.0));
+  float cl = fbm(qw * sc + sd, 0.0, 5, 0.0);
+  cl += S4.y * 0.35 * (psrd(qw * sc * 5.0 + sd + 4.4, 0.0, g) * 0.6 + psrd(qw * sc * 11.0 + sd + 1.9, 0.0, g) * 0.4);
+  // The fade: colors running across the picture along the angle.
+  float fa = S2.z;
+  vec2 dir = vec2(cos(fa), sin(fa));
+  float ext = abs(u_aspect * cos(fa)) + abs(sin(fa));
+  float f = 0.5 + dot(q, dir) / ext + S2.w;
+  float base = mix(0.5, f, S2.y);
+  float ta = S5.z;
+  float freq = mix(420.0, 90.0, S1.x);
+  float lt = grungeLight(q, cl, ta + 0.5 * PI, mix(0.12, 0.42, S0.y));
+  float t;
+  if (kind == 1) {
+    // Wash: layers of pigment that dried with darker edges, and round drops.
+    float d = 0.0;
+    float soft = mix(0.12, 0.02, S4.y);
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float w = fbm(qw * sc * (0.7 + 0.45 * fi) + sd + fi * 7.3, 0.0, 5, 0.0);
+      float th = 0.06 - 0.05 * fi + (base - 0.5) * 0.5;
+      float m = smoothstep(th - soft, th + soft, w);
+      float edge = exp(-abs(w - th) / (0.6 * soft)) * m;
+      d += m * 0.26 + edge * 0.1;
+    }
+    float sg;
+    float dr = sheetHairs(q * mix(14.0, 5.0, S0.y) + 2.0, 0.0, 0.4 * S5.w, 0.18, sd + 5.0, sg);
+    float disc = smoothstep(0.25, 0.45, dr);
+    float rim = disc - smoothstep(0.45, 0.7, dr);
+    d += (disc * 0.12 + rim * 0.06) * (sg < 0.7 ? 1.0 : -0.6);
+    t = 0.5 + (d - 0.38) * con * 2.0 + (base - 0.5) * S2.y;
+    t += S0.w * 0.05 * psrd(q * 480.0 + sd, 0.0, g);
+  } else if (kind == 3) {
+    // Plaster: strokes of a wide brush turning this way and that, chalky patches and dry streaks.
+    float s = 0.0, dry = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float a = ta + fbm(q * 1.1 + fi * 3.1 + sd, al, 2, 0.0) * 0.7 + (fi - 1.0) * 0.25;
+      vec2 uv = rot(-a) * qw;
+      s += psrd(vec2(uv.x * sc * 0.8, uv.y * sc * mix(2.0, 7.0, S5.y)) + fi * 11.3 + sd, 0.0, g) * (0.6 - 0.15 * fi);
+      dry += psrd(vec2(uv.x * sc * 2.0, uv.y * sc * 45.0) + fi * 5.7 + sd, 0.0, g) * (0.5 - 0.1 * fi);
+    }
+    float chalk = smoothstep(0.15, 0.45, s * 0.8 + cl * 0.45 + dry * 0.22 + psrd(q * 40.0 + sd, 0.0, g) * 0.06);
+    t = base + con * (cl * 0.8 + s * 0.3) - chalk * 0.5 * (0.4 + con) + dry * 0.06 * S0.w;
+    t += S0.w * 0.06 * psrd(q * 520.0 + sd, 0.0, g);
+  } else if (kind == 4) {
+    // Ribbed: fine ribs (like corduroy or ribbed paper) over soft clouds, fuzzy along their length.
+    t = base + cl * con * 1.4;
+    vec2 nr = vec2(-sin(ta), cos(ta));
+    float n = mix(50.0, 260.0, S5.y);
+    float ph = dot(q, nr) * n + 0.25 * psrd(q * 9.0 + sd, 0.0, g);
+    float along = dot(q, vec2(nr.y, -nr.x));
+    float rib = sin(TAU * ph);
+    rib *= 1.0 - smoothstep(0.2, 0.5, fwidth(ph));
+    float fuzz = psrd(vec2(ph * 1.5, along * 420.0) + sd, 0.0, g);
+    t += rib * 0.12 * (0.4 + S1.w) + fuzz * 0.05 * S0.w;
+    float on = grungeStipple(q, sat(t), freq * 1.2, sd + 6.0);
+    t = mix(t, mix(t * 0.9, t + (1.0 - t) * 0.1, on), S0.w);
+  } else if (kind == 6) {
+    // Glow: bands of light out of the dark, in heavy grain.
+    float T = 1.0 - lt * mix(0.7, 1.0, con) + cl * con * 0.35 + (base - 0.5) * 0.6;
+    T = sat(T);
+    float k = mix(0.15, 0.7, S0.w);
+    float on = grungeStipple(q, T, freq, sd);
+    t = mix(T * (1.0 - k), T + (1.0 - T) * k, on);
+  } else if (kind == 2 || kind == 5) {
+    // Speckle (sponged, suede) and spray: specks of two tones, more of the dark ones where the
+    // clouds (or the fade) are darker.
+    float T = kind == 5 ? base + cl * con * 0.5 : base + cl * con * 1.5;
+    if (kind == 5) T = smoothstep(0.08, 0.95, T);
+    T = sat(T);
+    float k = kind == 5 ? mix(0.6, 1.0, S0.w) : mix(0.15, 0.85, S0.w);
+    float on = grungeStipple(q, T, freq, sd);
+    t = mix(T * (1.0 - k), T + (1.0 - T) * k, on);
+  } else {
+    // Stained: soft clouds of tone in a fine grain, like old paper or concrete.
+    t = base + cl * con * 1.3;
+    float mid = psrd(q * 38.0 + sd + 5.0, 0.0, g) * 0.6 + psrd(rot(0.6) * q * 95.0 + sd, 0.0, g) * 0.4;
+    float fine = psrd(q * 300.0 + sd, 0.0, g) * 0.6 + psrd(rot(0.9) * q * 640.0 + sd, 0.0, g) * 0.4;
+    t += S0.w * (0.07 * mid * (0.6 + S4.y) + 0.09 * fine);
+  }
+  // A band of light, burnt edges, cracks and scratches, and specks.
+  if (kind != 6) t -= S5.x * lt * 0.55;
+  vec2 hb = vec2(0.5 * u_aspect, 0.5) - abs(p);
+  float ed = min(hb.x, hb.y) + 0.03 * cl;
+  float vg = length(p / vec2(u_aspect, 1.0));
+  t += S4.x * (0.35 * smoothstep(0.2, 0.8, vg) + 0.3 * exp(-max(ed, 0.0) / 0.05));
+  float px = 1.0 / u_res.y;
+  if (S1.z > 0.0) {
+    // Cracks: the zero line of a noise, made jagged by a finer one and broken into stretches.
+    vec2 qc = q + 0.006 * vec2(psrd(q * 120.0 + sd, 0.0, g), psrd(q * 120.0 + sd + 4.0, 0.0, g));
+    float cf = 7.0;
+    float cn = psrd(qc * cf + sd + 13.0, 0.0, g);
+    float cd = abs(cn) / max(length(g) * cf, 1e-3);
+    float crack = exp(-pow(cd / max(0.8 * px / z, 0.0004), 2.0)) * smoothstep(0.15, 0.55, psrd(q * 3.0 + sd + 3.0, 0.0, g));
+    float sg;
+    float sk = sheetHairs(rot(0.4) * q * 22.0 + 4.0, 0.7, 0.3 * S1.z, 0.01, sd + 61.0, sg);
+    t += S1.z * (crack * 0.22 + sk * (sg < 0.6 ? 0.18 : -0.15));
+  }
+  if (S1.y > 0.0) {
+    float sg;
+    float sk = sheetHairs(q * 34.0 + 3.0, 0.0, 0.35 * S1.y, 0.05, sd + 13.0, sg);
+    t += sk * (sg < 0.75 ? 0.45 : -0.3);
+  }
+  t = sat(t);
+  tv = t;
+  vec3 col = gradAt(curveAt(wrapT(t + u_offset), 2.0));
+  // Relief: the bumps of the surface catching a low light.
+  if (S1.w > 0.0) {
+    psrd(q * 90.0 + sd + 7.0, 0.0, g);
+    vec2 g1 = g;
+    psrd(rot(0.7) * q * 260.0 + sd + 2.0, 0.0, g);
+    vec2 slope = g1 * 0.6 + g * 0.4;
+    float la = S2.x;
+    col *= clamp(1.0 + S1.w * 0.05 * dot(slope, vec2(cos(la), -sin(la))), 0.6, 1.4);
+  }
+  return max(col, 0.0);
+}
 // Folds: smooth sheets curving over one another, like soft fabric or a bent sheet of light. Each
 // has a crisp front edge where the light catches it, fading into deep shade away from the edge (and,
 // for the narrower ones, softly into the background behind), with a soft shadow cast on what lies
@@ -4367,6 +4537,8 @@ void main() {
     col = paperView(p, tv);
   } else if (u_mode == 22) {
     col = sheetView(p, tv);
+  } else if (u_mode == 23) {
+    col = grungeView(p, tv);
 #endif
   } else {
     float t;
@@ -7551,6 +7723,14 @@ void main() {
       S.set([k.light * rad, k.contrast, k.grain, k.fibres], 8);
       S.set([k.specks, k.age, k.angle * rad, k.spread], 16);
       S.set([k.position, k.shadow, cyc(k.speed), k.variety], 20);
+    } else if (mode === 'grunge' && st.grunge) {
+      const k = st.grunge;
+      S.set([R.GRUNGE_SURFACES[k.surface] ?? 0, k.scale, k.contrast, k.grain], 0);
+      S.set([k.grit, k.specks, k.scratches, k.relief], 4);
+      S.set([k.light * rad, k.fade, k.angle * rad, k.position], 8);
+      S.set([k.burn, k.detail, k.warp, cyc(k.speed)], 16);
+      S.set([k.glow, k.lines, k.turn * rad, k.spots], 20);
+      S[14] = Math.max(0, Math.round(k.drift ?? 0));
     } else if (mode === 'seascape' && st.seascape) {
       const k = st.seascape;
       S.set([k.horizon, k.haze, k.waves, cyc(k.speed)], 0);

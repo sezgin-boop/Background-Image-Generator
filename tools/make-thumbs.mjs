@@ -16,7 +16,8 @@ const only = process.argv[3] ? new Set(process.argv[3].split(',')) : null;
 const hashFile = path.join(root, 'js/thumb-hashes.js');
 const old = fs.existsSync(hashFile) ? JSON.parse(fs.readFileSync(hashFile, 'utf8').match(/=\s*(\{[\s\S]*\});/)[1]) : {};
 
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const exe = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p) && fs.statSync(p).isFile());
+const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
 await page.goto(`${base}/studio.html`);
 await page.waitForTimeout(2000);

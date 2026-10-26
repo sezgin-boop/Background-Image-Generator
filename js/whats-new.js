@@ -7,6 +7,26 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-26',
+    date: '2026-10-26',
+    title: 'Grunge textures',
+    summary: 'Grunge textures: twenty-five worn, stained backgrounds like the scanned paper, concrete and plaster textures designers put under their work, in many colors: stained paper, watercolor washes, sponged and suede specks, brushed plaster, corduroy ribs, sprayed fades and grainy light. A new Grunge style in Design makes them in your own colors, and in motion the stains drift slowly over the grain.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Grunge textures',
+        short: 'Twenty-five stained, speckled and brushed textures: paper, concrete, plaster, suede, corduroy, spray and grain.',
+        text: 'Soft textures to put under your words and photos: Powder Blue, Lavender Stain, Kraft Stain, Moss Grunge, Rust Grunge, Concrete and Charcoal Grunge (stained paper and concrete, with fine grain, specks, faint cracks and burnt edges); Mist Wash, Blush Wash and Mint Wash (watercolor washes with drops); Maroon Suede, Mustard Suede, Forest Suede and Sea Salt (sponged and suede specks); Sage Plaster, Terracotta Plaster and Stone Plaster (brushed plaster with chalky strokes); Lime Corduroy and Navy Corduroy (ribs over soft tone); Spray Fade, Sunset Spray and Ink Spray (a fade sprayed in fine specks); and Cobalt Grain, Ember Grain and Violet Grain (bands of light in heavy grain). In motion the stains drift slowly over the still grain, and the light drifts round. In Customize, change the colors, the surface, the size, contrast and roughness of the stains, the grain and speck size, a fade from one side, a band of light, burnt edges, specks, scratches and relief.',
+        presets: ['grunge-powder-blue', 'grunge-maroon-suede', 'grunge-sea-salt', 'grunge-moss', 'grunge-sage-plaster', 'grunge-spray-fade', 'grunge-cobalt-grain', 'grunge-kraft-stain'],
+        try: { type: 'filter', id: 'grunge', label: 'See Grunge textures' },
+      },
+      {
+        icon: 'sparkles', tone: 'mint', title: 'Grunge style',
+        short: 'A new style in Design: a worn, stained surface in your own colors.',
+        text: 'In Design, the Grunge style draws a worn surface from your colors, lightest to darkest. Pick its surface: Stained (soft clouds of tone, like old paper or concrete), Wash (watercolor blotches with darker edges, and drops), Speckle (sponged or suede specks, thicker in the clouds), Plaster (brush strokes and chalky patches), Ribbed (like corduroy), Spray (a fade sprayed in fine specks) or Glow (bands of light in grain). Then set the size, contrast and roughness of the stains, the grain and the size of the specks, a fade across the picture, a band of light, burnt edges, specks of dirt, cracks and scratches, and how much the surface catches a low light.',
+      },
+    ],
+  },
+  {
     id: '2026-10-25',
     date: '2026-10-25',
     title: 'For Claude, and Hueloop in After Effects',
@@ -193,7 +213,7 @@ export const RELEASES = [
       },
       {
         icon: 'sparkles', tone: 'violet', title: 'Create with AI',
-        short: 'Describe a background or add a picture, and AI designs it from the best of 565 presets.',
+        short: 'Describe a background or add a picture, and AI designs it from the best of 590 presets.',
         text: 'At the top of the presets, Create with AI turns a few words into a finished background. The AI reads every preset (what it is made of and its mood), opens the best starting point and then reshapes its colors, light, density and motion into what you asked for, and names it. Or add a reference picture (pick one, drop it or paste it): the AI looks at it, picks the closest kind of design (or starts from a blank canvas), rebuilds it to match: places the light and dark where the picture has them, adds glass like reeded ribs, removes objects the picture doesn’t have and matches its colors, measured from the picture, its grain and glow; then it checks its result against your picture and corrects it once, and Make it closer runs another round whenever you want; add a few words to change something. Save it to My designs, ask for another one, or Undo to go back. On phones it is at the top of the Presets tool. Each design counts as one of your AI designs for the day: 1 with a free account and 10 with Pro, shared with With AI in Customize.',
       },
     ],
@@ -1002,6 +1022,7 @@ const FEATURES = {
   paper: '2026-10-21',
   sheet: '2026-10-21',
   sheets: '2026-10-21',
+  grunge: '2026-10-26',
   longexp: '2026-10-19',
   cosmic: '2026-10-13',
   fluted: '2026-10-13',
