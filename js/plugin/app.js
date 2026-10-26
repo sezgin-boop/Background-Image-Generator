@@ -206,7 +206,10 @@ async function main() {
     const box = preview.parentElement;
     const pad = parseFloat(getComputedStyle(box).paddingLeft) + parseFloat(getComputedStyle(box).paddingRight);
     const maxW = box.clientWidth - pad - 2;
-    const maxH = 190;
+    // As tall as the panel can spare: smaller in a short panel (which then scrolls), bigger beside
+    // the presets in a wide one.
+    const vh = window.innerHeight || 600;
+    const maxH = window.innerWidth >= 620 ? Math.max(110, Math.min(300, vh * 0.42)) : Math.max(96, Math.min(240, vh * (vh < 640 ? 0.26 : 0.3)));
     let w = maxW;
     let hh = w / aspect;
     if (hh > maxH) {
@@ -216,11 +219,16 @@ async function main() {
     preview.style.width = `${Math.round(w)}px`;
     preview.style.height = `${Math.round(hh)}px`;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    size = { width: Math.max(2, Math.round(w * dpr)), height: Math.max(2, Math.round(hh * dpr)) };
+    const next = { width: Math.max(2, Math.round(w * dpr)), height: Math.max(2, Math.round(hh * dpr)) };
+    // The body grows and shrinks with its content when the whole panel scrolls: only a new size
+    // clears the canvas.
+    if (next.width === size.width && next.height === size.height && canvas.width === next.width) return;
+    size = next;
     canvas.width = size.width;
     canvas.height = size.height;
   }
   new ResizeObserver(layoutPreview).observe(document.body);
+  window.addEventListener('resize', layoutPreview);
   let lastFrame = 0;
   function frame(now) {
     requestAnimationFrame(frame);
@@ -483,6 +491,10 @@ async function main() {
     document.querySelectorAll('.pl-tab').forEach((x) => x.classList.toggle('active', x === b));
     paintBody();
     body.scrollTop = 0;
+    // When the whole panel scrolls (a short one), a new tab starts just under the tabs.
+    const tabs = document.querySelector('.pl-tabs');
+    const scroller = document.scrollingElement;
+    if (scroller && scroller.scrollTop > tabs.offsetTop) scroller.scrollTop = tabs.offsetTop;
   }));
 
   // Thumbnails for designs without a ready-made picture, drawn a few at a time.

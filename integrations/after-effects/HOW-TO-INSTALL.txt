@@ -3,10 +3,24 @@ Hueloop for After Effects
 Needs After Effects 2023 or newer, on a Mac or a Windows PC, and an internet connection.
 
 Mac:     double-click install-mac.command
-         (if macOS won't open it: right-click it, choose Open, then Open again)
+         macOS says it "can't be verified" (Hueloop isn't signed by Apple yet). To open it:
+           1. Press Done (not Move to Trash).
+           2. Open System Settings > Privacy & Security, scroll down to Security,
+              and press "Open Anyway" next to install-mac.command. Enter your password.
+           3. Press Open Anyway once more. The installer runs in Terminal.
+         Or skip all that: open Terminal and paste
+           curl -fsSL https://hueloop.app/install/mac.sh | bash
+
 Windows: double-click install-windows.cmd
+         If Windows says it protected your PC: More info, then Run anyway.
+         Or open PowerShell and paste
+           irm https://hueloop.app/install/windows.ps1 | iex
 
 Then restart After Effects and open Window > Extensions > Hueloop.
+
+Use Claude? The installer offers to add "Hueloop for Claude.mcpb" (in this folder) to the Claude
+desktop app too. It is the same panel driven by Claude: ask "put a slow dark-blue background under
+Main title" and Claude does it in your comp. You can also double-click the .mcpb file any time.
 
 Pick a background, and press Add to comp: it is rendered at the comp's size and frame rate,
 saved in "Hueloop Backgrounds" next to your project, and added as the bottom layer, looping for
