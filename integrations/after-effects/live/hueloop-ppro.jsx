@@ -146,6 +146,51 @@ function hlSelected(seq) {
   return out;
 }
 
+/** Seconds from ticks, to a thousandth (for the panel). */
+function hlSecs(ticks) {
+  return Math.round(Number(ticks) / HL_TICKS * 1000) / 1000;
+}
+
+/** Ticks on the frame nearest to `ticks`. */
+function hlSnap(seq, ticks) {
+  var tb = hlTimebase(seq);
+  return Math.round(ticks / tb) * tb;
+}
+
+/** The sequence's In and Out marks (I and O), in ticks: { start, end }, or null when none are set. */
+function hlMarks(seq) {
+  var end = Number(seq.end);
+  var half = hlTimebase(seq) / 2;
+  var a = NaN;
+  var b = NaN;
+  try { a = seq.getInPointAsTime ? Number(seq.getInPointAsTime().ticks) : parseFloat(seq.getInPoint()) * HL_TICKS; } catch (e) { /* none */ }
+  try { b = seq.getOutPointAsTime ? Number(seq.getOutPointAsTime().ticks) : parseFloat(seq.getOutPoint()) * HL_TICKS; } catch (e) { /* none */ }
+  if (!(a > 0)) a = 0;
+  if (!(b > a && b <= end + half)) b = end;
+  if ((a <= half && b >= end - half) || b - a < 2 * half) return null;
+  return { start: a, end: b };
+}
+
+/** The time the selected clips cover (other than Hueloop's own): { start, end } in ticks, or null. */
+function hlPicked(seq) {
+  var sel;
+  try {
+    sel = seq.getSelection();
+  } catch (e) {
+    return null;
+  }
+  if (!sel || !sel.length) return null;
+  var start = Infinity;
+  var end = 0;
+  for (var i = 0; i < sel.length; i++) {
+    var c = sel[i];
+    if (!c || !c.start || hlShareOf(c)) continue;
+    start = Math.min(start, Number(c.start.ticks));
+    end = Math.max(end, Number(c.end.ticks));
+  }
+  return end > start ? { start: start, end: end } : null;
+}
+
 function hlTrackOf(seq, clip) {
   var vt = seq.videoTracks;
   for (var t = 0; t < vt.numTracks; t++) {
@@ -169,7 +214,13 @@ function hlBusy(track, from, until) {
 function hlTracksOf(seq) {
   var out = [];
   var vt = seq.videoTracks;
-  for (var i = 0; i < vt.numTracks; i++) out.push({ index: i, name: 'V' + (i + 1), clips: vt[i].clips.numItems });
+  for (var i = 0; i < vt.numTracks; i++) {
+    // Where its clips are (seconds), so the panel knows which tracks are free for a stretch of time.
+    var cl = vt[i].clips;
+    var spans = [];
+    for (var j = 0; j < cl.numItems && j < 300; j++) spans.push([hlSecs(cl[j].start.ticks), hlSecs(cl[j].end.ticks)]);
+    out.push({ index: i, name: 'V' + (i + 1), clips: cl.numItems, spans: spans });
+  }
   return out;
 }
 
@@ -178,11 +229,14 @@ function hlComp() {
     var s = hlActiveSeq();
     if (!s) return hlJson({ comp: null });
     var sel = hlSelected(s);
+    var picked = hlPicked(s);
     return hlJson({
       comp: {
         id: s.sequenceID, name: s.name, width: s.frameSizeHorizontal, height: s.frameSizeVertical, fps: hlFps(s),
         duration: Number(s.end) / HL_TICKS, tracks: hlTracksOf(s),
-        selected: sel.length ? { name: sel[0].clip.name, share: sel[0].share, track: sel[0].track } : null
+        selected: sel.length ? { name: sel[0].clip.name, share: sel[0].share, track: sel[0].track } : null,
+        marks: hlMarksSecs(s),
+        picked: picked ? { start: hlSecs(picked.start), end: hlSecs(picked.end) } : null
       }
     });
   } catch (e) {
@@ -267,7 +321,17 @@ function hlLay(seq, track, item, from, until) {
   var at = from;
   var out = [];
   for (var n = 0; n < HL_MAX_COPIES; n++) {
+    // The last one is cut to end on time before it goes in, so it never covers a clip after it.
+    var rest = until - at;
+    var cut = hlLength(item) > rest + half;
+    if (cut && !hlSetOut(item, rest)) {
+      if (hlBusy(track, until, at + hlLength(item))) throw new Error('Premiere Pro couldn\u2019t cut the loop to fit before the clip after it. Pick an empty track, or New track.');
+      cut = false;
+    }
     track.overwriteClip(item, hlTime(at));
+    if (cut) {
+      try { item.clearOutPoint(); } catch (e) { /* stays cut: only new clips of it are */ }
+    }
     var c = hlClipAt(track, item, at, half);
     if (!c) throw new Error('Premiere Pro didn’t place the clip.');
     out.push(c);
@@ -283,16 +347,32 @@ function hlLay(seq, track, item, from, until) {
   return out;
 }
 
+/** A project item's length in ticks (its In to its Out), or 0 if Premiere Pro won't say. */
+function hlLength(item) {
+  try {
+    return Number(item.getOutPoint(4).ticks) - Number(item.getInPoint(4).ticks);
+  } catch (e) {
+    return 0;
+  }
+}
+
+/** Set a project item's Out point `ticks` after its In (clips made from it then end there). */
+function hlSetOut(item, ticks) {
+  try {
+    item.setOutPoint(ticks / HL_TICKS, 4);
+  } catch (e) {
+    try { item.setOutPoint(hlTime(ticks), 4); } catch (e2) { return false; }
+  }
+  var len = hlLength(item);
+  return !len || Math.abs(len - ticks) < HL_TICKS / 100;
+}
+
 /**
  * A still comes in at Premiere Pro's default length (5 s): it's made `ticks` long instead, so it's
  * one clip over the whole stretch (if this Premiere Pro won't, it's laid copy after copy).
  */
 function hlStillLength(item, ticks) {
-  try {
-    item.setOutPoint(ticks / HL_TICKS, 4);
-  } catch (e) {
-    try { item.setOutPoint(hlTime(ticks), 4); } catch (e2) { /* its own length */ }
-  }
+  hlSetOut(item, ticks);
 }
 
 /** The Hueloop loop a change is for: the one Claude named ({ replaceItem, track }), or the selected one. */
@@ -419,10 +499,15 @@ function hlImport(o) {
         until = stretch.stop || from + Math.max(o.loopSecs || 10, 10) * HL_TICKS;
         replaced = true;
       } else {
-        until = Math.max(Number(seq.end), Math.max(o.loopSecs || 0, 10) * HL_TICKS);
+        // A stretch of the timeline (In to Out, the selected clips', or one typed in), or all of it.
+        if (o.range) {
+          from = hlSnap(seq, o.range.from * HL_TICKS);
+          until = hlSnap(seq, o.range.until * HL_TICKS);
+          if (!(until > from)) throw new Error('That stretch of the timeline is empty: its end has to come after its start.');
+        } else until = Math.max(Number(seq.end), Math.max(o.loopSecs || 0, 10) * HL_TICKS);
         trackIndex = o.track >= 0 ? o.track : hlNewTrack(seq);
         if (trackIndex >= vt.numTracks) throw new Error('That video track isn’t in the sequence any more.');
-        if (hlBusy(vt[trackIndex], from, until)) throw new Error('V' + (trackIndex + 1) + ' has clips. Pick an empty track, or New track.');
+        if (hlBusy(vt[trackIndex], from, until)) throw new Error('V' + (trackIndex + 1) + ' has clips ' + (o.range ? 'in that stretch' : 'there') + '. Pick an empty track, or New track.');
       }
       if (o.image) hlStillLength(item, until - from);
       clips = hlLay(seq, vt[trackIndex], item, from, until);
@@ -515,6 +600,11 @@ function hlLoopsOf(seq) {
   return out;
 }
 
+function hlMarksSecs(seq) {
+  var m = hlMarks(seq);
+  return m ? { start: hlSecs(m.start), end: hlSecs(m.end) } : null;
+}
+
 function hlComps() {
   try {
     var list = app.project.sequences;
@@ -524,7 +614,7 @@ function hlComps() {
       var s = list[i];
       out.push({
         id: s.sequenceID, name: s.name, width: s.frameSizeHorizontal, height: s.frameSizeVertical, fps: hlFps(s),
-        duration: Number(s.end) / HL_TICKS, active: !!active && active.sequenceID === s.sequenceID,
+        duration: Number(s.end) / HL_TICKS, active: !!active && active.sequenceID === s.sequenceID, inOut: hlMarksSecs(s),
         tracks: hlTracksOf(s), hueloopLayers: hlLoopsOf(s)
       });
     }

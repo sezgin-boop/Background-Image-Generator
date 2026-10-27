@@ -33,12 +33,13 @@
     .pg-tl-ruler { display: flex; justify-content: space-between; margin-left: 30px; color: var(--muted); font: 500 10px ui-monospace, Menlo, monospace; }
     .pg-tl-row { display: flex; align-items: center; gap: 8px; height: 30px; }
     .pg-tl-row b { flex: none; width: 22px; color: var(--muted); font: 600 11px Inter, sans-serif; }
-    .pg-tl-clip, .pg-tl-loops { flex: 1; height: 100%; border-radius: 6px; }
+    .pg-tl-clip { flex: 1; height: 100%; border-radius: 6px; }
     .pg-tl-clip { display: flex; align-items: center; padding: 0 9px; overflow: hidden; font: 600 11px Inter, sans-serif; white-space: nowrap; }
     .pg-tl-clip.title { flex: 0 0 55%; margin-left: 20%; background: #6b5bd6; color: #fff; }
     .pg-tl-clip.foot { background: #2f6e8c; color: #dff3ff; }
-    .pg-tl-loops { display: flex; gap: 2px; }
-    .pg-tl-loops i { flex: 1; border-radius: 4px; background: linear-gradient(90deg, #7c5cff, #c55cf0 55%, #ff5e8a); }
+    .pg-tl-clip.loop { flex: 0 0 55%; margin-left: 20%; background: linear-gradient(90deg, #7c5cff, #c55cf0 55%, #ff5e8a); color: #fff; }
+    .pg-tl-marks { position: relative; height: 5px; margin: -2px 0 -2px 30px; }
+    .pg-tl-marks i { position: absolute; top: 0; bottom: 0; left: 20%; width: 55%; border-radius: 3px; background: rgba(255, 255, 255, 0.32); }
     .pg-app .pg-tl-note { margin: 2px 0 0 30px; color: var(--muted); font-size: 11.5px; }
     .pg-head { display: flex; align-items: center; gap: 14px; }
     .pg-icon { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 14px; background: #15151c; box-shadow: inset 0 0 0 1px var(--line-2); }
@@ -150,10 +151,11 @@
             <span class="pg-icon ae" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="11" fill="#2a0a3f" stroke="#e77bff" stroke-opacity="0.35" stroke-width="1.5"/><text x="24" y="31.5" text-anchor="middle" font-family="Outfit, Inter, system-ui, sans-serif" font-weight="700" font-size="21" letter-spacing="-0.5" fill="#e77bff">Pr</text></svg></span>
             <div><h2>Hueloop for Premiere Pro</h2><span class="pg-badge">New · same download</span><a class="pg-with" href="#claude"><svg viewBox="0 0 24 24"><path d="M13.60 11.93L20.58 11.64M13.36 12.85L19.11 16.45M12.79 13.39L16.51 19.96M12.17 13.59L13.01 21.47M11.36 13.47L8.26 20.54M10.70 12.94L5.17 16.95M10.40 12.03L1.65 12.19M10.55 11.33L4.03 8.31M11.24 10.59L6.95 2.61M12.03 10.40L12.17 2.77M12.95 10.71L16.96 5.32M13.45 11.32L20.11 8.21" fill="none" stroke="#d97757" stroke-width="2.3" stroke-linecap="round"/></svg>Works with Claude</a></div>
           </div>
-          <p>The same panel, in Premiere Pro. Pick a background and press <b>Add to sequence</b>: it’s made at your sequence’s size and frame rate and laid on an empty video track, copy after copy, for the whole sequence, with no gap between them. One install puts Hueloop in both apps.</p>
+          <p>The same panel, in Premiere Pro. Pick a background and press <b>Add to sequence</b>: it’s made at your sequence’s size and frame rate and goes on a video track as one seamless clip, for the whole sequence or just the part you choose. One install puts Hueloop in both apps.</p>
           <ul class="pg-list">
-            <li>It only goes on empty tracks (or a new track on top), so it never overwrites a clip you cut</li>
-            <li>A quick version is on your timeline in seconds; full quality replaces it in every copy by itself</li>
+            <li>Choose how long: the whole sequence, between your In and Out marks, under the clips you select, or from a time for so many seconds</li>
+            <li>It only goes where a track is empty (or on a new track on top), so it never overwrites a clip you cut</li>
+            <li>A quick version is on your timeline in seconds; full quality replaces it by itself</li>
             <li>Select one of its clips and press <b>Replace it</b>: the whole stretch updates</li>
             <li>A new sequence in any size (16:9, 9:16, 4:5, 1:1), a video loop or a still image, Ask Claude, Customize and Send from the Studio</li>
           </ul>
@@ -163,12 +165,13 @@
             <span class="pg-meta">Premiere Pro 2023 or newer · the same zip as After Effects · free</span>
           </div>
         </div>
-        <div class="pg-tl" role="img" aria-label="A Premiere Pro timeline: the title on V3, the Hueloop background laid copy after copy on V2, and the footage on V1">
+        <div class="pg-tl" role="img" aria-label="A Premiere Pro timeline: In and Out marked under the title on V3, the Hueloop background as one clip on V2 between them, and the footage on V1">
           <div class="pg-tl-ruler"><span>00:00</span><span>00:10</span><span>00:20</span><span>00:30</span></div>
+          <div class="pg-tl-marks"><i></i></div>
           <div class="pg-tl-row"><b>V3</b><span class="pg-tl-clip title">LAUNCH DAY</span></div>
-          <div class="pg-tl-row"><b>V2</b><span class="pg-tl-loops"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          <div class="pg-tl-row"><b>V2</b><span class="pg-tl-clip loop">Hueloop · Phantom Arc</span></div>
           <div class="pg-tl-row"><b>V1</b><span class="pg-tl-clip foot">interview.mov</span></div>
-          <p class="pg-tl-note">Hueloop · Phantom Arc (loop) × 6, end to end</p>
+          <p class="pg-tl-note">One clip, In to Out: exactly under the title</p>
         </div>
       </article>
 

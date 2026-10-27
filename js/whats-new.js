@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-27',
+    date: '2026-10-27',
+    title: 'Premiere Pro: just the part of the timeline you want',
+    summary: 'In Premiere Pro, a background no longer has to cover the whole sequence. Choose its length in the panel: between your In and Out marks, under the clips you select, or from a time for so many seconds. And it’s one clip, not many short copies.',
+    items: [
+      {
+        icon: 'film', tone: 'violet', title: 'Choose how long it is on the timeline',
+        short: 'Whole sequence, In to Out, the selected clips’ time, or a start and a length: one clip, right where you want it.',
+        text: 'In the Premiere Pro panel, Length sets how much of the timeline the background covers. Whole sequence, as before; In to Out, between the marks you set with I and O; Selected clips, from the start of the first clip you select to the end of the last (select your interview, and the background sits exactly under it); or Custom, from a time (like 0:12) for so many seconds. The panel then picks the lowest track that’s empty for that stretch, even one with clips elsewhere, and the background is cut to end exactly on time, so it never covers the clip after it. It’s one clip: Premiere Pro can’t loop a clip, so the file itself plays the loop over and over, seamlessly. Stills work the same way. Claude can do it too: ask for a background between the In and Out marks, or from one time to another.',
+        try: { type: 'link', href: '/plugins#premiere', label: 'Get it' },
+      },
+    ],
+  },
+  {
     id: '2026-10-26',
     date: '2026-10-26',
     title: 'Grunge textures, and Hueloop in Premiere Pro',

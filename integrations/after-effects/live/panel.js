@@ -275,6 +275,7 @@
         width: Math.floor(Number(m.width) || 0),
         height: Math.floor(Number(m.height) || 0),
         replaceItem: PPRO ? String(m.replaceItem || '').slice(0, 80) : '',
+        range: m.range && !nc ? { from: num(m.range.from, 0, 86400), until: num(m.range.until, 0, 86400) } : null,
         newComp: nc ? { name: String(nc.name || 'Hueloop').slice(0, 80), width: num(nc.width, 4, 30000), height: num(nc.height, 4, 30000), fps: num(nc.fps, 1, 120), duration: num(nc.duration, 0.1, 10800) } : null,
       });
     },
@@ -351,12 +352,15 @@
     },
     {
       name: 'hueloop_add_background',
-      description: 'Put a Hueloop background into an After Effects comp as its bottom layer, or a Premiere Pro sequence on an empty video track (copies end to end for the whole sequence): rendered at its size and frame rate as a seamless loop, saved next to the project. Start from a preset, words (describe), or the background open in the panel, then optionally change, recolor, retime and set settings. Large ones get a quick version at once that is swapped for full quality when ready. Returns where it went, and a brief with the colors and which text color reads on it, to design what goes on top.',
+      description: 'Put a Hueloop background into an After Effects comp as its bottom layer, or a Premiere Pro sequence on a video track (one clip for the whole sequence, or for a stretch of it: its In and Out marks, or from and to a time): rendered at its size and frame rate as a seamless loop, saved next to the project. Start from a preset, words (describe), or the background open in the panel, then optionally change, recolor, retime and set settings. Large ones get a quick version at once that is swapped for full quality when ready. Returns where it went, and a brief with the colors and which text color reads on it, to design what goes on top.',
       inputSchema: {
         type: 'object',
         properties: {
           comp: { type: 'string', description: 'The comp or sequence by name (or id); leave out for the one open in the app.' },
-          track: { type: 'integer', minimum: 1, description: 'Premiere Pro only: the video track (1 = V1); it must be empty. Leave out for the lowest empty track (or a new track on top).' },
+          track: { type: 'integer', minimum: 1, description: 'Premiere Pro only: the video track (1 = V1); it must be empty where the background goes. Leave out for the lowest one that is (or a new track on top).' },
+          in_out: { type: 'boolean', description: 'Premiere Pro only: just between the sequence\u2019s In and Out marks (list_comps shows them as inOut).' },
+          from_seconds: { type: 'number', minimum: 0, description: 'Premiere Pro only: where on the timeline it starts, in seconds (default 0).' },
+          to_seconds: { type: 'number', description: 'Premiere Pro only: where it ends, in seconds (default: the end of the sequence).' },
           new_comp: {
             type: 'object', description: 'Make a new comp or sequence instead.',
             properties: { name: { type: 'string' }, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, fps: { type: 'number', default: 30 }, duration: { type: 'number', description: 'Seconds; default: at least 10 s, whole loops.' } },
@@ -442,16 +446,35 @@
   }
 
   /** Premiere Pro: the video track Claude named (1 = V1), which must be empty; else the lowest empty one, else a new one (-1). */
-  function trackFor(seq, want) {
+  function trackFor(seq, want, range) {
     var tracks = seq.tracks || [];
+    // Free: no clips in the stretch it goes in (or, for the whole sequence, none at all).
+    var busy = function (t) {
+      if (!range || !t.spans) return t.clips > 0;
+      return t.spans.some(function (x) { return x[0] < range.until - 0.001 && x[1] > range.from + 0.001; });
+    };
     if (want) {
       var t = tracks[Math.floor(want) - 1];
       if (!t) throw new Error('“' + seq.name + '” has no V' + Math.floor(want) + '. Its video tracks: ' + tracks.map(function (x) { return x.name; }).join(', ') + '.');
-      if (t.clips) throw new Error(t.name + ' in “' + seq.name + '” has clips: a background never goes over them. Pick an empty track or leave track out.');
+      if (busy(t)) throw new Error(t.name + ' in “' + seq.name + '” has clips' + (range ? ' in that stretch' : '') + ': a background never goes over them. Pick an empty track or leave track out.');
       return t.index;
     }
-    var empty = tracks.filter(function (x) { return !x.clips; })[0];
+    var empty = tracks.filter(function (x) { return !busy(x); })[0];
     return empty ? empty.index : -1;
+  }
+
+  /** Premiere Pro: the stretch of the sequence Claude asked for, { from, until } in seconds, or null for all of it. */
+  function rangeFor(seq, a) {
+    if (!PPRO) return null;
+    if (a.in_out) {
+      if (!seq.inOut) throw new Error('“' + seq.name + '” has no In and Out marks. Ask the person to mark them (I and O on the timeline), or give from_seconds and to_seconds.');
+      return { from: seq.inOut.start, until: seq.inOut.end };
+    }
+    if (a.from_seconds == null && a.to_seconds == null) return null;
+    var from = Math.max(0, Number(a.from_seconds) || 0);
+    var until = a.to_seconds != null ? Number(a.to_seconds) : Math.max(seq.duration || 0, from + 10);
+    if (!(until > from)) throw new Error('to_seconds has to come after from_seconds.');
+    return { from: from, until: until };
   }
 
   /** What Claude asked to change, in the page's words. */
@@ -482,7 +505,8 @@
       }
       return listComps().then(function (list) {
         var c = findComp(list, a.comp);
-        return toPage('add', Object.assign(designArgs(a), { comp: { id: c.id, width: c.width, height: c.height, fps: c.fps }, track: PPRO ? trackFor(c, a.track) : 0 }), 900000);
+        var range = rangeFor(c, a);
+        return toPage('add', Object.assign(designArgs(a), { comp: { id: c.id, width: c.width, height: c.height, fps: c.fps }, track: PPRO ? trackFor(c, a.track, range) : 0, range: range }), 900000);
       });
     },
     change: function (a) {

@@ -177,15 +177,72 @@ try {
   check(s.tracks.length === 4 && s.tracks[3].length === 1 && Math.abs(s.tracks[3][0].end - 30) < 1e-6, 'Still image on a new track: one clip over the whole sequence (not 5 s ones)');
   await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
 
+  // Just a stretch of the timeline. A title on a new V5 from 20 to 30 s; V1 to V4 are full.
+  await page.frames().find((f) => f.url().includes('/ae'))?.evaluate(() => localStorage.removeItem('hueloop:usage'));
+  await page.evaluate(() => {
+    const s = window.__seq;
+    s._addTrack();
+    s._tracks[4].overwriteClip(window.__footage('/Users/me/Work/title.mov', 10), window.__at(20));
+    s._marks = [5, 15];
+  });
+  // In to Out (5 to 15 s): V5 is free there, so it's picked; the loop is cut to end at 15 s.
+  await fr.locator('.pl-span option[value="marks"]:not([disabled])', { hasText: '0:05–0:15' }).waitFor({ state: 'attached', timeout: 10000 });
+  await fr.locator('.pl-span').selectOption('marks');
+  check((await fr.locator('.pl-track').inputValue()) === '4', 'In to Out: V5 is free there (its clip is later), so it’s picked');
+  await fr.locator('#insert').click();
+  await fr.locator('#toast', { hasText: /(Added to|Full quality is in) Main edit/ }).waitFor({ timeout: 600000 });
+  await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
+  s = await tracks();
+  let bg = s.tracks[4].filter((c) => /Hueloop/.test(c.item));
+  check(bg.length === n(4) && seamless(bg) && Math.abs(bg[0].start - 5) < 1e-6 && Math.abs(bg.at(-1).end - 15) < 1e-6 && s.tracks[4].some((c) => c.item === 'title.mov' && c.start === 20 && c.end === 30),
+    `In to Out: ${avc ? 'one clip' : 'copies'} from 0:05 to 0:15 on V5, the title after it untouched (${JSON.stringify(bg.map((c) => [c.start, c.end]))})`);
+
+  // The selected clips' time: the title (20 to 30 s). V5 has it there, so a new track on top.
+  await page.evaluate(() => { window.__selection = [window.__seq._tracks[4]._clips.find((c) => c.name === 'title.mov')]; });
+  await fr.locator('.pl-span option[value="picked"]:not([disabled])', { hasText: '0:20–0:30' }).waitFor({ state: 'attached', timeout: 10000 });
+  await fr.locator('.pl-span').selectOption('picked');
+  check((await fr.locator('.pl-track').inputValue()) === '-1', 'Selected clips: every track has clips there, so a new track on top');
+  await fr.locator('#insert').click();
+  await fr.locator('#toast', { hasText: /(Added to|Full quality is in) Main edit/ }).waitFor({ timeout: 600000 });
+  await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
+  await page.evaluate(() => { window.__selection = []; });
+  s = await tracks();
+  check(s.tracks.length === 6 && s.tracks[5].length >= 1 && Math.abs(s.tracks[5][0].start - 20) < 1e-6 && Math.abs(s.tracks[5].at(-1).end - 30) < 1e-6, 'Selected clips: on a new V6, from 0:20 to 0:30, under the title’s time exactly');
+
+  // Custom, as a still: from 0:16 for 3 s, in the gap on V5.
+  await fr.locator('.seg-btn', { hasText: 'Still image' }).click();
+  await fr.locator('.pl-span').selectOption('custom');
+  await fr.locator('.pl-span-custom input[type="text"]').fill('0:16');
+  await fr.locator('.pl-span-custom input[type="number"]').fill('3');
+  check((await fr.locator('.pl-track').inputValue()) === '4', 'Custom: V5 is free from 0:16 to 0:19');
+  await fr.locator('#insert:has-text("Add still to sequence")').click();
+  await fr.locator('#toast', { hasText: /Still added to Main edit · V5/ }).waitFor({ timeout: 120000 });
+  s = await tracks();
+  const still = s.tracks[4].filter((c) => c.start === 16);
+  check(still.length === 1 && Math.abs(still[0].end - 19) < 1e-6, 'Custom: a still from 0:16 to 0:19 on V5, one clip');
+  await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
+  await fr.locator('.pl-span').selectOption('all');
+
+  // Claude: between the In and Out marks. V5 has a background there now; V6 is free.
+  r = await call('hueloop_add_background', { preset: 'aurora', loop_seconds: 3, in_out: true, name: 'Marked Aurora' });
+  await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
+  s = await tracks();
+  bg = s.tracks[5].filter((c) => /Marked Aurora/.test(c.item));
+  check(!r.isError && bg.length >= 1 && Math.abs(bg[0].start - 5) < 1e-6 && Math.abs(bg.at(-1).end - 15) < 1e-6, `Claude: in_out puts it on V6 from 0:05 to 0:15 (${r.isError ? r.content[0].text : bg.length})`);
+  r = await call('hueloop_add_background', { preset: 'aurora', from_seconds: 18, to_seconds: 25, track: 5 });
+  check(r.isError && /has clips in that stretch/.test(r.content[0].text), 'Claude: a track with clips in that stretch is refused');
+  check(await page.evaluate(() => window.__clobbered.length === 0), `no clip was ever partly covered (${await page.evaluate(() => window.__clobbered.join(', '))})`);
+  await page.evaluate(() => { window.__seq._marks = null; });
+
   // A new sequence: made from the loop, at its size and frame rate, at least 10 s long. (This is the
   // sixth background today: the free plan's 5 a day are counted again from zero first.)
   await page.evaluate(() => { window.__newSeqFps = 24; });
   await page.frames().find((f) => f.url().includes('/ae'))?.evaluate(() => localStorage.removeItem('hueloop:usage'));
   await fr.locator('.seg-btn', { hasText: 'New sequence' }).click();
-  await fr.locator('.pl-select:not(.pl-fps):not(.pl-track)').selectOption('720');
+  await fr.locator('.pl-target-info .pl-select:not(.pl-fps)').selectOption('720');
   await fr.locator('.pl-fps').selectOption('24');
   await fr.locator('#insert:has-text("Create sequence and add")').click();
-  await fr.locator('#toast', { hasText: /Added to/ }).waitFor({ timeout: 600000 });
+  await fr.locator('#toast', { hasText: /Added to (?!Main edit)/ }).waitFor({ timeout: 600000 });
   s = await tracks('active');
   check(s.name !== 'Main edit' && s.w === 1280 && s.h === 720, `New sequence: made and opened at 1280 × 720 (${s.name}, ${s.w} × ${s.h})`);
   check(s.tracks[0].length === n(4) && seamless(s.tracks[0]) && Math.abs(s.tracks[0].at(-1).end - 12) < 1e-6, `it holds whole loops, at least 10 s (${s.tracks[0].length} clip(s))`);
