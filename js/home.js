@@ -4,7 +4,7 @@
 
 import { Renderer } from './renderer.js';
 import { renderFrame } from './frame.js';
-import { SCENE_PRESETS, PRESET_CATEGORIES } from './presets.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES, NEW_PRESETS } from './presets.js';
 import { hydrate, clone } from './state.js';
 import { hueShifter } from './variations.js';
 import { animate, normalizeTracks } from './keyframes.js';
@@ -1186,8 +1186,11 @@ function setupGallery() {
   const gallery = $('#gallery');
   const more = $('#gallery-more');
   const filters = $('#filters');
-  const PAGE = matchMedia('(max-width: 640px)').matches ? 8 : 12;
-  let filter = 'all';
+  const phone = matchMedia('(max-width: 640px)').matches;
+  const PAGE = phone ? 8 : 12;
+  // On a phone the gallery opens on the new presets, newest first.
+  const newest = NEW_PRESETS.map((p) => p.id);
+  let filter = phone && newest.length ? 'new' : 'all';
   let shown = PAGE;
   const cards = new Map();
   const hoverCanvas = { el: null };
@@ -1267,7 +1270,7 @@ function setupGallery() {
   }
 
   function render(animate) {
-    const list = order.filter((id) => filter === 'all' || byId.get(id).tags?.includes(filter));
+    const list = filter === 'new' ? newest : order.filter((id) => filter === 'all' || byId.get(id).tags?.includes(filter));
     const visible = list.slice(0, shown);
     const before = new Set(gallery.children);
     gallery.replaceChildren(...visible.map(card));

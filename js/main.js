@@ -7,7 +7,7 @@ import { offerBanner, rememberTool } from './app-install.js';
 import { Store, hydrate, clone, decodeShare, encodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
-import { SCENE_PRESETS } from './presets.js';
+import { SCENE_PRESETS, NEW_PRESETS } from './presets.js';
 import { createFavorites } from './favorites.js';
 import { createAccount } from './account.js';
 import { createAccountDialog } from './ui/account-dialog.js';
@@ -38,7 +38,7 @@ import { aiCreator } from './ui/ai-create.js';
 import { createWhatsNew } from './ui/whats-new-dialog.js';
 import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
-import { createPhoneStudio } from './ui/phone-studio.js';
+import { createPhoneStudio, PHONE } from './ui/phone-studio.js';
 import { createTour } from './ui/tour.js';
 import { track } from './track.js';
 
@@ -91,8 +91,10 @@ async function initialState() {
   } catch {
     /* storage unavailable */
   }
-  // A first visit opens on a showpiece that moves (the home page's first), not a quiet one.
-  return { state: presetState(SCENE_PRESETS.find((p) => p.id === FIRST_PRESET) || SCENE_PRESETS[0]), from: 'default' };
+  // A first visit opens on a showpiece that moves (the home page's first), not a quiet one; on a
+  // phone, on the newest preset.
+  const first = (window.matchMedia(PHONE).matches && NEW_PRESETS[0]) || SCENE_PRESETS.find((p) => p.id === FIRST_PRESET) || SCENE_PRESETS[0];
+  return { state: presetState(first), from: 'default' };
 }
 
 function showFatal(message) {

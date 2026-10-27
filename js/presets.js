@@ -2302,8 +2302,6 @@ export const SCENE_PRESETS = [
   grungePreset('grunge-ink-spray', 'Ink Spray', ['#f2efe8', '#1d2a4a'], { surface: 'spray', fade: 1, angle: -60, position: 0.1, contrast: 0.5, grain: 0.95, grit: 0.45, specks: 0, relief: 0, burn: 0, seed: 41 }),
   grungePreset('grunge-ember-grain', 'Ember Grain', ['#ffe0b0', '#ff8a3c', '#c2341c', '#4a0d0a', '#120403'], { surface: 'glow', scale: 0.5, contrast: 0.5, grain: 0.55, grit: 0.3, turn: 50, specks: 0, relief: 0, burn: 0.25, seed: 15 }),
   grungePreset('grunge-violet-grain', 'Violet Grain', ['#f0dcff', '#b67ef0', '#6a32c0', '#2a0f5c', '#0b0420'], { surface: 'glow', scale: 0.6, contrast: 0.5, grain: 0.5, grit: 0.3, turn: -30, specks: 0, relief: 0, burn: 0.2, seed: 33 }),
-  { ...grungePreset('grunge-acid-denim', 'Acid Denim', ['#e6edf3', '#b9cde0', '#7a9cc0', '#4a6f98'], { surface: 'ribbed', turn: 45, lines: 0.8, contrast: 0.8, scale: 0.45, grain: 0.6, relief: 0.3, specks: 0.05, burn: 0, seed: 8 }), added: '2026-10-27' },
-  { ...grungePreset('grunge-patina', 'Patina Wall', ['#cfe0d4', '#8fb3a8', '#5d7f86', '#3d4f6e', '#1f2440'], { scale: 0.4, contrast: 0.6, grain: 0.6, detail: 0.6, scratches: 0.6, burn: 0.45, specks: 0.25, relief: 0.4, warp: 0.35, seed: 52 }), added: '2026-10-27' },
   // Analog
   analogPreset('analog-cyanotype', 'Cyanotype', ['#f1ead6', '#c9cfd0', '#4f6f9a', '#1d3570', '#12224d'], { spread: 0.45, contrast: 0.6, streaks: 0.5, detail: 0.35, scratches: 0.3, dust: 0.2, seed: 7 }),
   analogPreset('analog-sun-print', 'Sun Print', ['#efe7d2', '#b8c2c8', '#3f5f93', '#1a2f68', '#0f1d45'], { spread: 0.62, contrast: 0.7, scale: 0.55, streaks: 0.35, detail: 0.45, scratches: 0.45, dust: 0.3, seed: 19 }),
@@ -2321,6 +2319,8 @@ export const SCENE_PRESETS = [
   analogPreset('analog-magenta-stroke', 'Magenta Stroke', ['#f0609e', '#d6307a', '#4a2b5e', '#241f3d'], { surface: 'brush', turn: -30, spread: 0.4, position: 0.1, detail: 0.6, specks: 0.6, contrast: 0.5, dust: 0.2, scratches: 0, seed: 4 }),
   analogPreset('analog-gold-stroke', 'Gold Stroke', ['#f3d58a', '#d9a441', '#3a2a1c', '#14100c'], { surface: 'brush', turn: 20, spread: 0.3, position: -0.05, detail: 0.7, specks: 0.5, contrast: 0.5, dust: 0.2, scratches: 0, seed: 12 }),
   analogPreset('analog-chalk-stroke', 'Chalk Stroke', ['#f4f2ee', '#d8d4cc', '#3b3d44', '#1d1f24'], { surface: 'brush', turn: -55, spread: 0.35, position: 0, detail: 0.85, specks: 0.4, contrast: 0.45, grain: 0.7, dust: 0.3, scratches: 0.2, seed: 37 }),
+  { ...grungePreset('grunge-acid-denim', 'Acid Denim', ['#e6edf3', '#b9cde0', '#7a9cc0', '#4a6f98'], { surface: 'ribbed', turn: 45, lines: 0.8, contrast: 0.8, scale: 0.45, grain: 0.6, relief: 0.3, specks: 0.05, burn: 0, seed: 8 }), added: '2026-10-27' },
+  { ...grungePreset('grunge-patina', 'Patina Wall', ['#cfe0d4', '#8fb3a8', '#5d7f86', '#3d4f6e', '#1f2440'], { scale: 0.4, contrast: 0.6, grain: 0.6, detail: 0.6, scratches: 0.6, burn: 0.45, specks: 0.25, relief: 0.4, warp: 0.35, seed: 52 }), added: '2026-10-27' },
   // ---- Paper textures: crumpled, folded and torn paper, and fine papers (watercolor, kraft, handmade, laid).
   sheetPreset('sheet-crumpled-white', 'Crumpled White', ['#f4f2ee', '#e9e7e1'], { wrinkles: 0.7, contrast: 0.55, fibres: 0.3, specks: 0.1 }),
   sheetPreset('sheet-crumpled-kraft', 'Crumpled Kraft', ['#c99f70', '#a97d51'], { paper: 'kraft', wrinkles: 0.75, size: 0.55, contrast: 0.6, fibres: 0.7, specks: 0.45, angle: 120 }),
@@ -7127,3 +7127,6 @@ export const NEW_PRESET_DAYS = 14;
     p.tags = recent || newest.has(p) ? [...tags, 'new'] : tags;
   }
 }
+
+/** The presets tagged New, newest first (on phones the preset lists open on them). */
+export const NEW_PRESETS = SCENE_PRESETS.filter((p) => p.tags?.includes('new')).sort((a, b) => (b.added || '').localeCompare(a.added || ''));
