@@ -2868,7 +2868,9 @@ float analogLines(vec2 q, float a, float rows, float dens, vec2 sd, float w, flo
   vec2 h2 = hash22(vec2(ri, 9.1) + sd);
   float d = (fract(vv) - 0.5 - (h.y - 0.5) * 0.7) / rows;
   float run = smoothstep(0.15, 0.5, psrd(vec2(along * mix(1.2, 5.0, h2.x) + h.x * 40.0, ri * 0.37), 0.0, g));
-  float line = exp(-pow(d / (w * (0.6 + 5.0 * clus * run * run)), 2.0));
+  // A thin core with a soft halo of light round it, broken into dashes where clustered.
+  float line = exp(-pow(d / (w * (0.5 + 0.7 * clus * run)), 2.0)) + clus * 0.18 * exp(-abs(d) / (w * 6.0));
+  run *= mix(1.0, 0.3 + 0.7 * smoothstep(-0.2, 0.5, psrd(vec2(along * 26.0, ri * 1.7) + sd, 0.0, g)), clus);
   float band = mix(1.0, smoothstep(0.05, 0.45, psrd(vec2(ri / rows * 4.0, 5.0) + sd, 0.0, g)), clus);
   return line * run * step(h2.y, dens * band * (1.0 + clus)) * mix(0.35, 1.0, h.x * h.x);
 }
@@ -2904,12 +2906,13 @@ vec3 analogView(vec2 p, out float tv) {
   float ed = min(hb.x, hb.y);
   float t;
   float hi = 0.0; // scratches and streaks: blended toward the lightest color, not through the others
-  float lit = 0.0; // a light leak: blended toward the second color (the leak's), likewise
+  float glow = 0.0; // a film's light leak: its color (the second) added on top
+  float hot = 0.0; // and where it burns through: toward the lightest color
   bool leaks = true;
   if (kind == 1) {
     // Film: a dark, mottled frame with long fine scratches running along it.
     t = 0.84 + cl * con * 0.22 + f * 0.8 * con;
-    hi = 0.95 * analogLines(qm, S2.w, mix(30.0, 110.0, S1.z), 0.55 * S1.z, sd, max(0.7 * px / z, 0.0003), 0.8);
+    hi = 0.85 * analogLines(qm, S2.w, mix(30.0, 110.0, S1.z), 0.55 * S1.z, sd, max(0.7 * px / z, 0.0003), 0.8);
   } else if (kind == 2) {
     // Copy: toner smeared along the turn, pressed into hard tones, in coarse two-tone grain.
     leaks = false;
@@ -3026,24 +3029,38 @@ vec3 analogView(vec2 p, out float tv) {
   // ragged rim.
   float fk = fl > 0.0 ? 0.8 + 0.2 * cos(TAU * lt * fl + 3.0 * cl) : 1.0;
   if (leaks && S2.y > 0.0 && kind == 1) {
-    // Film burn: a thin, sharp strip of light down the left edge, and a jagged burn eating in from
-    // the bottom, faceted inside, with a glowing rim.
+    // Light leaking onto film, as a camera records it: it adds to the frame (glow, in the leak's
+    // color, redder at its fringe) and overexposes to yellow and white at its core (hot).
+    float L = S2.y;
+    // A broad bloom of light along the right edge, its shape wandering and drifting in motion.
+    vec2 bc = vec2(0.5 * u_aspect + 0.05, mix(-0.25, 0.25, hash22(sd + 1.0).x));
+    vec2 bq = (p - bc) * vec2(1.0, 0.42);
+    float bd = length(bq) + 0.09 * fbm(q * 1.4 + sd + 21.0, al, 4, 0.0);
+    float bloom = exp(-bd * bd / 0.02);
+    glow += L * 1.1 * bloom;
+    hot = max(hot, L * smoothstep(0.55, 1.0, bloom));
+    // A burn melting through near the bottom: a bubbled hole that shows the light behind it,
+    // a dark, scorched ring round it, and the light flaring out of it.
+    float L2 = 0.6 + 0.6 * L;
+    vec2 hc = vec2(mix(-0.25, 0.3, hash22(sd + 4.0).y) * u_aspect, 0.56);
+    float hd = length((p - hc) * vec2(0.75, 1.0)) - 0.14 * L2;
+    hd += 0.05 * fbm(q * 5.0 + sd + 7.0, al, 4, 0.0) + 0.015 * psrd(q * 22.0 + sd, al, g);
+    float haa = max(fwidth(hd), 1e-4);
+    float hole = smoothstep(haa, -haa, hd);
+    t = mix(t, t + 0.3, exp(-max(hd, 0.0) / 0.012) * (1.0 - hole)); // scorched ring
+    hot = max(hot, hole * (0.75 + 0.25 * fbm(q * 3.0 + sd, al, 3, 0.0)));
+    glow += L2 * (0.9 * exp(-max(hd, 0.0) / 0.02) + 0.35 * exp(-max(hd, 0.0) / 0.09));
+    // A strip of light down the left edge, uneven in width and strength along it.
     float xl = p.x + 0.5 * u_aspect;
-    float sx = (xl - 0.016 - 0.002 * psrd(vec2(p.y * 5.0, 1.0) + sd, 0.0, g)) / 0.013;
-    float strip = exp(-sx * sx) * (0.65 + 0.35 * smoothstep(-0.5, 0.3, psrd(vec2(p.y * 2.2, 3.0) + sd, 0.0, g)));
-    // (and a teal glow along the other edge)
-    t -= S2.y * 0.35 * exp(-max(0.5 * u_aspect - p.x, 0.0) / 0.07);
-    float zig = abs(fract(p.x * 4.0 + sd.x) - 0.5) * 2.0;
-    float zig2 = abs(fract(p.x * 11.0 + sd.y) - 0.5) * 2.0;
-    float hgt = (0.06 + 0.1 * zig + 0.035 * zig2 + 0.05 * psrd(vec2(p.x * 1.6, 7.0) + sd, 0.0, g)) * (0.4 + 0.8 * S2.y);
-    float yb = 0.5 - p.y;
-    float baa = max(fwidth(yb - hgt), 1e-4);
-    float inside = smoothstep(baa, -baa, yb - hgt);
-    float facet = abs(fract(dot(p, vec2(0.8, 0.6)) * 5.0 + sd.x) - 0.5) + abs(fract(dot(p, vec2(-0.7, 0.7)) * 7.0 + sd.y) - 0.5);
-    float rim = exp(-abs(yb - hgt) / 0.007) * (1.0 - inside * 0.6);
-    t = mix(t, 0.72 - 0.3 * facet + 0.1 * (hgt - yb) / max(hgt, 1e-3), inside);
-    lit = max(sat(rim * 1.3 * fk), sat(strip * 1.6 * S2.y * fk));
-    hi = max(hi, sat(strip - 0.75) * 2.0 * S2.y);
+    float wv = fbm(vec2(p.y * 1.6, 3.0) + sd, al, 3, 0.0);
+    float sw = 0.01 + 0.025 * sat(0.5 + wv);
+    float sx = xl - 0.012 - 0.01 * psrd(vec2(p.y * 2.0, 1.0) + sd, 0.0, g);
+    float strength = smoothstep(-0.45, 0.35, wv);
+    glow += L * strength * (0.7 * exp(-abs(sx) / sw) + 0.15 * exp(-abs(sx) / (sw * 4.0)));
+    hot = max(hot, L * strength * 0.6 * exp(-sx * sx / (sw * sw * 0.15)));
+    // (and the teal of the film lifting toward the bloom)
+    t -= L * 0.4 * bloom;
+    glow *= fk;
   } else if (leaks && S2.y > 0.0) {
     float lk = exp(-max(ed, 0.0) / 0.14) * smoothstep(-0.25, 0.5, fbm(q * 1.6 + sd + 21.0, al, 3, 0.0));
     t = mix(t, 0.08 + 0.2 * (1.0 - lk), sat(S2.y * lk * 1.4 * fk));
@@ -3084,11 +3101,21 @@ vec3 analogView(vec2 p, out float tv) {
     sp = max(sp, sheetHairs(q * 110.0 + 3.0, 0.0, 0.6 * u_style[5].x, 0.09, sd + 52.0, sg));
     hi = max(hi, sp);
   }
+  // (A film with a leak keeps its frame in the colors after the leak's: the light alone brings that.)
+  if (kind == 1 && leaks && S2.y > 0.0) t = mix(0.5, 0.96, sat(t));
   t = sat(t);
   hi = sat(hi);
   tv = mix(t, 0.0, hi);
-  vec3 col = mix(gradAt(curveAt(wrapT(t + u_offset), 2.0)), gradAt(curveAt(wrapT(0.25 + u_offset), 2.0)), sat(lit));
-  return max(mix(col, gradAt(curveAt(wrapT(u_offset), 2.0)), hi), 0.0);
+  vec3 light = gradAt(curveAt(wrapT(u_offset), 2.0));
+  vec3 col = gradAt(curveAt(wrapT(t + u_offset), 2.0));
+  // The leak adds light (rolling off so it never clips flat), and burns through to the lightest color.
+  vec3 lk = gradAt(curveAt(wrapT(0.25 + u_offset), 2.0));
+  float gl = 1.0 - exp(-glow * glow * 2.2 - glow * 0.2);
+  col += mix(lk * vec3(0.9, 0.35, 0.3), lk, sat(gl * 1.4)) * gl; // (redder where it is faint)
+  // Where it burns through, the leak's color overexposes: on to yellow, and white at the very core.
+  vec3 burn = min(lk * 6.0 + vec3(0.02, 0.1, 0.08), vec3(1.0));
+  col = mix(col, mix(burn, vec3(1.0, 0.97, 0.9), smoothstep(0.55, 1.0, hot)), sat(hot * 1.3));
+  return max(mix(col, light, hi), 0.0);
 }
 // Folds: smooth sheets curving over one another, like soft fabric or a bent sheet of light. Each
 // has a crisp front edge where the light catches it, fading into deep shade away from the edge (and,
