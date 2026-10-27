@@ -2794,7 +2794,8 @@ vec3 grungeView(vec2 p, out float tv) {
     // Speckle (sponged, suede) and spray: specks of two tones, more of the dark ones where the
     // clouds (or the fade) are darker.
     float T = kind == 5 ? base + cl * con * 0.5 : base + cl * con * 1.5;
-    if (kind == 5) T = smoothstep(0.08, 0.95, T);
+    // (Spray: Lines past the middle tighten the fade's edge.)
+    if (kind == 5) T = smoothstep(0.515 - 0.435 * mix(1.0, 0.25, sat(S5.y * 2.0 - 1.0)), 0.515 + 0.435 * mix(1.0, 0.25, sat(S5.y * 2.0 - 1.0)), T);
     T = sat(T);
     float k = kind == 5 ? mix(0.6, 1.0, S0.w) : mix(0.15, 0.85, S0.w);
     float on = grungeStipple(q, T, freq, sd);
@@ -2852,10 +2853,11 @@ vec3 grungeView(vec2 p, out float tv) {
 // film grain boils and the leak flickers, and a scanner's light passes over a copy.
 // [0] surface, scale, contrast, grain. [1] detail, warp, streaks, dust. [2] scratches, leak, border,
 // turn (radians). [3].z flicker (cycles). [4] spread, position, angle (radians), speed (cycles).
-// [5].x specks.
+// [5] specks, tape.
 // Long, nearly straight scratches running at angle a: in rows across it (rows per unit), at most one
-// in each row, with dens of the rows scratched, each a stretch of its own length and brightness.
-float analogLines(vec2 q, float a, float rows, float dens, vec2 sd, float w) {
+// in each row, with dens of the rows scratched, each a stretch of its own length and brightness,
+// widest in its middle and tapering to its ends. clus gathers them into bands (0: spread evenly).
+float analogLines(vec2 q, float a, float rows, float dens, vec2 sd, float w, float clus) {
   vec2 g;
   vec2 ax = vec2(cos(a), sin(a));
   vec2 ay = vec2(-ax.y, ax.x);
@@ -2865,9 +2867,10 @@ float analogLines(vec2 q, float a, float rows, float dens, vec2 sd, float w) {
   vec2 h = hash22(vec2(ri, 3.7) + sd);
   vec2 h2 = hash22(vec2(ri, 9.1) + sd);
   float d = (fract(vv) - 0.5 - (h.y - 0.5) * 0.7) / rows;
-  float line = exp(-pow(d / w, 2.0));
-  float run = smoothstep(0.15, 0.45, psrd(vec2(along * mix(1.2, 5.0, h2.x) + h.x * 40.0, ri * 0.37), 0.0, g));
-  return line * run * step(h2.y, dens) * mix(0.35, 1.0, h.x * h.x);
+  float run = smoothstep(0.15, 0.5, psrd(vec2(along * mix(1.2, 5.0, h2.x) + h.x * 40.0, ri * 0.37), 0.0, g));
+  float line = exp(-pow(d / (w * (0.6 + 5.0 * clus * run * run)), 2.0));
+  float band = mix(1.0, smoothstep(0.05, 0.45, psrd(vec2(ri / rows * 4.0, 5.0) + sd, 0.0, g)), clus);
+  return line * run * step(h2.y, dens * band * (1.0 + clus)) * mix(0.35, 1.0, h.x * h.x);
 }
 vec3 analogView(vec2 p, out float tv) {
   vec4 S0 = u_style[0];
@@ -2900,29 +2903,37 @@ vec3 analogView(vec2 p, out float tv) {
   vec2 hb = vec2(0.5 * u_aspect, 0.5) - abs(p);
   float ed = min(hb.x, hb.y);
   float t;
+  float hi = 0.0; // scratches and streaks: blended toward the lightest color, not through the others
+  float lit = 0.0; // a light leak: blended toward the second color (the leak's), likewise
   bool leaks = true;
   if (kind == 1) {
     // Film: a dark, mottled frame with long fine scratches running along it.
-    t = 0.84 + cl * con * 0.22 + f * 0.5 * con;
-    t -= 0.85 * analogLines(qm, S2.w, mix(30.0, 110.0, S1.z), 0.06 + 0.3 * S1.z, sd, max(0.7 * px / z, 0.0003));
+    t = 0.84 + cl * con * 0.22 + f * 0.8 * con;
+    hi = 0.95 * analogLines(qm, S2.w, mix(30.0, 110.0, S1.z), 0.55 * S1.z, sd, max(0.7 * px / z, 0.0003), 0.8);
   } else if (kind == 2) {
     // Copy: toner smeared along the turn, pressed into hard tones, in coarse two-tone grain.
     leaks = false;
     float sm = fbm(vec2(u * sc * mix(0.6, 0.1, S1.z), v * sc * 1.3) + sd + 1.3, al, 5, 0.0);
-    float T = 0.5 + (sm * 1.3 + cl * 0.45) * (0.5 + con) + f * 0.8 + (S4.x - 0.5);
+    float T = 0.5 + (sm * 1.3 + cl * 0.45) * (0.15 + 1.2 * con) + f * 0.8 + (S4.x - 0.5);
     float k = mix(0.45, 0.1, con);
     T = smoothstep(0.5 - k, 0.5 + k, T);
     float on = grungeStipple(q, T, mix(420.0, 160.0, S1.x), sd + 4.0);
-    float gk = mix(0.1, 0.65, S0.w);
+    float gk = mix(0.0, 0.65, S0.w);
     t = mix(T * (1.0 - gk), T + (1.0 - T) * gk, on);
     // Faint scanner lines, a band of the scanner's light, and its flare at one side.
     float sr = floor(dot(q, ay) * 260.0 / z);
     t += (hash22(vec2(sr, 1.3) + sd).x - 0.5) * 0.1 * S1.z;
-    t -= S2.y * grungeLight(q, cl, S2.w + 0.5 * PI, 0.3) * 0.55;
+    // The scanner's light: a big soft shape spilling in from a corner (along the turn), with a curved edge.
+    vec2 lc = vec2(cos(S2.w) * 0.55 * u_aspect, sin(S2.w) * 0.55) * 1.25;
+    float lr = length((q - lc) * vec2(1.0, 1.25)) + 0.06 * cl;
+    t -= S2.y * 0.7 * smoothstep(0.9, 0.4, lr) * (0.8 + 0.2 * cl);
     vec2 fc = vec2(-0.5 * u_aspect + 0.06, (hash22(sd).x - 0.5) * 0.5);
     vec2 r = q - fc;
     float flare = exp(-length(r) / 0.07) + 0.5 * exp(-abs(dot(r, vec2(0.0, 1.0))) / 0.004) * exp(-abs(r.x) / 0.5);
     t -= S2.y * flare * 0.8;
+    // Light along the scanner's edge, and a few long lines right across.
+    t -= S2.y * 0.45 * exp(-max(p.y + 0.5, 0.0) / 0.035) * (0.7 + 0.3 * psrd(vec2(p.x * 3.0, 2.0) + sd, 0.0, g));
+    hi = max(hi, 0.7 * analogLines(q, 0.0, 7.0, 0.5 * S2.y, sd + 3.0, max(0.6 * px / z, 0.0003), 0.0));
     if (fl > 0.0) {
       float ex = abs(u_aspect * ay.x) + abs(ay.y);
       // (It starts and ends off the picture, so the loop has no jump.)
@@ -2939,9 +2950,19 @@ vec3 analogView(vec2 p, out float tv) {
       + psrd(vec2(us * sc * 0.15 + 3.0, vs * sc * mix(60.0, 170.0, S1.z)) + sd, 0.0, g) * 0.4;
     fine *= 0.6 + 0.4 * psrd(vec2(us * sc * 2.0, vs * sc * 6.0) + sd + 8.0, 0.0, g);
     float skip = fbm(vec2(us * sc * 1.4, vs * sc * 0.15) + sd + 13.0, al, 3, 0.0);
-    t = 0.5 + con * (bands * 1.1 + fine * 0.3 * (0.4 + S1.x)) + f * 0.6 + (S4.x - 0.5) * 0.8;
-    t += smoothstep(0.05, 0.45, skip) * 0.35 * S1.x;
+    // Straight-edged blocks, scraped ragged by the streaks: rows of different weight across the drag,
+    // and stretches along it where the squeegee lifted.
+    float jag = 0.08 * fine;
+    float rx = vs * sc * 3.5 + jag;
+    float cx = us * sc * 1.3 + jag * 0.6;
+    float rowv = mix(hash22(vec2(floor(rx), 1.7) + sd).x, hash22(vec2(floor(rx) + 1.0, 1.7) + sd).x, smoothstep(0.82, 1.0, fract(rx)));
+    float colv = mix(hash22(vec2(floor(cx), 4.3) + sd).x, hash22(vec2(floor(cx) + 1.0, 4.3) + sd).x, smoothstep(0.85, 1.0, fract(cx)));
+    float blocks = smoothstep(0.5, 0.85, rowv) * 0.4 + smoothstep(0.6, 0.9, colv) * 0.5;
+    t = 0.5 + con * (bands * 0.8 + fine * 0.3 * (0.4 + S1.x)) + blocks * S1.x * 0.6 + f * 0.6 + (S4.x - 0.5) * 0.8;
+    t += smoothstep(0.05, 0.45, skip) * 0.2 * S1.x;
     t = 0.5 + (t - 0.5) * (1.0 + con);
+    // With specks on, the lightest color is kept for them.
+    t = mix(t, 0.25 + 0.75 * sat(t), u_style[5].x);
   } else if (kind == 4) {
     // Brush: one broad dry stroke across a dark ground, its edges broken into bristle streaks,
     // gaps where the brush ran dry, and a spray of specks around it.
@@ -2962,18 +2983,29 @@ vec3 analogView(vec2 p, out float tv) {
     float on = grungeStipple(q, spray, 260.0, sd + 2.0);
     t = mix(t, paint, on * (1.0 - m));
   } else {
-    // Cyanotype: the paper turned deep blue where the light fell, in soft blooms with smoky,
-    // wispy edges streaked along the turn, and brush marks in the blue.
-    float wisp = fbm(vec2(u * sc * 0.6, v * sc * mix(1.0, 2.6, S1.z)) + sd + 5.1, al, 5, 0.0);
-    float field = f * 1.8 + cl * con * 1.6 + wisp * (0.3 + S1.z) * 0.9 + (S4.x - 0.5) * 1.6;
-    float soft = mix(0.4, 0.05, S1.x);
+    // Cyanotype: the paper (or canvas) turned deep blue where the light fell, in big soft forms
+    // stretched along the turn with smoky, wispy edges, a soft mottle in the blue, and a canvas weave.
+    float st = mix(1.0, 0.15, S1.z);
+    float big = fbm(vec2(u * st, v) * sc + sd, al, 5, 0.0);
+    float wisp = fbm(vec2(u * sc * 0.7 * st, v * sc * 2.4) + sd + 5.1, al, 5, 0.0);
+    float field = f * 1.3 + big * con * 2.6 + wisp * S1.z * 1.1 + (S4.x - 0.5) * 1.6;
+    float soft = mix(0.7, 0.06, S1.x);
     float e = smoothstep(-soft, soft, field);
-    float brush = psrd(vec2(u * sc * 1.5, v * sc * 25.0) + sd + 3.0, 0.0, g);
-    t = mix(0.05, 0.9, e) + e * (cl * 0.12 + brush * 0.04) - (1.0 - e) * 0.03 * cl;
+    float mottle = fbm(vec2(u * st, v) * sc * 3.0 + sd + 9.0, al, 4, 0.0);
+    float T = sat(mix(0.04, 0.9, e) + e * (1.0 - e) * wisp * 0.6 + e * mottle * 0.22);
+    // Sprayed, grainy tones where the blue thins out.
+    float on = grungeStipple(q, T, 340.0, sd + 7.0);
+    float k = 0.22 * S0.w * (0.3 + 4.0 * e * (1.0 - e));
+    t = mix(T * (1.0 - k), T + (1.0 - T) * k, on);
+    // The weave of the canvas (faded out before it gets finer than the pixels).
+    vec2 wq = q * 190.0;
+    float wv = sin(TAU * wq.x) * sin(TAU * wq.y);
+    t += S0.w * 0.1 * wv * (0.4 + e) * (1.0 - smoothstep(0.3, 0.55, fwidth(wq.x)));
   }
   // Grain (film's boils in motion), dust and hairs, fine scratches.
   float ga = kind == 1 ? u_style[3].y * 4.0 * fl : 0.0;
-  t += S0.w * (kind == 2 ? 0.03 : 0.08) * (psrd(q * 420.0 + sd, ga, g) * 0.6 + psrd(rot(0.9) * q * 820.0 + sd, ga, g) * 0.4);
+  t += kind == 2 ? 0.2 * (psrd(q * 300.0 + sd, ga, g) * 0.7 + psrd(rot(0.9) * q * 640.0 + sd, ga, g) * 0.3)
+    : S0.w * 0.08 * (psrd(q * 420.0 + sd, ga, g) * 0.6 + psrd(rot(0.9) * q * 820.0 + sd, ga, g) * 0.4);
   if (S1.w > 0.0) {
     float sg;
     float dk = sheetHairs(q * 30.0 + 3.0, 0.0, 0.4 * S1.w, 0.05, sd + 13.0, sg);
@@ -2985,16 +3017,36 @@ vec3 analogView(vec2 p, out float tv) {
     float sg;
     float w = max(0.8 * px / z, 0.0003);
     float a2 = 0.6 + 1.2 * hash22(sd + 5.0).x;
-    float ln = analogLines(qm, S2.w + 0.5 * PI + 0.04, 26.0, 0.3 * S2.x, sd + 17.0, w) + 0.8 * analogLines(qm, a2, 14.0, 0.25 * S2.x, sd + 29.0, w);
+    float ln = analogLines(qm, S2.w + 0.5 * PI + 0.04, 26.0, 0.3 * S2.x * S2.x + 0.15 * S2.x, sd + 17.0, w, 0.0) + 0.8 * analogLines(qm, a2, 14.0, 0.35 * S2.x * S2.x + 0.1 * S2.x, sd + 29.0, w, 0.0)
+      + 0.7 * analogLines(qm, a2 + 0.35, 22.0, 0.3 * S2.x * S2.x, sd + 41.0, w, 0.0);
     float sk = sheetHairs(q * 5.0 + 2.0, 0.9, 0.12 * S2.x, 0.005, sd + 71.0, sg);
-    t -= (ln * 0.75 + sk * 0.4) * S2.x;
+    hi = max(hi, (ln * 0.75 + sk * 0.4) * S2.x);
   }
   // Light leaking in from the edges (flickering in motion), and a torn, dark border with a bright,
   // ragged rim.
-  if (leaks && S2.y > 0.0) {
+  float fk = fl > 0.0 ? 0.8 + 0.2 * cos(TAU * lt * fl + 3.0 * cl) : 1.0;
+  if (leaks && S2.y > 0.0 && kind == 1) {
+    // Film burn: a thin, sharp strip of light down the left edge, and a jagged burn eating in from
+    // the bottom, faceted inside, with a glowing rim.
+    float xl = p.x + 0.5 * u_aspect;
+    float sx = (xl - 0.016 - 0.002 * psrd(vec2(p.y * 5.0, 1.0) + sd, 0.0, g)) / 0.013;
+    float strip = exp(-sx * sx) * (0.65 + 0.35 * smoothstep(-0.5, 0.3, psrd(vec2(p.y * 2.2, 3.0) + sd, 0.0, g)));
+    // (and a teal glow along the other edge)
+    t -= S2.y * 0.35 * exp(-max(0.5 * u_aspect - p.x, 0.0) / 0.07);
+    float zig = abs(fract(p.x * 4.0 + sd.x) - 0.5) * 2.0;
+    float zig2 = abs(fract(p.x * 11.0 + sd.y) - 0.5) * 2.0;
+    float hgt = (0.06 + 0.1 * zig + 0.035 * zig2 + 0.05 * psrd(vec2(p.x * 1.6, 7.0) + sd, 0.0, g)) * (0.4 + 0.8 * S2.y);
+    float yb = 0.5 - p.y;
+    float baa = max(fwidth(yb - hgt), 1e-4);
+    float inside = smoothstep(baa, -baa, yb - hgt);
+    float facet = abs(fract(dot(p, vec2(0.8, 0.6)) * 5.0 + sd.x) - 0.5) + abs(fract(dot(p, vec2(-0.7, 0.7)) * 7.0 + sd.y) - 0.5);
+    float rim = exp(-abs(yb - hgt) / 0.007) * (1.0 - inside * 0.6);
+    t = mix(t, 0.72 - 0.3 * facet + 0.1 * (hgt - yb) / max(hgt, 1e-3), inside);
+    lit = max(sat(rim * 1.3 * fk), sat(strip * 1.6 * S2.y * fk));
+    hi = max(hi, sat(strip - 0.75) * 2.0 * S2.y);
+  } else if (leaks && S2.y > 0.0) {
     float lk = exp(-max(ed, 0.0) / 0.14) * smoothstep(-0.25, 0.5, fbm(q * 1.6 + sd + 21.0, al, 3, 0.0));
-    lk *= fl > 0.0 ? 0.8 + 0.2 * cos(TAU * lt * fl + 3.0 * cl) : 1.0;
-    t = mix(t, 0.08 + 0.2 * (1.0 - lk), sat(S2.y * lk * 1.4));
+    t = mix(t, 0.08 + 0.2 * (1.0 - lk), sat(S2.y * lk * 1.4 * fk));
   }
   if (S2.z > 0.0) {
     // (A thin frame, nearly straight, with bright scuffs along its rim.)
@@ -3003,17 +3055,40 @@ vec3 analogView(vec2 p, out float tv) {
     float baa = max(fwidth(bd), 1e-4);
     t = mix(0.97, t, smoothstep(-baa, baa, bd));
     float scuff = smoothstep(0.3, 0.8, psrd(q * 7.0 + sd + 5.0, 0.0, g) * 0.5 + 0.5);
-    t -= exp(-abs(bd) / 0.003) * (0.25 + 0.45 * scuff) + exp(-max(bd, 0.0) / 0.02) * 0.25 * scuff * smoothstep(0.4, 0.9, psrd(q * 30.0 + sd, 0.0, g) * 0.5 + 0.5);
+    hi = max(hi, exp(-abs(bd) / 0.003) * (0.35 + 0.5 * scuff) + exp(-max(bd, 0.0) / 0.006) * 0.6 * scuff * smoothstep(0.45, 0.9, psrd(q * 30.0 + sd, 0.0, g) * 0.5 + 0.5));
+  }
+  if (u_style[5].y > 0.0) {
+    // Pieces of clear tape: translucent strips, a little lighter, with bright edges and a faint grain
+    // along them; how many by Tape.
+    int n = int(1.0 + u_style[5].y * 5.0);
+    for (int i = 0; i < 6; i++) {
+      if (i >= n) break;
+      vec2 h = hash22(sd + vec2(float(i) * 7.3, 3.1));
+      vec2 h2 = hash22(sd + vec2(float(i) * 4.1, 9.7));
+      vec2 c = (h - 0.5) * vec2(u_aspect, 1.0) * 0.9;
+      float a = (h2.x - 0.5) * 0.2 + (h2.y > 0.75 ? 0.5 * PI : 0.0);
+      vec2 r = rot(-a) * (q - c);
+      vec2 bx = vec2(mix(0.12, 0.4, h.y), mix(0.02, 0.045, h2.x));
+      vec2 dq = abs(r) - bx;
+      float sdb = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0);
+      float aa = max(fwidth(sdb), 1e-4);
+      float inside = smoothstep(aa, -aa, sdb);
+      t -= inside * (0.16 + 0.05 * psrd(vec2(r.x * 30.0, r.y * 300.0) + sd, 0.0, g) + 0.04 * psrd(r * 60.0 + sd, 0.0, g));
+      hi = max(hi, exp(-abs(sdb) / max(1.2 * px / z, 0.0008)) * 0.14);
+    }
   }
   if (kind != 4 && u_style[5].x > 0.0) {
     // Specks of the lightest color, like flecks of paint.
     float sg;
-    float sp = sheetHairs(q * 40.0 + 7.0, 0.0, 0.3 * u_style[5].x, 0.07, sd + 45.0, sg);
-    t = mix(t, 0.05, sp);
+    float sp = sheetHairs(q * 40.0 + 7.0, 0.0, 0.45 * u_style[5].x, 0.07, sd + 45.0, sg);
+    sp = max(sp, sheetHairs(q * 110.0 + 3.0, 0.0, 0.6 * u_style[5].x, 0.09, sd + 52.0, sg));
+    hi = max(hi, sp);
   }
   t = sat(t);
-  tv = t;
-  return max(gradAt(curveAt(wrapT(t + u_offset), 2.0)), 0.0);
+  hi = sat(hi);
+  tv = mix(t, 0.0, hi);
+  vec3 col = mix(gradAt(curveAt(wrapT(t + u_offset), 2.0)), gradAt(curveAt(wrapT(0.25 + u_offset), 2.0)), sat(lit));
+  return max(mix(col, gradAt(curveAt(wrapT(u_offset), 2.0)), hi), 0.0);
 }
 // Folds: smooth sheets curving over one another, like soft fabric or a bent sheet of light. Each
 // has a crisp front edge where the light catches it, fading into deep shade away from the edge (and,
@@ -7912,7 +7987,7 @@ void main() {
       S.set([k.detail, k.warp, k.streaks, k.dust], 4);
       S.set([k.scratches, k.leak, k.border, k.turn * rad], 8);
       S.set([k.spread, k.position, k.angle * rad, cyc(k.speed)], 16);
-      S.set([k.specks, 0, 0, 0], 20);
+      S.set([k.specks, k.tape ?? 0, 0, 0], 20);
       S[14] = Math.max(0, Math.round(k.flicker ?? 0));
     } else if (mode === 'seascape' && st.seascape) {
       const k = st.seascape;
