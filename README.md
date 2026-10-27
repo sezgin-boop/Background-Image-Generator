@@ -439,7 +439,7 @@ The site is live at **https://hueloop.app** on Cloudflare Pages, which redeploys
 ## Project structure
 
 ```
-index.html              Home page (hueloop.app): live hero, how it works, features, what's new, templates, pricing, FAQ
+index.html              Home page (hueloop.app): live hero, numbers, who it's for, how it works, features, what's new, templates, pricing, FAQ
 css/home.css            Home page styles
 js/home.js              Home page: presets rendered live in the hero and boxes, scroll animations, What's new, gallery
 og.jpg                  Link preview image for social media and chats
