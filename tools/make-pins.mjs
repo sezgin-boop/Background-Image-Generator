@@ -39,7 +39,7 @@ const GROUPS = [
   ['dots+sparkle', 'Dots, bokeh & sparkle'], ['jewel+sorbet', 'Jewel & sorbet pastel'], ['waves', 'Pastel waves'], ['y2k+3d+bubbles', 'Y2K, 3D & bubbles'],
   ['ink', 'Watercolor ink'], ['coastal+sea', 'Coastal & sea'], ['ambience', 'Ambience'], ['rust', 'Rusted horizon'], ['earth', 'Earth tone'],
   ['neutrals+cafe', 'Neutral & café'], ['shadow', 'Shadow'], ['grid', 'Grid & line'], ['film', 'Film grain'], ['gradient', 'Gradient'],
-  ['grunge', 'Grunge texture'], ['everyday+clean', 'Everyday & minimal'],
+  ['grunge', 'Grunge texture'], ['analog', 'Analog texture'], ['everyday+clean', 'Everyday & minimal'],
 ];
 const GENERIC = new Set(['gradient', 'everyday', 'clean', 'styles', 'signature', 'type', 'film']);
 const PER_DAY = Number(arg('per-day')) || 15;
@@ -49,7 +49,7 @@ const ONLY = arg('only');
 
 /** The boards (create them on Pinterest with exactly these names), and which tags go to each, first match wins. */
 const BOARDS = [
-  { name: 'Grunge Texture Backgrounds', tags: ['grunge'], title: (n) => `${n} Grunge Texture Background · Free Animated Wallpaper`, words: ['grunge texture', 'texture background', 'grunge aesthetic', 'paper texture background', 'textured wallpaper'] },
+  { name: 'Grunge Texture Backgrounds', tags: ['grunge', 'analog'], title: (n, tags = []) => `${n} ${tags.includes('analog') ? 'Analog' : 'Grunge'} Texture Background · Free Animated Wallpaper`, words: ['grunge texture', 'texture background', 'grunge aesthetic', 'paper texture background', 'textured wallpaper'], analogWords: ['analog texture', 'film texture', 'cyanotype aesthetic', 'photocopy texture', 'texture background'] },
   { name: 'Glass & 3D Backgrounds', tags: ['glass', 'fluted', 'lumen', 'relief', '3d', 'bubbles', 'chromatic', 'sheets'], title: (n) => `${n} 3D Glass Background · Free Animated Wallpaper`, words: ['3d background', 'glass aesthetic', 'abstract wallpaper', 'animated background', '3d wallpaper'] },
   { name: 'Dark & Cosmic Backgrounds', tags: ['cosmic', 'space', 'black', 'neon', 'crimson', 'longexp', 'dark', 'thermal'], title: (n) => `${n} Dark Aesthetic Background · Free Animated Wallpaper`, words: ['dark aesthetic wallpaper', 'space background', 'neon background', 'dark wallpaper', 'animated background'] },
   { name: 'Animated Backgrounds', tags: ['lightgrid', 'grid', 'dots', 'sparkle', 'waves', 'shadow', 'film', 'y2k'], title: (n) => `${n} Animated Background Loop · Free 4K Video for Edits`, words: ['animated background', 'motion background', 'video background loop', 'background for edits', '4k background'] },
@@ -69,7 +69,7 @@ const presets = SCENE_PRESETS.filter((p) => fs.existsSync(path.join(root, 'backg
 function boardOf(p) {
   const tags = p.tags || [];
   const aesthetic = BOARDS.find((b) => b.name === 'Aesthetic Wallpapers');
-  if (tags.includes('grunge')) return BOARDS[0];
+  if (tags.includes('grunge') || tags.includes('analog')) return BOARDS[0];
   if (tags.some((t) => AESTHETIC.includes(t)) && !tags.some((t) => ['glass', 'cosmic', 'space', 'neon', 'black'].includes(t))) return aesthetic;
   return BOARDS.find((b) => b.tags.some((t) => tags.includes(t))) || aesthetic;
 }
@@ -87,11 +87,12 @@ function pageFacts(id) {
 function pinRow(p) {
   const board = boardOf(p);
   const { lede, colors } = pageFacts(p.id);
-  let title = board.title(p.name);
+  let title = board.title(p.name, p.tags);
   if (title.length > 100) title = `${p.name} · Free Animated Background`.slice(0, 100);
   const tail = ' Free to download as a 4K video loop, a live wallpaper or an image at any size, or change its colors first at hueloop.app.';
   const description = `${lede}${tail}`.slice(0, 500);
-  const keywords = [...new Set([...board.words, ...colors.slice(0, 3).map((c) => `${c} background`), 'hueloop'])].join(', ');
+  const words = (p.tags || []).includes('analog') && board.analogWords ? board.analogWords : board.words;
+  const keywords = [...new Set([...words, ...colors.slice(0, 3).map((c) => `${c} background`), 'hueloop'])].join(', ');
   const v = fs.existsSync(path.join(PINS, `${p.id}.jpg`)) ? `?v=${fs.statSync(path.join(PINS, `${p.id}.jpg`)).size.toString(36)}` : '';
   return {
     board: board.name,

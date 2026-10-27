@@ -111,6 +111,10 @@ export const COLLECTIONS = {
     h1: 'Sparkle backgrounds',
     lede: 'Starry skies, glitter, stardust and twinkling crystals: backgrounds for celebrations, launches and the holidays.',
   },
+  analog: {
+    h1: 'Analog texture backgrounds',
+    lede: 'Cyanotype blues, scratched film with light leaks, photocopy toner, squeegee smears and dry brush strokes: photographic and print textures that drift, flicker and glow.',
+  },
   grunge: {
     h1: 'Grunge texture backgrounds',
     lede: 'Stained paper, concrete, plaster, suede, corduroy and grainy spray textures in soft and deep colors, with the stains drifting slowly over the grain.',

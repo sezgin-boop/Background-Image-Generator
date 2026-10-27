@@ -358,6 +358,7 @@ export function defaultState() {
     folds: { sheets: 2, bend: 0.5, wave: 0.4, angle: -30, softness: 0.4, rim: 0.6, shadow: 0.6, sheen: 0.4, depth: 0.6, spacing: 0.4, offset: 0, speed: 1 },
     seascape: { horizon: 0.32, haze: 0.5, waves: 0.5, glints: 0, length: 0.5, angle: -25, softness: 0.5, washes: 0.6, speed: 1 },
     grunge: { surface: 'stained', scale: 0.5, contrast: 0.5, grain: 0.4, grit: 0.4, specks: 0.15, scratches: 0, relief: 0.3, light: 120, fade: 0, angle: 90, position: 0, burn: 0.2, detail: 0.5, warp: 0.4, speed: 1, glow: 0, lines: 0.5, turn: 0, spots: 0.3, drift: 1 },
+    analog: { surface: 'cyanotype', scale: 0.5, contrast: 0.6, grain: 0.5, detail: 0.5, warp: 0.4, streaks: 0.5, dust: 0.3, scratches: 0.2, leak: 0, border: 0, turn: 0, spread: 0.5, position: 0, angle: -90, speed: 1, flicker: 1, specks: 0 },
     sheet: { form: 'crumpled', paper: 'smooth', wrinkles: 0.6, size: 0.5, folds: 3, sheets: 4, tear: 0.6, edges: 0.6, light: 120, contrast: 0.5, grain: 0.5, fibres: 0.4, specks: 0.2, age: 0, angle: 90, spread: 0.8, position: 0, shadow: 0.6, variety: 0.5, speed: 1 },
     paper: { layout: 'waves', sheets: 6, wave: 0.6, detail: 0.3, angle: 0, shadow: 0.6, softness: 0.35, depth: 0.4, light: 90, edge: 0.6, fibres: 0.5, rough: 0.3, spread: 0.8, position: 0, variety: 0.5, speed: 1 },
     relief: { layout: 'wells', slab: 'interlock', form: 'raised', scale: 0.45, angle: 0, width: 0.5, depth: 0.6, round: 0.7, light: 90, height: 0.25, gloss: 0.6, warm: 0.7, falloff: 0.4, sweep: 0, glow: 0, swing: 0.3, flow: 0, speed: 1 },

@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -15,6 +15,7 @@ export class Renderer {
   static SHEET_FORMS = { flat: 0, crumpled: 1, folded: 2, torn: 3 };
   static SHEET_PAPERS = { smooth: 0, watercolor: 1, kraft: 2, handmade: 3, laid: 4 };
   static GRUNGE_SURFACES = { stained: 0, wash: 1, speckle: 2, plaster: 3, ribbed: 4, spray: 5, glow: 6 };
+  static ANALOG_SURFACES = { cyanotype: 0, film: 1, copy: 2, smear: 3, brush: 4 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -2842,6 +2843,178 @@ vec3 grungeView(vec2 p, out float tv) {
   }
   return max(col, 0.0);
 }
+// Analog: photographic and print textures. Colors run from the lightest tone (paper, light) to the
+// darkest (ink, shadow). Cyanotype (paper turned Prussian blue where the light fell, in soft blooms
+// with smoky, wispy edges), film (a dark frame with long scratches, dust, a torn edge and light
+// leaking in), copy (photocopy toner smeared along the glass, pressed into hard tones in coarse grain,
+// with scanner lines and a flare), smear (paint dragged in streaks with a squeegee) and brush (one
+// dry stroke of paint across a dark ground, with a spray of specks). In motion the texture drifts,
+// film grain boils and the leak flickers, and a scanner's light passes over a copy.
+// [0] surface, scale, contrast, grain. [1] detail, warp, streaks, dust. [2] scratches, leak, border,
+// turn (radians). [3].z flicker (cycles). [4] spread, position, angle (radians), speed (cycles).
+// [5].x specks.
+// Long, nearly straight scratches running at angle a: in rows across it (rows per unit), at most one
+// in each row, with dens of the rows scratched, each a stretch of its own length and brightness.
+float analogLines(vec2 q, float a, float rows, float dens, vec2 sd, float w) {
+  vec2 g;
+  vec2 ax = vec2(cos(a), sin(a));
+  vec2 ay = vec2(-ax.y, ax.x);
+  float along = dot(q, ax);
+  float vv = (dot(q, ay) + 0.004 * sin(along * 3.0 + sd.x)) * rows;
+  float ri = floor(vv);
+  vec2 h = hash22(vec2(ri, 3.7) + sd);
+  vec2 h2 = hash22(vec2(ri, 9.1) + sd);
+  float d = (fract(vv) - 0.5 - (h.y - 0.5) * 0.7) / rows;
+  float line = exp(-pow(d / w, 2.0));
+  float run = smoothstep(0.15, 0.45, psrd(vec2(along * mix(1.2, 5.0, h2.x) + h.x * 40.0, ri * 0.37), 0.0, g));
+  return line * run * step(h2.y, dens) * mix(0.35, 1.0, h.x * h.x);
+}
+vec3 analogView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  vec4 S4 = u_style[4];
+  int kind = int(S0.x + 0.5);
+  float z = max(u_zoom, 0.05);
+  vec2 q = p / z;
+  vec2 sd = u_seed * vec2(0.013, 0.029) * 100.0;
+  vec2 g;
+  float lt = u_style[3].x;
+  float fl = u_style[3].z;
+  float al = u_style[3].y * S4.w;
+  float sc = mix(5.0, 0.8, S0.y);
+  float con = S0.z;
+  float px = 1.0 / u_res.y;
+  // Along the streaks (the turn) and across them; the texture drifts round a small circle in motion.
+  vec2 ax = vec2(cos(S2.w), sin(S2.w));
+  vec2 ay = vec2(-ax.y, ax.x);
+  vec2 qm = q + (0.2 / sc) * vec2(cos(al), sin(al));
+  vec2 qw = qm + S1.y * (0.35 / sc) * vec2(fbm(q * sc * 0.6 + sd + 2.3, al, 3, 0.0), fbm(q * sc * 0.6 + sd + 8.1, al, 3, 0.0));
+  float cl = fbm(qw * sc + sd, 0.0, 5, 0.0);
+  float u = dot(qw, ax);
+  float v = dot(qw, ay);
+  // A ramp across the picture along the angle (-0.5 .. 0.5), moved by the position.
+  float fa = S4.z;
+  float ext = abs(u_aspect * cos(fa)) + abs(sin(fa));
+  float f = dot(q, vec2(cos(fa), sin(fa))) / ext + S4.y;
+  vec2 hb = vec2(0.5 * u_aspect, 0.5) - abs(p);
+  float ed = min(hb.x, hb.y);
+  float t;
+  bool leaks = true;
+  if (kind == 1) {
+    // Film: a dark, mottled frame with long fine scratches running along it.
+    t = 0.84 + cl * con * 0.22 + f * 0.5 * con;
+    t -= 0.85 * analogLines(qm, S2.w, mix(30.0, 110.0, S1.z), 0.06 + 0.3 * S1.z, sd, max(0.7 * px / z, 0.0003));
+  } else if (kind == 2) {
+    // Copy: toner smeared along the turn, pressed into hard tones, in coarse two-tone grain.
+    leaks = false;
+    float sm = fbm(vec2(u * sc * mix(0.6, 0.1, S1.z), v * sc * 1.3) + sd + 1.3, al, 5, 0.0);
+    float T = 0.5 + (sm * 1.3 + cl * 0.45) * (0.5 + con) + f * 0.8 + (S4.x - 0.5);
+    float k = mix(0.45, 0.1, con);
+    T = smoothstep(0.5 - k, 0.5 + k, T);
+    float on = grungeStipple(q, T, mix(420.0, 160.0, S1.x), sd + 4.0);
+    float gk = mix(0.1, 0.65, S0.w);
+    t = mix(T * (1.0 - gk), T + (1.0 - T) * gk, on);
+    // Faint scanner lines, a band of the scanner's light, and its flare at one side.
+    float sr = floor(dot(q, ay) * 260.0 / z);
+    t += (hash22(vec2(sr, 1.3) + sd).x - 0.5) * 0.1 * S1.z;
+    t -= S2.y * grungeLight(q, cl, S2.w + 0.5 * PI, 0.3) * 0.55;
+    vec2 fc = vec2(-0.5 * u_aspect + 0.06, (hash22(sd).x - 0.5) * 0.5);
+    vec2 r = q - fc;
+    float flare = exp(-length(r) / 0.07) + 0.5 * exp(-abs(dot(r, vec2(0.0, 1.0))) / 0.004) * exp(-abs(r.x) / 0.5);
+    t -= S2.y * flare * 0.8;
+    if (fl > 0.0) {
+      float ex = abs(u_aspect * ay.x) + abs(ay.y);
+      // (It starts and ends off the picture, so the loop has no jump.)
+      float b = mix(-0.5 * ex - 0.15, 0.5 * ex + 0.15, fract(lt * fl));
+      t -= S2.y * 0.45 * exp(-pow((dot(q, ay) - b) / 0.045, 2.0));
+    }
+  } else if (kind == 3) {
+    // Smear: paint dragged with a squeegee: broad bands where it pressed harder, long fine
+    // streaks, and stretches across where it skipped.
+    float us = dot(qm, ax);
+    float vs = dot(qm, ay) + 0.03 * fbm(vec2(us * 0.8, 0.0) + sd, 0.0, 2, 0.0);
+    float bands = fbm(vec2(us * sc * 0.25, vs * sc * 0.9) + sd + 7.7, al, 4, 0.0);
+    float fine = psrd(vec2(us * sc * 0.4, vs * sc * mix(18.0, 60.0, S1.z)) + sd + 2.2, 0.0, g) * 0.6
+      + psrd(vec2(us * sc * 0.15 + 3.0, vs * sc * mix(60.0, 170.0, S1.z)) + sd, 0.0, g) * 0.4;
+    fine *= 0.6 + 0.4 * psrd(vec2(us * sc * 2.0, vs * sc * 6.0) + sd + 8.0, 0.0, g);
+    float skip = fbm(vec2(us * sc * 1.4, vs * sc * 0.15) + sd + 13.0, al, 3, 0.0);
+    t = 0.5 + con * (bands * 1.1 + fine * 0.3 * (0.4 + S1.x)) + f * 0.6 + (S4.x - 0.5) * 0.8;
+    t += smoothstep(0.05, 0.45, skip) * 0.35 * S1.x;
+    t = 0.5 + (t - 0.5) * (1.0 + con);
+  } else if (kind == 4) {
+    // Brush: one broad dry stroke across a dark ground, its edges broken into bristle streaks,
+    // gaps where the brush ran dry, and a spray of specks around it.
+    float d = dot(q, ay) - S4.y + 0.1 * fbm(vec2(dot(q, ax) * 1.2, 0.0) + sd + 4.0, al, 3, 0.0);
+    float w = mix(0.06, 0.55, S4.x);
+    float us = dot(qm, ax);
+    float vs = dot(qm, ay);
+    float br = psrd(vec2(us * sc * 0.3, vs * sc * 40.0) + sd + 6.0, 0.0, g) * 0.6 + psrd(vec2(us * sc * 0.12, vs * sc * 120.0) + sd + 1.0, 0.0, g) * 0.4;
+    float edge = abs(d) - w * (1.0 + 0.3 * br + 0.2 * cl);
+    float aa = max(fwidth(edge), 1e-4);
+    float m = smoothstep(aa, -aa, edge);
+    float dry = smoothstep(0.25, 0.7, psrd(vec2(us * sc * 0.5, vs * sc * 22.0) + sd + 9.0, 0.0, g) * 0.6 + cl * 0.6 + abs(d) / max(w, 1e-3) * 0.35);
+    m *= 1.0 - dry * S1.x * 0.9;
+    float ground = 0.86 + cl * con * 0.25;
+    float paint = 0.1 + cl * con * 0.25 + br * 0.05;
+    t = mix(ground, paint, m);
+    float spray = exp(-max(edge, 0.0) / 0.12) * 0.4 * u_style[5].x;
+    float on = grungeStipple(q, spray, 260.0, sd + 2.0);
+    t = mix(t, paint, on * (1.0 - m));
+  } else {
+    // Cyanotype: the paper turned deep blue where the light fell, in soft blooms with smoky,
+    // wispy edges streaked along the turn, and brush marks in the blue.
+    float wisp = fbm(vec2(u * sc * 0.6, v * sc * mix(1.0, 2.6, S1.z)) + sd + 5.1, al, 5, 0.0);
+    float field = f * 1.8 + cl * con * 1.6 + wisp * (0.3 + S1.z) * 0.9 + (S4.x - 0.5) * 1.6;
+    float soft = mix(0.4, 0.05, S1.x);
+    float e = smoothstep(-soft, soft, field);
+    float brush = psrd(vec2(u * sc * 1.5, v * sc * 25.0) + sd + 3.0, 0.0, g);
+    t = mix(0.05, 0.9, e) + e * (cl * 0.12 + brush * 0.04) - (1.0 - e) * 0.03 * cl;
+  }
+  // Grain (film's boils in motion), dust and hairs, fine scratches.
+  float ga = kind == 1 ? u_style[3].y * 4.0 * fl : 0.0;
+  t += S0.w * (kind == 2 ? 0.03 : 0.08) * (psrd(q * 420.0 + sd, ga, g) * 0.6 + psrd(rot(0.9) * q * 820.0 + sd, ga, g) * 0.4);
+  if (S1.w > 0.0) {
+    float sg;
+    float dk = sheetHairs(q * 30.0 + 3.0, 0.0, 0.4 * S1.w, 0.05, sd + 13.0, sg);
+    float hr = sheetHairs(q * 9.0 + 1.0, 0.6, 0.12 * S1.w, 0.006, sd + 27.0, sg);
+    t += dk * (sg < 0.55 ? -0.55 : 0.35) - hr * 0.4;
+  }
+  if (S2.x > 0.0) {
+    // Long scratches across the streaks and at a slant, and a few short curled ones.
+    float sg;
+    float w = max(0.8 * px / z, 0.0003);
+    float a2 = 0.6 + 1.2 * hash22(sd + 5.0).x;
+    float ln = analogLines(qm, S2.w + 0.5 * PI + 0.04, 26.0, 0.3 * S2.x, sd + 17.0, w) + 0.8 * analogLines(qm, a2, 14.0, 0.25 * S2.x, sd + 29.0, w);
+    float sk = sheetHairs(q * 5.0 + 2.0, 0.9, 0.12 * S2.x, 0.005, sd + 71.0, sg);
+    t -= (ln * 0.75 + sk * 0.4) * S2.x;
+  }
+  // Light leaking in from the edges (flickering in motion), and a torn, dark border with a bright,
+  // ragged rim.
+  if (leaks && S2.y > 0.0) {
+    float lk = exp(-max(ed, 0.0) / 0.14) * smoothstep(-0.25, 0.5, fbm(q * 1.6 + sd + 21.0, al, 3, 0.0));
+    lk *= fl > 0.0 ? 0.8 + 0.2 * cos(TAU * lt * fl + 3.0 * cl) : 1.0;
+    t = mix(t, 0.08 + 0.2 * (1.0 - lk), sat(S2.y * lk * 1.4));
+  }
+  if (S2.z > 0.0) {
+    // (A thin frame, nearly straight, with bright scuffs along its rim.)
+    float bw = S2.z * 0.045;
+    float bd = ed - bw + 0.006 * fbm(q * 4.0 + sd + 33.0, 0.0, 4, 0.0) + 0.002 * psrd(q * 70.0 + sd, 0.0, g);
+    float baa = max(fwidth(bd), 1e-4);
+    t = mix(0.97, t, smoothstep(-baa, baa, bd));
+    float scuff = smoothstep(0.3, 0.8, psrd(q * 7.0 + sd + 5.0, 0.0, g) * 0.5 + 0.5);
+    t -= exp(-abs(bd) / 0.003) * (0.25 + 0.45 * scuff) + exp(-max(bd, 0.0) / 0.02) * 0.25 * scuff * smoothstep(0.4, 0.9, psrd(q * 30.0 + sd, 0.0, g) * 0.5 + 0.5);
+  }
+  if (kind != 4 && u_style[5].x > 0.0) {
+    // Specks of the lightest color, like flecks of paint.
+    float sg;
+    float sp = sheetHairs(q * 40.0 + 7.0, 0.0, 0.3 * u_style[5].x, 0.07, sd + 45.0, sg);
+    t = mix(t, 0.05, sp);
+  }
+  t = sat(t);
+  tv = t;
+  return max(gradAt(curveAt(wrapT(t + u_offset), 2.0)), 0.0);
+}
 // Folds: smooth sheets curving over one another, like soft fabric or a bent sheet of light. Each
 // has a crisp front edge where the light catches it, fading into deep shade away from the edge (and,
 // for the narrower ones, softly into the background behind), with a soft shadow cast on what lies
@@ -4539,6 +4712,8 @@ void main() {
     col = sheetView(p, tv);
   } else if (u_mode == 23) {
     col = grungeView(p, tv);
+  } else if (u_mode == 24) {
+    col = analogView(p, tv);
 #endif
   } else {
     float t;
@@ -7731,6 +7906,14 @@ void main() {
       S.set([k.burn, k.detail, k.warp, cyc(k.speed)], 16);
       S.set([k.glow, k.lines, k.turn * rad, k.spots], 20);
       S[14] = Math.max(0, Math.round(k.drift ?? 0));
+    } else if (mode === 'analog' && st.analog) {
+      const k = st.analog;
+      S.set([R.ANALOG_SURFACES[k.surface] ?? 0, k.scale, k.contrast, k.grain], 0);
+      S.set([k.detail, k.warp, k.streaks, k.dust], 4);
+      S.set([k.scratches, k.leak, k.border, k.turn * rad], 8);
+      S.set([k.spread, k.position, k.angle * rad, cyc(k.speed)], 16);
+      S.set([k.specks, 0, 0, 0], 20);
+      S[14] = Math.max(0, Math.round(k.flicker ?? 0));
     } else if (mode === 'seascape' && st.seascape) {
       const k = st.seascape;
       S.set([k.horizon, k.haze, k.waves, cyc(k.speed)], 0);

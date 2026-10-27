@@ -7,6 +7,26 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-27-analog',
+    date: '2026-10-27',
+    title: 'Analog textures: cyanotype, film, photocopy and paint',
+    summary: 'A new Analog style and sixteen Analog textures: cyanotype blues blooming over paper, scratched film with dust and light leaks, photocopy toner, squeegee smears and dry brush strokes, made from the colors you pick. And two more Grunge textures: Acid Denim and Patina Wall.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Analog textures',
+        short: 'Sixteen photographic and print textures: cyanotype, film, photocopy, smeared paint and brush strokes.',
+        text: 'Cyanotype, Sun Print, Blue Smoke and Rose Print (paper turned deep blue, or rose, where the light fell, in soft blooms with smoky edges); Teal Film, Black Film and Amber Leak (dark film with long scratches, dust, a scuffed edge and light leaking in); Photocopy, Blue Scan and Pink Toner (smeared toner in coarse grain, with scanner lines and a flare); Red Smear, Glitch Smear and Ink Roll (paint dragged with a squeegee); and Magenta Stroke, Gold Stroke and Chalk Stroke (one dry brush stroke with a spray of specks). In motion they drift slowly, film grain boils, leaks flicker and a scanner light passes over the copies, as seamless loops. Plus two Grunge textures: Acid Denim and Patina Wall.',
+        presets: ['analog-cyanotype', 'analog-teal-film', 'analog-photocopy', 'analog-red-smear', 'analog-magenta-stroke', 'analog-blue-smoke', 'analog-black-film', 'analog-glitch-smear'],
+        try: { type: 'filter', id: 'analog', label: 'See Analog textures' },
+      },
+      {
+        icon: 'sparkles', tone: 'mint', title: 'Analog style',
+        short: 'A new style in Design: cyanotype, film, photocopy, smear or brush, in your own colors.',
+        text: 'In Design, the Analog style makes a photographic or print texture from your colors, lightest to darkest. Pick its surface: Cyanotype, Film, Photocopy, Smear or Brush. Then set the size, contrast, roughness and warp, how long the streaks are and which way they run, how much is ink or paint, which way the tone deepens, grain, dust, scratches, flecks of color, a light leak (or, on a photocopy, the scanner’s light and flare) and a thin, scuffed border. In motion, choose how often it drifts and how often the film flickers or the scanner light passes.',
+      },
+    ],
+  },
+  {
     id: '2026-10-27',
     date: '2026-10-27',
     title: 'Premiere Pro: just the part of the timeline you want',
@@ -1059,6 +1079,7 @@ const FEATURES = {
   paper: '2026-10-21',
   sheet: '2026-10-21',
   sheets: '2026-10-21',
+  analog: '2026-10-27',
   grunge: '2026-10-26',
   longexp: '2026-10-19',
   cosmic: '2026-10-13',
