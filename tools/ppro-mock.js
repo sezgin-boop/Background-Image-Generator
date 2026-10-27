@@ -2,14 +2,16 @@
 // both for the panel's code (integrations/after-effects/live/panel.js) and its Premiere Pro script
 // (live/hueloop-ppro.jsx, run here as plain JavaScript) to do their work in a browser. Files are kept
 // in memory. The project has one sequence, "Main edit", 800 × 450 at 10 fps and 30 s long, with a
-// clip on V1 and V2, V3 empty. A loop's length comes from window.__loopSecs (the test sets it), times
-// the passes in its name; a still lasts 5 s, Premiere Pro's default.
+// clip on V1, V2 and V3 empty, and no In or Out marks (window.__seq._marks = [in, out] sets them). A
+// loop's length comes from window.__loopSecs (the test sets it), times the passes in its name; a still
+// lasts 5 s, Premiere Pro's default.
 (function () {
   var TICKS = 254016000000;
   var files = {};
   var text = {};
   var dirs = { '/Users/me/Documents': 1, '/Users/me/Work': 1 };
   window.__files = files;
+  window.__clobbered = [];
   window.__loopSecs = 3;
   window.cep = {
     encoding: { Base64: 'Base64' },
@@ -77,14 +79,22 @@
     }
     size(path);
     this.getMediaPath = function () { return self._path; };
-    // (Only a still can be made longer than its media.)
-    this.setOutPoint = function (secs, type) { if (typeof secs !== 'number' || type !== 4) throw new Error('Bad out point'); if (/\.png$/.test(self._path) || secs < self._secs) self._secs = secs; };
+    // Its In and Out (clips made from it are that long). Only a still can be made longer than its media.
+    this._out = null;
+    this.setOutPoint = function (secs, type) {
+      if (typeof secs !== 'number' || type !== 4) throw new Error('Bad out point');
+      if (/\.png$/.test(self._path)) self._secs = secs;
+      else self._out = Math.min(secs, self._secs);
+    };
+    this.clearOutPoint = function () { self._out = null; };
+    this.getInPoint = function () { return at(0); };
+    this.getOutPoint = function () { return at((self._out == null ? self._secs : self._out) * TICKS); };
     this.changeMediaPath = function (p) { if (!files.hasOwnProperty(p)) return false; size(p); window.__swapped = p; return true; };
   }
   function Clip(item, start, track) {
     var scale = { value: 100, setValue: function (v) { this.value = v; } };
     this.name = item.name; this.nodeId = 'c' + nextId++; this.projectItem = item; this.mediaType = 'Video';
-    this.start = at(start); this.end = at(start + item._secs * TICKS);
+    this.start = at(start); this.end = at(start + (item._out == null ? item._secs : item._out) * TICKS);
     this.components = Collection([{ displayName: 'Opacity', matchName: 'AE.ADBE Opacity', properties: Collection([], 'numItems') }, { displayName: 'Motion', matchName: 'AE.ADBE Motion', properties: Collection([{}, scale], 'numItems') }], 'numItems');
     this._scale = scale;
     var self = this;
@@ -98,8 +108,17 @@
     this.overwriteClip = function (item, time) {
       var t = Number(time.ticks);
       var c = new Clip(item, t, self);
-      // What it covers is overwritten (in this stand-in, only clips wholly under it go).
-      for (var i = clips.length - 1; i >= 0; i--) if (Number(clips[i].start.ticks) >= t && Number(clips[i].end.ticks) <= Number(c.end.ticks)) clips.splice(i, 1);
+      // What it covers is overwritten: clips wholly under it go; one it covers part of is noted in
+      // window.__clobbered (a background must never do that) and cut.
+      var e = Number(c.end.ticks);
+      for (var i = clips.length - 1; i >= 0; i--) {
+        var a = Number(clips[i].start.ticks), b = Number(clips[i].end.ticks);
+        if (a >= t && b <= e) clips.splice(i, 1);
+        else if (a < e && b > t) {
+          window.__clobbered.push(clips[i].name);
+          if (a < t) clips[i].end = at(t); else clips[i].start = at(e);
+        }
+      }
       clips.push(c);
       clips.sort(function (a, b) { return Number(a.start.ticks) - Number(b.start.ticks); });
       return true;
@@ -120,6 +139,10 @@
     } });
     this.getSelection = function () { return (window.__selection || []).filter(function (c) { return tracks.some(function (t) { return t._clips.indexOf(c) >= 0; }); }); };
     this._addTrack = function () { tracks.push(new Track(self)); };
+    // In and Out marks (seconds; the test sets them). Unset: In at 0, Out at the end, as Premiere Pro says.
+    this._marks = null;
+    this.getInPointAsTime = function () { return at(self._marks ? self._marks[0] * TICKS : 0); };
+    this.getOutPointAsTime = function () { return self._marks ? at(self._marks[1] * TICKS) : at(Number(self.end)); };
   }
 
   var root = new Bin('Root');
@@ -131,6 +154,9 @@
   main._tracks[0].overwriteClip(footage, at(0));
   seqs.push(main);
   window.__seq = main;
+  // For the test: footage of `secs` seconds, to put on a track (track._clips / overwriteClip).
+  window.__footage = function (p, secs) { var m = new Media(p); m._secs = secs; return m; };
+  window.__at = function (secs) { return at(secs * TICKS); };
   window.app = {
     project: {
       path: '/Users/me/Work/Promo.prproj',

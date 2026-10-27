@@ -48,6 +48,21 @@ const W = PPRO
 /** Where it went: the comp, or in Premiere Pro the sequence and its track. */
 const at = (placed) => (placed.track ? `${placed.comp} · ${placed.track}` : placed.comp);
 const rateText = (f) => String(Number.isInteger(f) ? f : +f.toFixed(3));
+/** m:ss (h:mm:ss past an hour), with tenths when it isn't on a whole second. */
+const clock = (sec) => {
+  const t = Math.round(sec * 10) / 10;
+  const hrs = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const rest = t % 60;
+  const ss = `${rest < 10 ? '0' : ''}${Number.isInteger(rest) ? rest : rest.toFixed(1)}`;
+  return hrs ? `${hrs}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+};
+/** Seconds from "1:05", "1:02:03" or "12.5"; NaN when it isn't a time. */
+const parseClock = (str) => {
+  const parts = String(str).trim().split(':');
+  if (!parts.length || parts.length > 3 || parts.some((x) => !/^\d+(\.\d+)?$/.test(x))) return NaN;
+  return parts.reduce((acc, x) => acc * 60 + Number(x), 0);
+};
 const secsText = (s) => `${s < 10 ? s.toFixed(1).replace(/\.0$/, '') : Math.round(s)} s`;
 
 /** A frame rate the plan allows: the comp's, or half of it (59.94 becomes 29.97 on the free plan). */
@@ -94,6 +109,7 @@ export function createAETarget(ctx) {
   let newFps = RATES.includes(saved.fps) ? saved.fps : 30;
   let output = saved.output === 'still' ? 'still' : 'video'; // a looping video, or a still image
   let track = null; // Premiere Pro: the video track it goes on (an index, -1 for a new one; null: the best one)
+  let span = 'all'; // Premiere Pro: how much of the timeline it covers: all, marks (In to Out), picked (the selected clips') or custom
   let abort = null;
   let last = null; // what was added last, for the brief
 
@@ -117,7 +133,15 @@ export function createAETarget(ctx) {
   const editRow = h('div', { class: 'pl-edit-row', hidden: true });
   const pxInfo = h('span', { class: 'pl-dim' });
   const afterRow = h('div', { class: 'pl-edit-row pl-after', hidden: true });
-  target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, h('div', { class: 'pl-row' }, outSeg), h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Renders'), pxInfo), afterRow);
+  // Premiere Pro: how long it is on the timeline. (Kept, not rebuilt, so typing in it isn't cut off.)
+  // Another stretch picks the track again: the lowest one free there.
+  const spanSel = h('select', { class: 'pl-select pl-span', 'aria-label': 'Length on the timeline', title: 'How much of the timeline the background covers', onchange: () => { span = spanSel.value; track = null; sync(); } });
+  const fromIn = h('input', { class: 'pl-select pl-time', type: 'text', value: '0:00', 'aria-label': 'Starts at', title: 'Where it starts on the timeline: minutes:seconds, or seconds', oninput: () => { track = null; sync(); } });
+  const secsIn = h('input', { class: 'pl-select pl-time', type: 'number', min: '0.5', max: '3600', step: '0.5', value: '10', 'aria-label': 'Seconds long', title: 'How many seconds it lasts', oninput: () => { track = null; sync(); } });
+  const customRow = h('span', { class: 'pl-span-custom', hidden: true }, h('span', { class: 'pl-dim' }, 'from'), fromIn, h('span', { class: 'pl-dim' }, 'for'), secsIn, h('span', { class: 'pl-dim' }, 's'));
+  const spanRow = h('div', { class: 'pl-span-row', hidden: true }, h('span', { class: 'pl-label' }, 'Length'), spanSel, customRow);
+  const trackRow = h('div');
+  target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, spanRow, trackRow, h('div', { class: 'pl-row' }, outSeg), h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Renders'), pxInfo), afterRow);
   const keep = () => write(PREFS_KEY, { id: newId, fps: newFps, output });
   // A panel installed before it updated itself (no `shell` in its hello): one last reinstall.
   if (inAE && ctx.hello && !ctx.hello.shell) {
@@ -127,24 +151,68 @@ export function createAETarget(ctx) {
   }
 
   /**
-   * Premiere Pro: which video track it goes on. Empty tracks can be picked (a background never
-   * overwrites clips), or a new track on top; the lowest empty one to start with.
+   * Premiere Pro: how much of the timeline it covers, as chosen: the whole sequence, In to Out, the
+   * time of the selected clips, or a start and a length typed in. The marks and the selection are
+   * read from Premiere Pro as they change; while one isn't there, it's the whole sequence.
+   */
+  function spanChoice() {
+    if (span === 'marks' && !comp?.marks) return 'all';
+    if (span === 'picked' && !comp?.picked) return 'all';
+    return span;
+  }
+  /** That stretch, { from, until } in seconds; null for the whole sequence, 'bad' for a time that isn't one. */
+  function rangeChoice() {
+    const now = spanChoice();
+    if (now === 'marks') return { from: comp.marks.start, until: comp.marks.end };
+    if (now === 'picked') return { from: comp.picked.start, until: comp.picked.end };
+    if (now === 'custom') {
+      const from = parseClock(fromIn.value);
+      const secs = Number(secsIn.value);
+      return from >= 0 && secs > 0 ? { from, until: from + secs } : 'bad';
+    }
+    return null;
+  }
+  function spanPicker() {
+    const m = comp.marks;
+    const p = comp.picked;
+    spanSel.replaceChildren(
+      h('option', { value: 'all' }, `Whole ${W.comp} · ${secsText(Math.max(comp.duration, 10))}`),
+      h('option', { value: 'marks', disabled: !m }, m ? `In to Out · ${clock(m.start)}–${clock(m.end)}` : 'In to Out (mark them first: I and O)'),
+      h('option', { value: 'picked', disabled: !p }, p ? `Selected clips · ${clock(p.start)}–${clock(p.end)}` : 'Selected clips (select some first)'),
+      h('option', { value: 'custom' }, 'Custom: from a time, for a length'));
+    spanSel.value = spanChoice();
+    customRow.hidden = spanSel.value !== 'custom';
+  }
+
+  /** Whether video track `x` has clips in `r` (seconds; null: the whole sequence). */
+  function busyIn(x, r) {
+    if (!x.spans) return x.clips > 0;
+    const range = r && r !== 'bad' ? r : { from: 0, until: Math.max(comp?.duration || 0, 10) };
+    return x.spans.some(([a, b]) => a < range.until - 0.001 && b > range.from + 0.001);
+  }
+
+  /**
+   * Premiere Pro: which video track it goes on. Tracks with no clips where it goes can be picked (a
+   * background never overwrites clips), or a new track on top; the lowest free one to start with.
    */
   function trackChoice() {
     const tracks = comp?.tracks || [];
-    if (track !== null && (track === -1 || tracks.some((x) => x.index === track && !x.clips))) return track;
-    const empty = tracks.find((x) => !x.clips);
-    return empty ? empty.index : -1;
+    const r = rangeChoice();
+    if (track !== null && (track === -1 || tracks.some((x) => x.index === track && !busyIn(x, r)))) return track;
+    const free = tracks.find((x) => !busyIn(x, r));
+    return free ? free.index : -1;
   }
   function trackPicker() {
     const tracks = comp.tracks;
+    const r = rangeChoice();
     const now = trackChoice();
+    const there = r ? ' there' : '';
     const sel = h('select', { class: 'pl-select pl-track', 'aria-label': 'Video track', title: 'The video track the background goes on', onchange: () => { track = Number(sel.value); sync(); } },
-      ...tracks.map((x) => h('option', { value: String(x.index), disabled: x.clips > 0 }, `${x.name}${x.clips ? ' · has clips' : ''}`)),
+      ...tracks.map((x) => h('option', { value: String(x.index), disabled: busyIn(x, r) }, `${x.name}${busyIn(x, r) ? ` · has clips${there}` : ''}`)),
       h('option', { value: '-1' }, 'New track on top'));
     sel.value = String(now);
-    const under = now === -1 ? tracks.filter((x) => x.clips) : tracks.filter((x) => x.index < now && x.clips);
-    return h('span', { class: 'pl-track-row' }, h('span', { class: 'pl-label' }, 'Track'), sel, under.length ? h('span', { class: 'pl-dim warn' }, `It goes above ${under.map((x) => x.name).join(', ')}, which ${under.length > 1 ? 'have' : 'has'} clips: it may cover them.`) : null);
+    const under = tracks.filter((x) => (now === -1 || x.index < now) && busyIn(x, r));
+    return h('span', { class: 'pl-track-row' }, h('span', { class: 'pl-label' }, 'Track'), sel, under.length ? h('span', { class: 'pl-dim warn' }, `It goes above ${under.map((x) => x.name).join(', ')}, which ${under.length > 1 ? 'have' : 'has'} clips${there}: it may cover them.`) : null);
   }
 
   /** What the background is for: { w, h, fps, name, duration }. */
@@ -170,8 +238,15 @@ export function createAETarget(ctx) {
       h('button', { type: 'button', class: `seg-btn${output === 'still' ? ' active' : ''}`, title: `A still image (PNG) of its first frame, for the whole ${W.comp}`, onclick: () => { output = 'still'; keep(); sync(); } }, icon('image', 13), ' Still image'));
     if (mode === 'comp' && comp) {
       targetInfo.replaceChildren(icon('film', 14), h('span', { class: 'pl-target-name' }, comp.name), h('span', { class: 'pl-dim' }, `${comp.width} × ${comp.height} · ${rateText(comp.fps)} fps · ${secsText(comp.duration)}`));
-      if (PPRO && comp.tracks?.length && !replacing()) targetInfo.append(trackPicker());
+      const pick = PPRO && comp.tracks?.length && !replacing();
+      spanRow.hidden = !pick;
+      if (pick) spanPicker();
+      trackRow.replaceChildren(...(pick ? [trackPicker()] : []));
+      trackRow.hidden = !pick;
     } else {
+      spanRow.hidden = true;
+      trackRow.replaceChildren();
+      trackRow.hidden = true;
       sizeSel.value = newId;
       fpsSel.value = String(newFps);
       targetInfo.replaceChildren(sizeSel, fpsSel);
@@ -312,8 +387,9 @@ export function createAETarget(ctx) {
       // of the long one).
       let repeat = 1;
       if (PPRO) {
-        const span = newComp ? null : await bridge.request({ type: 'span', compId: where.compId || '', replace: !!where.replace, replaceItem: where.replaceItem || '', track: where.track ?? 0 }, 8000).catch(() => null);
-        const want = newComp ? newComp.duration : span?.seconds || t.duration || 10;
+        const range = where.range || null;
+        const span = newComp || range ? null : await bridge.request({ type: 'span', compId: where.compId || '', replace: !!where.replace, replaceItem: where.replaceItem || '', track: where.track ?? 0 }, 8000).catch(() => null);
+        const want = newComp ? newComp.duration : range ? range.until - range.from : span?.seconds || t.duration || 10;
         const perLoop = (videoBitrate(size.width, size.height, fps, 'high') / 8) * secs;
         repeat = Math.max(1, Math.min(Math.ceil(want / secs - 1e-3), Math.floor(MAX_FILE_BYTES / perLoop), Math.ceil(600 / secs)));
       }
@@ -327,7 +403,7 @@ export function createAETarget(ctx) {
       const importArgs = (file, sequence, still, sz = size) => ({
         type: 'import', folder, sequence, fps, loopSecs: secs, share, file, still, name: state.name || 'Hueloop',
         replace: !!where.replace, layerIndex: where.layerIndex || 0, compId: where.compId || 0, newComp,
-        track: where.track ?? 0, width: sz.width, height: sz.height, replaceItem: where.replaceItem || '',
+        track: where.track ?? 0, width: sz.width, height: sz.height, replaceItem: where.replaceItem || '', range: where.range || null,
       });
       const info = (placed, { sequence, quality }) => {
         files.video = { w: size.width, h: size.height, fps, secs, seamless: true, sequence };
@@ -453,7 +529,7 @@ export function createAETarget(ctx) {
       const placed = await bridge.request({
         type: 'import', folder, file: name, image: true, sequence: false, fps: t.fps, loopSecs: 0, still: '', share, name: state.name || 'Hueloop',
         replace: !!where.replace, layerIndex: where.layerIndex || 0, compId: where.compId || 0, newComp,
-        track: where.track ?? 0, width: size.width, height: size.height, replaceItem: where.replaceItem || '',
+        track: where.track ?? 0, width: size.width, height: size.height, replaceItem: where.replaceItem || '', range: where.range || null,
       }, 60000);
       ticket = null;
       files.folder = folder;
@@ -479,10 +555,15 @@ export function createAETarget(ctx) {
 
   function placeFromPanel() {
     const t = current();
+    if (PPRO && mode === 'comp' && comp && !replacing() && rangeChoice() === 'bad') {
+      toast('Type where it starts (like 0:12) and how many seconds it lasts', { error: true });
+      fromIn.focus();
+      return null;
+    }
     return place({
       still: output === 'still',
       state: clone(getState()), t,
-      where: mode === 'new' || !comp ? { newComp: { name: getState().name } } : { compId: comp.id, replace: replacing(), track: PPRO ? trackChoice() : 0 },
+      where: mode === 'new' || !comp ? { newComp: { name: getState().name } } : { compId: comp.id, replace: replacing(), track: PPRO ? trackChoice() : 0, range: PPRO && !replacing() ? rangeChoice() : null },
     });
   }
 
@@ -513,7 +594,7 @@ export function createAETarget(ctx) {
       setDesign(state);
       const t = a.newComp ? { w: a.newComp.width, h: a.newComp.height, fps: a.newComp.fps } : { w: a.comp.width, h: a.comp.height, fps: a.comp.fps };
       // Premiere Pro: the track it goes on (or the loop it replaces there), as the panel's page found them.
-      const where = a.newComp ? { newComp: a.newComp } : { compId: a.comp.id, layerIndex: a.layerIndex || 0, track: a.track ?? 0, replaceItem: a.replaceItem || '' };
+      const where = a.newComp ? { newComp: a.newComp } : { compId: a.comp.id, layerIndex: a.layerIndex || 0, track: a.track ?? 0, replaceItem: a.replaceItem || '', range: a.range || null };
       let early = null;
       const done = await new Promise((resolve, reject) => {
         enqueue(() => place({ state, t, where, quiet: true, onPlaced: (i) => resolve((early = i)) })).then((i) => resolve(i), reject);
