@@ -762,6 +762,42 @@ function grungePreset(id, name, colors, p = {}) {
   };
 }
 
+// Analog presets: photographic and print textures, after cyanotypes, damaged film, photocopies,
+// smeared paint and dry brush strokes. Colors run from the lightest tone to the darkest.
+const ANALOG_SURFACES = [['cyanotype', 'Cyanotype'], ['film', 'Film'], ['copy', 'Photocopy'], ['smear', 'Smear'], ['brush', 'Brush']].map(([value, label]) => ({ value, label }));
+const analogIs = (...list) => (s) => list.includes(s.style.analog.surface);
+function analogPreset(id, name, colors, p = {}) {
+  const n = colors.length;
+  const { seed = 7, ...rest } = p;
+  const k = { surface: 'cyanotype', scale: 0.5, contrast: 0.6, grain: 0.5, detail: 0.5, warp: 0.4, streaks: 0.5, dust: 0.3, scratches: 0.2, leak: 0, border: 0, turn: 0, spread: 0.5, position: 0, angle: -90, speed: 1, flicker: 1, specks: 0, ...rest };
+  const label = (i) => (i === 0 ? 'Lightest' : i === n - 1 ? 'Darkest' : `Tone ${i + 1}`);
+  return {
+    id, name, tags: ['new', 'analog', 'gradient'], added: '2026-10-27',
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (n - 1), c])) },
+      shape: { mode: 'analog', zoom: 1 },
+      style: { analog: k },
+      distort: { warp: 0, liquid: 0, seed },
+      effects: { grain: 0, glow: 0, vignette: 0 },
+      anim: { evolve: 0, drift: 0, duration: 16 },
+    },
+    controls: [
+      ...colors.map((_, i) => C.stop(i, label(i))),
+      C.seg('style.analog.surface', 'Surface', ANALOG_SURFACES),
+      C.num('style.analog.scale', 'Size', 0, 1), C.num('style.analog.contrast', 'Contrast', 0, 1), C.num('style.analog.detail', 'Roughness', 0, 1), C.num('style.analog.warp', 'Warp', 0, 1),
+      C.num('style.analog.streaks', 'Streaks', 0, 1), C.num('style.analog.turn', 'Turn', -90, 90, 1, { unit: '°' }),
+      C.num('style.analog.spread', 'Amount', 0, 1, 0.01, { when: (s) => !analogIs('film')(s) }),
+      C.num('style.analog.angle', 'Angle', -180, 180, 1, { unit: '°', when: (s) => !analogIs('brush')(s) }), C.num('style.analog.position', 'Position', -0.5, 0.5),
+      C.num('style.analog.grain', 'Grain', 0, 1), C.num('style.analog.dust', 'Dust', 0, 1), C.num('style.analog.scratches', 'Scratches', 0, 1), C.num('style.analog.specks', 'Specks', 0, 1),
+      C.num('style.analog.leak', 'Light leak', 0, 1), C.num('style.analog.border', 'Torn border', 0, 1),
+      C.int('distort.seed', 'Seed', 0, 999),
+      C.int('style.analog.speed', 'Drift', 0, 4, { when: onMotion, hint: 'How many times the texture drifts round per loop' }),
+      C.int('style.analog.flicker', 'Flicker', 0, 4, { when: onMotion, hint: 'Film grain boiling and the leak flickering; on Photocopy, the scanner light passing' }),
+      ctl.speed,
+    ],
+  };
+}
+
 function flutedPreset(id, name, points, groups, g = {}, o = {}) {
   return {
     id, name, tags: ['new', 'fluted', 'glass', ...(o.tags || [])], added: '2026-10-13',
@@ -1308,6 +1344,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'analog', label: 'Analog textures' },
   { id: 'grunge', label: 'Grunge textures' },
   { id: 'sheets', label: 'Paper textures' },
   { id: 'paper', label: 'Paper cut' },
@@ -2265,6 +2302,25 @@ export const SCENE_PRESETS = [
   grungePreset('grunge-ink-spray', 'Ink Spray', ['#f2efe8', '#1d2a4a'], { surface: 'spray', fade: 1, angle: -60, position: 0.1, contrast: 0.5, grain: 0.95, grit: 0.45, specks: 0, relief: 0, burn: 0, seed: 41 }),
   grungePreset('grunge-ember-grain', 'Ember Grain', ['#ffe0b0', '#ff8a3c', '#c2341c', '#4a0d0a', '#120403'], { surface: 'glow', scale: 0.5, contrast: 0.5, grain: 0.55, grit: 0.3, turn: 50, specks: 0, relief: 0, burn: 0.25, seed: 15 }),
   grungePreset('grunge-violet-grain', 'Violet Grain', ['#f0dcff', '#b67ef0', '#6a32c0', '#2a0f5c', '#0b0420'], { surface: 'glow', scale: 0.6, contrast: 0.5, grain: 0.5, grit: 0.3, turn: -30, specks: 0, relief: 0, burn: 0.2, seed: 33 }),
+  { ...grungePreset('grunge-acid-denim', 'Acid Denim', ['#e6edf3', '#b9cde0', '#7a9cc0', '#4a6f98'], { surface: 'ribbed', turn: 45, lines: 0.8, contrast: 0.8, scale: 0.45, grain: 0.6, relief: 0.3, specks: 0.05, burn: 0, seed: 8 }), added: '2026-10-27' },
+  { ...grungePreset('grunge-patina', 'Patina Wall', ['#cfe0d4', '#8fb3a8', '#5d7f86', '#3d4f6e', '#1f2440'], { scale: 0.4, contrast: 0.6, grain: 0.6, detail: 0.6, scratches: 0.6, burn: 0.45, specks: 0.25, relief: 0.4, warp: 0.35, seed: 52 }), added: '2026-10-27' },
+  // Analog
+  analogPreset('analog-cyanotype', 'Cyanotype', ['#f1ead6', '#c9cfd0', '#4f6f9a', '#1d3570', '#12224d'], { spread: 0.45, contrast: 0.6, streaks: 0.5, detail: 0.35, scratches: 0.3, dust: 0.2, seed: 7 }),
+  analogPreset('analog-sun-print', 'Sun Print', ['#efe7d2', '#b8c2c8', '#3f5f93', '#1a2f68', '#0f1d45'], { spread: 0.62, contrast: 0.7, scale: 0.55, streaks: 0.35, detail: 0.45, scratches: 0.45, dust: 0.3, seed: 19 }),
+  analogPreset('analog-blue-smoke', 'Blue Smoke', ['#e9eef3', '#b7c6d6', '#6d88a8', '#2d4a73', '#1b2d4d'], { spread: 0.5, contrast: 0.4, streaks: 0.45, detail: 0.15, turn: 90, scale: 0.45, warp: 0.6, scratches: 0.1, dust: 0.15, seed: 3 }),
+  analogPreset('analog-rose-print', 'Rose Print', ['#f6ece6', '#e7c7c3', '#b9707a', '#7a2f45', '#4d1a2c'], { spread: 0.45, contrast: 0.6, streaks: 0.5, detail: 0.35, angle: 90, scratches: 0.25, dust: 0.2, seed: 41 }),
+  analogPreset('analog-teal-film', 'Teal Film', ['#f6e2c4', '#ff8a3d', '#2f8f9a', '#0f2c33', '#05090b'], { surface: 'film', streaks: 0.55, leak: 0.85, border: 0.25, dust: 0.5, scratches: 0.35, contrast: 0.5, angle: 135, seed: 5 }),
+  analogPreset('analog-black-film', 'Black Film', ['#f2f2f0', '#9a9a98', '#2a2a2c', '#121213', '#050505'], { surface: 'film', streaks: 0.35, border: 0.8, dust: 0.6, scratches: 1, contrast: 1, angle: 135, position: -0.25, seed: 11 }),
+  analogPreset('analog-amber-leak', 'Amber Leak', ['#fff1d6', '#ff9f45', '#b8401f', '#2a0f0a', '#080303'], { surface: 'film', streaks: 0.4, leak: 1, dust: 0.4, scratches: 0.3, contrast: 0.6, angle: 45, seed: 23 }),
+  analogPreset('analog-photocopy', 'Photocopy', ['#f7f7f5', '#c9ccd2', '#5a6070', '#1b1e26', '#08090c'], { surface: 'copy', turn: -35, streaks: 0.7, contrast: 0.6, grain: 0.6, leak: 0.3, spread: 0.5, dust: 0.3, scratches: 0, seed: 9 }),
+  analogPreset('analog-blue-scan', 'Blue Scan', ['#e6f7f7', '#8fc6cc', '#2f5d78', '#14284a', '#0a1430'], { surface: 'copy', turn: 0, streaks: 0.8, contrast: 0.3, grain: 0.4, leak: 0.85, spread: 0.65, angle: 0, dust: 0.2, scratches: 0.1, seed: 2 }),
+  analogPreset('analog-pink-toner', 'Pink Toner', ['#ffe3ef', '#ff8fbd', '#d63a7c', '#3a1a4a', '#1a0d26'], { surface: 'copy', turn: 30, streaks: 0.6, contrast: 0.55, grain: 0.7, leak: 0.2, spread: 0.55, dust: 0.2, scratches: 0, seed: 17 }),
+  analogPreset('analog-red-smear', 'Red Smear', ['#e0623a', '#b7281c', '#7c1410', '#2c0a08', '#0b0505'], { surface: 'smear', turn: 90, streaks: 0.6, contrast: 0.6, detail: 0.6, angle: 0, dust: 0.15, scratches: 0, seed: 13 }),
+  analogPreset('analog-glitch-smear', 'Glitch Smear', ['#ff8a4a', '#5fd0e0', '#1f7c90', '#0b2a35', '#050a0d'], { surface: 'smear', turn: 0, streaks: 0.7, contrast: 0.7, detail: 0.8, specks: 0.5, spread: 0.75, angle: 90, dust: 0.2, scratches: 0.2, seed: 21 }),
+  analogPreset('analog-ink-roll', 'Ink Roll', ['#a6d9cc', '#4fa3a0', '#1f7086', '#14506e', '#0c3550'], { surface: 'smear', turn: 90, streaks: 0.85, contrast: 0.3, detail: 0.5, grain: 0.8, spread: 0.45, angle: 0, scratches: 0.25, dust: 0.25, seed: 30 }),
+  analogPreset('analog-magenta-stroke', 'Magenta Stroke', ['#f0609e', '#d6307a', '#4a2b5e', '#241f3d'], { surface: 'brush', turn: -30, spread: 0.4, position: 0.1, detail: 0.6, specks: 0.6, contrast: 0.5, dust: 0.2, scratches: 0, seed: 4 }),
+  analogPreset('analog-gold-stroke', 'Gold Stroke', ['#f3d58a', '#d9a441', '#3a2a1c', '#14100c'], { surface: 'brush', turn: 20, spread: 0.3, position: -0.05, detail: 0.7, specks: 0.5, contrast: 0.5, dust: 0.2, scratches: 0, seed: 12 }),
+  analogPreset('analog-chalk-stroke', 'Chalk Stroke', ['#f4f2ee', '#d8d4cc', '#3b3d44', '#1d1f24'], { surface: 'brush', turn: -55, spread: 0.35, position: 0, detail: 0.85, specks: 0.4, contrast: 0.45, grain: 0.7, dust: 0.3, scratches: 0.2, seed: 37 }),
   // ---- Paper textures: crumpled, folded and torn paper, and fine papers (watercolor, kraft, handmade, laid).
   sheetPreset('sheet-crumpled-white', 'Crumpled White', ['#f4f2ee', '#e9e7e1'], { wrinkles: 0.7, contrast: 0.55, fibres: 0.3, specks: 0.1 }),
   sheetPreset('sheet-crumpled-kraft', 'Crumpled Kraft', ['#c99f70', '#a97d51'], { paper: 'kraft', wrinkles: 0.75, size: 0.55, contrast: 0.6, fibres: 0.7, specks: 0.45, angle: 120 }),

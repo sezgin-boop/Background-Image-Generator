@@ -330,6 +330,27 @@ export function styleControls(store) {
     R('grunge', 'light', { label: 'Light from', min: -180, max: 180, step: 1, unit: '°', when: (s) => is('grunge')(s) && s.style.grunge.relief > 0, hint: 'Where the light on the bumps comes from (90° is the top)' }),
     R('grunge', 'speed', { label: 'Stains shift', min: 0, max: 4, step: 1, integer: true, when: (s) => is('grunge')(s) && motion(s), hint: 'How many times the stains shift and come back per loop', format: cycles('Still') }),
     R('grunge', 'drift', { label: 'Light drift', min: 0, max: 4, step: 1, integer: true, when: (s) => is('grunge')(s) && motion(s) && (s.style.grunge.surface === 'glow' || s.style.grunge.glow > 0), hint: 'How many times the light drifts round per loop', format: cycles('Still') }),
+    // Analog
+    segmented(store, { path: 'style.analog.surface', label: 'Surface', when: is('analog'), hint: 'A cyanotype blooming blue over paper, scratched film, smeared photocopy toner, paint dragged with a squeegee, or one dry brush stroke', options: [
+      { value: 'cyanotype', label: 'Cyanotype' }, { value: 'film', label: 'Film' }, { value: 'copy', label: 'Photocopy' }, { value: 'smear', label: 'Smear' }, { value: 'brush', label: 'Brush' },
+    ] }),
+    R('analog', 'scale', { label: 'Size', min: 0, max: 1, step: 0.01, hint: 'Small, busy shapes or big, soft ones' }),
+    R('analog', 'contrast', { label: 'Contrast', min: 0, max: 1, step: 0.01, hint: 'Soft and even, or hard and dramatic' }),
+    R('analog', 'detail', { label: 'Roughness', min: 0, max: 1, step: 0.01, hint: 'Smooth, or broken and dry' }),
+    R('analog', 'warp', { label: 'Warp', min: 0, max: 1, step: 0.01, format: offOr, hint: 'How much the shapes wander' }),
+    R('analog', 'streaks', { label: 'Streaks', min: 0, max: 1, step: 0.01, hint: 'How long and fine the streaks are (on film, how many long scratches)' }),
+    R('analog', 'turn', { label: 'Turn', min: -90, max: 90, step: 1, unit: '°', hint: 'Which way the streaks, the smear or the stroke run' }),
+    R('analog', 'spread', { label: 'Amount', min: 0, max: 1, step: 0.01, when: (s) => is('analog')(s) && s.style.analog.surface !== 'film', hint: 'How much of the picture is ink or paint (on Brush, how wide the stroke is)' }),
+    R('analog', 'angle', { label: 'Angle', min: -180, max: 180, step: 1, unit: '°', when: (s) => is('analog')(s) && s.style.analog.surface !== 'brush', hint: 'Which way the tone deepens: -90° is darkest at the top' }),
+    R('analog', 'position', { label: 'Position', min: -0.5, max: 0.5, step: 0.01, hint: 'Moves the tone (or the stroke) across' }),
+    R('analog', 'grain', { label: 'Grain', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Film grain (on Photocopy, how coarse the toner is)' }),
+    R('analog', 'dust', { label: 'Dust', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Specks of dust and stray hairs' }),
+    R('analog', 'scratches', { label: 'Scratches', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Fine, light scratches' }),
+    R('analog', 'specks', { label: 'Specks', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Flecks of the lightest color (on Brush, the spray around the stroke)' }),
+    R('analog', 'leak', { label: 'Light leak', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Light leaking in from the edges (on Photocopy, the scanner\'s light and its flare)' }),
+    R('analog', 'border', { label: 'Torn border', min: 0, max: 1, step: 0.01, format: offOr, hint: 'A dark, torn frame with a bright, ragged rim' }),
+    R('analog', 'speed', { label: 'Drift', min: 0, max: 4, step: 1, integer: true, when: (s) => is('analog')(s) && motion(s), hint: 'How many times the texture drifts round per loop', format: cycles('Still') }),
+    R('analog', 'flicker', { label: 'Flicker', min: 0, max: 4, step: 1, integer: true, when: (s) => is('analog')(s) && motion(s), hint: 'Film grain boiling and the leak flickering; on Photocopy, how many times the scanner\'s light passes per loop', format: cycles('Still') }),
     // Relief
     segmented(store, { path: 'style.relief.layout', label: 'Shape', when: is('relief'), hint: 'Glowing channels with light pooled in their wells, interlocking slabs with hairline edges, liquid metal, a glowing wave crest, or sculpted channels, arcs and waves', options: [
       { value: 'wells', label: 'Wells' }, { value: 'slabs', label: 'Slabs' }, { value: 'liquid', label: 'Liquid' }, { value: 'crest', label: 'Crest' }, { value: 'channels', label: 'Channel' }, { value: 'arcs', label: 'Arcs' }, { value: 'ribbons', label: 'Waves' },

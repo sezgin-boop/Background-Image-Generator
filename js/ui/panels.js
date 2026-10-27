@@ -59,8 +59,9 @@ const MODES = [
   { value: 'paper', label: 'Paper', desc: 'Layers of cut paper with soft shadows', fresh: 'paper' },
   { value: 'sheet', label: 'Paper sheet', desc: 'Crumpled, folded or torn paper', fresh: 'sheet' },
   { value: 'grunge', label: 'Grunge', desc: 'Stained paper, concrete, plaster and grain', fresh: 'grunge' },
+  { value: 'analog', label: 'Analog', desc: 'Cyanotype, film, photocopy and smeared paint', fresh: 'analog' },
 ];
-const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge'];
+const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog'];
 /** Modes whose colors are dots you place on the canvas. */
 const SPOT_MODES = ['mesh', 'flow', 'retro', 'watercolor'];
 
