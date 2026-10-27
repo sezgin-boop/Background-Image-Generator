@@ -1303,7 +1303,8 @@ function setupGallery() {
 
 // ---- What's new: the latest presets playing on a stage (pick one, or let them take turns), and
 // the changelog from js/whats-new.js: the latest release's highlights (its first items), the rest
-// of it and the older releases behind Show more.
+// of it and the older releases behind Show more. The older releases open in a box of their own
+// height that scrolls, so the section grows by about a screen, not by all of them.
 
 const NEWS_PICKS = 5; // with the "+N more" tile, three even rows of two
 const NEWS_HIGHLIGHTS = 6;
@@ -1377,13 +1378,15 @@ function setupNews() {
   }
 
   const extra = [];
+  const archive = document.createElement('div');
+  archive.className = 'news-archive';
+  archive.tabIndex = 0;
+  archive.setAttribute('role', 'region');
+  archive.setAttribute('aria-label', 'Earlier updates');
+  archive.hidden = true;
   RELEASES.forEach((r, ri) => {
     const rel = document.createElement('article');
     rel.className = `news-release${ri === 0 ? ' latest' : ''}`;
-    if (ri > 0) {
-      rel.hidden = true;
-      extra.push(rel);
-    }
     const head = document.createElement('header');
     head.innerHTML = `<time datetime="${r.date}">${formatDate(r.date)}</time>${ri === 0 ? '<span class="news-latest">Latest</span>' : ''}`;
     const h3 = document.createElement('h3');
@@ -1410,8 +1413,12 @@ function setupNews() {
       grid.append(item);
     });
     rel.append(head, h3, grid);
-    list.append(rel);
+    (ri === 0 ? list : archive).append(rel);
   });
+  if (archive.children.length) {
+    list.append(archive);
+    extra.push(archive);
+  }
   const more = $('#news-more');
   more.hidden = !extra.length;
   more.addEventListener('click', () => {
@@ -1419,8 +1426,9 @@ function setupNews() {
     extra.forEach((el) => (el.hidden = !open));
     more.setAttribute('aria-expanded', String(open));
     more.textContent = open ? 'Show less' : 'Show more';
-    // Closing brings the section's top back into view rather than leaving you far below it.
-    if (!open) list.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+    if (open) archive.scrollTop = 0;
+    // Closing brings the section's top back into view if it went above the screen.
+    else if (list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
   });
 }
 
