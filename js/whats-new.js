@@ -20,6 +20,11 @@ export const RELEASES = [
         try: { type: 'filter', id: 'analog', label: 'See Analog textures' },
       },
       {
+        icon: 'grid', tone: 'pink', title: 'On your phone, the newest first',
+        short: 'On a phone, the presets open on New, newest first, and the studio starts on the newest one.',
+        text: 'On a phone, the preset lists in the studio and on the home page open on New, with the newest at the front, so the latest textures are the first thing you see. A first visit to the studio starts on the newest preset; when you come back, your own design is there as you left it.',
+      },
+      {
         icon: 'sparkles', tone: 'mint', title: 'Analog style',
         short: 'A new style in Design: cyanotype, film, photocopy, smear or brush, in your own colors.',
         text: 'In Design, the Analog style makes a photographic or print texture from your colors, lightest to darkest. Pick its surface: Cyanotype, Film, Photocopy, Smear or Brush. Then set the size, contrast, roughness and warp, how long the streaks are and which way they run, how much is ink or paint, which way the tone deepens, grain, dust, scratches, flecks of color, a light leak (or, on a photocopy, the scanner’s light and flare) and a thin, scuffed border. In motion, choose how often it drifts and how often the film flickers or the scanner light passes.',

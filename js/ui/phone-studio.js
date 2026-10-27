@@ -5,7 +5,7 @@
 // single slider with its keyframe button. "All settings" opens the full panels.
 
 import { h, icon, toast } from './dom.js';
-import { SCENE_PRESETS, PRESET_CATEGORIES, ALL_SIZES } from '../presets.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES, ALL_SIZES, NEW_PRESETS } from '../presets.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { numberControls } from '../design-controls.js';
 import { remix } from '../remix.js';
@@ -18,7 +18,7 @@ import { addImageFile } from './layers-panel.js';
 import { keyTimes, keyablePath, remapTracks } from '../keyframes.js';
 import { GLASS_STYLES } from './panels.js';
 
-const PHONE = '(max-width: 760px)';
+export const PHONE = '(max-width: 760px)';
 const PAGE = 48; // preset cards drawn at a time
 
 /** The adjustments of the Effects tool: what they change and their usual range. */
@@ -400,7 +400,8 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
   }
 
   // ---- Presets: categories, then a strip of pictures to swipe through.
-  let presetCat = 'all';
+  // The sheet opens on the new presets, newest first.
+  let presetCat = NEW_PRESETS.length ? 'new' : 'all';
   let aiEl = null; // Create with AI, made once and shown at the top of every Presets sheet
   function buildPresets() {
     aiEl ??= aiCreate?.() || null;
@@ -433,7 +434,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
       const q = search.value.trim().toLowerCase();
       list = q
         ? SCENE_PRESETS.filter((p) => q.split(/\s+/).every((w) => `${p.name} ${(p.tags || []).join(' ')}`.toLowerCase().includes(w)))
-        : presetCat === 'all' ? SCENE_PRESETS : SCENE_PRESETS.filter((p) => (p.tags || []).includes(presetCat));
+        : presetCat === 'all' ? SCENE_PRESETS : presetCat === 'new' ? NEW_PRESETS : SCENE_PRESETS.filter((p) => (p.tags || []).includes(presetCat));
       strip.replaceChildren();
       shown = 0;
       strip.scrollLeft = 0;
