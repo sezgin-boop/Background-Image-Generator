@@ -1141,7 +1141,7 @@ export function aiPrompt(state, m, target = 'image') {
     analog: (() => {
       const k = state.style?.analog || {};
       const surface = { cyanotype: 'a cyanotype sun print: paper turned deep Prussian blue where the light fell, in soft blooms with smoky, wispy edges and faint brush marks', film: 'a close-up of old film: a dark frame with long fine scratches, dust and stray hairs', copy: 'a photocopy texture: smeared toner pressed into hard tones in coarse grain, with faint scanner lines', smear: 'abstract paint dragged across the canvas with a squeegee: long straight streaks, broad bands and skipped gaps', brush: 'one broad dry-brush stroke of paint across a dark ground, its edges broken into bristle streaks, with a spray of fine specks' }[k.surface] || 'an analog print texture';
-      const extra = [(k.leak ?? 0) > 0.2 && (k.surface === 'copy' ? 'a scanner light flare' : 'light leaking in from the edges'), (k.border ?? 0) > 0.2 && 'a dark torn border', (k.scratches ?? 0) > 0.3 && 'fine scratches', (k.dust ?? 0) > 0.3 && 'dust'].filter(Boolean);
+      const extra = [(k.leak ?? 0) > 0.2 && (k.surface === 'copy' ? 'a scanner light flare' : 'light leaking in from the edges'), (k.border ?? 0) > 0.2 && 'a dark torn border', (k.scratches ?? 0) > 0.3 && 'fine scratches', (k.dust ?? 0) > 0.3 && 'dust', (k.tape ?? 0) > 0.1 && 'pieces of clear tape stuck on'].filter(Boolean);
       return `${surface}${extra.length ? `, with ${extra.join(' and ')}` : ''}, a scanned analog texture`;
     })(),
     relief: `a premium minimal wallpaper: ${RELIEF_WORDS[state.style?.relief?.layout] || RELIEF_WORDS.wells}`,
