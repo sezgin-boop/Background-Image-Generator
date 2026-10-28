@@ -624,7 +624,17 @@ export function createAETarget(ctx) {
   }
 
   sync();
-  return { sync };
+  return {
+    sync,
+    /** Whether a still image is chosen (the preview then holds the first frame, which is what goes in). */
+    isStill: () => output === 'still',
+    /** Choose a video loop or a still image (a design sent from the Studio brings its own). */
+    setOutput(o) {
+      output = o === 'still' ? 'still' : 'video';
+      keep();
+      if (!abort) sync();
+    },
+  };
 }
 
 /** 8 hex characters that change with `text`. */

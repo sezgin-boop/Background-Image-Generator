@@ -256,7 +256,8 @@ async function main() {
     lastFrame = now;
     const s = { ...state, canvas: { ...state.canvas, width: size.width, height: size.height } };
     try {
-      renderFrame(renderer, s, ((now / 1000) / (state.anim.duration || 12)) % 1, size);
+      // A still image holds the first frame: it is what goes in.
+      renderFrame(renderer, s, aeTarget?.isStill?.() ? 0 : ((now / 1000) / (state.anim.duration || 12)) % 1, size);
     } catch (e) {
       console.warn(e);
     }
@@ -714,10 +715,13 @@ async function main() {
             const next = hydrate(raw);
             next.name = sent.name;
             setDesign(next);
-            toast(`From the Studio: ${sent.name}`, { ms: 4000 });
+            // A still in the Studio goes in as a still image, a design in motion as a video loop.
+            aeTarget?.setOutput(raw.output === 'still' ? 'still' : 'video');
+            toast(`From the Studio: ${sent.name}${raw.output === 'still' ? ' (still image)' : ''}`, { ms: 4000 });
           }
         }
-      } catch {
+      } catch (e) {
+        console.warn('Couldn’t open the design sent from the Studio', e);
         nextCheck = Date.now() + 60000; // offline or signed out: try again later
       } finally {
         busySend = false;
