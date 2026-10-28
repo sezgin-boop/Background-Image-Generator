@@ -677,9 +677,9 @@ async function main() {
   $('surprise').addEventListener('click', surprise);
   $('share').prepend(icon('share', 16));
   $('share').addEventListener('click', () => exportDialog.copyLink());
-  // Send to After Effects / Premiere Pro: the design goes to the Hueloop panel signed in to the same
-  // account, which opens it within a few seconds (js/plugin/app.js). Opened from the panel in one of
-  // the apps (and from then on in this browser), the button names that app.
+  // Send to After Effects / Premiere Pro: shown when the studio was opened from the Hueloop panel in
+  // one of them (and from then on in this browser), named for that app. The design goes to the panel
+  // signed in to the same account, which opens it within a few seconds (js/plugin/app.js).
   const sendAe = $('send-ae');
   // (Opened from Premiere Pro, the same panel: the button says so.)
   const AE_KEY = 'hueloop:ae:studio';
@@ -691,11 +691,11 @@ async function main() {
   } catch {
     /* storage unavailable */
   }
-  const appName = { ae: 'After Effects', ppro: 'Premiere Pro' }[sentFrom] || 'After Effects or Premiere Pro';
-  sendAe.querySelector('.label').textContent = { ae: 'Send to Ae', ppro: 'Send to Pr' }[sentFrom] || 'Send to Ae / Pr';
-  sendAe.querySelector('.short').textContent = { ae: 'Ae', ppro: 'Pr' }[sentFrom] || 'Ae / Pr';
-  sendAe.title = `Send this design to the Hueloop panel in ${appName} (signed in with the same email). No panel yet? It’s free at hueloop.app/plugins`;
-  sendAe.hidden = false;
+  const appName = sentFrom === 'ppro' ? 'Premiere Pro' : 'After Effects';
+  sendAe.querySelector('.label').textContent = sentFrom === 'ppro' ? 'Send to Premiere' : 'Send to AE';
+  sendAe.querySelector('.short').textContent = sentFrom === 'ppro' ? 'Pr' : 'Ae';
+  sendAe.title = `Send this design to the Hueloop panel in ${appName} (signed in with the same email). A still goes in as a still image, a design in motion as a video loop.`;
+  sendAe.hidden = !sentFrom;
   sendAe.prepend(icon('send', 16));
   sendAe.addEventListener('click', async () => {
     await account.ready;
@@ -704,7 +704,7 @@ async function main() {
     sendAe.disabled = true;
     try {
       await account.sendTo('ae', { name: store.state.name || 'Hueloop', data: await encodeShare(store.state) });
-      toast(`Sent. It opens in the Hueloop panel in ${appName} in a few seconds. (No panel yet? Get it free at hueloop.app/plugins.)`, { ms: 7000 });
+      toast(`Sent. It opens in the ${appName} panel in a few seconds.`, { ms: 5000 });
     } catch (e) {
       toast(e.message || 'Couldn’t send it.', { error: true });
     } finally {

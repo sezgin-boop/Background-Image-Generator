@@ -17,7 +17,20 @@ import { spawn } from 'child_process';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const OUT = path.join(root, 'tools', 'smoke-results');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.jsx': 'text/plain', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+// A design sent from the Studio (Send to After Effects): the account says who is signed in, and
+// send/ae hands over a still design, compressed as the website does (deflate-raw), once it is set.
+let sentDesign = null;
+let signedIn = false; // (only for that step: signed in, the panel counts backgrounds on the server)
 const web = http.createServer((q, r) => {
+  if (signedIn && q.url.startsWith('/api/account/me')) {
+    r.writeHead(200, { 'Content-Type': 'application/json' });
+    return r.end(JSON.stringify({ ok: true, signedIn: true, email: 'test@example.com', plan: 'free' }));
+  }
+  if (q.url.startsWith('/api/account/send/ae')) {
+    const after = Number(new URL(q.url, 'http://x').searchParams.get('after')) || 0;
+    r.writeHead(200, { 'Content-Type': 'application/json' });
+    return r.end(JSON.stringify({ ok: true, send: sentDesign && sentDesign.sent > after ? sentDesign : null }));
+  }
   if (q.url.startsWith('/api/')) {
     r.writeHead(404, { 'Content-Type': 'text/plain' });
     return r.end('no');
@@ -81,6 +94,11 @@ const ctx = await browser.newContext({ viewport: { width: 360, height: 900 } });
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
 // NO_H264=1: as a browser without an H.264 encoder (the way CI's Chromium is).
 if (process.env.NO_H264) await ctx.addInitScript(() => { delete window.VideoEncoder; });
+// As the panels' own Chromium (88–99): DecompressionStream has no 'deflate-raw' (it came in 103).
+await ctx.addInitScript(() => {
+  const D = window.DecompressionStream;
+  if (D) window.DecompressionStream = function (f) { if (f === 'deflate-raw') throw new TypeError('Unsupported compression format'); return new D(f); };
+});
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -174,6 +192,33 @@ try {
   await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
   s = await ae();
   check(s.undo === 0, 'every undo group was closed');
+
+  // Send to After Effects from the Studio: a still design, compressed as the website does it, opens
+  // in the panel (which can't unpack 'deflate-raw' itself), as a still image, and holds still.
+  const { encodeShare, defaultState, clone } = await import(path.join(root, 'js/state.js'));
+  const { SCENE_PRESETS } = await import(path.join(root, 'js/presets.js'));
+  const stillDesign = { ...clone(SCENE_PRESETS.find((p) => p.id === 'aurora').state), output: 'still', name: 'Sent Still' };
+  const data = await encodeShare(stillDesign);
+  check(data.startsWith('s='), 'the Studio’s design is compressed (deflate-raw)');
+  sentDesign = { name: 'Sent Still', data, sent: Date.now() + 1000 };
+  // Signed in (the panel opened again, as after signing in): it looks for sent designs at once.
+  signedIn = true;
+  await page.reload();
+  await fr.locator('#insert:has-text("Add to comp")').waitFor({ timeout: 90000 });
+  await fr.locator('#toast', { hasText: /From the Studio: Sent Still/ }).waitFor({ timeout: 70000 });
+  check(true, 'a design sent from the Studio opened in the panel, which unpacked it itself');
+  check((await fr.locator('.seg-btn.active', { hasText: 'Still image' }).count()) === 1, 'a still from the Studio switches the panel to Still image');
+  const pic = () => fr.locator('#preview canvas').first().screenshot().then((b) => b.toString('base64'));
+  const p1 = await pic();
+  await page.waitForTimeout(1500);
+  check(p1 === (await pic()), 'with Still image, the preview holds still (the first frame)');
+  await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
+  const p2 = await pic();
+  await page.waitForTimeout(1500);
+  check(p2 !== (await pic()), 'with Video loop, the preview moves again');
+  // A design pasted from the website (the Saved tab) unpacks the same way.
+  const { decodeShare } = await import(path.join(root, 'js/state.js'));
+  check((await decodeShare(data)).name === 'Sent Still', 'the same link decodes outside the panel too');
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   if (failed) {
     fs.mkdirSync(OUT, { recursive: true });

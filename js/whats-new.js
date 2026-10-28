@@ -9,8 +9,8 @@ export const RELEASES = [
   {
     id: '2026-10-28',
     date: '2026-10-28',
-    title: 'Remix works everywhere, and Send to After Effects or Premiere is always there',
-    summary: 'Remix now works on every preset, including the Long exposure, Ambience and Grid ones, and always gives a clearly new version. And Send to Ae / Pr sits in the studio’s top bar for everyone.',
+    title: 'Remix works everywhere, and Send to After Effects or Premiere arrives',
+    summary: 'Remix now works on every preset, including the Long exposure, Ambience and Grid ones, and always gives a clearly new version. A design sent from the Studio now opens in the After Effects or Premiere Pro panel, as a still image or a loop, and a still’s preview holds still.',
     items: [
       {
         icon: 'dice', tone: 'violet', title: 'Remix on every preset',
@@ -18,10 +18,9 @@ export const RELEASES = [
         text: 'Remix (under the color variations in Customize) didn’t do anything on 47 presets, among them every Long exposure one, the Ambience ones and the grids: now it works on all of them, moving sliders that change several settings together as one. Every remix now changes the colors too, so it never looks like nothing happened, and black, grey and white designs take on a tint of color instead of staying the same.',
       },
       {
-        icon: 'send', tone: 'mint', title: 'Send to After Effects or Premiere Pro, from the studio',
-        short: 'Send to Ae / Pr is always in the studio’s top bar.',
-        text: 'The button that sends your design to the Hueloop panel in After Effects or Premiere Pro only showed when you had opened the studio from the panel. Now it’s always in the top bar: Send to Ae / Pr. Sign in with the same email as in the panel, and the design opens there within seconds. No panel yet? It’s free on the Plugins page.',
-        try: { type: 'link', href: '/plugins', label: 'Get the panel' },
+        icon: 'send', tone: 'mint', title: 'Send to After Effects or Premiere Pro works',
+        short: 'A design sent from the Studio now opens in the panel, as a still or a loop.',
+        text: 'Open the Studio from the panel’s Studio button, change the design, and press Send in the top bar: it now opens in the panel within seconds (before, the panel’s built-in browser couldn’t unpack it, so nothing happened). A design set to a still in the Studio goes in as a still image, one in motion as a video loop. And with Still image chosen, the panel’s preview holds still on the frame that goes in.',
       },
     ],
   },
