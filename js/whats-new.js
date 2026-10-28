@@ -9,9 +9,14 @@ export const RELEASES = [
   {
     id: '2026-10-28',
     date: '2026-10-28',
-    title: 'Remix works everywhere, and Send to After Effects or Premiere arrives',
-    summary: 'Remix now works on every preset, including the Long exposure, Ambience and Grid ones, and always gives a clearly new version. A design sent from the Studio now opens in the After Effects or Premiere Pro panel, as a still image or a loop, and a still’s preview holds still.',
+    title: 'Share access with your editor, Remix everywhere, and Send to After Effects or Premiere',
+    summary: 'Share access lets your video editor use your account on their computer with a link, no email needed. Remix now works on every preset and always gives a clearly new version. A design sent from the Studio now opens in the After Effects or Premiere Pro panel, as a still image or a loop.',
     items: [
+      {
+        icon: 'key', tone: 'violet', title: 'Share access with your editor',
+        short: 'A link that lets your editor or a teammate use your account, Pro included, on their computer.',
+        text: 'In the account menu, Share access makes a link for someone else, like the editor who puts the backgrounds into your videos: they open it (or paste it into Sign in, “Use it”, on the site or in the After Effects and Premiere Pro panels) and they’re in your account, with your Pro, saved designs and brand kit, without your email or a code. Choose how long it works (7 days to a year), see when each link was last used, and take one back at any time: it stops working and signs them out everywhere. Someone using a link can’t change your membership or make links of their own.',
+      },
       {
         icon: 'dice', tone: 'violet', title: 'Remix on every preset',
         short: 'Remix works on all 608 presets, and every click looks clearly different.',

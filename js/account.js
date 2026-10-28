@@ -10,6 +10,14 @@ import { track, appName } from './track.js';
 
 const API = '/api/account/';
 
+/** The token in an access link (…/studio#access=<token>), or the token itself pasted alone. */
+export function accessToken(text) {
+  const v = String(text || '').trim();
+  const m = v.match(/[#&?]access=([A-Za-z0-9_-]{20,100})/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{20,100}$/.test(v) ? v : '';
+}
+
 // Inside a Figma plugin's panel the browser keeps no sign-in cookie for hueloop.app, so the session
 // is a token the plugin keeps, sent with every request (see useSessionToken).
 let sessionToken = '';
@@ -136,6 +144,19 @@ export function createAccount({ pro, favorites }) {
   }
 
   async function init() {
+    // An access link from the account's owner: …#access=<token>
+    const access = accessToken(location.hash);
+    if (access) {
+      history.replaceState(null, '', location.pathname + location.search);
+      try {
+        await useAccessLink(access);
+        enabled = true;
+        return { signedInByLink: true };
+      } catch (e) {
+        await refresh();
+        return { linkError: e.message };
+      }
+    }
     // A sign-in link from the email: ?signin=<token>
     const q = new URLSearchParams(location.search);
     const token = q.get('signin');
@@ -188,6 +209,27 @@ export function createAccount({ pro, favorites }) {
     apply(data);
     return data;
   }
+
+  /** Sign in with an access link someone shared (the link, or just its token). */
+  async function useAccessLink(text) {
+    const token = accessToken(text);
+    if (!token) throw new Error('That doesn’t look like a Hueloop access link.');
+    const data = await call('access', { method: 'POST', body: { token, ...(saveSessionToken ? { client: 'token' } : {}) } });
+    if (!data.signedIn) throw new Error(data.error || 'This access link doesn’t work any more. Ask for a new one.');
+    track('signin_access');
+    if (data.sessionToken) keepToken(data.sessionToken);
+    delete data.sessionToken;
+    apply(data);
+    return data;
+  }
+
+  // Access links: the owner lets someone else (their video editor, say) use the account.
+  const listAccessLinks = async () => (await designCall('access-links', {}, 'Couldn’t load your access links.')).links || [];
+  const createAccessLink = async (label, days) => {
+    const data = await designCall('access-links', { method: 'POST', body: { label, days } }, 'Couldn’t make the link.');
+    return { ...data.link, url: data.url };
+  };
+  const deleteAccessLink = (id) => designCall(`access-links/${id}`, { method: 'DELETE', body: {} }, 'Couldn’t take the link back.');
 
   async function signOut() {
     await call('logout', { method: 'POST', body: {} }).catch(() => {});
@@ -361,6 +403,10 @@ export function createAccount({ pro, favorites }) {
     putBrandKit,
     sendTo,
     sentTo,
+    useAccessLink,
+    listAccessLinks,
+    createAccessLink,
+    deleteAccessLink,
     aiVariation,
     aiPick,
     /** AI variations: { on } and, once signed in, { pro, left, limit } for today. */
@@ -375,6 +421,10 @@ export function createAccount({ pro, favorites }) {
     },
     get email() {
       return me.email || '';
+    },
+    /** Signed in with someone's access link (not as the account's owner). */
+    get viaLink() {
+      return !!me.viaLink;
     },
     onChange(fn) {
       listeners.add(fn);

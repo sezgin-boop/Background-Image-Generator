@@ -24,6 +24,9 @@
 //   with closer: true, image and current, Make it closer: one more correction pass, counted as an AI use)
 // · POST ai-pick {prompt, catalog} (Create with AI: the presets to start from, and a ticket that makes
 //   the ai-variation that follows part of the same AI use)
+// · GET access-links · POST access-links {label, days} · DELETE access-links/<id> · POST access {token}
+//   (access links: the account owner lets someone else, e.g. their video editor, use the account
+//   without its email; see "access links" below)
 //
 // Sessions travel in a cookie on the site. Inside a Figma plugin's panel the browser keeps no
 // cookie for hueloop.app, so there the session is a token instead: verify with {client: 'token'}
@@ -64,6 +67,11 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS brands (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS ai_tickets (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS sends (user_id TEXT NOT NULL, app TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, sent INTEGER NOT NULL, PRIMARY KEY (user_id, app))',
+  `CREATE TABLE IF NOT EXISTS access_links (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, label TEXT NOT NULL,
+    created INTEGER NOT NULL, expires INTEGER NOT NULL, last_used INTEGER NOT NULL DEFAULT 0)`,
+  // The sessions opened with an access link, so taking the link back signs them all out.
+  'CREATE TABLE IF NOT EXISTS link_sessions (id_hash TEXT PRIMARY KEY, link_id TEXT NOT NULL)',
 ];
 let schemaReady = null;
 export function ready(db) {
@@ -126,12 +134,15 @@ export async function userForSession(db, sid) {
   return db.prepare('SELECT * FROM users WHERE id = ?').bind(s.user_id).first();
 }
 
+/** The signed-in user, with `via_link` set when the session came from an access link. */
 export async function currentUser(db, request) {
   const sid = sessionId(request);
   if (!sid || sid.length > 100) return null;
-  const s = await db.prepare('SELECT user_id, expires FROM sessions WHERE id_hash = ?').bind(await sha256Hex(sid)).first();
+  const s = await db.prepare('SELECT s.user_id, s.expires, l.link_id FROM sessions s LEFT JOIN link_sessions l ON l.id_hash = s.id_hash WHERE s.id_hash = ?')
+    .bind(await sha256Hex(sid)).first();
   if (!s || s.expires < now()) return null;
-  return db.prepare('SELECT * FROM users WHERE id = ?').bind(s.user_id).first();
+  const user = await db.prepare('SELECT * FROM users WHERE id = ?').bind(s.user_id).first();
+  return user && s.link_id ? { ...user, via_link: s.link_id } : user;
 }
 
 async function usageOf(db, user) {
@@ -199,6 +210,8 @@ async function publicAccount(env, db, user) {
     favorites: safeList(user.favorites),
     usage: await usageOf(db, user),
     ai,
+    // Signed in with someone's access link: the app hides what only the owner should do.
+    ...(user.via_link ? { viaLink: true } : {}),
   };
 }
 
@@ -301,6 +314,75 @@ async function verify(env, db, request, body) {
   const account = await publicAccount(env, db, user);
   if (body.client === 'token') account.sessionToken = sid;
   return json(account, 200, { 'Set-Cookie': sessionCookie(sid, SESSION_TTL) });
+}
+
+// ---------------------------------------------------------------- access links
+
+// An access link lets someone else use the account (its Pro, saved designs and brand kit) on their
+// own computer, on the site or in the After Effects / Premiere panel, without the owner's email:
+// for example the video editor who puts the backgrounds into the owner's videos. The owner makes one
+// in the account menu, sends it, and can take it back at any time, which signs out everywhere it was
+// used. Someone signed in with a link can't make links or change the account's license.
+const MAX_LINKS = 10;
+const LINK_DAYS = [7, 30, 90, 365];
+const linkId = (id) => typeof id === 'string' && /^[a-z0-9]{12,32}$/.test(id);
+
+async function listLinks(db, user) {
+  const { results } = await db.prepare('SELECT id, label, created, expires, last_used FROM access_links WHERE user_id = ? AND expires > ? ORDER BY created DESC')
+    .bind(user.id, now()).all();
+  return json({ ok: true, links: results || [] });
+}
+
+async function createLink(request, db, user, body) {
+  const label = (typeof body.label === 'string' ? body.label.trim() : '').slice(0, 40) || 'Access link';
+  const days = LINK_DAYS.includes(Number(body.days)) ? Number(body.days) : 30;
+  if (await throttled(db, `links:${user.id}`, 30, 3600e3)) return json({ ok: false, error: 'Too many links. Please try again in a little while.' }, 429);
+  await db.prepare('DELETE FROM access_links WHERE user_id = ? AND expires < ?').bind(user.id, now()).run();
+  const n = await db.prepare('SELECT COUNT(*) AS n FROM access_links WHERE user_id = ?').bind(user.id).first();
+  if ((n?.n || 0) >= MAX_LINKS) return json({ ok: false, error: `You have ${MAX_LINKS} access links. Take one back to make a new one.` }, 409);
+  const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  const token = randomToken(24);
+  const link = { id, label, created: now(), expires: now() + days * 24 * 3600e3, last_used: 0 };
+  await db.prepare('INSERT INTO access_links (id, user_id, token_hash, label, created, expires) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(id, user.id, await sha256Hex(token), label, link.created, link.expires).run();
+  // The token goes after # so it never reaches a server log. Shown once: only its hash is kept.
+  return json({ ok: true, link, url: `${new URL(request.url).origin}/studio#access=${token}` });
+}
+
+async function deleteLink(db, user, id) {
+  if (!linkId(id)) return json({ ok: false, error: 'Bad request.' }, 400);
+  const row = await db.prepare('SELECT id FROM access_links WHERE id = ? AND user_id = ?').bind(id, user.id).first();
+  if (row) {
+    await db.batch([
+      db.prepare('DELETE FROM sessions WHERE id_hash IN (SELECT id_hash FROM link_sessions WHERE link_id = ?)').bind(id),
+      db.prepare('DELETE FROM link_sessions WHERE link_id = ?').bind(id),
+      db.prepare('DELETE FROM access_links WHERE id = ?').bind(id),
+    ]);
+  }
+  return json({ ok: true });
+}
+
+/** Sign in with an access link: a session for the link's account, which ends when the link does. */
+async function useLink(env, db, request, body) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  if (await throttled(db, `access:${ip}`, 30, 3600e3)) return json({ ok: false, error: 'Too many attempts. Please try again in an hour.' }, 429);
+  const token = typeof body.token === 'string' ? body.token.trim() : '';
+  const link = /^[A-Za-z0-9_-]{20,100}$/.test(token) ? await db.prepare('SELECT * FROM access_links WHERE token_hash = ?').bind(await sha256Hex(token)).first() : null;
+  if (!link || link.expires < now()) return json({ ok: false, error: 'This access link doesn’t work any more. Ask for a new one.' }, 400);
+  let user = await db.prepare('SELECT * FROM users WHERE id = ?').bind(link.user_id).first();
+  if (!user) return json({ ok: false, error: 'This access link doesn’t work any more. Ask for a new one.' }, 400);
+  const sid = randomToken();
+  const hash = await sha256Hex(sid);
+  const expires = Math.min(link.expires, now() + SESSION_TTL);
+  await db.batch([
+    db.prepare('INSERT INTO sessions (id_hash, user_id, expires) VALUES (?, ?, ?)').bind(hash, user.id, expires),
+    db.prepare('INSERT INTO link_sessions (id_hash, link_id) VALUES (?, ?)').bind(hash, link.id),
+    db.prepare('UPDATE access_links SET last_used = ? WHERE id = ?').bind(now(), link.id),
+  ]);
+  user = await refreshPro(env, db, { ...user, via_link: link.id });
+  const account = await publicAccount(env, db, user);
+  if (body.client === 'token') account.sessionToken = sid;
+  return json(account, 200, { 'Set-Cookie': sessionCookie(sid, expires - now()) });
 }
 
 async function reserveExport(env, db, user, body = {}) {
@@ -592,11 +674,15 @@ export async function onRequest({ request, env, params }) {
 
   if (route === 'start' && method === 'POST') return start(env, db, request, body);
   if (route === 'verify' && method === 'POST') return verify(env, db, request, body);
+  if (route === 'access' && method === 'POST') return useLink(env, db, request, body);
 
   const user = await currentUser(db, request);
   if (route === 'logout' && method === 'POST') {
     const sid = sessionId(request);
-    if (sid && sid.length <= 100) await db.prepare('DELETE FROM sessions WHERE id_hash = ?').bind(await sha256Hex(sid)).run();
+    if (sid && sid.length <= 100) {
+      const hash = await sha256Hex(sid);
+      await db.batch([db.prepare('DELETE FROM sessions WHERE id_hash = ?').bind(hash), db.prepare('DELETE FROM link_sessions WHERE id_hash = ?').bind(hash)]);
+    }
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
   if (route === 'me' && method === 'GET') {
@@ -613,6 +699,12 @@ export async function onRequest({ request, env, params }) {
   }
   if (route === 'export' && method === 'POST') return reserveExport(env, db, user, body);
   if (route === 'export-release' && method === 'POST') return releaseExport(db, user, body);
+  // Only the owner, signed in with their email, manages access links and the license.
+  const owner = !user.via_link;
+  if (!owner && (route === 'license' || route.startsWith('access-links'))) return json({ ok: false, error: 'Only the account’s owner can do this.' }, 403);
+  if (route === 'access-links' && method === 'GET') return listLinks(db, user);
+  if (route === 'access-links' && method === 'POST') return createLink(request, db, user, body);
+  if (route.startsWith('access-links/') && method === 'DELETE') return deleteLink(db, user, route.slice(13));
   if (route === 'license' && method === 'POST') return linkLicense(env, db, user, body);
   if (route === 'license' && method === 'DELETE') return unlinkLicense(env, db, user);
   if (route === 'ai-variation' && method === 'POST') return aiVariation(env, db, user, body);

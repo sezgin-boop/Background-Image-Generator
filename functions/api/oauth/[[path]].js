@@ -102,6 +102,9 @@ async function authorize(env, db, request) {
   }
   const user = await currentUser(db, request);
   if (!user) return json({ ok: false, error: 'Please sign in first.', signedIn: false }, 401);
+  // A session from an access link can't hand the account to another app (taking the link back
+  // wouldn't reach that app's session).
+  if (user.via_link) return json({ ok: false, error: 'Only the account’s owner can connect it to another app. Sign in with your email.' }, 403);
   if (!env.OAUTH_CLIENT_ID || body.client_id !== env.OAUTH_CLIENT_ID) return json({ ok: false, error: 'This app isn’t known to Hueloop.' }, 400);
   if (!redirectOk(env, body.redirect_uri)) return json({ ok: false, error: 'This sign-in link isn’t valid.' }, 400);
   // PKCE when Canva sends a challenge (its default); without one, the client secret alone protects
