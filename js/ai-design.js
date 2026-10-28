@@ -4,7 +4,7 @@
 // (Figma, After Effects) and Claude, through the After Effects panel, use aiChange and aiNew.
 
 import { getPath, setPath, hydrate, clone } from './state.js';
-import { designControls, numberControls } from './design-controls.js';
+import { designControls, numberControls, setControl } from './design-controls.js';
 import { colorPaths } from './variations.js';
 import { SCENE_PRESETS } from './presets.js';
 import { presetCatalog } from './ai-catalog.js';
@@ -93,7 +93,13 @@ export const BLANK = {
 export function withVariation(state, v) {
   const s = clone(state);
   if (v.compose) applyCompose(s, v.compose);
-  for (const n of v.numbers || []) if (typeof getPath(s, n.path) === 'number') setPath(s, n.path, n.value);
+  // (A setting the AI named moves the others its control links to it.)
+  const linked = new Map(numberControls(s).map((c) => [c.path, c]));
+  for (const n of v.numbers || []) {
+    if (typeof getPath(s, n.path) !== 'number') continue;
+    if (linked.has(n.path)) setControl(s, linked.get(n.path), n.value);
+    else setPath(s, n.path, n.value);
+  }
   for (const c of v.colors || []) if (typeof getPath(s, c.path) === 'string') setPath(s, c.path, c.value);
   s.name = v.name || s.name;
   s.variation = '';

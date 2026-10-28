@@ -11,7 +11,7 @@ import { numberControls } from '../design-controls.js';
 import { remix } from '../remix.js';
 import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss } from '../palettes.js';
 import { TEXTURES, applyTexture } from '../textures.js';
-import { getPath, defaultState, defaultElement } from '../state.js';
+import { getPath, setPath, defaultState, defaultElement } from '../state.js';
 import { FONTS, loadFont } from '../layers.js';
 import { OBJECT_TYPES, TYPE_LABEL, TYPE_CHAR } from './objects.js';
 import { addImageFile } from './layers-panel.js';
@@ -316,7 +316,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
     const reset = h('button', { type: 'button', class: 'ph-reset', 'aria-label': 'Reset', onclick: () => {
       const it = items[cur];
       const def = it.def !== undefined ? it.def : getPath(DEFAULTS, it.path);
-      if (typeof def === 'number') store.set(it.path, def);
+      if (typeof def === 'number') setItem(it, def);
     } }, icon('reset', 16));
     // Keyframe: add one for this adjustment at the playhead (or remove the one there). Then move
     // the playhead and change the value: it animates between them.
@@ -334,7 +334,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
       const it = items[cur];
       let v = parseFloat(range.value);
       if (it.integer) v = Math.round(v);
-      store.set(it.path, v, { commit: false });
+      setItem(it, v, { commit: false });
       show(v);
     });
     range.addEventListener('change', () => store.commit());
@@ -388,12 +388,17 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
     sliderSync = sync;
     pick(0);
   }
+  /** Set an adjustment: all the settings it moves (some move several together, like Customize's). */
+  function setItem(it, v, opts) {
+    if (it.paths?.length > 1) store.update((s) => it.paths.forEach((p) => setPath(s, p, v)), { ...opts, path: it.path });
+    else store.set(it.path, v, opts);
+  }
   /** The current preset's own Customize controls (or general ones), with the preset's values to reset to. */
   function adjustItems() {
     const preset = SCENE_PRESETS.find((p) => p.id === store.state.preset);
     const base = preset ? presetState(preset) : null;
     return numberControls(store.view()).map((c) => ({
-      label: c.label, path: c.path, min: c.min, max: c.max, integer: c.integer,
+      label: c.label, path: c.path, paths: c.paths, min: c.min, max: c.max, integer: c.integer,
       step: c.integer ? 1 : (c.max - c.min) / 200,
       def: base ? getPath(base, c.path) : undefined,
     }));
