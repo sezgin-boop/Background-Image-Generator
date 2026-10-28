@@ -1289,12 +1289,20 @@ kbd {
 }
 
 /* Narrower screens: the top bar keeps every button, with fewer labels. */
+#send-ae .short { display: none; font-weight: 700; letter-spacing: 0.02em; }
+@media (max-width: 1280px) {
+  #send-ae .label { display: none; }
+  #send-ae .short { display: inline; }
+}
+@media (max-width: 1250px) {
+  #shuffle .label, #surprise .label { display: none; }
+}
 @media (max-width: 1100px) {
   #shuffle .label, #surprise .label { display: none; }
   .doc-name { width: 140px; }
 }
 @media (max-width: 900px) {
-  #save .label, #share .label, #account .label, #send-ae .label { display: none; }
+  #save .label, #share .label, #account .label { display: none; }
   .top-actions .sep:last-of-type { display: none; }
 }
 /* "Make a post" keeps its full label on wide screens, then "Post", then its tinted send icon alone. */

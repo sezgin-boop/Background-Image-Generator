@@ -7,6 +7,25 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-28',
+    date: '2026-10-28',
+    title: 'Remix works everywhere, and Send to After Effects or Premiere is always there',
+    summary: 'Remix now works on every preset, including the Long exposure, Ambience and Grid ones, and always gives a clearly new version. And Send to Ae / Pr sits in the studio’s top bar for everyone.',
+    items: [
+      {
+        icon: 'dice', tone: 'violet', title: 'Remix on every preset',
+        short: 'Remix works on all 608 presets, and every click looks clearly different.',
+        text: 'Remix (under the color variations in Customize) didn’t do anything on 47 presets, among them every Long exposure one, the Ambience ones and the grids: now it works on all of them, moving sliders that change several settings together as one. Every remix now changes the colors too, so it never looks like nothing happened, and black, grey and white designs take on a tint of color instead of staying the same.',
+      },
+      {
+        icon: 'send', tone: 'mint', title: 'Send to After Effects or Premiere Pro, from the studio',
+        short: 'Send to Ae / Pr is always in the studio’s top bar.',
+        text: 'The button that sends your design to the Hueloop panel in After Effects or Premiere Pro only showed when you had opened the studio from the panel. Now it’s always in the top bar: Send to Ae / Pr. Sign in with the same email as in the panel, and the design opens there within seconds. No panel yet? It’s free on the Plugins page.',
+        try: { type: 'link', href: '/plugins', label: 'Get the panel' },
+      },
+    ],
+  },
+  {
     id: '2026-10-27-analog',
     date: '2026-10-27',
     title: 'Analog textures: cyanotype, film, photocopy and paint',

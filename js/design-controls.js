@@ -2,7 +2,7 @@
 // or general ones for custom designs. The Customize section shows them; Remix and AI variations
 // change a design through them, within their ranges.
 
-import { getPath } from './state.js';
+import { getPath, setPath } from './state.js';
 import { SCENE_PRESETS } from './presets.js';
 
 export const GENERIC_CONTROLS = [
@@ -22,18 +22,26 @@ export function designControls(state) {
 }
 
 /**
- * The number controls a design has right now, resolved: { label, path, min, max, integer, value }.
- * Controls that don't apply (hidden, or for settings the design doesn't have) are left out.
+ * The number controls a design has right now, resolved: { label, path, paths, min, max, integer,
+ * value }. A control can move several settings together (`paths`, like Customize's linked sliders):
+ * `path` is the first, and its value the control's. Controls that don't apply (hidden, or for
+ * settings the design doesn't have) are left out.
  */
 export function numberControls(state) {
   const out = [];
   for (const c of designControls(state).controls) {
     if (c.kind && c.kind !== 'slider') continue;
     if (c.when && !c.when(state)) continue;
-    const path = typeof c.path === 'function' ? c.path(state) : c.path;
-    const value = getPath(state, path);
-    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
-    out.push({ label: c.label, path, min: c.min, max: c.max, integer: !!c.integer, value });
+    const paths = (c.paths || [typeof c.path === 'function' ? c.path(state) : c.path]).filter((p) => typeof p === 'string' && typeof getPath(state, p) === 'number');
+    if (!paths.length) continue;
+    const value = getPath(state, paths[0]);
+    if (!Number.isFinite(value)) continue;
+    out.push({ label: c.label, path: paths[0], paths, min: c.min, max: c.max, integer: !!c.integer, value });
   }
   return out;
+}
+
+/** Set a control (one from numberControls) to v: every setting it moves. */
+export function setControl(state, c, v) {
+  for (const p of c.paths || [c.path]) setPath(state, p, v);
 }
