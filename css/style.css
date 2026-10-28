@@ -2338,7 +2338,7 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ------------------------------------------------------------------ Sign-in window */
-.acct-backdrop { background: rgba(4, 4, 7, 0.7); backdrop-filter: blur(10px); }
+.acct-backdrop { z-index: 1200; background: rgba(4, 4, 7, 0.7); backdrop-filter: blur(10px); } /* above the first-visit tour card */
 .acct-modal { position: relative; width: min(440px, 100%); padding: 0; overflow: auto; border-radius: 22px; background: #0f0f14; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06); }
 .acct-modal.playing { animation: pro-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.06) both; }
 .acct-hero { position: relative; height: 156px; overflow: hidden; border-radius: 22px 22px 0 0; background: radial-gradient(120% 90% at 30% 0%, #3b1ea8 0%, #0b0b12 60%), #07070b; }
@@ -2440,10 +2440,42 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
   .padlock { width: 128px; }
   .acct-lockstage { margin-top: -84px; }
 }
-.acct-menu { min-width: 260px; max-width: calc(100vw - 16px); }
+.acct-menu { z-index: 1150; min-width: 260px; max-width: calc(100vw - 16px); } /* above the first-visit tour card */
 .acct-menu-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .acct-menu-email { color: var(--text); font-size: 13px; font-weight: 600; word-break: break-all; }
 .acct-menu-plan { color: var(--muted); font-size: 11.5px; line-height: 1.4; margin-top: 2px; }
+.acct-alt { margin: 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+.acct-alt .link-btn { font-size: 12.5px; }
+/* Share access (js/ui/account-dialog.js): links that let an editor use the account. */
+.ax-backdrop { z-index: 1200; }
+.ax-modal { width: min(520px, 100%); }
+.ax-modal .modal-head h2 { display: inline-flex; align-items: center; gap: 8px; }
+.ax-modal .modal-head h2 .icon { color: var(--accent-2); }
+.ax-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 20px 20px; }
+.ax-lead { margin: 0; color: var(--text-2); font-size: 12.5px; line-height: 1.55; }
+.ax-form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+.ax-input, .ax-select { min-width: 0; height: 38px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--field); color: var(--text); font: inherit; font-size: 13px; outline: none; }
+.ax-input:focus, .ax-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.18); }
+.ax-create, .ax-copy { height: 38px; gap: 6px; padding: 0 14px; border: 0; background: var(--grad); color: #fff; white-space: nowrap; }
+.ax-made { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: linear-gradient(180deg, rgba(124, 92, 255, 0.1), rgba(255, 94, 138, 0.05)); box-shadow: inset 0 0 0 1px rgba(170, 140, 255, 0.25); }
+.ax-made[hidden] { display: none; }
+.ax-made-row { display: flex; gap: 8px; }
+.ax-url { flex: 1; font-family: var(--mono); font-size: 12px; }
+.ax-note { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+.ax-error { margin: 0; }
+.ax-h { margin: 4px 0 0; color: var(--text-2); font-size: 12px; font-weight: 650; }
+.ax-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ax-item { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: 11px; }
+.ax-item-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 9px; background: rgba(var(--ink-rgb), 0.06); color: var(--text-2); }
+.ax-item-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.ax-item-text b { overflow: hidden; color: var(--text); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ax-item-text span { color: var(--muted); font-size: 11.5px; }
+.ax-revoke { height: 30px; gap: 5px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+.ax-empty { padding: 10px 2px; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 560px) {
+  .ax-form { grid-template-columns: 1fr 1fr; }
+  .ax-form .ax-input { grid-column: 1 / -1; }
+}
 .quota-note { color: var(--text-2); }
 .quota-note[hidden] { display: none; }
 .pro-signin { margin: 8px 0 0; color: var(--muted); font-size: 12px; }

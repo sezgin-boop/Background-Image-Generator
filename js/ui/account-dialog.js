@@ -1,5 +1,6 @@
-// Sign in with your email: a 6-digit code (or the link in the same email), no password. Also the
-// account button in the top bar and its menu (plan, free exports left, sign out).
+// Sign in with your email: a 6-digit code (or the link in the same email), no password, or with an
+// access link the account's owner shared. Also the account button in the top bar and its menu (plan,
+// free exports left, Share access, sign out).
 
 import { h, icon, toast } from './dom.js';
 import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, LAYOUT_EXPORTS_DAY } from '../pro.js';
@@ -40,7 +41,19 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
       perk('sparkles', 'Pro follows you when you sign in'),
       perk('download', layouts ? `Everything in Layouts free, ${LAYOUT_EXPORTS_DAY} exports a day` : `${FREE_EXPORTS_DAY} free exports a day, ${FREE_EXPORTS_MONTH} a month`)),
     h('label', { class: 'acct-field' }, icon('mail', 16), emailInput),
-    sendBtn);
+    sendBtn,
+    h('p', { class: 'acct-alt' }, 'Got an access link from the account’s owner? ', h('button', { type: 'button', class: 'link-btn', onclick: () => showStep('link') }, 'Use it')));
+
+  // Or: an access link someone shared (their video editor, say), pasted in. In a plugin's panel
+  // this is the way in, as the link would open in the browser instead.
+  const linkInput = h('input', { type: 'text', class: 'acct-email', placeholder: 'https://hueloop.app/studio#access=…', autocomplete: 'off', 'aria-label': 'Access link', spellcheck: 'false' });
+  const linkBtn = h('button', { type: 'submit', class: 'btn primary wide acct-go' }, h('span', null, 'Sign in with the link'), icon('chevron', 15));
+  const linkStep = h('form', { class: 'acct-step', hidden: true },
+    h('h3', { class: 'acct-h' }, 'Sign in with an access link'),
+    h('p', { class: 'acct-sub' }, 'Paste the link the account’s owner sent you. You get their account here: their Pro, saved designs and brand kit.'),
+    h('label', { class: 'acct-field' }, icon('key', 16), linkInput),
+    linkBtn,
+    h('p', { class: 'acct-alt' }, h('button', { type: 'button', class: 'link-btn', onclick: () => showStep('email') }, 'Sign in with your email instead')));
 
   // Step 2: the code, typed into six boxes (one real input underneath, so pasting and the
   // phone's "code from Messages/Mail" suggestion both work).
@@ -90,7 +103,7 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
     // Close stays in reach however far down the window is scrolled (a small window scrolls).
     h('div', { class: 'modal-pin' }, closeBtn),
     hero,
-    h('div', { class: 'acct-body' }, reasonEl, emailStep, codeStep, errorEl,
+    h('div', { class: 'acct-body' }, reasonEl, emailStep, codeStep, linkStep, errorEl,
       h('p', { class: 'acct-legal' }, 'By signing in you agree to the ', h('a', { href: 'terms.html', target: '_blank' }, 'Terms'), ' and ', h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy policy'), '.')));
   const backdrop = h('div', { class: 'modal-backdrop acct-backdrop', hidden: true }, dialog);
   backdrop.addEventListener('pointerdown', (e) => e.target === backdrop && close(false));
@@ -112,10 +125,11 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   function showStep(which, focus = true) {
     emailStep.hidden = which !== 'email';
     codeStep.hidden = which !== 'code';
+    linkStep.hidden = which !== 'link';
     dialog.classList.toggle('on-code', which === 'code');
     if (which === 'code') lock.reset();
     showError('');
-    if (focus) (which === 'email' ? emailInput : codeInput).focus({ preventScroll: true });
+    if (focus) ({ email: emailInput, code: codeInput, link: linkInput })[which].focus({ preventScroll: true });
     syncBoxes();
   }
   /** "Send a new code" waits a little between codes (the server does too). */
@@ -187,6 +201,30 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
       otp.classList.remove('checking');
     }
   }
+  async function useLink() {
+    if (!linkInput.value.trim()) {
+      linkInput.focus();
+      return;
+    }
+    linkBtn.disabled = true;
+    linkBtn.classList.add('busy');
+    showError('');
+    try {
+      await account.useAccessLink(linkInput.value);
+      linkInput.value = '';
+      toast(`Signed in to ${account.email}’s account${pro.isPro() ? ' · Pro' : ''}`);
+      close(true);
+    } catch (e) {
+      showError(e.message);
+    } finally {
+      linkBtn.disabled = false;
+      linkBtn.classList.remove('busy');
+    }
+  }
+  linkStep.addEventListener('submit', (e) => {
+    e.preventDefault();
+    useLink();
+  });
   emailStep.addEventListener('submit', (e) => {
     e.preventDefault();
     send();
@@ -216,7 +254,7 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
     requestAnimationFrame(() => backdrop.classList.add('show'));
     liveHero.start();
     // On phones the keyboard would cover half the window as it opens: wait for a tap on the field.
-    showStep(email && !codeStep.hidden ? 'code' : 'email', !window.matchMedia?.('(pointer: coarse)').matches);
+    showStep(email && !codeStep.hidden ? 'code' : !linkStep.hidden ? 'link' : 'email', !window.matchMedia?.('(pointer: coarse)').matches);
     return new Promise((resolve) => {
       resolveOpen = resolve;
     });
@@ -252,6 +290,7 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
     if (menuEl && !menuEl.contains(e.target) && !button.contains(e.target)) closeMenu();
   }
   function usageLine() {
+    if (account.viaLink) return `Shared access · ${pro.isPro() ? 'Pro, unlimited exports' : 'Free plan'}`;
     if (pro.isPro()) return 'Pro membership · Unlimited exports';
     const left = account.remaining(layouts ? 'layouts' : '');
     if (!left) return 'Free plan';
@@ -263,9 +302,11 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
     menuEl = h('div', { class: 'key-menu acct-menu', role: 'menu' },
       h('div', { class: 'acct-menu-head' }, h('span', { class: 'acct-avatar big' }, (account.email[0] || '?').toUpperCase()),
         h('div', null, h('div', { class: 'acct-menu-email' }, account.email), h('div', { class: 'acct-menu-plan' }, usageLine()))),
-      pro.isPro()
+      // Someone using the owner's access link doesn't manage the owner's membership or links.
+      account.viaLink ? null : pro.isPro()
         ? h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); pro.upgrade(); } }, icon('sparkles', 14), 'Manage membership')
         : h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); pro.upgrade('Unlimited exports, 4K video, code export and every preset.'); } }, icon('sparkles', 14), 'Upgrade to Pro'),
+      account.viaLink ? null : h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); openAccess(); } }, icon('key', 14), 'Share access (editor, team)'),
       h('button', {
         type: 'button', class: 'menu-item', role: 'menuitem',
         onclick: async () => {
@@ -282,6 +323,131 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
     document.addEventListener('pointerdown', outside, true);
   }
   button.addEventListener('click', () => (account.signedIn ? openMenu() : open()));
+
+  // ---- Share access: links that let someone else (a video editor, a teammate) use this account
+  // on their own computer, without its email. Made, listed and taken back here.
+  let accessEl = null;
+  const ax = {};
+  const dateOf = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  function ago(t) {
+    const m = Math.round((Date.now() - t) / 60e3);
+    if (m < 2) return 'just now';
+    if (m < 60) return `${m} min ago`;
+    if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
+    return dateOf(t);
+  }
+  function buildAccess() {
+    ax.label = h('input', { type: 'text', class: 'ax-input', maxlength: 40, placeholder: 'Who is it for? e.g. Editor', 'aria-label': 'Who is it for?' });
+    ax.days = h('select', { class: 'ax-select', 'aria-label': 'Works for' },
+      ...[[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, '1 year']].map(([d, t]) => h('option', { value: d, selected: d === 30 }, `Works for ${t}`)));
+    ax.create = h('button', { type: 'submit', class: 'btn primary ax-create' }, icon('plus', 14), h('span', null, 'Make a link'));
+    ax.url = h('input', { type: 'text', class: 'ax-input ax-url', readonly: true, 'aria-label': 'The new access link', onfocus: (e) => e.target.select() });
+    ax.copy = h('button', { type: 'button', class: 'btn primary ax-copy', onclick: copyLink }, icon('copy', 14), h('span', null, 'Copy'));
+    ax.made = h('div', { class: 'ax-made', hidden: true },
+      h('div', { class: 'ax-made-row' }, ax.url, ax.copy),
+      h('p', { class: 'ax-note' }, 'Send it to them now: for safety it’s shown only this once. They open it, or paste it into Sign in › “Use it”, on the site or in the After Effects and Premiere Pro panels.'));
+    ax.error = h('p', { class: 'pro-error ax-error', hidden: true });
+    ax.list = h('ul', { class: 'ax-list' });
+    ax.form = h('form', { class: 'ax-form' }, ax.label, ax.days, ax.create);
+    ax.form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      createLink();
+    });
+    const closeX = h('button', { type: 'button', class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: hideAccess }, icon('close', 16));
+    const modal = h('div', { class: 'modal ax-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ax-title' },
+      h('header', { class: 'modal-head' }, h('h2', { id: 'ax-title' }, icon('key', 16), 'Share access'), closeX),
+      h('div', { class: 'ax-body' },
+        h('p', { class: 'ax-lead' }, 'Let someone else, like the editor who puts the backgrounds into your videos, use your account on their computer: your Pro, saved designs and brand kit, on the site and in the After Effects and Premiere Pro panels. They don’t need your email, and they can’t change your membership. Take a link back at any time: it signs them out everywhere.'),
+        ax.form, ax.made, ax.error,
+        h('h3', { class: 'ax-h' }, 'Your links'),
+        ax.list));
+    accessEl = h('div', { class: 'modal-backdrop ax-backdrop', hidden: true }, modal);
+    accessEl.addEventListener('pointerdown', (e) => e.target === accessEl && hideAccess());
+    accessEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        hideAccess();
+      }
+    });
+    document.body.append(accessEl);
+  }
+  function axError(msg) {
+    ax.error.textContent = msg || '';
+    ax.error.hidden = !msg;
+  }
+  function renderLinks(links) {
+    ax.list.replaceChildren(...(links.length ? links.map((l) => h('li', { class: 'ax-item' },
+      h('span', { class: 'ax-item-icon' }, icon('user', 14)),
+      h('div', { class: 'ax-item-text' },
+        h('b', null, l.label),
+        h('span', null, `${l.last_used ? `Used ${ago(l.last_used)}` : 'Not used yet'} · works until ${dateOf(l.expires)}`)),
+      h('button', {
+        type: 'button', class: 'btn ax-revoke', title: 'Take the link back: it stops working and signs them out',
+        onclick: async (e) => {
+          const b = e.currentTarget;
+          b.disabled = true;
+          try {
+            await account.deleteAccessLink(l.id);
+            toast(`“${l.label}” can’t use your account any more`);
+            loadLinks();
+          } catch (err) {
+            axError(err.message);
+            b.disabled = false;
+          }
+        },
+      }, icon('unlink', 13), h('span', null, 'Take back')))) : [h('li', { class: 'ax-empty' }, 'No links yet.')]));
+  }
+  async function loadLinks() {
+    try {
+      renderLinks(await account.listAccessLinks());
+    } catch (e) {
+      axError(e.message);
+    }
+  }
+  async function createLink() {
+    ax.create.disabled = true;
+    axError('');
+    try {
+      const link = await account.createAccessLink(ax.label.value.trim() || 'Editor', Number(ax.days.value));
+      ax.url.value = link.url;
+      ax.made.hidden = false;
+      ax.label.value = '';
+      ax.url.focus();
+      loadLinks();
+    } catch (e) {
+      axError(e.message);
+    } finally {
+      ax.create.disabled = false;
+    }
+  }
+  async function copyLink() {
+    ax.url.select();
+    try {
+      await navigator.clipboard.writeText(ax.url.value);
+    } catch {
+      document.execCommand?.('copy'); // older panels without the clipboard API
+    }
+    toast('Link copied. Send it to them');
+  }
+  function openAccess() {
+    if (!account.signedIn || account.viaLink) return;
+    if (!accessEl) buildAccess();
+    ax.made.hidden = true;
+    ax.url.value = '';
+    axError('');
+    ax.list.replaceChildren(h('li', { class: 'ax-empty' }, 'Loading…'));
+    accessEl.hidden = false;
+    requestAnimationFrame(() => accessEl.classList.add('show'));
+    loadLinks();
+    if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => ax.label.focus(), 60);
+  }
+  function hideAccess() {
+    if (!accessEl) return;
+    accessEl.classList.remove('show');
+    accessEl.hidden = true;
+    ax.url.value = '';
+  }
+  account.onChange(() => !account.signedIn && hideAccess());
   document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenu());
 
   function sync() {
@@ -327,5 +493,5 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   const me = h('section', { class: 'me-card', 'aria-label': 'You' },
     accountRow(),
     h('div', { class: 'me-row me-theme' }, h('span', { class: 'me-label' }, icon('contrast', 15), 'Theme'), themePicker()));
-  return { open, close, me, accountRow };
+  return { open, close, me, accountRow, openAccess };
 }
