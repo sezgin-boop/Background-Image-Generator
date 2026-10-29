@@ -113,15 +113,21 @@ try {
   const list = fr.locator('#body');
   const top = () => list.evaluate((b) => b.scrollTop);
   const at = await list.boundingBox(); // the visible part of the list
+  // As someone would: a moment after the last pick, then the wheel; it has 3 s to land (CI's
+  // machines draw slowly).
+  const moved = (from) => list.evaluate((b, from) => new Promise((done) => {
+    const t0 = performance.now();
+    const look = () => (b.scrollTop > from + 100 || performance.now() - t0 > 3000 ? done(b.scrollTop) : setTimeout(look, 50));
+    look();
+  }), from);
+  await page.waitForTimeout(1000);
   await page.mouse.move(at.x + 40, at.y + 60);
   const y0 = await top();
   await page.mouse.wheel(0, 500);
-  await page.waitForTimeout(400);
-  const y1 = await top();
+  const y1 = await moved(y0);
   check(y1 > y0 + 100, `after picking 14 presets, the wheel scrolls the list (${y0} → ${y1} px)`);
   await page.evaluate(({ x, y }) => window.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: 400, cancelable: true })), { x: at.x + 40, y: at.y + 60 });
-  await page.waitForTimeout(400);
-  const y2 = await top();
+  const y2 = await moved(y1);
   check(y2 > y1 + 100, `and a wheel handed over by the panel’s page scrolls it too (${y1} → ${y2} px)`);
   await list.evaluate((b) => { b.scrollTop = 0; });
   await fr.locator('.pl-card').first().click();
