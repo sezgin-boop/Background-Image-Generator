@@ -7129,5 +7129,27 @@ export const NEW_PRESET_DAYS = 14;
   }
 }
 
+// Pro picks from every collection (besides the presets marked `pro: true` where they're made):
+// free to open, change and try, and exported without the watermark with Pro.
+const PRO_PICKS = new Set([
+  'analog-blue-smoke', 'analog-photocopy', 'analog-blue-scan', 'analog-ink-roll',
+  'grunge-cobalt-grain', 'grunge-ember-grain', 'grunge-violet-grain', 'grunge-sea-salt',
+  'grunge-patina', 'sheet-folded-navy', 'paper-autumn-cut', 'paper-rose-portal',
+  'paper-midnight-ridge', 'lx-moon-tide', 'lx-dusk-drive', 'lx-meadow-pan', 'lx-ember-smear',
+  'fluted-violet-halo', 'fluted-hourglass', 'fluted-ember', 'fluted-navy', 'fluted-orchid',
+  'fluted-violet', 'lg-teal-blinds', 'lg-mint-halftone', 'lg-violet-marks', 'lg-olive-grid',
+  'cosmic-event-horizon', 'cosmic-stellar-arc', 'cosmic-ember-arc', 'violet-crest', 'ember-crest',
+  'sage-ambience', 'honey-dusk', 'muted-tide', 'lagoon-ambience', 'lilac-dusk', 'blue-hour-haze',
+  'black-silk', 'graphite-glow', 'onyx-bands', 'storm-grey', 'grain-mist', 'ink-anemone',
+  'single-bloom', 'moonlit-daisies', 'garden-light', 'lilac-motion', 'indigo-night', 'red-dahlia',
+  'crocus-glow', 'tidal-blur', 'sage-poppies', 'white-surf', 'desert-shore', 'polar-sea',
+  'magenta-line', 'ember-dye', 'burgundy-tide', 'lavender-ash', 'crimson-haze', 'scarlet-drift',
+  'signal-flare', 'pink-static', 'terracotta-clay', 'teal-clay', 'espresso', 'matcha-latte',
+  'pumpkin-spice', 'cranberry', 'chestnut', 'lumen-noir-reeds', 'lumen-rose-reeds',
+  'lumen-steel-reeds', 'promin', 'friday', 'aura-silver-edge', 'solar-rise', 'blue-signal',
+  'aurora-night',
+]);
+for (const p of SCENE_PRESETS) if (PRO_PICKS.has(p.id)) p.pro = true;
+
 /** The presets tagged New, newest first (on phones the preset lists open on them). */
 export const NEW_PRESETS = SCENE_PRESETS.filter((p) => p.tags?.includes('new')).sort((a, b) => (b.added || '').localeCompare(a.added || ''));

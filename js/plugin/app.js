@@ -10,12 +10,12 @@
 import '../ui/no-zoom.js';
 import { Renderer } from '../renderer.js';
 import { renderFrame } from '../frame.js';
-import { SCENE_PRESETS, PRESET_CATEGORIES } from '../presets.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES, NEW_PRESETS } from '../presets.js';
 import { hydrate, clone, encodeShare, decodeShare } from '../state.js';
 import { remix } from '../remix.js';
-import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss } from '../palettes.js';
+import { PALETTES, PALETTE_GROUPS, applyPalette } from '../palettes.js';
 import { staticThumb } from '../preset-thumbs.js';
-import { exportImage, renderPixels } from '../export.js';
+import { exportImage, renderPixels, renderThumbnailAsync } from '../export.js';
 import { createPro, PRO_PRESETS, proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { createProDialog } from '../ui/pro-dialog.js';
 import { createAccount, useSessionToken } from '../account.js';
@@ -221,6 +221,7 @@ async function main() {
   const preview = $('preview');
   let aspect = 16 / 10;
   let size = { width: 320, height: 200 };
+  let previewScale = 1; // below 1 when this computer draws the design slowly (see frame)
   function layoutPreview() {
     // The room inside the stage's padding (clientWidth includes it).
     const box = preview.parentElement;
@@ -238,7 +239,7 @@ async function main() {
     }
     preview.style.width = `${Math.round(w)}px`;
     preview.style.height = `${Math.round(hh)}px`;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(2, window.devicePixelRatio || 1) * previewScale;
     const next = { width: Math.max(2, Math.round(w * dpr)), height: Math.max(2, Math.round(hh * dpr)) };
     // The body grows and shrinks with its content when the whole panel scrolls: only a new size
     // clears the canvas.
@@ -249,15 +250,66 @@ async function main() {
   }
   new ResizeObserver(layoutPreview).observe(document.body);
   window.addEventListener('resize', layoutPreview);
+  // The preview gives way to scrolling and to a slow graphics card: while the panel scrolls it
+  // holds still, and when frames come slowly (a heavy design, like the Analog ones, in a panel whose
+  // browser is slow at drawing) it draws fewer frames, then smaller ones, so the panel is never too
+  // busy drawing to scroll. A new design starts again at full size.
   let lastFrame = 0;
+  let lastTick = 0;
+  let gap = 33;
+  let quietUntil = 0;
+  let quick = 0; // quick frames in a row
+  let slow = 0; // up with each late frame, slowly down with quick ones
+  let drawn = null;
+  let stillOf = null;
+  let stillSize = null;
+  const quiet = () => {
+    quietUntil = performance.now() + 350;
+  };
+  document.addEventListener('scroll', quiet, { capture: true, passive: true });
+  document.addEventListener('wheel', quiet, { capture: true, passive: true });
+  bridge.on('wheel', quiet);
+  const setScale = (v) => {
+    previewScale = v;
+    layoutPreview();
+    lastFrame = 0; // a new size clears the canvas: draw it again at once
+  };
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!renderer || document.hidden || now - lastFrame < 33) return;
+    // Frames that keep coming late: the drawing is too much for this computer. (One late frame is a
+    // one-off, like a new design's first drawing; and not while scrolling, or back from being hidden.)
+    const late = lastTick && now >= quietUntil && now - lastTick < 2000 ? now - lastTick : 0;
+    lastTick = now;
+    if (late > 50) {
+      quick = 0;
+      if ((slow += 1) >= 2) {
+        gap = Math.min(400, Math.max(gap, late * 2.5));
+        if (late > 90 && previewScale > 0.4) setScale(Math.max(0.4, previewScale * 0.7));
+      }
+    } else if (late) {
+      slow = Math.max(0, slow - 0.25);
+      if (++quick > 15) {
+        quick = 0;
+        gap = Math.max(33, gap * 0.6);
+        if (gap <= 40 && previewScale < 1) setScale(Math.min(1, previewScale * 1.15));
+      }
+    }
+    if (!renderer || document.hidden || now < quietUntil) return;
+    if (drawn !== state.preset) {
+      drawn = state.preset;
+      gap = 33;
+      if (previewScale < 1) setScale(1);
+    }
+    if (now - lastFrame < gap) return;
+    // A still image holds the first frame (it is what goes in): drawn once, again only when it changes.
+    const still = !!aeTarget?.isStill?.();
+    if (still && stillOf === state && stillSize === size) return;
+    stillOf = still ? state : null;
+    stillSize = size;
     lastFrame = now;
     const s = { ...state, canvas: { ...state.canvas, width: size.width, height: size.height } };
     try {
-      // A still image holds the first frame: it is what goes in.
-      renderFrame(renderer, s, aeTarget?.isStill?.() ? 0 : ((now / 1000) / (state.anim.duration || 12)) % 1, size);
+      renderFrame(renderer, s, still ? 0 : ((now / 1000) / (state.anim.duration || 12)) % 1, size);
     } catch (e) {
       console.warn(e);
     }
@@ -543,8 +595,10 @@ async function main() {
   }
 
   const words = (p) => `${p.name} ${p.id} ${(p.tags || []).join(' ')}`.toLowerCase();
+  // Newest first: the new presets (newest at the front), then the rest in their usual order.
+  const NEWEST = [...NEW_PRESETS, ...SCENE_PRESETS.filter((p) => !p.tags?.includes('new'))];
   function presetList() {
-    let list = SCENE_PRESETS;
+    let list = NEWEST;
     if (cat === 'favorites') list = favorites.list.map((id) => byId.get(id)).filter(Boolean);
     else if (cat !== 'all') list = list.filter((p) => (p.tags || []).includes(cat));
     const q = query.trim().toLowerCase();
@@ -608,21 +662,62 @@ async function main() {
       const groups = h('div', { class: 'pl-chips' }, PALETTE_GROUPS.map((g) => h('button', {
         type: 'button', class: `filter-chip${palGroup === g.id ? ' active' : ''}`, onclick: () => { palGroup = g.id; paintBody(); },
       }, g.label)));
-      const original = h('button', { type: 'button', class: 'pl-pal', onclick: () => setDesign(clone(base), { keepBase: true }) },
-        h('span', { class: 'pl-pal-strip none' }), h('span', { class: 'pl-pal-name' }, 'Original colors'));
-      const pals = PALETTES.filter((p) => p.group === palGroup).map((p) => h('button', {
-        type: 'button', class: 'pl-pal', title: p.name,
-        onclick: () => {
+      // Each color story as a picture of this background in it, over a strip of its colors (solid
+      // blocks: the panels' older browsers may draw no gradient there).
+      const card = (name, colors, make, onclick) => {
+        const img = h('img', { alt: '', decoding: 'async' });
+        palThumb(name, make, img);
+        return h('button', { type: 'button', class: 'pl-pal', title: name, onclick },
+          h('span', { class: 'pl-pal-pic' }, img),
+          colors ? h('span', { class: 'pl-pal-strip' }, colors.map((c) => h('span', { style: { backgroundColor: c } }))) : null,
+          h('span', { class: 'pl-pal-name' }, name));
+      };
+      const original = card('Original colors', null, () => clone(base), () => setDesign(clone(base), { keepBase: true }));
+      const pals = PALETTES.filter((p) => p.group === palGroup).map((p) => {
+        const make = () => {
           const s = clone(base);
           applyPalette(s, p);
           s.name = `${base.name || 'Hueloop'} · ${p.name}`;
-          setDesign(s, { keepBase: true });
-        },
-      }, h('span', { class: 'pl-pal-strip', style: { background: paletteCss(p) } }), h('span', { class: 'pl-pal-name' }, p.name)));
+          return s;
+        };
+        return card(p.name, p.colors, make, () => setDesign(make(), { keepBase: true }));
+      });
       body.replaceChildren(h('p', { class: 'pl-hint' }, 'The same background in another color story.'), groups, h('div', { class: 'pl-pals' }, original, ...pals));
     } else {
       paintSaved();
     }
+  }
+
+  // The Colors tab's pictures: drawn one at a time, kept for the design they were drawn from.
+  const palThumbs = new WeakMap();
+  const palQueue = [];
+  let palDrawing = false;
+  function palThumb(name, make, img) {
+    const cache = palThumbs.get(base) || palThumbs.set(base, new Map()).get(base);
+    if (cache.has(name)) {
+      img.src = cache.get(name);
+      return;
+    }
+    palQueue.push({ cache, name, make, img });
+    if (!palDrawing) {
+      palDrawing = true;
+      setTimeout(nextPalThumb, 60);
+    }
+  }
+  function nextPalThumb() {
+    const job = palQueue.shift();
+    if (!job) {
+      palDrawing = false;
+      return;
+    }
+    if (!job.img.isConnected) return nextPalThumb();
+    renderThumbnailAsync(job.make(), 160, 100)
+      .then((url) => {
+        job.cache.set(job.name, url);
+        job.img.src = url;
+      })
+      .catch(() => { /* no WebGL: the strip and the name still say it */ })
+      .finally(() => setTimeout(nextPalThumb, 30));
   }
 
   // A Hueloop link pasted in (a share link from the Studio, or a design someone sent): opened here.

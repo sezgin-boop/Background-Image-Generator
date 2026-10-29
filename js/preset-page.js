@@ -4,7 +4,9 @@
 // Also counts the page view and the clicks on its buttons (js/track.js).
 
 import { track } from './track.js';
+import { markPro } from './pro-mark.js';
 
+markPro(); // members don't see the PRO badges
 track('view_backgrounds');
 for (const a of document.querySelectorAll('[data-track]')) a.addEventListener('click', () => track(a.dataset.track));
 

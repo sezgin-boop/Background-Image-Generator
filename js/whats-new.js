@@ -7,6 +7,35 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-29',
+    date: '2026-10-29',
+    title: 'Pro picks in every collection, and the panel: color variations, newest first, smooth scrolling',
+    summary: 'Every collection now has Pro picks, and members no longer see the PRO badges. In the panel for After Effects and Premiere Pro, Customize › Color has the preset’s color variations, the presets open on the newest, and the list scrolls smoothly with the mouse wheel however many presets you go through.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Pro picks in every collection',
+        short: '80 more Pro presets, from Analog and Paper to Ambience, Café and Sun & space.',
+        text: 'Each collection now has a few Pro picks, 133 Pro presets in all: among them Blue Smoke, Photocopy and Blue Scan in Analog, Navy Fold, Rose Portal and Midnight Ridge, Moon Tide and Dusk Drive, Violet Halo and Orchid Glass, Event Horizon and Stellar Arc, Black Silk and Graphite Glow, Red Dahlia, White Surf, Espresso, Horizon Burn, Silver Edge and Aurora Night. You can still open, change and try every one of them free (free exports carry the small Hueloop mark). And with Pro, the PRO badges are gone: members see the presets without them, in the studio, the panels and on the site.',
+        presets: ['analog-blue-smoke', 'paper-rose-portal', 'fluted-violet-halo', 'cosmic-stellar-arc', 'black-silk', 'red-dahlia', 'friday', 'aurora-night'],
+      },
+      {
+        icon: 'palette', tone: 'violet', title: 'See the colors in the panel',
+        short: 'The Colors tab shows your background in each color story, and Customize › Color has the color variations.',
+        text: 'In the After Effects and Premiere Pro panel, the Colors tab now shows each color story (Teal & Orange, Neon Noir, Golden Hour…) as a picture of your background in it, with its colors underneath; before, the panel showed only the names. And Customize › Color starts with the preset’s color variations, as in the Studio: the same background in ocean, violet, rose, ember, gold, forest or mono colors, with a little picture of each. One click recolors it; Ctrl+Z goes back.',
+      },
+      {
+        icon: 'grid', tone: 'mint', title: 'Newest presets first',
+        short: 'The panel’s presets open on the newest ones, then the rest.',
+        text: 'The panel’s preset list (and each category in it) now starts with the newest presets, newest at the front, so the latest textures are the first thing you see, and goes on to the rest below.',
+      },
+      {
+        icon: 'swipe', tone: 'pink', title: 'Smooth scrolling in the panel',
+        short: 'The mouse wheel keeps scrolling after you go through a lot of presets.',
+        text: 'After going through a lot of presets, especially heavy ones like the Analog textures, the panel could get too busy drawing its preview to scroll, so the mouse wheel stopped working and only dragging the scrollbar did. Now the preview holds still while you scroll, draws fewer and smaller frames when your computer is slow at drawing it, and draws a still image only once.',
+      },
+    ],
+  },
+  {
     id: '2026-10-28',
     date: '2026-10-28',
     title: 'Share access with your editor, Remix everywhere, and Send to After Effects or Premiere',

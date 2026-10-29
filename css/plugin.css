@@ -79,11 +79,15 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-card.active { color: var(--text); }
 .pl-card-name { overflow: hidden; font-size: 11px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .pl-hint { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
-.pl-pals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pl-pals { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .pl-pal { display: flex; flex-direction: column; gap: 5px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--text-2); text-align: left; cursor: pointer; }
 .pl-pal:hover { border-color: var(--line-2); color: var(--text); }
-.pl-pal-strip { display: block; height: 24px; border-radius: 6px; }
-.pl-pal-strip.none { background: repeating-linear-gradient(135deg, rgba(var(--ink-rgb), 0.08) 0 6px, transparent 6px 12px); box-shadow: inset 0 0 0 1px var(--line); }
+/* The picture keeps its shape with padding (older panel browsers don't know aspect-ratio). */
+.pl-pal-pic { position: relative; display: block; height: 0; padding-bottom: 62.5%; overflow: hidden; border-radius: 6px; background: rgba(var(--ink-rgb), 0.07); }
+.pl-pal-pic img { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.pl-pal-pic img:not([src]) { visibility: hidden; }
+.pl-pal-strip { display: flex; height: 8px; overflow: hidden; border-radius: 4px; }
+.pl-pal-strip > span { flex: 1; }
 .pl-pal-name { overflow: hidden; font-size: 11.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .pl-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 18px 0; color: var(--muted); text-align: center; line-height: 1.45; }
 .pl-empty p { margin: 0; }
@@ -155,6 +159,8 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-cz-sec .pl-cz-colors { margin-top: 2px; }
 .pl-cz-choice { display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
 .pl-cz-label { color: var(--text-2); }
+.pl-cz-vars { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 12px; }
+.pl-cz-vars .variations { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
 .pl-cz-opts { display: flex; flex-wrap: wrap; gap: 4px; }
 .pl-cz-opt { height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text-2); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
 .pl-cz-opt:hover { border-color: var(--line-2); color: var(--text); }

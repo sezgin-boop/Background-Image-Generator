@@ -10,11 +10,14 @@ import { hueShifter } from './variations.js';
 import { animate, normalizeTracks } from './keyframes.js';
 import { PRO } from './config.js';
 import { PRO_PRESETS } from './pro.js';
+import { markPro } from './pro-mark.js';
 import { RELEASES, formatDate } from './whats-new.js';
 import { canInstall, install, onInstallChange, offerBanner } from './app-install.js';
 import { icon } from './ui/dom.js';
 import { staticThumb } from './preset-thumbs.js';
 import { track } from './track.js';
+
+markPro(); // members don't see the PRO badges
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -575,7 +578,7 @@ function pickScene() {
       cursor.classList.add('tap');
       if (!(await pause(run, gen, 320))) return;
       tile.setPreset(id);
-      nameEl.textContent = `${byId.get(id).name}${PRO_PRESETS.has(id) ? ' · Pro' : ''}`;
+      nameEl.textContent = `${byId.get(id).name}${PRO_PRESETS.has(id) && !document.documentElement.classList.contains('is-pro') ? ' · Pro' : ''}`;
       liveEl.classList.remove('grow', 'back');
       flipTo(rectIn(cell));
       liveEl.classList.add('show');
