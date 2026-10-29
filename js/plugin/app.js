@@ -80,6 +80,63 @@ function presetState(p) {
   return s;
 }
 
+// ---- Scrolling that glides: the wheel's turns are added up and the list moves there a little each
+// frame (also what the panel does itself where the Adobe apps' browser doesn't scroll).
+const gliding = new WeakMap();
+function glide(el, left, top) {
+  let g = gliding.get(el);
+  if (!g) gliding.set(el, (g = { x: null, y: null }));
+  for (const [ax, d] of [['x', left], ['y', top]]) {
+    if (!d) continue;
+    const key = ax === 'x' ? 'scrollLeft' : 'scrollTop';
+    const max = ax === 'x' ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
+    const a = g[ax] || (g[ax] = { to: el[key], raf: 0 });
+    a.to = Math.max(0, Math.min(max, a.to + d));
+    if (a.raf) continue;
+    const step = () => {
+      const r = a.to - el[key];
+      const was = el[key];
+      if (Math.abs(r) >= 1.5) el[key] += Math.sign(r) * Math.max(1, Math.abs(r) * 0.35);
+      if (Math.abs(r) < 1.5 || el[key] === was) {
+        el[key] = a.to;
+        g[ax] = null;
+        return;
+      }
+      a.raf = requestAnimationFrame(step);
+    };
+    a.raf = requestAnimationFrame(step);
+  }
+}
+/** A wheel event's movement in pixels (some browsers count it in lines or pages). */
+const wheelPx = (e) => {
+  const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+  return { dx: e.deltaX * k, dy: e.deltaY * k };
+};
+/**
+ * A row of chips wider than the panel: the wheel over it scrolls it sideways, and arrows at its
+ * ends move it a page at a time (shown while there is more that way).
+ */
+function chipRow(chips) {
+  const page = (dir) => glide(chips, dir * Math.max(120, chips.clientWidth * 0.7), 0);
+  const prev = h('button', { type: 'button', class: 'pl-chips-arrow prev', title: 'More', 'aria-label': 'Scroll the categories left', onclick: () => page(-1) }, h('span', { class: 'pl-chips-dot' }, icon('chevron', 14)));
+  const next = h('button', { type: 'button', class: 'pl-chips-arrow next', title: 'More', 'aria-label': 'Scroll the categories right', onclick: () => page(1) }, h('span', { class: 'pl-chips-dot' }, icon('chevron', 14)));
+  const sync = () => {
+    prev.hidden = chips.scrollLeft <= 1;
+    next.hidden = chips.scrollLeft >= chips.scrollWidth - chips.clientWidth - 1;
+  };
+  chips.addEventListener('scroll', sync, { passive: true });
+  chips.addEventListener('wheel', (e) => {
+    const { dx, dy } = wheelPx(e);
+    const d = Math.abs(dy) > Math.abs(dx) ? dy : dx;
+    if (!d) return;
+    e.preventDefault();
+    glide(chips, d, 0);
+  }, { passive: false });
+  new ResizeObserver(sync).observe(chips);
+  requestAnimationFrame(sync);
+  return h('div', { class: 'pl-chips-wrap' }, chips, prev, next);
+}
+
 async function main() {
   const bridge = createBridge();
   const inFigma = bridge.host === 'figma' && !FOR_AE;
@@ -98,23 +155,35 @@ async function main() {
       const ax = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       let el = document.elementFromPoint(x, y);
       // Over the row of categories, the wheel scrolls it sideways (as it does there by itself).
-      const row = el?.closest('.pl-chips');
+      const row = el?.closest('.pl-chips-wrap')?.querySelector('.pl-chips');
       if (row) return { el: row, left: ax === 'y' ? dy : dx, top: 0 };
       while (el && el !== document.body && el !== document.documentElement && !scrolls(el, ax)) el = el.parentElement;
       return { el: el && el !== document.body && el !== document.documentElement ? el : document.scrollingElement, left: dx, top: dy };
     };
     bridge.on('wheel', ({ x, y, dx, dy }) => {
       const t = wheelTarget(x, y, dx, dy);
-      t.el?.scrollBy({ left: t.left, top: t.top });
+      if (t.el) glide(t.el, t.left, t.top);
     });
-    // And where the wheel does reach this page but nothing scrolls (it happens in the Adobe apps'
-    // browser): scroll it here. (Listening only: a scroll that does happen isn't held up.)
+    // And where the wheel does reach this page but nothing scrolls (it happens in Premiere Pro's
+    // browser): the first time, the panel waits a moment to be sure; from then on it scrolls each
+    // turn of the wheel at once. (Listening only: a scroll that does happen isn't held up.)
+    let scrollsItself = null; // null: not known yet
+    let waiting = null; // the wheel's turns while it isn't known: { el, left, top }
     document.addEventListener('wheel', (e) => {
-      if (e.ctrlKey || e.defaultPrevented) return;
-      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
-      const t = wheelTarget(e.clientX, e.clientY, e.deltaX * k, e.deltaY * k);
+      if (e.ctrlKey || e.defaultPrevented || scrollsItself) return;
+      const { dx, dy } = wheelPx(e);
+      const t = wheelTarget(e.clientX, e.clientY, dx, dy);
       const el = t.el;
-      if (!el || el.closest?.('.pl-chips')) return; // the row of categories scrolls itself
+      if (!el || el.closest?.('.pl-chips')) return; // the rows of chips scroll themselves (chipRow)
+      if (scrollsItself === false) return glide(el, t.left, t.top);
+      if (waiting) {
+        if (waiting.el === el) {
+          waiting.left += t.left;
+          waiting.top += t.top;
+        }
+        return;
+      }
+      waiting = { el, left: t.left, top: t.top };
       const before = [el.scrollLeft, el.scrollTop];
       let moved = false;
       const seen = () => (moved = true);
@@ -122,7 +191,15 @@ async function main() {
       on.addEventListener('scroll', seen, { once: true, passive: true });
       setTimeout(() => {
         on.removeEventListener('scroll', seen);
-        if (!moved && el.scrollLeft === before[0] && el.scrollTop === before[1]) el.scrollBy({ left: t.left, top: t.top });
+        const w = waiting;
+        waiting = null;
+        // Only a scroller that could have moved tells: one at its end stays still either way.
+        const room = t.top ? (t.top > 0 ? el.scrollTop < el.scrollHeight - el.clientHeight - 1 : el.scrollTop > 0) : true;
+        if (moved || el.scrollLeft !== before[0] || el.scrollTop !== before[1]) scrollsItself = true;
+        else if (room) {
+          scrollsItself = false;
+          glide(el, w.left, w.top);
+        }
       }, 200);
     }, { passive: true });
   }
@@ -644,12 +721,33 @@ async function main() {
     if (tab === 'presets') {
       const search = h('input', { type: 'search', class: 'pl-search', placeholder: 'Search: blue, glass, sunset…', value: query, 'aria-label': 'Search presets' });
       const grid = h('div', { class: 'pl-grid' });
+      let more = null;
       const fill = () => {
         const list = presetList();
-        // Every one (590 and counting): their pictures are ready-made and load as they scroll into view.
-        grid.replaceChildren(...list.map(presetCard));
+        // Every one (600 and counting), a batch at a time: the next comes as the end of the list
+        // scrolls near (so the page stays light to scroll); their pictures are ready-made.
+        more?.disconnect();
+        grid.replaceChildren();
         if (!list.length) grid.append(h('p', { class: 'pl-empty' }, query ? 'Nothing found. Try a color, a mood or a style.' : 'Nothing here yet.'));
-        syncActive();
+        let shown = 0;
+        more = new IntersectionObserver((seen) => {
+          if (!seen.some((x) => x.isIntersecting)) return;
+          more.disconnect();
+          add();
+        });
+        // A card some way before the end of what's there brings the next batch before it's reached
+        // (and the last one, should a fast scroll jump past it).
+        const add = () => {
+          const cards = list.slice(shown, shown + 60).map(presetCard);
+          grid.append(...cards);
+          shown += cards.length;
+          syncActive();
+          if (shown < list.length) {
+            more.observe(cards[Math.max(0, cards.length - 24)]);
+            more.observe(cards[cards.length - 1]);
+          }
+        };
+        add();
       };
       search.addEventListener('input', () => {
         query = search.value;
@@ -666,13 +764,7 @@ async function main() {
           fill();
         },
       }, c.label)));
-      // The row of categories is wider than the panel: a mouse wheel scrolls it sideways.
-      chips.addEventListener('wheel', (e) => {
-        if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-        chips.scrollLeft += e.deltaY;
-        e.preventDefault();
-      }, { passive: false });
-      body.replaceChildren(search, chips, grid);
+      body.replaceChildren(search, chipRow(chips), grid);
       fill();
     } else if (tab === 'customize') {
       paintCustomize(body, {
@@ -716,7 +808,7 @@ async function main() {
         };
         return card(p.name, p.colors, make, () => setDesign(make(), { keepBase: true }));
       });
-      body.replaceChildren(h('p', { class: 'pl-hint' }, 'The same background in another color story.'), groups, h('div', { class: 'pl-pals' }, original, ...pals));
+      body.replaceChildren(h('p', { class: 'pl-hint' }, 'The same background in another color story.'), chipRow(groups), h('div', { class: 'pl-pals' }, original, ...pals));
     } else {
       paintSaved();
     }

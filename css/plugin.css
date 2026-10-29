@@ -70,6 +70,16 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-chips { display: flex; gap: 5px; margin: 0 -12px 10px; padding: 0 12px 2px; overflow-x: auto; scrollbar-width: none; }
 .pl-chips::-webkit-scrollbar { display: none; }
 .pl-chips .filter-chip { flex: none; }
+.pl-chips-wrap { position: relative; }
+/* Arrows at the ends of a row of chips, over a fade into the panel's background. */
+.pl-chips-arrow { position: absolute; top: 0; bottom: 12px; z-index: 1; display: flex; align-items: center; justify-content: center; width: 44px; padding: 0; border: 0; color: var(--text); cursor: pointer; }
+.pl-chips-dot { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--panel, #16161d); box-shadow: 0 0 0 1px var(--line-2), 0 4px 12px rgba(0, 0, 0, 0.35); }
+.pl-chips-arrow[hidden] { display: none; }
+.pl-chips-arrow.prev { left: -12px; justify-content: flex-start; padding-left: 8px; background: linear-gradient(90deg, var(--bg) 55%, transparent); }
+.pl-chips-arrow.next { right: -12px; justify-content: flex-end; padding-right: 8px; background: linear-gradient(270deg, var(--bg) 55%, transparent); }
+.pl-chips-arrow.prev .icon { transform: rotate(90deg); }
+.pl-chips-arrow.next .icon { transform: rotate(-90deg); }
+.pl-chips-arrow:hover .pl-chips-dot { color: var(--accent-2); box-shadow: 0 0 0 1px var(--accent-2), 0 4px 12px rgba(0, 0, 0, 0.35); }
 .pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .pl-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text-2); text-align: left; cursor: pointer; }
 .pl-card-pic { position: relative; display: block; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 8px; background: rgba(var(--ink-rgb), 0.07); box-shadow: 0 0 0 1px var(--line); }

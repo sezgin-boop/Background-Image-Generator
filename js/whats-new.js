@@ -19,6 +19,11 @@ export const RELEASES = [
         presets: ['analog-blue-smoke', 'paper-rose-portal', 'fluted-violet-halo', 'cosmic-stellar-arc', 'black-silk', 'red-dahlia', 'friday', 'aurora-night'],
       },
       {
+        icon: 'swipe', tone: 'violet', title: 'Smooth scrolling in Premiere Pro’s panel',
+        short: 'The panel scrolls at once and glides, and the row of categories scrolls under the wheel, with arrows.',
+        text: 'In Premiere Pro, the panel scrolled late and in jumps. Now, once it sees that Premiere Pro’s browser doesn’t scroll by itself, the panel scrolls each turn of the wheel at once, gliding smoothly. Whatever is under the pointer scrolls: over the row of categories (All, New, Analog textures…), the wheel moves it sideways, and arrows at its ends move it a page at a time. And the preset list comes in batches as you scroll down, so there is less to draw.',
+      },
+      {
         icon: 'download', tone: 'mint', title: 'The free plan: 3 exports a day',
         short: 'Free accounts get 3 exports a day and 15 a month; Pro stays unlimited.',
         text: 'A free account now gets 3 exports a day and 15 a month, in the studio and in the After Effects, Premiere Pro, Figma and Canva apps (Layouts keeps its own 2 a day). Designing, every preset and every setting stay free, and Pro stays unlimited.',
