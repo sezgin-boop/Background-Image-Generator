@@ -324,6 +324,22 @@ try {
   await spin('#body', 300, 0.75);
   const z2 = await settle(list2, 'scrollTop');
   check(z1 > 200 && z1 < 400 && z2 - z1 > 200 && z2 - z1 < 400, `a wheel that reaches the panel without scrolling it: the panel scrolls the list, once per turn (0 → ${z1} → ${z2} px)`);
+  // As someone did in Premiere Pro: over to Colors and back to Presets, where the list must still
+  // scroll; and a turn that seemed to scroll by itself (the list moved for another reason) doesn't
+  // stop the panel helping on the next one.
+  await fr2.locator('.pl-tab[data-tab="colors"]').click();
+  await spin('#body', 300, 0.75);
+  await page2.waitForTimeout(400);
+  await fr2.locator('.pl-tab[data-tab="presets"]').click();
+  await fr2.locator('.pl-card').first().waitFor();
+  await spin('#body', 300, 0.75);
+  const z3 = await settle(list2, 'scrollTop');
+  await spin('#body', 300, 0.75);
+  await list2.evaluate((b) => { b.scrollTop += 7; }); // moved for another reason while it is being checked
+  const z4 = await settle(list2, 'scrollTop');
+  await spin('#body', 300, 0.75);
+  const z5 = await settle(list2, 'scrollTop');
+  check(z3 > 200 && z5 - z4 > 200, `after Colors, the presets still scroll, and keep scrolling after a turn that seemed to scroll by itself (${z3}, ${z4} → ${z5} px)`);
   const row = fr2.locator('.pl-chips').first();
   await list2.evaluate((b) => { b.scrollTop = 0; }); // the row sits at the top of the list
   await spin('.pl-chips', 300, 0.4);
@@ -333,6 +349,39 @@ try {
   check(r1 > 100 && r2 > r1 + 100, `the row of categories scrolls sideways under the wheel and with its arrow (${r1} → ${r2} px)`);
   check(await fr2.locator('.pl-card').count() <= 60, 'the presets come a batch at a time');
   await page2.close();
+
+  // Your own sizes: a new sequence of a size typed in, and a loop rendered at a size typed in.
+  await fr.locator('.seg-btn', { hasText: 'New sequence' }).click();
+  await fr.locator('.pl-target-info .pl-select:not(.pl-fps)').selectOption('custom');
+  const typeSize = async (where, w, hh) => {
+    const f = fr.locator(`${where} .pl-size-fields input`);
+    await f.nth(0).fill(String(w));
+    await f.nth(0).dispatchEvent('change');
+    await f.nth(1).fill(String(hh));
+    await f.nth(1).dispatchEvent('change');
+  };
+  await typeSize('.pl-target-info', 1000, 500);
+  const rendersAt = () => fr.locator('.pl-renders').textContent();
+  check(/^1000×500/.test(await rendersAt()), `a new sequence of a size typed in (${await rendersAt()})`);
+  await fr.locator('.pl-ressel').selectOption('half');
+  check(/^500×250/.test(await rendersAt()), `rendered at half size (${await rendersAt()})`);
+  await fr.locator('.pl-ressel').selectOption('custom');
+  await typeSize('.pl-res', 640, 360);
+  check(/^640×360/.test(await rendersAt()), `rendered at a size typed in (${await rendersAt()})`);
+  await fr.locator('.pl-ressel').selectOption('full');
+
+  // The Studio, opened from the panel in After Effects and then in Premiere Pro: its Send button
+  // names both (the same send reaches either).
+  const studioCtx = await browser.newContext({ viewport: { width: 1400, height: 900 } }); // a computer's Studio
+  const studio = await studioCtx.newPage();
+  await studio.goto(`${BASE}/studio?from=ae`);
+  await studio.locator('#send-ae:not([hidden])').waitFor({ timeout: 60000 });
+  const aeLabel = await studio.locator('#send-ae .label').textContent();
+  await studio.goto(`${BASE}/studio?from=ppro`);
+  await studio.locator('#send-ae:not([hidden])').waitFor({ timeout: 60000 });
+  const bothLabel = await studio.locator('#send-ae .label').textContent();
+  check(aeLabel === 'Send to AE' && bothLabel === 'Send to Pr / Ae', `the Studio's Send button names the app, then both (${aeLabel}, ${bothLabel})`);
+  await studioCtx.close();
 
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } catch (e) {

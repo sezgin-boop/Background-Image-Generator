@@ -83,29 +83,54 @@ function presetState(p) {
 // ---- Scrolling that glides: the wheel's turns are added up and the list moves there a little each
 // frame (also what the panel does itself where the Adobe apps' browser doesn't scroll).
 const gliding = new WeakMap();
-function glide(el, left, top) {
+/**
+ * Glide `el` by `left`/`top` pixels. `onForeign()` is called (and the glide stops) when something
+ * else moves it meanwhile, like the browser's own scrolling.
+ */
+function glide(el, left, top, onForeign) {
   let g = gliding.get(el);
   if (!g) gliding.set(el, (g = { x: null, y: null }));
   for (const [ax, d] of [['x', left], ['y', top]]) {
     if (!d) continue;
     const key = ax === 'x' ? 'scrollLeft' : 'scrollTop';
     const max = ax === 'x' ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
-    const a = g[ax] || (g[ax] = { to: el[key], raf: 0 });
+    const a = g[ax] || (g[ax] = { to: el[key], set: el[key], next: 0 });
     a.to = Math.max(0, Math.min(max, a.to + d));
-    if (a.raf) continue;
+    if (a.next) continue;
     const step = () => {
+      a.next = 0;
+      if (g[ax] !== a) return;
+      if (Math.abs(el[key] - a.set) > 2) {
+        // Moved by something else: let it.
+        g[ax] = null;
+        onForeign?.();
+        return;
+      }
       const r = a.to - el[key];
       const was = el[key];
       if (Math.abs(r) >= 1.5) el[key] += Math.sign(r) * Math.max(1, Math.abs(r) * 0.35);
       if (Math.abs(r) < 1.5 || el[key] === was) {
-        el[key] = a.to;
+        if (Math.abs(r) < 1.5) el[key] = a.to;
         g[ax] = null;
         return;
       }
-      a.raf = requestAnimationFrame(step);
+      a.set = el[key];
+      a.next = soon(step);
     };
-    a.raf = requestAnimationFrame(step);
+    a.next = soon(step);
   }
+}
+/** Run `fn` at the next frame, or after 50 ms if frames don't come (a busy or hidden panel). */
+function soon(fn) {
+  let done = false;
+  const run = () => {
+    if (done) return;
+    done = true;
+    fn();
+  };
+  requestAnimationFrame(run);
+  setTimeout(run, 50);
+  return 1;
 }
 /** A wheel event's movement in pixels (some browsers count it in lines or pages). */
 const wheelPx = (e) => {
@@ -165,41 +190,35 @@ async function main() {
       if (t.el) glide(t.el, t.left, t.top);
     });
     // And where the wheel does reach this page but nothing scrolls (it happens in Premiere Pro's
-    // browser): the first time, the panel waits a moment to be sure; from then on it scrolls each
-    // turn of the wheel at once. (Listening only: a scroll that does happen isn't held up.)
-    let scrollsItself = null; // null: not known yet
-    let waiting = null; // the wheel's turns while it isn't known: { el, left, top }
+    // browser): the panel scrolls it. Each scroller is watched on its own, and never once and for
+    // all: one that didn't move on a turn of the wheel is scrolled by the panel from then on, at
+    // once; one the browser turns out to scroll itself (it moves while the panel glides) is left
+    // to it again, and checked on each turn. (Listening only: a scroll that does happen isn't held up.)
+    const ours = new WeakSet(); // scrollers the panel scrolls itself
+    const checking = new WeakMap(); // scroller → the turns while it's being checked: { left, top }
     document.addEventListener('wheel', (e) => {
-      if (e.ctrlKey || e.defaultPrevented || scrollsItself) return;
+      if (e.ctrlKey || e.defaultPrevented) return;
       const { dx, dy } = wheelPx(e);
       const t = wheelTarget(e.clientX, e.clientY, dx, dy);
       const el = t.el;
       if (!el || el.closest?.('.pl-chips')) return; // the rows of chips scroll themselves (chipRow)
-      if (scrollsItself === false) return glide(el, t.left, t.top);
-      if (waiting) {
-        if (waiting.el === el) {
-          waiting.left += t.left;
-          waiting.top += t.top;
-        }
+      if (ours.has(el)) return glide(el, t.left, t.top, () => ours.delete(el));
+      const w = checking.get(el);
+      if (w) {
+        w.left += t.left;
+        w.top += t.top;
         return;
       }
-      waiting = { el, left: t.left, top: t.top };
+      checking.set(el, { left: t.left, top: t.top });
       const before = [el.scrollLeft, el.scrollTop];
-      let moved = false;
-      const seen = () => (moved = true);
-      const on = el === document.scrollingElement ? document : el; // the page's own scroll is told on document
-      on.addEventListener('scroll', seen, { once: true, passive: true });
       setTimeout(() => {
-        on.removeEventListener('scroll', seen);
-        const w = waiting;
-        waiting = null;
+        const turns = checking.get(el);
+        checking.delete(el);
         // Only a scroller that could have moved tells: one at its end stays still either way.
-        const room = t.top ? (t.top > 0 ? el.scrollTop < el.scrollHeight - el.clientHeight - 1 : el.scrollTop > 0) : true;
-        if (moved || el.scrollLeft !== before[0] || el.scrollTop !== before[1]) scrollsItself = true;
-        else if (room) {
-          scrollsItself = false;
-          glide(el, w.left, w.top);
-        }
+        const room = turns.top ? (turns.top > 0 ? el.scrollTop < el.scrollHeight - el.clientHeight - 1 : el.scrollTop > 0) : true;
+        if (el.scrollLeft !== before[0] || el.scrollTop !== before[1] || !room) return;
+        ours.add(el);
+        glide(el, turns.left, turns.top, () => ours.delete(el));
       }, 200);
     }, { passive: true });
   }
@@ -928,19 +947,30 @@ async function main() {
   }
   paintBody();
 
-  // ---- Send to After Effects (the Studio's button): a design sent from the Studio to this account
-  // opens here. Checked every few seconds for a while after the Studio was opened from the panel,
-  // then every half minute. One sent before the panel opened opens too, if it's recent.
+  // ---- Send to After Effects / Premiere Pro (the Studio's button): a design sent from the Studio
+  // to this account opens here. Checked every 2 seconds for 10 minutes after the Studio was opened
+  // from the panel or the panel was last used, every 15 seconds otherwise; and at once when the
+  // pointer comes back to the panel or it gets the focus (back from the browser after sending).
+  // One sent before the panel opened opens too, if it's recent.
   if (FOR_AE) {
     const SENT_KEY = 'hueloop:ae:sent';
     let lastSent = Number(read(SENT_KEY)) || Date.now() - 10 * 60e3;
     let busySend = false;
     let nextCheck = 0;
+    let lastUsed = Date.now();
+    const back = () => {
+      lastUsed = Date.now();
+      if (nextCheck - Date.now() > 800) nextCheck = Date.now() + 300; // soon, not on every move
+    };
+    window.addEventListener('focus', back);
+    document.addEventListener('pointerenter', back);
+    document.addEventListener('pointerdown', back, { passive: true });
+    document.addEventListener('visibilitychange', () => !document.hidden && back());
     setInterval(async () => {
       const t = Date.now();
       if (busySend || t < nextCheck || !account.signedIn || document.hidden) return;
       busySend = true;
-      nextCheck = t + (t - studioOpened < 10 * 60e3 ? 5000 : 30000);
+      nextCheck = t + (t - Math.max(studioOpened, lastUsed) < 10 * 60e3 ? 2000 : 15000);
       try {
         const sent = await account.sentTo('ae', lastSent);
         if (sent && sent.sent > lastSent) {
@@ -962,7 +992,7 @@ async function main() {
       } finally {
         busySend = false;
       }
-    }, 1000);
+    }, 250);
   }
 
   // ---- Keys: Ctrl+Z steps back through what you picked, Ctrl+Shift+Z or Ctrl+Y forward.

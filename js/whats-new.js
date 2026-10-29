@@ -7,6 +7,29 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-30',
+    date: '2026-10-30',
+    title: 'The After Effects and Premiere Pro panel: your own sizes, quicker sends, steady scrolling',
+    summary: 'Pick the size a background renders at, or type your own, also for a new comp or sequence. A design sent from the Studio arrives in a second or two, and the Studio’s button names Premiere Pro too. Scrolling in Premiere Pro’s panel no longer gets stuck.',
+    items: [
+      {
+        icon: 'ratio', tone: 'violet', title: 'Your own sizes',
+        short: 'Render at full, ¾ or half size, or at a width × height you type; and new comps and sequences of any size.',
+        text: 'In the After Effects and Premiere Pro panel, Renders now has a size: Full size (the comp’s or sequence’s own), ¾, Half (faster), or Custom, a width × height you type; the app scales it to fill. And a new comp or sequence can be any size: pick Custom size and type it. The panel remembers your choices.',
+      },
+      {
+        icon: 'send', tone: 'mint', title: 'Quicker sends from the Studio',
+        short: 'A design sent from the Studio opens in the panel in a second or two, and the button names the right app.',
+        text: 'Send from the Studio now reaches the panel in a second or two: the panel checks every 2 seconds while you’re working, and at once when you come back to it. Once you’ve opened the Studio from both apps, its button reads Send to Pr / Ae (the same send reaches either), instead of only After Effects.',
+      },
+      {
+        icon: 'swipe', tone: 'pink', title: 'Steady scrolling in Premiere Pro',
+        short: 'The preset list keeps scrolling after you visit the Colors tab or add a background.',
+        text: 'In Premiere Pro’s panel the preset list could stop scrolling with the wheel, after the Colors tab or after adding a background, until you dragged the scrollbar. Now the panel watches each list on its own and never stops helping for good, and its smooth scrolling keeps going even while Premiere Pro is busy.',
+      },
+    ],
+  },
+  {
     id: '2026-10-29',
     date: '2026-10-29',
     title: 'Pro picks in every collection, and the panel: color variations, newest first, smooth scrolling',

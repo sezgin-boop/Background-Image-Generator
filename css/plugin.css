@@ -38,8 +38,8 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-mode { flex: 1; }
 .pl-res { align-items: center; }
 .pl-label { color: var(--muted); font-size: 11.5px; font-weight: 600; }
-.pl-res .pl-dim { margin-left: auto; white-space: nowrap; font-size: 10.5px; }
-.pl-res { gap: 6px; }
+.pl-res .pl-renders { margin-left: auto; white-space: nowrap; font-size: 10.5px; }
+.pl-res { gap: 6px; flex-wrap: wrap; }
 .pl-row .seg-btn { flex: 1; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--text-2); font-size: 11.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pl-row .seg-btn.active { background: rgba(var(--ink-rgb), 0.12); color: var(--text); }
 .pl-row .seg-btn:disabled { opacity: 0.4; cursor: default; }
@@ -111,6 +111,11 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-span-custom { display: inline-flex; align-items: center; gap: 6px; }
 .pl-span-custom[hidden] { display: none; }
 .pl-select.pl-time { flex: 0 0 auto; width: 64px; }
+/* Width × height typed in (a new comp's Custom size, a Custom render size). */
+.pl-size-fields { display: inline-flex; align-items: center; gap: 5px; }
+.pl-size-fields[hidden] { display: none; }
+.pl-select.pl-px { flex: 0 0 auto; width: 70px; }
+.pl-select.pl-ressel { flex: 0 1 auto; width: auto; min-width: 0; }
 .pl-track-row[hidden], .pl-span-row[hidden] { display: none; }
 .pl-ae .pl-insert.busy { opacity: 1; cursor: pointer; }
 .pl-after { background: rgba(70, 200, 140, 0.13); }

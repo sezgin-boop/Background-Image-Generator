@@ -678,22 +678,24 @@ async function main() {
   $('share').prepend(icon('share', 16));
   $('share').addEventListener('click', () => exportDialog.copyLink());
   // Send to After Effects / Premiere Pro: shown when the studio was opened from the Hueloop panel in
-  // one of them (and from then on in this browser), named for that app. The design goes to the panel
-  // signed in to the same account, which opens it within a few seconds (js/plugin/app.js).
+  // one of them (and from then on in this browser), named for that app, or for both once it was
+  // opened from each. The design goes to the panel signed in to the same account (in either app),
+  // which opens it in a second or two (js/plugin/app.js).
   const sendAe = $('send-ae');
-  // (Opened from Premiere Pro, the same panel: the button says so.)
   const AE_KEY = 'hueloop:ae:studio';
-  let sentFrom = new URLSearchParams(location.search).get('from');
-  sentFrom = sentFrom === 'ae' || sentFrom === 'ppro' ? sentFrom : '';
+  const opened = new URLSearchParams(location.search).get('from');
+  let sentFrom = '';
   try {
-    if (sentFrom) localStorage.setItem(AE_KEY, sentFrom === 'ppro' ? 'ppro' : '1');
-    else sentFrom = { 1: 'ae', ppro: 'ppro' }[localStorage.getItem(AE_KEY)] || '';
+    const was = { 1: 'ae', ae: 'ae', ppro: 'ppro', both: 'both' }[localStorage.getItem(AE_KEY)] || '';
+    sentFrom = opened === 'ae' || opened === 'ppro' ? (was && was !== opened ? 'both' : opened) : was;
+    if (sentFrom) localStorage.setItem(AE_KEY, sentFrom);
   } catch {
-    /* storage unavailable */
+    sentFrom = opened === 'ae' || opened === 'ppro' ? opened : '';
   }
-  const appName = sentFrom === 'ppro' ? 'Premiere Pro' : 'After Effects';
-  sendAe.querySelector('.label').textContent = sentFrom === 'ppro' ? 'Send to Premiere' : 'Send to AE';
-  sendAe.querySelector('.short').textContent = sentFrom === 'ppro' ? 'Pr' : 'Ae';
+  // Opened from one of them this time: that one first in the words.
+  const appName = { ae: 'After Effects', ppro: 'Premiere Pro', both: opened === 'ppro' ? 'Premiere Pro or After Effects' : 'After Effects or Premiere Pro' }[sentFrom] || 'After Effects';
+  sendAe.querySelector('.label').textContent = { ae: 'Send to AE', ppro: 'Send to Premiere', both: 'Send to Pr / Ae' }[sentFrom] || 'Send to AE';
+  sendAe.querySelector('.short').textContent = { ae: 'Ae', ppro: 'Pr', both: 'Pr/Ae' }[sentFrom] || 'Ae';
   sendAe.title = `Send this design to the Hueloop panel in ${appName} (signed in with the same email). A still goes in as a still image, a design in motion as a video loop.`;
   sendAe.hidden = !sentFrom;
   sendAe.prepend(icon('send', 16));
@@ -704,7 +706,7 @@ async function main() {
     sendAe.disabled = true;
     try {
       await account.sendTo('ae', { name: store.state.name || 'Hueloop', data: await encodeShare(store.state) });
-      toast(`Sent. It opens in the ${appName} panel in a few seconds.`, { ms: 5000 });
+      toast(`Sent. It opens in the Hueloop panel in ${appName} in a second or two.`, { ms: 5000 });
     } catch (e) {
       toast(e.message || 'Couldn’t send it.', { error: true });
     } finally {

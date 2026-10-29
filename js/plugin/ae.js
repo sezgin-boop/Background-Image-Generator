@@ -29,6 +29,18 @@ const NEW_COMPS = [
   { id: '720', label: 'HD 720', w: 1280, h: 720 },
 ];
 const RATES = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60];
+/** What the loop renders at, against the comp's own size; or a size typed in. */
+const RENDER_SIZES = [
+  { id: 'full', label: 'Full size', k: 1 },
+  { id: 'three', label: '¾ size', k: 0.75 },
+  { id: 'half', label: 'Half size (faster)', k: 0.5 },
+  { id: 'custom', label: 'Custom size…' },
+];
+/** A side typed in: whole, even pixels, within what a comp or a sequence can be. */
+const side = (v, fallback) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n >= 16 ? Math.min(8192, n - (n % 2)) : fallback;
+};
 const FREE_SHORT = Math.max(...FREE_VIDEO_SHORT);
 /** H.264 (level 5.2) goes up to 4096 pixels a side. */
 const MAX_SIDE = 4096;
@@ -105,7 +117,13 @@ export function createAETarget(ctx) {
   let comp = ctx.hello?.comp || null;
   let mode = comp ? 'comp' : 'new';
   const saved = read(PREFS_KEY) || {};
-  let newId = NEW_COMPS.some((c) => c.id === saved.id) ? saved.id : 'hd';
+  let newId = NEW_COMPS.some((c) => c.id === saved.id) || saved.id === 'custom' ? saved.id : 'hd';
+  // A new comp's own size (Custom size), and the size the loop renders at (Full, ¾, half or typed in).
+  let newW = side(saved.nw, 1920);
+  let newH = side(saved.nh, 1080);
+  let res = RENDER_SIZES.some((r) => r.id === saved.res) ? saved.res : 'full';
+  let resW = side(saved.rw, 1920);
+  let resH = side(saved.rh, 1080);
   let newFps = RATES.includes(saved.fps) ? saved.fps : 30;
   let output = saved.output === 'still' ? 'still' : 'video'; // a looping video, or a still image
   let track = null; // Premiere Pro: the video track it goes on (an index, -1 for a new one; null: the best one)
@@ -126,12 +144,31 @@ export function createAETarget(ctx) {
   const modeSeg = h('div', { class: 'seg pl-mode' });
   const outSeg = h('div', { class: 'seg pl-mode' });
   const sizeSel = h('select', { class: 'pl-select', 'aria-label': W.size, onchange: () => { newId = sizeSel.value; keep(); sync(); } },
-    NEW_COMPS.map((c) => h('option', { value: c.id }, `${c.label} · ${c.w} × ${c.h}`)));
+    NEW_COMPS.map((c) => h('option', { value: c.id }, `${c.label} · ${c.w} × ${c.h}`)), h('option', { value: 'custom' }, 'Custom size…'));
+  // Width × height typed in: kept as they are typed (the fields aren't rebuilt, so typing isn't cut off).
+  const sizeFields = (w, hh, label, set) => {
+    const field = (v, name) => h('input', { class: 'pl-select pl-px', type: 'number', min: '16', max: '8192', step: '2', value: String(v), 'aria-label': `${label} ${name}`, title: `${label}: ${name} in pixels` });
+    const wIn = field(w, 'width');
+    const hIn = field(hh, 'height');
+    const changed = () => {
+      set(side(wIn.value, w), side(hIn.value, hh));
+      keep();
+      sync();
+    };
+    wIn.addEventListener('change', changed);
+    hIn.addEventListener('change', changed);
+    return h('span', { class: 'pl-size-fields' }, wIn, h('span', { class: 'pl-dim' }, '×'), hIn);
+  };
+  const newFields = sizeFields(newW, newH, W.size, (w, hh) => { newW = w; newH = hh; });
+  const resSel = h('select', { class: 'pl-select pl-ressel', 'aria-label': 'Render size', title: `The size the background is rendered at; ${PPRO ? 'Premiere Pro' : 'After Effects'} scales it to fill the ${PPRO ? 'sequence' : 'comp'}`, onchange: () => { res = resSel.value; keep(); sync(); } },
+    RENDER_SIZES.map((r) => h('option', { value: r.id }, r.label)));
+  resSel.value = res;
+  const resFields = sizeFields(resW, resH, 'Render size', (w, hh) => { resW = w; resH = hh; });
   const fpsSel = h('select', { class: 'pl-select pl-fps', 'aria-label': 'Frame rate', onchange: () => { newFps = Number(fpsSel.value); keep(); sync(); } },
     RATES.map((f) => h('option', { value: String(f) }, `${rateText(f)} fps`)));
   const targetInfo = h('div', { class: 'pl-target-info' });
   const editRow = h('div', { class: 'pl-edit-row', hidden: true });
-  const pxInfo = h('span', { class: 'pl-dim' });
+  const pxInfo = h('span', { class: 'pl-dim pl-renders' });
   const afterRow = h('div', { class: 'pl-edit-row pl-after', hidden: true });
   // Premiere Pro: how long it is on the timeline. (Kept, not rebuilt, so typing in it isn't cut off.)
   // Another stretch picks the track again: the lowest one free there.
@@ -141,8 +178,9 @@ export function createAETarget(ctx) {
   const customRow = h('span', { class: 'pl-span-custom', hidden: true }, h('span', { class: 'pl-dim' }, 'from'), fromIn, h('span', { class: 'pl-dim' }, 'for'), secsIn, h('span', { class: 'pl-dim' }, 's'));
   const spanRow = h('div', { class: 'pl-span-row', hidden: true }, h('span', { class: 'pl-label' }, 'Length'), spanSel, customRow);
   const trackRow = h('div');
-  target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, spanRow, trackRow, h('div', { class: 'pl-row' }, outSeg), h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Renders'), pxInfo), afterRow);
-  const keep = () => write(PREFS_KEY, { id: newId, fps: newFps, output });
+  target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, spanRow, trackRow, h('div', { class: 'pl-row' }, outSeg),
+    h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Renders'), resSel, resFields, pxInfo), afterRow);
+  const keep = () => write(PREFS_KEY, { id: newId, fps: newFps, output, nw: newW, nh: newH, res, rw: resW, rh: resH });
   // A panel installed before it updated itself (no `shell` in its hello): one last reinstall.
   if (inAE && ctx.hello && !ctx.hello.shell) {
     target.prepend(h('div', { class: 'pl-edit-row pl-update' }, icon('download', 14),
@@ -218,8 +256,15 @@ export function createAETarget(ctx) {
   /** What the background is for: { w, h, fps, name, duration }. */
   function current() {
     if (mode === 'comp' && comp) return { w: comp.width, h: comp.height, fps: comp.fps, name: comp.name, duration: comp.duration };
+    if (newId === 'custom') return { w: newW, h: newH, fps: newFps, name: '', duration: 0 };
     const c = NEW_COMPS.find((x) => x.id === newId) || NEW_COMPS[0];
     return { w: c.w, h: c.h, fps: newFps, name: '', duration: 0 };
+  }
+  /** The size the loop renders at, for what it's for (`t` from current()), within the plan's limits. */
+  function renderSize(t, pro) {
+    if (res === 'custom') return loopSize(resW, resH, pro);
+    const k = RENDER_SIZES.find((r) => r.id === res)?.k || 1;
+    return loopSize(Math.max(16, Math.round(t.w * k)), Math.max(16, Math.round(t.h * k)), pro);
   }
   const replacing = () => inAE && mode === 'comp' && !!comp?.selected?.share;
   const bounces = (s) => s.anim.keyBounce !== false && (s.tracks || []).some((tr) => tr.on !== false && trackJumps(tr));
@@ -249,17 +294,22 @@ export function createAETarget(ctx) {
       trackRow.hidden = true;
       sizeSel.value = newId;
       fpsSel.value = String(newFps);
-      targetInfo.replaceChildren(sizeSel, fpsSel);
+      // (Left as it is when nothing changed: moving a field being typed in would end the typing.)
+      const want = [sizeSel, fpsSel, ...(newId === 'custom' ? [newFields] : [])];
+      if (want.length !== targetInfo.children.length || want.some((el, i) => targetInfo.children[i] !== el)) targetInfo.replaceChildren(...want);
     }
     const pro = isPro();
-    const px = loopSize(t.w, t.h, pro);
+    resFields.hidden = res !== 'custom';
+    const px = renderSize(t, pro);
     const fps = loopRate(t.fps, pro);
     const s = getState();
     const secs = s.anim.duration * (bounces(s) ? 2 : 1);
     pxInfo.textContent = output === 'still' ? `${px.width}×${px.height} · PNG still` : `${px.width}×${px.height} · ${rateText(fps)} fps · ${secsText(secs)} loop`;
     pxInfo.title = px.scaled || fps !== t.fps
       ? (pro ? `Loops are up to 4096 pixels a side and 60 fps; ${W.app} scales it to fill the ${W.comp}` : `Free loops are up to ${FREE_SHORT}p at ${FREE_MAX_FPS} fps, scaled to fill the ${W.comp}. Pro renders at the ${W.comp}’s full size and frame rate.`)
-      : `At the ${W.comp}’s own size and frame rate: nothing is resampled`;
+      : px.width !== t.w || px.height !== t.h
+        ? `Rendered at the size chosen; ${W.app} scales it to fill the ${W.comp}`
+        : `At the ${W.comp}’s own size and frame rate: nothing is resampled`;
     // A layer the panel added: its design can be opened again, and replaced.
     const sel = mode === 'comp' ? comp?.selected : null;
     editRow.hidden = !sel?.share;
@@ -354,7 +404,7 @@ export function createAETarget(ctx) {
     try {
       label('Getting ready… · Cancel', 'stop');
       const pro = isPro();
-      const size = loopSize(t.w, t.h, pro);
+      const size = renderSize(t, pro);
       const fps = loopRate(t.fps, pro);
       const loops = bounces(state) ? 2 : 1;
       const frames = Math.max(2, Math.round(state.anim.duration * loops * fps));
@@ -499,7 +549,7 @@ export function createAETarget(ctx) {
     try {
       label('Drawing the still…', 'image');
       const pro = isPro();
-      const size = loopSize(t.w, t.h, pro);
+      const size = renderSize(t, pro);
       const s = { ...clone(state), canvas: { ...state.canvas, preset: 'custom', width: size.width, height: size.height } };
       const watermark = !pro && proContent(state).length > 0;
       const share = await encodeShare(state);
