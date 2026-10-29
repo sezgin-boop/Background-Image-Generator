@@ -129,6 +129,14 @@ try {
   await page.evaluate(({ x, y }) => window.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: 400, cancelable: true })), { x: at.x + 40, y: at.y + 60 });
   const y2 = await moved(y1);
   check(y2 > y1 + 100, `and a wheel handed over by the panel’s page scrolls it too (${y1} → ${y2} px)`);
+  // A wheel that reaches the page but doesn't scroll it (as in the Adobe apps' browser; a made-up
+  // wheel event never scrolls by itself): the panel scrolls it.
+  await list.evaluate((b) => {
+    const r = b.getBoundingClientRect();
+    b.dispatchEvent(new WheelEvent('wheel', { clientX: r.left + 40, clientY: r.top + 60, deltaY: 300, bubbles: true }));
+  });
+  const y3 = await moved(y2);
+  check(y3 > y2 + 100 && y3 < y2 + 450, `and one that reaches the page without scrolling it is scrolled by the panel, once (${y2} → ${y3} px)`);
   await list.evaluate((b) => { b.scrollTop = 0; });
   await fr.locator('.pl-card').first().click();
   // Customize › Color: the preset's color variations, one click each.
@@ -139,8 +147,16 @@ try {
   check(await fr.locator('.pl-cz-vars .var-chip.active').count() === 1 && !(await chips.first().getAttribute('class')).includes('active'), 'picking one recolors the design');
   // Colors: every color story as a picture of this background in it, with its colors under it.
   await fr.locator('.pl-tab[data-tab="colors"]').click();
-  await fr.locator('.pl-pal-pic img[src]').nth(3).waitFor({ timeout: 60000 });
-  check(await fr.locator('.pl-pal-strip > span').count() > 10, `Colors shows each color story as a picture and its colors (${await fr.locator('.pl-pal-pic img[src]').count()} drawn so far)`);
+  // (Pictures are drawn on canvases; the third card's middle stops being its colors' blend once drawn.)
+  const pals = await fr.locator('canvas.pl-pal-pic').count();
+  await page.waitForTimeout(3000);
+  const drawn = await fr.locator('canvas.pl-pal-pic').evaluateAll((cs) => cs.filter((c) => {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height - 12).data;
+    let lit = 0;
+    for (let i = 0; i < d.length; i += 4) lit += d[i] + d[i + 1] + d[i + 2] > 30 ? 1 : 0;
+    return lit > (d.length / 4) * 0.5;
+  }).length);
+  check(pals > 5 && drawn >= 3, `Colors shows each color story on a canvas, with its colors and a picture (${drawn} of ${pals} drawn)`);
   await fr.locator('.pl-tab[data-tab="presets"]').click();
 
   // A 3-second loop, added to the sequence: one clip on V2 from the start to the end (its file plays

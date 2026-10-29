@@ -9,7 +9,6 @@ import { controlsOf } from './agent.js';
 import { getPath, setPath, clone, hydrate } from '../state.js';
 import { TEXTURES, applyTexture } from '../textures.js';
 import { presetVariations } from '../variations.js';
-import { renderThumbnailAsync } from '../export.js';
 import { PPRO } from './ae.js';
 import { h, icon } from '../ui/dom.js';
 
@@ -47,7 +46,7 @@ const SECTIONS = [
 ];
 /** Sections opened, kept while the panel is open. */
 const open = new Set(['own', 'color']);
-// Color variation thumbnails, kept while the panel is open.
+// Color variation pictures, kept while the panel is open.
 const thumbs = new Map();
 
 const pathsOf = (c, s) => (c.paths || [typeof c.path === 'function' ? c.path(s) : c.path]).filter((p) => p && getPath(s, p) !== undefined);
@@ -57,9 +56,10 @@ const fill = (range) => range.style.setProperty('--p', `${((Number(range.value) 
 
 /**
  * The controls for `state`, built into `body`. `ctx`: { getState, setDesign(s, { record, repaint }),
- * reset }: `repaint` when the change shows or hides controls (a choice), so the tab is drawn again.
+ * reset, thumb(canvas, cache, key, make) }: `repaint` when the change shows or hides controls (a
+ * choice), so the tab is drawn again; `thumb` draws a picture of the design `make()` returns.
  */
-export function paintCustomize(body, { getState, setDesign, reset }) {
+export function paintCustomize(body, { getState, setDesign, reset, thumb }) {
   const s0 = getState();
   const { preset, controls } = controlsOf(s0);
   const LOOP = SECTIONS.find((x) => x.id === 'motion').controls[0];
@@ -140,12 +140,14 @@ export function paintCustomize(body, { getState, setDesign, reset }) {
     const base = hydrate(clone(preset.state));
     const list = presetVariations(base);
     const cur = s0.variation || 'original';
-    const queue = [];
     const chips = list.map((v) => {
-      const key = `${preset.id}:${v.id}`;
-      const img = h('img', { alt: '', width: 72, height: 45, decoding: 'async' });
-      if (thumbs.has(key)) img.src = thumbs.get(key);
-      else queue.push({ key, img, v });
+      // A canvas, not a picture made from data: the Adobe panels' browser may not show those.
+      const cv = h('canvas', { width: 144, height: 90 });
+      thumb?.(cv, thumbs, `${preset.id}:${v.id}`, () => {
+        const s = clone(base);
+        v.apply(s);
+        return s;
+      });
       return h('button', {
         type: 'button', class: `var-chip${v.id === cur ? ' active' : ''}`, title: v.id === 'original' ? 'The preset’s own colors' : `${preset.name} in ${v.name.toLowerCase()} colors`,
         onclick: () => {
@@ -154,23 +156,8 @@ export function paintCustomize(body, { getState, setDesign, reset }) {
           s.variation = v.id;
           setDesign(s, { record: true, repaint: true });
         },
-      }, h('span', { class: 'var-thumb' }, img), h('span', { class: 'var-name' }, v.name));
+      }, h('span', { class: 'var-thumb' }, cv), h('span', { class: 'var-name' }, v.name));
     });
-    // One thumbnail at a time, with a pause between them, so the panel stays quick.
-    const next = () => {
-      const job = queue.shift();
-      if (!job || !job.img.isConnected) return;
-      const s = clone(base);
-      job.v.apply(s);
-      renderThumbnailAsync(s, 144, 90)
-        .then((url) => {
-          thumbs.set(job.key, url);
-          job.img.src = url;
-        })
-        .catch(() => { /* no WebGL: the names still work */ })
-        .finally(() => setTimeout(next, 30));
-    };
-    if (queue.length) setTimeout(next, 80);
     return h('div', { class: 'pl-cz-vars' }, h('span', { class: 'pl-cz-label' }, 'Color variations'), h('div', { class: 'variations' }, chips));
   }
 
