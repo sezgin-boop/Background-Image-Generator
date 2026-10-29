@@ -292,7 +292,7 @@ const DEFAULT_TOOLS = [
   },
 ];
 
-const INSTRUCTIONS = 'Hueloop puts animated, seamlessly looping backgrounds into the person’s After Effects comps and Premiere Pro sequences through the Hueloop panel. Call hueloop_status first; when the panel is open in both apps, name the app in each call. To pick a background, search with hueloop_find_backgrounds, or describe one in words; set exact colors (brand colors) with colors and the pace with loop_seconds. A background is always the bottom layer: build titles and graphics above it, using the colors and text advice in the brief that hueloop_add_background returns. Free accounts get 5 new backgrounds a day (re-adding one made before is free) and one AI design (describe/change) a day; Pro has more.';
+const INSTRUCTIONS = 'Hueloop puts animated, seamlessly looping backgrounds into the person’s After Effects comps and Premiere Pro sequences through the Hueloop panel. Call hueloop_status first; when the panel is open in both apps, name the app in each call. To pick a background, search with hueloop_find_backgrounds, or describe one in words; set exact colors (brand colors) with colors and the pace with loop_seconds. A background is always the bottom layer: build titles and graphics above it, using the colors and text advice in the brief that hueloop_add_background returns. Free accounts get 3 new backgrounds a day (re-adding one made before is free) and one AI design (describe/change) a day; Pro has more.';
 
 /** The panel's tools, checked: names Claude can call, a description and a schema each. */
 function cleanTools(list) {

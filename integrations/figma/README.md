@@ -23,7 +23,7 @@ folder holds only the small part that runs inside Figma.
 - **Open in the Studio** to change everything, then fill the layer again.
 
 The plans work as on the site: people sign in with their Hueloop account (an emailed code) and get
-5 free backgrounds a day (20 a month) at 1× and 2×; Pro is unlimited, with 3× and 4×. Pro
+3 free backgrounds a day (15 a month) at 1× and 2×; Pro is unlimited, with 3× and 4×. Pro
 presets carry a small watermark for free accounts. Inside Figma the browser keeps no cookie for
 hueloop.app, so the sign-in is a token kept by the plugin (`figma.clientStorage`) and sent as
 `Authorization: Bearer …` (see `functions/api/account/[[path]].js`).
@@ -48,7 +48,7 @@ to `'http://localhost:8788'` (the manifest already allows it while developing).
    - **Description**: Pick from hundreds of Hueloop backgrounds (gradients, glass, grain, light and
      3D), remix them or change their colors, and fill your frames and shapes at their own size, up
      to 4×. Selecting a filled layer lets you change its background again. Free with a Hueloop
-     account (5 backgrounds a day); Hueloop Pro is unlimited.
+     account (3 backgrounds a day); Hueloop Pro is unlimited.
    - **Icon**: `icons/icon-512.png` from the repository (Figma asks for 128 × 128; it scales it).
    - **Cover art**: 1920 × 960, a screenshot of the panel next to a filled frame.
    - **Category**: Design tools · **Support contact**: the Hueloop contact email.

@@ -91,6 +91,14 @@ srv.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initi
 const exe = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p) && fs.statSync(p).isFile());
 const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 360, height: 900 } });
+// These tests add more backgrounds than the free plan's daily allowance (3): its count in the
+// browser (no accounts here) always reads as a fresh day. The allowance isn't what they check.
+await ctx.addInitScript(() => {
+  const get = Storage.prototype.getItem;
+  Storage.prototype.getItem = function (k) {
+    return /^hueloop:usage/.test(k) ? null : get.call(this, k);
+  };
+});
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
 // NO_H264=1: as a browser without an H.264 encoder (the way CI's Chromium is).
 if (process.env.NO_H264) await ctx.addInitScript(() => { delete window.VideoEncoder; });

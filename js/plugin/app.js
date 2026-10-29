@@ -1,6 +1,6 @@
 // Hueloop for Figma: the plugin's panel. Pick a background (a preset, a color look or one of your
 // saved designs), remix it, and fill the selected frames and shapes with it at their own size, or
-// add it as a new frame. The free and Pro plans work as on the site: sign in for 5 free
+// add it as a new frame. The free and Pro plans work as on the site: sign in for 3 free
 // backgrounds a day, Pro for unlimited ones at up to 4× (Figma keeps pictures up to 4096 pixels).
 // Each layer remembers its design, so selecting it again lets you change it.
 //

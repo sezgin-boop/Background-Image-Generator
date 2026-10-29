@@ -74,6 +74,14 @@ srv.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initi
 const exe = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p) && fs.statSync(p).isFile());
 const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 380, height: 900 } });
+// These tests add more backgrounds than the free plan's daily allowance (3): its count in the
+// browser (no accounts here) always reads as a fresh day. The allowance isn't what they check.
+await ctx.addInitScript(() => {
+  const get = Storage.prototype.getItem;
+  Storage.prototype.getItem = function (k) {
+    return /^hueloop:usage/.test(k) ? null : get.call(this, k);
+  };
+});
 // NO_H264=1: as a browser without an H.264 encoder (the way CI's Chromium is): JPEG frames.
 if (process.env.NO_H264) await ctx.addInitScript(() => { delete window.VideoEncoder; });
 const page = await ctx.newPage();
@@ -232,7 +240,6 @@ try {
   await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
 
   // Just a stretch of the timeline. A title on a new V5 from 20 to 30 s; V1 to V4 are full.
-  await page.frames().find((f) => f.url().includes('/ae'))?.evaluate(() => localStorage.removeItem('hueloop:usage'));
   await page.evaluate(() => {
     const s = window.__seq;
     s._addTrack();
@@ -288,10 +295,8 @@ try {
   check(await page.evaluate(() => window.__clobbered.length === 0), `no clip was ever partly covered (${await page.evaluate(() => window.__clobbered.join(', '))})`);
   await page.evaluate(() => { window.__seq._marks = null; });
 
-  // A new sequence: made from the loop, at its size and frame rate, at least 10 s long. (This is the
-  // sixth background today: the free plan's 5 a day are counted again from zero first.)
+  // A new sequence: made from the loop, at its size and frame rate, at least 10 s long.
   await page.evaluate(() => { window.__newSeqFps = 24; });
-  await page.frames().find((f) => f.url().includes('/ae'))?.evaluate(() => localStorage.removeItem('hueloop:usage'));
   await fr.locator('.seg-btn', { hasText: 'New sequence' }).click();
   await fr.locator('.pl-target-info .pl-select:not(.pl-fps)').selectOption('720');
   await fr.locator('.pl-fps').selectOption('24');

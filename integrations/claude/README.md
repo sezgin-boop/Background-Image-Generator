@@ -35,7 +35,7 @@ sends each call to the app it names (`app`), or the only one open.
 | `hueloop_change_background` | The same changes on a Hueloop layer already in a comp (by name or number; else the selected or only one): its footage is replaced, the layer keeps its transforms. |
 
 The panel does what the person could do by hand, with the same plan: renders count as exports
-(5 a day free; one made before is put in again without rendering or counting), `describe` and
+(3 a day free; one made before is put in again without rendering or counting), `describe` and
 `change` use AI designs (1 a day free), and a sign-in or a limit is reported back to Claude in
 plain words. Large comps get a quick version at once, swapped for full quality when it's ready.
 

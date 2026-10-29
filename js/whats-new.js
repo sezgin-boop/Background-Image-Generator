@@ -19,6 +19,11 @@ export const RELEASES = [
         presets: ['analog-blue-smoke', 'paper-rose-portal', 'fluted-violet-halo', 'cosmic-stellar-arc', 'black-silk', 'red-dahlia', 'friday', 'aurora-night'],
       },
       {
+        icon: 'download', tone: 'mint', title: 'The free plan: 3 exports a day',
+        short: 'Free accounts get 3 exports a day and 15 a month; Pro stays unlimited.',
+        text: 'A free account now gets 3 exports a day and 15 a month, in the studio and in the After Effects, Premiere Pro, Figma and Canva apps (Layouts keeps its own 2 a day). Designing, every preset and every setting stay free, and Pro stays unlimited.',
+      },
+      {
         icon: 'palette', tone: 'violet', title: 'See the colors in the panel',
         short: 'The Colors tab shows your background in each color story, and Customize › Color has the color variations.',
         text: 'In the After Effects and Premiere Pro panel, the Colors tab now shows each color story (Teal & Orange, Neon Noir, Golden Hour…) as a picture of your background in it, with its colors underneath, drawn in a way Premiere Pro’s panel shows too; before, it showed only the names. And Customize › Color starts with the preset’s color variations, as in the Studio: the same background in ocean, violet, rose, ember, gold, forest or mono colors, with a little picture of each. One click recolors it; Ctrl+Z goes back.',

@@ -28,8 +28,8 @@ export const FREE_VIDEO_SHORT = [720, 1080];
 export const FREE_MAX_FPS = 30;
 export const FREE_VIDEO_QUALITY = ['standard', 'high'];
 /** Free exports (images, videos and GIFs) allowed per day and per month. */
-export const FREE_EXPORTS_DAY = 5;
-export const FREE_EXPORTS_MONTH = 20;
+export const FREE_EXPORTS_DAY = 3;
+export const FREE_EXPORTS_MONTH = 15;
 /** Layouts is free to use, with this many exports a day (a whole carousel is one); Pro: unlimited. */
 export const LAYOUT_EXPORTS_DAY = 2;
 
