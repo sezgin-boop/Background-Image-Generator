@@ -778,47 +778,50 @@ async function main() {
       const groups = h('div', { class: 'pl-chips' }, PALETTE_GROUPS.map((g) => h('button', {
         type: 'button', class: `filter-chip${palGroup === g.id ? ' active' : ''}`, onclick: () => { palGroup = g.id; paintBody(); },
       }, g.label)));
-      // Each color story as a picture of this background in it, over a strip of its colors: all
-      // drawn on a canvas (the Adobe panels' browser may not show colors set on the page or
-      // pictures made from data), its colors at once, the picture when its turn comes.
-      const palCache = palThumbs.get(base) || palThumbs.set(base, new Map()).get(base);
-      const card = (name, colors, make, onclick) => {
-        const cv = h('canvas', { class: 'pl-pal-pic', width: 160, height: 100 });
-        const strip = colors ? 12 : 0;
+      // Each color story as on the website: a card with a smooth strip of its colors and its name.
+      // The strip is drawn on a canvas (Premiere Pro's panel shows no gradient set on the page).
+      const strip = (colors) => {
+        const cv = h('canvas', { class: 'palette-strip pl-pal-strip', width: 240, height: 20, 'aria-hidden': 'true' });
+        const g = cv.getContext('2d');
         if (colors) {
-          const g = cv.getContext('2d');
           const grad = g.createLinearGradient(0, 0, cv.width, 0);
           colors.forEach((c, i) => grad.addColorStop(i / (colors.length - 1), c));
           g.fillStyle = grad;
           g.fillRect(0, 0, cv.width, cv.height);
-          colors.forEach((c, i) => {
-            g.fillStyle = c;
-            g.fillRect(Math.floor((i * cv.width) / colors.length), cv.height - strip, Math.ceil(cv.width / colors.length) + 1, strip);
-          });
+        } else {
+          // Original colors: faint stripes, as nothing is changed.
+          g.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+          g.lineWidth = 4;
+          for (let x = -cv.height; x < cv.width; x += 12) {
+            g.beginPath();
+            g.moveTo(x, cv.height);
+            g.lineTo(x + cv.height, 0);
+            g.stroke();
+          }
         }
-        canvasThumb(cv, palCache, name, make, cv.height - strip);
-        return h('button', { type: 'button', class: 'pl-pal', title: name, onclick }, cv, h('span', { class: 'pl-pal-name' }, name));
+        return cv;
       };
-      const original = card('Original colors', null, () => clone(base), () => setDesign(clone(base), { keepBase: true }));
-      const pals = PALETTES.filter((p) => p.group === palGroup).map((p) => {
-        const make = () => {
-          const s = clone(base);
-          applyPalette(s, p);
-          s.name = `${base.name || 'Hueloop'} · ${p.name}`;
-          return s;
-        };
-        return card(p.name, p.colors, make, () => setDesign(make(), { keepBase: true }));
+      const card = (name, colors, active, onclick) => h('button', { type: 'button', class: `palette-card pl-pal${active ? ' active' : ''}`, title: name, onclick }, strip(colors), name);
+      const original = card('Original colors', null, !state.palette, () => {
+        setDesign(clone(base), { keepBase: true });
+        body.querySelectorAll('.pl-pal').forEach((c) => c.classList.toggle('active', c.title === 'Original colors'));
       });
-      body.replaceChildren(h('p', { class: 'pl-hint' }, 'The same background in another color story.'), chipRow(groups), h('div', { class: 'pl-pals' }, original, ...pals));
+      const pals = PALETTES.filter((p) => p.group === palGroup).map((p) => card(p.name, p.colors, state.palette === p.id, () => {
+        const s = clone(base);
+        applyPalette(s, p);
+        s.name = `${base.name || 'Hueloop'} · ${p.name}`;
+        setDesign(s, { keepBase: true });
+        body.querySelectorAll('.pl-pal').forEach((c) => c.classList.toggle('active', c.title === p.name));
+      }));
+      body.replaceChildren(h('p', { class: 'pl-hint' }, 'The same background in another color story.'), chipRow(groups), h('div', { class: 'palette-grid pl-pals' }, original, ...pals));
     } else {
       paintSaved();
     }
   }
 
-  // Pictures of a design drawn onto a canvas on the page (the Colors tab, Customize's color
-  // variations): one at a time, never while the panel scrolls, with the thumbnail renderer and
-  // copied straight across, so nothing waits on the graphics card. `cache` keeps them by `key`.
-  const palThumbs = new WeakMap(); // the Colors tab's, per design they were drawn from
+  // Pictures of a design drawn onto a canvas on the page (Customize's color variations): one at a
+  // time, never while the panel scrolls, with the thumbnail renderer and copied straight across, so
+  // nothing waits on the graphics card. `cache` keeps them by `key`.
   const canvasQueue = [];
   let canvasDrawing = false;
   function canvasThumb(cv, cache, key, make, height = cv.height) {

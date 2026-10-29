@@ -30,8 +30,8 @@ export const RELEASES = [
       },
       {
         icon: 'palette', tone: 'violet', title: 'See the colors in the panel',
-        short: 'The Colors tab shows your background in each color story, and Customize › Color has the color variations.',
-        text: 'In the After Effects and Premiere Pro panel, the Colors tab now shows each color story (Teal & Orange, Neon Noir, Golden Hour…) as a picture of your background in it, with its colors underneath, drawn in a way Premiere Pro’s panel shows too; before, it showed only the names. And Customize › Color starts with the preset’s color variations, as in the Studio: the same background in ocean, violet, rose, ember, gold, forest or mono colors, with a little picture of each. One click recolors it; Ctrl+Z goes back.',
+        short: 'The Colors tab shows each color story’s colors as on the website, and Customize › Color has the color variations.',
+        text: 'In the After Effects and Premiere Pro panel, the Colors tab now shows each color story (Teal & Orange, Neon Noir, Golden Hour…) as on the website: a card with a smooth strip of its colors, the one in use marked, drawn in a way Premiere Pro’s panel shows too; before, it showed only the names. And Customize › Color starts with the preset’s color variations, as in the Studio: the same background in ocean, violet, rose, ember, gold, forest or mono colors, with a little picture of each. One click recolors it; Ctrl+Z goes back.',
       },
       {
         icon: 'grid', tone: 'mint', title: 'Newest presets first',
