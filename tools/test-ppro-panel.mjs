@@ -131,6 +131,10 @@ try {
   check(await chips.count() >= 4, `Customize › Color has the color variations (${await chips.count()})`);
   await chips.nth(1).click();
   check(await fr.locator('.pl-cz-vars .var-chip.active').count() === 1 && !(await chips.first().getAttribute('class')).includes('active'), 'picking one recolors the design');
+  // Colors: every color story as a picture of this background in it, with its colors under it.
+  await fr.locator('.pl-tab[data-tab="colors"]').click();
+  await fr.locator('.pl-pal-pic img[src]').nth(3).waitFor({ timeout: 60000 });
+  check(await fr.locator('.pl-pal-strip > span').count() > 10, `Colors shows each color story as a picture and its colors (${await fr.locator('.pl-pal-pic img[src]').count()} drawn so far)`);
   await fr.locator('.pl-tab[data-tab="presets"]').click();
 
   // A 3-second loop, added to the sequence: one clip on V2 from the start to the end (its file plays

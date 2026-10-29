@@ -19,9 +19,9 @@ export const RELEASES = [
         presets: ['analog-blue-smoke', 'paper-rose-portal', 'fluted-violet-halo', 'cosmic-stellar-arc', 'black-silk', 'red-dahlia', 'friday', 'aurora-night'],
       },
       {
-        icon: 'palette', tone: 'violet', title: 'Color variations in the panel',
-        short: 'Customize › Color shows the preset in other colors, one click each.',
-        text: 'In the After Effects and Premiere Pro panel, Customize › Color now starts with the preset’s color variations, as in the Studio: the same background in ocean, violet, rose, ember, gold, forest or mono colors, with a little picture of each. One click recolors it and keeps your other changes; Ctrl+Z goes back.',
+        icon: 'palette', tone: 'violet', title: 'See the colors in the panel',
+        short: 'The Colors tab shows your background in each color story, and Customize › Color has the color variations.',
+        text: 'In the After Effects and Premiere Pro panel, the Colors tab now shows each color story (Teal & Orange, Neon Noir, Golden Hour…) as a picture of your background in it, with its colors underneath; before, the panel showed only the names. And Customize › Color starts with the preset’s color variations, as in the Studio: the same background in ocean, violet, rose, ember, gold, forest or mono colors, with a little picture of each. One click recolors it; Ctrl+Z goes back.',
       },
       {
         icon: 'grid', tone: 'mint', title: 'Newest presets first',

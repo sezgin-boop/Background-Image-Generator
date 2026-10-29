@@ -13,9 +13,9 @@ import { renderFrame } from '../frame.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES, NEW_PRESETS } from '../presets.js';
 import { hydrate, clone, encodeShare, decodeShare } from '../state.js';
 import { remix } from '../remix.js';
-import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss } from '../palettes.js';
+import { PALETTES, PALETTE_GROUPS, applyPalette } from '../palettes.js';
 import { staticThumb } from '../preset-thumbs.js';
-import { exportImage, renderPixels } from '../export.js';
+import { exportImage, renderPixels, renderThumbnailAsync } from '../export.js';
 import { createPro, PRO_PRESETS, proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { createProDialog } from '../ui/pro-dialog.js';
 import { createAccount, useSessionToken } from '../account.js';
@@ -662,21 +662,62 @@ async function main() {
       const groups = h('div', { class: 'pl-chips' }, PALETTE_GROUPS.map((g) => h('button', {
         type: 'button', class: `filter-chip${palGroup === g.id ? ' active' : ''}`, onclick: () => { palGroup = g.id; paintBody(); },
       }, g.label)));
-      const original = h('button', { type: 'button', class: 'pl-pal', onclick: () => setDesign(clone(base), { keepBase: true }) },
-        h('span', { class: 'pl-pal-strip none' }), h('span', { class: 'pl-pal-name' }, 'Original colors'));
-      const pals = PALETTES.filter((p) => p.group === palGroup).map((p) => h('button', {
-        type: 'button', class: 'pl-pal', title: p.name,
-        onclick: () => {
+      // Each color story as a picture of this background in it, over a strip of its colors (solid
+      // blocks: the panels' older browsers may draw no gradient there).
+      const card = (name, colors, make, onclick) => {
+        const img = h('img', { alt: '', decoding: 'async' });
+        palThumb(name, make, img);
+        return h('button', { type: 'button', class: 'pl-pal', title: name, onclick },
+          h('span', { class: 'pl-pal-pic' }, img),
+          colors ? h('span', { class: 'pl-pal-strip' }, colors.map((c) => h('span', { style: { backgroundColor: c } }))) : null,
+          h('span', { class: 'pl-pal-name' }, name));
+      };
+      const original = card('Original colors', null, () => clone(base), () => setDesign(clone(base), { keepBase: true }));
+      const pals = PALETTES.filter((p) => p.group === palGroup).map((p) => {
+        const make = () => {
           const s = clone(base);
           applyPalette(s, p);
           s.name = `${base.name || 'Hueloop'} · ${p.name}`;
-          setDesign(s, { keepBase: true });
-        },
-      }, h('span', { class: 'pl-pal-strip', style: { background: paletteCss(p) } }), h('span', { class: 'pl-pal-name' }, p.name)));
+          return s;
+        };
+        return card(p.name, p.colors, make, () => setDesign(make(), { keepBase: true }));
+      });
       body.replaceChildren(h('p', { class: 'pl-hint' }, 'The same background in another color story.'), groups, h('div', { class: 'pl-pals' }, original, ...pals));
     } else {
       paintSaved();
     }
+  }
+
+  // The Colors tab's pictures: drawn one at a time, kept for the design they were drawn from.
+  const palThumbs = new WeakMap();
+  const palQueue = [];
+  let palDrawing = false;
+  function palThumb(name, make, img) {
+    const cache = palThumbs.get(base) || palThumbs.set(base, new Map()).get(base);
+    if (cache.has(name)) {
+      img.src = cache.get(name);
+      return;
+    }
+    palQueue.push({ cache, name, make, img });
+    if (!palDrawing) {
+      palDrawing = true;
+      setTimeout(nextPalThumb, 60);
+    }
+  }
+  function nextPalThumb() {
+    const job = palQueue.shift();
+    if (!job) {
+      palDrawing = false;
+      return;
+    }
+    if (!job.img.isConnected) return nextPalThumb();
+    renderThumbnailAsync(job.make(), 160, 100)
+      .then((url) => {
+        job.cache.set(job.name, url);
+        job.img.src = url;
+      })
+      .catch(() => { /* no WebGL: the strip and the name still say it */ })
+      .finally(() => setTimeout(nextPalThumb, 30));
   }
 
   // A Hueloop link pasted in (a share link from the Studio, or a design someone sent): opened here.
