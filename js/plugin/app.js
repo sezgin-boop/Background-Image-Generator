@@ -377,7 +377,8 @@ async function main() {
     requestAnimationFrame(frame);
     // Frames that keep coming late: the drawing is too much for this computer. (One late frame is a
     // one-off, like a new design's first drawing; and not while scrolling, or back from being hidden.)
-    const late = lastTick && now >= quietUntil && now - lastTick < 2000 ? now - lastTick : 0;
+    // (Nor for a still, drawn once: a new size would only draw it again.)
+    const late = lastTick && now >= quietUntil && now - lastTick < 2000 && !aeTarget?.isStill?.() ? now - lastTick : 0;
     lastTick = now;
     if (late > 50) {
       quick = 0;
