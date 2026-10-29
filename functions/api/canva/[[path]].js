@@ -2,7 +2,7 @@
 //
 // People use the app straight away, without a Hueloop account: Canva gives the app a token that
 // says which Canva user is asking (a JWT signed by Canva, checked here against Canva's public
-// keys), and their free backgrounds are counted by it (5 a day, 20 a month, like the site). Linking
+// keys), and their free backgrounds are counted by it (3 a day, 15 a month, like the site). Linking
 // a Hueloop account (Canva's sign-in window, see functions/api/oauth) brings Pro: the app then also
 // sends that account's token, and a valid Pro license makes everything unlimited.
 //
@@ -18,8 +18,8 @@
 import { json, sha256Hex } from '../license.js';
 import { ready as accountsReady, userForSession, refreshPro } from '../account/[[path]].js';
 
-const FREE_DAY = 5;
-const FREE_MONTH = 20;
+const FREE_DAY = 3;
+const FREE_MONTH = 15;
 const CANVA_API = 'https://api.canva.com';
 const JWKS_TTL = 60 * 60 * 1000;
 

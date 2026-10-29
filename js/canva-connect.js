@@ -2,7 +2,7 @@
 // someone links their Hueloop account in the Hueloop app in Canva. They sign in with their email
 // code, press Connect, and go back to Canva with a one-time code (see functions/api/oauth).
 
-import { createPro } from './pro.js';
+import { createPro, FREE_EXPORTS_DAY } from './pro.js';
 import { createAccount } from './account.js';
 import { createAccountDialog } from './ui/account-dialog.js';
 import { createFavorites } from './favorites.js';
@@ -60,7 +60,7 @@ function render() {
   $('who').hidden = !signedIn;
   $('other').hidden = !signedIn;
   if (signedIn) {
-    $('who').replaceChildren(icon('user', 18), h('div', null, h('b', null, account.email), h('span', null, pro.isPro() ? 'Hueloop Pro' : 'Free account: 5 backgrounds a day in Canva, unlimited with Pro')));
+    $('who').replaceChildren(icon('user', 18), h('div', null, h('b', null, account.email), h('span', null, pro.isPro() ? 'Hueloop Pro' : `Free account: ${FREE_EXPORTS_DAY} backgrounds a day in Canva, unlimited with Pro`)));
     $('lead').textContent = 'Use this account in the Hueloop app in Canva?';
     $('go').textContent = 'Connect';
   } else {

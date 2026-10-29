@@ -57,7 +57,7 @@ says once, in the panel, to reinstall (`hello.shell` is missing).
   saved files, their folder, the comp and the layer, so Claude builds on this exact background.
 
 Free accounts get loops up to 1080p at 30 fps (a 59.94 comp gets 29.97), counted like other
-exports (5 a day); Pro renders at the comp's full size (up to 4096 pixels a side) and up to 60 fps.
+exports (3 a day); Pro renders at the comp's full size (up to 4096 pixels a side) and up to 60 fps.
 The sign-in is a token, as in Figma: the frame's page hands it only to a parent that is a local
 file (`bridge.trusted`), never to a website framing hueloop.app/ae.
 

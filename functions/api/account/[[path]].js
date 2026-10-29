@@ -1,6 +1,6 @@
 // Cloudflare Pages Function at /api/account/*: Hueloop accounts. People sign in with their email
 // (a 6-digit code or a one-click link, no password), and their account keeps their favorite presets,
-// their saved designs, their free export count (5 a day, 20 a month in the studio; 2 a day in
+// their saved designs, their free export count (3 a day, 15 a month in the studio; 2 a day in
 // Layouts) and their Pro license, on every device.
 //
 // Settings (Cloudflare → your Pages project → Settings):
@@ -35,8 +35,8 @@
 import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense, lsApi, notOurs } from '../license.js';
 import { aiOn, aiLimits, cleanSpec, createVariation, cleanBrief, pickPresets } from '../ai.js';
 
-const FREE_DAY = 5;
-const FREE_MONTH = 20;
+const FREE_DAY = 3;
+const FREE_MONTH = 15;
 // Layouts is free to use, with its own allowance of exports a day (Pro: unlimited).
 const FREE_LAYOUT_DAY = 2;
 const CODE_TTL = 15 * 60 * 1000;

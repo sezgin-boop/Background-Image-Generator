@@ -74,6 +74,14 @@ srv.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initi
 const exe = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p) && fs.statSync(p).isFile());
 const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 380, height: 900 } });
+// These tests add more backgrounds than the free plan's daily allowance (3): its count in the
+// browser (no accounts here) always reads as a fresh day. The allowance isn't what they check.
+await ctx.addInitScript(() => {
+  const get = Storage.prototype.getItem;
+  Storage.prototype.getItem = function (k) {
+    return /^hueloop:usage/.test(k) ? null : get.call(this, k);
+  };
+});
 // NO_H264=1: as a browser without an H.264 encoder (the way CI's Chromium is): JPEG frames.
 if (process.env.NO_H264) await ctx.addInitScript(() => { delete window.VideoEncoder; });
 const page = await ctx.newPage();
@@ -129,14 +137,6 @@ try {
   await page.evaluate(({ x, y }) => window.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: 400, cancelable: true })), { x: at.x + 40, y: at.y + 60 });
   const y2 = await moved(y1);
   check(y2 > y1 + 100, `and a wheel handed over by the panel’s page scrolls it too (${y1} → ${y2} px)`);
-  // A wheel that reaches the page but doesn't scroll it (as in the Adobe apps' browser; a made-up
-  // wheel event never scrolls by itself): the panel scrolls it.
-  await list.evaluate((b) => {
-    const r = b.getBoundingClientRect();
-    b.dispatchEvent(new WheelEvent('wheel', { clientX: r.left + 40, clientY: r.top + 60, deltaY: 300, bubbles: true }));
-  });
-  const y3 = await moved(y2);
-  check(y3 > y2 + 100 && y3 < y2 + 450, `and one that reaches the page without scrolling it is scrolled by the panel, once (${y2} → ${y3} px)`);
   await list.evaluate((b) => { b.scrollTop = 0; });
   await fr.locator('.pl-card').first().click();
   // Customize › Color: the preset's color variations, one click each.
@@ -232,7 +232,6 @@ try {
   await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
 
   // Just a stretch of the timeline. A title on a new V5 from 20 to 30 s; V1 to V4 are full.
-  await page.frames().find((f) => f.url().includes('/ae'))?.evaluate(() => localStorage.removeItem('hueloop:usage'));
   await page.evaluate(() => {
     const s = window.__seq;
     s._addTrack();
@@ -288,10 +287,8 @@ try {
   check(await page.evaluate(() => window.__clobbered.length === 0), `no clip was ever partly covered (${await page.evaluate(() => window.__clobbered.join(', '))})`);
   await page.evaluate(() => { window.__seq._marks = null; });
 
-  // A new sequence: made from the loop, at its size and frame rate, at least 10 s long. (This is the
-  // sixth background today: the free plan's 5 a day are counted again from zero first.)
+  // A new sequence: made from the loop, at its size and frame rate, at least 10 s long.
   await page.evaluate(() => { window.__newSeqFps = 24; });
-  await page.frames().find((f) => f.url().includes('/ae'))?.evaluate(() => localStorage.removeItem('hueloop:usage'));
   await fr.locator('.seg-btn', { hasText: 'New sequence' }).click();
   await fr.locator('.pl-target-info .pl-select:not(.pl-fps)').selectOption('720');
   await fr.locator('.pl-fps').selectOption('24');
@@ -300,6 +297,42 @@ try {
   s = await tracks('active');
   check(s.name !== 'Main edit' && s.w === 1280 && s.h === 720, `New sequence: made and opened at 1280 × 720 (${s.name}, ${s.w} × ${s.h})`);
   check(s.tracks[0].length === n(4) && seamless(s.tracks[0]) && Math.abs(s.tracks[0].at(-1).end - 12) < 1e-6, `it holds whole loops, at least 10 s (${s.tracks[0].length} clip(s))`);
+
+  // A panel whose browser gets the wheel but doesn't scroll (Premiere Pro's; a made-up wheel event
+  // never scrolls by itself), opened afresh: the panel scrolls the list itself, once per turn, at
+  // once after the first; and the row of categories scrolls sideways under the wheel and with its arrows.
+  const page2 = await ctx.newPage();
+  page2.on('pageerror', (e) => errors.push(e.message));
+  await page2.goto(`file://${dir}/index.html`);
+  const fr2 = page2.frameLocator('#app');
+  await fr2.locator('.pl-card').first().waitFor({ timeout: 90000 });
+  const list2 = fr2.locator('#body');
+  // A wheel at `at` (0 top, 1 bottom) down `sel`, sent to what's under the pointer there.
+  const spin = (sel, dy, at) => fr2.locator(sel).first().evaluate((el, [dy, at]) => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + 60;
+    const y = r.top + r.height * at;
+    document.elementFromPoint(x, y).dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: dy, bubbles: true, cancelable: true }));
+  }, [dy, at]);
+  const settle = (loc, prop) => loc.evaluate((el, prop) => new Promise((done) => {
+    let last = -1;
+    const look = () => (el[prop] === last ? done(el[prop]) : ((last = el[prop]), setTimeout(look, 150)));
+    setTimeout(look, 300);
+  }), prop);
+  await spin('#body', 300, 0.75);
+  const z1 = await settle(list2, 'scrollTop');
+  await spin('#body', 300, 0.75);
+  const z2 = await settle(list2, 'scrollTop');
+  check(z1 > 200 && z1 < 400 && z2 - z1 > 200 && z2 - z1 < 400, `a wheel that reaches the panel without scrolling it: the panel scrolls the list, once per turn (0 → ${z1} → ${z2} px)`);
+  const row = fr2.locator('.pl-chips').first();
+  await list2.evaluate((b) => { b.scrollTop = 0; }); // the row sits at the top of the list
+  await spin('.pl-chips', 300, 0.4);
+  const r1 = await settle(row, 'scrollLeft');
+  await fr2.locator('.pl-chips-arrow.next').first().click();
+  const r2 = await settle(row, 'scrollLeft');
+  check(r1 > 100 && r2 > r1 + 100, `the row of categories scrolls sideways under the wheel and with its arrow (${r1} → ${r2} px)`);
+  check(await fr2.locator('.pl-card').count() <= 60, 'the presets come a batch at a time');
+  await page2.close();
 
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } catch (e) {

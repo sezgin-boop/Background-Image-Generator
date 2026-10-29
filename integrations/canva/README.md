@@ -24,8 +24,8 @@ starter kit (its `LICENSE.md` covers that code).
 ## Plans
 
 No account is needed to start: Canva tells the app who is using it (a signed user token, checked
-by `functions/api/canva` against Canva's public keys), and each Canva user gets **5 free
-backgrounds a day, 20 a month**, as on the site. Pro presets carry the small Hueloop mark on free
+by `functions/api/canva` against Canva's public keys), and each Canva user gets **3 free
+backgrounds a day, 15 a month**, as on the site. Pro presets carry the small Hueloop mark on free
 backgrounds.
 
 **Link Hueloop account** opens Canva's sign-in window with Hueloop's connect page in it
@@ -88,13 +88,13 @@ In the portal, **Submit for review** after filling in the listing:
 - **Description**: Pick from hundreds of Hueloop backgrounds (soft gradients, glass, grain, light,
   watercolor and 3D), remix them or give them a new color look, then set one as your page's
   background in a click, or drag it onto the page. Backgrounds are made at your page's size, sharp
-  enough to print. Free: 5 backgrounds a day. Link a Hueloop Pro account for unlimited backgrounds
+  enough to print. Free: 3 backgrounds a day. Link a Hueloop Pro account for unlimited backgrounds
   without the mark.
 - **Icon**: `icons/icon-512.png` from the repository.
 - **Screenshots**: the panel next to a page with a Hueloop background (Canva asks for 1600 × 1200).
 - **Category**: Design elements / Backgrounds.
 - **Privacy policy**: `https://hueloop.app/privacy` · **Terms**: `https://hueloop.app/terms`.
-- **Notes for reviewers**: the app works without an account (5 backgrounds a day). To try
+- **Notes for reviewers**: the app works without an account (3 backgrounds a day). To try
   linking, press **Link Hueloop account** and sign in with any email address: Hueloop sends a
   6-digit code. Pro needs a Hueloop Pro license on that account.
 

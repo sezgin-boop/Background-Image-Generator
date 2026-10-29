@@ -163,7 +163,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     closeBtn.disabled = false;
   }
 
-  // ---- Free exports: 5 a day and 20 a month, counted with the account (Pro is unlimited).
+  // ---- Free exports: 3 a day and 15 a month (FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH), counted with the account (Pro is unlimited).
   const quotaNotes = [];
   function quotaNote() {
     const el = h('p', { class: 'note quota-note', hidden: true });
