@@ -10,7 +10,7 @@
 import '../ui/no-zoom.js';
 import { Renderer } from '../renderer.js';
 import { renderFrame } from '../frame.js';
-import { SCENE_PRESETS, PRESET_CATEGORIES } from '../presets.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES, NEW_PRESETS } from '../presets.js';
 import { hydrate, clone, encodeShare, decodeShare } from '../state.js';
 import { remix } from '../remix.js';
 import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss } from '../palettes.js';
@@ -221,6 +221,7 @@ async function main() {
   const preview = $('preview');
   let aspect = 16 / 10;
   let size = { width: 320, height: 200 };
+  let previewScale = 1; // below 1 when this computer draws the design slowly (see frame)
   function layoutPreview() {
     // The room inside the stage's padding (clientWidth includes it).
     const box = preview.parentElement;
@@ -238,7 +239,7 @@ async function main() {
     }
     preview.style.width = `${Math.round(w)}px`;
     preview.style.height = `${Math.round(hh)}px`;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(2, window.devicePixelRatio || 1) * previewScale;
     const next = { width: Math.max(2, Math.round(w * dpr)), height: Math.max(2, Math.round(hh * dpr)) };
     // The body grows and shrinks with its content when the whole panel scrolls: only a new size
     // clears the canvas.
@@ -249,15 +250,66 @@ async function main() {
   }
   new ResizeObserver(layoutPreview).observe(document.body);
   window.addEventListener('resize', layoutPreview);
+  // The preview gives way to scrolling and to a slow graphics card: while the panel scrolls it
+  // holds still, and when frames come slowly (a heavy design, like the Analog ones, in a panel whose
+  // browser is slow at drawing) it draws fewer frames, then smaller ones, so the panel is never too
+  // busy drawing to scroll. A new design starts again at full size.
   let lastFrame = 0;
+  let lastTick = 0;
+  let gap = 33;
+  let quietUntil = 0;
+  let quick = 0; // quick frames in a row
+  let slow = 0; // up with each late frame, slowly down with quick ones
+  let drawn = null;
+  let stillOf = null;
+  let stillSize = null;
+  const quiet = () => {
+    quietUntil = performance.now() + 350;
+  };
+  document.addEventListener('scroll', quiet, { capture: true, passive: true });
+  document.addEventListener('wheel', quiet, { capture: true, passive: true });
+  bridge.on('wheel', quiet);
+  const setScale = (v) => {
+    previewScale = v;
+    layoutPreview();
+    lastFrame = 0; // a new size clears the canvas: draw it again at once
+  };
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!renderer || document.hidden || now - lastFrame < 33) return;
+    // Frames that keep coming late: the drawing is too much for this computer. (One late frame is a
+    // one-off, like a new design's first drawing; and not while scrolling, or back from being hidden.)
+    const late = lastTick && now >= quietUntil && now - lastTick < 2000 ? now - lastTick : 0;
+    lastTick = now;
+    if (late > 50) {
+      quick = 0;
+      if ((slow += 1) >= 2) {
+        gap = Math.min(400, Math.max(gap, late * 2.5));
+        if (late > 90 && previewScale > 0.4) setScale(Math.max(0.4, previewScale * 0.7));
+      }
+    } else if (late) {
+      slow = Math.max(0, slow - 0.25);
+      if (++quick > 15) {
+        quick = 0;
+        gap = Math.max(33, gap * 0.6);
+        if (gap <= 40 && previewScale < 1) setScale(Math.min(1, previewScale * 1.15));
+      }
+    }
+    if (!renderer || document.hidden || now < quietUntil) return;
+    if (drawn !== state.preset) {
+      drawn = state.preset;
+      gap = 33;
+      if (previewScale < 1) setScale(1);
+    }
+    if (now - lastFrame < gap) return;
+    // A still image holds the first frame (it is what goes in): drawn once, again only when it changes.
+    const still = !!aeTarget?.isStill?.();
+    if (still && stillOf === state && stillSize === size) return;
+    stillOf = still ? state : null;
+    stillSize = size;
     lastFrame = now;
     const s = { ...state, canvas: { ...state.canvas, width: size.width, height: size.height } };
     try {
-      // A still image holds the first frame: it is what goes in.
-      renderFrame(renderer, s, aeTarget?.isStill?.() ? 0 : ((now / 1000) / (state.anim.duration || 12)) % 1, size);
+      renderFrame(renderer, s, still ? 0 : ((now / 1000) / (state.anim.duration || 12)) % 1, size);
     } catch (e) {
       console.warn(e);
     }
@@ -543,8 +595,10 @@ async function main() {
   }
 
   const words = (p) => `${p.name} ${p.id} ${(p.tags || []).join(' ')}`.toLowerCase();
+  // Newest first: the new presets (newest at the front), then the rest in their usual order.
+  const NEWEST = [...NEW_PRESETS, ...SCENE_PRESETS.filter((p) => !p.tags?.includes('new'))];
   function presetList() {
-    let list = SCENE_PRESETS;
+    let list = NEWEST;
     if (cat === 'favorites') list = favorites.list.map((id) => byId.get(id)).filter(Boolean);
     else if (cat !== 'all') list = list.filter((p) => (p.tags || []).includes(cat));
     const q = query.trim().toLowerCase();

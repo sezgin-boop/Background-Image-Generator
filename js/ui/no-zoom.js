@@ -12,7 +12,10 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
 }
 
 // A trackpad pinch (Ctrl + wheel) zooms the browser unless something on the page uses it, like
-// the Layouts board does for its own zoom.
-window.addEventListener('wheel', (e) => {
-  if (e.ctrlKey) e.preventDefault();
-}, { passive: false });
+// the Layouts board does for its own zoom. Not in the plugin panels (their apps don't zoom them): a
+// wheel listener that may cancel makes every scroll wait for the page, which a busy panel can't spare.
+if (!document.body?.classList.contains('pl')) {
+  window.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) e.preventDefault();
+  }, { passive: false });
+}

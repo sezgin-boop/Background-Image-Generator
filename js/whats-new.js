@@ -7,6 +7,29 @@
 
 export const RELEASES = [
   {
+    id: '2026-10-29',
+    date: '2026-10-29',
+    title: 'The After Effects and Premiere Pro panel: color variations, newest first, smooth scrolling',
+    summary: 'In the panel for After Effects and Premiere Pro, Customize › Color has the preset’s color variations, the presets open on the newest, and the list scrolls smoothly with the mouse wheel however many presets you go through.',
+    items: [
+      {
+        icon: 'palette', tone: 'violet', title: 'Color variations in the panel',
+        short: 'Customize › Color shows the preset in other colors, one click each.',
+        text: 'In the After Effects and Premiere Pro panel, Customize › Color now starts with the preset’s color variations, as in the Studio: the same background in ocean, violet, rose, ember, gold, forest or mono colors, with a little picture of each. One click recolors it and keeps your other changes; Ctrl+Z goes back.',
+      },
+      {
+        icon: 'grid', tone: 'mint', title: 'Newest presets first',
+        short: 'The panel’s presets open on the newest ones, then the rest.',
+        text: 'The panel’s preset list (and each category in it) now starts with the newest presets, newest at the front, so the latest textures are the first thing you see, and goes on to the rest below.',
+      },
+      {
+        icon: 'swipe', tone: 'pink', title: 'Smooth scrolling in the panel',
+        short: 'The mouse wheel keeps scrolling after you go through a lot of presets.',
+        text: 'After going through a lot of presets, especially heavy ones like the Analog textures, the panel could get too busy drawing its preview to scroll, so the mouse wheel stopped working and only dragging the scrollbar did. Now the preview holds still while you scroll, draws fewer and smaller frames when your computer is slow at drawing it, and draws a still image only once.',
+      },
+    ],
+  },
+  {
     id: '2026-10-28',
     date: '2026-10-28',
     title: 'Share access with your editor, Remix everywhere, and Send to After Effects or Premiere',

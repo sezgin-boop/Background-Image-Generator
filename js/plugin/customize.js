@@ -1,12 +1,16 @@
 // The plugin panels' Customize tab: the background's own controls (the same as the studio's
 // Customize section, from js/design-controls.js: its colors, its choices like a surface or a shape,
-// and its sliders), then sections that work on any background, as in the studio: Color (hue,
-// saturation, light), Effects (grain, glow, blur…), Texture (paper, film, plaster…) and Motion.
+// and its sliders), then sections that work on any background, as in the studio: Color (the
+// preset's color variations, then hue, saturation, light), Effects (grain, glow, blur…), Texture
+// (paper, film, plaster…) and Motion.
 // Every change shows in the preview at once; Ctrl+Z steps back through them.
 
 import { controlsOf } from './agent.js';
-import { getPath, setPath, clone } from '../state.js';
+import { getPath, setPath, clone, hydrate } from '../state.js';
 import { TEXTURES, applyTexture } from '../textures.js';
+import { presetVariations } from '../variations.js';
+import { renderThumbnailAsync } from '../export.js';
+import { PPRO } from './ae.js';
 import { h, icon } from '../ui/dom.js';
 
 const S = (path, label, min, max, step, o = {}) => ({ kind: 'slider', path, label, min, max, step, ...o });
@@ -42,7 +46,9 @@ const SECTIONS = [
   ] },
 ];
 /** Sections opened, kept while the panel is open. */
-const open = new Set(['own']);
+const open = new Set(['own', 'color']);
+// Color variation thumbnails, kept while the panel is open.
+const thumbs = new Map();
 
 const pathsOf = (c, s) => (c.paths || [typeof c.path === 'function' ? c.path(s) : c.path]).filter((p) => p && getPath(s, p) !== undefined);
 const fmt = (v, c) => `${Math.abs(v) >= 100 || c.step >= 1 ? Math.round(v) : Number(v).toFixed(c.step < 0.1 ? 2 : 1).replace(/\.?0+$/, '')}${c.unit || ''}`;
@@ -125,6 +131,49 @@ export function paintCustomize(body, { getState, setDesign, reset }) {
     }
     return [colors.length ? h('div', { class: 'pl-cz-colors' }, colors) : null, h('div', { class: 'pl-cz-sliders' }, rest)];
   }
+  /**
+   * The preset in other color families, one click each (with a thumbnail), as in the studio's
+   * Customize. Applied to the design as it is now, so other changes stay.
+   */
+  function variations() {
+    if (!preset) return null;
+    const base = hydrate(clone(preset.state));
+    const list = presetVariations(base);
+    const cur = s0.variation || 'original';
+    const queue = [];
+    const chips = list.map((v) => {
+      const key = `${preset.id}:${v.id}`;
+      const img = h('img', { alt: '', width: 72, height: 45, decoding: 'async' });
+      if (thumbs.has(key)) img.src = thumbs.get(key);
+      else queue.push({ key, img, v });
+      return h('button', {
+        type: 'button', class: `var-chip${v.id === cur ? ' active' : ''}`, title: v.id === 'original' ? 'The preset’s own colors' : `${preset.name} in ${v.name.toLowerCase()} colors`,
+        onclick: () => {
+          const s = clone(getState());
+          v.apply(s);
+          s.variation = v.id;
+          setDesign(s, { record: true, repaint: true });
+        },
+      }, h('span', { class: 'var-thumb' }, img), h('span', { class: 'var-name' }, v.name));
+    });
+    // One thumbnail at a time, with a pause between them, so the panel stays quick.
+    const next = () => {
+      const job = queue.shift();
+      if (!job || !job.img.isConnected) return;
+      const s = clone(base);
+      job.v.apply(s);
+      renderThumbnailAsync(s, 144, 90)
+        .then((url) => {
+          thumbs.set(job.key, url);
+          job.img.src = url;
+        })
+        .catch(() => { /* no WebGL: the names still work */ })
+        .finally(() => setTimeout(next, 30));
+    };
+    if (queue.length) setTimeout(next, 80);
+    return h('div', { class: 'pl-cz-vars' }, h('span', { class: 'pl-cz-label' }, 'Color variations'), h('div', { class: 'variations' }, chips));
+  }
+
   function section(id, label, iconName, content, hint) {
     const d = h('details', { class: 'pl-cz-sec', open: open.has(id) }, h('summary', null, icon(iconName, 14), h('span', { class: 'pl-cz-name' }, label), icon('chevron', 12)), hint ? h('p', { class: 'pl-hint' }, hint) : null, ...content);
     d.addEventListener('toggle', () => (d.open ? open.add(id) : open.delete(id)));
@@ -134,6 +183,7 @@ export function paintCustomize(body, { getState, setDesign, reset }) {
   const sections = SECTIONS.map((sec) => {
     const list = sec.controls.filter((c) => !ownPaths.has(c.path));
     const content = build(list, s0);
+    if (sec.id === 'color') content.unshift(variations());
     if (sec.texture) {
       const type = s0.texture?.type || 'none';
       content.unshift(choice('Texture', [{ value: 'none', label: 'None' }, ...TEXTURES.map((t) => ({ value: t.value, label: t.label }))], type, (v) => {
@@ -148,7 +198,7 @@ export function paintCustomize(body, { getState, setDesign, reset }) {
   body.replaceChildren(...[
     section('own', preset ? `${preset.name}` : 'This background', 'sliders', build(own, s0), preset ? 'Its own controls. Changes show in the preview.' : null),
     ...sections,
-    h('p', { class: 'pl-hint pl-cz-tip' }, 'Double-click a slider’s name to put it back. Want everything? Open it in the Studio with the button on the preview, then Send to After Effects.'),
+    h('p', { class: 'pl-hint pl-cz-tip' }, `Double-click a slider’s name to put it back. Want everything? Open it in the Studio with the button on the preview, then Send to ${PPRO ? 'Premiere Pro' : 'After Effects'}.`),
     preset ? h('button', { type: 'button', class: 'link-btn pl-cz-reset', onclick: reset }, icon('reset', 13), `Back to ${preset.name} as it was`) : null,
   ].filter(Boolean));
 }

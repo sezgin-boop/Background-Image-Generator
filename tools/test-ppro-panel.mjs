@@ -105,6 +105,34 @@ try {
   check((await fr.locator('.pl-track').inputValue()) === '1', 'the first empty track (V2) is picked');
   check(/above V1/.test(await fr.locator('.pl-track-row').textContent()), 'it warns that V1’s clips are under it');
 
+  // The presets open on the newest; after going through a lot of them, the mouse wheel still
+  // scrolls the list: straight in, and handed over by the panel's own page (as on a Mac).
+  const NEWEST = await fr.locator('.pl-card').first().getAttribute('data-id');
+  check(/^analog-/.test(NEWEST || ''), `the presets open on the newest (${NEWEST})`);
+  for (let i = 0; i < 14; i++) await fr.locator('.pl-card').nth(i).click();
+  const list = fr.locator('#body');
+  const top = () => list.evaluate((b) => b.scrollTop);
+  const at = await list.boundingBox(); // the visible part of the list
+  await page.mouse.move(at.x + 40, at.y + 60);
+  const y0 = await top();
+  await page.mouse.wheel(0, 500);
+  await page.waitForTimeout(400);
+  const y1 = await top();
+  check(y1 > y0 + 100, `after picking 14 presets, the wheel scrolls the list (${y0} → ${y1} px)`);
+  await page.evaluate(({ x, y }) => window.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: 400, cancelable: true })), { x: at.x + 40, y: at.y + 60 });
+  await page.waitForTimeout(400);
+  const y2 = await top();
+  check(y2 > y1 + 100, `and a wheel handed over by the panel’s page scrolls it too (${y1} → ${y2} px)`);
+  await list.evaluate((b) => { b.scrollTop = 0; });
+  await fr.locator('.pl-card').first().click();
+  // Customize › Color: the preset's color variations, one click each.
+  await fr.locator('.pl-tab[data-tab="customize"]').click();
+  const chips = fr.locator('.pl-cz-vars .var-chip');
+  check(await chips.count() >= 4, `Customize › Color has the color variations (${await chips.count()})`);
+  await chips.nth(1).click();
+  check(await fr.locator('.pl-cz-vars .var-chip.active').count() === 1 && !(await chips.first().getAttribute('class')).includes('active'), 'picking one recolors the design');
+  await fr.locator('.pl-tab[data-tab="presets"]').click();
+
   // A 3-second loop, added to the sequence: one clip on V2 from the start to the end (its file plays
   // the loop 10 times over). Without H.264 (JPEG frames): copies, end to end.
   await fr.locator('.pl-tab[data-tab="customize"]').click();
