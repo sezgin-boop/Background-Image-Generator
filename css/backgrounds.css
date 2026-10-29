@@ -54,6 +54,7 @@
 .bg-card-name { padding: 0 2px; font-size: 14.5px; font-weight: 600; }
 .bg-grid.small .bg-card-name { font-size: 13.5px; }
 .bg-badge { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(10, 10, 14, 0.7); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.is-pro .bg-badge.pro { display: none; } /* members don't see the PRO badges (js/pro-mark.js) */
 .bg-badge.pro { background: linear-gradient(135deg, #7c5cff, #ff5e8a); }
 
 /* ---- hub: collections */

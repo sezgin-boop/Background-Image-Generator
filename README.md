@@ -318,7 +318,7 @@ Hueloop is free to use, with a paid **Pro** plan: **€5.99 a month** (tagged as
 | Images at 1× and 2× (up to 4K), in any standard shape | Images at 3× and 4× (up to 8K), custom sizes and the wallpaper pack |
 | Video up to 1080p at 30 fps, one loop, Standard or High quality, and GIFs, with no watermark | Video in 1440p and 4K, 50 and 60 fps, several loops and Best quality |
 | A preview of the code export (the first lines of code, or the opening words of an AI prompt; the rest is blurred) | Code and AI prompt export: copy and download |
-| Most presets (Pro presets can be opened, edited and exported with a small "Made with Hueloop" mark) | Every preset (the Moodboard, Chromatic, Light & chrome and Type designs, marked PRO wherever they appear), with no mark |
+| Most presets (Pro presets can be opened, edited and exported with a small "Made with Hueloop" mark) | Every preset (133 Pro presets: the Moodboard, Chromatic, Light & chrome and Type designs, and Pro picks from every collection, `PRO_PICKS` in `js/presets.js`; marked PRO wherever they appear, for free users only: members don't see the badges, `js/pro-mark.js`), with no mark |
 | Image and text layers in the editor (exports with them carry the mark) | Live wallpapers |
 | Layouts, all of it: every format, template, background, photo and text tool, pictures, PDF and video at 30 or 60 fps, with no mark; 2 exports a day (a whole carousel is one) | Unlimited Layouts exports |
 

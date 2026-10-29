@@ -9,9 +9,15 @@ export const RELEASES = [
   {
     id: '2026-10-29',
     date: '2026-10-29',
-    title: 'The After Effects and Premiere Pro panel: color variations, newest first, smooth scrolling',
-    summary: 'In the panel for After Effects and Premiere Pro, Customize › Color has the preset’s color variations, the presets open on the newest, and the list scrolls smoothly with the mouse wheel however many presets you go through.',
+    title: 'Pro picks in every collection, and the panel: color variations, newest first, smooth scrolling',
+    summary: 'Every collection now has Pro picks, and members no longer see the PRO badges. In the panel for After Effects and Premiere Pro, Customize › Color has the preset’s color variations, the presets open on the newest, and the list scrolls smoothly with the mouse wheel however many presets you go through.',
     items: [
+      {
+        icon: 'sparkles', tone: 'pink', title: 'Pro picks in every collection',
+        short: '80 more Pro presets, from Analog and Paper to Ambience, Café and Sun & space.',
+        text: 'Each collection now has a few Pro picks, 133 Pro presets in all: among them Blue Smoke, Photocopy and Blue Scan in Analog, Navy Fold, Rose Portal and Midnight Ridge, Moon Tide and Dusk Drive, Violet Halo and Orchid Glass, Event Horizon and Stellar Arc, Black Silk and Graphite Glow, Red Dahlia, White Surf, Espresso, Horizon Burn, Silver Edge and Aurora Night. You can still open, change and try every one of them free (free exports carry the small Hueloop mark). And with Pro, the PRO badges are gone: members see the presets without them, in the studio, the panels and on the site.',
+        presets: ['analog-blue-smoke', 'paper-rose-portal', 'fluted-violet-halo', 'cosmic-stellar-arc', 'black-silk', 'red-dahlia', 'friday', 'aurora-night'],
+      },
       {
         icon: 'palette', tone: 'violet', title: 'Color variations in the panel',
         short: 'Customize › Color shows the preset in other colors, one click each.',

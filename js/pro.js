@@ -6,6 +6,7 @@
 
 import { PRO } from './config.js';
 import { SCENE_PRESETS } from './presets.js';
+import { markPro } from './pro-mark.js';
 
 // This browser's own license (a key pasted here) and the signed-in account's license are kept
 // apart: signing out only drops the account's, so a key activated on this device keeps working.
@@ -116,6 +117,9 @@ async function call(action, body) {
 export function createPro() {
   let lic = load(KEY);
   let acct = load(ACCT_KEY);
+  // Members don't see the PRO badges: hidden at once from the licenses kept here (so they don't
+  // flash), then as the checked Pro status says.
+  markPro();
   // An account license saved by an earlier version in this browser's slot moves to its own.
   if (lic?.source === 'account') {
     if (!acct) acct = lic;
@@ -127,7 +131,10 @@ export function createPro() {
   let trusted = false;
   let acctTrusted = false;
   const listeners = new Set();
-  const changed = () => listeners.forEach((fn) => fn(api));
+  const changed = () => {
+    markPro(isPro());
+    listeners.forEach((fn) => fn(api));
+  };
 
   const deviceOn = () => !!(lic && lic.active && trusted);
   const accountOn = () => !!(acct && acctTrusted);
@@ -224,7 +231,8 @@ export function createPro() {
   const api = {
     isPro,
     activate,
-    refresh,
+    // Once checked, the badges follow what the check found (a stale license shows them again).
+    refresh: (force) => refresh(force).finally(() => markPro(isPro())),
     deactivate,
     adopt,
     dropAccountLicense,
