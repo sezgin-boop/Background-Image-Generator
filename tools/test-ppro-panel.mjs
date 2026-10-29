@@ -147,16 +147,16 @@ try {
   check(await fr.locator('.pl-cz-vars .var-chip.active').count() === 1 && !(await chips.first().getAttribute('class')).includes('active'), 'picking one recolors the design');
   // Colors: every color story as a picture of this background in it, with its colors under it.
   await fr.locator('.pl-tab[data-tab="colors"]').click();
-  // (Pictures are drawn on canvases; the third card's middle stops being its colors' blend once drawn.)
-  const pals = await fr.locator('canvas.pl-pal-pic').count();
-  await page.waitForTimeout(3000);
-  const drawn = await fr.locator('canvas.pl-pal-pic').evaluateAll((cs) => cs.filter((c) => {
-    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height - 12).data;
+  // Colors: the website's palette cards, each strip drawn on a canvas in the color story's colors.
+  const strips = await fr.locator('.pl-pal canvas.pl-pal-strip').evaluateAll((cs) => cs.map((c) => {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     let lit = 0;
-    for (let i = 0; i < d.length; i += 4) lit += d[i] + d[i + 1] + d[i + 2] > 30 ? 1 : 0;
-    return lit > (d.length / 4) * 0.5;
-  }).length);
-  check(pals > 5 && drawn >= 3, `Colors shows each color story on a canvas, with its colors and a picture (${drawn} of ${pals} drawn)`);
+    for (let i = 0; i < d.length; i += 4) lit += d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] > 30 ? 1 : 0;
+    return lit / (d.length / 4);
+  }));
+  check(strips.length > 5 && strips.slice(1).every((f) => f > 0.5), `Colors shows each color story as a card with a strip of its colors (${strips.length} cards)`);
+  await fr.locator('.pl-pal').nth(2).click();
+  check(await fr.locator('.pl-pal.active').count() === 1 && (await fr.locator('.pl-pal').nth(2).getAttribute('class')).includes('active'), 'the color story picked is marked');
   await fr.locator('.pl-tab[data-tab="presets"]').click();
 
   // A 3-second loop, added to the sequence: one clip on V2 from the start to the end (its file plays
