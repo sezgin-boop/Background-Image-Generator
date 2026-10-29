@@ -21,7 +21,7 @@ export const RELEASES = [
       {
         icon: 'palette', tone: 'violet', title: 'See the colors in the panel',
         short: 'The Colors tab shows your background in each color story, and Customize › Color has the color variations.',
-        text: 'In the After Effects and Premiere Pro panel, the Colors tab now shows each color story (Teal & Orange, Neon Noir, Golden Hour…) as a picture of your background in it, with its colors underneath; before, the panel showed only the names. And Customize › Color starts with the preset’s color variations, as in the Studio: the same background in ocean, violet, rose, ember, gold, forest or mono colors, with a little picture of each. One click recolors it; Ctrl+Z goes back.',
+        text: 'In the After Effects and Premiere Pro panel, the Colors tab now shows each color story (Teal & Orange, Neon Noir, Golden Hour…) as a picture of your background in it, with its colors underneath, drawn in a way Premiere Pro’s panel shows too; before, it showed only the names. And Customize › Color starts with the preset’s color variations, as in the Studio: the same background in ocean, violet, rose, ember, gold, forest or mono colors, with a little picture of each. One click recolors it; Ctrl+Z goes back.',
       },
       {
         icon: 'grid', tone: 'mint', title: 'Newest presets first',
@@ -31,7 +31,7 @@ export const RELEASES = [
       {
         icon: 'swipe', tone: 'pink', title: 'Smooth scrolling in the panel',
         short: 'The mouse wheel keeps scrolling after you go through a lot of presets.',
-        text: 'After going through a lot of presets, especially heavy ones like the Analog textures, the panel could get too busy drawing its preview to scroll, so the mouse wheel stopped working and only dragging the scrollbar did. Now the preview holds still while you scroll, draws fewer and smaller frames when your computer is slow at drawing it, and draws a still image only once.',
+        text: 'After going through a lot of presets, especially heavy ones like the Analog textures, the panel could get too busy drawing to scroll, so the mouse wheel stopped working and only dragging the scrollbar did. Now the preview holds still while you scroll, draws fewer and smaller frames when your computer is slow at drawing it, and draws a still image only once; pictures never wait on the graphics card; and where Premiere Pro’s browser gets the wheel but doesn’t scroll, the panel scrolls the list itself.',
       },
     ],
   },

@@ -15,7 +15,7 @@ import { hydrate, clone, encodeShare, decodeShare } from '../state.js';
 import { remix } from '../remix.js';
 import { PALETTES, PALETTE_GROUPS, applyPalette } from '../palettes.js';
 import { staticThumb } from '../preset-thumbs.js';
-import { exportImage, renderPixels, renderThumbnailAsync } from '../export.js';
+import { exportImage, renderPixels } from '../export.js';
 import { createPro, PRO_PRESETS, proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { createProDialog } from '../ui/pro-dialog.js';
 import { createAccount, useSessionToken } from '../account.js';
@@ -93,16 +93,38 @@ async function main() {
       const cs = getComputedStyle(el);
       return ax === 'y' ? /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1 : /(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1;
     };
-    bridge.on('wheel', ({ x, y, dx, dy }) => {
+    /** What the wheel at (x, y) scrolls, and by how much: { el, left, top }. */
+    const wheelTarget = (x, y, dx, dy) => {
       const ax = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       let el = document.elementFromPoint(x, y);
       // Over the row of categories, the wheel scrolls it sideways (as it does there by itself).
       const row = el?.closest('.pl-chips');
-      if (row) return row.scrollBy({ left: ax === 'y' ? dy : dx });
+      if (row) return { el: row, left: ax === 'y' ? dy : dx, top: 0 };
       while (el && el !== document.body && el !== document.documentElement && !scrolls(el, ax)) el = el.parentElement;
-      const target = el && el !== document.body && el !== document.documentElement ? el : document.scrollingElement;
-      target.scrollBy({ left: dx, top: dy });
+      return { el: el && el !== document.body && el !== document.documentElement ? el : document.scrollingElement, left: dx, top: dy };
+    };
+    bridge.on('wheel', ({ x, y, dx, dy }) => {
+      const t = wheelTarget(x, y, dx, dy);
+      t.el?.scrollBy({ left: t.left, top: t.top });
     });
+    // And where the wheel does reach this page but nothing scrolls (it happens in the Adobe apps'
+    // browser): scroll it here. (Listening only: a scroll that does happen isn't held up.)
+    document.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || e.defaultPrevented) return;
+      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+      const t = wheelTarget(e.clientX, e.clientY, e.deltaX * k, e.deltaY * k);
+      const el = t.el;
+      if (!el || el.closest?.('.pl-chips')) return; // the row of categories scrolls itself
+      const before = [el.scrollLeft, el.scrollTop];
+      let moved = false;
+      const seen = () => (moved = true);
+      const on = el === document.scrollingElement ? document : el; // the page's own scroll is told on document
+      on.addEventListener('scroll', seen, { once: true, passive: true });
+      setTimeout(() => {
+        on.removeEventListener('scroll', seen);
+        if (!moved && el.scrollLeft === before[0] && el.scrollTop === before[1]) el.scrollBy({ left: t.left, top: t.top });
+      }, 200);
+    }, { passive: true });
   }
   const hostName = FOR_AE ? (PPRO ? 'for Premiere Pro' : 'for After Effects') : 'for Figma';
   $('host-label').textContent = inHost ? hostName : `${hostName} · preview`;
@@ -657,20 +679,32 @@ async function main() {
         getState: () => state,
         setDesign: (s, { record, repaint }) => setDesign(s, { record, keepPanel: !repaint }),
         reset: () => byId.get(state.preset) && setDesign(presetState(byId.get(state.preset))),
+        thumb: canvasThumb,
       });
     } else if (tab === 'colors') {
       const groups = h('div', { class: 'pl-chips' }, PALETTE_GROUPS.map((g) => h('button', {
         type: 'button', class: `filter-chip${palGroup === g.id ? ' active' : ''}`, onclick: () => { palGroup = g.id; paintBody(); },
       }, g.label)));
-      // Each color story as a picture of this background in it, over a strip of its colors (solid
-      // blocks: the panels' older browsers may draw no gradient there).
+      // Each color story as a picture of this background in it, over a strip of its colors: all
+      // drawn on a canvas (the Adobe panels' browser may not show colors set on the page or
+      // pictures made from data), its colors at once, the picture when its turn comes.
+      const palCache = palThumbs.get(base) || palThumbs.set(base, new Map()).get(base);
       const card = (name, colors, make, onclick) => {
-        const img = h('img', { alt: '', decoding: 'async' });
-        palThumb(name, make, img);
-        return h('button', { type: 'button', class: 'pl-pal', title: name, onclick },
-          h('span', { class: 'pl-pal-pic' }, img),
-          colors ? h('span', { class: 'pl-pal-strip' }, colors.map((c) => h('span', { style: { backgroundColor: c } }))) : null,
-          h('span', { class: 'pl-pal-name' }, name));
+        const cv = h('canvas', { class: 'pl-pal-pic', width: 160, height: 100 });
+        const strip = colors ? 12 : 0;
+        if (colors) {
+          const g = cv.getContext('2d');
+          const grad = g.createLinearGradient(0, 0, cv.width, 0);
+          colors.forEach((c, i) => grad.addColorStop(i / (colors.length - 1), c));
+          g.fillStyle = grad;
+          g.fillRect(0, 0, cv.width, cv.height);
+          colors.forEach((c, i) => {
+            g.fillStyle = c;
+            g.fillRect(Math.floor((i * cv.width) / colors.length), cv.height - strip, Math.ceil(cv.width / colors.length) + 1, strip);
+          });
+        }
+        canvasThumb(cv, palCache, name, make, cv.height - strip);
+        return h('button', { type: 'button', class: 'pl-pal', title: name, onclick }, cv, h('span', { class: 'pl-pal-name' }, name));
       };
       const original = card('Original colors', null, () => clone(base), () => setDesign(clone(base), { keepBase: true }));
       const pals = PALETTES.filter((p) => p.group === palGroup).map((p) => {
@@ -688,36 +722,47 @@ async function main() {
     }
   }
 
-  // The Colors tab's pictures: drawn one at a time, kept for the design they were drawn from.
-  const palThumbs = new WeakMap();
-  const palQueue = [];
-  let palDrawing = false;
-  function palThumb(name, make, img) {
-    const cache = palThumbs.get(base) || palThumbs.set(base, new Map()).get(base);
-    if (cache.has(name)) {
-      img.src = cache.get(name);
+  // Pictures of a design drawn onto a canvas on the page (the Colors tab, Customize's color
+  // variations): one at a time, never while the panel scrolls, with the thumbnail renderer and
+  // copied straight across, so nothing waits on the graphics card. `cache` keeps them by `key`.
+  const palThumbs = new WeakMap(); // the Colors tab's, per design they were drawn from
+  const canvasQueue = [];
+  let canvasDrawing = false;
+  function canvasThumb(cv, cache, key, make, height = cv.height) {
+    const hit = cache?.get(key);
+    if (hit) {
+      cv.getContext('2d').drawImage(hit, 0, 0, cv.width, height);
       return;
     }
-    palQueue.push({ cache, name, make, img });
-    if (!palDrawing) {
-      palDrawing = true;
-      setTimeout(nextPalThumb, 60);
+    canvasQueue.push({ cv, cache, key, make, height });
+    if (!canvasDrawing) {
+      canvasDrawing = true;
+      setTimeout(nextCanvasThumb, 80);
     }
   }
-  function nextPalThumb() {
-    const job = palQueue.shift();
+  function nextCanvasThumb() {
+    if (performance.now() < quietUntil) return setTimeout(nextCanvasThumb, 200);
+    const job = canvasQueue.shift();
     if (!job) {
-      palDrawing = false;
+      canvasDrawing = false;
       return;
     }
-    if (!job.img.isConnected) return nextPalThumb();
-    renderThumbnailAsync(job.make(), 160, 100)
-      .then((url) => {
-        job.cache.set(job.name, url);
-        job.img.src = url;
-      })
-      .catch(() => { /* no WebGL: the strip and the name still say it */ })
-      .finally(() => setTimeout(nextPalThumb, 30));
+    if (!job.cv.isConnected) return nextCanvasThumb();
+    try {
+      thumbR ||= new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+      const sz = { width: job.cv.width, height: job.height };
+      const s = job.make();
+      renderFrame(thumbR, { ...s, canvas: { ...s.canvas, ...sz } }, 0.12, sz);
+      const copy = document.createElement('canvas');
+      copy.width = sz.width;
+      copy.height = sz.height;
+      copy.getContext('2d').drawImage(thumbR.canvas, 0, 0, sz.width, sz.height);
+      job.cache?.set(job.key, copy);
+      job.cv.getContext('2d').drawImage(copy, 0, 0, job.cv.width, job.height);
+    } catch (e) {
+      console.warn(e); // the colors and the name still say it
+    }
+    setTimeout(nextCanvasThumb, 40);
   }
 
   // A Hueloop link pasted in (a share link from the Studio, or a design someone sent): opened here.

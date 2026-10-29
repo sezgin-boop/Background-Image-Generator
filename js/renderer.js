@@ -7844,6 +7844,7 @@ void main() {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
+    const t0 = performance.now();
     return new Promise((resolve) => {
       const failed = () => {
         Renderer.asyncReadBroken = true;
@@ -7853,6 +7854,14 @@ void main() {
         if (gl.isContextLost()) return failed();
         const st = gl.clientWaitSync(sync, 0, 0);
         if (st === gl.TIMEOUT_EXPIRED) {
+          // Some browsers (like the one in the Adobe apps' panels) may never signal the fence:
+          // after a second, read the plain way from then on instead of asking forever.
+          if (performance.now() - t0 > 1000) {
+            gl.deleteSync(sync);
+            gl.deleteBuffer(buf);
+            failed();
+            return;
+          }
           setTimeout(poll, 8);
           return;
         }
