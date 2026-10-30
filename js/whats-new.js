@@ -32,6 +32,11 @@ export const RELEASES = [
         short: 'The Plugins page, the home page and the panel show the After Effects and Premiere Pro icons.',
         text: 'The Plugins page now shows the After Effects and Premiere Pro icons beside each download, the home page’s plugins card shows Premiere Pro, After Effects, Figma and Canva (Premiere Pro is out now, Canva is next), and the panel shows the icon of the app it’s in beside its name.',
       },
+      {
+        icon: 'phone', tone: 'violet', title: 'On your phone? Send yourself the link',
+        short: 'The Plugins page tells you on a phone that the plugins install on a computer, and sends you the link.',
+        text: 'Opening the Plugins page on a phone, you now see that the plugins install on your Mac or Windows computer, with Send me the link (your phone’s share sheet, or an email) and Copy link, so you can open it there.',
+      },
     ],
   },
   {
