@@ -223,7 +223,8 @@ async function main() {
     }, { passive: true });
   }
   const hostName = FOR_AE ? (PPRO ? 'for Premiere Pro' : 'for After Effects') : 'for Figma';
-  $('host-label').textContent = inHost ? hostName : `${hostName} · preview`;
+  // In After Effects and Premiere Pro, the app's own icon beside its name.
+  $('host-label').replaceChildren(...[FOR_AE ? h('img', { class: 'pl-host-icon', src: PPRO ? '/icons/apps/premiere-pro.png' : '/icons/apps/after-effects.png', alt: '' }) : null, inHost ? hostName : `${hostName} · preview`].filter(Boolean));
   if (PPRO) document.title = 'Hueloop for Premiere Pro';
 
   const body = $('body');

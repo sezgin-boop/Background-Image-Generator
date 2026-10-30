@@ -44,8 +44,9 @@
     .pg-head { display: flex; align-items: center; gap: 14px; }
     .pg-icon { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 14px; background: #15151c; box-shadow: inset 0 0 0 1px var(--line-2); }
     .pg-icon svg { width: 28px; height: 28px; }
-    .pg-icon.ae { padding: 0; background: none; box-shadow: none; }
-    .pg-icon.ae svg { width: 52px; height: 52px; }
+    /* The apps' own icons (their artwork has a margin built in, so they're drawn a little larger). */
+    .pg-icon.app { padding: 0; background: none; box-shadow: none; }
+    .pg-icon.app img { display: block; width: 64px; height: 64px; margin: -6px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35)); }
     .pg-icon.cl { background: #f5f0e8; box-shadow: none; }
     .pg-icon.cl svg { width: 32px; height: 32px; }
     .pg-with { display: inline-flex; align-items: center; gap: 6px; margin: 5px 0 0 6px; padding: 3px 10px 3px 6px; border-radius: 999px; background: rgba(217, 119, 87, 0.14); color: #f3b38c; font-size: 12px; font-weight: 600; text-decoration: none; vertical-align: top; }
@@ -124,7 +125,7 @@
       <article class="pg-app main" id="after-effects">
         <div class="pg-main-text">
           <div class="pg-head">
-            <span class="pg-icon ae" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="11" fill="#00005b" stroke="#9999ff" stroke-opacity="0.35" stroke-width="1.5"/><text x="24" y="31.5" text-anchor="middle" font-family="Outfit, Inter, system-ui, sans-serif" font-weight="700" font-size="21" letter-spacing="-0.5" fill="#9999ff">Ae</text></svg></span>
+            <span class="pg-icon app" aria-hidden="true"><img src="/icons/apps/after-effects.png" width="64" height="64" alt=""></span>
             <div><h2>Hueloop for After Effects</h2><span class="pg-badge">Out now · Mac &amp; Windows</span><a class="pg-with" href="#claude"><svg viewBox="0 0 24 24"><path d="M13.60 11.93L20.58 11.64M13.36 12.85L19.11 16.45M12.79 13.39L16.51 19.96M12.17 13.59L13.01 21.47M11.36 13.47L8.26 20.54M10.70 12.94L5.17 16.95M10.40 12.03L1.65 12.19M10.55 11.33L4.03 8.31M11.24 10.59L6.95 2.61M12.03 10.40L12.17 2.77M12.95 10.71L16.96 5.32M13.45 11.32L20.11 8.21" fill="none" stroke="#d97757" stroke-width="2.3" stroke-linecap="round"/></svg>Works with Claude</a></div>
           </div>
           <p>A panel inside After Effects. Pick a background, remix it or change its colors, and press <b>Add to comp</b>: it’s rendered at your comp’s size and frame rate, saved next to your project and added as the bottom layer, looping for the whole comp. Nothing to download or upload each time, and the panel keeps itself up to date.</p>
@@ -148,7 +149,7 @@
       <article class="pg-app main premiere" id="premiere">
         <div class="pg-main-text">
           <div class="pg-head">
-            <span class="pg-icon ae" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="11" fill="#2a0a3f" stroke="#e77bff" stroke-opacity="0.35" stroke-width="1.5"/><text x="24" y="31.5" text-anchor="middle" font-family="Outfit, Inter, system-ui, sans-serif" font-weight="700" font-size="21" letter-spacing="-0.5" fill="#e77bff">Pr</text></svg></span>
+            <span class="pg-icon app" aria-hidden="true"><img src="/icons/apps/premiere-pro.png" width="64" height="64" alt=""></span>
             <div><h2>Hueloop for Premiere Pro</h2><span class="pg-badge">New · same download</span><a class="pg-with" href="#claude"><svg viewBox="0 0 24 24"><path d="M13.60 11.93L20.58 11.64M13.36 12.85L19.11 16.45M12.79 13.39L16.51 19.96M12.17 13.59L13.01 21.47M11.36 13.47L8.26 20.54M10.70 12.94L5.17 16.95M10.40 12.03L1.65 12.19M10.55 11.33L4.03 8.31M11.24 10.59L6.95 2.61M12.03 10.40L12.17 2.77M12.95 10.71L16.96 5.32M13.45 11.32L20.11 8.21" fill="none" stroke="#d97757" stroke-width="2.3" stroke-linecap="round"/></svg>Works with Claude</a></div>
           </div>
           <p>The same panel, in Premiere Pro. Pick a background and press <b>Add to sequence</b>: it’s made at your sequence’s size and frame rate and goes on a video track as one seamless clip, for the whole sequence or just the part you choose. One install puts Hueloop in both apps.</p>

@@ -787,6 +787,11 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
 .plugin-art { position: relative; display: flex; align-items: center; justify-content: center; margin-top: auto; height: 96px; }
 .pa-app { flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 20px; background: #1b1a22; box-shadow: inset 0 0 0 1px var(--line-2), 0 14px 34px rgba(0, 0, 0, 0.4); }
 .pa-figma svg { width: auto; height: 38px; }
+/* Two apps side by side. */
+.pa-pair { display: flex; flex: none; gap: 8px; }
+.pa-pair .pa-app { width: 62px; height: 62px; border-radius: 18px; }
+.pa-img { background: none; box-shadow: none; }
+.pa-img img { display: block; width: 76px; height: 76px; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45)); }
 .pa-canva { background: #fff; }
 .pa-canva svg { width: 46px; height: 46px; }
 .pa-hueloop { width: 84px; height: 84px; border-radius: 24px; background: #0c0b11; box-shadow: inset 0 0 0 1px rgba(182, 156, 255, 0.45), 0 16px 44px rgba(164, 92, 255, 0.35); }
@@ -1290,6 +1295,8 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
   .lane-track::before { top: 5px; }
   .kf { top: 2px; width: 8px; height: 8px; margin-left: -4px; }
   .pa-app { width: 56px; height: 56px; border-radius: 16px; }
+  .pa-pair .pa-app { width: 48px; height: 48px; border-radius: 14px; }
+  .pa-img img { width: 60px; height: 60px; }
   .pa-hueloop { width: 66px; height: 66px; border-radius: 19px; }
   .pa-figma svg { height: 30px; }
   .pa-canva svg { width: 36px; height: 36px; }

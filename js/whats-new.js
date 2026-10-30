@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-10-30',
     date: '2026-10-30',
     title: 'The After Effects and Premiere Pro panel: your own sizes, quicker sends, steady scrolling',
-    summary: 'Pick the size a background renders at, or type your own, also for a new comp or sequence. A design sent from the Studio arrives in a second or two, and the Studio’s button names Premiere Pro too. Scrolling in Premiere Pro’s panel no longer gets stuck.',
+    summary: 'Pick the size a background renders at, or type your own, also for a new comp or sequence. A design sent from the Studio arrives in a second or two, and the Studio’s button names Premiere Pro too. Scrolling in Premiere Pro’s panel no longer gets stuck, and the site and panel show the apps’ own icons.',
     items: [
       {
         icon: 'ratio', tone: 'violet', title: 'Your own sizes',
@@ -26,6 +26,11 @@ export const RELEASES = [
         icon: 'swipe', tone: 'pink', title: 'Steady scrolling in Premiere Pro',
         short: 'The preset list keeps scrolling after you visit the Colors tab or add a background.',
         text: 'In Premiere Pro’s panel the preset list could stop scrolling with the wheel, after the Colors tab or after adding a background, until you dragged the scrollbar. Now the panel watches each list on its own and never stops helping for good, and its smooth scrolling keeps going even while Premiere Pro is busy.',
+      },
+      {
+        icon: 'brand', tone: 'blue', title: 'The apps’ own icons',
+        short: 'The Plugins page, the home page and the panel show the After Effects and Premiere Pro icons.',
+        text: 'The Plugins page now shows the After Effects and Premiere Pro icons beside each download, the home page’s plugins card shows Premiere Pro, After Effects, Figma and Canva (Premiere Pro is out now, Canva is next), and the panel shows the icon of the app it’s in beside its name.',
       },
     ],
   },
