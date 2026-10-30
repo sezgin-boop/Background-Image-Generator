@@ -45,8 +45,21 @@
     .pg-icon { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 14px; background: #15151c; box-shadow: inset 0 0 0 1px var(--line-2); }
     .pg-icon svg { width: 28px; height: 28px; }
     /* The apps' own icons (their artwork has a margin built in, so they're drawn a little larger). */
-    .pg-icon.app { padding: 0; background: none; box-shadow: none; }
-    .pg-icon.app img { display: block; width: 64px; height: 64px; margin: -6px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35)); }
+    /* The apps' own icons, cropped to their tile (the image's clear margin and soft rim cut off) so the
+       edge is sharp, with a thin ring and glow in the app's color so they stand out on the dark card. */
+    .pg-icon.app { position: relative; display: block; overflow: hidden; border-radius: 12px; background: #00005b; box-shadow: 0 0 0 1px rgba(153, 153, 255, 0.55), 0 10px 26px -8px rgba(153, 153, 255, 0.55); }
+    .pg-icon.app.pr { background: #2e001f; box-shadow: 0 0 0 1px rgba(234, 119, 255, 0.55), 0 10px 26px -8px rgba(234, 119, 255, 0.5); }
+    .pg-icon.app img { position: absolute; top: -8px; left: -8px; width: 68px; height: 68px; max-width: none; }
+    /* On a phone: the plugins install on a computer, so a way to send yourself the link. */
+    .pg-phone { display: none; align-items: center; gap: 14px; margin: 0 0 18px; padding: 16px 18px; border-radius: 18px; background: linear-gradient(135deg, rgba(124, 92, 255, 0.18), rgba(255, 94, 138, 0.1)), var(--card); box-shadow: inset 0 0 0 1px rgba(180, 150, 255, 0.3); }
+    @media (hover: none) and (pointer: coarse) { .pg-phone { display: flex; } }
+    .pg-phone > svg { flex: none; width: 34px; height: 34px; color: #c9b8ff; }
+    .pg-phone-text { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .pg-phone p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.45; }
+    .pg-phone p b { color: var(--ink); }
+    .pg-phone-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pg-phone-btns .btn { height: 38px; padding: 0 16px; font-size: 14px; }
+    .pg-phone-btns .btn-ghost { background: rgba(255, 255, 255, 0.1); color: #fff; box-shadow: none; }
     .pg-icon.cl { background: #f5f0e8; box-shadow: none; }
     .pg-icon.cl svg { width: 32px; height: 32px; }
     .pg-with { display: inline-flex; align-items: center; gap: 6px; margin: 5px 0 0 6px; padding: 3px 10px 3px 6px; border-radius: 999px; background: rgba(217, 119, 87, 0.14); color: #f3b38c; font-size: 12px; font-weight: 600; text-decoration: none; vertical-align: top; }
@@ -121,6 +134,17 @@
       <p class="tp-lede">Pick any Hueloop background without leaving your project: it goes straight into your After Effects comp or Premiere Pro sequence as a seamless loop (and Claude can do it for you), or into your Figma frames, at their own size.</p>
     </header>
 
+    <aside class="pg-phone" id="phone-note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      <div class="pg-phone-text">
+        <p><b>On your phone?</b> The plugins install on your computer (Mac or Windows). Send yourself the link and open it there.</p>
+        <div class="pg-phone-btns">
+          <button class="btn btn-light" type="button" id="phone-send">Send me the link</button>
+          <button class="btn btn-ghost" type="button" id="phone-copy">Copy link</button>
+        </div>
+      </div>
+    </aside>
+
     <div class="pg-apps">
       <article class="pg-app main" id="after-effects">
         <div class="pg-main-text">
@@ -149,7 +173,7 @@
       <article class="pg-app main premiere" id="premiere">
         <div class="pg-main-text">
           <div class="pg-head">
-            <span class="pg-icon app" aria-hidden="true"><img src="/icons/apps/premiere-pro.png" width="64" height="64" alt=""></span>
+            <span class="pg-icon app pr" aria-hidden="true"><img src="/icons/apps/premiere-pro.png" width="64" height="64" alt=""></span>
             <div><h2>Hueloop for Premiere Pro</h2><span class="pg-badge">New · same download</span><a class="pg-with" href="#claude"><svg viewBox="0 0 24 24"><path d="M13.60 11.93L20.58 11.64M13.36 12.85L19.11 16.45M12.79 13.39L16.51 19.96M12.17 13.59L13.01 21.47M11.36 13.47L8.26 20.54M10.70 12.94L5.17 16.95M10.40 12.03L1.65 12.19M10.55 11.33L4.03 8.31M11.24 10.59L6.95 2.61M12.03 10.40L12.17 2.77M12.95 10.71L16.96 5.32M13.45 11.32L20.11 8.21" fill="none" stroke="#d97757" stroke-width="2.3" stroke-linecap="round"/></svg>Works with Claude</a></div>
           </div>
           <p>The same panel, in Premiere Pro. Pick a background and press <b>Add to sequence</b>: it’s made at your sequence’s size and frame rate and goes on a video track as one seamless clip, for the whole sequence or just the part you choose. One install puts Hueloop in both apps.</p>
@@ -278,6 +302,30 @@
     document.getElementById('ae-download').addEventListener('click', () => track('download_ae'));
     document.getElementById('claude-download').addEventListener('click', () => track('download_claude'));
     document.getElementById('pr-download').addEventListener('click', () => track('download_ppro'));
+    // On a phone: send the page's link to yourself (the share sheet, or an email where there's none).
+    const LINK = 'https://hueloop.app/plugins';
+    document.getElementById('phone-send').addEventListener('click', async () => {
+      track('phone_send_plugins');
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Hueloop plugins', text: 'Hueloop for After Effects and Premiere Pro: open this on my computer', url: LINK });
+        } catch {
+          /* closed the share sheet */
+        }
+        return;
+      }
+      location.href = `mailto:?subject=${encodeURIComponent('Hueloop plugins: open on my computer')}&body=${encodeURIComponent(LINK)}`;
+    });
+    document.getElementById('phone-copy').addEventListener('click', async (e) => {
+      track('phone_copy_plugins');
+      try {
+        await navigator.clipboard.writeText(LINK);
+        e.target.textContent = 'Copied';
+      } catch {
+        e.target.textContent = LINK.replace('https://', '');
+      }
+      setTimeout(() => (e.target.textContent = 'Copy link'), 2500);
+    });
     // The one-line installers: Copy puts the line on the clipboard.
     document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
       const text = b.previousElementSibling.textContent;
