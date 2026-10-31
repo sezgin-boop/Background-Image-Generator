@@ -35,7 +35,7 @@ export const RELEASES = [
       {
         icon: 'phone', tone: 'violet', title: 'On your phone? Send yourself the link',
         short: 'The Plugins page tells you on a phone that the plugins install on a computer, and sends you the link.',
-        text: 'Opening the Plugins page on a phone, you now see that the plugins install on your Mac or Windows computer, with Send me the link (your phone’s share sheet, or an email) and Copy link, so you can open it there.',
+        text: 'Opening the Plugins page on a phone, you now see that the plugins install on your Mac or Windows computer, with Send me the link (your phone’s share sheet, or an email) and Copy link, so you can open it there. The button in the page’s top bar now leads to the downloads (Download free; Get it free on a phone) instead of the Studio.',
       },
     ],
   },

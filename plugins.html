@@ -53,6 +53,9 @@
     /* On a phone: the plugins install on a computer, so a way to send yourself the link. */
     .pg-phone { display: none; align-items: center; gap: 14px; margin: 0 0 18px; padding: 16px 18px; border-radius: 18px; background: linear-gradient(135deg, rgba(124, 92, 255, 0.18), rgba(255, 94, 138, 0.1)), var(--card); box-shadow: inset 0 0 0 1px rgba(180, 150, 255, 0.3); }
     @media (hover: none) and (pointer: coarse) { .pg-phone { display: flex; } }
+    /* The top bar's button leads to the downloads (on a phone, to sending yourself the link), not away. */
+    .pg-get.phone { display: none; }
+    @media (hover: none) and (pointer: coarse) { .pg-get { display: none; } .pg-get.phone { display: inline-flex; } }
     .pg-phone > svg { flex: none; width: 34px; height: 34px; color: #c9b8ff; }
     .pg-phone-text { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     .pg-phone p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.45; }
@@ -124,7 +127,8 @@
       <a href="/plugins" aria-current="page">Plugins</a>
       <a href="/#pricing">Pricing</a>
     </nav>
-    <a class="btn btn-light btn-sm" href="/studio">Open Studio</a>
+    <a class="btn btn-light btn-sm pg-get" href="#after-effects" id="get-desk">Download free</a>
+    <a class="btn btn-light btn-sm pg-get phone" href="#phone-note" id="get-phone">Get it free</a>
   </header>
   <main id="main" class="tp">
     <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><span aria-current="page">Plugins</span></li></ol></nav>
@@ -302,6 +306,8 @@
     document.getElementById('ae-download').addEventListener('click', () => track('download_ae'));
     document.getElementById('claude-download').addEventListener('click', () => track('download_claude'));
     document.getElementById('pr-download').addEventListener('click', () => track('download_ppro'));
+    document.getElementById('get-desk').addEventListener('click', () => track('nav_get_plugins'));
+    document.getElementById('get-phone').addEventListener('click', () => track('nav_get_plugins'));
     // On a phone: send the page's link to yourself (the share sheet, or an email where there's none).
     const LINK = 'https://hueloop.app/plugins';
     document.getElementById('phone-send').addEventListener('click', async () => {
