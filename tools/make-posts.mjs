@@ -61,8 +61,8 @@ for (const key of keys) {
   await page.close();
   fs.writeFileSync(path.join(dir, 'CAPTIONS.txt'), captions(key, names));
   files.unshift('CAPTIONS.txt');
-  // The group's reel, when it's been made.
-  for (const [from, to] of [[`hueloop-reel-new-${key}.mp4`, `reel/new-${key}-reel.mp4`], [`hueloop-reel-new-${key}-cover.jpg`, `reel/new-${key}-reel-cover.jpg`]]) {
+  // The group's reel, once it's been made (its cover is saved first, the video at the end).
+  for (const [from, to] of fs.existsSync(path.join(REELS, `hueloop-reel-new-${key}.mp4`)) ? [[`hueloop-reel-new-${key}.mp4`, `reel/new-${key}-reel.mp4`], [`hueloop-reel-new-${key}-cover.jpg`, `reel/new-${key}-reel-cover.jpg`]] : []) {
     if (!fs.existsSync(path.join(REELS, from))) continue;
     fs.mkdirSync(path.join(dir, 'reel'), { recursive: true });
     fs.copyFileSync(path.join(REELS, from), path.join(dir, to));
