@@ -12,6 +12,9 @@
 // null for its own colors) recolor it during the beat, title is a big title over it, and ask is
 // typed into an Ask Claude bar.
 
+import { GROUPS } from '../posts/groups.js';
+import { SCENE_PRESETS } from '../../js/presets.js';
+
 const END = {
   preset: 'aura-phantom-arc',
   line1: 'Free animated backgrounds',
@@ -93,3 +96,21 @@ export const REELS = {
     },
   },
 };
+
+// A reel for each group of new presets (tools/posts/groups.js), next to its carousel: the group on
+// the website, each preset by name, one recolored, and the end card. "new-<group>".
+for (const [key, g] of Object.entries(GROUPS)) {
+  REELS[`new-${key}`] = {
+    hook: {
+      type: 'browser', lines: [`${g.count} new ${g.noun}`, 'on this free website'], mark: 'free website',
+      presets: g.mosaic.slice(0, 5), cut: 0.45, sub: g.sub, cover: 1.4,
+    },
+    hookSeconds: 2.6,
+    bar: `hueloop.app · New: ${g.label}`,
+    beats: [
+      ...g.mosaic.map((id) => ({ preset: id, seconds: 1.35, caption: SCENE_PRESETS.find((p) => p.id === id).name })),
+      { preset: g.featured[0].id, seconds: 2.6, caption: 'Any colors you want', palettes: g.palettes },
+    ],
+    end: { ...END, line1: `${g.count} new ${g.noun}`, line2: 'Try them for free on hueloop.app', small: 'In your browser · After Effects · Premiere Pro' },
+  };
+}
