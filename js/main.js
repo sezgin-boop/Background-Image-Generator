@@ -7,7 +7,7 @@ import { offerBanner, rememberTool } from './app-install.js';
 import { Store, hydrate, clone, decodeShare, encodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
-import { SCENE_PRESETS, NEW_PRESETS } from './presets.js';
+import { SCENE_PRESETS, NEW_PRESETS, ALL_SIZES } from './presets.js';
 import { createFavorites } from './favorites.js';
 import { createAccount } from './account.js';
 import { createAccountDialog } from './ui/account-dialog.js';
@@ -92,9 +92,30 @@ async function initialState() {
     /* storage unavailable */
   }
   // A first visit opens on a showpiece that moves (the home page's first), not a quiet one; on a
-  // phone, on the newest preset.
-  const first = (window.matchMedia(PHONE).matches && NEW_PRESETS[0]) || SCENE_PRESETS.find((p) => p.id === FIRST_PRESET) || SCENE_PRESETS[0];
-  return { state: presetState(first), from: 'default' };
+  // phone, on the newest preset, and upright (9:16, a story), so it fills the screen.
+  const phone = window.matchMedia(PHONE).matches;
+  const first = (phone && NEW_PRESETS[0]) || SCENE_PRESETS.find((p) => p.id === FIRST_PRESET) || SCENE_PRESETS[0];
+  const state = presetState(first);
+  if (phone) state.canvas = { ...state.canvas, preset: 'story', width: 1080, height: 1920 };
+  return { state, from: 'default' };
+}
+
+/**
+ * A picture of the design's preset (its ready-made thumbnail) over the stage, at the canvas's
+ * shape, until the first frame is drawn. Waits a moment for it to arrive, so it shows before the
+ * renderer keeps the page busy. Null when there is no picture to show.
+ */
+async function showPoster(state) {
+  const wanted = new URLSearchParams(location.search).get('preset');
+  const src = staticThumb(SCENE_PRESETS.find((p) => p.id === wanted) || SCENE_PRESETS.find((p) => p.id === state.preset));
+  const stage = $('stage-inner');
+  if (!src || !stage) return null;
+  const img = h('img', { class: 'stage-poster', src, alt: '', 'aria-hidden': 'true' });
+  img.style.aspectRatio = `${state.canvas.width} / ${state.canvas.height}`;
+  stage.append(img);
+  await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 700))]);
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+  return img;
 }
 
 function showFatal(message) {
@@ -148,6 +169,9 @@ async function main() {
 
   // ---- Renderer
   const view = $('view');
+  // While the editor starts (on a phone, building its shaders takes a moment), a picture of the
+  // design shows where the preview goes, and fades once the first frame is drawn.
+  let poster = await showPoster(state);
   let renderer;
   try {
     renderer = new Renderer(view);
@@ -737,12 +761,25 @@ async function main() {
     applyPreset(linked);
     if (params.has('motion')) setOutput('motion');
   }
+  // ?size=<id> sets the canvas (story, iphone…), and ?export=<tab> opens Export on that tab (video,
+  // image, post): a phone's "Get it for your phone" lands ready to download.
+  const sized = ALL_SIZES.find((z) => z.id === params.get('size'));
+  if (sized) {
+    store.update((s) => {
+      s.canvas.preset = sized.id;
+      s.canvas.width = sized.w;
+      s.canvas.height = sized.h;
+    }, { path: 'canvas' });
+  }
+  const exportTab = ['video', 'image', 'post'].find((t) => t === params.get('export'));
+  if (exportTab) setTimeout(() => exportDialog.open(exportTab), 700);
+  if (params.get('from')) track(`studio_from_${params.get('from').replace(/[^a-z0-9]/g, '').slice(0, 20)}`, { once: true });
   if (params.has('upgrade')) setTimeout(() => pro.upgrade(), 400);
   if (params.has('login')) {
     account.ready.then(() => account.enabled && !account.signedIn && account.requestSignIn());
   }
-  if (['preset', 'motion', 'login'].some((k) => params.has(k))) {
-    ['preset', 'motion', 'login'].forEach((k) => params.delete(k));
+  if (['preset', 'motion', 'login', 'size', 'export'].some((k) => params.has(k))) {
+    ['preset', 'motion', 'login', 'size', 'export'].forEach((k) => params.delete(k));
     history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}${location.hash}`);
   }
   // ---- Layouts: this design behind posts, stories and carousels with your photos and text.
@@ -1321,6 +1358,14 @@ async function main() {
     const f = prepareFrame(renderer, s, ui.loopT, size.height, ui.loopPass);
     ui.motionT = f.t;
     renderer.render(f.state, f.t, size);
+    if (poster) {
+      const p = poster;
+      poster = null;
+      requestAnimationFrame(() => {
+        p.classList.add('gone');
+        setTimeout(() => p.remove(), 400);
+      });
+    }
     if (!prewarmed) {
       // Build, in the background, the shaders with every feature, so switching to any preset shows
       // at once while its own faster shaders are built (see Renderer.prewarm).

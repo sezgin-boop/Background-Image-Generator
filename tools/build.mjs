@@ -29,6 +29,7 @@ export const ENTRIES = {
   plugin: 'js/plugin/app.js',
   'preset-page': 'js/preset-page.js',
   'canva-connect': 'js/canva-connect.js',
+  wallpapers: 'js/wallpapers.js',
 };
 /** Which page loads which file (the script tag each page has). */
 const PAGES = {
@@ -39,6 +40,7 @@ const PAGES = {
   'plugin.html': 'plugin',
   'ae.html': 'plugin',
   'canva/connect.html': 'canva-connect',
+  'wallpapers.html': 'wallpapers',
 };
 
 async function bundle(outdir) {

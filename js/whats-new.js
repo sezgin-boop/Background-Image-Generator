@@ -7,6 +7,30 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-02',
+    date: '2026-11-02',
+    title: 'Hueloop on your phone: wallpapers, story videos and a quicker start',
+    summary: 'A new Wallpapers page, a Wallpaper and a Story video button on every background on a phone, the studio opening upright with a picture right away, and a shorter home page on phones.',
+    items: [
+      {
+        icon: 'phone', tone: 'violet', title: 'Wallpapers for your phone',
+        short: 'A Wallpapers page, and on every background page on a phone: Wallpaper or Story video.',
+        text: 'The new Wallpapers page shows a background moving behind a phone’s lock screen; pick one and get it as a wallpaper (an image at your phone’s size) or a story video (a 9:16 loop). On a phone, every background page now has the same two buttons first. Each opens the studio at the right size with Export ready.',
+        presets: ['analog-pink-toner', 'lx-neon-rain', 'paper-lavender-dream', 'grunge-sunset-spray'],
+      },
+      {
+        icon: 'swipe', tone: 'pink', title: 'A quicker studio on phones',
+        short: 'Opens upright (9:16) with a picture of the background at once, and one card at a time.',
+        text: 'On a phone, the studio now opens on a 9:16 canvas that fills the screen, shows a picture of the background the moment it opens while the editor gets ready, and never puts the "Get the app" banner and the tour card on screen together (the banner now waits for a second visit, not the next page).',
+      },
+      {
+        icon: 'layout', tone: 'mint', title: 'A shorter home page on phones',
+        short: 'Backgrounds to tap right under the top, four features with Show all, and less to scroll.',
+        text: 'On a phone, the home page now has backgrounds to tap right under the top (each opens in the studio), Wallpapers for your phone next to Start creating, four features with Show all features, the people it’s for in a row to swipe, and the news and the plugins left to the computer: about 40% less to scroll.',
+      },
+    ],
+  },
+  {
     id: '2026-10-30',
     date: '2026-10-30',
     title: 'The After Effects and Premiere Pro panel: your own sizes, quicker sends, steady scrolling',

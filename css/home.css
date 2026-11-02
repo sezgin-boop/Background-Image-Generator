@@ -1460,3 +1460,27 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
 /* Narrow phones (360 px): the top bar keeps its menu button inside. */
 @media (max-width: 600px) { .sc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; } }
 @media (max-width: 380px) { .nav { gap: 8px; padding-left: 14px; padding-right: 8px; } .nav .wordmark { font-size: 22px; } .nav-lay i { display: none; } .nav-actions .btn-sm { padding: 0 9px; font-size: 12.5px; } }
+
+/* ---- Phones: shorter, with something to tap at once. The backgrounds to pick under the hero, four
+   features (the rest a tap away), the people it's for in a row to swipe, and the news and the plugins
+   (made for computers) left to the computer. */
+.tap, .bento-more, .hero-wall { display: none; }
+@media (max-width: 640px) {
+  .hero-how { display: none; }
+  .hero-wall { display: inline-flex; }
+  .tap { display: block; padding: 34px 16px 6px; }
+  .tap-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .tap-head h2 { font-size: 26px; letter-spacing: -0.03em; }
+  .tap-head a { color: var(--ink-2, rgba(245, 243, 239, 0.75)); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .tap-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tap-grid a { position: relative; display: block; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 14px; background: #15151c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+  .tap-grid img { width: 100%; height: 100%; object-fit: cover; }
+  .tap-grid span { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 5px 7px; border-radius: 8px; background: rgba(8, 8, 12, 0.55); color: #fff; font-size: 11.5px; font-weight: 600; line-height: 1.2; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .personas { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82%; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 4px 16px 10px; scrollbar-width: none; }
+  .personas::-webkit-scrollbar { display: none; }
+  .persona { scroll-snap-align: center; }
+  .bento:not(.all) > .tile:nth-child(n + 5) { display: none; }
+  .bento-more { display: block; width: 100%; max-width: 360px; height: 50px; margin: 18px auto 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); color: inherit; font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; }
+  .bento.all + .bento-more { display: none; }
+  .news, .roadmap { display: none; }
+}

@@ -424,6 +424,38 @@ function setupApp() {
   offerBanner();
 }
 
+// ---- On a phone: backgrounds to tap right under the hero (each opens in the studio, upright),
+// and the features cut to four until "Show all features".
+const TAP_PICKS = ['analog-pink-toner', 'lx-neon-rain', 'paper-lavender-dream', 'aura-phantom-arc', 'grunge-sunset-spray', 'lx-gold-sparkler'];
+
+function setupPhone() {
+  const grid = $('#tap-grid');
+  if (grid) {
+    grid.replaceChildren(...TAP_PICKS.map((id) => SCENE_PRESETS.find((p) => p.id === id)).filter((p) => p && staticThumb(p)).map((p) => {
+      const a = document.createElement('a');
+      a.href = `/studio?preset=${encodeURIComponent(p.id)}&motion&from=homepick`;
+      const img = document.createElement('img');
+      img.src = staticThumb(p);
+      img.alt = '';
+      img.loading = 'lazy';
+      const name = document.createElement('span');
+      name.textContent = p.name;
+      a.append(img, name);
+      a.addEventListener('click', () => track('home_pick'));
+      return a;
+    }));
+  }
+  const more = $('#bento-more');
+  const bento = $('.bento');
+  if (more && bento) {
+    more.textContent = `Show all ${bento.querySelectorAll(':scope > .tile').length} features`;
+    more.addEventListener('click', () => bento.classList.add('all'));
+  }
+  // The people it's for are a row to swipe on a phone: cards off to the side show as they are.
+  if (window.matchMedia('(max-width: 640px)').matches) $$('.persona').forEach((el) => el.classList.add('in'));
+  for (const a of $$('[data-track]')) a.addEventListener('click', () => track(a.dataset.track));
+}
+
 // ---- Reveal on scroll, with a small stagger inside each group
 
 function setupReveal() {
@@ -1690,6 +1722,7 @@ function start() {
   bigLive($('.final'), $('#final-canvas'), 'ring-of-fire', { speed: 0.55, offset: 0.3 });
   setupMograph();
   setupApp();
+  setupPhone();
   onScroll();
   wake();
 }

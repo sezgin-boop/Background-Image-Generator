@@ -125,7 +125,8 @@
         <p class="hero-lede intro">Design animated gradient backgrounds in your browser, then export seamless 4K loops, 8K images, live wallpapers and ready-to-paste code.</p>
         <div class="cta-row intro">
           <a class="btn btn-light btn-lg" id="hero-start" href="/studio">Start creating — free <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="btn btn-glass btn-lg" href="#how"><span class="play-dot" aria-hidden="true"></span>See how it works</a>
+          <a class="btn btn-glass btn-lg hero-how" href="#how"><span class="play-dot" aria-hidden="true"></span>See how it works</a>
+          <a class="btn btn-glass btn-lg hero-wall" href="/wallpapers" data-track="home_wallpapers"><span class="play-dot" aria-hidden="true"></span>Wallpapers for your phone</a>
         </div>
         <div class="hero-apps intro" aria-label="More in Hueloop">
           <a href="/layouts"><i class="na-layouts" aria-hidden="true"></i>Layouts</a>
@@ -145,6 +146,12 @@
     </section>
 
     <div class="sheet">
+    <!-- On a phone: backgrounds to tap, right away (js/home.js fills it) -->
+    <section class="tap" id="tap" aria-labelledby="tap-h">
+      <header class="tap-head"><h2 id="tap-h">Tap one to start</h2><a href="/backgrounds/">See all <span data-count-presets>608</span> →</a></header>
+      <div class="tap-grid" id="tap-grid"></div>
+    </section>
+
     <!-- Numbers -->
     <section class="stats" aria-label="Hueloop in numbers">
       <div class="stat reveal"><b data-count-presets data-count="608">608</b><span>presets to start from</span></div>
@@ -417,6 +424,7 @@
           <p>Film Noir, Selenium, Cyanotype, Pearl and more: one click turns any design into a single tone.</p>
         </article>
       </div>
+      <button class="bento-more" id="bento-more" type="button">Show all features</button>
     </section>
 
     <!-- What's new -->
