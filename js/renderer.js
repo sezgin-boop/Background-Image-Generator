@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -16,6 +16,7 @@ export class Renderer {
   static SHEET_PAPERS = { smooth: 0, watercolor: 1, kraft: 2, handmade: 3, laid: 4 };
   static GRUNGE_SURFACES = { stained: 0, wash: 1, speckle: 2, plaster: 3, ribbed: 4, spray: 5, glow: 6 };
   static ANALOG_SURFACES = { cyanotype: 0, film: 1, copy: 2, smear: 3, brush: 4 };
+  static DITHER_LAYOUTS = { ribbon: 0, glows: 1, waves: 2, ripples: 3, orb: 4 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -3117,6 +3118,107 @@ vec3 analogView(vec2 p, out float tv) {
   col = mix(col, mix(burn, vec3(1.0, 0.97, 0.9), smoothstep(0.55, 1.0, hot)), sat(hot * 1.3));
   return max(mix(col, light, hi), 0.0);
 }
+// Dither dots: ordered dithering of a soft light map, like a print screen of square dots. The light
+// (0..1) is worked out once per cell of a grid locked to the screen's pixels (3 px at 1080p, so the
+// same size at any resolution) and compared with that cell's place in an 8 × 8 (or 4 × 4) Bayer
+// matrix: brighter than its threshold, the cell is on, in the color of its light (the gradient from
+// its 2nd color, the shadow, to its last, the highlight); otherwise it shows the first color, the
+// ground. Bright light is a dense field with tiny holes, mid light a checker, dim light a sprinkle.
+// Only the light moves; the dots never do.
+// u_style: [0] layout (0 ribbon and dome, 1 glows, 2 waves, 3 ripples, 4 orb), cell (px at 1080p),
+// matrix (4 or 8), intensity. [1] drift, shift x, shift y (px at 1080p), size. [2] pulses, the
+// current pulse's age and life (seconds), its strength. [4] pulse x, y (0..1 of the canvas), width,
+// glow size. [5] a third glow, the waves' count, how many times the waves and ripples roll on a
+// loop (whole turns, so the loop joins), _.
+const int DBAYER8[64] = int[64](
+   0, 32,  8, 40,  2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26,
+  12, 44,  4, 36, 14, 46,  6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
+   3, 35, 11, 43,  1, 33,  9, 41, 51, 19, 59, 27, 49, 17, 57, 25,
+  15, 47,  7, 39, 13, 45,  5, 37, 63, 31, 55, 23, 61, 29, 53, 21);
+const int DBAYER4[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+float dOver(float a, float b) { return a + b * (1.0 - a); }
+float dBand(float d, float h, float f) { return smoothstep(h + f, h - f, abs(d)); }
+float dBlob(vec2 q, vec2 c, vec2 r, float f) { return smoothstep(1.0 + f, 1.0 - f, length((q - c) / r)); }
+// A place on the canvas (x 0..aspect, y 0..1 from the top) in the 1920 × 1080 space the light is
+// drawn in. A canvas narrower than 16:9 sees more of it, evenly (shapes stay round), from the
+// bottom edge up and a little to the right: the light stays low and whole, and the space above it
+// is left empty, as on a story.
+vec2 ditherSpace(vec2 c, vec4 S1) {
+  float sx = sqrt(max(1.0, 1.7778 / u_aspect));
+  vec2 q = vec2(960.0 + 120.0 * (sx - 1.0) / 0.78 + (c.x - 0.5 * u_aspect) * 1080.0 * sx, 1080.0 - (1.0 - c.y) * 1080.0 * sx);
+  return (q - vec2(960.0, 540.0)) / max(S1.w, 0.2) + vec2(960.0, 540.0) - S1.yz;
+}
+
+vec3 ditherView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  vec4 S4 = u_style[4];
+  vec4 S5 = u_style[5];
+  int shape = int(S0.x + 0.5);
+  float cellPx = max(1.0, floor(S0.y * u_res.y / 1080.0 + 0.5));
+  vec2 cell = floor(vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) / cellPx);
+  vec2 q = ditherSpace((cell + 0.5) * cellPx / u_res.y, S1);
+  float ph = u_style[3].y;
+  float dr = S1.x;
+  float w = max(S4.z, 0.1);
+  float gs = max(S4.w, 0.1);
+  float L = 0.0;
+  if (shape == 0) {
+    // A wide ribbon rising from the bottom left to the top right, a thin brighter line just under
+    // it, and a dome of light glowing up from the bottom edge.
+    float x = q.x - 70.0 * dr * sin(ph);
+    float u = clamp((x + 200.0) / 2340.0, 0.0, 1.0);
+    float yc = 995.0 - 0.47 * (x + 200.0) + 120.0 * sin(u * PI) + 40.0 * dr * cos(ph);
+    L = 0.32 * dBand(q.y - yc, 150.0 * w, 130.0 * w);
+    L = dOver(L, 0.2 * dBand(q.y - (yc + 30.0), 35.0 * w, 60.0 * w));
+    float s = (1.0 + 0.025 * dr * sin(ph)) * gs;
+    L = dOver(L, 0.62 * dBlob(q, vec2(1440.0, 1240.0), vec2(750.0, 380.0) * s, 0.32));
+  } else if (shape == 1) {
+    // Two soft glows in opposite corners (and a third, smaller, when asked).
+    L = 0.55 * dBlob(q, vec2(1500.0 + 60.0 * dr * sin(ph), 1100.0 + 30.0 * dr * cos(ph)), vec2(850.0, 450.0) * gs, 0.45);
+    L = dOver(L, 0.4 * dBlob(q, vec2(260.0 + 50.0 * dr * cos(ph), -60.0 + 30.0 * dr * sin(ph)), vec2(600.0, 350.0) * gs, 0.45));
+    if (S5.x > 0.0) L = dOver(L, 0.3 * S5.x * dBlob(q, vec2(1650.0 - 40.0 * dr * cos(ph), 150.0 + 30.0 * dr * sin(ph)), vec2(380.0, 260.0) * gs, 0.5));
+  } else if (shape == 2) {
+    // Waves: soft bands across, each rolling along a slow swell, brighter toward the bottom.
+    int n = int(clamp(S5.y, 2.0, 6.0) + 0.5);
+    for (int i = 0; i < 6; i++) {
+      if (i >= n) break;
+      float fi = float(i) / float(n - 1);
+      float yc = mix(380.0, 1000.0, fi) + 70.0 * dr * sin(q.x / 420.0 + float(i) * 1.7 + S5.z * ph) + 30.0 * dr * sin(q.x / 190.0 - float(i) * 2.3 - S5.z * ph);
+      L = dOver(L, mix(0.14, 0.42, fi) * dBand(q.y - yc, 46.0 * w, 70.0 * w));
+    }
+  } else if (shape == 3) {
+    // Ripples: rings spreading from a point low on the right, fading as they go.
+    vec2 c0 = vec2(1480.0, 980.0);
+    float r = length((q - c0) * vec2(1.0, 1.15)) / gs;
+    float ring = 0.5 + 0.5 * cos(r / 95.0 * TAU - S5.z * ph);
+    L = (0.08 + 0.55 * smoothstep(0.35, 1.0, ring) * w) * exp(-r / 820.0);
+    L = dOver(L, 0.45 * dBlob(q, c0, vec2(210.0, 180.0) * gs, 0.5));
+  } else {
+    // Orb: a sphere of light, lit from above, with a soft halo around it.
+    vec2 c0 = vec2(1180.0 + 40.0 * dr * sin(ph), 640.0 + 25.0 * dr * cos(ph));
+    vec2 d = (q - c0) / (330.0 * gs);
+    float rr = length(d);
+    float body = smoothstep(1.02, 0.98, rr) * (0.18 + 0.5 * smoothstep(0.9, -0.6, d.y + 0.35 * d.x) + 0.2 * smoothstep(0.75, 1.0, rr));
+    L = dOver(body, 0.35 * w * exp(-max(rr - 1.0, 0.0) * 2.4) * step(1.0, rr));
+  }
+  L *= S0.w;
+  // Pulses: a ring of light spreading from a point and rippling through the dots.
+  if (S2.x > 0.0 && S2.y >= 0.0 && S2.y <= S2.z) {
+    float k = 1.0 - pow(1.0 - S2.y / S2.z, 4.0);
+    float a = S2.w * min(S2.y / 0.15, 1.0) * (1.0 - k);
+    vec2 pc = ditherSpace(vec2(S4.x * u_aspect, S4.y), S1);
+    L = dOver(L, a * dBand(length(q - pc) - (20.0 + k * 930.0), 110.0, 60.0));
+  }
+  L = clamp(L, 0.0, 1.0);
+  ivec2 b = ivec2(mod(cell, S0.z > 6.0 ? 8.0 : 4.0));
+  float T = S0.z > 6.0 ? (float(DBAYER8[b.y * 8 + b.x]) + 0.5) / 64.0 : (float(DBAYER4[b.y * 4 + b.x]) + 0.5) / 16.0;
+  bool on = L - T > 0.006;
+  tv = L;
+  float t = on ? 1.0 / 3.0 + 2.0 / 3.0 * L : 0.0;
+  return gradAt(curveAt(wrapT(t + u_offset), 2.0));
+}
 // Folds: smooth sheets curving over one another, like soft fabric or a bent sheet of light. Each
 // has a crisp front edge where the light catches it, fading into deep shade away from the edge (and,
 // for the narrower ones, softly into the background behind), with a soft shadow cast on what lies
@@ -4816,6 +4918,8 @@ void main() {
     col = grungeView(p, tv);
   } else if (u_mode == 24) {
     col = analogView(p, tv);
+  } else if (u_mode == 25) {
+    col = ditherView(p, tv);
 #endif
   } else {
     float t;
@@ -8025,6 +8129,18 @@ void main() {
       S.set([k.spread, k.position, k.angle * rad, cyc(k.speed)], 16);
       S.set([k.specks, k.tape ?? 0, 0, 0], 20);
       S[14] = Math.max(0, Math.round(k.flicker ?? 0));
+    } else if (mode === 'dither' && st.dither) {
+      const k = st.dither;
+      // Pulses: n a loop, evenly spaced; each lives 2.2 s (less when they come closer together).
+      const dur = Math.max(1, state.anim?.duration || 12);
+      const n = Math.max(0, Math.round(k.pulses || 0));
+      const period = n ? dur / n : 0;
+      const age = n ? ((loopT * dur) % period + period) % period : -1;
+      S.set([R.DITHER_LAYOUTS[k.layout] ?? 0, k.cell ?? 3, k.matrix === 4 ? 4 : 8, k.intensity ?? 1], 0);
+      S.set([k.drift ?? 1, k.shiftX || 0, k.shiftY || 0, k.size ?? 1], 4);
+      S.set([n, age, Math.min(2.2, period || 2.2), k.pulse ?? 0.38], 8);
+      S.set([k.pulseX ?? 0.75, k.pulseY ?? 0.8, k.width ?? 1, k.glow ?? 1], 16);
+      S.set([k.third || 0, k.waves ?? 4, cyc(k.speed), 0], 20);
     } else if (mode === 'seascape' && st.seascape) {
       const k = st.seascape;
       S.set([k.horizon, k.haze, k.waves, cyc(k.speed)], 0);

@@ -352,6 +352,28 @@ export function styleControls(store) {
     R('analog', 'border', { label: 'Torn border', min: 0, max: 1, step: 0.01, format: offOr, hint: 'A dark, torn frame with a bright, ragged rim' }),
     R('analog', 'speed', { label: 'Drift', min: 0, max: 4, step: 1, integer: true, when: (s) => is('analog')(s) && motion(s), hint: 'How many times the texture drifts round per loop', format: cycles('Still') }),
     R('analog', 'flicker', { label: 'Flicker', min: 0, max: 4, step: 1, integer: true, when: (s) => is('analog')(s) && motion(s), hint: 'Film grain boiling and the leak flickering; on Photocopy, how many times the scanner\'s light passes per loop', format: cycles('Still') }),
+    // Dither dots
+    segmented(store, { path: 'style.dither.layout', label: 'Light', when: is('dither'), hint: 'What the light under the dots is: a ribbon rising over a dome, glows in two corners, waves rolling across, rings spreading from a point, or a lit orb', options: [
+      { value: 'ribbon', label: 'Ribbon' }, { value: 'glows', label: 'Glows' }, { value: 'waves', label: 'Waves' }, { value: 'ripples', label: 'Ripples' }, { value: 'orb', label: 'Orb' },
+    ] }),
+    R('dither', 'cell', { label: 'Dot size', min: 2, max: 8, step: 1, integer: true, unit: ' px', hint: 'The size of a dot at 1080p (it scales with the size, so 4K has the same look). Bigger dots look more like pixels and survive social media compression better' }),
+    segmented(store, { path: 'style.dither.matrix', label: 'Screen', when: is('dither'), hint: 'The pattern of thresholds: 8 × 8 gives fine, even steps; 4 × 4 a coarser crosshatch', options: [
+      { value: 8, label: 'Fine 8×8' }, { value: 4, label: 'Coarse 4×4' },
+    ] }),
+    R('dither', 'intensity', { label: 'Light', min: 0.3, max: 1.6, step: 0.01, hint: 'How strong the light is: more dots everywhere, or fewer. Keep the brightest parts below solid so the tiny holes stay' }),
+    R('dither', 'width', { label: 'Width', min: 0.4, max: 2, step: 0.01, when: (s) => is('dither')(s) && s.style.dither.layout !== 'glows', hint: 'How wide the ribbon, the waves, the rings or the orb\'s halo are' }),
+    R('dither', 'glow', { label: 'Glow size', min: 0.5, max: 1.8, step: 0.01, hint: 'How big the dome, the glows, the rings or the orb are' }),
+    R('dither', 'third', { label: 'Third glow', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('dither')(s) && s.style.dither.layout === 'glows', hint: 'A smaller glow in the top right' }),
+    R('dither', 'waves', { label: 'Waves', min: 2, max: 6, step: 1, integer: true, when: (s) => is('dither')(s) && s.style.dither.layout === 'waves', hint: 'How many bands of light' }),
+    R('dither', 'shiftX', { label: 'Move across', min: -600, max: 600, step: 10, hint: 'Moves the light left or right (the dots stay put)' }),
+    R('dither', 'shiftY', { label: 'Move up', min: -400, max: 400, step: 10, hint: 'Moves the light down or up' }),
+    R('dither', 'size', { label: 'Zoom', min: 0.5, max: 2, step: 0.01, hint: 'Makes the whole light bigger or smaller' }),
+    R('dither', 'drift', { label: 'Drift', min: 0, max: 2, step: 0.01, format: offOr, when: (s) => is('dither')(s) && motion(s), hint: 'How far the light drifts and breathes over the loop' }),
+    R('dither', 'speed', { label: 'Roll', min: 0, max: 4, step: 1, integer: true, when: (s) => is('dither')(s) && motion(s) && ['waves', 'ripples'].includes(s.style.dither.layout), hint: 'How many times the waves or rings roll on per loop', format: cycles('Still') }),
+    R('dither', 'pulses', { label: 'Pulses', min: 0, max: 4, step: 1, integer: true, when: (s) => is('dither')(s) && motion(s), hint: 'Rings of light spreading from a point through the dots, this many per loop. Keep them rare', format: cycles('Off') }),
+    R('dither', 'pulse', { label: 'Pulse strength', min: 0.1, max: 0.7, step: 0.01, when: (s) => is('dither')(s) && motion(s) && s.style.dither.pulses > 0, hint: 'Soft (0.3–0.4) looks best; strong pulses make the field busy' }),
+    R('dither', 'pulseX', { label: 'Pulse across', min: 0, max: 1, step: 0.01, when: (s) => is('dither')(s) && motion(s) && s.style.dither.pulses > 0, hint: 'Where the pulses start, from left to right' }),
+    R('dither', 'pulseY', { label: 'Pulse down', min: 0, max: 1, step: 0.01, when: (s) => is('dither')(s) && motion(s) && s.style.dither.pulses > 0, hint: 'Where the pulses start, from top to bottom' }),
     // Relief
     segmented(store, { path: 'style.relief.layout', label: 'Shape', when: is('relief'), hint: 'Glowing channels with light pooled in their wells, interlocking slabs with hairline edges, liquid metal, a glowing wave crest, or sculpted channels, arcs and waves', options: [
       { value: 'wells', label: 'Wells' }, { value: 'slabs', label: 'Slabs' }, { value: 'liquid', label: 'Liquid' }, { value: 'crest', label: 'Crest' }, { value: 'channels', label: 'Channel' }, { value: 'arcs', label: 'Arcs' }, { value: 'ribbons', label: 'Waves' },

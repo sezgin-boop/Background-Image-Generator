@@ -111,6 +111,10 @@ export const COLLECTIONS = {
     h1: 'Sparkle backgrounds',
     lede: 'Starry skies, glitter, stardust and twinkling crystals: backgrounds for celebrations, launches and the holidays.',
   },
+  dither: {
+    h1: 'Dither dot backgrounds',
+    lede: 'Soft light read through a fine screen of square dots, like a print or an old screen: copper ribbons, cream glows, rolling waves, ripples and lit orbs, crisp at any size, with the light drifting and pulsing under the dots.',
+  },
   analog: {
     h1: 'Analog texture backgrounds',
     lede: 'Cyanotype blues, scratched film with light leaks, photocopy toner, squeegee smears and dry brush strokes: photographic and print textures that drift, flicker and glow.',

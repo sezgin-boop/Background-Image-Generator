@@ -9,9 +9,15 @@ export const RELEASES = [
   {
     id: '2026-11-02',
     date: '2026-11-02',
-    title: 'Hueloop on your phone: wallpapers, story videos and a quicker start',
-    summary: 'A new Wallpapers page, a Wallpaper and a Story video button on every background on a phone, the studio opening upright with a picture right away, and a shorter home page on phones.',
+    title: 'Dither dots, and Hueloop on your phone: wallpapers, story videos and a quicker start',
+    summary: 'A new style, Dither dots, with 12 presets: soft light read through a screen of square dots. And on phones: a new Wallpapers page, a Wallpaper and a Story video button on every background on a phone, the studio opening upright with a picture right away, and a shorter home page on phones.',
     items: [
+      {
+        icon: 'grain', tone: 'amber', title: 'Dither dots: 12 new presets',
+        short: 'Soft light through a fine screen of square dots: copper ribbons, cream glows, waves, ripples and orbs.',
+        text: 'A new style, Dither dots (Design › Mode): a soft light read through a screen of square dots, like ordered dithering in print, dense where the light is bright, a checker in the middle, a sprinkle where it fades. The dots are locked to the pixels (3 px at 1080p, 6 px at 4K, so it looks the same at any size) and only the light moves: it drifts and breathes over the loop, and pulses can ripple through it. Pick the light (a ribbon over a dome, glows, waves, ripples or an orb), the dot size, a fine or coarse screen, and four colors: the ground and the dots from shadow to highlight. 12 presets, from Copper Dots and Cream Dots to Ember Orb and Mint Signal.',
+        presets: ['dither-copper-dots', 'dither-cream-dots', 'dither-ember-orb', 'dither-ink-ripples', 'dither-lilac-ribbon', 'dither-mint-signal'],
+      },
       {
         icon: 'phone', tone: 'violet', title: 'Wallpapers for your phone',
         short: 'A Wallpapers page, and on every background page on a phone: Wallpaper or Story video.',
@@ -1177,6 +1183,7 @@ export const LATEST = RELEASES[0].id;
 
 /** When each feature arrived; its NEW badge shows for NEW_DAYS after that. */
 const FEATURES = {
+  dither: '2026-11-02',
   'grid-marks': '2026-10-05',
   crt: '2026-10-05',
   crimson: '2026-10-05',

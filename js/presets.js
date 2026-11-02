@@ -798,6 +798,45 @@ function analogPreset(id, name, colors, p = {}) {
   };
 }
 
+// Dither dots: a soft light read through a screen of square dots (ordered dithering). Colors: the
+// ground, then the dots from the dimmest light (shadow) through the middle to the highlight.
+const DITHER_LIGHTS = [['ribbon', 'Ribbon'], ['glows', 'Glows'], ['waves', 'Waves'], ['ripples', 'Ripples'], ['orb', 'Orb']].map(([value, label]) => ({ value, label }));
+const ditherIs = (...list) => (s) => list.includes(s.style.dither.layout);
+function ditherPreset(id, name, colors, p = {}, o = {}) {
+  const k = { layout: 'ribbon', cell: 3, matrix: 8, intensity: 1, drift: 1, shiftX: 0, shiftY: 0, size: 1, width: 1, glow: 1, third: 0, waves: 4, speed: 1, pulses: 0, pulse: 0.38, pulseX: 0.75, pulseY: 0.8, ...p };
+  const light = (colors[0].match(/\w\w/g) || []).reduce((a, h) => a + parseInt(h, 16), 0) > 600;
+  return {
+    id, name, tags: ['new', 'dither', 'gradient', ...(o.tags || [])], added: '2026-11-02',
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
+      shape: { mode: 'dither', zoom: 1 },
+      style: { dither: k },
+      distort: { warp: 0, liquid: 0 },
+      // Fine monochrome grain; on a dark ground, a soft vignette. No glow or blur: the dots stay crisp.
+      effects: { grain: light ? 0.02 : 0.025, grainSize: 1, grainMono: true, glow: 0, soft: 0, chroma: 0, vignette: o.vignette ?? (light ? 0 : 0.55), vignetteSoft: 0.8 },
+      anim: { evolve: 0, drift: 0, duration: o.duration ?? 12 },
+    },
+    controls: [
+      C.stop(0, 'Ground'), C.stop(1, 'Shadow dots'), C.stop(2, 'Middle dots'), C.stop(3, 'Bright dots'),
+      C.seg('style.dither.layout', 'Light', DITHER_LIGHTS),
+      C.int('style.dither.cell', 'Dot size', 2, 8, { unit: ' px', hint: 'At 1080p; it scales with the size. Bigger dots survive social media compression better' }),
+      C.seg('style.dither.matrix', 'Screen', [{ value: 8, label: 'Fine' }, { value: 4, label: 'Coarse' }]),
+      C.num('style.dither.intensity', 'Light', 0.3, 1.6), C.num('style.dither.size', 'Zoom', 0.5, 2),
+      C.num('style.dither.width', 'Width', 0.4, 2, 0.01, { when: (s) => !ditherIs('glows')(s) }), C.num('style.dither.glow', 'Glow size', 0.5, 1.8),
+      C.num('style.dither.third', 'Third glow', 0, 1, 0.01, { when: ditherIs('glows') }), C.int('style.dither.waves', 'Waves', 2, 6, { when: ditherIs('waves') }),
+      C.num('style.dither.shiftX', 'Move across', -600, 600, 10), C.num('style.dither.shiftY', 'Move up', -400, 400, 10),
+      C.num('style.dither.drift', 'Drift', 0, 2, 0.01, { when: onMotion }),
+      C.int('style.dither.speed', 'Roll', 0, 4, { when: (s) => onMotion(s) && ditherIs('waves', 'ripples')(s), hint: 'How many times the waves or rings roll on per loop' }),
+      C.int('style.dither.pulses', 'Pulses', 0, 4, { when: onMotion, hint: 'Rings of light spreading through the dots, this many per loop' }),
+      C.num('style.dither.pulse', 'Pulse strength', 0.1, 0.7, 0.01, { when: (s) => onMotion(s) && s.style.dither.pulses > 0 }),
+      C.num('style.dither.pulseX', 'Pulse across', 0, 1, 0.01, { when: (s) => onMotion(s) && s.style.dither.pulses > 0 }),
+      C.num('style.dither.pulseY', 'Pulse down', 0, 1, 0.01, { when: (s) => onMotion(s) && s.style.dither.pulses > 0 }),
+      C.num('effects.grain', 'Grain', 0, 0.1, 0.005), C.num('effects.vignette', 'Vignette', 0, 0.8),
+      ctl.speed,
+    ],
+  };
+}
+
 function flutedPreset(id, name, points, groups, g = {}, o = {}) {
   return {
     id, name, tags: ['new', 'fluted', 'glass', ...(o.tags || [])], added: '2026-10-13',
@@ -1344,6 +1383,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'dither', label: 'Dither dots' },
   { id: 'analog', label: 'Analog textures' },
   { id: 'grunge', label: 'Grunge textures' },
   { id: 'sheets', label: 'Paper textures' },
@@ -2302,6 +2342,19 @@ export const SCENE_PRESETS = [
   grungePreset('grunge-ink-spray', 'Ink Spray', ['#f2efe8', '#1d2a4a'], { surface: 'spray', fade: 1, angle: -60, position: 0.1, contrast: 0.5, grain: 0.95, grit: 0.45, specks: 0, relief: 0, burn: 0, seed: 41 }),
   grungePreset('grunge-ember-grain', 'Ember Grain', ['#ffe0b0', '#ff8a3c', '#c2341c', '#4a0d0a', '#120403'], { surface: 'glow', scale: 0.5, contrast: 0.5, grain: 0.55, grit: 0.3, turn: 50, specks: 0, relief: 0, burn: 0.25, seed: 15 }),
   grungePreset('grunge-violet-grain', 'Violet Grain', ['#f0dcff', '#b67ef0', '#6a32c0', '#2a0f5c', '#0b0420'], { surface: 'glow', scale: 0.6, contrast: 0.5, grain: 0.5, grit: 0.3, turn: -30, specks: 0, relief: 0, burn: 0.2, seed: 33 }),
+  // Dither dots
+  ditherPreset('dither-copper-dots', 'Copper Dots', ['#050403', '#3a271c', '#9c6b4e', '#dfc1aa']),
+  ditherPreset('dither-cream-dots', 'Cream Dots', ['#f2e8df', '#e9dacb', '#d2b59c', '#b98c6c'], { layout: 'glows', intensity: 1.2 }),
+  ditherPreset('dither-copper-pulse', 'Copper Pulse', ['#050403', '#3a271c', '#9c6b4e', '#dfc1aa'], { shiftX: -260, shiftY: 60, pulses: 1, pulse: 0.38, pulseX: 0.7, pulseY: 0.82 }),
+  ditherPreset('dither-sage-waves', 'Sage Waves', ['#060806', '#26321f', '#6f8a5c', '#cfe0bf'], { layout: 'waves', waves: 5, width: 1.1, intensity: 1.45 }),
+  ditherPreset('dither-ink-ripples', 'Ink Ripples', ['#04060c', '#16223f', '#3f63a8', '#b9cdf5'], { layout: 'ripples', width: 1, glow: 1 }),
+  ditherPreset('dither-ember-orb', 'Ember Orb', ['#070302', '#3d150a', '#c4502a', '#ffc49a'], { layout: 'orb', intensity: 1.05 }),
+  ditherPreset('dither-lilac-ribbon', 'Lilac Ribbon', ['#08060c', '#2b2140', '#8a6cc2', '#e7dbff'], { shiftX: 220, shiftY: -40, cell: 4, matrix: 4, width: 1.2 }),
+  ditherPreset('dither-mono-glow', 'Mono Glow', ['#050505', '#2a2a2a', '#8c8c8c', '#f2f2f2'], { layout: 'glows', third: 0.8, cell: 4, intensity: 1.3 }),
+  ditherPreset('dither-paper-waves', 'Paper Waves', ['#f4f1ea', '#e4ddd0', '#a99f8f', '#3b3631'], { layout: 'waves', waves: 4, intensity: 1.5 }),
+  ditherPreset('dither-rose-orb', 'Rose Orb', ['#fbefee', '#f1d6d4', '#d79b9b', '#9c4f5a'], { layout: 'orb', glow: 1.15 }),
+  ditherPreset('dither-mint-signal', 'Mint Signal', ['#03100d', '#0f3a31', '#2fa08a', '#bff5e6'], { layout: 'ripples', pulses: 2, pulse: 0.34, pulseX: 0.62, pulseY: 0.72, speed: 1 }),
+  ditherPreset('dither-copper-pixel', 'Copper Pixel', ['#050403', '#3a271c', '#9c6b4e', '#dfc1aa'], { cell: 6, matrix: 4, shiftX: -120, shiftY: 120 }),
   // Analog
   analogPreset('analog-cyanotype', 'Cyanotype', ['#ece4cb', '#c3c8c6', '#6f84a3', '#2b3f72', '#1d2d5a'], { spread: 0.55, contrast: 0.8, streaks: 0.9, detail: 0.12, scale: 0.55, warp: 0.5, grain: 0.75, scratches: 0.35, dust: 0.1, turn: -6, angle: -90, seed: 7 }),
   analogPreset('analog-blue-smoke', 'Blue Smoke', ['#cbd8e0', '#8fa8bb', '#5f7c97', '#34496b', '#212b46'], { spread: 0.78, contrast: 0.3, streaks: 0.4, detail: 0.05, scale: 0.2, warp: 0.9, grain: 0.9, turn: 85, angle: -90, scratches: 0, dust: 0.05, seed: 31 }),
