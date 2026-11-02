@@ -2345,7 +2345,6 @@ export const SCENE_PRESETS = [
   // Dither dots
   ditherPreset('dither-copper-dots', 'Copper Dots', ['#050403', '#3a271c', '#9c6b4e', '#dfc1aa']),
   ditherPreset('dither-cream-dots', 'Cream Dots', ['#f2e8df', '#e9dacb', '#d2b59c', '#b98c6c'], { layout: 'glows', intensity: 1.2 }),
-  ditherPreset('dither-copper-pulse', 'Copper Pulse', ['#050403', '#3a271c', '#9c6b4e', '#dfc1aa'], { shiftX: -260, shiftY: 60, pulses: 1, pulse: 0.38, pulseX: 0.7, pulseY: 0.82 }),
   ditherPreset('dither-sage-waves', 'Sage Waves', ['#060806', '#26321f', '#6f8a5c', '#cfe0bf'], { layout: 'waves', waves: 5, width: 1.1, intensity: 1.45 }),
   ditherPreset('dither-ink-ripples', 'Ink Ripples', ['#04060c', '#16223f', '#3f63a8', '#b9cdf5'], { layout: 'ripples', width: 1, glow: 1 }),
   ditherPreset('dither-ember-orb', 'Ember Orb', ['#070302', '#3d150a', '#c4502a', '#ffc49a'], { layout: 'orb', intensity: 1.05 }),
@@ -2353,7 +2352,6 @@ export const SCENE_PRESETS = [
   ditherPreset('dither-mono-glow', 'Mono Glow', ['#050505', '#2a2a2a', '#8c8c8c', '#f2f2f2'], { layout: 'glows', third: 0.8, cell: 4, intensity: 1.3 }),
   ditherPreset('dither-paper-waves', 'Paper Waves', ['#f4f1ea', '#e4ddd0', '#a99f8f', '#3b3631'], { layout: 'waves', waves: 4, intensity: 1.5 }),
   ditherPreset('dither-rose-orb', 'Rose Orb', ['#fbefee', '#f1d6d4', '#d79b9b', '#9c4f5a'], { layout: 'orb', glow: 1.15 }),
-  ditherPreset('dither-mint-signal', 'Mint Signal', ['#03100d', '#0f3a31', '#2fa08a', '#bff5e6'], { layout: 'ripples', pulses: 2, pulse: 0.34, pulseX: 0.62, pulseY: 0.72, speed: 1 }),
   ditherPreset('dither-copper-pixel', 'Copper Pixel', ['#050403', '#3a271c', '#9c6b4e', '#dfc1aa'], { cell: 6, matrix: 4, shiftX: -120, shiftY: 120 }),
   // Analog
   analogPreset('analog-cyanotype', 'Cyanotype', ['#ece4cb', '#c3c8c6', '#6f84a3', '#2b3f72', '#1d2d5a'], { spread: 0.55, contrast: 0.8, streaks: 0.9, detail: 0.12, scale: 0.55, warp: 0.5, grain: 0.75, scratches: 0.35, dust: 0.1, turn: -6, angle: -90, seed: 7 }),
