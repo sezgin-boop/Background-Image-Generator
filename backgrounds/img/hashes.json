@@ -607,5 +607,17 @@
  "analog-magenta-stroke": "6fa49d0f",
  "analog-gold-stroke": "fc8b46c8",
  "analog-chalk-stroke": "13c304f1",
- "analog-scanner-glass": "062fba1d"
+ "analog-scanner-glass": "062fba1d",
+ "dither-copper-dots": "29cc3bc6",
+ "dither-cream-dots": "4d2470e2",
+ "dither-copper-pulse": "b69cd625",
+ "dither-sage-waves": "6e741458",
+ "dither-ink-ripples": "8df0bb30",
+ "dither-ember-orb": "88f819f4",
+ "dither-lilac-ribbon": "cf21596b",
+ "dither-mono-glow": "2c7256eb",
+ "dither-paper-waves": "77ef615f",
+ "dither-rose-orb": "dcdff34b",
+ "dither-mint-signal": "607f5ae2",
+ "dither-copper-pixel": "6cff3b18"
 }

@@ -116,7 +116,8 @@ try {
   // The presets open on the newest; after going through a lot of them, the mouse wheel still
   // scrolls the list: straight in, and handed over by the panel's own page (as on a Mac).
   const NEWEST = await fr.locator('.pl-card').first().getAttribute('data-id');
-  check(/^analog-/.test(NEWEST || ''), `the presets open on the newest (${NEWEST})`);
+  const { NEW_PRESETS } = await import('../js/presets.js');
+  check(NEWEST === NEW_PRESETS[0].id, `the presets open on the newest (${NEWEST})`);
   for (let i = 0; i < 14; i++) await fr.locator('.pl-card').nth(i).click();
   const list = fr.locator('#body');
   const top = () => list.evaluate((b) => b.scrollTop);
