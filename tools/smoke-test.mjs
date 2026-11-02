@@ -139,6 +139,7 @@ for (const [name, url] of [
   ['page: backgrounds hub', '/backgrounds/'],
   ['page: background collection', '/backgrounds/collection/glass'],
   ['page: plugins', '/plugins'],
+  ['page: wallpapers', '/wallpapers'],
   ['page: Figma panel', '/plugin'],
 ]) {
   await test(name, async () => {

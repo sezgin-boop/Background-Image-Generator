@@ -5,7 +5,7 @@
 // show their own "Get the app" (canInstall, install, onInstallChange).
 
 const BANNER_KEY = 'hueloop:app-banner'; // when the banner was last closed or used (ms)
-const VISITS_KEY = 'hueloop:visits'; // pages opened, so the banner waits for a second visit
+const VISITS_KEY = 'hueloop:visits'; // visits (browser sessions, not pages), so the banner waits for a second one
 const LAST_TOOL_KEY = 'hueloop:last-tool'; // studio or layouts: where /app (the app's start) opens
 const BANNER_AGAIN = 30 * 864e5; // a closed banner comes back after 30 days
 
@@ -223,18 +223,26 @@ function hideBanner() {
 }
 
 /**
- * Offer the app once in a while on phones and tablets: from the second visit, a few seconds in,
- * and not again for 30 days once closed. `bottom`: the room to leave under it (CSS length, above
- * the safe area), for a page with a bar at the bottom.
+ * Offer the app once in a while on phones and tablets: from the second visit (another day or
+ * session, not the next page of this one), a few seconds in, and not again for 30 days once
+ * closed. Never with another card on screen (the studio's tour). `bottom`: the room to leave under
+ * it (CSS length, above the safe area), for a page with a bar at the bottom.
  */
 export function offerBanner({ bottom = '12px', delay = 4000 } = {}) {
-  const visits = (Number(read(VISITS_KEY)) || 0) + 1;
-  write(VISITS_KEY, String(visits));
+  let visits = Number(read(VISITS_KEY)) || 0;
+  let counted = false;
+  try {
+    counted = !!sessionStorage.getItem(VISITS_KEY);
+    sessionStorage.setItem(VISITS_KEY, '1');
+  } catch {
+    /* no session storage: count the page */
+  }
+  if (!counted) write(VISITS_KEY, String(++visits));
   if (standalone() || !matchMedia('(pointer: coarse)').matches) return;
   const show = () => {
     if (banner || !canInstall() || visits < 2) return;
     if (Date.now() - (Number(read(BANNER_KEY)) || 0) < BANNER_AGAIN) return;
-    if (document.querySelector('dialog[open], .hl-app-steps')) return; // not over a window
+    if (document.querySelector('dialog[open], .modal-backdrop:not([hidden]), .hl-app-steps, .tour-card, .tour-layer')) return; // not over a window or the tour
     style();
     banner = el(`
 <div class="hl-app-banner" role="region" aria-label="Get the Hueloop app">

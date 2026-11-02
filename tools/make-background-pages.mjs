@@ -265,6 +265,10 @@ function related(p, n = 8) {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const WORDMARK = 'huelo<span class="wm-o">o<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></span>p';
 const studio = (p) => `/studio?preset=${encodeURIComponent(p.id)}&amp;motion`;
+// On a phone, a way straight to a download for it: a wallpaper (an image at the phone's size) or a
+// 9:16 video for stories (the studio opens on that size with Export open: js/main.js ?size, ?export).
+const PHONE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 18.5h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
 
 function head({ title, desc, url, og, ld, type = 'website' }) {
   return `<!doctype html>
@@ -401,6 +405,7 @@ ${crumbs(trail)}    <header class="bg-hero">
         <p class="eyebrow">Animated background · ${p.duration} s loop · ${p.pro ? 'Pro' : 'Free'}</p>
         <h1>${esc(p.name)} <span>animated background</span></h1>
         <p class="tp-lede">${esc(d.about)} ${esc(d.loop)}</p>
+        <div class="bg-phone"><p><b>On your phone?</b> Make it your wallpaper or a story background.</p><div class="bg-phone-btns"><a class="btn btn-light" href="/studio?preset=${encodeURIComponent(p.id)}&amp;size=iphone&amp;export=image&amp;from=bgphone" data-track="phone_wallpaper" data-phone-size>${PHONE_ICON}Wallpaper</a><a class="btn btn-glass" href="/studio?preset=${encodeURIComponent(p.id)}&amp;motion&amp;size=story&amp;export=video&amp;from=bgphone" data-track="phone_story">${PLAY_ICON}Story video</a></div></div>
         <div class="tp-ctas"><a class="btn btn-light" href="${studio(p)}" data-track="cta_background">Open in the studio <span class="arrow" aria-hidden="true">→</span></a><a class="btn btn-glass" href="/layouts?bg=${encodeURIComponent(p.id)}" data-track="cta_background_layouts">Use it in a post</a>${pinOf(p) ? `<a class="btn btn-glass bg-pin" href="https://www.pinterest.com/pin/create/button/?url=${encodeURIComponent(`${SITE}/backgrounds/${p.id}?utm_source=pinterest&utm_medium=save`)}&amp;media=${encodeURIComponent(pinOf(p))}&amp;description=${encodeURIComponent(`${p.name} animated background · free 4K loop and wallpaper at hueloop.app`)}" target="_blank" rel="noopener" data-track="pin_background" aria-label="Save to Pinterest">${PIN_ICON}Save</a>` : ''}</div>
         <p class="bg-price">${esc(price)}</p>
       </div>

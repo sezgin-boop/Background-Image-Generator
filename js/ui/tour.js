@@ -69,7 +69,7 @@ export function createTour({ desktopSteps, phoneSteps, onEnd = () => {} }) {
     const v = read();
     if (v === 'done' || v === 'skipped' || (Number(v) || 0) >= MAX_INVITES) return;
     // Not over a window (sign-in, Pro, a shared design's notice): try again a little later.
-    if (document.querySelector('dialog[open], .modal.open, .hl-app-steps')) {
+    if (document.querySelector('dialog[open], .modal.open, .modal-backdrop:not([hidden]), .hl-app-steps, .hl-app-banner')) {
       setTimeout(maybeInvite, 4000);
       return;
     }

@@ -20,6 +20,14 @@
 .bg-head h1 span { display: block; margin-top: 8px; color: var(--muted); font-size: 0.42em; font-weight: 600; letter-spacing: -0.02em; }
 .bg-head .tp-lede { font-size: 17px; }
 .bg-price { margin-top: 14px; color: var(--muted); font-size: 13.5px; }
+/* On a phone: the wallpaper and story video, first (tools/make-background-pages.mjs). */
+.bg-phone { display: none; margin-top: 22px; padding: 16px; border-radius: 18px; background: linear-gradient(135deg, rgba(124, 92, 255, 0.18), rgba(255, 94, 138, 0.1)), var(--card); box-shadow: inset 0 0 0 1px rgba(180, 150, 255, 0.3); }
+.bg-phone p { margin: 0 0 12px; color: var(--ink-2); font-size: 15px; }
+.bg-phone p b { color: var(--ink); }
+.bg-phone-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bg-phone-btns .btn { gap: 8px; padding: 0 14px; }
+.bg-phone-btns svg { width: 18px; height: 18px; flex: none; }
+@media (hover: none) and (pointer: coarse) { .bg-phone { display: block; } .bg-phone + .tp-ctas { margin-top: 14px; } }
 
 .bg-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .bg-body > section { padding: 22px; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }

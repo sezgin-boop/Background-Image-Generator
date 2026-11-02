@@ -394,6 +394,12 @@ body[data-lview="design"] #view-design { display: block; }
   place-items: center;
   position: relative;
 }
+/* A picture of the design while the editor starts (js/main.js showPoster), at the canvas's shape. */
+.stage-poster {
+  position: absolute; z-index: 1; max-width: calc(100% - 24px); max-height: calc(100% - 24px); height: calc(100% - 24px);
+  object-fit: cover; border-radius: 6px; pointer-events: none; transition: opacity 0.35s ease;
+}
+.stage-poster.gone { opacity: 0; }
 .frame {
   position: relative;
   border-radius: 6px;

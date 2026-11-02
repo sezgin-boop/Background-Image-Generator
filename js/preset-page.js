@@ -9,6 +9,8 @@ import { markPro } from './pro-mark.js';
 markPro(); // members don't see the PRO badges
 track('view_backgrounds');
 for (const a of document.querySelectorAll('[data-track]')) a.addEventListener('click', () => track(a.dataset.track));
+// The wallpaper at the phone's own shape: Android phones are taller than the iPhone size.
+if (/Android/i.test(navigator.userAgent)) for (const a of document.querySelectorAll('[data-phone-size]')) a.href = a.href.replace('size=iphone', 'size=android');
 
 const stage = document.querySelector('.bg-stage[data-preset]');
 const canvas = stage?.querySelector('canvas');

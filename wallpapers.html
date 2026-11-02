@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wallpapers that move: free phone wallpapers and story backgrounds | Hueloop</title>
+  <meta name="description" content="Free wallpapers and story backgrounds for your phone, made from backgrounds that move. Pick one, change its colors, and download it in seconds: a wallpaper for your lock screen, or the moving loop for stories and reels.">
+  <link rel="canonical" href="https://hueloop.app/wallpapers">
+  <meta name="theme-color" content="#060609">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Hueloop">
+  <meta property="og:url" content="https://hueloop.app/wallpapers">
+  <meta property="og:title" content="Your phone, but it moves · Hueloop wallpapers">
+  <meta property="og:description" content="Free phone wallpapers and story backgrounds from backgrounds that move. Pick one, change its colors, download it in seconds.">
+  <meta property="og:image" content="https://hueloop.app/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Outfit:wght@600;700;800;900&amp;display=swap">
+  <link rel="stylesheet" href="/css/templates.css">
+  <style>
+    /* The wallpapers page (phone ads land here): a phone with a background moving behind its lock
+       screen, then backgrounds to pick, each straight to a wallpaper or a story video. */
+    .wp-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 48px; align-items: center; margin: 30px 0 40px; }
+    .wp-hero h1 { font-size: clamp(44px, 6.4vw, 84px); line-height: 0.98; letter-spacing: -0.045em; text-wrap: balance; }
+    .wp-hero .tp-lede { max-width: 560px; }
+    .wp-note { margin-top: 14px; color: var(--muted); font-size: 13.5px; }
+    /* The phone: a rounded frame, the background moving inside, a lock screen's clock over it. */
+    .wp-phone { position: relative; width: 280px; aspect-ratio: 9 / 19.5; padding: 10px; border-radius: 46px; background: #0d0d12; box-shadow: 0 0 0 1.5px #2a2833, 0 40px 90px -20px rgba(124, 92, 255, 0.45), 0 30px 60px rgba(0, 0, 0, 0.6); }
+    .wp-screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 37px; background: #111; }
+    .wp-screen img, .wp-screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .wp-screen canvas { opacity: 0; transition: opacity 0.6s ease; }
+    .wp-screen.live canvas { opacity: 1; }
+    .wp-island { position: absolute; top: 12px; left: 50%; z-index: 2; width: 92px; height: 26px; border-radius: 99px; background: #000; transform: translateX(-50%); }
+    .wp-lock { position: absolute; top: 58px; left: 0; right: 0; z-index: 2; text-align: center; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35); }
+    .wp-lock small { display: block; font: 600 14px/1 Inter, sans-serif; opacity: 0.9; }
+    .wp-lock b { display: block; margin-top: 4px; font: 700 72px/1 Outfit, sans-serif; letter-spacing: -0.03em; }
+    .wp-name { position: absolute; bottom: 20px; left: 50%; z-index: 2; padding: 7px 12px; border-radius: 99px; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; transform: translateX(-50%); backdrop-filter: blur(10px); }
+    /* The grid: upright tiles, two across on a phone. */
+    .wp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+    .wp-tile { position: relative; display: block; width: 100%; aspect-ratio: 9 / 16; overflow: hidden; padding: 0; border: 0; border-radius: 18px; background: #15151c; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+    .wp-tile img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
+    .wp-tile:hover img { transform: scale(1.04); }
+    .wp-tile span { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 7px 10px; border-radius: 10px; background: rgba(8, 8, 12, 0.55); color: #fff; font-size: 13px; font-weight: 600; text-align: left; backdrop-filter: blur(10px); }
+    .wp-tile[aria-pressed="true"] { box-shadow: 0 0 0 3px #f5f3ef; }
+    /* Picking one: a sheet with its two downloads. */
+    .wp-sheet { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; max-width: 520px; margin: 0 auto; padding: 18px; border-radius: 22px; background: rgba(16, 15, 22, 0.92); box-shadow: inset 0 0 0 1px var(--line-2), 0 30px 70px rgba(0, 0, 0, 0.6); backdrop-filter: blur(20px); transform: translateY(140%); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .wp-sheet.open { transform: none; }
+    .wp-sheet h3 { margin: 0 34px 4px 0; font-size: 22px; }
+    .wp-sheet p { margin: 0 0 14px; color: var(--ink-2); font-size: 14.5px; }
+    .wp-sheet-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .wp-sheet-btns .btn { gap: 8px; padding: 0 14px; }
+    .wp-sheet-btns svg { width: 18px; height: 18px; flex: none; }
+    .wp-sheet .wp-more { display: inline-block; margin-top: 12px; color: var(--muted); font-size: 13.5px; }
+    .wp-x { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: var(--ink); cursor: pointer; }
+    .wp-x svg { width: 16px; height: 16px; }
+    #pick-h { font-size: clamp(30px, 4vw, 44px); letter-spacing: -0.03em; }
+    .wp-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 44px 0 10px; }
+    .wp-how > div { padding: 20px; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+    .wp-how b { display: block; margin-bottom: 6px; font: 700 19px/1.2 Outfit, sans-serif; }
+    .wp-how p { color: var(--ink-2); font-size: 14.5px; }
+    @media (max-width: 860px) {
+      .wp-hero { grid-template-columns: 1fr; gap: 26px; margin-top: 12px; text-align: center; }
+      .wp-hero .tp-lede { margin-left: auto; margin-right: auto; }
+      .wp-hero .tp-ctas { justify-content: center; }
+      .wp-phone { order: -1; width: 168px; margin: 0 auto; padding: 7px; border-radius: 30px; }
+      .wp-screen { border-radius: 24px; }
+      .wp-island { top: 8px; width: 56px; height: 16px; }
+      .wp-lock { top: 32px; }
+      .wp-lock small { font-size: 10px; }
+      .wp-lock b { font-size: 42px; }
+      .wp-name { bottom: 12px; padding: 5px 9px; font-size: 10.5px; }
+      .wp-hero h1 { font-size: clamp(38px, 11vw, 56px); }
+      .wp-how { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) { .wp-hero .tp-ctas .btn { width: 100%; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <a class="wordmark" href="/" aria-label="Hueloop home">huelo<span class="wm-o">o<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></span>p</a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="/backgrounds/">Backgrounds</a>
+      <a href="/templates/">Templates</a>
+      <a href="/plugins">Plugins</a>
+      <a href="/#pricing">Pricing</a>
+    </nav>
+    <a class="btn btn-light btn-sm" href="#pick" data-track="nav_wallpapers_pick">Pick one</a>
+  </header>
+  <main id="main" class="tp">
+    <header class="wp-hero">
+      <div>
+        <p class="eyebrow">Free · iPhone &amp; Android</p>
+        <h1>Your phone, but it moves.</h1>
+        <p class="tp-lede">Wallpapers and story backgrounds from backgrounds that move. Pick one, change its colors if you like, and download it in seconds.</p>
+        <div class="tp-ctas"><a class="btn btn-light" href="#pick" data-track="cta_wallpapers_pick">Pick a wallpaper <span class="arrow" aria-hidden="true">↓</span></a></div>
+        <p class="wp-note">A wallpaper for your lock screen, or the moving loop for stories, reels and live wallpaper apps.</p>
+      </div>
+      <div class="wp-phone" aria-hidden="true">
+        <div class="wp-screen" id="wp-screen">
+          <img id="wp-still" src="/thumbs/analog-pink-toner.webp" alt="">
+          <canvas id="wp-canvas"></canvas>
+          <span class="wp-island"></span>
+          <div class="wp-lock"><small id="wp-date">Monday, 2 November</small><b id="wp-time">9:41</b></div>
+          <span class="wp-name" id="wp-name">Pink Toner</span>
+        </div>
+      </div>
+    </header>
+
+    <section id="pick" aria-labelledby="pick-h">
+      <h2 id="pick-h">Pick one</h2>
+      <p class="tp-lede" style="margin: 6px 0 20px">Tap a background to see it move, then get it as a wallpaper or a story video.</p>
+      <ul class="wp-grid" id="wp-grid"></ul>
+      <p class="wp-note">More in <a href="/backgrounds/">all 600+ backgrounds</a>.</p>
+    </section>
+
+    <section class="wp-how" aria-label="How it works">
+      <div><b>1 · Pick</b><p>Tap one you like. It plays on the phone above, as it will on yours.</p></div>
+      <div><b>2 · Make it yours</b><p>Change its colors, speed or grain in the studio, or keep it as it is.</p></div>
+      <div><b>3 · Download</b><p>A wallpaper at your phone's size, or a 9:16 video loop for stories and reels. Free, no app needed.</p></div>
+    </section>
+  </main>
+
+  <div class="wp-sheet" id="wp-sheet" role="dialog" aria-label="Get this background" hidden>
+    <button class="wp-x" type="button" id="wp-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <h3 id="wp-sheet-name">Pink Toner</h3>
+    <p>Get it for your phone:</p>
+    <div class="wp-sheet-btns">
+      <a class="btn btn-light" id="wp-get-wall" href="#" data-track="wallpapers_get_wallpaper"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 18.5h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Wallpaper</a>
+      <a class="btn btn-glass" id="wp-get-story" href="#" data-track="wallpapers_get_story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Story video</a>
+    </div>
+    <a class="wp-more" id="wp-more" href="#">More about this background →</a>
+  </div>
+
+  <footer class="footer">
+    <div class="foot-brand">
+      <a class="wordmark" href="/" aria-label="Hueloop home">huelo<span class="wm-o">o<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></span>p</a>
+      <p>Animated backgrounds and social posts, made in your browser.</p>
+    </div>
+    <nav class="foot-cols" aria-label="Footer">
+      <div><h4>Hueloop</h4><a href="/studio">Studio</a><a href="/layouts">Layouts</a><a href="/backgrounds/">Backgrounds</a><a href="/templates/">Post templates</a><a href="/plugins">Plugins</a><a href="/#pricing">Pricing</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
+    </nav>
+    <p class="copy">© 2026 Hueloop. All rights reserved.</p>
+  </footer>
+  <script type="module" src="/build/app/wallpapers.js"></script>
+</body>
+</html>
