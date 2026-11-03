@@ -42,6 +42,9 @@ jobs:
       - name: Access links sign in, end when taken back, and can't manage the account
         run: node tools/test-access-links.mjs
 
+      - name: Short share links keep a design under a code and open it in the studio
+        run: node tools/test-short-links.mjs
+
       - name: The server functions parse
         run: for f in $(find functions -name '*.js'); do node --check "$f" || exit 1; done
 

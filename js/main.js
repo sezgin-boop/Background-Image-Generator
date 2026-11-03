@@ -774,12 +774,14 @@ async function main() {
   const exportTab = ['video', 'image', 'post'].find((t) => t === params.get('export'));
   if (exportTab) setTimeout(() => exportDialog.open(exportTab), 700);
   if (params.get('from')) track(`studio_from_${params.get('from').replace(/[^a-z0-9]/g, '').slice(0, 20)}`, { once: true });
+  // A short link whose code isn't known (functions/d/[code].js).
+  if (params.get('link') === 'gone') setTimeout(() => toast('That share link doesn’t open a design. Ask for a new one, or start from a preset.', { ms: 6000 }), 600);
   if (params.has('upgrade')) setTimeout(() => pro.upgrade(), 400);
   if (params.has('login')) {
     account.ready.then(() => account.enabled && !account.signedIn && account.requestSignIn());
   }
-  if (['preset', 'motion', 'login', 'size', 'export'].some((k) => params.has(k))) {
-    ['preset', 'motion', 'login', 'size', 'export'].forEach((k) => params.delete(k));
+  if (['preset', 'motion', 'login', 'size', 'export', 'link'].some((k) => params.has(k))) {
+    ['preset', 'motion', 'login', 'size', 'export', 'link'].forEach((k) => params.delete(k));
     history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}${location.hash}`);
   }
   // ---- Layouts: this design behind posts, stories and carousels with your photos and text.
