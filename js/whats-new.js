@@ -9,13 +9,19 @@ export const RELEASES = [
   {
     id: '2026-11-03',
     date: '2026-11-03',
-    title: 'Short share links, and style presets up to several times faster',
-    summary: 'Copy share link now gives a short link, like hueloop.app/d/AbC12xY, instead of one thousands of characters long. And presets in a style (Watercolor, Paper, Analog, Grunge, Relief, Dither dots and more) play much more smoothly.',
+    title: 'Short share links, and a smoother studio: style presets and the slowest presets sped up',
+    summary: 'Copy share link now gives a short link, like hueloop.app/d/AbC12xY, instead of one thousands of characters long. And presets in a style (Watercolor, Paper, Analog, Grunge, Relief, Dither dots and more) play much more smoothly, as do the slowest presets we found by timing all 618.',
     items: [
       {
         icon: 'gauge', tone: 'mint', title: 'Style presets play smoothly',
         short: 'Watercolor, Paper, Analog, Grunge, Relief, Sky, Dither dots and the other styles draw up to several times faster.',
         text: 'Presets in a style (Watercolor like Garden Wash, Paper, Paper sheet, Analog, Grunge, Relief, Ocean, Sky, Aurora, Mist, Silk, Folds, Dither dots…) were drawn with the code of every style at once, and a graphics chip budgets for the heaviest code in a shader even where it never runs. Now each style is drawn with only its own: in our tests the same frames came out 5 to 14 times faster, so they play smoothly on more laptops and PCs, and look exactly the same.',
+      },
+      {
+        icon: 'gauge', tone: 'violet', title: 'Every preset checked for lag',
+        short: 'We timed all 618 presets and sped up the slowest: blurred designs, light lines and watercolor flowers.',
+        text: 'We timed every one of the 618 presets and went after the slowest. Blurred designs (about 250 of them, like the Aura, Long exposure and Cosmic presets) are now drawn smaller before the blur, since the blur smooths that detail away anyway: the picture is the same, with a fraction of the work. Light lines (Light Prism, Rainbow Flame, Blue Crossing, the Cosmic arcs) skip the parts that are turned off and do much less math for the rest, and watercolor flowers (Baby\'s Breath, Watercolor Canopy, Dew Bokeh) no longer paint washes that are too far away to reach a pixel. These came out up to twice as fast in our tests, and look exactly the same. The preview also adjusts its resolution sooner on a slower computer, and keeps it from one preset to the next instead of stuttering again on every preset.',
+        presets: ['light-prism', 'babys-breath', 'cosmic-solar-flare', 'lx-city-pan'],
       },
       {
         icon: 'share', tone: 'blue', title: 'Short share links',

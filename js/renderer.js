@@ -977,7 +977,18 @@ vec3 lineEl(vec3 col, vec2 p, int slot, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
   float w = max(A.z, 0.0005);
   float best = 1e9;
   bool odd = false;
-  float core = 0.0, coreI = 1.0, rimA = 0.0, hazeA = 0.0;
+  float core = 0.0, coreS = 0.0, hazeA = 0.0;
+  // The rim is the largest of H * exp(-x) along the curve, kept as the smallest exponent (one exp
+  // at the end instead of one per segment).
+  float rimE = 1e9;
+  // Brightness along the curve, I = exp(-s²) with s the distance from the peak over the fade in
+  // or out, and the haze's H = I^(1 - 0.8 D.w) = exp(-s² hk): the same values as two exps and
+  // three pows per segment, for one exp. Parts whose amount is 0 aren't worked out at all
+  // (A.x core, D.y rim, D.z haze).
+  float hk = 1.0 - 0.8 * D.w;
+  float fi = 1.0 / max(C.y, 0.01), fo = 1.0 / max(C.z, 0.01);
+  float iw = 1.0 / w, ix = 1.0 / max(B.x, 1e-4), by = max(B.y, 1e-4), bz = max(B.z, 0.005), cw = max(C.w, 0.3);
+  bool doCore = A.x != 0.0, doRim = D.y != 0.0, doHaze = D.z != 0.0;
   vec2 a = texelFetch(u_lineTex, ivec2(0, slot), 0).rg;
   for (int k = 0; k < 48; k++) {
     vec2 b = texelFetch(u_lineTex, ivec2(k + 1, slot), 0).rg;
@@ -987,16 +998,27 @@ vec3 lineEl(vec3 col, vec2 p, int slot, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
     best = min(best, d);
     // Side of the (endlessly extended) curve: parity of crossings of a ray pointing down.
     if ((a.x <= p.x) != (b.x <= p.x) && a.y + (p.x - a.x) / (b.x - a.x) * (b.y - a.y) > p.y) odd = !odd;
-    float u = (float(k) + hh) / 48.0;
-    float I = exp(-pow(max(C.x - u, 0.0) / max(C.y, 0.01), 2.0)) * exp(-pow(max(u - C.x, 0.0) / max(C.z, 0.01), 2.0));
-    float H = pow(I, 1.0 - 0.8 * D.w);
-    float ck = I * (exp(-(d / w) * (d / w)) + 0.4 * exp(-d / max(B.x, 1e-4)));
-    if (ck > core) { core = ck; coreI = I; }
-    rimA = max(rimA, H * exp(-d / (max(B.y, 1e-4) * (1.0 + 4.0 * (1.0 - I)))));
-    float hs = max(B.z, 0.005) * (0.45 + 0.55 * H);
-    hazeA = max(hazeA, H * (0.65 * exp(-d / (hs * 0.15)) + 0.35 * exp(-pow(d / hs, max(C.w, 0.3)))));
     a = b;
+    float du = (float(k) + hh) / 48.0 - C.x;
+    float s = du * (du < 0.0 ? fi : fo);
+    float s2 = s * s;
+    if (doCore) {
+      float dw = d * iw;
+      float ck = exp(-s2 - dw * dw) + 0.4 * exp(-s2 - d * ix);
+      if (ck > core) { core = ck; coreS = s2; }
+    }
+    if (doRim || doHaze) {
+      float H = exp(-s2 * hk);
+      if (doRim) rimE = min(rimE, s2 * hk + d / (by * (5.0 - 4.0 * exp(-s2))));
+      if (doHaze) {
+        float hs = bz * (0.45 + 0.55 * H);
+        float r = d / hs;
+        hazeA = max(hazeA, H * (0.65 * exp(-r / 0.15) + 0.35 * exp(-pow(r, cw))));
+      }
+    }
   }
+  float coreI = exp(-coreS);
+  float rimA = doRim ? exp(-rimE) : 0.0;
   // An open curve is extended endlessly from its ends to tell its sides apart; a closed loop isn't.
   bool closed = distance(texelFetch(u_lineTex, ivec2(0, slot), 0).rg, texelFetch(u_lineTex, ivec2(48, slot), 0).rg) < 1e-4;
   for (int e = 0; e < 2; e++) {
@@ -1736,6 +1758,22 @@ vec3 watercolor(vec2 p, out float tv) {
     if (sprig) form = 1;
     // Flowers and leaves keep their shape: the water moves them much less than a loose wash.
     vec2 q = p + w * (form == 0 ? 0.08 + 0.3 * wet : (form == 5 ? 0.03 + 0.08 * wet : 0.015 + 0.05 * wet)) * R * 3.0;
+    // A wash too far from this pixel to reach it is skipped before its noise is worked out. Each
+    // shape's d below grows with the distance from its middle, and the roughness (noise, never
+    // beyond ±1.25) can only pull it in so far; the paint shows where d < 1 + soft. Leaves bend
+    // and stretch too freely for a simple bound, so they're always worked out.
+    {
+      float r0 = length(q - u_meshPos[i]);
+      float reach = 1e9;
+      if (form == 0) reach = R * (1.0 + soft + 1.25 * roughK);
+      else if (form == 1) {
+        float Ri0 = R * (0.75 + 0.5 * fract(fi * 0.618)) * (tiny ? 0.25 : 1.0);
+        reach = Ri0 * (roundP ? 0.58 + 0.624 * (1.0 + soft + 0.5 * roughK) : 1.0 + soft + 0.625 * roughK);
+        if (sprig) reach = max(reach, Ri0 * 3.3);
+      } else if (form == 5) reach = R * (1.7 + max(-0.7 * u_style[3].w, 0.0) + 0.16 * (1.0 + soft + 0.75 * roughK));
+      else if (form == 6) reach = R * (0.8 + 0.45 * fract(fi * 0.618)) * (1.0 + soft + 0.15 * roughK);
+      if (r0 > reach * 1.02) continue;
+    }
     float rough = styleFbm(q / R * 1.3 + fi * 3.7, alpha, 3) + 0.35 * styleFbm(q / R * 7.0 + fi * 1.9, alpha, 2);
     vec2 rel = q - u_meshPos[i];
     float d;
@@ -5075,6 +5113,7 @@ uniform float u_unit;
 uniform float u_phase;
 uniform float u_frame;
 uniform float u_lodMax;
+uniform float u_sceneLod; // how many halvings smaller the scene was drawn (blurred designs)
 uniform vec2 u_centerUv;
 uniform float u_chroma;
 uniform float u_soft;
@@ -5445,8 +5484,9 @@ void textureAt(vec2 pp, out float relief, out float lightM, out float darkM) {
 #endif
 
 vec3 blurAt(vec2 uv, float lod) {
-  lod = min(lod, u_lodMax);
+  lod = min(lod, u_lodMax + u_sceneLod);
   vec2 ts = exp2(lod) / u_res * 0.75;
+  lod = max(lod - u_sceneLod, 0.0);
   vec3 c = textureLod(u_scene, uv, lod).rgb * 0.4;
   c += textureLod(u_scene, uv + vec2(ts.x, ts.y), lod).rgb * 0.15;
   c += textureLod(u_scene, uv + vec2(-ts.x, ts.y), lod).rgb * 0.15;
@@ -5458,7 +5498,7 @@ vec3 blurAt(vec2 uv, float lod) {
 // Smooth disc blur built from the mip chain: 16 golden-angle taps at a matching mip level.
 vec3 blurHQ(vec2 uv, float rad) {
   vec2 px = rad / u_res;
-  float lod = clamp(log2(max(rad / 4.0, 1.0)), 0.0, u_lodMax);
+  float lod = clamp(log2(max(rad / 4.0, 1.0)) - u_sceneLod, 0.0, u_lodMax);
   vec3 acc = textureLod(u_scene, uv, lod).rgb;
   float ws = 1.0;
   for (int i = 0; i < 16; i++) {
@@ -5475,7 +5515,7 @@ vec3 blurHQ(vec2 uv, float rad) {
 // Motion blur: taps along a line, like a camera swept past the scene, on top of the disc blur
 // (rad, px). Each tap reads the mip level that smooths the gap to the next one.
 vec3 blurLine(vec2 uv, float len, vec2 dir, float rad) {
-  float lod = clamp(log2(max(max(rad, len / 10.0) / 2.5, 1.0)), 0.0, u_lodMax);
+  float lod = clamp(log2(max(max(rad, len / 10.0) / 2.5, 1.0)) - u_sceneLod, 0.0, u_lodMax);
   vec3 acc = vec3(0.0);
   float ws = 0.0;
   for (int i = -10; i <= 10; i++) {
@@ -5493,7 +5533,7 @@ vec3 blurRadial(vec2 uv, float len, float kind, vec2 c, float rad) {
   vec2 v = (uv - c) * u_res;
   float r = max(length(v), 1.0);
   float reach = len * min(r / (0.5 * u_res.y), 2.0);
-  float lod = clamp(log2(max(max(rad, reach / 10.0) / 2.5, 1.0)), 0.0, u_lodMax);
+  float lod = clamp(log2(max(max(rad, reach / 10.0) / 2.5, 1.0)) - u_sceneLod, 0.0, u_lodMax);
   vec3 acc = vec3(0.0);
   float ws = 0.0;
   for (int i = -10; i <= 10; i++) {
@@ -7863,6 +7903,25 @@ void main() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, Renderer.LUT, 3, 0, gl.RED, gl.FLOAT, data);
   }
 
+  /**
+   * How many times smaller (halvings, 0-3) the scene can be drawn. A blurred design is read by the
+   * last pass only through the scene's smaller copies (its mip levels), as many halvings down as
+   * the blur is wide, so drawing the scene that much smaller looks the same and spares most of its
+   * work; a level is kept in hand so fine lines and sparkles don't shimmer. Not when part of the
+   * picture stays sharp (a blur focus, or a zoom or spin blur without a plain blur, sharp at its
+   * center) or something reads the sharp scene (dots take their colors from it).
+   */
+  _sceneShrink(state, feat, height) {
+    const d = state.distort;
+    if (this.noShrink || !feat.post.includes('BLUR') || feat.post.includes('DOTS') || (d.blurFocus || 0) > 0) return 0;
+    const rad = (d.blur || 0) * 0.1 * height;
+    const len = (d.motionBlur || 0) * 0.12 * height;
+    // The radius each blur reads its mip level by (postBlur): the smallest any pixel gets.
+    let r = rad / 4;
+    if (len > 0.5) r = d.motionMode === 'zoom' || d.motionMode === 'spin' ? rad / 2.5 : Math.max(rad, len / 10) / 2.5;
+    return Math.max(0, Math.min(3, Math.floor(Math.log2(Math.max(r, 1))) - 1));
+  }
+
   _ensureTarget(w, h) {
     const gl = this.gl;
     if (this.target && this.target.w === w && this.target.h === h) return;
@@ -8462,7 +8521,6 @@ void main() {
     const canvas = this.canvas;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    this._ensureTarget(width, height);
 
     const R = Renderer;
     const { shape: s, distort: d, effects: e, anim: a, adjust: adj } = state;
@@ -8483,11 +8541,15 @@ void main() {
     this._packShapes(state, loopT, aspect);
     let feat = this._features(state);
 
-    // ---- Scene pass
+    // ---- Scene pass (smaller when the design is blurred enough that only its smaller copies are read)
+    const shrink = this._sceneShrink(state, feat, height);
+    const sw = Math.max(1, Math.round(width / 2 ** shrink));
+    const sh = Math.max(1, Math.round(height / 2 ** shrink));
+    this._ensureTarget(sw, sh);
     const sp = this._variant('scene', feat.scene);
     this.curScene = sp;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fbo);
-    gl.viewport(0, 0, width, height);
+    gl.viewport(0, 0, sw, sh);
     gl.useProgram(sp.prog);
     gl.bindVertexArray(this.vao);
     gl.activeTexture(gl.TEXTURE0);
@@ -8499,7 +8561,7 @@ void main() {
     this._int(sp, 'u_grad', 0);
     this._int(sp, 'u_curves', 1);
     this._int(sp, 'u_lineTex', 2);
-    this._set(sp, 'u_res', width, height);
+    this._set(sp, 'u_res', sw, sh);
     this._set(sp, 'u_aspect', aspect);
     this._int(sp, 'u_mode', R.MODES[s.mode] ?? 0);
     this._set(sp, 'u_center', center[0], center[1]);
@@ -8571,11 +8633,11 @@ void main() {
     this._set(sp, 'u_mirrorAngle', ((d.mirrorAngle || 0) * Math.PI) / 180);
 
     this._setElements(sp, true);
-    this._setGlass(sp, state, loopT, center, aspect, height);
+    this._setGlass(sp, state, loopT, center, aspect, sh);
     this._setSprites(sp);
     this._setShapes(sp);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (this.globes.length) this._drawGlobes(aspect, unit);
+    if (this.globes.length) this._drawGlobes(aspect, sh / 1080);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.target.tex);
@@ -8602,6 +8664,7 @@ void main() {
     const grainFps = e.grainFps ?? 24;
     this._set(pp, 'u_frame', e.grainAnimated && grainFps > 0 ? Math.floor(loopT * (a.duration || 10) * grainFps) : 0);
     this._set(pp, 'u_lodMax', this.target.levels - 1);
+    this._set(pp, 'u_sceneLod', shrink);
     this._set(pp, 'u_centerUv', s.cx, s.cy);
     this._set(pp, 'u_chroma', e.chroma * 0.02);
     this._set(pp, 'u_soft', e.soft);
