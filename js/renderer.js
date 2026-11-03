@@ -4904,22 +4904,38 @@ void main() {
     col = max(oklabToLin(lab / wsum), 0.0);
     tv = tsum / wsum;
 #ifdef STYLE_MODES
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 13
   } else if (u_mode == 13) {
     col = watercolor(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 17
   } else if (u_mode == 17) {
     col = oceanView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 20
   } else if (u_mode == 20) {
     col = reliefView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 21
   } else if (u_mode == 21) {
     col = paperView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 22
   } else if (u_mode == 22) {
     col = sheetView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 23
   } else if (u_mode == 23) {
     col = grungeView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 24
   } else if (u_mode == 24) {
     col = analogView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 25
   } else if (u_mode == 25) {
     col = ditherView(p, tv);
+#endif
 #endif
   } else {
     float t;
@@ -4966,22 +4982,38 @@ void main() {
       else if (u_combine == 9) t = cy < 0.5 ? cx - (1.0 - 2.0 * cy) * cx * (1.0 - cx) : cx + (2.0 * cy - 1.0) * (sqrt(max(cx, 0.0)) - cx);
       else t = cx + cy - 2.0 * cx * cy;
 #ifdef STYLE_MODES
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 8
     } else if (u_mode == 8) {
       t = skyT(p);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 9
     } else if (u_mode == 9) {
       t = auroraT(p);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 12
     } else if (u_mode == 12) {
       t = mistT(p);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 14
     } else if (u_mode == 14) {
       t = silkT(p);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 15
     } else if (u_mode == 15) {
       t = skylineT(p);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 16
     } else if (u_mode == 16) {
       t = poolsT(p);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 18
     } else if (u_mode == 18) {
       t = seascapeT(p);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 19
     } else if (u_mode == 19) {
       t = foldsT(p);
+#endif
 #endif
     } else {
       t = 0.5 + 0.9 * fbm(d / u_zoom * u_noiseScale + u_seed + vec2(3.1, 7.7), u_evolve, u_noiseDetail, u_flow);
@@ -7509,7 +7541,9 @@ void main() {
       let best = null;
       for (const o of map.values()) {
         if (o.all && Renderer.allBroken) continue;
-        if (o.done && defs.every((d) => o.defs.includes(d)) && (!best || o.defs.length < best.defs.length)) best = o;
+        // (One style look is covered by a version with all of them.)
+        const has = (d) => o.defs.includes(d) || (d.startsWith('STYLE_ONLY') && o.defs.includes('STYLE_MODES') && !o.defs.some((x) => x.startsWith('STYLE_ONLY')));
+        if (o.done && defs.every(has) && (!best || o.defs.length < best.defs.length)) best = o;
       }
       if (best) return best;
     }
@@ -7704,7 +7738,10 @@ void main() {
     if (this.usedAll) return R.ALL_FEATURES;
     const scene = [];
     const post = [];
-    if ((R.MODES[state.shape.mode] ?? 0) >= 8) scene.push('STYLE_MODES');
+    // A style look: only its own code, so it doesn't pay for the heaviest of the others (a GPU sets
+    // aside what the heaviest code in a shader needs for every pixel, even code that never runs).
+    const mode = R.MODES[state.shape.mode] ?? 0;
+    if (mode >= 8) scene.push('STYLE_MODES', `STYLE_ONLY ${mode}`);
     const E = this.el;
     if (E.count) {
       scene.push('ELEMENTS');
