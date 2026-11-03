@@ -7,6 +7,19 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-03',
+    date: '2026-11-03',
+    title: 'Short share links',
+    summary: 'Copy share link now gives a short link, like hueloop.app/d/AbC12xY, instead of one thousands of characters long.',
+    items: [
+      {
+        icon: 'share', tone: 'blue', title: 'Short share links',
+        short: 'hueloop.app/d/AbC12xY instead of a link thousands of characters long.',
+        text: 'Copy share link (Export › Project) now copies a short link, like hueloop.app/d/AbC12xY: easy to paste in a message, a caption or a bio. It opens the design in the studio as an editable copy, as before. The same design always gets the same link. Old long links keep working.',
+      },
+    ],
+  },
+  {
     id: '2026-11-02',
     date: '2026-11-02',
     title: 'Dither dots, and Hueloop on your phone: wallpapers, story videos and a quicker start',

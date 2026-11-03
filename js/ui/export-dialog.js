@@ -9,7 +9,8 @@ import {
 } from '../export.js';
 import { luminance } from '../color-names.js';
 import { buildModel, sampleGrid, gridFor, generate, CODE_FORMATS, aiPrompt } from '../codegen.js';
-import { encodeShare, hydrate, clone } from '../state.js';
+import { hydrate, clone } from '../state.js';
+import { shareUrl } from '../share-link.js';
 import { startJob } from './background-job.js';
 import { offerShowcase } from '../showcase.js';
 import { claudeBrief, lookFromPrompt, CLAUDE_TARGETS } from '../claude-brief.js';
@@ -1331,14 +1332,20 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   }
 
   async function copyLink() {
-    const url = `${location.origin}${location.pathname}#${await encodeShare(store.state)}`;
+    // A short link (hueloop.app/d/<code>) when the server can keep it, else the long one. Safari
+    // only lets a click copy right away, so the link goes to the clipboard as a promise there.
+    const link = shareUrl(store.state);
     try {
-      await navigator.clipboard.writeText(url);
+      if (window.ClipboardItem && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((u) => new Blob([u], { type: 'text/plain' })) })]);
+      } else await navigator.clipboard.writeText(await link);
+      const url = await link;
+      const short = url.includes('/d/') ? ` · ${url.replace(/^https?:\/\//, '')}` : '';
       toast(store.state.image.on && store.state.image.asset
-        ? 'Share link copied. Your picture isn’t included; save a .json project to keep it.'
-        : 'Share link copied', { ms: 4000 });
+        ? `Share link copied${short}. Your picture isn’t included; save a .json project to keep it.`
+        : `Share link copied${short}`, { ms: 4000 });
     } catch {
-      window.prompt('Copy this link:', url);
+      window.prompt('Copy this link:', await link);
     }
   }
 
