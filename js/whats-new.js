@@ -9,9 +9,14 @@ export const RELEASES = [
   {
     id: '2026-11-03',
     date: '2026-11-03',
-    title: 'Short share links',
-    summary: 'Copy share link now gives a short link, like hueloop.app/d/AbC12xY, instead of one thousands of characters long.',
+    title: 'Short share links, and style presets up to several times faster',
+    summary: 'Copy share link now gives a short link, like hueloop.app/d/AbC12xY, instead of one thousands of characters long. And presets in a style (Watercolor, Paper, Analog, Grunge, Relief, Dither dots and more) play much more smoothly.',
     items: [
+      {
+        icon: 'gauge', tone: 'mint', title: 'Style presets play smoothly',
+        short: 'Watercolor, Paper, Analog, Grunge, Relief, Sky, Dither dots and the other styles draw up to several times faster.',
+        text: 'Presets in a style (Watercolor like Garden Wash, Paper, Paper sheet, Analog, Grunge, Relief, Ocean, Sky, Aurora, Mist, Silk, Folds, Dither dots…) were drawn with the code of every style at once, and a graphics chip budgets for the heaviest code in a shader even where it never runs. Now each style is drawn with only its own: in our tests the same frames came out 5 to 14 times faster, so they play smoothly on more laptops and PCs, and look exactly the same.',
+      },
       {
         icon: 'share', tone: 'blue', title: 'Short share links',
         short: 'hueloop.app/d/AbC12xY instead of a link thousands of characters long.',
