@@ -1137,7 +1137,12 @@ async function main() {
   // late: later than the display's own pace, learned from the quickest frames seen. A laptop saving
   // power may hold every page to 30 frames a second, and that says nothing about the design being
   // slow, so it no longer blurs the preview. Paused or still, the preview is always drawn at full
-  // resolution, and a new preset starts again from full resolution.
+  // resolution. Frames are measured about every half second (not every 30 frames, which on a slow
+  // machine meant seconds of stutter before anything changed), the slowest frame of each measure
+  // (a hitch: a shader being built, the tab coming back) isn't counted, and a new preset starts from a little above the
+  // last one's resolution instead of from full: on a computer that needed a smaller preview, every
+  // preset opened at full size used to stutter until it was measured again.
+  const QUALITY_MIN = 0.4;
   let quality = 1;
   let pace = 0; // the display's frame interval (seconds), 0 until measured
   let lastPanelSync = 0;
@@ -1145,6 +1150,7 @@ async function main() {
   let acc = 0;
   let frames = 0;
   let fastest = 1;
+  let slowest = 0;
   const qualityEl = $('quality');
 
   // Ambient light: a tiny copy of the preview, blurred behind the glass panels. Bright designs
@@ -1306,10 +1312,11 @@ async function main() {
     const duration = s.anim.duration;
     if (ui.previewFresh) {
       ui.previewFresh = false;
-      quality = 1;
+      quality = Math.min(1, quality * 1.25);
       acc = 0;
       frames = 0;
       fastest = 1;
+      slowest = 0;
     }
     const live = playing && !exporting && s.output === 'motion';
     if (live) {
@@ -1319,18 +1326,21 @@ async function main() {
       acc += dt;
       frames++;
       fastest = Math.min(fastest, dt);
-      if (frames >= 30) {
-        const avg = acc / frames;
+      slowest = Math.max(slowest, dt);
+      if (frames >= 30 || (frames >= 6 && acc >= 0.45)) {
+        // Leaving out the slowest frame: one hitch isn't the design being slow.
+        const avg = (acc - slowest) / (frames - 1);
         // The pace follows the quickest frames, and slowly lets go of an old quicker one (a
         // display that has started saving power).
         pace = pace ? Math.min(Math.max(fastest, 1 / 240), pace * 1.04) : Math.max(fastest, 1 / 240);
-        if (avg > Math.max(0.021, pace * 1.45) && quality > 0.5) {
+        if (avg > Math.max(0.021, pace * 1.45) && quality > QUALITY_MIN) {
           // The work grows with the pixels (quality squared): aim straight for the pace.
-          quality = Math.max(0.5, quality * Math.min(0.92, Math.max(0.7, Math.sqrt((pace * 1.2) / avg))));
+          quality = Math.max(QUALITY_MIN, quality * Math.min(0.92, Math.max(0.7, Math.sqrt((pace * 1.2) / avg))));
         } else if (avg < pace * 1.15 && quality < 1) quality = Math.min(1, quality * 1.1);
         acc = 0;
         frames = 0;
         fastest = 1;
+        slowest = 0;
       }
     }
     tickAmbient(now);
