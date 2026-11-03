@@ -7909,7 +7909,8 @@ void main() {
    * the blur is wide, so drawing the scene that much smaller looks the same and spares most of its
    * work; a level is kept in hand so fine lines and sparkles don't shimmer. Not when part of the
    * picture stays sharp (a blur focus, or a zoom or spin blur without a plain blur, sharp at its
-   * center) or something reads the sharp scene (dots take their colors from it).
+   * center) or something reads the sharp scene (dots take their colors from it; soft focus and
+   * glow read it at their own, lower, levels).
    */
   _sceneShrink(state, feat, height) {
     const d = state.distort;
@@ -7919,7 +7920,13 @@ void main() {
     // The radius each blur reads its mip level by (postBlur): the smallest any pixel gets.
     let r = rad / 4;
     if (len > 0.5) r = d.motionMode === 'zoom' || d.motionMode === 'spin' ? rad / 2.5 : Math.max(rad, len / 10) / 2.5;
-    return Math.max(0, Math.min(3, Math.floor(Math.log2(Math.max(r, 1))) - 1));
+    let lod = Math.log2(Math.max(r, 1));
+    // Soft focus and glow read the scene again at their own levels (blurAt), soft focus in place of
+    // the blur: the smallest level read is what counts.
+    const e = state.effects;
+    if ((e.soft || 0) > 0) lod = Math.min(lod, Math.max(e.soft * 5, 1));
+    if ((e.glow || 0) > 0) lod = Math.min(lod, 2.5 + (e.glowRadius || 0) * 4);
+    return Math.max(0, Math.min(3, Math.floor(lod) - 1));
   }
 
   _ensureTarget(w, h) {
