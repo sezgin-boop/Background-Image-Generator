@@ -1165,6 +1165,14 @@ select:focus, .text-input:focus { box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.2)
 .lead { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .uses { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .uses b { color: var(--text-2); font-weight: 600; }
+.uses a, .live-steps a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
+/* Live wallpaper on a Mac: Plash's steps, and the link once made (js/ui/export-dialog.js). */
+.live-steps { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); font-size: 13px; line-height: 1.55; color: var(--text-2); }
+.live-steps ol { margin: 6px 0 8px; padding-left: 20px; }
+.live-steps .note { margin: 0; }
+.live-link { display: flex; gap: 8px; margin: 0 0 14px; }
+.live-link[hidden] { display: none; }
+.live-link .live-url { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; }
 .progress { display: flex; align-items: center; gap: 10px; }
 .progress-track { flex: 1; height: 6px; border-radius: 3px; background: var(--field); overflow: hidden; }
 .progress-bar { width: 0; height: 100%; background: var(--grad); } /* no transition: during a render frames are rare, and each update would restart it from 0 */

@@ -16,6 +16,7 @@ import { offerShowcase } from '../showcase.js';
 import { claudeBrief, lookFromPrompt, CLAUDE_TARGETS } from '../claude-brief.js';
 import { proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT, FREE_MAX_FPS, FREE_VIDEO_QUALITY, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
+import { track } from '../track.js';
 import { ALL_SIZES } from '../presets.js';
 import { PLATFORMS, ALL_PLATFORMS, ratioLabel, recommendedLength, lengthOptions, brandMark, BRAND_BG } from '../social.js';
 
@@ -664,23 +665,43 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   const pageFields = h('div', { class: 'tab-stack page-fields' },
     pageInput('pageHeadline', 'Headline', 90), pageInput('pageText', 'Text', 200), pageInput('pageButton', 'Button', 40), pageInput('pageLink', 'Button link', 300),
     h('p', { class: 'note' }, 'The text turns white or dark to stay readable on your design. Open the file in any editor to change it later.'));
+  // A Mac can't use a web page (or a video) as its wallpaper by itself, and Plash, the free app
+  // that can, takes an address rather than a file: so on a Mac the tab leads with a link
+  // (hueloop.app/live/<code>, functions/api/live) and how to use it.
+  const onMac = /Macintosh|Mac OS X/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
+  const PLASH = 'https://apps.apple.com/app/plash/id1494023538';
+  const LIVELY = 'https://www.rocksdanister.com/lively/';
+  const liveUrl = h('input', { type: 'text', class: 'text-input live-url', readonly: '', 'aria-label': 'Live wallpaper link', onfocus: (e) => e.target.select() });
+  const liveCopy = h('button', { type: 'button', class: 'btn', onclick: () => copyText(liveUrl.value, 'Link copied') }, icon('copy', 16), 'Copy');
+  const liveBox = h('div', { class: 'live-link', hidden: '' }, liveUrl, liveCopy);
+  const macSteps = h('div', { class: 'live-steps' },
+    h('b', null, 'On a Mac'),
+    h('ol', null,
+      h('li', null, 'Get ', h('a', { href: PLASH, target: '_blank', rel: 'noopener' }, 'Plash'), ', free on the Mac App Store.'),
+      h('li', null, 'Press ', h('b', null, 'Get link'), ' below: the link is copied.'),
+      h('li', null, 'In Plash (in the menu bar), choose ', h('b', null, 'Add Website'), ', paste the link and press Add.')),
+    h('p', { class: 'note' }, 'A Mac can only use a picture as wallpaper by itself. For a still one, download an Image and pick it in System Settings › Wallpaper › Add Photo.'));
   const wallTab = h('div', { class: 'tab-pane' },
-    h('p', { class: 'lead' }, 'A single, self-contained HTML file that renders your background live on the GPU — infinitely, at any screen size, in a few hundred KB.'),
+    h('p', { class: 'lead' }, 'Your background, live on your screen: a link to paste into a wallpaper app, or a single self-contained HTML file that renders it on the GPU at any screen size, in a few hundred KB.'),
+    onMac ? macSteps : null,
+    liveBox,
     field('Make', wKind.el),
     pageFields,
     field('Max resolution', wMax.el),
     field('Frame-rate cap', wFps.el),
     h('ul', { class: 'uses' },
-      h('li', null, h('b', null, 'Windows'), ' — Lively Wallpaper or Wallpaper Engine (web wallpaper)'),
-      h('li', null, h('b', null, 'macOS'), ' — Plash, or any “web page as wallpaper” app'),
-      h('li', null, h('b', null, 'Streaming & signage'), ' — OBS browser source, lobby screens, kiosks'),
-      h('li', null, h('b', null, 'Websites'), ' — host it and embed with an <iframe> as a hero background')));
+      h('li', null, h('b', null, 'macOS'), ' — ', h('a', { href: PLASH, target: '_blank', rel: 'noopener' }, 'Plash'), ' (free): Add Website, then paste the link from Get link'),
+      h('li', null, h('b', null, 'Windows'), ' — ', h('a', { href: LIVELY, target: '_blank', rel: 'noopener' }, 'Lively Wallpaper'), ' (free): add the link or the .html file; or Wallpaper Engine (web wallpaper)'),
+      h('li', null, h('b', null, 'Streaming & signage'), ' — OBS browser source, lobby screens, kiosks: the link or the file'),
+      h('li', null, h('b', null, 'Websites'), ' — embed the link with an <iframe> as a hero background')));
+  const linkBtn = h('button', { type: 'button', class: `btn${onMac ? ' primary' : ''}`, onclick: needPro(wallReason, () => doLiveLink()) }, icon('globe', 16), 'Get link', onMac ? wallLock : null);
   const wallFoot = h('div', { class: 'export-foot' },
     h('div', { class: 'foot-row' },
-      h('div', { class: 'foot-info' }, 'One .html file · renders live on the GPU'),
+      h('div', { class: 'foot-info' }, onMac ? 'A link for Plash, or one .html file' : 'One .html file, or a link · renders live on the GPU'),
       h('div', { class: 'foot-actions' },
         h('button', { type: 'button', class: 'btn', onclick: needPro(wallReason, () => doHTML(true)) }, icon('eye', 16), 'Preview'),
-        h('button', { type: 'button', class: 'btn primary', onclick: needPro(wallReason, () => doHTML(false)) }, icon('download', 16), 'Download .html', wallLock))));
+        linkBtn,
+        h('button', { type: 'button', class: `btn${onMac ? '' : ' primary'}`, onclick: needPro(wallReason, () => doHTML(false)) }, icon('download', 16), 'Download .html', onMac ? null : wallLock))));
 
   // ---- Code tab: the design as CSS, Tailwind, SVG, React, SwiftUI, Flutter, tokens, an embed or an AI prompt
   const codeFmt = seg(CODE_FORMATS.map((f) => ({ value: f.value, label: f.label })), get('codeFmt'), set('codeFmt'));
@@ -1328,6 +1349,50 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       if (await downloadBlob(blob, `${slug(store.state.name)}-${page ? 'page' : 'live'}.html`)) {
         toast(`Saved ${page ? 'web page' : 'live wallpaper'} · ${(blob.size / 1024).toFixed(0)} KB`);
       }
+    }
+  }
+
+  /**
+   * Put the live wallpaper online and copy its address (hueloop.app/live/<code>), for apps that take
+   * a web address: Plash on a Mac, Lively on Windows. Safari only lets a click copy right away, so
+   * the link goes to the clipboard as a promise there.
+   */
+  async function doLiveLink() {
+    const lic = pro?.license;
+    const link = (async () => {
+      const blob = await exportHTML(store.state, { maxSide: prefs.wmax, fps: prefs.wfps, loopT: getLoopT(), page: prefs.wkind === 'page' ? pageSpec() : null });
+      const res = await fetch('/api/live', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ html: await blob.text(), key: lic?.key || '', token: lic?.token || '' }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!data?.ok) throw new Error(data?.error || 'Couldn’t put it online. Please try again, or download the file.');
+      return `${location.origin}/live/${data.id}`;
+    })();
+    linkBtn.disabled = true;
+    let copied = false;
+    try {
+      if (window.ClipboardItem && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((u) => new Blob([u], { type: 'text/plain' })) })]);
+        copied = true;
+      } else {
+        await navigator.clipboard.writeText(await link);
+        copied = true;
+      }
+    } catch {
+      /* not copied: the link is still shown to copy by hand */
+    }
+    try {
+      const url = await link;
+      liveUrl.value = url;
+      liveBox.hidden = false;
+      track(onMac ? 'live_link_mac' : 'live_link');
+      toast(copied ? `Link copied${onMac ? ' · paste it into Plash › Add Website' : ''}` : 'Your link is ready: copy it from the box', { ms: 5000 });
+    } catch (e) {
+      toast(e.message, { error: true, ms: 6000 });
+    } finally {
+      linkBtn.disabled = false;
     }
   }
 

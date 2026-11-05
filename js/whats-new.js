@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-05',
+    date: '2026-11-05',
+    title: 'Live wallpapers on a Mac',
+    summary: 'Live wallpaper now gives you a link to paste into Plash, the free Mac app that puts a web page behind your desktop, so your background can move on a Mac too.',
+    items: [
+      {
+        icon: 'globe', tone: 'violet', title: 'Live wallpapers on a Mac',
+        short: 'Get link, then paste it into Plash (free): your background moves behind your desktop.',
+        text: 'A Mac can only use a picture as its wallpaper by itself, and the free app that can show a live one, Plash, takes a web address rather than a file, so the .html file couldn’t be used there. Export › Live wallpaper now has Get link: it puts your live wallpaper online at a short address (hueloop.app/live/…) and copies it. On a Mac, get Plash from the Mac App Store, choose Add Website in its menu and paste the link. The link also works in Lively Wallpaper on Windows, in OBS and as an <iframe> on a website. It plays just your background, full screen, and the same design always gets the same link. Part of Pro, like the live wallpaper file.',
+        try: { type: 'export', tab: 'wallpaper', label: 'Get a link' },
+      },
+    ],
+  },
+  {
     id: '2026-11-03',
     date: '2026-11-03',
     title: 'Short share links, and a smoother studio: style presets and the slowest presets sped up',
