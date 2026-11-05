@@ -1,5 +1,6 @@
 // Checks live wallpaper links (functions/api/live and functions/live/[code].js) on a real SQLite
-// database standing in for D1, with a signing key made for the test: a Pro license's live wallpaper
+// database standing in for D1, with a signing key made for the test (and, without one, a stand-in for
+// Lemon Squeezy's license check): a Pro license's live wallpaper
 // is kept under a code, the same file gets the same code, /live/<code> serves it sandboxed (so it
 // can't reach hueloop.app's cookies or storage), an unknown code says it's gone, and a request
 // without a valid Pro token, a page that isn't a Hueloop live wallpaper, or one from another site
@@ -63,6 +64,20 @@ stale.exp = Date.now() - 1000;
 check((await post({ html, key, token: `${Buffer.from(JSON.stringify(stale)).toString('base64url')}.${token.split('.')[1]}` })).status === 403, 'and one changed to look valid');
 check((await post({ html: '<!doctype html><script>alert(1)</script>', key, token })).status === 400, 'a page that isn’t a Hueloop live wallpaper is turned away');
 check((await post({ html, key, token }, { headers: { Origin: 'https://example.com' } })).status === 403, 'so is a request from another site');
+
+// Where the server has no signing key, the key itself is checked with Lemon Squeezy (a stand-in here).
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  if (!String(url).includes('/licenses/validate')) return realFetch(url, init);
+  const k = new URLSearchParams(init.body).get('license_key');
+  const ok = k === key;
+  return new Response(JSON.stringify({ valid: ok, license_key: ok ? { status: 'active', test_mode: false } : null, meta: { store_id: 482323, product_id: 1385870, product_name: 'Hueloop Pro', variant_name: 'Default' } }));
+};
+const noSigner = { DB: env.DB };
+const viaLs = await post({ html: html.replace('Copper', 'Sage'), key, token: '' }, { e: noSigner });
+check(viaLs.status === 200 && viaLs.data.id, 'without a signing key, a Pro key checked with Lemon Squeezy gets a code');
+check((await post({ html, key: 'WRONG-KEY-0000', token: '' }, { e: noSigner })).status === 403, 'and a key Lemon Squeezy doesn’t know is turned away');
+globalThis.fetch = realFetch;
 const off = await post({ html, key, token }, { e: {} });
 check(off.status === 503, 'without the database it says so (the studio then offers the file)');
 

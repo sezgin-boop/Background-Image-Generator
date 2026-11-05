@@ -1364,7 +1364,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       const res = await fetch('/api/live', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ html: await blob.text(), key: lic?.key || '', token: lic?.token || '' }),
+        body: JSON.stringify({ html: await blob.text(), key: lic?.key || '', token: lic?.token || '', instanceId: lic?.instanceId || '' }),
       });
       const data = await res.json().catch(() => null);
       if (!data?.ok) throw new Error(data?.error || 'Couldn’t put it online. Please try again, or download the file.');

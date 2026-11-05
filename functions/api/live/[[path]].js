@@ -5,14 +5,16 @@
 //
 //   POST /api/live {html, key, token} → {ok, id}   the same file always gets the same code
 //
-// Live wallpapers are part of Pro: the request carries the license key and the token the license
-// server signed for it (functions/api/license.js signToken), checked here with that key's public
-// half. Each license can put up PER_DAY a day.
+// Live wallpapers are part of Pro, checked the quickest way that works (proKey): the token the
+// license server signed for the key (functions/api/license.js signToken, checked with the signing
+// key's public half, when LICENSE_SIGNING_KEY is set), else the key itself with Lemon Squeezy, else
+// the signed-in account's Pro. Each license can put up PER_DAY a day.
 //
-// Settings: DB (the D1 database shared with accounts) and LICENSE_SIGNING_KEY. Without either,
-// POST answers 503 and the studio says to download the file instead.
+// Settings: DB (the D1 database shared with accounts). Without it, POST answers 503 and the studio
+// says to download the file instead.
 
-import { fromOwnSite, sha256Hex, isKey } from '../license.js';
+import { fromOwnSite, sha256Hex, isKey, checkLicense } from '../license.js';
+import { currentUser } from '../account/[[path]].js';
 
 const SCHEMA = 'CREATE TABLE IF NOT EXISTS live (id TEXT PRIMARY KEY, html TEXT NOT NULL, kh TEXT NOT NULL, created INTEGER NOT NULL)';
 let schemaReady = null;
@@ -52,6 +54,24 @@ export async function tokenOk(env, key, token) {
   }
 }
 
+/**
+ * The Pro license behind a request (its key), or '' when there is none: a signed token for the
+ * key, the key checked with Lemon Squeezy, or the signed-in account's own license.
+ */
+export async function proKey(env, request, { key, token, instanceId } = {}) {
+  if (await tokenOk(env, key, token)) return key;
+  if (isKey(key)) {
+    try {
+      const r = await checkLicense(env, 'validate', key, { instanceId: typeof instanceId === 'string' ? instanceId.slice(0, 100) : '' });
+      if (r.valid) return key;
+    } catch {
+      /* Lemon Squeezy didn't answer: try the account */
+    }
+  }
+  const user = env.DB ? await currentUser(env.DB, request).catch(() => null) : null;
+  return user?.license_key && user.license_valid ? user.license_key : '';
+}
+
 /** The file's code: its SHA-256 in base 62, as long as asked. */
 async function codeOf(html, length) {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html)));
@@ -75,18 +95,19 @@ export async function loadLive(env, id) {
 export async function onRequest({ request, env, params }) {
   if (request.method !== 'POST' || (params?.path || []).length) return json({ ok: false, error: 'Not found' }, 404);
   if (!fromOwnSite(request)) return json({ ok: false, error: 'Not allowed' }, 403);
-  if (!env.DB || !env.LICENSE_SIGNING_KEY) return json({ ok: false, error: 'Live wallpaper links aren’t available right now. Download the file instead.' }, 503);
+  if (!env.DB) return json({ ok: false, error: 'Live wallpaper links aren’t available right now. Download the file instead.' }, 503);
   let body;
   try {
     body = JSON.parse((await request.text()).slice(0, MAX + 4000));
   } catch {
     return json({ ok: false, error: 'Bad request' }, 400);
   }
-  if (!(await tokenOk(env, body?.key, body?.token))) return json({ ok: false, error: 'Live wallpapers are part of Pro.', reason: 'pro' }, 403);
   if (!isLiveHtml(body?.html)) return json({ ok: false, error: 'That isn’t a Hueloop live wallpaper.' }, 400);
+  const key = await proKey(env, request, body || {});
+  if (!key) return json({ ok: false, error: 'Live wallpapers are part of Pro.', reason: 'pro' }, 403);
   try {
     await ready(env.DB);
-    const kh = (await sha256Hex(body.key)).slice(0, 32);
+    const kh = (await sha256Hex(key)).slice(0, 32);
     for (let length = 10; length <= 16; length += 2) {
       const id = await codeOf(body.html, length);
       const row = await env.DB.prepare('SELECT html FROM live WHERE id = ?').bind(id).first();
