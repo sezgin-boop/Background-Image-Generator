@@ -96,6 +96,14 @@
   ! X-Frame-Options
   ! Content-Security-Policy
   Cache-Control: public, max-age=0, must-revalidate
+# A live wallpaper kept online (functions/live/[code].js): sandboxed, so it runs as a page from
+# nowhere and can't reach hueloop.app's cookies or storage, whatever it holds; and any site may
+# frame it (it's meant to sit behind a website or in a wallpaper app). Set here because these rules
+# replace a function's own headers.
+/live/*
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Content-Security-Policy: sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox
 # The After Effects panel, to download (tools/pack-after-effects.mjs).
 /downloads/*
   Cache-Control: no-cache
