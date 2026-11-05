@@ -16,6 +16,7 @@ import { hydrate, clone } from '/js/state.js';
 import { PALETTES, applyPalette } from '/js/palettes.js';
 import { REELS } from './reels.js';
 import { drawWordmark } from './brand.js';
+import { encodeReel, save, picture } from './encode.js';
 
 const W = 1080;
 const H = 1920;
@@ -623,38 +624,6 @@ function draw(t) {
   }
 }
 
-async function encode() {
-  const { Muxer, ArrayBufferTarget } = await import('/vendor/mp4-muxer.mjs');
-  const target = new ArrayBufferTarget();
-  const muxer = new Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
-  let err = null;
-  const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { err = e; } });
-  const config = { codec: 'avc1.640033', width: W, height: H, bitrate: 16e6, framerate: FPS, bitrateMode: 'constant' };
-  const ok = await VideoEncoder.isConfigSupported(config);
-  enc.configure(ok.supported ? config : { ...config, codec: 'avc1.4d0033' });
-  const frames = Math.round(TOTAL * FPS);
-  for (let i = 0; i < frames; i++) {
-    if (err) throw err;
-    draw(i / FPS);
-    const f = new VideoFrame(out, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
-    enc.encode(f, { keyFrame: i % 60 === 0 });
-    f.close();
-    while (enc.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 2));
-    window.__progress = (i + 1) / frames;
-  }
-  await enc.flush();
-  muxer.finalize();
-  return new Blob([target.buffer], { type: 'video/mp4' });
-}
-
-function save(blob, file) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = file;
-  document.body.append(a);
-  a.click();
-}
-
 window.__run = async () => {
   await document.fonts.ready;
   await Promise.all(['900 40px Outfit', '800 40px Outfit', '700 40px Inter', '600 40px Inter'].map((f) => document.fonts.load(f)));
@@ -663,14 +632,14 @@ window.__run = async () => {
   if (q.get('at')) {
     for (const t of q.get('at').split(',').map(Number)) {
       draw(t);
-      save(await new Promise((r) => out.toBlob(r, 'image/png')), `${name}-at-${t}s.png`);
+      save(await picture(out), `${name}-at-${t}s.png`);
     }
     return { seconds: TOTAL };
   }
   // The cover: the hook, fully on screen.
   draw(reel.hook.cover ?? Math.min(reel.hookSeconds - 0.35, 1.6));
-  save(await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.92)), `hueloop-reel-${name}-cover.jpg`);
-  save(await encode(), `hueloop-reel-${name}.mp4`);
+  save(await picture(out, 'image/jpeg', 0.92), `hueloop-reel-${name}-cover.jpg`);
+  save(await encodeReel(out, draw, TOTAL, FPS), `hueloop-reel-${name}.mp4`);
   return { seconds: TOTAL };
 };
 window.__ready = true;
