@@ -18,7 +18,20 @@
 //   { preset, line, y (where the line sits, a share of the height: 0.42 unless it's busy there),
 //   caption }. The words are white, or dark on a light background.
 //
+// 'drop': a group of new presets (tools/posts/groups.js) the way asset packs get shared: a hook in
+//   big words over the presets flashing by, then each one full screen with its number, cut on the
+//   beat (zoom punch, whip, glitch, a flash at each cut, story bars along the top), one recolored
+//   in quick flashes, and a grid of them all asking which number. "drop-<group>"; "drop-<group>-b"
+//   is the same with another hook (rate them 1 to 10), to post both and keep what works. Words stay
+//   out of the parts Instagram and TikTok cover; a "wait for 07" teaser points ahead to the best one;
+//   two show what they're for (a lock screen, a title); and the end zooms into the first, how the
+//   reel opens, so it plays again without a seam.
+//   { group, hook: [line, line], mark (words with a marker behind them), sticker, presets (ids, in
+//   order), featured (the one recolored), palettes, ask, cta, caption }.
+//
 // Each has a caption: the post's words, written to CAPTIONS.txt next to the videos.
+
+import { GROUPS } from '../posts/groups.js';
 
 const BIO = 'The free website is in my bio 🔗';
 const MOOD_TAGS = '#aesthetic #aestheticvideo #moodvideo #quotes #hueloop';
@@ -109,3 +122,62 @@ Send this to someone who's been comparing themselves lately.
 ${MOOD_TAGS}`,
   },
 };
+
+/** Words split into two lines as even as can be (so they can stay big). */
+function balance(str) {
+  const w = str.split(' ');
+  let best = [str];
+  let diff = Infinity;
+  for (let i = 1; i < w.length; i++) {
+    const a = w.slice(0, i).join(' ');
+    const b = w.slice(i).join(' ');
+    if (Math.abs(a.length - b.length) < diff) {
+      diff = Math.abs(a.length - b.length);
+      best = [a, b];
+    }
+  }
+  return best;
+}
+
+// A 'drop' reel for each group of new presets.
+for (const [key, g] of Object.entries(GROUPS)) {
+  const fav = g.featured.map((f) => f.id);
+  NATIVE[`drop-${key}`] = {
+    kind: 'drop',
+    group: key,
+    hook: [...balance(`${g.count} ${g.noun}`), 'that loop forever'],
+    mark: 'loop forever',
+    sticker: 'FREE',
+    presets: g.mosaic.slice(0, 10),
+    featured: fav[0],
+    palettes: g.palettes,
+    ask: 'Which number? 👇',
+    cta: 'free on the website in my bio',
+    caption: `${g.count} new ${g.noun} that loop forever ${g.emoji}
+
+${g.what}, all animated. Which number would you use? Tell me in the comments 👇
+
+Change them to any colors and download them as video loops for your edits, posts and wallpapers.
+
+${BIO}
+
+${g.tags}`,
+  };
+  // The same reel with another hook, to post both and keep what works: asking for ratings.
+  NATIVE[`drop-${key}-b`] = {
+    ...NATIVE[`drop-${key}`],
+    hook: ['Rate these', ...balance(`${g.count} ${g.noun}`), 'from 1 to 10'],
+    mark: '1 to 10',
+    ask: 'Rate them 1–10 👇',
+    caption: `Rate these ${g.count} ${g.noun} from 1 to 10 ${g.emoji}
+
+${g.what}, all animated and looping forever. Tell me your ratings in the comments 👇
+
+Change them to any colors and download them as video loops for your edits, posts and wallpapers.
+
+${BIO}
+
+${g.tags}`,
+  };
+}
+
