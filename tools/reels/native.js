@@ -216,7 +216,8 @@ const back = (x) => {
   x = Math.min(1, Math.max(0, x));
   return 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
 };
-const DROP = { hook: 1.8, beat: 0.8, use: 2.0, color: 2.4, end: 3.0, zoom: 0.45 };
+// The end holds the grid and fades out slowly (a calm ending, not a jump into one preset).
+const DROP = { hook: 1.8, beat: 0.8, use: 2.0, color: 2.4, end: 4.0, fade: 1.3 };
 // Instagram and TikTok cover the top (the header) and the bottom (the caption and the name) of a
 // reel, and the right edge (the buttons): words stay between these.
 const SAFE = { top: 200, bottom: 1340 };
@@ -564,6 +565,12 @@ function dropEnd(t, tl) {
   const ch = H / rows;
   ctx.fillStyle = '#060609';
   ctx.fillRect(0, 0, W, H);
+  // The whole grid eases back a little over the end, slowly.
+  const settle = 1 - 0.035 * ease(u / DROP.end);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(settle, settle);
+  ctx.translate(-W / 2, -H / 2);
   reel.presets.forEach((id, j) => {
     const k = back((u - j * 0.045) / 0.32);
     if (k <= 0) return;
@@ -587,10 +594,11 @@ function dropEnd(t, tl) {
     ctx.fillText(String(j + 1), b.x + 50, b.y + 52);
     ctx.restore();
   });
+  ctx.restore();
   // The question, over the middle.
   const q = back((u - 0.35) / 0.35);
   if (q > 0) {
-    const pulse = 1 + 0.04 * Math.sin(Math.max(0, u - 0.8) * Math.PI * 2.2);
+    const pulse = 1 + 0.025 * Math.sin(Math.max(0, u - 0.8) * Math.PI * 1.2);
     ctx.save();
     ctx.translate(W / 2, H / 2 - 30);
     ctx.scale(q * pulse, q * pulse);
@@ -613,25 +621,11 @@ function dropEnd(t, tl) {
   pillText(reel.cta, W / 2, H / 2 + 130, { font: '700 42px Inter', fill: 'rgba(8, 8, 14, 0.78)', alpha: c2, dy: (1 - c2) * 24 });
   const c3 = ease((u - 0.9) / 0.3);
   pillText('follow for the next drop', W / 2, H / 2 + 228, { font: '600 34px Inter', fill: 'rgba(8, 8, 14, 0.6)', color: 'rgba(255, 255, 255, 0.88)', alpha: c3, h: 70, padX: 30 });
-  // Into the first one, which is how the reel opens: it plays again without a seam.
-  const z = (u - (DROP.end - DROP.zoom)) / DROP.zoom;
-  if (z > 0) {
-    const k = ease(z);
-    const b = { x: 6, y: 6, w: W / cols - 12, h: ch - 12 };
-    const box = { x: b.x * (1 - k), y: b.y * (1 - k), w: b.w + (W - b.w) * k, h: b.h + (H - b.h) * k };
-    const s0 = designAt(reel.presets[0], W, H);
-    const size = { width: s0.canvas.width, height: s0.canvas.height };
-    renderFrame(gl, s0, (t / (s0.anim.duration || 12)) % 1, size);
-    // Cropped to the box's shape (cover), as the cell showed it.
-    const ar = box.w / box.h;
-    const sw = Math.min(size.width, size.height * ar);
-    const sh = sw / ar;
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(box.x, box.y, box.w, box.h, 22 * (1 - k));
-    ctx.clip();
-    ctx.drawImage(gl.canvas, (size.width - sw) / 2, (size.height - sh) / 2, sw, sh, box.x, box.y, box.w, box.h);
-    ctx.restore();
+  // A slow fade out at the very end.
+  const f = ease((u - (DROP.end - DROP.fade)) / DROP.fade);
+  if (f > 0) {
+    ctx.fillStyle = `rgba(6, 6, 9, ${f})`;
+    ctx.fillRect(0, 0, W, H);
   }
 }
 
