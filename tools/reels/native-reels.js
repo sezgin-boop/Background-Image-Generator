@@ -21,11 +21,11 @@
 // 'drop': a group of new presets (tools/posts/groups.js) the way asset packs get shared: a hook in
 //   big words over the presets flashing by, then each one full screen with its number, cut on the
 //   beat (zoom punch, whip, glitch, a flash at each cut, story bars along the top), one recolored
-//   in quick flashes, and a grid of them all asking which number. "drop-<group>"; "drop-<group>-b"
-//   is the same with another hook (rate them 1 to 10), to post both and keep what works. Words stay
-//   out of the parts Instagram and TikTok cover; a "wait for 07" teaser points ahead to the best one;
-//   two show what they're for (a lock screen, a title); and the end zooms into the first, how the
-//   reel opens, so it plays again without a seam.
+//   in quick flashes, and a grid of them all asking which number. "drop-<group>". Words stay out of
+//   the parts Instagram and TikTok cover; a "wait for 07" teaser points ahead to the best one; two
+//   show what they're for (a lock screen, a title). The end is calm: the grid holds, eases back a
+//   little and fades out slowly. (Chosen by the owner: hook A, "… that loop forever" and "Which
+//   number?"; no zoom back into a preset at the end, which looked like a click on it.)
 //   { group, hook: [line, line], mark (words with a marker behind them), sticker, presets (ids, in
 //   order), featured (the one recolored), palettes, ask, cta, caption }.
 //
@@ -156,22 +156,6 @@ for (const [key, g] of Object.entries(GROUPS)) {
     caption: `${g.count} new ${g.noun} that loop forever ${g.emoji}
 
 ${g.what}, all animated. Which number would you use? Tell me in the comments 👇
-
-Change them to any colors and download them as video loops for your edits, posts and wallpapers.
-
-${BIO}
-
-${g.tags}`,
-  };
-  // The same reel with another hook, to post both and keep what works: asking for ratings.
-  NATIVE[`drop-${key}-b`] = {
-    ...NATIVE[`drop-${key}`],
-    hook: ['Rate these', ...balance(`${g.count} ${g.noun}`), 'from 1 to 10'],
-    mark: '1 to 10',
-    ask: 'Rate them 1–10 👇',
-    caption: `Rate these ${g.count} ${g.noun} from 1 to 10 ${g.emoji}
-
-${g.what}, all animated and looping forever. Tell me your ratings in the comments 👇
 
 Change them to any colors and download them as video loops for your edits, posts and wallpapers.
 
