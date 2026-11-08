@@ -260,6 +260,9 @@ try {
   await fr.locator('#toast', { hasText: /(Added to|Full quality is in) Main edit/ }).waitFor({ timeout: 600000 });
   await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
   await page.evaluate(() => { window.__selection = []; });
+  // As a person would: the panel sees the selection go (it looks about once a second) before the
+  // next choice is made.
+  await page.waitForTimeout(2500);
   s = await tracks();
   check(s.tracks.length === 6 && s.tracks[5].length >= 1 && Math.abs(s.tracks[5][0].start - 20) < 1e-6 && Math.abs(s.tracks[5].at(-1).end - 30) < 1e-6, 'Selected clips: on a new V6, from 0:20 to 0:30, under the title’s time exactly');
 
@@ -275,6 +278,30 @@ try {
   const still = s.tracks[4].filter((c) => c.start === 16);
   check(still.length === 1 && Math.abs(still[0].end - 19) < 1e-6, 'Custom: a still from 0:16 to 0:19 on V5, one clip');
   await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
+  await fr.locator('.pl-span').selectOption('all');
+
+  // A clip selected: its time is chosen for you, said so, and it goes on a free track above it.
+  await page.evaluate(() => { window.__selection = [window.__seq._tracks[4]._clips.find((c) => c.name === 'title.mov')]; });
+  await fr.locator('.pl-span option[value="picked"]:not([disabled])', { hasText: '0:20–0:30' }).waitFor({ state: 'attached', timeout: 10000 });
+  // The panel reads the selection from Premiere Pro every second or so.
+  await fr.locator('.pl-span-note', { hasText: 'title.mov' }).waitFor({ timeout: 10000 }).catch(() => {});
+  const pv = await fr.locator('.pl-span').inputValue();
+  const pn = await fr.locator('.pl-span-note').textContent();
+  check(pv === 'picked' && /title\.mov/.test(pn), `a clip selected: its time is chosen for you, and said so (${pv}: ${pn})`);
+  check(Number(await fr.locator('.pl-track').inputValue()) === -1 || Number(await fr.locator('.pl-track').inputValue()) > 4, 'and the track is one above it (V5)');
+  await page.evaluate(() => { window.__selection = []; });
+  // From the playhead (0:21): to the end of the clip under it on the highest track (the title, 0:30).
+  await page.evaluate(() => { window.__playhead = 21; });
+  await fr.locator('.pl-span option[value="playhead"]', { hasText: '0:21–0:30' }).waitFor({ state: 'attached', timeout: 10000 });
+  await fr.locator('.pl-span').selectOption('playhead');
+  check((await fr.locator('.pl-track').inputValue()) === '-1', 'From the playhead: every track has clips there, so a new track');
+  await fr.locator('.seg-btn', { hasText: 'Still image' }).click();
+  await fr.locator('#insert:has-text("Add still to sequence")').click();
+  await fr.locator('#toast', { hasText: /Still added to Main edit · V7/ }).waitFor({ timeout: 120000 });
+  s = await tracks();
+  check(s.tracks[6]?.length === 1 && Math.abs(s.tracks[6][0].start - 21) < 1e-6 && Math.abs(s.tracks[6][0].end - 30) < 1e-6, `From the playhead: a still on V7 from 0:21 to 0:30 (${JSON.stringify(s.tracks[6])})`);
+  await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
+  await page.evaluate(() => { window.__playhead = 0; });
   await fr.locator('.pl-span').selectOption('all');
 
   // Claude: between the In and Out marks. V5 has a background there now; V6 is free.

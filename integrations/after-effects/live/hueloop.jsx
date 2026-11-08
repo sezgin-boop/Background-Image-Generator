@@ -3,15 +3,19 @@
 // functions; each answers with a JSON string.
 //
 //   hlComp()     the comp that is open: its name, size, frame rate and length, and the Hueloop
-//                layer selected in it, if any (with its design, so the panel can open it again)
+//                layer selected in it, if any (with its design, so the panel can open it again);
+//                its work area (when it isn't the whole comp), the time of the other layers selected,
+//                and the playhead (with the end of the layer under it), for where the panel puts it
 //   hlFolder()   where the loops are saved: "Hueloop Backgrounds" next to the project (in
 //                Documents while the project hasn't been saved)
 //   hlComps()    every comp, with the Hueloop layers in it (for Claude, through the connector)
 //   hlLayer(o)   one Hueloop layer's design ({ compId, index })
 //   hlImport(o)  import a saved loop (and its still) into the project's "Hueloop" folder, set it to
 //                loop for the comp's whole length and put it in the comp as the bottom layer, scaled
-//                to fill; or replace a Hueloop layer's footage (the selected one, or o.layerIndex),
-//                keeping its transforms
+//                to fill; or over just a stretch of time (o.range: the work area, the selected
+//                layers' time, from the playhead), right above a layer (o.above, the selected one);
+//                or replace a Hueloop layer's footage (the selected one, or o.layerIndex), keeping
+//                its transforms
 //   hlSwap(o)    put the full-quality loop in place of the quick draft the panel placed first:
 //                every layer using it keeps its place and size on screen
 
@@ -106,7 +110,7 @@ function hlComps() {
     for (var i = 1; i <= p.numItems && list.length < 200; i++) {
       var c = p.item(i);
       if (!(c instanceof CompItem)) continue;
-      list.push({ id: c.id, name: c.name, width: c.width, height: c.height, fps: c.frameRate, duration: c.duration, active: !!active && active.id === c.id, hueloopLayers: hlLayersOf(c) });
+      list.push({ id: c.id, name: c.name, width: c.width, height: c.height, fps: c.frameRate, duration: c.duration, active: !!active && active.id === c.id, inOut: hlMarks(c), hueloopLayers: hlLayersOf(c) });
     }
     return hlJson({ comps: list, project: p.file ? p.file.name : '' });
   } catch (e) {
@@ -137,15 +141,69 @@ function hlLayer(o) {
   }
 }
 
+/** Seconds, to a thousandth (for the panel). */
+function hlSecs(t) {
+  return Math.round(Number(t) * 1000) / 1000;
+}
+
+/** The comp's work area (B and N), when it isn't the whole comp: { start, end } in seconds, or null. */
+function hlMarks(c) {
+  var a = Number(c.workAreaStart) || 0;
+  var b = a + (Number(c.workAreaDuration) || 0);
+  var half = 0.5 / c.frameRate;
+  if (!(b > a + 2 * half) || (a <= half && b >= c.duration - half)) return null;
+  return { start: hlSecs(a), end: hlSecs(Math.min(b, c.duration)) };
+}
+
+/**
+ * The time the selected layers cover (other than Hueloop's own), and the topmost of them (the
+ * background goes right above it): { start, end, above, name }, or null.
+ */
+function hlPicked(c) {
+  var sel = c.selectedLayers;
+  var start = Infinity;
+  var end = 0;
+  var top = 0;
+  var name = '';
+  for (var i = 0; i < sel.length; i++) {
+    var l = sel[i];
+    if (hlShareOf(l)) continue;
+    start = Math.min(start, l.inPoint);
+    end = Math.max(end, l.outPoint);
+    if (!top || l.index < top) {
+      top = l.index;
+      name = l.name;
+    }
+  }
+  return end > start ? { start: hlSecs(Math.max(0, start)), end: hlSecs(Math.min(end, c.duration)), above: top, name: name } : null;
+}
+
+/** Where the playhead is, and where the topmost layer under it ends (other than Hueloop's own). */
+function hlPlayhead(c) {
+  var t = Number(c.time) || 0;
+  var end = null;
+  for (var i = 1; i <= c.numLayers; i++) {
+    var l = c.layer(i);
+    if (l.enabled === false || hlShareOf(l)) continue;
+    if (l.inPoint <= t && l.outPoint > t) {
+      end = hlSecs(Math.min(l.outPoint, c.duration));
+      break;
+    }
+  }
+  return { at: hlSecs(t), end: end };
+}
+
 function hlComp() {
   try {
     var c = hlActiveComp();
     if (!c) return hlJson({ comp: null });
     var l = hlSelectedLayer(c);
+    var ph = hlPlayhead(c);
     return hlJson({
       comp: {
         id: c.id, name: c.name, width: c.width, height: c.height, fps: c.frameRate, duration: c.duration,
-        selected: l ? { name: l.name, share: hlShareOf(l) } : null
+        selected: l ? { name: l.name, share: hlShareOf(l) } : null,
+        marks: hlMarks(c), picked: hlPicked(c), playhead: ph.at, playheadEnd: ph.end
       }
     });
   } catch (e) {
@@ -243,10 +301,22 @@ function hlImport(o) {
         if (sc.numKeys === 0) sc.setValue(v.length > 2 ? [v[0] * f, v[1] * f, v[2]] : [v[0] * f, v[1] * f]);
       }
     } else {
+      // Right above a layer (the one selected), or at the bottom as the comp's background.
+      var above = o.above >= 1 && o.above <= comp.numLayers ? comp.layer(o.above) : null;
       layer = comp.layers.add(item);
-      layer.moveToEnd();
-      layer.startTime = 0;
-      if (o.image || layer.outPoint > comp.duration) layer.outPoint = comp.duration;
+      if (above) layer.moveBefore(above);
+      else layer.moveToEnd();
+      if (o.range && o.range.until > o.range.from) {
+        // Just a stretch: the loop starts from its first frame there, and ends on time.
+        var from = Math.max(0, Math.min(o.range.from, comp.duration));
+        var until = Math.max(from + 1 / comp.frameRate, Math.min(o.range.until, comp.duration));
+        layer.startTime = from;
+        layer.inPoint = from;
+        layer.outPoint = until;
+      } else {
+        layer.startTime = 0;
+        if (o.image || layer.outPoint > comp.duration) layer.outPoint = comp.duration;
+      }
       hlCover(layer, comp);
     }
     layer.name = 'Hueloop \u00b7 ' + o.name;

@@ -143,6 +143,8 @@
     this._marks = null;
     this.getInPointAsTime = function () { return at(self._marks ? self._marks[0] * TICKS : 0); };
     this.getOutPointAsTime = function () { return self._marks ? at(self._marks[1] * TICKS) : at(Number(self.end)); };
+    // The playhead (seconds; the test sets window.__playhead).
+    this.getPlayerPosition = function () { return at((window.__playhead || 0) * TICKS); };
   }
 
   var root = new Bin('Root');

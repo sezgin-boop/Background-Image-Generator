@@ -4,7 +4,9 @@
 // calls the same functions, with sequences in place of comps. Each answers with a JSON string.
 //
 //   hlComp()     the sequence that is open: its name, size, frame rate and length, its video tracks
-//                (which are empty), and the Hueloop clip selected in it, if any (with its design)
+//                (which are empty), and the Hueloop clip selected in it, if any (with its design);
+//                its In and Out marks, the time of the other clips selected (and the highest track
+//                they're on), and the playhead (with the end of the clip under it)
 //   hlFolder()   where the loops are saved: "Hueloop Backgrounds" next to the project
 //   hlImport(o)  import a saved loop (or still) into the project's "Hueloop" bin and lay it on a video
 //                track from the start of the sequence to its end, copy after copy with no gap (footage
@@ -171,7 +173,10 @@ function hlMarks(seq) {
   return { start: a, end: b };
 }
 
-/** The time the selected clips cover (other than Hueloop's own): { start, end } in ticks, or null. */
+/**
+ * The time the selected clips cover (other than Hueloop's own): { start, end } in ticks, and the
+ * highest video track they're on (the background goes on a free track above it), or null.
+ */
 function hlPicked(seq) {
   var sel;
   try {
@@ -182,13 +187,32 @@ function hlPicked(seq) {
   if (!sel || !sel.length) return null;
   var start = Infinity;
   var end = 0;
+  var top = -1;
+  var name = '';
   for (var i = 0; i < sel.length; i++) {
     var c = sel[i];
     if (!c || !c.start || hlShareOf(c)) continue;
     start = Math.min(start, Number(c.start.ticks));
     end = Math.max(end, Number(c.end.ticks));
+    if (!c.mediaType || c.mediaType === 'Video') top = Math.max(top, hlTrackOf(seq, c));
+    if (!name) name = String(c.name || '');
   }
-  return end > start ? { start: start, end: end } : null;
+  return end > start ? { start: start, end: end, track: top, name: name } : null;
+}
+
+/** Where the playhead is (ticks), and where the clip under it on the highest track ends (or null). */
+function hlPlayhead(seq) {
+  var t = 0;
+  try { t = Number(seq.getPlayerPosition().ticks) || 0; } catch (e) { /* at the start */ }
+  var vt = seq.videoTracks;
+  for (var i = vt.numTracks - 1; i >= 0; i--) {
+    var cl = vt[i].clips;
+    for (var j = 0; j < cl.numItems; j++) {
+      var c = cl[j];
+      if (Number(c.start.ticks) <= t && Number(c.end.ticks) > t && !hlShareOf(c)) return { at: t, end: Number(c.end.ticks) };
+    }
+  }
+  return { at: t, end: null };
 }
 
 function hlTrackOf(seq, clip) {
@@ -230,13 +254,15 @@ function hlComp() {
     if (!s) return hlJson({ comp: null });
     var sel = hlSelected(s);
     var picked = hlPicked(s);
+    var ph = hlPlayhead(s);
     return hlJson({
       comp: {
         id: s.sequenceID, name: s.name, width: s.frameSizeHorizontal, height: s.frameSizeVertical, fps: hlFps(s),
         duration: Number(s.end) / HL_TICKS, tracks: hlTracksOf(s),
         selected: sel.length ? { name: sel[0].clip.name, share: sel[0].share, track: sel[0].track } : null,
         marks: hlMarksSecs(s),
-        picked: picked ? { start: hlSecs(picked.start), end: hlSecs(picked.end) } : null
+        picked: picked ? { start: hlSecs(picked.start), end: hlSecs(picked.end), track: picked.track, name: picked.name } : null,
+        playhead: hlSecs(ph.at), playheadEnd: ph.end === null ? null : hlSecs(ph.end)
       }
     });
   } catch (e) {

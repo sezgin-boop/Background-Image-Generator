@@ -3,7 +3,9 @@
 // goes into the active comp, or a new one, as its bottom layer: one seamless loop rendered at the
 // comp's size and frame rate, saved next to the project (in "Hueloop Backgrounds") and set to loop
 // for the comp's whole length. Selecting a layer it added lets the panel open that design again and
-// replace it. Afterwards, a brief for Claude names the files and the layer, so Claude builds on it.
+// replace it. It can cover just a stretch: the selected layers' time (right above them), the work
+// area, or from the playhead (Length; chosen for you from what is selected and marked).
+// Afterwards, a brief for Claude names the files and the layer, so Claude builds on it.
 // Or it goes in as a still image (a PNG of its first frame), for a background that doesn't move.
 // Opened on its own (hueloop.app/ae), the page is a preview of the panel: the loop is downloaded.
 //
@@ -127,7 +129,11 @@ export function createAETarget(ctx) {
   let newFps = RATES.includes(saved.fps) ? saved.fps : 30;
   let output = saved.output === 'still' ? 'still' : 'video'; // a looping video, or a still image
   let track = null; // Premiere Pro: the video track it goes on (an index, -1 for a new one; null: the best one)
-  let span = 'all'; // Premiere Pro: how much of the timeline it covers: all, marks (In to Out), picked (the selected clips') or custom
+  // How much of the timeline it covers: all, marks (In to Out; After Effects: the work area), picked
+  // (the selected clips' or layers' time, right above them), playhead (from it to the end of the
+  // clip under it) or custom. null: chosen for you, from what is selected and marked (spanChoice).
+  let span = null;
+  let spanFor = ''; // what was selected and marked when it was picked (selectionKey): it holds only for that
   let abort = null;
   let last = null; // what was added last, for the brief
 
@@ -172,11 +178,12 @@ export function createAETarget(ctx) {
   const afterRow = h('div', { class: 'pl-edit-row pl-after', hidden: true });
   // Premiere Pro: how long it is on the timeline. (Kept, not rebuilt, so typing in it isn't cut off.)
   // Another stretch picks the track again: the lowest one free there.
-  const spanSel = h('select', { class: 'pl-select pl-span', 'aria-label': 'Length on the timeline', title: 'How much of the timeline the background covers', onchange: () => { span = spanSel.value; track = null; sync(); } });
+  const spanSel = h('select', { class: 'pl-select pl-span', 'aria-label': 'Length on the timeline', title: 'How much of the timeline the background covers', onchange: () => { span = spanSel.value; spanFor = selectionKey(); track = null; sync(); } });
+  const spanNote = h('span', { class: 'pl-dim pl-span-note' });
   const fromIn = h('input', { class: 'pl-select pl-time', type: 'text', value: '0:00', 'aria-label': 'Starts at', title: 'Where it starts on the timeline: minutes:seconds, or seconds', oninput: () => { track = null; sync(); } });
   const secsIn = h('input', { class: 'pl-select pl-time', type: 'number', min: '0.5', max: '3600', step: '0.5', value: '10', 'aria-label': 'Seconds long', title: 'How many seconds it lasts', oninput: () => { track = null; sync(); } });
   const customRow = h('span', { class: 'pl-span-custom', hidden: true }, h('span', { class: 'pl-dim' }, 'from'), fromIn, h('span', { class: 'pl-dim' }, 'for'), secsIn, h('span', { class: 'pl-dim' }, 's'));
-  const spanRow = h('div', { class: 'pl-span-row', hidden: true }, h('span', { class: 'pl-label' }, 'Length'), spanSel, customRow);
+  const spanRow = h('div', { class: 'pl-span-row', hidden: true }, h('span', { class: 'pl-label' }, 'Length'), spanSel, customRow, spanNote);
   const trackRow = h('div');
   target.append(editRow, h('div', { class: 'pl-row' }, modeSeg), targetInfo, spanRow, trackRow, h('div', { class: 'pl-row' }, outSeg),
     h('div', { class: 'pl-row pl-res' }, h('span', { class: 'pl-label' }, 'Renders'), resSel, resFields, pxInfo), afterRow);
@@ -189,20 +196,33 @@ export function createAETarget(ctx) {
   }
 
   /**
-   * Premiere Pro: how much of the timeline it covers, as chosen: the whole sequence, In to Out, the
-   * time of the selected clips, or a start and a length typed in. The marks and the selection are
-   * read from Premiere Pro as they change; while one isn't there, it's the whole sequence.
+   * How much of the timeline it covers. Chosen for you until you pick: the selected clips' (or
+   * layers') time when some are selected, else In to Out (the work area) when they're marked, else
+   * the whole sequence (comp). A choice whose clips or marks are gone falls back the same way.
    */
+  /** What is selected and marked: a Length picked by hand holds while this stays the same. */
+  function selectionKey() {
+    return JSON.stringify([comp?.id, comp?.marks?.start, comp?.marks?.end, comp?.picked?.start, comp?.picked?.end, comp?.picked?.track, comp?.picked?.above]);
+  }
   function spanChoice() {
-    if (span === 'marks' && !comp?.marks) return 'all';
-    if (span === 'picked' && !comp?.picked) return 'all';
-    return span;
+    const ok = (v) => v === 'all' || v === 'custom' || (v === 'marks' && !!comp?.marks) || (v === 'picked' && !!comp?.picked) || (v === 'playhead' && comp?.playhead >= 0);
+    if (span && spanFor === selectionKey() && ok(span)) return span;
+    if (comp?.picked) return 'picked';
+    if (comp?.marks) return 'marks';
+    return 'all';
+  }
+  /** From the playhead to the end of the clip (layer) under it; or for 10 s where there's none. */
+  function playheadRange() {
+    const from = comp.playhead;
+    const end = comp.playheadEnd > from + 0.05 ? comp.playheadEnd : from + 10;
+    return { from, until: end };
   }
   /** That stretch, { from, until } in seconds; null for the whole sequence, 'bad' for a time that isn't one. */
   function rangeChoice() {
     const now = spanChoice();
     if (now === 'marks') return { from: comp.marks.start, until: comp.marks.end };
     if (now === 'picked') return { from: comp.picked.start, until: comp.picked.end };
+    if (now === 'playhead') return playheadRange();
     if (now === 'custom') {
       const from = parseClock(fromIn.value);
       const secs = Number(secsIn.value);
@@ -213,13 +233,20 @@ export function createAETarget(ctx) {
   function spanPicker() {
     const m = comp.marks;
     const p = comp.picked;
+    const marks = PPRO ? 'In to Out' : 'Work area';
+    const sel = PPRO ? 'Selected clip' : 'Selected layer';
+    const ph = comp.playhead >= 0 ? playheadRange() : null;
     spanSel.replaceChildren(
       h('option', { value: 'all' }, `Whole ${W.comp} · ${secsText(Math.max(comp.duration, 10))}`),
-      h('option', { value: 'marks', disabled: !m }, m ? `In to Out · ${clock(m.start)}–${clock(m.end)}` : 'In to Out (mark them first: I and O)'),
-      h('option', { value: 'picked', disabled: !p }, p ? `Selected clips · ${clock(p.start)}–${clock(p.end)}` : 'Selected clips (select some first)'),
+      h('option', { value: 'picked', disabled: !p }, p ? `${sel} · ${clock(p.start)}–${clock(p.end)} · above it` : `${sel} (select ${PPRO ? 'a clip' : 'a layer'} first)`),
+      h('option', { value: 'marks', disabled: !m }, m ? `${marks} · ${clock(m.start)}–${clock(m.end)}` : `${marks} (${PPRO ? 'mark them first: I and O' : 'set it first: B and N'})`),
+      h('option', { value: 'playhead', disabled: !ph }, ph ? `From the playhead · ${clock(ph.from)}–${clock(ph.until)}` : 'From the playhead'),
       h('option', { value: 'custom' }, 'Custom: from a time, for a length'));
-    spanSel.value = spanChoice();
-    customRow.hidden = spanSel.value !== 'custom';
+    const now = spanChoice();
+    spanSel.value = now;
+    customRow.hidden = now !== 'custom';
+    // Said when it was chosen for you, so it's clear why it isn't the whole timeline.
+    spanNote.textContent = span && spanFor === selectionKey() ? '' : now === 'picked' ? `the time of ${p.name ? `“${p.name}”` : `the selected ${PPRO ? 'clips' : 'layers'}`}` : now === 'marks' ? `your ${PPRO ? 'In and Out marks' : 'work area'}` : '';
   }
 
   /** Whether video track `x` has clips in `r` (seconds; null: the whole sequence). */
@@ -237,7 +264,9 @@ export function createAETarget(ctx) {
     const tracks = comp?.tracks || [];
     const r = rangeChoice();
     if (track !== null && (track === -1 || tracks.some((x) => x.index === track && !busyIn(x, r)))) return track;
-    const free = tracks.find((x) => !busyIn(x, r));
+    // Over the selected clips: the first free track above them (else a new one on top).
+    const above = spanChoice() === 'picked' && comp?.picked?.track >= 0 ? comp.picked.track : -1;
+    const free = tracks.find((x) => x.index > above && !busyIn(x, r));
     return free ? free.index : -1;
   }
   function trackPicker() {
@@ -283,9 +312,11 @@ export function createAETarget(ctx) {
       h('button', { type: 'button', class: `seg-btn${output === 'still' ? ' active' : ''}`, title: `A still image (PNG) of its first frame, for the whole ${W.comp}`, onclick: () => { output = 'still'; keep(); sync(); } }, icon('image', 13), ' Still image'));
     if (mode === 'comp' && comp) {
       targetInfo.replaceChildren(icon('film', 14), h('span', { class: 'pl-target-name' }, comp.name), h('span', { class: 'pl-dim' }, `${comp.width} × ${comp.height} · ${rateText(comp.fps)} fps · ${secsText(comp.duration)}`));
-      const pick = PPRO && comp.tracks?.length && !replacing();
-      spanRow.hidden = !pick;
-      if (pick) spanPicker();
+      // The length on the timeline in both apps; the track in Premiere Pro.
+      const spanned = !replacing() && (!PPRO || comp.tracks?.length);
+      spanRow.hidden = !spanned;
+      if (spanned) spanPicker();
+      const pick = PPRO && spanned;
       trackRow.replaceChildren(...(pick ? [trackPicker()] : []));
       trackRow.hidden = !pick;
     } else {
@@ -453,7 +484,7 @@ export function createAETarget(ctx) {
       const importArgs = (file, sequence, still, sz = size) => ({
         type: 'import', folder, sequence, fps, loopSecs: secs, share, file, still, name: state.name || 'Hueloop',
         replace: !!where.replace, layerIndex: where.layerIndex || 0, compId: where.compId || 0, newComp,
-        track: where.track ?? 0, width: sz.width, height: sz.height, replaceItem: where.replaceItem || '', range: where.range || null,
+        track: where.track ?? 0, width: sz.width, height: sz.height, replaceItem: where.replaceItem || '', range: where.range || null, above: where.above || 0,
       });
       const info = (placed, { sequence, quality }) => {
         files.video = { w: size.width, h: size.height, fps, secs, seamless: true, sequence };
@@ -579,7 +610,7 @@ export function createAETarget(ctx) {
       const placed = await bridge.request({
         type: 'import', folder, file: name, image: true, sequence: false, fps: t.fps, loopSecs: 0, still: '', share, name: state.name || 'Hueloop',
         replace: !!where.replace, layerIndex: where.layerIndex || 0, compId: where.compId || 0, newComp,
-        track: where.track ?? 0, width: size.width, height: size.height, replaceItem: where.replaceItem || '', range: where.range || null,
+        track: where.track ?? 0, width: size.width, height: size.height, replaceItem: where.replaceItem || '', range: where.range || null, above: where.above || 0,
       }, 60000);
       ticket = null;
       files.folder = folder;
@@ -605,7 +636,7 @@ export function createAETarget(ctx) {
 
   function placeFromPanel() {
     const t = current();
-    if (PPRO && mode === 'comp' && comp && !replacing() && rangeChoice() === 'bad') {
+    if (mode === 'comp' && comp && !replacing() && rangeChoice() === 'bad') {
       toast('Type where it starts (like 0:12) and how many seconds it lasts', { error: true });
       fromIn.focus();
       return null;
@@ -613,7 +644,11 @@ export function createAETarget(ctx) {
     return place({
       still: output === 'still',
       state: clone(getState()), t,
-      where: mode === 'new' || !comp ? { newComp: { name: getState().name } } : { compId: comp.id, replace: replacing(), track: PPRO ? trackChoice() : 0, range: PPRO && !replacing() ? rangeChoice() : null },
+      where: mode === 'new' || !comp ? { newComp: { name: getState().name } } : {
+        compId: comp.id, replace: replacing(), track: PPRO ? trackChoice() : 0, range: !replacing() ? rangeChoice() : null,
+        // After Effects: over the selected layer, right above it.
+        above: !PPRO && !replacing() && spanChoice() === 'picked' ? comp.picked.above || 0 : 0,
+      },
     });
   }
 

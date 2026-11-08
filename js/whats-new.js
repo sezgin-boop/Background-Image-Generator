@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-08',
+    date: '2026-11-08',
+    title: 'After Effects and Premiere Pro: a background just where you want it',
+    summary: 'The panel no longer has to cover the whole sequence: select a clip and the background goes right above it for exactly its length, or fill your In to Out (the work area in After Effects), or start from the playhead.',
+    items: [
+      {
+        icon: 'film', tone: 'violet', title: 'Over the selected clip, In to Out, or from the playhead',
+        short: 'Select a clip and Add: the background goes above it, for exactly its length. Or In to Out, or from the playhead.',
+        text: 'In Premiere Pro and After Effects, the panel’s Length now picks itself from what you’ve done in the timeline: select a clip (or a layer) and the background goes right above it, for exactly that clip’s length; mark In and Out (I and O in Premiere Pro, the work area in After Effects) and it fills just that stretch; with neither, the whole sequence or comp, as before. There’s also From the playhead: it starts where the playhead is and runs to the end of the clip under it. You can always pick another in the Length menu, or type a start and a length. In After Effects the loop starts from its first frame where the layer begins, so it stays seamless.',
+        try: { type: 'link', href: '/plugins', label: 'Get the panel' },
+      },
+    ],
+  },
+  {
     id: '2026-11-05',
     date: '2026-11-05',
     title: 'Live wallpapers on a Mac',
