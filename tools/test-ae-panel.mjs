@@ -226,8 +226,9 @@ try {
   // From the playhead: 6 s, to the end of the clip under it (9 s).
   await fr.locator('.pl-span').selectOption('playhead');
   check(/0:06–0:09/.test(await fr.locator('.pl-span option[value="playhead"]').textContent()), 'From the playhead: to the end of the clip under it');
+  const count = (await ae()).layers.length;
   await fr.locator('#insert:has-text("still")').click();
-  await fr.locator('#toast', { hasText: /Still added to/ }).waitFor({ timeout: 120000 });
+  await page.waitForFunction((n) => window.__comp.layers.list.length > n, count, { timeout: 120000 });
   s = await ae();
   bgl = s.layers.at(-1);
   check(bgl.in === 6 && bgl.out === 9, `From the playhead: from 0:06 to 0:09 (${JSON.stringify([bgl.in, bgl.out])})`);
