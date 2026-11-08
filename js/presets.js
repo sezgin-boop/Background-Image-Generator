@@ -590,9 +590,19 @@ function gridPreset(id, name, points, state, groups) {
  * color, x, y]; state: the rest of the design (shape, light-edge line, rings…); groups: [label,
  * [stop indexes]] for the Customize colors. The controls follow what it has.
  */
+/** A soft filled ellipse of light (a closed line with only its fill): center, radii, color, edge softness, amount. */
+function softBlob(cx, cy, rx, ry, color, soft = 0.15, fill = 1, sway = 0.022) {
+  // Seven points round and the first again (a line holds 8): the curve through them is a smooth ellipse.
+  const points = Array.from({ length: 8 }, (_, i) => {
+    const a = ((i % 7) / 7) * Math.PI * 2;
+    return [+(cx + rx * Math.cos(a)).toFixed(4), +(cy + ry * Math.sin(a)).toFixed(4)];
+  });
+  return { type: 'line', points, size: 0.006, core: 0, glow: 0.02, rimWidth: 0.03, haze: 0.2, hazeSide: 1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0, hazeAmount: 0, sway, swaySpeed: 1, color, rimColor: color, hazeColor: color, fill, fillColor: color, fillSide: 1, fillSoft: soft, fillReach: 0 };
+}
 function cosmicPreset(id, name, points, state, groups, o = {}) {
   const controls = groups.map(([label, idx]) => C.stops(idx, label));
-  if (o.only) return { id, name, tags: ['new', 'cosmic', 'gradient'], added: '2026-10-13', state: { gradient: { space: 'oklab', stops: stops(points) }, ...state }, controls: [...o.only, ctl.grain, ctl.glow] };
+  const added = o.added || '2026-10-13';
+  if (o.only) return { id, name, tags: ['new', 'cosmic', 'gradient'], added, state: { gradient: { space: 'oklab', stops: stops(points) }, ...state }, controls: [...o.only, ctl.grain, ctl.glow] };
   const li = (state.elements || []).findIndex((e) => e.type === 'line');
   if (li >= 0) {
     controls.push(C.elColor(li, 'color', 'Light edge'), C.elColor(li, 'hazeColor', 'Edge glow'), C.el(li, 'intensity', 'Edge brightness', 0, 3),
@@ -602,7 +612,7 @@ function cosmicPreset(id, name, points, state, groups, o = {}) {
   if (state.shape.mode === 'pools') controls.push(...state.shape.pools.map((_, i) => C.num(`shape.pools.${i}.size`, `Glow ${i + 1} size`, 0.03, 0.6, 0.001)));
   if (state.shape.mode === 'radial') controls.push(C.num('shape.zoom', 'Rings size', 0.3, 4), ctl.cx, ctl.cy);
   controls.push(...(o.extra || []), ctl.grain, ctl.glow);
-  return { id, name, tags: ['new', 'cosmic', 'gradient'], added: '2026-10-13', state: { gradient: { space: 'oklab', stops: stops(points) }, ...state }, controls };
+  return { id, name, tags: ['new', 'cosmic', 'gradient'], added, state: { gradient: { space: 'oklab', stops: stops(points) }, ...state }, controls };
 }
 
 // ---- Long exposure: photographs taken while the camera moves, from the user's references. Mesh
@@ -2510,6 +2520,23 @@ export const SCENE_PRESETS = [
   cosmicPreset('cosmic-green-nova', 'Green Nova', [[0, '#040604', 0.5, 0.5], [0.5, '#060a06', 0.1, 0.1], [1, '#050805', 0.9, 0.9]],
     {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.5}, distort: {warp: 0.04, liquid: 0}, elements: [{type: 'line', points: [[0.705, 0.133], [0.817, 0.318], [0.638, 0.625], [0.302, 0.823], [0.063, 0.763], [0.1, 0.49], [0.386, 0.209], [0.705, 0.133]], size: 0.006, core: 0, glow: 0.02, rimWidth: 0.03, haze: 0.2, hazeSide: 1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0, hazeAmount: 0, sway: 0.004, swaySpeed: 1, color: '#ffe0b0', rimColor: '#ff8a3a', hazeColor: '#ff5a10', fill: 1, fillColor: '#2c5e26', fillSide: 1, fillSoft: 0.17, fillReach: 0}, {type: 'line', points: [[0.542, 0.228], [0.58, 0.324], [0.475, 0.492], [0.306, 0.606], [0.2, 0.58], [0.237, 0.433], [0.389, 0.277], [0.542, 0.228]], size: 0.006, core: 0, glow: 0.02, rimWidth: 0.03, haze: 0.2, hazeSide: 1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0, hazeAmount: 0, sway: 0.004, swaySpeed: 1, color: '#ffe0b0', rimColor: '#ff8a3a', hazeColor: '#ff5a10', fill: 1, fillColor: '#def9c4', fillSide: 1, fillSoft: 0.13, fillReach: 0}], effects: {grain: 0.22, glow: 0.2, glowThreshold: 0.5, glowRadius: 0.7, vignette: 0.3}, anim: {evolve: 1, drift: 0, duration: 12}, objectFrame: 0.52},
     [], { only: [C.elColor(1, 'fillColor', 'Core'), C.elColor(0, 'fillColor', 'Glow'), C.stops([0, 1, 2], 'Space'), C.el(0, 'fillSoft', 'Glow softness', 0.01, 0.4, 0.001), C.el(1, 'fillSoft', 'Core softness', 0.01, 0.4, 0.001)] }),
+  // ---- Cosmic glow, 2026-11-08: light leaks (a soft arc of light on black) and molten glows.
+  cosmicPreset('cosmic-halo-leak', 'Halo Leak', [[0, '#0c0b10', 0.5, 0.5], [1, '#0c0b10', 0.5, 0.5]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.5}, distort: {warp: 0.05, warpScale: 0.6, liquid: 0, blur: 0.25}, elements: [
+      softBlob(0.66, 0.44, 0.2, 0.22, '#a89c8a', 0.14, 0.85), softBlob(0.42, 0.44, 0.28, 0.25, '#c25a1c', 0.14, 0.95), softBlob(0.48, 0.27, 0.15, 0.07, '#e07a2a', 0.1, 0.75),
+      softBlob(0.5, 0.63, 0.33, 0.32, '#0c0b10', 0.12, 1)], effects: {grain: 0.06, glow: 0.3, glowThreshold: 0.45, glowRadius: 0.8, vignette: 0.1}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [], { added: '2026-11-08', only: [C.elColor(1, 'fillColor', 'Leak'), C.elColor(2, 'fillColor', 'Hot spot'), C.elColor(0, 'fillColor', 'Far end'), C.colors(['gradient.stops.0.color', 'gradient.stops.1.color', 'elements.3.fillColor'], 'Dark'), C.el(1, 'fillSoft', 'Softness', 0.01, 0.4, 0.001)] }),
+  cosmicPreset('cosmic-molten-glow', 'Molten Glow', [[0, '#f08a1c', 0.04, 0.12], [0.1, '#f5a238', 0.06, 0.45], [0.2, '#fbeed0', 0.28, 0.5], [0.3, '#f8f2d8', 0.4, 0.6], [0.4, '#c8400e', 0.48, 0.2], [0.5, '#8a1a06', 0.8, 0.22], [0.6, '#2a0604', 0.96, 0.03], [0.7, '#e2701c', 0.72, 0.36], [0.8, '#8a2006', 0.5, 0.95], [0.9, '#b8400c', 0.08, 0.95], [1, '#6a1404', 0.94, 0.9]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.6}, distort: {warp: 0.05, warpScale: 0.6, liquid: 0, blur: 0.2}, elements: [{type: 'line', points: [[-0.05, 0.56], [0.15, 0.6], [0.34, 0.67], [0.5, 0.63], [0.56, 0.5], [0.62, 0.4], [0.78, 0.38], [0.94, 0.42], [1.05, 0.46]], size: 0.006, core: 0, glow: 0.02, rimWidth: 0.04, haze: 0.12, hazeSide: 1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.65, hazeAmount: 0, sway: 0.015, swaySpeed: 1, color: '#ff8a30', rimColor: '#e0501a', hazeColor: '#c8380a', fill: 1, fillColor: '#030101', fillSide: -1, fillSoft: 0.05, fillReach: 0}], effects: {grain: 0.04, glow: 0.25, glowThreshold: 0.6, glowRadius: 0.8, vignette: 0.05}, anim: {evolve: 1, drift: 0, meshMotion: 0.2, duration: 12}},
+    [['Hot core', [2, 3]], ['Orange', [0, 1, 7]], ['Red', [4, 5, 6]], ['Edge', [8, 9, 10]]], { added: '2026-11-08', extra: [C.elColor(0, 'fillColor', 'Black'), C.elColor(0, 'rimColor', 'Rim light'), C.el(0, 'rimAmount', 'Rim brightness', 0, 2)] }),
+  cosmicPreset('cosmic-violet-leak', 'Violet Leak', [[0, '#09080f', 0.5, 0.5], [1, '#09080f', 0.5, 0.5]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.5}, distort: {warp: 0.05, warpScale: 0.6, liquid: 0, blur: 0.25}, elements: [
+      softBlob(0.34, 0.46, 0.2, 0.22, '#e89ac8', 0.14, 0.8), softBlob(0.56, 0.42, 0.28, 0.25, '#6a3ad0', 0.14, 0.95), softBlob(0.5, 0.26, 0.15, 0.07, '#9a6af0', 0.1, 0.75),
+      softBlob(0.5, 0.64, 0.34, 0.32, '#09080f', 0.12, 1)], effects: {grain: 0.07, glow: 0.3, glowThreshold: 0.45, glowRadius: 0.8, vignette: 0.1}, anim: {evolve: 1, drift: 0, duration: 12}},
+    [], { added: '2026-11-08', only: [C.elColor(1, 'fillColor', 'Leak'), C.elColor(2, 'fillColor', 'Hot spot'), C.elColor(0, 'fillColor', 'Far end'), C.colors(['gradient.stops.0.color', 'gradient.stops.1.color', 'elements.3.fillColor'], 'Dark'), C.el(1, 'fillSoft', 'Softness', 0.01, 0.4, 0.001)] }),
+  cosmicPreset('cosmic-molten-gold', 'Molten Gold', [[0, '#e8b04a', 0.04, 0.12], [0.1, '#f0c870', 0.06, 0.45], [0.2, '#fdf4dc', 0.62, 0.5], [0.3, '#fbf6e4', 0.7, 0.42], [0.4, '#b8781c', 0.4, 0.2], [0.5, '#6a3e0c', 0.15, 0.22], [0.6, '#5a340a', 0.04, 0.03], [0.7, '#d8a040', 0.3, 0.36], [0.8, '#8a5410', 0.5, 0.95], [0.9, '#6a3e0c', 0.92, 0.95], [1, '#a8701a', 0.06, 0.9]],
+    {shape: {mode: 'mesh', zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5, meshSoftness: 1.6}, distort: {warp: 0.05, warpScale: 0.6, liquid: 0, blur: 0.2}, elements: [{type: 'line', points: [[-0.05, 0.44], [0.08, 0.4], [0.24, 0.42], [0.4, 0.5], [0.46, 0.62], [0.6, 0.68], [0.82, 0.62], [1.05, 0.58]], size: 0.006, core: 0, glow: 0.02, rimWidth: 0.04, haze: 0.12, hazeSide: 1, hazeFalloff: 1.6, reach: 0.9, peak: 0.5, fadeIn: 2, fadeOut: 2, intensity: 1, rimAmount: 0.55, hazeAmount: 0, sway: 0.015, swaySpeed: 1, color: '#ffd080', rimColor: '#e0a030', hazeColor: '#c88a20', fill: 1, fillColor: '#030201', fillSide: -1, fillSoft: 0.05, fillReach: 0}], effects: {grain: 0.04, glow: 0.25, glowThreshold: 0.6, glowRadius: 0.8, vignette: 0.05}, anim: {evolve: 1, drift: 0, meshMotion: 0.2, duration: 12}},
+    [['Hot core', [2, 3]], ['Gold', [0, 1, 7]], ['Bronze', [4, 5, 6]], ['Edge', [8, 9, 10]]], { added: '2026-11-08', extra: [C.elColor(0, 'fillColor', 'Black'), C.elColor(0, 'rimColor', 'Rim light'), C.el(0, 'rimAmount', 'Rim brightness', 0, 2)] }),
   // ---- Fluted glass: premium glows behind reeded glass (from the user's references).
   flutedPreset('fluted-red', 'Red Flute', [['#2a0606', 0.02, 0.5], ['#ff2410', 0.28, 0.42], ['#ff3a10', 0.45, 0.22], ['#ff9a1c', 0.62, 0.55], ['#ff6a10', 0.8, 0.66], ['#22202e', 0.98, 0.12], ['#2c1c26', 0.97, 0.95], ['#26141e', 0.35, 0.96]],
     [['Red', [1, 2]], ['Orange', [3, 4]], ['Shadow', [0, 5, 6, 7]]], { count: 24, light: 2.2 }, { soft: 1.5 }),
