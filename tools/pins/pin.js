@@ -7,6 +7,7 @@ import { Renderer } from '/js/renderer.js';
 import { renderFrame } from '/js/frame.js';
 import { SCENE_PRESETS } from '/js/presets.js';
 import { hydrate, clone } from '/js/state.js';
+import { fontsReady } from '/js/layers.js';
 import { drawWordmark } from '/tools/reels/brand.js';
 
 const W = 1000;
@@ -91,6 +92,9 @@ function pin(id) {
 
 window.__pin = async (id) => {
   await document.fonts.ready;
+  // A preset's own picture (Flower blur's photos) has to be loaded before it's drawn.
+  const p = SCENE_PRESETS.find((x) => x.id === id);
+  if (p) await fontsReady(hydrate(clone(p.state)));
   await Promise.all(['900 40px Outfit', '700 40px Inter', '600 40px Inter'].map((f) => document.fonts.load(f)));
   return pin(id);
 };

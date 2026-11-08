@@ -165,6 +165,16 @@ export function oneColorPalettes(store, { compact = false } = {}) {
   // for another preset while it is.
   let shown = false;
   const want = () => `${store.state.preset || ''}|${color}`;
+  // In Customize (compact), which is on screen as the studio opens, the looks show as color swatches
+  // at once and their pictures are drawn only once the pointer comes over them or a color is picked,
+  // so opening the studio doesn't wait on eight renders.
+  let thumbsOn = !compact;
+  let startThumbs = null;
+  const wantThumbs = () => {
+    if (thumbsOn) return;
+    thumbsOn = true;
+    startThumbs?.();
+  };
 
   function build() {
     const mine = ++gen;
@@ -182,7 +192,7 @@ export function oneColorPalettes(store, { compact = false } = {}) {
           (store.keys?.applyMany ?? store.update.bind(store))((s) => applyPalette(s, p), { path: 'gradient.stops' });
           grid.querySelectorAll('.var-chip').forEach((b) => b.classList.toggle('active', b === btn));
         },
-      }, h('span', { class: 'var-thumb' }, img), h('span', { class: 'var-name' }, p.look), h('span', { class: 'palette-strip onecolor-strip', style: { background: paletteCss(p) } }));
+      }, h('span', { class: 'var-thumb', style: { background: paletteCss(p) } }, img), h('span', { class: 'var-name' }, p.look), h('span', { class: 'palette-strip onecolor-strip', style: { background: paletteCss(p) } }));
       return btn;
     }));
     // Thumbnails one after another, in the background.
@@ -197,10 +207,12 @@ export function oneColorPalettes(store, { compact = false } = {}) {
       }
       pending.then((url) => (job.img.src = url)).catch(() => { /* no WebGL: the strip still shows the colors */ }).finally(() => later(next));
     };
-    later(next);
+    startThumbs = () => later(next);
+    if (thumbsOn) startThumbs();
   }
   let timer = 0;
   input.addEventListener('input', () => {
+    thumbsOn = true;
     color = input.value;
     label.textContent = color.toUpperCase();
     clearTimeout(timer);
@@ -217,6 +229,7 @@ export function oneColorPalettes(store, { compact = false } = {}) {
     h('label', { class: 'onecolor-pick' }, input, h('span', null, h('b', null, 'Your color'), label)),
     grid,
     compact ? null : h('p', { class: 'note' }, 'Looks built around your color and fitted to this design: your color goes where its main color is, with shadows and highlights that suit it. Pick another background and the looks follow it.'));
+  if (compact) ['pointerenter', 'focusin', 'touchstart'].forEach((ev) => el.addEventListener(ev, wantThumbs, { passive: true }));
   if (window.IntersectionObserver) {
     new IntersectionObserver((entries) => {
       shown = entries.some((e) => e.isIntersecting);

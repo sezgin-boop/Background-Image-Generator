@@ -37,7 +37,8 @@ export const LAYOUT_EXPORTS_DAY = 2;
 export function proContent(state) {
   const out = [];
   if (state.preset && PRO_PRESETS.has(state.preset)) out.push('a Pro preset');
-  if (state.image?.on && state.image.asset) out.push('the image layer');
+  // A preset's own picture (Flower blur's photos) is part of the preset, not your image layer.
+  if (state.image?.on && state.image.asset && !/^img-pic-/.test(state.image.asset)) out.push('the image layer');
   if (state.text?.on) out.push('the text layer');
   return out;
 }

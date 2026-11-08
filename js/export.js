@@ -4,7 +4,7 @@
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
 import { renderFrame } from './frame.js';
-import { usedAssets, assetUrls, fontStylesheet, FONTS, resolveText } from './layers.js';
+import { usedAssets, assetUrls, fontStylesheet, FONTS, resolveText, fontsReady } from './layers.js';
 import { clone } from './state.js';
 import { svgParts } from './codegen.js';
 import { colorName, textContrast } from './color-names.js';
@@ -178,6 +178,7 @@ export function renderThumbnail(state, width, height, loopT = 0.12) {
  * the preview plays (variations, palettes, saved designs).
  */
 export async function renderThumbnailAsync(state, width, height, loopT = 0.12) {
+  await fontsReady(state); // its fonts and a preset's own picture
   let r = prepare(state);
   const draw = () => {
     r.preferAll = true; // one shader build for every thumbnail once it's ready (see Renderer.allReady)
@@ -221,6 +222,7 @@ export function renderPixels(state, width, height, loopT = 0) {
 const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
 
 export async function exportImage(state, loopT, { format = 'png', scale = 1, quality = 0.92, maxSide, watermark = false, size: exact } = {}) {
+  await fontsReady(state); // its fonts and a preset's own picture
   const r = prepare(state);
   // `size`: exactly this many pixels (a video's frame size), instead of the canvas times `scale`.
   const size = exact || outputSize(state, scale, { max: maxSide });
@@ -290,6 +292,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  * Returns { blob, ext, width, height, codec, frames }.
  */
 export async function exportVideo(state, { container = 'mp4', short = 1080, fps = 30, loops = 1, quality = 'high', watermark = false, onProgress, signal } = {}) {
+  await fontsReady(state); // its fonts and a preset's own picture
   const size = sizeForShortSide(state, short);
   const bitrate = videoBitrate(size.width, size.height, fps, quality);
   const duration = state.anim.duration;
@@ -384,6 +387,7 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
  * Returns { blob, ext: 'mp4', frames, codec, repeat, ...size } or { ext: 'jpg', frames, ...size }.
  */
 export async function exportLoop(state, { size, fps, loops = 1, repeat = 1, watermark = false, quality = 'high', onFrame, onProgress, signal }) {
+  await fontsReady(state); // its fonts and a preset's own picture
   const total = Math.max(2, Math.round(state.anim.duration * loops * fps));
   const cancelled = () => {
     if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
@@ -517,6 +521,7 @@ function readPixels(canvas, w, h) {
 
 /** Animated GIF of the loop. `width` is the output width; height follows the canvas aspect. */
 export async function exportGif(state, { width = 640, fps = 20, loops = 1, watermark = false, onProgress, signal } = {}) {
+  await fontsReady(state); // its fonts and a preset's own picture
   const w = Math.max(16, Math.round(width));
   const h = Math.max(16, Math.round((w * state.canvas.height) / state.canvas.width));
   const size = { width: w, height: h };
@@ -557,6 +562,7 @@ export const PACK_SIZES = [
 
 /** Render the same design at several device sizes and zip the images. */
 export async function exportPack(state, loopT, { ids, format = 'png', quality = 0.92, onProgress, signal } = {}) {
+  await fontsReady(state); // its fonts and a preset's own picture
   const chosen = PACK_SIZES.filter((p) => ids.includes(p.id));
   const files = [];
   const base = String(state.name || 'backdrop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'backdrop';
@@ -646,7 +652,24 @@ export async function exportHTML(state, { maxSide = 2560, fps = 60, loopT = 0, p
   const bundle = animated ? await frameBundle() : '';
   const { grad, curves } = animated ? { grad: new Float32Array(4), curves: new Float32Array(4) } : bakeLuts(state);
   const json = JSON.stringify(state).replace(/</g, '\\u003c');
-  const assetsJson = JSON.stringify(assetUrls(usedAssets(state))).replace(/</g, '\\u003c');
+  // A preset's own pictures are files on the site: they go into the page itself, so it works offline,
+  // as a file and at a live wallpaper link alike.
+  const assetMap = assetUrls(usedAssets(state));
+  for (const [id, url] of Object.entries(assetMap)) {
+    if (!url.startsWith('/')) continue;
+    try {
+      const blob = await (await fetch(url)).blob();
+      assetMap[id] = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = rej;
+        r.readAsDataURL(blob);
+      });
+    } catch {
+      /* leave the address: it still works on the site */
+    }
+  }
+  const assetsJson = JSON.stringify(assetMap).replace(/</g, '\\u003c');
   const fontCss = fontStylesheet(state);
   const title = String(state.name || 'Hueloop').replace(/[<>&"]/g, '');
   const hero = page ? pageHero(page) : null;
@@ -780,6 +803,7 @@ function svgText(state, W, H) {
  * of the gradient under the picture: hide the picture to edit its colors.
  */
 export async function exportFigmaSVG(state, loopT, { scale = 1, maxSide, watermark = false, model = null } = {}) {
+  await fontsReady(state); // its fonts and a preset's own picture
   const r = prepare(state);
   const size = outputSize(state, scale, { max: maxSide });
   const bare = clone(state);

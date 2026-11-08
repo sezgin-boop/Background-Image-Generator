@@ -137,8 +137,10 @@ if (!htmlOnly) {
       const { SCENE_PRESETS } = await import('/js/presets.js');
       const { hydrate, clone } = await import('/js/state.js');
       const { renderThumbnailAsync } = await import('/js/export.js');
+      const { fontsReady } = await import('/js/layers.js');
       const s = hydrate(clone(SCENE_PRESETS.find((x) => x.id === id).state));
       s.preset = id;
+      await fontsReady(s);
       s.canvas.width = w;
       s.canvas.height = h;
       return renderThumbnailAsync(s, w, h, 0.15);
