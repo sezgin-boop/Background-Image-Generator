@@ -39,7 +39,7 @@ const GROUPS = [
   ['dots+sparkle', 'Dots, bokeh & sparkle'], ['jewel+sorbet', 'Jewel & sorbet pastel'], ['waves', 'Pastel waves'], ['y2k+3d+bubbles', 'Y2K, 3D & bubbles'],
   ['ink', 'Watercolor ink'], ['coastal+sea', 'Coastal & sea'], ['ambience', 'Ambience'], ['rust', 'Rusted horizon'], ['earth', 'Earth tone'],
   ['neutrals+cafe', 'Neutral & café'], ['shadow', 'Shadow'], ['grid', 'Grid & line'], ['film', 'Film grain'], ['gradient', 'Gradient'],
-  ['grunge', 'Grunge texture'], ['analog', 'Analog texture'], ['dither', 'Dither dots'], ['linefield', 'Line field'], ['everyday+clean', 'Everyday & minimal'],
+  ['grunge', 'Grunge texture'], ['analog', 'Analog texture'], ['dither', 'Dither dots'], ['linefield', 'Line field'], ['blooms', 'Blurred flower'], ['everyday+clean', 'Everyday & minimal'],
 ];
 const GENERIC = new Set(['gradient', 'everyday', 'clean', 'styles', 'signature', 'type', 'film']);
 const PER_DAY = Number(arg('per-day')) || 15;
@@ -58,7 +58,7 @@ const BOARDS = [
 ];
 const ORDER = ['Grunge Texture Backgrounds', 'Aesthetic Wallpapers', 'Gradient Backgrounds', 'Dark & Cosmic Backgrounds', 'Glass & 3D Backgrounds', 'Animated Backgrounds'];
 // Collections that are about a look more than a technique go to Aesthetic Wallpapers before the rest.
-const AESTHETIC = ['petals', 'garden-haze', 'botanical', 'paper', 'folds', 'terra', 'earth', 'rust', 'ink', 'autumn', 'neutrals', 'jewel', 'coastal', 'cafe', 'sea', 'ocean', 'moodboard', 'warm'];
+const AESTHETIC = ['petals', 'blooms', 'garden-haze', 'botanical', 'paper', 'folds', 'terra', 'earth', 'rust', 'ink', 'autumn', 'neutrals', 'jewel', 'coastal', 'cafe', 'sea', 'ocean', 'moodboard', 'warm'];
 
 const { SCENE_PRESETS } = await import(path.join(root, 'js/presets.js'));
 const { COLLECTIONS } = await import(path.join(root, 'tools/background-pages-copy.mjs'));

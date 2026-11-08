@@ -31,6 +31,10 @@ export const COLLECTIONS = {
     h1: 'Sculpted light backgrounds',
     lede: 'Soft wells, slabs, steps and arches carved out of light, in metal, stone and midnight tones: the calm 3D look of a product launch.',
   },
+  blooms: {
+    h1: 'Blurred flower backgrounds',
+    lede: 'Dreamy flowers through a soft, moving lens: cosmos, dahlias and daisies swirling in motion blur on pastel light, for edits, phone wallpapers and soft aesthetic posts.',
+  },
   linefield: {
     h1: 'Line field backgrounds',
     lede: 'Fine strokes laid along waves, swirls and flowing fields, lit by a soft light: minimal generative line art with a gentle moiré, in black and white or any colors.',

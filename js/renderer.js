@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -18,6 +18,7 @@ export class Renderer {
   static ANALOG_SURFACES = { cyanotype: 0, film: 1, copy: 2, smear: 3, brush: 4 };
   static DITHER_LAYOUTS = { ribbon: 0, glows: 1, waves: 2, ripples: 3, orb: 4 };
   static LINEFIELD_LAYOUTS = { waves: 0, swirl: 1, flow: 2, burst: 3 };
+  static BLOOM_LAYOUTS = { meadow: 0, bouquet: 1, close: 2 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -3365,6 +3366,132 @@ vec3 linefieldView(vec2 p, out float tv) {
   tv = best;
   return col;
 }
+// Flower blur: flowers photographed through a soft, moving lens (after the user's reference of
+// blurred cosmos and dahlias): layered petals round a warm center, curved stems, soft bokeh, on a
+// pale ground. The flowers are drawn soft here; Distort's blur and motion blur (line, zoom or spin)
+// smear them like a camera that moved. Colors, by stop: the ground's light and its shade, the
+// stems, the petals' pale tips, their deep base, the centers.
+// u_style: [0] flowers, size, softness, swirl. [1] drift, petals, stems, tilt. [2] seed, layout
+// (0 meadow, 1 bouquet, 2 close), variety, center size. [4] shift x, y, spread, _. [5] how many
+// times the flowers turn per loop (whole turns), sway, bokeh, _.
+vec3 bloomStop(float k) { return gradAt(curveAt(wrapT(k / 5.0 + u_offset), 2.0)); }
+float bh(float n) { return fract(sin(n * 127.1 + u_style[2].x * 311.7) * 43758.5453); }
+
+vec3 bloomsView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  vec4 S4 = u_style[4];
+  vec4 S5 = u_style[5];
+  float ph = u_style[3].y;
+  int arr = int(S2.y + 0.5);
+  p.y = -p.y;
+  vec3 cBg = bloomStop(0.0), cShade = bloomStop(1.0), cStem = bloomStop(2.0);
+  vec3 cTip = bloomStop(3.0), cBase = bloomStop(4.0), cHeart = bloomStop(5.0);
+  // The ground: light from the top, a soft shade toward the bottom, in drifting clouds.
+  vec2 o = 0.15 * S1.x * vec2(cos(ph), sin(ph));
+  float g = styleFbm(p * 1.6 + o + vec2(3.1, 7.7), 0.0, 3);
+  vec3 col = mix(cBg, cShade, sat(0.5 - p.y * 0.9 + 0.45 * g));
+  // Bokeh: soft discs of the petals' colors, out of focus behind.
+  if (S5.z > 0.0) {
+    for (int i = 0; i < 6; i++) {
+      float fi = float(i) + 40.0;
+      vec2 c = vec2((bh(fi) - 0.5) * u_aspect * 1.1, bh(fi + 0.3) - 0.5) + 0.03 * S1.x * vec2(sin(ph + fi), cos(ph + fi * 1.3));
+      float r = 0.05 + 0.12 * bh(fi + 0.7);
+      float d = smoothstep(r, r * 0.35, length(p - c));
+      col = mix(col, mix(cTip, cBase, bh(fi + 0.9)), d * 0.35 * S5.z);
+    }
+  }
+  int n = int(clamp(S0.x, 1.0, 9.0) + 0.5);
+  float hit = 0.0;
+  for (int i = 0; i < 9; i++) {
+    if (i >= n) break;
+    float fi = float(i);
+    float h1 = bh(fi + 1.0), h2 = bh(fi + 2.0), h3 = bh(fi + 3.0), h4 = bh(fi + 4.0);
+    // Where it is: scattered across, gathered in a bouquet, or one or two close to the lens. The
+    // later ones are bigger and in front.
+    float k = (fi + 0.5) / float(n);
+    vec2 c;
+    float R;
+    if (arr == 1) {
+      float a = (k - 0.5) * 2.4 + (h1 - 0.5) * 0.5;
+      c = vec2(sin(a) * 0.32 * u_aspect * S4.z, 0.05 + 0.24 * cos(a * 0.9) * (0.6 + 0.4 * h2));
+      R = mix(0.13, 0.22, h3);
+    } else if (arr == 2) {
+      c = vec2((h1 - 0.5) * u_aspect * 0.9 * S4.z, (h2 - 0.5) * 0.8);
+      R = mix(0.26, 0.46, k);
+    } else {
+      c = vec2((h1 - 0.5) * u_aspect * 1.05 * S4.z, (h2 - 0.5) * 0.95);
+      R = mix(0.1, 0.24, k * 0.6 + h3 * 0.4);
+    }
+    R *= S0.y;
+    c += S4.xy + S5.y * 0.03 * vec2(sin(ph + fi * 2.1), 0.5 * cos(ph + fi * 1.7));
+    // Stem: a soft curve down from the head, out of the frame.
+    if (S1.z > 0.0 && p.y < c.y) {
+      float dy = c.y - p.y;
+      float bend = (h4 - 0.5) * 0.6;
+      float sx = c.x + bend * dy * dy + 0.02 * S5.y * sin(ph + fi) * dy;
+      float w = R * 0.05 + 0.003;
+      float sd = abs(p.x - sx) - w;
+      float st = smoothstep(R * (0.03 + 0.12 * S0.z), 0.0, sd) * S1.z;
+      col = mix(col, cStem * (0.75 + 0.3 * (p.x - sx) / max(w, 1e-3)), sat(st) * 0.9);
+    }
+    // The head, seen at a slant: petals, each its own long oval from the heart, turned a little
+    // differently and a little longer or shorter, lit along its middle and deeper at its base;
+    // a second, shorter ring turned half a petal fills the gaps.
+    vec2 d = p - c;
+    float tilt = mix(1.0, 0.55, S1.w * h2);
+    float ta = (h1 - 0.5) * 2.0;
+    d = mat2(cos(ta), -sin(ta), sin(ta), cos(ta)) * d;
+    d.y /= tilt;
+    float r = length(d);
+    if (r > R * 1.5) continue;
+    float spin = (h3 < 0.5 ? -1.0 : 1.0) * S5.x * ph + h4 * 6.2832;
+    // Swirl curls the petals round, as if the flower turned while the shutter was open.
+    float th = atan(d.y, d.x) - spin + S0.w * 1.4 * r / R;
+    float np = max(3.0, floor(S1.y + h2 * 4.0));
+    float soft = R * (0.04 + 0.22 * S0.z);
+    // Each flower its own mix: pale ones nearly the tips' color, deep ones nearly the base's.
+    float v = mix(0.0, 1.0, h4) * S2.z + (1.0 - S2.z) * 0.4;
+    vec3 tipC = mix(cTip, cBase, v * 0.75);
+    float cov = 0.0;
+    vec3 fc = vec3(0.0);
+    for (int ring = 0; ring < 2; ring++) {
+      float fr = float(ring);
+      float step_ = 6.2832 / np;
+      float th2 = th + fr * step_ * 0.5;
+      float jc = floor(th2 / step_ + 0.5);
+      for (int q = -1; q <= 1; q++) {
+        float jj = jc + float(q);
+        float hj = bh(jj * 7.3 + fi * 13.1 + fr * 3.7);
+        float ang = jj * step_ + (hj - 0.5) * step_ * 0.35;
+        float L = R * (fr > 0.5 ? 0.7 : 1.0) * (0.85 + 0.3 * hj);
+        float W = R * (0.2 + 0.08 * hj) * mix(1.0, 1.25, S0.w) * (6.2832 / np) / 0.6;
+        vec2 e = vec2(cos(ang), sin(ang));
+        vec2 dd = vec2(cos(th), sin(th)) * r;
+        float u = dot(dd, e), w = dot(dd, vec2(-e.y, e.x));
+        // A petal: narrow at the heart, widest two thirds out, rounded at the tip.
+        float x = u / L;
+        float wid = W * sqrt(max(0.0, x * (1.15 - x))) * 1.6;
+        float inside = smoothstep(soft, -soft, max(abs(w) - wid, max(-u, u - L)));
+        if (inside <= 0.0) continue;
+        float across = 1.0 - sat(abs(w) / max(wid, 1e-4));
+        vec3 pc = mix(mix(cBase, tipC, 0.15), tipC, smoothstep(0.1, 0.85, x)) * (0.68 + 0.38 * across) * (fr > 0.5 ? 1.05 : 0.92);
+        fc = mix(fc, pc, inside * (1.0 - cov * 0.35));
+        cov = max(cov, inside);
+      }
+    }
+    col = mix(col, fc / max(cov, 1e-3), cov * 0.94);
+    // The heart: a warm center with a soft glow.
+    float hr = R * 0.17 * S2.w;
+    float heart = smoothstep(hr + soft, hr * 0.2, r);
+    col = mix(col, cHeart * (0.85 + 0.25 * smoothstep(hr, 0.0, r)), heart * 0.95);
+    col += cHeart * 0.18 * exp(-r / (R * 0.3)) * cov;
+    hit = max(hit, cov);
+  }
+  tv = hit;
+  return col;
+}
 // Folds: smooth sheets curving over one another, like soft fabric or a bent sheet of light. Each
 // has a crisp front edge where the light catches it, fading into deep shade away from the edge (and,
 // for the narrower ones, softly into the background behind), with a soft shadow cast on what lies
@@ -5085,6 +5212,10 @@ void main() {
 #if !defined(STYLE_ONLY) || STYLE_ONLY == 26
   } else if (u_mode == 26) {
     col = linefieldView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 27
+  } else if (u_mode == 27) {
+    col = bloomsView(p, tv);
 #endif
 #endif
   } else {
@@ -8356,6 +8487,13 @@ void main() {
       S.set([n, age, Math.min(2.2, period || 2.2), k.pulse ?? 0.38], 8);
       S.set([k.pulseX ?? 0.75, k.pulseY ?? 0.8, k.width ?? 1, k.glow ?? 1], 16);
       S.set([k.third || 0, k.waves ?? 4, cyc(k.speed), 0], 20);
+    } else if (mode === 'blooms' && st.blooms) {
+      const k = st.blooms;
+      S.set([k.count ?? 6, k.size ?? 1, k.softness ?? 0.4, k.swirl ?? 0.3], 0);
+      S.set([k.drift ?? 1, k.petals ?? 8, k.stems ?? 0.8, k.tilt ?? 0.5], 4);
+      S.set([k.seed ?? 3, R.BLOOM_LAYOUTS[k.layout] ?? 0, k.variety ?? 0.6, k.heart ?? 1], 8);
+      S.set([k.shiftX || 0, k.shiftY || 0, k.spread ?? 1, 0], 16);
+      S.set([cyc(k.speed), k.sway ?? 1, k.bokeh ?? 0.5, 0], 20);
     } else if (mode === 'linefield' && st.linefield) {
       const k = st.linefield;
       S.set([R.LINEFIELD_LAYOUTS[k.layout] ?? 0, k.cell ?? 22, k.length ?? 0.75, k.weight ?? 2.2], 0);

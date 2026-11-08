@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-08-blooms',
+    date: '2026-11-08',
+    title: 'Flower blur: dreamy flowers in motion',
+    summary: 'A new style, Flower blur, with 8 presets: cosmos, dahlias and daisies through a soft, moving lens, swirling in motion blur on pastel light.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'rose', title: 'Flower blur: 8 new presets',
+        short: 'Blurred flowers like a photo taken while the camera moved: soft petals, warm centers, long stems, pastel light.',
+        text: 'A new style, Flower blur (Design › Mode): flowers drawn petal by petal round a warm center, on long curved stems, with soft bokeh behind, then smeared by blur and motion blur (a sweep, a spin or a zoom) like a dreamy photo taken while the camera moved. Pick a meadow, a bouquet or a close-up, how many flowers, their size, petals, swirl, tilt, center size and color variety, and six colors: the background and its shade, the stems, the petals’ tips and base, the centers. The flowers sway and can turn as it loops. 8 presets, from Cosmos Blur and Peach Dahlias to Magenta Night.',
+        presets: ['blooms-cosmos-blur', 'blooms-peach-dahlia', 'blooms-magenta-night', 'blooms-golden-field', 'blooms-daisy-sweep', 'blooms-red-swirl'],
+      },
+    ],
+  },
+  {
     id: '2026-11-08-color',
     date: '2026-11-08',
     title: 'Colors from one color',
@@ -1291,6 +1305,7 @@ export const LATEST = RELEASES[0].id;
 const FEATURES = {
   dither: '2026-11-02',
   linefield: '2026-11-08',
+  blooms: '2026-11-08',
   onecolor: '2026-11-08',
   'grid-marks': '2026-10-05',
   crt: '2026-10-05',

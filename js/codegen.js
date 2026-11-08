@@ -1144,6 +1144,11 @@ export function aiPrompt(state, m, target = 'image') {
       const extra = [(k.leak ?? 0) > 0.2 && (k.surface === 'copy' ? 'a scanner light flare' : 'light leaking in from the edges'), (k.border ?? 0) > 0.2 && 'a dark torn border', (k.scratches ?? 0) > 0.3 && 'fine scratches', (k.dust ?? 0) > 0.3 && 'dust', (k.tape ?? 0) > 0.1 && 'pieces of clear tape stuck on'].filter(Boolean);
       return `${surface}${extra.length ? `, with ${extra.join(' and ')}` : ''}, a scanned analog texture`;
     })(),
+    blooms: (() => {
+      const k = state.style?.blooms || {};
+      const where = { meadow: 'a few flowers scattered across', bouquet: 'a bouquet of flowers', close: 'one or two flowers close to the lens' }[k.layout] || 'flowers';
+      return `a dreamy photograph of ${where}, cosmos and dahlias with soft layered petals and warm centers on long stems, shot with intentional camera movement so they swirl and blur, pastel light background, soft focus, film grain`;
+    })(),
     linefield: (() => {
       const k = state.style?.linefield || {};
       const field = { waves: 'flowing along slow S-shaped waves, lit in broad diagonal bands', swirl: 'curving round a swirl like a vortex, lit in spiral arms', flow: 'following a soft noise flow field, lit in drifting clouds', burst: 'pointing out from a center like rays, lit in turning beams' }[k.layout] || 'following a flowing field';
