@@ -358,6 +358,7 @@ export function defaultState() {
     folds: { sheets: 2, bend: 0.5, wave: 0.4, angle: -30, softness: 0.4, rim: 0.6, shadow: 0.6, sheen: 0.4, depth: 0.6, spacing: 0.4, offset: 0, speed: 1 },
     seascape: { horizon: 0.32, haze: 0.5, waves: 0.5, glints: 0, length: 0.5, angle: -25, softness: 0.5, washes: 0.6, speed: 1 },
     grunge: { surface: 'stained', scale: 0.5, contrast: 0.5, grain: 0.4, grit: 0.4, specks: 0.15, scratches: 0, relief: 0.3, light: 120, fade: 0, angle: 90, position: 0, burn: 0.2, detail: 0.5, warp: 0.4, speed: 1, glow: 0, lines: 0.5, turn: 0, spots: 0.3, drift: 1 },
+    linefield: { layout: 'waves', cell: 22, length: 0.75, weight: 2.2, intensity: 1, drift: 1, shiftX: 0, shiftY: 0, size: 1, bands: 3, bend: 1, contrast: 1, follow: 0.3, width: 1, glow: 1, cx: 0.5, cy: 0.5, rows: 1, jitter: 0, speed: 1 },
     dither: { layout: 'ribbon', cell: 3, matrix: 8, intensity: 1, drift: 1, shiftX: 0, shiftY: 0, size: 1, width: 1, glow: 1, third: 0, waves: 4, speed: 1, pulses: 0, pulse: 0.38, pulseX: 0.75, pulseY: 0.8 },
     analog: { surface: 'cyanotype', scale: 0.5, contrast: 0.6, grain: 0.5, detail: 0.5, warp: 0.4, streaks: 0.5, dust: 0.3, scratches: 0.2, leak: 0, border: 0, turn: 0, spread: 0.5, position: 0, angle: -90, speed: 1, flicker: 1, specks: 0, tape: 0 },
     sheet: { form: 'crumpled', paper: 'smooth', wrinkles: 0.6, size: 0.5, folds: 3, sheets: 4, tear: 0.6, edges: 0.6, light: 120, contrast: 0.5, grain: 0.5, fibres: 0.4, specks: 0.2, age: 0, angle: 90, spread: 0.8, position: 0, shadow: 0.6, variety: 0.5, speed: 1 },

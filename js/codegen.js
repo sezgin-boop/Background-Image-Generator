@@ -1144,6 +1144,11 @@ export function aiPrompt(state, m, target = 'image') {
       const extra = [(k.leak ?? 0) > 0.2 && (k.surface === 'copy' ? 'a scanner light flare' : 'light leaking in from the edges'), (k.border ?? 0) > 0.2 && 'a dark torn border', (k.scratches ?? 0) > 0.3 && 'fine scratches', (k.dust ?? 0) > 0.3 && 'dust', (k.tape ?? 0) > 0.1 && 'pieces of clear tape stuck on'].filter(Boolean);
       return `${surface}${extra.length ? `, with ${extra.join(' and ')}` : ''}, a scanned analog texture`;
     })(),
+    linefield: (() => {
+      const k = state.style?.linefield || {};
+      const field = { waves: 'flowing along slow S-shaped waves, lit in broad diagonal bands', swirl: 'curving round a swirl like a vortex, lit in spiral arms', flow: 'following a soft noise flow field, lit in drifting clouds', burst: 'pointing out from a center like rays, lit in turning beams' }[k.layout] || 'following a flowing field';
+      return `a field of short thin strokes on a regular grid, ${field}, bright where the light is and fading to nothing in the dark, with a soft moiré, minimal generative line art on a plain ground`;
+    })(),
     dither: (() => {
       const k = state.style?.dither || {};
       const layout = { ribbon: 'a wide soft ribbon of light rising from the bottom left and a glowing dome at the bottom edge', glows: 'two soft glows in opposite corners', waves: 'soft bands of light rolling across', ripples: 'rings of light spreading from a point low on the right', orb: 'a softly lit sphere with a halo' }[k.layout] || 'soft light';

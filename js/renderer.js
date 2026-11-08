@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -17,6 +17,7 @@ export class Renderer {
   static GRUNGE_SURFACES = { stained: 0, wash: 1, speckle: 2, plaster: 3, ribbed: 4, spray: 5, glow: 6 };
   static ANALOG_SURFACES = { cyanotype: 0, film: 1, copy: 2, smear: 3, brush: 4 };
   static DITHER_LAYOUTS = { ribbon: 0, glows: 1, waves: 2, ripples: 3, orb: 4 };
+  static LINEFIELD_LAYOUTS = { waves: 0, swirl: 1, flow: 2, burst: 3 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -3257,6 +3258,113 @@ vec3 ditherView(vec2 p, out float tv) {
   float t = on ? 1.0 / 3.0 + 2.0 / 3.0 * L : 0.0;
   return gradAt(curveAt(wrapT(t + u_offset), 2.0));
 }
+// Line field: a screen of short strokes, one in each cell of a grid locked to the pixels (12 px at
+// 1080p, scaled with the height), each laid along a flowing field and lit by a soft light: bright
+// where the light is, fading to nothing where it isn't, so the strokes draw the light's shape and
+// the regular grid under curved strokes gives a soft moiré. The first color is the ground, then the
+// strokes from the dimmest light to the brightest. Only the field and the light move; the grid
+// never does.
+// u_style: [0] layout (0 waves, 1 swirl, 2 flow, 3 burst), cell (px at 1080p), stroke length (of a
+// cell), stroke weight (px at 1080p). [1] drift, shift x, shift y (px at 1080p), zoom. [2] bands,
+// bend, contrast, how much the length follows the light. [4] width, glow size, center x, y (0..1).
+// [5] row spacing (of a cell), jitter, how many times the field rolls on a loop (whole turns), light.
+vec2 lfField(vec2 q, int shape, out float L) {
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  vec4 S4 = u_style[4];
+  vec4 S5 = u_style[5];
+  float ph = u_style[3].y;
+  float roll = S5.z * ph;
+  float dr = S1.x;
+  float w = max(S4.x, 0.1);
+  float gs = max(S4.y, 0.1);
+  float bands = max(S2.x, 0.5);
+  float bend = S2.y;
+  float ang;
+  if (shape == 0) {
+    // Waves: strokes along the contours of a slow double swell; bright bands roll along them, under
+    // a broad glow from the lower left to the upper right.
+    float a1 = 230.0 * bend, a2 = 90.0 * bend;
+    float k1 = 1.0 / 520.0, k2 = 1.0 / 260.0;
+    float s1 = q.x * k1 + 0.6 * dr * sin(ph) + 1.3, s2 = q.x * k2 - 0.4 * dr * cos(ph) + 0.4;
+    float f = q.y + a1 * sin(s1) + a2 * sin(s2) - 0.32 * q.x;
+    float dfdx = a1 * k1 * cos(s1) + a2 * k2 * cos(s2) - 0.32;
+    ang = atan(-dfdx, 1.0);
+    float band = 0.5 + 0.5 * cos(TAU * f / (1080.0 / bands) - roll);
+    band = smoothstep(0.5 - 0.5 * w, 1.0, band);
+    float env = exp(-pow(length((q - vec2(960.0, 560.0)) / (vec2(1250.0, 700.0) * gs)), 2.0));
+    L = band * (0.25 + 0.75 * env);
+  } else if (shape == 1) {
+    // Swirl: strokes going round a center (spiralling in with the bend), lit in arms that turn.
+    vec2 c0 = vec2(S4.z * 1920.0, S4.w * 1080.0) + 30.0 * dr * vec2(sin(ph), cos(ph));
+    vec2 v = q - c0;
+    float r = length(v);
+    float th = atan(v.y, v.x);
+    ang = th + 1.5708 + 0.5 * bend;
+    float arms = 0.5 + 0.5 * cos(bands * th + r / (180.0 * w) * bend * 2.0 - roll - ph);
+    float ring = 0.5 + 0.5 * cos(r / (140.0 * w) - roll);
+    L = mix(arms, ring, 0.35) * exp(-pow(r / (620.0 * gs), 1.6)) * smoothstep(20.0, 140.0, r);
+  } else if (shape == 2) {
+    // Flow: strokes along a soft noise field, lit by drifting clouds of light. The noise moves round
+    // a small circle over the loop, so it joins.
+    vec2 o = 0.35 * dr * vec2(cos(ph), sin(ph));
+    vec2 g = q / (1300.0 * max(w, 0.2)) + o;
+    ang = 3.1416 * bend * 1.1 * styleFbm(g, 0.0, 2) + 0.3 * sin(roll) - 0.35;
+    float n = styleFbm(q / (900.0 * gs) - o * 0.7 + vec2(5.2, 1.3), 0.0, 3);
+    L = smoothstep(-0.25, 0.45, n + 0.1 * sin(roll));
+  } else {
+    // Burst: strokes pointing out from a center, lit in rays that turn slowly.
+    vec2 c0 = vec2(S4.z * 1920.0, S4.w * 1080.0);
+    vec2 v = q - c0;
+    float r = length(v);
+    float th = atan(v.y, v.x);
+    ang = th + 0.4 * bend * sin(r / 300.0 - ph);
+    float rays = 0.5 + 0.5 * cos(bands * th + roll + 0.5 * dr * sin(ph));
+    L = pow(rays, 1.0 / max(w, 0.2)) * exp(-pow(r / (760.0 * gs), 1.4)) * smoothstep(0.0, 120.0, r);
+  }
+  // Contrast: how sharply the light falls off (1: as drawn).
+  L = clamp(L, 0.0, 1.0);
+  L = pow(L, max(S2.z, 0.2));
+  return vec2(cos(ang), sin(ang));
+}
+
+vec3 linefieldView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  vec4 S5 = u_style[5];
+  int shape = int(S0.x + 0.5);
+  // The grid scales with the height (the same look at any size), but no finer than a third of 1080p's,
+  // so small pictures (thumbnails) still show strokes rather than a haze.
+  float k = max(u_res.y / 1080.0, 0.32);
+  vec2 cs = vec2(max(3.0, S0.y), max(3.0, S0.y * max(S5.x, 0.3))) * k;
+  vec2 pix = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
+  vec2 cell = floor(pix / cs);
+  float halfW = max(0.35, 0.5 * S0.w * k);
+  vec3 ground = gradAt(curveAt(wrapT(u_offset), 2.0));
+  vec3 col = ground;
+  float best = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 cc = cell + vec2(float(i), float(j));
+      vec2 ctr = (cc + 0.5) * cs + (hash22(cc) - 0.5) * cs * S5.y;
+      float L;
+      vec2 dir = lfField(ditherSpace(ctr / u_res.y, S1), shape, L);
+      L = clamp(L * S5.w, 0.0, 1.0);
+      if (L < 0.01) continue;
+      vec2 d = pix - ctr;
+      float u = dot(d, dir), v = dot(d, vec2(-dir.y, dir.x));
+      float hl = 0.5 * S0.z * cs.x * mix(1.0, 0.25 + 0.75 * L, S2.w);
+      float dd = length(vec2(max(abs(u) - hl, 0.0), v)) - halfW;
+      float cov = clamp(0.5 - dd, 0.0, 1.0) * smoothstep(0.0, 0.12, L);
+      if (cov <= 0.0) continue;
+      col = mix(col, gradAt(curveAt(wrapT(1.0 / 3.0 + 2.0 / 3.0 * L + u_offset), 2.0)), cov);
+      best = max(best, cov * L);
+    }
+  }
+  tv = best;
+  return col;
+}
 // Folds: smooth sheets curving over one another, like soft fabric or a bent sheet of light. Each
 // has a crisp front edge where the light catches it, fading into deep shade away from the edge (and,
 // for the narrower ones, softly into the background behind), with a soft shadow cast on what lies
@@ -4973,6 +5081,10 @@ void main() {
 #if !defined(STYLE_ONLY) || STYLE_ONLY == 25
   } else if (u_mode == 25) {
     col = ditherView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 26
+  } else if (u_mode == 26) {
+    col = linefieldView(p, tv);
 #endif
 #endif
   } else {
@@ -8244,6 +8356,13 @@ void main() {
       S.set([n, age, Math.min(2.2, period || 2.2), k.pulse ?? 0.38], 8);
       S.set([k.pulseX ?? 0.75, k.pulseY ?? 0.8, k.width ?? 1, k.glow ?? 1], 16);
       S.set([k.third || 0, k.waves ?? 4, cyc(k.speed), 0], 20);
+    } else if (mode === 'linefield' && st.linefield) {
+      const k = st.linefield;
+      S.set([R.LINEFIELD_LAYOUTS[k.layout] ?? 0, k.cell ?? 22, k.length ?? 0.75, k.weight ?? 2.2], 0);
+      S.set([k.drift ?? 1, k.shiftX || 0, k.shiftY || 0, k.size ?? 1], 4);
+      S.set([k.bands ?? 3, k.bend ?? 1, k.contrast ?? 1, k.follow ?? 0.3], 8);
+      S.set([k.width ?? 1, k.glow ?? 1, k.cx ?? 0.5, k.cy ?? 0.5], 16);
+      S.set([k.rows ?? 1, k.jitter || 0, cyc(k.speed), k.intensity ?? 1], 20);
     } else if (mode === 'seascape' && st.seascape) {
       const k = st.seascape;
       S.set([k.horizon, k.haze, k.waves, cyc(k.speed)], 0);

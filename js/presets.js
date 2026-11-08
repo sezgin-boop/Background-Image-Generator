@@ -847,6 +847,45 @@ function ditherPreset(id, name, colors, p = {}, o = {}) {
   };
 }
 
+// Line field: a screen of short strokes laid along a flowing field and lit by a soft light (after the
+// user's references: strokes following waves and a swirl, with a soft moiré). Colors: the ground,
+// then the strokes from the dimmest light to the brightest.
+const LINEFIELD_LAYOUTS = [['waves', 'Waves'], ['swirl', 'Swirl'], ['flow', 'Flow'], ['burst', 'Burst']].map(([value, label]) => ({ value, label }));
+const lfIs = (...list) => (s) => list.includes(s.style.linefield.layout);
+function linefieldPreset(id, name, colors, p = {}, o = {}) {
+  const k = { layout: 'waves', cell: 22, length: 0.75, weight: 2.2, intensity: 1, drift: 1, shiftX: 0, shiftY: 0, size: 1, bands: 3, bend: 1, contrast: 1, follow: 0.3, width: 1, glow: 1, cx: 0.5, cy: 0.5, rows: 1, jitter: 0, speed: 1, ...p };
+  const light = (colors[0].match(/\w\w/g) || []).reduce((a, h) => a + parseInt(h, 16), 0) > 600;
+  return {
+    id, name, tags: ['new', 'linefield', 'gradient', ...(o.tags || [])], added: '2026-11-08',
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
+      shape: { mode: 'linefield', zoom: 1 },
+      style: { linefield: k },
+      distort: { warp: 0, liquid: 0 },
+      // Crisp strokes: no blur; a little glow on the brightest, fine grain and, on a dark ground, a vignette.
+      effects: { grain: light ? 0.02 : 0.03, grainSize: 1, grainMono: true, glow: o.glow ?? (light ? 0 : 0.18), glowThreshold: 0.6, glowRadius: 0.4, soft: 0, chroma: 0, vignette: o.vignette ?? (light ? 0 : 0.45), vignetteSoft: 0.8 },
+      anim: { evolve: 0, drift: 0, duration: o.duration ?? 12 },
+    },
+    controls: [
+      C.stop(0, 'Ground'), C.stop(1, 'Dim strokes'), C.stop(2, 'Middle strokes'), C.stop(3, 'Bright strokes'),
+      C.seg('style.linefield.layout', 'Field', LINEFIELD_LAYOUTS),
+      C.int('style.linefield.cell', 'Spacing', 6, 30, { unit: ' px', hint: 'The grid at 1080p; it scales with the size' }),
+      C.num('style.linefield.length', 'Stroke length', 0.2, 1.6), C.num('style.linefield.weight', 'Stroke weight', 0.6, 4, 0.05),
+      C.num('style.linefield.rows', 'Row spacing', 0.4, 1.6), C.num('style.linefield.follow', 'Length follows light', 0, 1),
+      C.num('style.linefield.intensity', 'Light', 0.3, 2), C.num('style.linefield.contrast', 'Contrast', 0.4, 3),
+      C.int('style.linefield.bands', 'Bands', 1, 8, { hint: 'Bands of light (Waves), arms (Swirl) or rays (Burst)', when: (s) => !lfIs('flow')(s) }),
+      C.num('style.linefield.bend', 'Bend', 0, 2.5), C.num('style.linefield.width', 'Width', 0.3, 2.5), C.num('style.linefield.glow', 'Glow size', 0.4, 2.5),
+      C.num('style.linefield.cx', 'Center across', 0, 1, 0.01, { when: lfIs('swirl', 'burst') }), C.num('style.linefield.cy', 'Center down', 0, 1, 0.01, { when: lfIs('swirl', 'burst') }),
+      C.num('style.linefield.jitter', 'Jitter', 0, 1), C.num('style.linefield.size', 'Zoom', 0.4, 2.5),
+      C.num('style.linefield.shiftX', 'Move across', -800, 800, 10), C.num('style.linefield.shiftY', 'Move up', -500, 500, 10),
+      C.num('style.linefield.drift', 'Drift', 0, 2, 0.01, { when: onMotion }),
+      C.int('style.linefield.speed', 'Roll', 0, 4, { when: onMotion, hint: 'How many times the light rolls on along the strokes per loop' }),
+      C.num('effects.glow', 'Glow', 0, 1), C.num('effects.grain', 'Grain', 0, 0.1, 0.005), C.num('effects.vignette', 'Vignette', 0, 0.8),
+      ctl.speed,
+    ],
+  };
+}
+
 function flutedPreset(id, name, points, groups, g = {}, o = {}) {
   return {
     id, name, tags: ['new', 'fluted', 'glass', ...(o.tags || [])], added: '2026-10-13',
@@ -1393,6 +1432,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'linefield', label: 'Line fields' },
   { id: 'dither', label: 'Dither dots' },
   { id: 'analog', label: 'Analog textures' },
   { id: 'grunge', label: 'Grunge textures' },
@@ -2353,6 +2393,16 @@ export const SCENE_PRESETS = [
   grungePreset('grunge-ember-grain', 'Ember Grain', ['#ffe0b0', '#ff8a3c', '#c2341c', '#4a0d0a', '#120403'], { surface: 'glow', scale: 0.5, contrast: 0.5, grain: 0.55, grit: 0.3, turn: 50, specks: 0, relief: 0, burn: 0.25, seed: 15 }),
   grungePreset('grunge-violet-grain', 'Violet Grain', ['#f0dcff', '#b67ef0', '#6a32c0', '#2a0f5c', '#0b0420'], { surface: 'glow', scale: 0.6, contrast: 0.5, grain: 0.5, grit: 0.3, turn: -30, specks: 0, relief: 0, burn: 0.2, seed: 33 }),
   // Dither dots
+  linefieldPreset('lines-silver-wave', 'Silver Wave', ['#000000', '#3a3a3a', '#b4b4b4', '#ffffff'], { bands: 2, intensity: 1.25 }),
+  linefieldPreset('lines-mono-swirl', 'Mono Swirl', ['#000000', '#383838', '#b0b0b0', '#ffffff'], { layout: 'swirl', cx: 0.82, cy: 0.46, bands: 2, glow: 1.5, intensity: 1.3, cell: 26 }),
+  linefieldPreset('lines-copper-swirl', 'Copper Swirl', ['#060403', '#4a2a18', '#c87e50', '#ffe0c4'], { layout: 'swirl', cx: 0.32, cy: 0.58, bands: 3, bend: 1.4, intensity: 1.3 }),
+  linefieldPreset('lines-ice-flow', 'Ice Flow', ['#03060c', '#163050', '#5a9ae0', '#e4f2ff'], { layout: 'flow', intensity: 1.2, cell: 20 }),
+  linefieldPreset('lines-ember-burst', 'Ember Burst', ['#070302', '#4a160a', '#e8682e', '#ffe6bc'], { layout: 'burst', bands: 9, cx: 0.5, cy: 0.62, intensity: 1.3, follow: 0.6 }),
+  linefieldPreset('lines-violet-waves', 'Violet Waves', ['#06040c', '#2c1a58', '#9470f0', '#f0e6ff'], { bands: 4, rows: 0.7, bend: 1.3, intensity: 1.3, cell: 18 }),
+  linefieldPreset('lines-paper-wave', 'Ink Lines', ['#f2efe8', '#d8d2c4', '#7a7266', '#151310'], { bands: 2, bend: 0.8, intensity: 1.2, weight: 2 }),
+  linefieldPreset('lines-acid-swirl', 'Acid Swirl', ['#040604', '#1e3212', '#86dc46', '#f0ffd0'], { layout: 'swirl', cx: 0.5, cy: 0.5, bands: 4, bend: 2, intensity: 1.35, cell: 18 }),
+  linefieldPreset('lines-rose-flow', 'Rose Flow', ['#0a0507', '#46182c', '#e0708e', '#ffe2ea'], { layout: 'flow', bend: 1.4, intensity: 1.25, follow: 0.5 }),
+  linefieldPreset('lines-teal-burst', 'Teal Burst', ['#020807', '#0e3a36', '#30c0ae', '#d4fff6'], { layout: 'burst', bands: 6, cx: 0.85, cy: 0.2, glow: 1.6, intensity: 1.3, bend: 1.2 }),
   ditherPreset('dither-copper-dots', 'Copper Dots', ['#050403', '#3a271c', '#9c6b4e', '#dfc1aa']),
   ditherPreset('dither-cream-dots', 'Cream Dots', ['#f2e8df', '#e9dacb', '#d2b59c', '#b98c6c'], { layout: 'glows', intensity: 1.2 }),
   ditherPreset('dither-sage-waves', 'Sage Waves', ['#060806', '#26321f', '#6f8a5c', '#cfe0bf'], { layout: 'waves', waves: 5, width: 1.1, intensity: 1.45 }),

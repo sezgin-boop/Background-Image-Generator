@@ -31,6 +31,10 @@ export const COLLECTIONS = {
     h1: 'Sculpted light backgrounds',
     lede: 'Soft wells, slabs, steps and arches carved out of light, in metal, stone and midnight tones: the calm 3D look of a product launch.',
   },
+  linefield: {
+    h1: 'Line field backgrounds',
+    lede: 'Fine strokes laid along waves, swirls and flowing fields, lit by a soft light: minimal generative line art with a gentle moiré, in black and white or any colors.',
+  },
   cosmic: {
     h1: 'Cosmic glow backgrounds',
     lede: 'Eclipses, solar arcs, nebulae and event horizons glowing in the dark: dramatic backgrounds for launches, music and title screens.',

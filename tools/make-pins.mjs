@@ -39,7 +39,7 @@ const GROUPS = [
   ['dots+sparkle', 'Dots, bokeh & sparkle'], ['jewel+sorbet', 'Jewel & sorbet pastel'], ['waves', 'Pastel waves'], ['y2k+3d+bubbles', 'Y2K, 3D & bubbles'],
   ['ink', 'Watercolor ink'], ['coastal+sea', 'Coastal & sea'], ['ambience', 'Ambience'], ['rust', 'Rusted horizon'], ['earth', 'Earth tone'],
   ['neutrals+cafe', 'Neutral & café'], ['shadow', 'Shadow'], ['grid', 'Grid & line'], ['film', 'Film grain'], ['gradient', 'Gradient'],
-  ['grunge', 'Grunge texture'], ['analog', 'Analog texture'], ['dither', 'Dither dots'], ['everyday+clean', 'Everyday & minimal'],
+  ['grunge', 'Grunge texture'], ['analog', 'Analog texture'], ['dither', 'Dither dots'], ['linefield', 'Line field'], ['everyday+clean', 'Everyday & minimal'],
 ];
 const GENERIC = new Set(['gradient', 'everyday', 'clean', 'styles', 'signature', 'type', 'film']);
 const PER_DAY = Number(arg('per-day')) || 15;
@@ -52,7 +52,7 @@ const BOARDS = [
   { name: 'Grunge Texture Backgrounds', tags: ['grunge', 'analog'], title: (n, tags = []) => `${n} ${tags.includes('analog') ? 'Analog' : 'Grunge'} Texture Background · Free Animated Wallpaper`, words: ['grunge texture', 'texture background', 'grunge aesthetic', 'paper texture background', 'textured wallpaper'], analogWords: ['analog texture', 'film texture', 'cyanotype aesthetic', 'photocopy texture', 'texture background'] },
   { name: 'Glass & 3D Backgrounds', tags: ['glass', 'fluted', 'lumen', 'relief', '3d', 'bubbles', 'chromatic', 'sheets'], title: (n) => `${n} 3D Glass Background · Free Animated Wallpaper`, words: ['3d background', 'glass aesthetic', 'abstract wallpaper', 'animated background', '3d wallpaper'] },
   { name: 'Dark & Cosmic Backgrounds', tags: ['cosmic', 'space', 'black', 'neon', 'crimson', 'longexp', 'dark', 'thermal'], title: (n) => `${n} Dark Aesthetic Background · Free Animated Wallpaper`, words: ['dark aesthetic wallpaper', 'space background', 'neon background', 'dark wallpaper', 'animated background'] },
-  { name: 'Animated Backgrounds', tags: ['dither', 'lightgrid', 'grid', 'dots', 'sparkle', 'waves', 'shadow', 'film', 'y2k'], title: (n) => `${n} Animated Background Loop · Free 4K Video for Edits`, words: ['animated background', 'motion background', 'video background loop', 'background for edits', '4k background'] },
+  { name: 'Animated Backgrounds', tags: ['dither', 'linefield', 'lightgrid', 'grid', 'dots', 'sparkle', 'waves', 'shadow', 'film', 'y2k'], title: (n) => `${n} Animated Background Loop · Free 4K Video for Edits`, words: ['animated background', 'motion background', 'video background loop', 'background for edits', '4k background'] },
   { name: 'Gradient Backgrounds', tags: ['aura', 'light', 'ambience', 'sorbet', 'clean', 'gradient'], title: (n) => `${n} Gradient Background · Free Animated Wallpaper`, words: ['gradient background', 'gradient wallpaper', 'aura aesthetic', 'pastel background', 'aesthetic background'] },
   { name: 'Aesthetic Wallpapers', tags: [], title: (n) => `${n} Aesthetic Wallpaper · Free Animated Phone & Desktop Background`, words: ['aesthetic wallpaper', 'phone wallpaper', 'iphone wallpaper aesthetic', 'desktop wallpaper', 'live wallpaper'] },
 ];
