@@ -2,7 +2,7 @@
 // After Effects: it answers MCP (initialize, tools/list, tools/call), turns away a website that
 // tries to connect as the panel, says so when the panel isn't open, passes a tool call to a
 // stand-in panel and its answer back, and with panels in After Effects and Premiere Pro at once,
-// sends each call to the app it names.
+// sends each call to the app it names, else to the one the person worked in last.
 //
 //   node tools/test-connector.mjs
 
@@ -140,7 +140,20 @@ if (both.result.isError || bothBody.apps?.length !== 2 || !bothBody.apps.some((a
 ok('both apps open: status answers for each');
 const which = await rpc('tools/call', { name: 'hueloop_add_background', arguments: { preset: 'aurora' } });
 if (!which.result.isError || !/both After Effects and Premiere Pro/.test(which.result.content[0].text)) fail(`no app named: ${JSON.stringify(which)}`);
-ok('both open, no app named: Claude is asked to say which');
+ok('both open, no app named and no work seen yet: Claude is asked to say which');
+// The person works in Premiere Pro: calls that don't name an app go there, and status says so.
+ppro.socket.write(clientFrame(JSON.stringify({ type: 'active', at: Date.now() })));
+await new Promise((r) => setTimeout(r, 200));
+const toWorked = await rpc('tools/call', { name: 'hueloop_add_background', arguments: { preset: 'aurora' } });
+if (toWorked.result.isError || JSON.parse(toWorked.result.content[0].text).from !== 'premiere') fail(`not to the app worked in: ${JSON.stringify(toWorked)}`);
+const said = JSON.parse((await rpc('tools/call', { name: 'hueloop_status', arguments: {} })).result.content[0].text);
+if (said.workingIn !== 'Premiere Pro' || !/working in Premiere Pro/.test(said.note)) fail(`status didn’t say where: ${JSON.stringify(said)}`);
+ok('both open: a call that names no app goes to the one worked in last (Premiere Pro), and status says so');
+panel.socket.write(clientFrame(JSON.stringify({ type: 'active', at: Date.now() })));
+await new Promise((r) => setTimeout(r, 200));
+const backToAe = await rpc('tools/call', { name: 'hueloop_find_backgrounds', arguments: { query: 'teal' } });
+if (JSON.parse(backToAe.result.content[0].text).from === 'premiere') fail('didn’t follow the person back to After Effects');
+ok('back in After Effects: calls follow');
 const toPr = await rpc('tools/call', { name: 'hueloop_find_backgrounds', arguments: { query: 'teal', app: 'premiere-pro' } });
 const toAe = await rpc('tools/call', { name: 'hueloop_find_backgrounds', arguments: { query: 'teal', app: 'after-effects' } });
 if (JSON.parse(toPr.result.content[0].text).from !== 'premiere' || JSON.parse(toAe.result.content[0].text).from === 'premiere') fail('calls didn’t go to the app they named');

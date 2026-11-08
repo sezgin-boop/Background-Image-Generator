@@ -18,6 +18,18 @@ export const RELEASES = [
         text: 'In Premiere Pro and After Effects, the panel’s Length now picks itself from what you’ve done in the timeline: select a clip (or a layer) and the background goes right above it, for exactly that clip’s length; mark In and Out (I and O in Premiere Pro, the work area in After Effects) and it fills just that stretch; with neither, the whole sequence or comp, as before. There’s also From the playhead: it starts where the playhead is and runs to the end of the clip under it. You can always pick another in the Length menu, or type a start and a length. In After Effects the loop starts from its first frame where the layer begins, so it stays seamless.',
         try: { type: 'link', href: '/plugins', label: 'Get the panel' },
       },
+      {
+        icon: 'layers', tone: 'teal', title: 'On top of your clips, never under them',
+        short: 'In Premiere Pro the background goes on the first free track above your clips, not on an empty one under them.',
+        text: 'In Premiere Pro the panel now puts the background on the first free track above every track with clips where it goes, so it shows: with a clip on V2 and V1 empty, it goes on V3, not on V1 where the clip would hide it. You can still pick any empty track, or a new one on top. Claude does the same.',
+        try: { type: 'link', href: '/plugins', label: 'Get the panel' },
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Claude works in the app you’re in',
+        short: 'With After Effects and Premiere Pro both open, Claude uses the one you worked in last.',
+        text: 'With the Hueloop panel open in both After Effects and Premiere Pro, Claude no longer tries After Effects while you’re editing in Premiere Pro (or asks which): the panel tells it which app you worked in last, and it puts the background there, unless you name the other. Get the latest Claude connector from the Plugins page for this.',
+        try: { type: 'link', href: '/plugins', label: 'Get the connector' },
+      },
     ],
   },
   {

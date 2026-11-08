@@ -177,7 +177,7 @@ export function createAETarget(ctx) {
   const pxInfo = h('span', { class: 'pl-dim pl-renders' });
   const afterRow = h('div', { class: 'pl-edit-row pl-after', hidden: true });
   // Premiere Pro: how long it is on the timeline. (Kept, not rebuilt, so typing in it isn't cut off.)
-  // Another stretch picks the track again: the lowest one free there.
+  // Another stretch picks the track again: the first free one above the clips there.
   const spanSel = h('select', { class: 'pl-select pl-span', 'aria-label': 'Length on the timeline', title: 'How much of the timeline the background covers', onchange: () => { span = spanSel.value; spanFor = selectionKey(); track = null; sync(); } });
   const spanNote = h('span', { class: 'pl-dim pl-span-note' });
   const fromIn = h('input', { class: 'pl-select pl-time', type: 'text', value: '0:00', 'aria-label': 'Starts at', title: 'Where it starts on the timeline: minutes:seconds, or seconds', oninput: () => { track = null; sync(); } });
@@ -258,14 +258,16 @@ export function createAETarget(ctx) {
 
   /**
    * Premiere Pro: which video track it goes on. Tracks with no clips where it goes can be picked (a
-   * background never overwrites clips), or a new track on top; the lowest free one to start with.
+   * background never overwrites clips), or a new track on top. To start with, the first free track
+   * above every track with clips there (and above the selected clips), so it shows on top of them
+   * and never hides under them on a free track below (clips on V2, V1 free: V3, not V1).
    */
   function trackChoice() {
     const tracks = comp?.tracks || [];
     const r = rangeChoice();
     if (track !== null && (track === -1 || tracks.some((x) => x.index === track && !busyIn(x, r)))) return track;
-    // Over the selected clips: the first free track above them (else a new one on top).
-    const above = spanChoice() === 'picked' && comp?.picked?.track >= 0 ? comp.picked.track : -1;
+    let above = spanChoice() === 'picked' && comp?.picked?.track >= 0 ? comp.picked.track : -1;
+    for (const x of tracks) if (busyIn(x, r)) above = Math.max(above, x.index);
     const free = tracks.find((x) => x.index > above && !busyIn(x, r));
     return free ? free.index : -1;
   }

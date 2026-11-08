@@ -326,6 +326,25 @@ try {
   check(s.name !== 'Main edit' && s.w === 1280 && s.h === 720, `New sequence: made and opened at 1280 × 720 (${s.name}, ${s.w} × ${s.h})`);
   check(s.tracks[0].length === n(4) && seamless(s.tracks[0]) && Math.abs(s.tracks[0].at(-1).end - 12) < 1e-6, `it holds whole loops, at least 10 s (${s.tracks[0].length} clip(s))`);
 
+  // Clips on V2 and V1 free: it goes on top of them (V3), never under them on V1, in the panel and for Claude.
+  await page.evaluate(() => {
+    const q = window.app.project.activeSequence;
+    q._tracks[0]._clips.length = 0;
+    q._tracks[1].overwriteClip(window.__footage('/Users/me/Work/broll.mov', 12), window.__at(0));
+  });
+  await fr.locator('.seg-btn', { hasText: 'Active sequence' }).click();
+  // (Once the panel has read it: this sequence's three tracks, V1 free and V2 not.)
+  for (let i = 0; i < 60; i++) {
+    const o = await fr.locator('.pl-track option').evaluateAll((els) => els.map((e) => e.disabled));
+    if (o.length === 4 && !o[0] && o[1]) break;
+    await page.waitForTimeout(250);
+  }
+  check((await fr.locator('.pl-track').inputValue()) === '2', `clips on V2, V1 free: V3 is picked, on top of them (${await fr.locator('.pl-track').inputValue()})`);
+  r = await call('hueloop_add_background', { preset: 'aurora', loop_seconds: 3, name: 'Top Aurora' });
+  await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
+  s = await tracks('active');
+  check(!r.isError && s.tracks[0].length === 0 && s.tracks[2].some((c) => /Top Aurora/.test(c.item)), `Claude: on V3 too, not V1 (${r.isError ? r.content[0].text : s.tracks.map((t) => t.length).join('/')})`);
+
   // A panel whose browser gets the wheel but doesn't scroll (Premiere Pro's; a made-up wheel event
   // never scrolls by itself), opened afresh: the panel scrolls the list itself, once per turn, at
   // once after the first; and the row of categories scrolls sideways under the wheel and with its arrows.

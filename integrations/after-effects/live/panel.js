@@ -21,7 +21,7 @@
   // The site the installed page names (index.html), and its version of the panel's page.
   var SITE = window.HUELOOP_SITE || 'https://hueloop.app';
   var SHELL = window.HUELOOP_SHELL || 0;
-  var VERSION = '2.2.0';
+  var VERSION = '2.3.0';
   // The Hueloop connector (integrations/claude/server/index.js), when the Claude app runs it.
   var CONNECTOR = window.HUELOOP_CONNECTOR || 'ws://127.0.0.1:47613/hueloop';
   var TOKEN_KEY = 'hueloop:session';
@@ -40,6 +40,23 @@
   var folders = {}; // the folders handed to the page: it may write only into these
   var ready = false;
   var lastComp = '';
+  // When the person last worked in this app: the playhead moved, something was selected or marked,
+  // the app came to the front, or the panel was used. With the panel open in both apps, Claude and
+  // the connector use the one worked in last (status says so; the connector is told as it changes).
+  var lastActive = 0;
+  var lastActiveSent = 0;
+  function touched() {
+    lastActive = Date.now();
+    if (ws && ws.readyState === 1 && lastActive - lastActiveSent > 2000) {
+      lastActiveSent = lastActive;
+      try { ws.send(JSON.stringify({ type: 'active', at: lastActive })); } catch (e) { /* sent next time */ }
+    }
+  }
+  window.addEventListener('focus', touched);
+  document.addEventListener('pointerdown', touched, true);
+  if (cep && cep.addEventListener) {
+    try { cep.addEventListener('com.adobe.csxs.events.ApplicationActivate', touched); } catch (e) { /* older host */ }
+  }
   var timer = 0;
 
   function load() {
@@ -162,6 +179,8 @@
     readComp().then(function (comp) {
       var key = JSON.stringify(comp);
       if (key === lastComp) return;
+      // Working here: the open comp (sequence), its selection, marks or playhead changed.
+      if (lastComp && comp) touched();
       lastComp = key;
       post({ type: 'comp', comp: comp });
     });
@@ -330,7 +349,7 @@
   var TOOLS = [
     {
       name: 'hueloop_status',
-      description: 'Check that the Hueloop panel is open (in After Effects, Premiere Pro or both), and see the project, the open comp or sequence, the design in the panel, the person’s plan and what’s left today. Call this first.',
+      description: 'Check that the Hueloop panel is open (in After Effects, Premiere Pro or both), and see the project, the open comp or sequence, the design in the panel, the person’s plan and what’s left today. Call this first. With the panel open in both apps it answers for each: the person is working in the one with the smallest lastWorkedInSecondsAgo (and an open comp or sequence); use that app in the calls that follow unless they name the other. Never assume After Effects.',
       inputSchema: { type: 'object', properties: {} },
       op: 'status', wait: 20,
     },
@@ -359,7 +378,7 @@
         type: 'object',
         properties: {
           comp: { type: 'string', description: 'The comp or sequence by name (or id); leave out for the one open in the app.' },
-          track: { type: 'integer', minimum: 1, description: 'Premiere Pro only: the video track (1 = V1); it must be empty where the background goes. Leave out for the lowest one that is (or a new track on top).' },
+          track: { type: 'integer', minimum: 1, description: 'Premiere Pro only: the video track (1 = V1); it must be empty where the background goes. Leave out to put it on top: the first empty track above every track with clips there (or a new track).' },
           in_out: { type: 'boolean', description: 'Just between the sequence\u2019s In and Out marks (Premiere Pro), or the comp\u2019s work area (After Effects); list_comps shows them as inOut.' },
           from_seconds: { type: 'number', minimum: 0, description: 'Where on the timeline it starts, in seconds (default 0).' },
           to_seconds: { type: 'number', description: 'Where it ends, in seconds (default: the end of the sequence or comp).' },
@@ -426,7 +445,7 @@
       return hit;
     }
     var active = comps.filter(function (c) { return c.active; })[0];
-    if (!active) throw new Error('No ' + COMP + ' is open in ' + APP_NAME + '. Name one (' + comps.map(function (c) { return c.name; }).join(', ') + ') or ask for a new ' + COMP + '.');
+    if (!active) throw new Error('No ' + COMP + ' is open in ' + APP_NAME + '. If the person is working in ' + (PPRO ? 'After Effects' : 'Premiere Pro') + ', call again with app: "' + (PPRO ? 'after-effects' : 'premiere-pro') + '" (hueloop_status shows which app they worked in last). Otherwise name a ' + COMP + ' (' + comps.map(function (c) { return c.name; }).join(', ') + ') or ask for a new one.');
     return active;
   }
 
@@ -447,7 +466,7 @@
     throw new Error('“' + comp.name + '” has several Hueloop backgrounds: ' + ls.map(function (l) { return l.name; }).join(', ') + '. Say which one.');
   }
 
-  /** Premiere Pro: the video track Claude named (1 = V1), which must be empty; else the lowest empty one, else a new one (-1). */
+  /** Premiere Pro: the video track Claude named (1 = V1), which must be empty; else the first empty one above the clips there, else a new one (-1). */
   function trackFor(seq, want, range) {
     var tracks = seq.tracks || [];
     // Free: no clips in the stretch it goes in (or, for the whole sequence, none at all).
@@ -461,7 +480,11 @@
       if (busy(t)) throw new Error(t.name + ' in “' + seq.name + '” has clips' + (range ? ' in that stretch' : '') + ': a background never goes over them. Pick an empty track or leave track out.');
       return t.index;
     }
-    var empty = tracks.filter(function (x) { return !busy(x); })[0];
+    // On top: the first free track above every track with clips there (clips on V2 and V1 free: V3,
+    // not V1, where the clips would hide it), else a new track.
+    var top = -1;
+    tracks.forEach(function (x) { if (busy(x)) top = Math.max(top, x.index); });
+    var empty = tracks.filter(function (x) { return x.index > top && !busy(x); })[0];
     return empty ? empty.index : -1;
   }
 
@@ -487,7 +510,11 @@
     status: function () {
       return Promise.all([listComps(), toPage('status', {})]).then(function (r) {
         var active = (r[0].comps || []).filter(function (c) { return c.active; })[0];
-        return Object.assign({ app: APP_NAME, panel: 'open', panelVersion: VERSION, project: r[0].project || '(not saved yet)', activeComp: active ? active.name : null, comps: (r[0].comps || []).length }, r[1]);
+        return Object.assign({
+          app: APP_NAME, panel: 'open', panelVersion: VERSION, project: r[0].project || '(not saved yet)', activeComp: active ? active.name : null, comps: (r[0].comps || []).length,
+          // Seconds since the person last worked in this app (null: not since the panel opened).
+          lastWorkedInSecondsAgo: lastActive ? Math.round((Date.now() - lastActive) / 1000) : null,
+        }, r[1]);
       });
     },
     list_comps: function () {
@@ -533,7 +560,7 @@
     }
     var sock = ws;
     sock.onopen = function () {
-      sock.send(JSON.stringify({ type: 'hello', app: PPRO ? 'premiere-pro' : 'after-effects', version: VERSION, tools: TOOLS }));
+      sock.send(JSON.stringify({ type: 'hello', app: PPRO ? 'premiere-pro' : 'after-effects', version: VERSION, tools: TOOLS, active: lastActive }));
     };
     sock.onmessage = function (e) {
       var m;
