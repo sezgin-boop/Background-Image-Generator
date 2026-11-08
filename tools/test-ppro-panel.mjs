@@ -260,6 +260,9 @@ try {
   await fr.locator('#toast', { hasText: /(Added to|Full quality is in) Main edit/ }).waitFor({ timeout: 600000 });
   await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
   await page.evaluate(() => { window.__selection = []; });
+  // As a person would: the panel sees the selection go (it looks about once a second) before the
+  // next choice is made.
+  await page.waitForTimeout(2500);
   s = await tracks();
   check(s.tracks.length === 6 && s.tracks[5].length >= 1 && Math.abs(s.tracks[5][0].start - 20) < 1e-6 && Math.abs(s.tracks[5].at(-1).end - 30) < 1e-6, 'Selected clips: on a new V6, from 0:20 to 0:30, under the title’s time exactly');
 
