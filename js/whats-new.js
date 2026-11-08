@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-08-lines',
+    date: '2026-11-08',
+    title: 'Line fields: a new style of fine strokes',
+    summary: 'A new style, Line field, with 10 presets: short strokes laid along waves, a swirl, a flow or a burst, lit by a soft light, with a gentle moiré.',
+    items: [
+      {
+        icon: 'curve', tone: 'violet', title: 'Line fields: 10 new presets',
+        short: 'Fine strokes along waves, swirls, flows and bursts, bright where the light is: minimal line art that moves.',
+        text: 'A new style, Line field (Design › Mode): a fine grid of short strokes, each one turned along a flowing field and lit by a soft light, so the strokes draw the light’s shape and the grid gives a soft moiré. Pick the field (Waves, Swirl, Flow or Burst), the spacing, the strokes’ length and weight, the light’s bands, bend, width and contrast, and four colors: the ground and the strokes from dim to bright. The grid is locked to the pixels and scales with the size, so 4K looks the same as 1080p; the light rolls along the strokes as it loops. 10 presets, from Silver Wave and Mono Swirl to Ink Lines on paper.',
+        presets: ['lines-silver-wave', 'lines-mono-swirl', 'lines-violet-waves', 'lines-copper-swirl', 'lines-paper-wave', 'lines-ember-burst'],
+      },
+    ],
+  },
+  {
     id: '2026-11-08-glow',
     date: '2026-11-08',
     title: 'Cosmic glow: light leaks and molten glows',
@@ -1262,6 +1276,7 @@ export const LATEST = RELEASES[0].id;
 /** When each feature arrived; its NEW badge shows for NEW_DAYS after that. */
 const FEATURES = {
   dither: '2026-11-02',
+  linefield: '2026-11-08',
   'grid-marks': '2026-10-05',
   crt: '2026-10-05',
   crimson: '2026-10-05',
