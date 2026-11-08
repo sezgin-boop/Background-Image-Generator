@@ -886,33 +886,38 @@ function linefieldPreset(id, name, colors, p = {}, o = {}) {
   };
 }
 
-// Flower blur: flowers through a soft, moving lens (after the user's reference of blurred cosmos and
-// dahlias). The flowers are drawn soft; Distort's blur and motion blur (line, zoom or spin) smear
-// them. Colors: the ground's light and shade, the stems, the petals' tips and base, the centers.
-const BLOOM_LAYOUTS = [['meadow', 'Meadow'], ['bouquet', 'Bouquet'], ['close', 'Close up']].map(([value, label]) => ({ value, label }));
+// Flower blur: real-looking photographs of flowers shot with intentional camera movement (made for
+// Hueloop to match the user's references: blurred cosmos and dahlias), each the preset's own picture
+// (pictures/flower-*.webp, js/layers.js), brought to life by Hueloop: a slow liquid swirl through the
+// picture, a gentle breathing zoom and motion blur (a spin, a sweep or a zoom) that swells and eases
+// over the loop, like the camera moving. The colors under it are the photo's own, for palettes and
+// the color tools; Hue, Saturation and Brightness recolor the photo itself.
 const MOTION_KINDS = [['line', 'Sweep'], ['spin', 'Spin'], ['zoom', 'Zoom']].map(([value, label]) => ({ value, label }));
-function bloomPreset(id, name, colors, p = {}, o = {}) {
-  const k = { layout: 'meadow', count: 6, size: 1, softness: 0.4, swirl: 0.3, drift: 1, petals: 8, stems: 0.8, tilt: 0.5, seed: 3, variety: 0.6, heart: 1, shiftX: 0, shiftY: 0, spread: 1, speed: 0, sway: 1, bokeh: 0.5, ...p };
+function bloomPhoto(id, name, pic, colors, o = {}) {
+  const motion = o.motion ?? 0.18;
   return {
     id, name, tags: ['new', 'blooms', 'gradient', ...(o.tags || [])], added: '2026-11-08',
     state: {
       gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
-      shape: { mode: 'blooms', zoom: 1 },
-      style: { blooms: k },
-      distort: { warp: 0, liquid: 0, blur: o.blur ?? 0.12, motionBlur: o.motion ?? 0.22, motionAngle: o.angle ?? 30, motionMode: o.kind || 'spin', motionX: o.mx ?? 0.5, motionY: o.my ?? 0.5 },
-      effects: { grain: o.grain ?? 0.07, grainSize: 1, glow: o.glow ?? 0.1, glowThreshold: 0.7, glowRadius: 0.7, vignette: o.vignette ?? 0.05 },
-      anim: { evolve: 0, drift: 0, duration: o.duration ?? 12 },
+      shape: { mode: 'mesh', meshSoftness: 1.4 },
+      image: { on: true, asset: `img-pic-${pic}`, name, fit: 'cover', x: 0.5, y: 0.5, scale: 1.1, rotation: 0, opacity: 1, blend: 'normal', place: 'behind', distort: true },
+      distort: { warp: o.warp ?? 0.015, warpScale: 0.45, warpDetail: 1, liquid: o.liquid ?? 0.02, blur: o.blur ?? 0.04, motionBlur: motion, motionAngle: o.angle ?? 30, motionMode: o.kind || 'spin', motionX: o.mx ?? 0.5, motionY: o.my ?? 0.5 },
+      effects: { grain: o.grain ?? 0.06, grainSize: 1, glow: o.glow ?? 0.12, glowThreshold: 0.75, glowRadius: 0.7, vignette: o.vignette ?? 0.04 },
+      anim: { evolve: 1, drift: 0.04, duration: o.duration ?? 12 },
+      tracks: [
+        wave('image.scale', 1.08, 1.14, { label: 'Breathing zoom', min: 0.5, max: 3 }),
+        wave('image.rotation', -1.5, 1.5, { label: 'Sway', min: -45, max: 45 }),
+        wave('distort.motionBlur', motion * 0.6, motion * 1.4, { label: 'Camera movement', min: 0, max: 1 }),
+      ],
     },
     controls: [
-      C.stop(3, 'Petal tips'), C.stop(4, 'Petal base'), C.stop(5, 'Centers'), C.stop(2, 'Stems'), C.stop(0, 'Background'), C.stop(1, 'Background shade'),
-      C.seg('style.blooms.layout', 'Flowers', BLOOM_LAYOUTS),
-      C.int('style.blooms.count', 'How many', 1, 9), C.num('style.blooms.size', 'Size', 0.4, 2), C.int('style.blooms.petals', 'Petals', 3, 16),
-      C.num('style.blooms.swirl', 'Swirl', 0, 1), C.num('style.blooms.softness', 'Softness', 0, 1), C.num('style.blooms.tilt', 'Tilt', 0, 1),
-      C.num('style.blooms.heart', 'Center size', 0, 2), C.num('style.blooms.variety', 'Color variety', 0, 1), C.num('style.blooms.stems', 'Stems', 0, 1), C.num('style.blooms.bokeh', 'Bokeh', 0, 1),
-      C.int('style.blooms.seed', 'Arrangement', 1, 40, { hint: 'Another arrangement of the same flowers' }),
-      C.num('distort.blur', 'Blur', 0, 1, 0.005), C.num('distort.motionBlur', 'Motion blur', 0, 1, 0.005), C.seg('distort.motionMode', 'Motion', MOTION_KINDS),
-      C.num('distort.motionAngle', 'Motion angle', 0, 360, 1, { when: (s) => s.distort.motionMode === 'line' }),
-      C.num('style.blooms.sway', 'Sway', 0, 2, 0.01, { when: onMotion }), C.int('style.blooms.speed', 'Turn', 0, 3, { when: onMotion, hint: 'How many times the flowers turn per loop' }),
+      C.num('distort.motionBlur', 'Camera movement', 0, 1, 0.005, { hint: 'How much the picture smears, as if the camera moved' }),
+      C.seg('distort.motionMode', 'Movement', MOTION_KINDS),
+      C.num('distort.motionAngle', 'Movement angle', 0, 360, 1, { when: (s) => s.distort.motionMode === 'line' }),
+      C.num('distort.liquid', 'Swirl', 0, 1), C.num('distort.warp', 'Flow', 0, 1),
+      C.num('distort.blur', 'Soft focus', 0, 1, 0.005),
+      C.num('image.scale', 'Zoom', 1, 2.5), C.num('image.x', 'Move across', 0, 1), C.num('image.y', 'Move up', 0, 1),
+      C.num('adjust.hue', 'Hue', -180, 180, 1, { unit: '°' }), C.num('adjust.saturation', 'Saturation', 0, 2), C.num('adjust.brightness', 'Brightness', -0.5, 0.5, 0.005),
       C.num('effects.glow', 'Glow', 0, 1), ctl.grain,
       ctl.speed,
     ],
@@ -2429,14 +2434,14 @@ export const SCENE_PRESETS = [
   grungePreset('grunge-ember-grain', 'Ember Grain', ['#ffe0b0', '#ff8a3c', '#c2341c', '#4a0d0a', '#120403'], { surface: 'glow', scale: 0.5, contrast: 0.5, grain: 0.55, grit: 0.3, turn: 50, specks: 0, relief: 0, burn: 0.25, seed: 15 }),
   grungePreset('grunge-violet-grain', 'Violet Grain', ['#f0dcff', '#b67ef0', '#6a32c0', '#2a0f5c', '#0b0420'], { surface: 'glow', scale: 0.6, contrast: 0.5, grain: 0.5, grit: 0.3, turn: -30, specks: 0, relief: 0, burn: 0.2, seed: 33 }),
   // Dither dots
-  bloomPreset('blooms-cosmos-blur', 'Cosmos Blur', ['#dfe6ea', '#aebdc6', '#4a7a3a', '#fff4ee', '#e0577e', '#f2a23a'], { count: 6, size: 1.35, swirl: 0.45, variety: 0.9 }, { motion: 0.32, blur: 0.1 }),
-  bloomPreset('blooms-peach-dahlia', 'Peach Dahlias', ['#f6eee6', '#e6d2c2', '#6a8a48', '#fff1e2', '#f08a5c', '#f6c04a'], { layout: 'bouquet', count: 7, size: 1.2, petals: 12, swirl: 0.3, variety: 0.8, seed: 7 }, { motion: 0.28, kind: 'line', angle: 35 }),
-  bloomPreset('blooms-red-swirl', 'Red Swirl', ['#efdcdc', '#cfa6aa', '#3e6a34', '#f6868e', '#b81424', '#f6b44a'], { layout: 'close', count: 3, swirl: 0.7, petals: 10, variety: 0.7, seed: 11 }, { motion: 0.4, kind: 'spin' }),
-  bloomPreset('blooms-lilac', 'Lilac Blooms', ['#e6e4ee', '#bcb8cc', '#5a7a5a', '#f6f0ff', '#a07ad8', '#f0d060'], { count: 7, size: 1.1, swirl: 0.35, variety: 0.8, seed: 5 }, { motion: 0.3, blur: 0.14 }),
-  bloomPreset('blooms-daisy-sweep', 'Daisy Sweep', ['#dfe8d8', '#a8bc9a', '#3e6a2e', '#ffffff', '#f2efe4', '#f4c020'], { count: 8, size: 1, petals: 14, swirl: 0.15, variety: 0.3, heart: 1.3, seed: 9 }, { motion: 0.4, kind: 'line', angle: 20 }),
-  bloomPreset('blooms-magenta-night', 'Magenta Night', ['#2a1630', '#140a1a', '#2e4a2a', '#ffc6e6', '#d22a8a', '#ffb84a'], { count: 6, size: 1.3, swirl: 0.5, variety: 0.8, bokeh: 0.8, seed: 13 }, { motion: 0.32, glow: 0.3, vignette: 0.3 }),
-  bloomPreset('blooms-golden-field', 'Golden Field', ['#eef0d6', '#c6cc96', '#4e7230', '#fff6c8', '#f2a21c', '#c45a10'], { layout: 'bouquet', count: 8, size: 1.1, petals: 11, swirl: 0.25, variety: 0.6, seed: 17 }, { motion: 0.35, kind: 'zoom' }),
-  bloomPreset('blooms-blush-close', 'Blush Close-up', ['#efe0de', '#d2b6b6', '#5a7a4a', '#fde6e6', '#dc5a78', '#f0b04a'], { layout: 'close', count: 2, swirl: 0.4, petals: 9, variety: 0.5, stems: 0.5, seed: 21 }, { motion: 0.3, kind: 'spin', blur: 0.16 }),
+  bloomPhoto('blooms-cosmos-blur', 'Cosmos Blur', 'flower-cosmos', ['#c9d4da', '#e9c8d2', '#f7e8ec', '#e2508a', '#f2b23e'], { kind: 'spin' }),
+  bloomPhoto('blooms-peach-dahlia', 'Peach Dahlias', 'flower-peach', ['#e8a070', '#f6c8a4', '#fbe6d4', '#f08a4c', '#d85a24'], { kind: 'line', angle: 35 }),
+  bloomPhoto('blooms-red-swirl', 'Red Swirl', 'flower-red', ['#e8d0d0', '#f4ecec', '#e86a5a', '#a8141e', '#f2c23a'], { kind: 'spin', motion: 0.22 }),
+  bloomPhoto('blooms-lilac', 'Lilac Blooms', 'flower-lilac', ['#b8bcd0', '#d8c8ec', '#f0e8f8', '#a070d8', '#c42a8a'], { kind: 'spin', liquid: 0.015 }),
+  bloomPhoto('blooms-daisy-sweep', 'Daisy Sweep', 'flower-daisy', ['#7aa04a', '#b8d08a', '#f4f6ee', '#ffffff', '#f2c020'], { kind: 'line', angle: 15, motion: 0.2 }),
+  bloomPhoto('blooms-magenta-night', 'Magenta Night', 'flower-magenta', ['#14060e', '#4a0e2e', '#a8145e', '#f03a9a', '#f6a03a'], { kind: 'spin', glow: 0.22, vignette: 0.2 }),
+  bloomPhoto('blooms-golden-field', 'Golden Field', 'flower-golden', ['#6a7a2a', '#c8b84a', '#f8d040', '#f0901a', '#c45a10'], { kind: 'zoom', motion: 0.2 }),
+  bloomPhoto('blooms-blush-close', 'Blush Close-up', 'flower-blush', ['#d8b8b8', '#ecd2d0', '#f8e8e6', '#e88a9a', '#f4c4a0'], { kind: 'spin', liquid: 0.015 }),
   linefieldPreset('lines-silver-wave', 'Silver Wave', ['#000000', '#3a3a3a', '#b4b4b4', '#ffffff'], { bands: 2, intensity: 1.25 }),
   linefieldPreset('lines-mono-swirl', 'Mono Swirl', ['#000000', '#383838', '#b0b0b0', '#ffffff'], { layout: 'swirl', cx: 0.82, cy: 0.46, bands: 2, glow: 1.5, intensity: 1.3, cell: 26 }),
   linefieldPreset('lines-copper-swirl', 'Copper Swirl', ['#060403', '#4a2a18', '#c87e50', '#ffe0c4'], { layout: 'swirl', cx: 0.32, cy: 0.58, bands: 3, bend: 1.4, intensity: 1.3 }),

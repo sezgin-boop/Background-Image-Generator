@@ -41,16 +41,37 @@ export function addAsset(url, id = assetId(url)) {
   return id;
 }
 
-export const getAsset = (id) => assets.get(id);
+// A preset's own picture (the Flower blur photos): its asset id is img-pic-<name> and the picture is
+// the site's /pictures/<name>.webp, loaded the first time it's needed, so a design using it stays
+// small and works anywhere on the site without being stored.
+const PRESET_PICTURE = /^img-pic-([a-z0-9-]+)$/;
+export const isPresetPicture = (id) => PRESET_PICTURE.test(id || '');
+export const presetPictureUrl = (id) => {
+  const m = PRESET_PICTURE.exec(id || '');
+  return m ? `/pictures/${m[1]}.webp` : '';
+};
+/** Starts loading a preset's picture the first time it's asked for. */
+function ensureAsset(id) {
+  if (id && !assets.has(id) && isPresetPicture(id) && typeof Image !== 'undefined') addAsset(presetPictureUrl(id), id);
+}
+
+export const getAsset = (id) => {
+  ensureAsset(id);
+  return assets.get(id);
+};
 export const hasAsset = (id) => assets.has(id);
 
 export function assetUrls(ids) {
   const out = {};
-  for (const id of ids) if (id && assets.has(id)) out[id] = assets.get(id).url;
+  for (const id of ids) {
+    ensureAsset(id);
+    if (id && assets.has(id)) out[id] = assets.get(id).url;
+  }
   return out;
 }
 
 export function whenAssetsReady(ids) {
+  ids.forEach(ensureAsset);
   return Promise.all(ids.filter((id) => assets.has(id)).map((id) => assets.get(id).promise));
 }
 
@@ -233,11 +254,13 @@ export function loadFont(id, weight = 400, italic = false) {
 /** Resolves when every web font a design's text uses has loaded (for thumbnails and exports). */
 export function fontsReady(state) {
   const t = state.text;
-  if (!t?.on || typeof document === 'undefined') return Promise.resolve();
-  return Promise.all([t, ...(t.blocks || [])].map((b) => {
+  // A preset's own picture is waited for too, so thumbnails and exports have it.
+  const pic = state.image && state.image.on && isPresetPicture(state.image.asset) ? whenAssetsReady([state.image.asset]) : null;
+  if (!t?.on || typeof document === 'undefined') return pic ? pic.then(() => {}) : Promise.resolve();
+  return Promise.all([pic, ...[t, ...(t.blocks || [])].map((b) => {
     const font = FONTS.find((f) => f.id === b.font);
     return font?.google ? ensureFont(font, Math.round(b.weight || 600), !!b.italic) : null;
-  })).then(() => {});
+  })]).then(() => {});
 }
 
 // ---------------------------------------------------------------- text
@@ -398,6 +421,7 @@ export function syncLayers(renderer, state, renderH) {
   const im = state.image;
   const wantImg = im && im.on && im.asset ? im.asset : '';
   if (renderer.layerImage !== wantImg) {
+    ensureAsset(wantImg);
     const a = wantImg && assets.get(wantImg);
     if (!wantImg) {
       renderer.setSprite(0, null);
@@ -461,6 +485,7 @@ export async function persistAsset(id) {
 }
 
 export async function restoreAssets(ids) {
+  ids.forEach(ensureAsset);
   const missing = ids.filter((id) => id && !assets.has(id));
   if (!missing.length) return;
   try {

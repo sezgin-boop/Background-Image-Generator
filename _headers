@@ -60,6 +60,11 @@
 /thumbs/*
   Cache-Control: public, max-age=2592000
   Access-Control-Allow-Origin: *
+# A preset's own pictures (Flower blur's photos, js/layers.js): kept for a week, and open to the
+# panels and live wallpapers, which may load them from another origin.
+/pictures/*
+  Cache-Control: public, max-age=604800
+  Access-Control-Allow-Origin: *
 # The Canva app (integrations/canva, built by `npm run build:site` there): Canva loads it from here
 # while the app is previewed, and shows the preset pictures above in its window.
 /canva/app.js

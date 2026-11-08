@@ -14,8 +14,8 @@ export const RELEASES = [
     items: [
       {
         icon: 'sparkles', tone: 'rose', title: 'Flower blur: 8 new presets',
-        short: 'Blurred flowers like a photo taken while the camera moved: soft petals, warm centers, long stems, pastel light.',
-        text: 'A new style, Flower blur (Design › Mode): flowers drawn petal by petal round a warm center, on long curved stems, with soft bokeh behind, then smeared by blur and motion blur (a sweep, a spin or a zoom) like a dreamy photo taken while the camera moved. Pick a meadow, a bouquet or a close-up, how many flowers, their size, petals, swirl, tilt, center size and color variety, and six colors: the background and its shade, the stems, the petals’ tips and base, the centers. The flowers sway and can turn as it loops. 8 presets, from Cosmos Blur and Peach Dahlias to Magenta Night.',
+        short: 'Real-looking photos of flowers shot while the camera moved, brought to life: cosmos, dahlias, daisies and more.',
+        text: 'Flower blur: 8 presets made from real-looking photographs of flowers shot with intentional camera movement (cosmos, dahlias, daisies, marigolds and peonies, in pink, peach, red, lilac, white, magenta, gold and blush), brought to life by Hueloop: the camera’s motion blur swells and eases, the picture breathes and sways, and a soft swirl moves through it, all looping seamlessly. In Customize change the camera movement (a spin, a sweep or a zoom), the swirl, the soft focus and the zoom, and recolor the flowers with Hue, Saturation and Brightness. They’re free, like every Hueloop preset that isn’t marked Pro.',
         presets: ['blooms-cosmos-blur', 'blooms-peach-dahlia', 'blooms-magenta-night', 'blooms-golden-field', 'blooms-daisy-sweep', 'blooms-red-swirl'],
       },
       {
