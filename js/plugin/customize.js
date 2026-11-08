@@ -1,7 +1,7 @@
 // The plugin panels' Customize tab: the background's own controls (the same as the studio's
 // Customize section, from js/design-controls.js: its colors, its choices like a surface or a shape,
 // and its sliders), then sections that work on any background, as in the studio: Color (the
-// preset's color variations, then hue, saturation, light), Effects (grain, glow, blur…), Texture
+// preset's color variations, looks built from one color, then hue, saturation, light), Effects (grain, glow, blur…), Texture
 // (paper, film, plaster…) and Motion.
 // Every change shows in the preview at once; Ctrl+Z steps back through them.
 
@@ -9,6 +9,8 @@ import { controlsOf } from './agent.js';
 import { getPath, setPath, clone, hydrate } from '../state.js';
 import { TEXTURES, applyTexture } from '../textures.js';
 import { presetVariations } from '../variations.js';
+import { applyPalette, previewPalette, paletteCss } from '../palettes.js';
+import { palettesFromColor } from '../color-match.js';
 import { PPRO } from './ae.js';
 import { h, icon } from '../ui/dom.js';
 
@@ -48,6 +50,13 @@ const SECTIONS = [
 const open = new Set(['own', 'color']);
 // Color variation pictures, kept while the panel is open.
 const thumbs = new Map();
+// The color the looks are built around (Color › From one color), kept between visits.
+let oneColor = '#ff6fa8';
+try {
+  oneColor = localStorage.getItem('hueloop:oneColor') || oneColor;
+} catch {
+  /* storage unavailable */
+}
 
 const pathsOf = (c, s) => (c.paths || [typeof c.path === 'function' ? c.path(s) : c.path]).filter((p) => p && getPath(s, p) !== undefined);
 const fmt = (v, c) => `${Math.abs(v) >= 100 || c.step >= 1 ? Math.round(v) : Number(v).toFixed(c.step < 0.1 ? 2 : 1).replace(/\.?0+$/, '')}${c.unit || ''}`;
@@ -161,6 +170,44 @@ export function paintCustomize(body, { getState, setDesign, reset, thumb }) {
     return h('div', { class: 'pl-cz-vars' }, h('span', { class: 'pl-cz-label' }, 'Color variations'), h('div', { class: 'variations' }, chips));
   }
 
+  /**
+   * From one color: a color and cinematic looks built around it, fitted to this background
+   * (js/color-match.js), each a thumbnail of the background in those colors; one click applies it.
+   */
+  function fromOneColor() {
+    const key = `${preset?.id || 'design'}:${oneColor}`;
+    const pals = palettesFromColor(oneColor, s0);
+    const input = h('input', { type: 'color', value: oneColor, 'aria-label': 'Your color' });
+    let timer = 0;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        oneColor = input.value;
+        try {
+          localStorage.setItem('hueloop:oneColor', oneColor);
+        } catch {
+          /* storage unavailable */
+        }
+        setDesign(clone(getState()), { record: false, repaint: true });
+      }, 250);
+    });
+    const chips = pals.map((p) => {
+      const cv = h('canvas', { width: 144, height: 90 });
+      thumb?.(cv, thumbs, `one:${key}:${p.id}`, () => previewPalette(clone(s0), p));
+      return h('button', {
+        type: 'button', class: 'var-chip', title: `${p.name}: apply it (keeps the lights and darks)`,
+        onclick: () => {
+          const s = clone(getState());
+          applyPalette(s, p);
+          setDesign(s, { record: true, repaint: true });
+        },
+      }, h('span', { class: 'var-thumb' }, cv), h('span', { class: 'var-name' }, p.look), h('span', { class: 'palette-strip onecolor-strip', style: { background: paletteCss(p) } }));
+    });
+    return h('div', { class: 'pl-onecolor' },
+      h('label', { class: 'onecolor-pick' }, input, h('span', null, h('b', null, 'From one color'), h('span', { class: 'onecolor-hex' }, oneColor.toUpperCase()))),
+      h('div', { class: 'variations' }, chips));
+  }
+
   function section(id, label, iconName, content, hint) {
     const d = h('details', { class: 'pl-cz-sec', open: open.has(id) }, h('summary', null, icon(iconName, 14), h('span', { class: 'pl-cz-name' }, label), icon('chevron', 12)), hint ? h('p', { class: 'pl-hint' }, hint) : null, ...content);
     d.addEventListener('toggle', () => (d.open ? open.add(id) : open.delete(id)));
@@ -170,7 +217,7 @@ export function paintCustomize(body, { getState, setDesign, reset, thumb }) {
   const sections = SECTIONS.map((sec) => {
     const list = sec.controls.filter((c) => !ownPaths.has(c.path));
     const content = build(list, s0);
-    if (sec.id === 'color') content.unshift(variations());
+    if (sec.id === 'color') content.unshift(variations(), fromOneColor());
     if (sec.texture) {
       const type = s0.texture?.type || 'none';
       content.unshift(choice('Texture', [{ value: 'none', label: 'None' }, ...TEXTURES.map((t) => ({ value: t.value, label: t.label }))], type, (v) => {

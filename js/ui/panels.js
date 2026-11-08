@@ -13,7 +13,7 @@ import { shapeControls } from './shapes-panel.js';
 import { shadowControls } from './shadows-panel.js';
 import { customizeControls } from './customize.js';
 import { styleControls } from './style-controls.js';
-import { palettePicker, picturePalettes } from './palette-picker.js';
+import { palettePicker, picturePalettes, oneColorPalettes } from './palette-picker.js';
 import { imageLayerControls, textLayerControls, textBlockControls } from './layers-panel.js';
 import { textureControls } from './texture-panel.js';
 import { textureLabel } from '../textures.js';
@@ -200,6 +200,8 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       }),
       subhead('Cinematic palettes', { hint: 'Film-style color looks mapped onto your design by lightness' }),
       palettePicker(store, ui),
+      subhead('Colors from one color', { hint: 'Pick one color and get cinematic looks built around it, fitted to this design' }),
+      oneColorPalettes(store),
       subhead('Colors from a picture', { hint: 'Take a palette from a photo, a screenshot or the image layer' }),
       picturePalettes(store),
     ],

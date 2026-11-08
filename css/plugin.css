@@ -170,7 +170,8 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-cz-choice { display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
 .pl-cz-label { color: var(--text-2); }
 .pl-cz-vars { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 12px; }
-.pl-cz-vars .variations { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+.pl-cz-vars .variations, .pl-onecolor .variations { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+.pl-onecolor { margin-top: 10px; }
 .pl-cz-vars .var-thumb canvas { display: block; width: 100%; height: 100%; }
 .pl-cz-opts { display: flex; flex-wrap: wrap; gap: 4px; }
 .pl-cz-opt { height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text-2); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }

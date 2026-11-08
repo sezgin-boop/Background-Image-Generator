@@ -3,7 +3,10 @@
 import { h, icon, toast, newBadge } from './dom.js';
 import { isNew } from '../whats-new.js';
 import { custom } from './controls.js';
-import { PALETTES, PALETTE_GROUPS, applyPalette, paletteCss, palettesFromImage, useAsGradient } from '../palettes.js';
+import { PALETTES, PALETTE_GROUPS, applyPalette, previewPalette, paletteCss, palettesFromImage, useAsGradient } from '../palettes.js';
+import { palettesFromColor } from '../color-match.js';
+import { clone } from '../state.js';
+import { renderThumbnailAsync } from '../export.js';
 import { getAsset, loadImageFile } from '../layers.js';
 
 export function palettePicker(store, ui) {
@@ -134,6 +137,84 @@ export function picturePalettes(store) {
   return custom(el, {
     sync(state) {
       layerBtn.disabled = !(state.image.asset && getAsset(state.image.asset)?.ready);
+    },
+  });
+}
+
+/**
+ * Colors from one color: pick a color and get cinematic looks built around it, each shown as a
+ * thumbnail of the design itself in those colors (js/color-match.js puts the color where the
+ * design's accent is, so it's the color that shows). Click one to apply it; Undo steps back.
+ */
+export function oneColorPalettes(store, { compact = false } = {}) {
+  let color = '#ff6fa8';
+  try {
+    color = localStorage.getItem('hueloop:oneColor') || color;
+  } catch {
+    /* storage unavailable */
+  }
+  const input = h('input', { type: 'color', value: color, 'aria-label': 'Your color', title: 'Pick the color to build the looks around' });
+  const label = h('span', { class: 'onecolor-hex' }, color.toUpperCase());
+  const grid = h('div', { class: 'variations onecolor-grid', role: 'group', 'aria-label': 'Looks from your color' });
+  let builtFor = '';
+  let gen = 0;
+  let base = null;
+
+  function build() {
+    const mine = ++gen;
+    // The looks are fitted to the design as it is now (its colors before any of these is applied).
+    base = clone(store.state);
+    builtFor = `${store.state.preset || ''}|${color}`;
+    const pals = palettesFromColor(color, base);
+    const jobs = [];
+    grid.replaceChildren(...pals.map((p) => {
+      const img = h('img', { alt: '', width: 72, height: 45, decoding: 'async' });
+      jobs.push({ img, p });
+      const btn = h('button', {
+        type: 'button', class: 'var-chip', title: `${p.name}: apply to the design (keeps its lights and darks)`,
+        onclick: () => {
+          (store.keys?.applyMany ?? store.update.bind(store))((s) => applyPalette(s, p), { path: 'gradient.stops' });
+          grid.querySelectorAll('.var-chip').forEach((b) => b.classList.toggle('active', b === btn));
+        },
+      }, h('span', { class: 'var-thumb' }, img), h('span', { class: 'var-name' }, p.look), h('span', { class: 'palette-strip onecolor-strip', style: { background: paletteCss(p) } }));
+      return btn;
+    }));
+    // Thumbnails one after another, in the background.
+    const next = () => {
+      const job = jobs.shift();
+      if (!job || mine !== gen || !job.img.isConnected) return;
+      let pending;
+      try {
+        pending = renderThumbnailAsync(previewPalette(clone(base), job.p), 144, 90);
+      } catch (e) {
+        pending = Promise.reject(e);
+      }
+      pending.then((url) => (job.img.src = url)).catch(() => { /* no WebGL: the strip still shows the colors */ }).finally(() => setTimeout(next, 16));
+    };
+    setTimeout(next, 30);
+  }
+  let timer = 0;
+  input.addEventListener('input', () => {
+    color = input.value;
+    label.textContent = color.toUpperCase();
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      try {
+        localStorage.setItem('hueloop:oneColor', color);
+      } catch {
+        /* storage unavailable */
+      }
+      build();
+    }, 250);
+  });
+  const el = h('div', { class: 'ctl palette-groups onecolor' },
+    h('label', { class: 'onecolor-pick' }, input, h('span', null, h('b', null, 'Your color'), label)),
+    grid,
+    compact ? null : h('p', { class: 'note' }, 'Looks built around your color and fitted to this design: your color goes where its main color is, with shadows and highlights that suit it. Pick another background and the looks follow it.'));
+  return custom(el, {
+    sync(state) {
+      // Built when first shown, and again for another preset.
+      if (el.isConnected && builtFor !== `${state.preset || ''}|${color}`) build();
     },
   });
 }

@@ -14,6 +14,7 @@ import { SCENE_PRESETS, PRESET_CATEGORIES, NEW_PRESETS } from '../presets.js';
 import { hydrate, clone, encodeShare, decodeShare } from '../state.js';
 import { remix } from '../remix.js';
 import { PALETTES, PALETTE_GROUPS, applyPalette } from '../palettes.js';
+import { palettesFromColor } from '../color-match.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { exportImage, renderPixels } from '../export.js';
 import { createPro, PRO_PRESETS, proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
@@ -795,7 +796,8 @@ async function main() {
         thumb: canvasThumb,
       });
     } else if (tab === 'colors') {
-      const groups = h('div', { class: 'pl-chips' }, PALETTE_GROUPS.map((g) => h('button', {
+      // "Your color" first: looks built around one color, fitted to this background (js/color-match.js).
+      const groups = h('div', { class: 'pl-chips' }, [{ id: 'yours', label: 'Your color' }, ...PALETTE_GROUPS].map((g) => h('button', {
         type: 'button', class: `filter-chip${palGroup === g.id ? ' active' : ''}`, onclick: () => { palGroup = g.id; paintBody(); },
       }, g.label)));
       // Each color story as on the website: a card with a smooth strip of its colors and its name.
@@ -826,14 +828,39 @@ async function main() {
         setDesign(clone(base), { keepBase: true });
         body.querySelectorAll('.pl-pal').forEach((c) => c.classList.toggle('active', c.title === 'Original colors'));
       });
-      const pals = PALETTES.filter((p) => p.group === palGroup).map((p) => card(p.name, p.colors, state.palette === p.id, () => {
+      let yours = null;
+      let list = PALETTES.filter((p) => p.group === palGroup);
+      if (palGroup === 'yours') {
+        let one = '#ff6fa8';
+        try {
+          one = localStorage.getItem('hueloop:oneColor') || one;
+        } catch {
+          /* storage unavailable */
+        }
+        const input = h('input', { type: 'color', value: one, 'aria-label': 'Your color' });
+        let timer = 0;
+        input.addEventListener('input', () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            try {
+              localStorage.setItem('hueloop:oneColor', input.value);
+            } catch {
+              /* storage unavailable */
+            }
+            paintBody();
+          }, 250);
+        });
+        yours = h('label', { class: 'onecolor-pick' }, input, h('span', null, h('b', null, 'Your color'), h('span', { class: 'onecolor-hex' }, `${one.toUpperCase()} · looks fitted to this background`)));
+        list = palettesFromColor(one, base).map((p) => ({ ...p, name: p.look }));
+      }
+      const pals = list.map((p) => card(p.name, p.colors, state.palette === p.id, () => {
         const s = clone(base);
         applyPalette(s, p);
         s.name = `${base.name || 'Hueloop'} · ${p.name}`;
         setDesign(s, { keepBase: true });
         body.querySelectorAll('.pl-pal').forEach((c) => c.classList.toggle('active', c.title === p.name));
       }));
-      body.replaceChildren(h('p', { class: 'pl-hint' }, 'The same background in another color story.'), chipRow(groups), h('div', { class: 'palette-grid pl-pals' }, original, ...pals));
+      body.replaceChildren(h('p', { class: 'pl-hint' }, 'The same background in another color story.'), chipRow(groups), ...(yours ? [yours] : []), h('div', { class: 'palette-grid pl-pals' }, original, ...pals));
     } else {
       paintSaved();
     }

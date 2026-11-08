@@ -157,6 +157,12 @@ export function applyPalette(state, palette, { grade = true } = {}) {
   paletteChain.after = JSON.stringify(colorSnapshot(state));
 }
 
+/** A palette applied to `state` (mutates it) for a preview: no chain kept, so it never affects the next palette applied for real. */
+export function previewPalette(state, palette, { grade = true } = {}) {
+  recolor(state, palette, grade);
+  return state;
+}
+
 function recolor(state, palette, grade) {
   const labs = palette.colors.map(lab);
   const keep = palette.keep ?? DEFAULT_KEEP[palette.group] ?? 0.6;

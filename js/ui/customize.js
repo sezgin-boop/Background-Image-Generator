@@ -9,6 +9,7 @@ import { presetVariations } from '../variations.js';
 import { renderThumbnailAsync } from '../export.js';
 import { designControls } from '../design-controls.js';
 import { variationMaker } from './variation-maker.js';
+import { oneColorPalettes } from './palette-picker.js';
 
 
 /**
@@ -216,6 +217,8 @@ export function customizeControls(store, ui) {
   return [
     variationRow(store),
     variationMaker(store, ui),
+    subhead('From your color', { hint: 'Pick one color: cinematic looks built around it, fitted to this background' }),
+    oneColorPalettes(store, { compact: true }),
     custom(h('div', { class: 'ctl' }, title, body), {
       sync(state) {
         if (builtFor !== (state.preset || '')) rebuild(state);

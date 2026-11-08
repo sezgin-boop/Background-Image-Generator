@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-08-color',
+    date: '2026-11-08',
+    title: 'Colors from one color',
+    summary: 'Pick one color and get cinematic looks built around it, fitted to the background you’re on, in the studio and in the After Effects and Premiere Pro panels.',
+    items: [
+      {
+        icon: 'palette', tone: 'violet', title: 'Pick a color, get looks for this background',
+        short: 'One color in, eight cinematic looks out: Tonal, Cinematic, Glow, Split tone, Neon night, Pastel, Golden or Silver, Muted film.',
+        text: 'Pick one color (pink, say) and Hueloop builds cinematic looks around it for the background you’re on: Tonal, Cinematic (the opposite color in the shadows, like teal under orange), Glow, Split tone, Neon night, Pastel, Golden (Silver for a warm color) and Muted film. It reads the background first: your color goes where its main color is, so it’s the color you see, and the design keeps its lights and darks. Each look shows as a small picture of your background in it; click one to use it, Ctrl+Z to undo. In the studio it’s under Customize (From your color) and Design › Colors; in the After Effects and Premiere Pro panels, under Customize › Color and as Your color in the Colors tab.',
+        try: { type: 'section', id: 'colors', label: 'Try it' },
+      },
+    ],
+  },
+  {
     id: '2026-11-08-lines',
     date: '2026-11-08',
     title: 'Line fields: a new style of fine strokes',
@@ -1277,6 +1291,7 @@ export const LATEST = RELEASES[0].id;
 const FEATURES = {
   dither: '2026-11-02',
   linefield: '2026-11-08',
+  onecolor: '2026-11-08',
   'grid-marks': '2026-10-05',
   crt: '2026-10-05',
   crimson: '2026-10-05',

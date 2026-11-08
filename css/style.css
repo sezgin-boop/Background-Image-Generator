@@ -2503,6 +2503,11 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 .var-label { display: block; margin-bottom: 8px; }
 .var-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .var-head .var-label { margin-bottom: 0; }
+.onecolor-pick { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; cursor: pointer; }
+.onecolor-pick input[type="color"] { width: 40px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: transparent; cursor: pointer; }
+.onecolor-pick span { display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
+.onecolor-hex { color: var(--muted); font-variant-numeric: tabular-nums; }
+.onecolor-strip { display: block; height: 4px; border-radius: 2px; }
 .variations { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
 .var-chip { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; }
 .var-thumb { display: block; aspect-ratio: 16 / 10; border-radius: 7px; overflow: hidden; background: var(--field); box-shadow: inset 0 0 0 1px var(--line-2); transition: transform 0.15s ease, box-shadow 0.15s ease; }

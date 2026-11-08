@@ -146,6 +146,7 @@ try {
   check(await chips.count() >= 4, `Customize › Color has the color variations (${await chips.count()})`);
   await chips.nth(1).click();
   check(await fr.locator('.pl-cz-vars .var-chip.active').count() === 1 && !(await chips.first().getAttribute('class')).includes('active'), 'picking one recolors the design');
+  check(await fr.locator('.pl-onecolor .var-chip').count() >= 6, `Customize › Color has looks from one color (${await fr.locator('.pl-onecolor .var-chip').count()})`);
   // Colors: every color story as a picture of this background in it, with its colors under it.
   await fr.locator('.pl-tab[data-tab="colors"]').click();
   // Colors: the website's palette cards, each strip drawn on a canvas in the color story's colors.
@@ -158,6 +159,12 @@ try {
   check(strips.length > 5 && strips.slice(1).every((f) => f > 0.5), `Colors shows each color story as a card with a strip of its colors (${strips.length} cards)`);
   await fr.locator('.pl-pal').nth(2).click();
   check(await fr.locator('.pl-pal.active').count() === 1 && (await fr.locator('.pl-pal').nth(2).getAttribute('class')).includes('active'), 'the color story picked is marked');
+  // Your color: one color, and looks built around it for this background.
+  await fr.locator('.pl-chips .filter-chip', { hasText: 'Your color' }).click();
+  check(await fr.locator('.onecolor-pick input[type="color"]').count() === 1 && await fr.locator('.pl-pal').count() >= 7, `Colors › Your color: a color to pick and looks built around it (${await fr.locator('.pl-pal').count() - 1})`);
+  await fr.locator('.pl-pal').nth(1).click();
+  check((await fr.locator('.pl-pal').nth(1).getAttribute('class')).includes('active'), 'picking one recolors the background');
+  await fr.locator('.pl-chips .filter-chip', { hasText: 'Film looks' }).click();
   await fr.locator('.pl-tab[data-tab="presets"]').click();
 
   // A 3-second loop, added to the sequence: one clip on V2 from the start to the end (its file plays
