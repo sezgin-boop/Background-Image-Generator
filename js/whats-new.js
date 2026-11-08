@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-08-tidy',
+    date: '2026-11-08',
+    title: 'Presets, sorted',
+    summary: 'The older presets are in tidier categories, and there are two new ones: Horizons and Rings & eclipses.',
+    items: [
+      {
+        icon: 'grid', tone: 'teal', title: 'Tidier categories: Horizons, Rings & eclipses',
+        short: 'Aura is soft glows only; horizon gradients and rings of light have categories of their own.',
+        text: 'The older presets are sorted so each category shows what its name says. Aura now holds only soft aura glows; the sunrise and horizon gradients that were in it have a category of their own, Horizons, and the rings, arcs and eclipses spread over Aura, Sun & space, Light and Chromatic are together in Rings & eclipses. Light & chrome is beams, strands and prisms; Chromatic is rainbow light; Neon, Sparkle, Dots and Thermal & warp lost the presets that didn’t fit. Nothing was removed and every preset keeps its link.',
+        presets: ['aura-cotton-candy', 'aura-sunrise', 'aura-golden-hour', 'aura-phantom-arc', 'ring-of-fire', 'prism-ring'],
+      },
+    ],
+  },
+  {
     id: '2026-11-08-blooms',
     date: '2026-11-08',
     title: 'Flower blur: dreamy flowers in motion',

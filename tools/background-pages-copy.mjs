@@ -55,6 +55,14 @@ export const COLLECTIONS = {
     h1: 'Chromatic backgrounds',
     lede: 'Prism orbs, spectrum eclipses and light slabs that split into color at the edges, like light through a lens.',
   },
+  horizon: {
+    h1: 'Horizon gradient backgrounds',
+    lede: 'Bands of light across a horizon: sunrise, golden hour, blue hour and neon skylines, glowing and slowly breathing.',
+  },
+  rings: {
+    h1: 'Ring, arc and eclipse backgrounds',
+    lede: 'Rings of light, glowing arcs over a dark planet and eclipses: halos, prism rings and the edge of the sun, on black and on soft grounds.',
+  },
   aura: {
     h1: 'Aura backgrounds',
     lede: 'Soft halos of color that glow, blur and breathe: the aura gradient look for wellness, music and personal brands.',

@@ -1509,6 +1509,8 @@ export const PRESET_CATEGORIES = [
   { id: 'moodboard', label: 'Moodboard' },
   { id: 'chromatic', label: 'Chromatic' },
   { id: 'aura', label: 'Aura' },
+  { id: 'horizon', label: 'Horizons' },
+  { id: 'rings', label: 'Rings & eclipses' },
   { id: 'space', label: 'Sun & space' },
   { id: 'light', label: 'Light & chrome' },
   { id: 'type', label: 'Type' },
@@ -1817,7 +1819,7 @@ export const SCENE_PRESETS = [
   {
     id: 'lumen-ember-pills',
     name: 'Ember Pills',
-    tags: ['new', 'lumen', 'glass', 'neon'],
+    tags: ['new', 'lumen', 'glass'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#030000']]) },
       shape: { mode: 'linear', angle: 90 },
@@ -1838,7 +1840,7 @@ export const SCENE_PRESETS = [
   {
     id: 'lumen-violet-reeds',
     name: 'Violet Reeds',
-    tags: ['new', 'lumen', 'glass', 'neon'],
+    tags: ['new', 'lumen', 'glass'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#0c0112'], [1, '#16071f']]) },
       shape: { mode: 'linear', angle: 90 },
@@ -1885,7 +1887,7 @@ export const SCENE_PRESETS = [
   {
     id: 'lumen-blue-arches',
     name: 'Blue Arches',
-    tags: ['new', 'lumen', 'neon'],
+    tags: ['new', 'lumen', 'neon', 'rings'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000006'], [1, '#0a1430']]) },
       shape: { mode: 'linear', angle: 90 },
@@ -1907,7 +1909,7 @@ export const SCENE_PRESETS = [
   {
     id: 'lumen-halo-tunnel',
     name: 'Halo Tunnel',
-    tags: ['new', 'lumen', 'neon', 'space'],
+    tags: ['new', 'lumen', 'neon', 'rings'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#06121a', 0.5, 0.5], [1, '#000000', 0.5, 0.5]]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.2 },
@@ -1928,7 +1930,7 @@ export const SCENE_PRESETS = [
   {
     id: 'lumen-amber-arches',
     name: 'Amber Arches',
-    tags: ['new', 'lumen', 'light'],
+    tags: ['new', 'lumen', 'rings'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#050200'], [1, '#1c0d03']]) },
       shape: { mode: 'linear', angle: 90 },
@@ -2062,7 +2064,7 @@ export const SCENE_PRESETS = [
   {
     id: 'blue-crossing',
     name: 'Blue Crossing',
-    tags: ['new', 'light', 'space'],
+    tags: ['new', 'light'],
     state: {
       gradient: { space: 'oklab', stops: [{ pos: 0, color: '#081a42', x: 0.5, y: 0.5 }, { pos: 0.22, color: '#010614', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
       shape: { mode: 'radial', cx: 0.47, cy: 0.56, zoom: 1 },
@@ -2091,7 +2093,7 @@ export const SCENE_PRESETS = [
   {
     id: 'ribbon-halo',
     name: 'Ribbon Halo',
-    tags: ['new', 'light', 'neon'],
+    tags: ['new', 'rings'],
     state: {
       gradient: { space: 'oklab', stops: [{ pos: 0, color: '#06073a', x: 0.5, y: 0.5 }, { pos: 0.6, color: '#020214', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
@@ -2115,7 +2117,7 @@ export const SCENE_PRESETS = [
   {
     id: 'violet-strands',
     name: 'Violet Strands',
-    tags: ['new', 'light', 'neon'],
+    tags: ['new', 'light'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
       shape: { mode: 'linear', angle: 90 },
@@ -2164,7 +2166,7 @@ export const SCENE_PRESETS = [
   {
     id: 'grain-ring',
     name: 'Grain Ring',
-    tags: ['new', 'dots', 'clean'],
+    tags: ['new', 'dots', 'clean', 'rings'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
       shape: { mode: 'linear', angle: 90 },
@@ -2206,7 +2208,7 @@ export const SCENE_PRESETS = [
   {
     id: 'ember-halo',
     name: 'Ember Halo',
-    tags: ['new', 'light'],
+    tags: ['new', 'rings'],
     state: {
       gradient: { space: 'oklab', stops: [{ pos: 0, color: '#2a0c02', x: 0.5, y: 0.5 }, { pos: 0.6, color: '#0d0300', x: 0.5, y: 0.5 }, { pos: 1, color: '#000000', x: 0.5, y: 0.5 }] },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1 },
@@ -3529,42 +3531,42 @@ export const SCENE_PRESETS = [
   {
     id: 'horizon-arc',
     name: 'Horizon Arc',
-    tags: ['new', 'space', 'light'],
+    tags: ['new', 'space', 'rings'],
     state: horizonArc({}),
     controls: horizonArcControls,
   },
   {
     id: 'blue-limb',
     name: 'Blue Limb',
-    tags: ['new', 'space', 'light'],
+    tags: ['new', 'space', 'rings'],
     state: horizonArc({ rimColor: '#dff2ff', glowColor: '#2f6bff', glow: 0.5, glowSize: 0.06, arc: 0.2, rim: 1.1 }, ['#03050c', '#000000']),
     controls: horizonArcControls,
   },
   {
     id: 'solar-rise',
     name: 'Solar Rise',
-    tags: ['new', 'space', 'light'],
+    tags: ['new', 'space', 'rings'],
     state: horizonArc({ rimColor: '#fff0d0', glowColor: '#ff7a1f', glow: 0.5, glowSize: 0.07, arc: 0.16, flare: 0.45, streak: 0.3, streakLength: 0.5, color: '#050302' }, ['#0a0503', '#000000']),
     controls: horizonArcControls,
   },
   {
     id: 'prism-ring',
     name: 'Prism Ring',
-    tags: ['new', 'light', 'clean'],
+    tags: ['new', 'clean', 'rings', 'chromatic'],
     state: prismRing([[0, '#bdb6ae'], [0.5, '#aaa9a8'], [1, '#949ba6']]),
     controls: prismRingControls,
   },
   {
     id: 'prism-noir',
     name: 'Prism Noir',
-    tags: ['new', 'light', 'clean'],
+    tags: ['new', 'clean', 'rings', 'chromatic'],
     state: prismRing([[0, '#38373d'], [0.5, '#25252a'], [1, '#141418']], { glow: 0.25, rimColor: '#ffffff', prism: 1.5 }),
     controls: prismRingControls,
   },
   {
     id: 'prism-sand',
     name: 'Prism Sand',
-    tags: ['new', 'light', 'clean'],
+    tags: ['new', 'clean', 'rings', 'chromatic'],
     state: prismRing([[0, '#ece0cf'], [0.5, '#dccdb8'], [1, '#c4b5a3']], { rimColor: '#fff1dc', prism: 1.0, glow: 0.16 }, { e: { glow: 0.2, glowThreshold: 0.9 } }),
     controls: prismRingControls,
   },
@@ -3614,7 +3616,7 @@ export const SCENE_PRESETS = [
   {
     id: 'spectrum-eclipse',
     name: 'Spectrum Eclipse',
-    tags: ['new', 'chromatic', 'space'],
+    tags: ['new', 'chromatic', 'space', 'rings'],
     pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [0.2, '#02030a'], [0.32, '#0a1f6e'], [0.42, '#1552d4'], [0.52, '#3aa0f0'], [0.6, '#9fd0f4'], [0.7, '#d8c8f4'], [0.8, '#f0b6e6'], [0.9, '#ffc0a8'], [1, '#ff9a70']]) },
@@ -3635,7 +3637,7 @@ export const SCENE_PRESETS = [
   {
     id: 'event-horizon',
     name: 'Event Horizon',
-    tags: ['new', 'space'],
+    tags: ['new', 'space', 'rings'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [1, '#000000']]) },
       shape: { mode: 'linear', angle: 90 },
@@ -3895,7 +3897,7 @@ export const SCENE_PRESETS = [
     id: 'shadow-geometry',
     name: 'Shadow Geometry',
     added: '2026-09-30',
-    tags: ['new', 'shadow', 'clean', 'dots'],
+    tags: ['new', 'shadow', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#f7f7f7'], [0.6, '#ececed'], [1, '#d5d6d9']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.45, scale: 1.2 },
@@ -4011,7 +4013,7 @@ export const SCENE_PRESETS = [
     id: 'blush-shapes',
     name: 'Blush Shapes',
     added: '2026-09-30',
-    tags: ['new', 'shadow', 'clean', 'dots'],
+    tags: ['new', 'shadow', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#fcf1ee'], [0.55, '#f5ddd9'], [1, '#e3bdb8']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.45, scale: 1.2 },
@@ -4163,7 +4165,7 @@ export const SCENE_PRESETS = [
     id: 'eucalyptus-calm',
     name: 'Eucalyptus',
     added: '2026-09-30',
-    tags: ['new', 'shadow', 'clean', 'dots'],
+    tags: ['new', 'shadow', 'clean'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#f1f4ef'], [0.55, '#dde5dc'], [1, '#b3c1b2']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.42, scale: 1.2 },
@@ -4669,7 +4671,7 @@ export const SCENE_PRESETS = [
     id: 'star-drift',
     name: 'Star Drift',
     added: '2026-09-29',
-    tags: ['new', 'space', '3d', 'sparkle'],
+    tags: ['new', '3d'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#22306a'], [0.5, '#0e1638'], [1, '#05081a']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.45, zoom: 1.5, wrap: 'clamp' },
@@ -5022,7 +5024,7 @@ export const SCENE_PRESETS = [
   {
     id: 'friday',
     name: 'Horizon Burn',
-    tags: ['signature', 'gradient'],
+    tags: ['signature', 'gradient', 'horizon'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#1a7fd9'], [0.3, '#2196f0'], [0.43, '#43aef4'], [0.485, '#f4d593'], [0.53, '#ff4a1a'], [0.6, '#e5330d'], [0.7, '#bd2809'], [0.82, '#962005'], [1, '#6e1a00']]) },
       shape: { mode: 'curves', combine: 'average', balance: 0.5, wrap: 'clamp', curveX: [[0, 0.72], [0.6, 0.12], [1, 0.6]], curveY: [[0, 0], [1, 1]] },
@@ -5035,7 +5037,7 @@ export const SCENE_PRESETS = [
   {
     id: 'lau',
     name: 'Sage Mist',
-    tags: ['signature', 'gradient'],
+    tags: ['signature', 'gradient', 'aura'],
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#0f1a15'], [0.55, '#111e19'], [0.65, '#2a3b36'], [0.8, '#6f8781'], [0.92, '#93aaa4'], [1, '#a9beb8']]) },
       shape: { mode: 'curves', combine: 'average', balance: 0.5, wrap: 'clamp', curveX: [[0, 0], [0.2, 0.45], [0.5, 1], [0.8, 0.45], [1, 0]], curveY: [[0, 1], [0.03, 0.8], [0.08, 0.1], [0.28, 0], [0.42, 0.62], [0.6, 1], [0.72, 0.85], [0.86, 0.3], [1, 0.1]] },
@@ -5249,7 +5251,7 @@ export const SCENE_PRESETS = [
   {
     id: 'silver-halo',
     name: 'Silver Halo',
-    tags: ['moodboard', 'space'],
+    tags: ['moodboard', 'space', 'rings'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#030303']]) },
@@ -5304,7 +5306,7 @@ export const SCENE_PRESETS = [
   {
     id: 'neon-arcs',
     name: 'Neon Arcs',
-    tags: ['moodboard', 'grid', 'neon'],
+    tags: ['moodboard', 'grid'],
     pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#180904'], [0.6, '#241008'], [1, '#2d150b']]) },
@@ -5351,7 +5353,7 @@ export const SCENE_PRESETS = [
   {
     id: 'stipple-smoke',
     name: 'Stipple Smoke',
-    tags: ['moodboard', 'thermal'],
+    tags: ['moodboard', 'dots'],
     pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#060606'], [0.3, '#080808'], [0.42, '#262626'], [0.49, '#d0d0d0'], [0.5, '#ffffff'], [0.56, '#626262'], [0.72, '#161616'], [1, '#060606']]) },
@@ -5369,7 +5371,7 @@ export const SCENE_PRESETS = [
   {
     id: 'molten-silk',
     name: 'Molten Silk',
-    tags: ['moodboard', 'thermal'],
+    tags: ['moodboard'],
     pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#030000'], [0.3, '#140100'], [0.4, '#7a1000'], [0.46, '#dc3a08'], [0.5, '#ffb050'], [0.54, '#ff7418'], [0.6, '#a81c00'], [0.7, '#250300'], [1, '#030000']]) },
@@ -5505,7 +5507,7 @@ export const SCENE_PRESETS = [
   {
     id: 'light-slab',
     name: 'Light Slab',
-    tags: ['chromatic', 'light'],
+    tags: ['light'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#030a10'], [1, '#010306']]) },
@@ -5560,7 +5562,7 @@ export const SCENE_PRESETS = [
   {
     id: 'blue-moon',
     name: 'Blue Moon',
-    tags: ['chromatic', 'space'],
+    tags: ['space'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#02080b'], [1, '#000000']]) },
@@ -5614,7 +5616,7 @@ export const SCENE_PRESETS = [
   {
     id: 'marble-planet',
     name: 'Marble Planet',
-    tags: ['chromatic', 'space'],
+    tags: ['space'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#101428'], [1, '#05060d']]) },
@@ -5629,7 +5631,7 @@ export const SCENE_PRESETS = [
   {
     id: 'smoke-contour',
     name: 'Smoke Contour',
-    tags: ['chromatic', 'thermal'],
+    tags: ['moodboard'],
     pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#8a8a8a'], [0.2, '#6a6a6a'], [0.3, '#a8a8a8'], [0.335, '#0a0a0a'], [0.37, '#2e2e2e'], [0.48, '#101010'], [0.62, '#030303'], [1, '#000000']]) },
@@ -5644,7 +5646,7 @@ export const SCENE_PRESETS = [
   {
     id: 'dot-sphere',
     name: 'Dot Sphere',
-    tags: ['chromatic', 'space'],
+    tags: ['space'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#020202']]) },
@@ -5659,7 +5661,7 @@ export const SCENE_PRESETS = [
   {
     id: 'blue-ring-smear',
     name: 'Frosted Ring',
-    tags: ['chromatic', 'glass'],
+    tags: ['glass', 'rings'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#051224'], [1, '#01060d']]) },
@@ -5684,7 +5686,7 @@ export const SCENE_PRESETS = [
   {
     id: 'sliced-moon',
     name: 'Sliced Moon',
-    tags: ['chromatic', 'space'],
+    tags: ['space'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#030307']]) },
@@ -5699,7 +5701,7 @@ export const SCENE_PRESETS = [
   {
     id: 'chromatic-eclipse',
     name: 'Chromatic Eclipse',
-    tags: ['chromatic', 'gradient'],
+    tags: ['chromatic', 'gradient', 'rings'],
     pro: true,
     state: {
       gradient: { space: 'oklab', stops: stops([[0, '#000000'], [0.6, '#000000'], [0.7, '#1c0a52'], [0.8, '#3a24e0'], [0.87, '#2a86ff'], [0.93, '#46dcff'], [0.985, '#ffffff'], [1, '#ffffff']]) },
@@ -5756,7 +5758,7 @@ export const SCENE_PRESETS = [
   {
     id: 'diamond-eclipse',
     name: 'Diamond Eclipse',
-    tags: ['chromatic', 'space'],
+    tags: ['space', 'rings'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#050912'], [1, '#010204']]) },
@@ -5820,7 +5822,7 @@ export const SCENE_PRESETS = [
   {
     id: 'eclipse',
     name: 'Eclipse',
-    tags: ['space', 'moodboard'],
+    tags: ['space', 'moodboard', 'rings'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#050202']]) },
@@ -5843,7 +5845,7 @@ export const SCENE_PRESETS = [
   {
     id: 'black-hole',
     name: 'Black Hole',
-    tags: ['space'],
+    tags: ['space', 'rings'],
     state: {
       gradient: { stops: stops([[0, '#000000'], [1, '#000000']]) },
       shape: { mode: 'linear', wrap: 'clamp' },
@@ -5883,7 +5885,7 @@ export const SCENE_PRESETS = [
   {
     id: 'ring-of-fire',
     name: 'Ring of Fire',
-    tags: ['space'],
+    tags: ['space', 'rings'],
     state: {
       gradient: { stops: stops([[0, '#0b0a16'], [0.6, '#030308'], [1, '#000000']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.5, wrap: 'clamp' },
@@ -5905,7 +5907,7 @@ export const SCENE_PRESETS = [
   {
     id: 'sunset-mirror',
     name: 'Sunset Mirror',
-    tags: ['space', 'gradient'],
+    tags: ['gradient', 'horizon'],
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#14082e'], [0.35, '#5a1f5c'], [0.62, '#e0485a'], [0.82, '#ff9a4a'], [1, '#ffd98a']]) },
       shape: { mode: 'linear', angle: 90, zoom: 0.62, cy: 0.31, wrap: 'clamp' },
@@ -6131,7 +6133,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-sunrise',
     name: 'Sunrise Drift',
-    tags: ['aura'],
+    tags: ['horizon'],
     state: {
       gradient: { space: 'oklab', easing: 'smooth', stops: stops([[0, '#c6dcef'], [0.32, '#eef0ee'], [0.5, '#f6e3c8'], [0.7, '#f5a24a'], [0.86, '#ef6a8e'], [1, '#e942f7']]) },
       shape: { mode: 'linear', angle: 90, zoom: 1.05, wrap: 'clamp' },
@@ -6145,7 +6147,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-golden-hour',
     name: 'Golden Hour',
-    tags: ['aura'],
+    tags: ['horizon'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#fff7ea'], [0.32, '#ffe2b8'], [0.56, '#ffb46a'], [0.75, '#f36b1e'], [0.92, '#b3420a'], [1, '#8a3008']]) },
       shape: { mode: 'linear', angle: 90, zoom: 1.05, wrap: 'clamp' },
@@ -6159,7 +6161,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-sapphire',
     name: 'Midnight Sapphire',
-    tags: ['aura'],
+    tags: ['horizon'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#eceefa'], [0.3, '#cfd3f3'], [0.5, '#8d95dc'], [0.72, '#2d3787'], [1, '#0e1230']]) },
       shape: { mode: 'linear', angle: 90, zoom: 1.05, wrap: 'clamp' },
@@ -6173,7 +6175,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-arctic',
     name: 'Arctic Frost',
-    tags: ['aura', 'clean', 'everyday'],
+    tags: ['clean', 'everyday', 'horizon'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#f7fbff'], [0.35, '#d4ecff'], [0.62, '#96c8ff'], [0.85, '#5a82d8'], [1, '#3f64b8']]) },
       shape: { mode: 'linear', angle: 100, zoom: 1.05, wrap: 'clamp' },
@@ -6186,7 +6188,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-nova',
     name: 'Aurora Nova',
-    tags: ['aura'],
+    tags: ['horizon'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#00064a'], [0.3, '#0a2ff0'], [0.47, '#3d7dff'], [0.56, '#cfe6ff'], [0.62, '#fff4e8'], [0.7, '#f7a442'], [0.82, '#e942f7'], [1, '#3a0848']]) },
       shape: { mode: 'linear', angle: 90, zoom: 1.05, wrap: 'clamp' },
@@ -6203,7 +6205,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-neon-skyline',
     name: 'Neon Skyline',
-    tags: ['aura', 'neon'],
+    tags: ['horizon'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#0a3444'], [0.35, '#0e7490'], [0.58, '#22d3ee'], [0.68, '#eafcff'], [0.76, '#e879f9'], [0.9, '#6d28d9'], [1, '#1a0a3a']]) },
       shape: { mode: 'linear', angle: 90, zoom: 1.05, wrap: 'clamp' },
@@ -6217,7 +6219,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-crimson-veil',
     name: 'Crimson Veil',
-    tags: ['aura'],
+    tags: ['horizon'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#2a0203'], [0.35, '#8f0f0f'], [0.54, '#dc2626'], [0.66, '#f6b8a4'], [0.8, '#fb923c'], [1, '#b45309']]) },
       shape: { mode: 'linear', angle: 90, zoom: 1.05, wrap: 'clamp' },
@@ -6230,7 +6232,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-phantom-arc',
     name: 'Phantom Arc',
-    tags: ['aura'],
+    tags: ['rings', 'space'],
     state: {
       gradient: { stops: stops([[0, '#000000'], [0.7, '#01020a'], [1, '#040614']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -6248,7 +6250,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-silver-edge',
     name: 'Silver Edge',
-    tags: ['aura'],
+    tags: ['rings', 'space'],
     state: {
       gradient: { stops: stops([[0, '#000000'], [0.6, '#020104'], [1, '#07030c']]) },
       shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
@@ -6266,7 +6268,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-eclipse-bloom',
     name: 'Eclipse Bloom',
-    tags: ['aura', 'space'],
+    tags: ['space', 'rings'],
     state: {
       gradient: { stops: stops([[0, '#0b1716'], [0.6, '#050807'], [1, '#020303']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.45, zoom: 1.6, wrap: 'clamp' },
@@ -6337,7 +6339,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-cosmic-dust',
     name: 'Cosmic Dust',
-    tags: ['aura', 'space', 'sparkle'],
+    tags: ['aura', 'space'],
     state: {
       gradient: { stops: stops([[0, '#08070e'], [1, '#040308']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 0.5, zoom: 1.4, wrap: 'clamp' },
@@ -6355,7 +6357,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-stardust-halo',
     name: 'Stardust Halo',
-    tags: ['aura', 'space', 'sparkle'],
+    tags: ['aura', 'space'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#b04aa8'], [0.3, '#6a1f6a'], [0.62, '#2a0c32'], [1, '#0c0612']]) },
       shape: { mode: 'radial', cx: 0.5, cy: 1.0, zoom: 1.7, wrap: 'clamp' },
@@ -6390,7 +6392,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-rainbow-flare',
     name: 'Rainbow Flare',
-    tags: ['aura'],
+    tags: ['chromatic'],
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#f43f5e'], [0.2, '#f59e0b'], [0.4, '#34d399'], [0.6, '#3b82f6'], [0.8, '#8b5cf6'], [1, '#ec4899']]) },
       shape: { mode: 'conic', angle: 200, cx: 0.55, cy: 0.62, wrap: 'repeat' },
@@ -6406,7 +6408,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-iris-halo',
     name: 'Iris Halo',
-    tags: ['aura'],
+    tags: ['rings', 'space', 'chromatic'],
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#06b6d4'], [0.2, '#6366f1'], [0.4, '#d946ef'], [0.6, '#f43f5e'], [0.8, '#f59e0b'], [1, '#22c55e']]) },
       shape: { mode: 'conic', angle: 0, cx: 0.5, cy: 0.5, wrap: 'mirror' },
@@ -6424,7 +6426,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-splitlight',
     name: 'Splitlight',
-    tags: ['aura'],
+    tags: ['light'],
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#070708'], [0.38, '#070708'], [0.44, '#10303a'], [0.48, '#28406a'], [0.5, '#8d93a3'], [0.52, '#4a3070'], [0.56, '#3a1428'], [0.62, '#070708'], [1, '#070708']]) },
       shape: { mode: 'linear', angle: 12, zoom: 1, wrap: 'clamp' },
@@ -6438,7 +6440,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-midnight-film',
     name: 'Midnight Film',
-    tags: ['aura'],
+    tags: ['film'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#8b93fa'], [0.3, '#6366f1'], [0.62, '#4338ca'], [1, '#231f6b']]) },
       shape: { mode: 'radial', cx: 0.85, cy: 1.05, zoom: 2.3, wrap: 'clamp' },
@@ -6451,7 +6453,7 @@ export const SCENE_PRESETS = [
   {
     id: 'aura-terracotta',
     name: 'Terracotta',
-    tags: ['aura'],
+    tags: ['film'],
     state: {
       gradient: { easing: 'smooth', stops: stops([[0, '#fdc58a'], [0.35, '#fb923c'], [0.65, '#f26b10'], [0.85, '#d9480f'], [1, '#b8390c']]) },
       shape: { mode: 'linear', angle: 70, zoom: 1.1, wrap: 'clamp' },
@@ -7084,7 +7086,7 @@ export const SCENE_PRESETS = [
   {
     id: 'holographic',
     name: 'Holographic',
-    tags: ['sparkle', 'gradient'],
+    tags: ['sparkle', 'gradient', 'chromatic'],
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#ffc6f0'], [0.2, '#b5c7ff'], [0.4, '#a8fff0'], [0.6, '#fffab0'], [0.8, '#ffc4a8'], [1, '#d7b3ff']]) },
       shape: { mode: 'noise', noiseScale: 0.8, noiseDetail: 2, wrap: 'mirror', repeat: 2.2 },
@@ -7100,7 +7102,7 @@ export const SCENE_PRESETS = [
   {
     id: 'stardust-ring',
     name: 'Stardust Ring',
-    tags: ['space', 'sparkle'],
+    tags: ['space'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#020308'], [0.6, '#0a0f24'], [1, '#1b1542']]) },
@@ -7126,7 +7128,7 @@ export const SCENE_PRESETS = [
   {
     id: 'galaxy',
     name: 'Galaxy',
-    tags: ['space', 'sparkle'],
+    tags: ['space'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#010105'], [0.55, '#0b0820'], [1, '#221036']]) },
@@ -7202,7 +7204,7 @@ export const SCENE_PRESETS = [
   {
     id: 'chrome-drop',
     name: 'Chrome Drop',
-    tags: ['light', 'aura', '3d'],
+    tags: ['3d'],
     pro: true,
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#2a1450', 0.15, 0.15], [0.35, '#ff6fb1', 0.8, 0.25], [0.7, '#ffb08a', 0.25, 0.8], [1, '#b9a6ff', 0.85, 0.85]]) },
@@ -7224,7 +7226,7 @@ export const SCENE_PRESETS = [
   {
     id: 'liquid-metal',
     name: 'Liquid Metal',
-    tags: ['light', '3d'],
+    tags: ['3d'],
     pro: true,
     state: {
       gradient: { stops: stops([[0, '#08080a'], [0.6, '#17171b'], [1, '#2c2c33']]) },
@@ -7267,7 +7269,7 @@ export const SCENE_PRESETS = [
   {
     id: 'lock-screen',
     name: 'Lock Screen',
-    tags: ['type', 'aura'],
+    tags: ['type'],
     pro: true,
     state: {
       gradient: { space: 'oklch', stops: stops([[0, '#1a0b3d', 0.2, 0.12], [0.4, '#6d4bff', 0.85, 0.3], [0.7, '#ff7eb3', 0.2, 0.75], [1, '#ffd2a1', 0.8, 0.9]]) },
