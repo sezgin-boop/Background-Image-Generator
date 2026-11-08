@@ -280,6 +280,8 @@ try {
   // A clip selected: its time is chosen for you, said so, and it goes on a free track above it.
   await page.evaluate(() => { window.__selection = [window.__seq._tracks[4]._clips.find((c) => c.name === 'title.mov')]; });
   await fr.locator('.pl-span option[value="picked"]:not([disabled])', { hasText: '0:20–0:30' }).waitFor({ state: 'attached', timeout: 10000 });
+  // The panel reads the selection from Premiere Pro every second or so.
+  await fr.locator('.pl-span-note', { hasText: 'title.mov' }).waitFor({ timeout: 10000 }).catch(() => {});
   const pv = await fr.locator('.pl-span').inputValue();
   const pn = await fr.locator('.pl-span-note').textContent();
   check(pv === 'picked' && /title\.mov/.test(pn), `a clip selected: its time is chosen for you, and said so (${pv}: ${pn})`);
