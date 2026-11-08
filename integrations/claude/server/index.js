@@ -18,7 +18,7 @@ const http = require('http');
 const crypto = require('crypto');
 const readline = require('readline');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const PORT = Number(process.env.HUELOOP_PORT) || 47613;
 const PANEL_WAIT_MS = Number(process.env.HUELOOP_PANEL_WAIT) || 8000; // how long a tool waits for the panel to connect
 const log = (...a) => console.error('[hueloop]', ...a);
@@ -144,13 +144,19 @@ function onPanelMessage(conn, text) {
     const before = panels.get(app);
     if (before && before.conn !== conn) before.conn.close();
     conn.app = app;
-    panels.set(app, { conn, version: m.version });
+    panels.set(app, { conn, version: m.version, active: Number(m.active) || 0 });
     const next = cleanTools(m.tools);
     if (next && JSON.stringify(next) !== JSON.stringify(panelTools)) {
       panelTools = next;
       if (initialized) write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
     }
     log(`panel connected (${m.app} ${m.version})`);
+    return;
+  }
+  // The person worked in this app just now (the panel says so as it happens).
+  if (m.type === 'active') {
+    const p = panels.get(conn.app);
+    if (p?.conn === conn) p.active = Date.now();
     return;
   }
   const w = m.re && waiting.get(m.re);
@@ -170,8 +176,7 @@ function appOf(v) {
 }
 
 /**
- * The panel a call is for: the app it names, or the only one open. With both open and none named,
- * Claude is asked to say which (status and list_comps answer for both instead).
+ * The panels a call could be for: the app it names, or every one open (ask picks among them).
  */
 async function panelFor(app) {
   const until = Date.now() + PANEL_WAIT_MS;
@@ -200,16 +205,30 @@ function askPanel(p, op, args, ms) {
   });
 }
 
-/** Send a tool's request to the panel it's for. Status and the list of comps answer for every open app. */
+/** Of the open panels, the one in the app the person worked in last (null when no panel knows). */
+function lastWorked(list) {
+  const best = list.reduce((a, p) => (!a || (p.active || 0) > (a.active || 0) ? p : a), null);
+  return best?.active ? best : null;
+}
+
+/**
+ * Send a tool's request to the panel it's for: the app the call names, else the only one open,
+ * else the one the person worked in last (both open). Status and the list of comps answer for both.
+ */
 async function ask(op, args, ms = 120000) {
   const app = appOf(args.app);
   const list = await panelFor(app);
   if (list.length === 1) return askPanel(list[0], op, args, ms);
+  const recent = lastWorked(list);
   if (op === 'status' || op === 'list_comps') {
     const out = await Promise.all(list.map((p) => askPanel(p, op, args, ms).then((r) => ({ app: APPS[p.conn.app], ...r }), (e) => ({ app: APPS[p.conn.app], error: e.message }))));
-    return { note: 'The Hueloop panel is open in both apps: name one with app ("after-effects" or "premiere-pro") when adding or changing a background.', apps: out };
+    const note = recent
+      ? `The Hueloop panel is open in both apps. The person is working in ${APPS[recent.conn.app]} (worked in last): calls go there unless they name the other app with app ("after-effects" or "premiere-pro").`
+      : 'The Hueloop panel is open in both apps: name one with app ("after-effects" or "premiere-pro") when adding or changing a background, the one with an open comp or sequence and the smallest lastWorkedInSecondsAgo.';
+    return { note, workingIn: recent ? APPS[recent.conn.app] : null, apps: out };
   }
-  throw new Error('The Hueloop panel is open in both After Effects and Premiere Pro. Say which with app: "after-effects" or "premiere-pro".');
+  if (recent) return askPanel(recent, op, args, ms);
+  throw new Error('The Hueloop panel is open in both After Effects and Premiere Pro, and it isn’t clear which the person is working in. Ask them, or call hueloop_status, then say which with app: "after-effects" or "premiere-pro".');
 }
 
 server.on('error', (e) => {
@@ -292,7 +311,7 @@ const DEFAULT_TOOLS = [
   },
 ];
 
-const INSTRUCTIONS = 'Hueloop puts animated, seamlessly looping backgrounds into the person’s After Effects comps and Premiere Pro sequences through the Hueloop panel. Call hueloop_status first; when the panel is open in both apps, name the app in each call. To pick a background, search with hueloop_find_backgrounds, or describe one in words; set exact colors (brand colors) with colors and the pace with loop_seconds. A background is always the bottom layer: build titles and graphics above it, using the colors and text advice in the brief that hueloop_add_background returns. Free accounts get 3 new backgrounds a day (re-adding one made before is free) and one AI design (describe/change) a day; Pro has more.';
+const INSTRUCTIONS = 'Hueloop puts animated, seamlessly looping backgrounds into the person’s After Effects comps and Premiere Pro sequences through the Hueloop panel. Call hueloop_status first. When the panel is open in both apps, calls go to the app the person worked in last (status says which); name the other with app only when they ask for it, and never assume After Effects. To pick a background, search with hueloop_find_backgrounds, or describe one in words; set exact colors (brand colors) with colors and the pace with loop_seconds. A background is always the bottom layer: build titles and graphics above it, using the colors and text advice in the brief that hueloop_add_background returns. Free accounts get 3 new backgrounds a day (re-adding one made before is free) and one AI design (describe/change) a day; Pro has more.';
 
 /** The panel's tools, checked: names Claude can call, a description and a schema each. */
 function cleanTools(list) {
@@ -306,7 +325,7 @@ function cleanTools(list) {
 function withApp(schema) {
   return { ...schema, properties: { ...(schema.properties || {}), app: APP_PROP } };
 }
-const APP_PROP = { type: 'string', enum: ['after-effects', 'premiere-pro'], description: 'Which app: After Effects or Premiere Pro. Needed only when the Hueloop panel is open in both.' };
+const APP_PROP = { type: 'string', enum: ['after-effects', 'premiere-pro'], description: 'Which app: After Effects or Premiere Pro. Leave out unless the person names one: with the panel open in both, the call goes to the app they worked in last.' };
 let panelTools = null;
 const tools = () => panelTools || DEFAULT_TOOLS.map((t) => ({ ...t, inputSchema: withApp(t.inputSchema) }));
 let initialized = false;
