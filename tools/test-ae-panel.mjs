@@ -201,7 +201,7 @@ try {
 
   // Just a stretch of the comp. A clip from 4 to 9 s, selected: the length is chosen for you (its
   // time), and the background goes right above it, from 4 to 9 s.
-  await page.evaluate(() => { const l = window.__clipLayer('interview.mov', 4, 9); window.__comp.selectedLayers = [l]; window.__comp.time = 6; });
+  await page.evaluate(() => { app.project.activeItem = window.__comp; const l = window.__clipLayer('interview.mov', 4, 9); window.__comp.selectedLayers = [l]; window.__comp.time = 6; });
   await fr.locator('.pl-span option[value="picked"]:not([disabled])', { hasText: '0:04–0:09' }).waitFor({ state: 'attached', timeout: 10000 });
   check((await fr.locator('.pl-span').inputValue()) === 'picked' && /interview\.mov/.test(await fr.locator('.pl-span-note').textContent()), 'a layer selected: its time is chosen for you, and said so');
   await fr.locator('#insert').click();

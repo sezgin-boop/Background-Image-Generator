@@ -188,14 +188,16 @@ function hlPicked(seq) {
   var start = Infinity;
   var end = 0;
   var top = -1;
+  var name = '';
   for (var i = 0; i < sel.length; i++) {
     var c = sel[i];
     if (!c || !c.start || hlShareOf(c)) continue;
     start = Math.min(start, Number(c.start.ticks));
     end = Math.max(end, Number(c.end.ticks));
     if (!c.mediaType || c.mediaType === 'Video') top = Math.max(top, hlTrackOf(seq, c));
+    if (!name) name = String(c.name || '');
   }
-  return end > start ? { start: start, end: end, track: top } : null;
+  return end > start ? { start: start, end: end, track: top, name: name } : null;
 }
 
 /** Where the playhead is (ticks), and where the clip under it on the highest track ends (or null). */
@@ -259,7 +261,7 @@ function hlComp() {
         duration: Number(s.end) / HL_TICKS, tracks: hlTracksOf(s),
         selected: sel.length ? { name: sel[0].clip.name, share: sel[0].share, track: sel[0].track } : null,
         marks: hlMarksSecs(s),
-        picked: picked ? { start: hlSecs(picked.start), end: hlSecs(picked.end), track: picked.track } : null,
+        picked: picked ? { start: hlSecs(picked.start), end: hlSecs(picked.end), track: picked.track, name: picked.name } : null,
         playhead: hlSecs(ph.at), playheadEnd: ph.end === null ? null : hlSecs(ph.end)
       }
     });
