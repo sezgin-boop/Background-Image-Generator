@@ -21,8 +21,11 @@
 // (the dimmest light) through the middle to the highlight.
 //
 // Line field: the same order: the ground, then the strokes from the dimmest light to the brightest.
+//
+// Flower blur: the ground's light and its shade, the stems, the petals' tips and their base, the
+// centers.
 
-export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield'];
+export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms'];
 
 export const STYLE_INFO = {
   sky: { label: 'Sky', hint: 'Soft clouds drifting over a sky that gets lighter toward the horizon. Colors run from the clouds to the top of the sky.' },
@@ -38,6 +41,7 @@ export const STYLE_INFO = {
   grunge: { label: 'Grunge', hint: 'A worn, stained surface like scanned paper, concrete or plaster: soft clouds of tone, washes, sponged specks, brushed plaster, ribs, a sprayed fade or bands of light in grain, with specks, scratches and burnt edges. Colors run from the lightest tone to the darkest.' },
   analog: { label: 'Analog', hint: 'Photographic and print textures: a cyanotype blooming deep blue over paper, scratched film with dust, a torn edge and light leaking in, smeared photocopy toner, paint dragged with a squeegee, or one dry brush stroke. Colors run from the lightest (paper, light) to the darkest (ink, shadow).' },
   dither: { label: 'Dither dots', hint: 'A soft light read through a fine screen of square dots (ordered dithering): dense where the light is bright, a checker in the middle, a sprinkle where it fades. The first color is the ground, then the dots from the dimmest light to the brightest.' },
+  blooms: { label: 'Flower blur', hint: 'Flowers through a soft, moving lens: layered petals round a warm center, curved stems and soft bokeh on a pale ground, smeared by Distort\'s blur and motion blur like a photo taken while the camera moved. Colors: the ground\'s light and its shade, the stems, the petals\' tips and their base, the centers.' },
   linefield: { label: 'Line field', hint: 'A screen of short strokes, one per cell of a fine grid, laid along a flowing field (waves, a swirl, a noise flow or a burst from a point) and lit by a soft light, so the strokes draw its shape and the grid under curved strokes shimmers in a soft moiré. The first color is the ground, then the strokes from the dimmest light to the brightest.' },
   folds: { label: 'Folds', hint: 'Smooth sheets curving over one another with a crisp edge, light rolling along it, a soft shadow beneath and a thin bright filament. Colors run from the darkest shade to the brightest light.' },
   relief: { label: 'Relief', hint: 'A dark surface sculpted into raised or carved shapes, or liquid metal, lit by two low lights so only its curves catch the light. Colors: the surface, its body, the warm light, the cool light and the highlight.' },
@@ -208,6 +212,16 @@ export const STYLE_PALETTES = {
     P('Rose', ['#fbefee', '#f1d6d4', '#d79b9b', '#9c4f5a']),
     P('Mint', ['#03100d', '#0f3a31', '#2fa08a', '#bff5e6']),
   ],
+  blooms: [
+    P('Cosmos', ['#dfe6ea', '#aebdc6', '#4a7a3a', '#fff4ee', '#e0577e', '#f2a23a']),
+    P('Peach', ['#f6eee6', '#e6d2c2', '#6a8a48', '#fff1e2', '#f08a5c', '#f6c04a']),
+    P('Red', ['#efdcdc', '#cfa6aa', '#3e6a34', '#f6868e', '#b81424', '#f6b44a']),
+    P('Lilac', ['#e6e4ee', '#bcb8cc', '#5a7a5a', '#f6f0ff', '#a07ad8', '#f0d060']),
+    P('Daisy', ['#dfe8d8', '#a8bc9a', '#3e6a2e', '#ffffff', '#f2efe4', '#f4c020']),
+    P('Night', ['#2a1630', '#140a1a', '#2e4a2a', '#ffc6e6', '#d22a8a', '#ffb84a']),
+    P('Gold', ['#eef0d6', '#c6cc96', '#4e7230', '#fff6c8', '#f2a21c', '#c45a10']),
+    P('Blue', ['#e8ecf2', '#b8c4d6', '#4a6a4a', '#f2f6ff', '#5a7ad8', '#f0e06a']),
+  ],
   linefield: [
     P('Mono', ['#000000', '#1c1c1c', '#8a8a8a', '#ffffff']),
     P('Silver', ['#050608', '#22262e', '#9aa2b0', '#eef2f8']),
@@ -294,6 +308,7 @@ const SURPRISE = {
   sheet: (r, k, pick) => ({ ...k, form: pick(['crumpled', 'crumpled', 'folded', 'torn']), paper: pick(['smooth', 'watercolor', 'kraft', 'handmade', 'laid']), wrinkles: r(0.35, 0.9), size: r(0.3, 0.7), folds: pick([2, 3, 4]), sheets: pick([3, 4, 5]), tear: r(0.4, 0.9), edges: r(0.4, 0.9), light: Math.round(r(60, 150)), contrast: r(0.35, 0.75), grain: r(0.3, 0.7), fibres: r(0.2, 0.7), specks: r(0, 0.4) }),
   grunge: (r, k, pick) => ({ ...k, surface: pick(['stained', 'stained', 'wash', 'speckle', 'plaster', 'ribbed', 'spray', 'glow']), scale: r(0.3, 0.75), contrast: r(0.35, 0.75), grain: r(0.25, 0.7), grit: r(0.2, 0.6), specks: r(0, 0.4), scratches: r(0, 0.5), relief: r(0, 0.6), burn: r(0, 0.5), detail: r(0.3, 0.8), warp: r(0.2, 0.7), angle: pick([90, 90, -90, 0, 45]), turn: Math.round(r(-60, 60)) }),
   analog: (r, k, pick) => ({ ...k, surface: pick(['cyanotype', 'cyanotype', 'film', 'copy', 'smear', 'brush']), scale: r(0.3, 0.7), contrast: r(0.4, 0.8), grain: r(0.3, 0.7), detail: r(0.3, 0.8), warp: r(0.2, 0.6), streaks: r(0.3, 0.8), dust: r(0, 0.5), scratches: r(0, 0.5), leak: pick([0, 0, 0.4, 0.7]), border: pick([0, 0, 0, 0.5]), turn: pick([0, 90, -30, 30, 60]), spread: r(0.35, 0.65), angle: pick([-90, -90, 90, 0, 135]), specks: pick([0, 0, 0.4]) }),
+  blooms: (r, k, pick) => ({ ...k, layout: pick(['meadow', 'meadow', 'bouquet', 'close']), count: pick([4, 5, 6, 7, 8]), size: r(0.9, 1.4), swirl: r(0.15, 0.6), petals: pick([7, 8, 9, 10, 12, 14]), variety: r(0.4, 0.9), tilt: r(0.2, 0.7), seed: Math.round(r(1, 40)), bokeh: r(0, 0.8) }),
   linefield: (r, k, pick) => ({ ...k, layout: pick(['waves', 'waves', 'swirl', 'flow', 'burst']), cell: pick([9, 10, 12, 14, 16]), length: r(0.6, 0.95), weight: pick([1, 1.2, 1.4, 1.8]), bands: pick([2, 3, 4, 5]), bend: r(0.6, 1.4), contrast: r(0.8, 1.5), follow: r(0, 0.6), width: r(0.7, 1.3), glow: r(0.8, 1.3), cx: r(0.35, 0.65), cy: r(0.35, 0.65), rows: pick([1, 1, 0.7, 0.6]) }),
   dither: (r, k, pick) => ({ ...k, layout: pick(['ribbon', 'ribbon', 'glows', 'waves', 'ripples', 'orb']), cell: pick([3, 3, 4, 5]), matrix: pick([8, 8, 4]), intensity: r(0.85, 1.15), width: r(0.8, 1.3), glow: r(0.8, 1.2), shiftX: Math.round(r(-260, 220)), shiftY: Math.round(r(-40, 120)), waves: pick([3, 4, 5]) }),
   relief: (r, k, pick, rand) => ({ ...k, layout: pick(['wells', 'slabs', 'liquid', 'crest']), slab: pick(['interlock', 'steps', 'arches', 'capsules']), form: rand() < 0.5 ? 'raised' : 'carved', scale: r(0.4, 0.8), width: r(0.35, 0.7), depth: r(0.4, 0.8), round: r(0.3, 1), light: Math.round(r(50, 130)), height: r(0.05, 0.3), gloss: r(0.6, 0.95), warm: r(0.3, 0.8), falloff: r(0.2, 0.6) }),

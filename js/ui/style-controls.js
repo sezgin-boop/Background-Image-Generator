@@ -352,6 +352,27 @@ export function styleControls(store) {
     R('analog', 'border', { label: 'Torn border', min: 0, max: 1, step: 0.01, format: offOr, hint: 'A dark, torn frame with a bright, ragged rim' }),
     R('analog', 'speed', { label: 'Drift', min: 0, max: 4, step: 1, integer: true, when: (s) => is('analog')(s) && motion(s), hint: 'How many times the texture drifts round per loop', format: cycles('Still') }),
     R('analog', 'flicker', { label: 'Flicker', min: 0, max: 4, step: 1, integer: true, when: (s) => is('analog')(s) && motion(s), hint: 'Film grain boiling and the leak flickering; on Photocopy, how many times the scanner\'s light passes per loop', format: cycles('Still') }),
+    // Flower blur
+    segmented(store, { path: 'style.blooms.layout', label: 'Flowers', when: is('blooms'), hint: 'Scattered across a meadow, gathered in a bouquet, or one or two close to the lens', options: [
+      { value: 'meadow', label: 'Meadow' }, { value: 'bouquet', label: 'Bouquet' }, { value: 'close', label: 'Close up' },
+    ] }),
+    R('blooms', 'count', { label: 'How many', min: 1, max: 9, step: 1, integer: true }),
+    R('blooms', 'size', { label: 'Size', min: 0.4, max: 2, step: 0.01 }),
+    R('blooms', 'petals', { label: 'Petals', min: 3, max: 16, step: 1, integer: true, hint: 'Petals per flower (each one has a few more or less)' }),
+    R('blooms', 'swirl', { label: 'Swirl', min: 0, max: 1, step: 0.01, hint: 'Curls the petals round, as if each flower turned while the shutter was open' }),
+    R('blooms', 'softness', { label: 'Softness', min: 0, max: 1, step: 0.01, hint: 'How soft the petals\' edges are (Distort\'s blur and motion blur soften the whole picture)' }),
+    R('blooms', 'tilt', { label: 'Tilt', min: 0, max: 1, step: 0.01, hint: 'How much the flowers lean away, seen at a slant' }),
+    R('blooms', 'heart', { label: 'Center size', min: 0, max: 2, step: 0.01 }),
+    R('blooms', 'variety', { label: 'Color variety', min: 0, max: 1, step: 0.01, hint: 'From all alike to pale and deep flowers mixed' }),
+    R('blooms', 'stems', { label: 'Stems', min: 0, max: 1, step: 0.01, format: offOr }),
+    R('blooms', 'bokeh', { label: 'Bokeh', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Soft discs of color out of focus behind' }),
+    R('blooms', 'spread', { label: 'Spread', min: 0.3, max: 1.5, step: 0.01, hint: 'How far apart the flowers are' }),
+    R('blooms', 'seed', { label: 'Arrangement', min: 1, max: 40, step: 1, integer: true, hint: 'Another arrangement of the same flowers' }),
+    R('blooms', 'shiftX', { label: 'Move across', min: -1, max: 1, step: 0.01 }),
+    R('blooms', 'shiftY', { label: 'Move up', min: -0.6, max: 0.6, step: 0.01 }),
+    R('blooms', 'drift', { label: 'Drift', min: 0, max: 2, step: 0.01, format: offOr, when: (s) => is('blooms')(s) && motion(s), hint: 'How far the light behind drifts over the loop' }),
+    R('blooms', 'sway', { label: 'Sway', min: 0, max: 2, step: 0.01, format: offOr, when: (s) => is('blooms')(s) && motion(s), hint: 'How far the flowers sway on their stems' }),
+    R('blooms', 'speed', { label: 'Turn', min: 0, max: 3, step: 1, integer: true, when: (s) => is('blooms')(s) && motion(s), hint: 'How many times the flowers turn per loop', format: cycles('Still') }),
     // Line field
     segmented(store, { path: 'style.linefield.layout', label: 'Field', when: is('linefield'), hint: 'What the strokes follow: waves, a swirl round a point, a soft noise flow, or rays bursting from a point', options: [
       { value: 'waves', label: 'Waves' }, { value: 'swirl', label: 'Swirl' }, { value: 'flow', label: 'Flow' }, { value: 'burst', label: 'Burst' },
