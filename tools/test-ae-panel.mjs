@@ -119,7 +119,7 @@ const check = (c, m) => {
   if (!c) failed++;
 };
 const ae = () => page.evaluate(() => ({
-  layers: window.__comp.layers.list.map((l) => ({ name: l.name, src: l.source.file, w: l.source.width, scale: l.property('ADBE Transform Group').property('ADBE Scale').value[0], loop: l.source.mainSource.loop, fps: l.source.mainSource.conformFrameRate })),
+  layers: window.__comp.layers.list.map((l) => ({ name: l.name, src: l.source.file, w: l.source.width, scale: l.property('ADBE Transform Group').property('ADBE Scale').value[0], loop: l.source.mainSource.loop, fps: l.source.mainSource.conformFrameRate, in: l.inPoint, out: l.outPoint, start: l.startTime })),
   swapped: window.__swapped, deleted: window.__deleted || [], undo: window.__undo, files: Object.keys(window.__files),
 }));
 
@@ -198,6 +198,41 @@ try {
   s = await ae();
   check(s.files.some((f) => /-image\.png$/.test(f)), 'Still image: a PNG saved and added to the comp');
   await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
+
+  // Just a stretch of the comp. A clip from 4 to 9 s, selected: the length is chosen for you (its
+  // time), and the background goes right above it, from 4 to 9 s.
+  await page.evaluate(() => { const l = window.__clipLayer('interview.mov', 4, 9); window.__comp.selectedLayers = [l]; window.__comp.time = 6; });
+  await fr.locator('.pl-span option[value="picked"]:not([disabled])', { hasText: '0:04–0:09' }).waitFor({ state: 'attached', timeout: 10000 });
+  check((await fr.locator('.pl-span').inputValue()) === 'picked' && /interview\.mov/.test(await fr.locator('.pl-span-note').textContent()), 'a layer selected: its time is chosen for you, and said so');
+  await fr.locator('#insert').click();
+  await fr.locator('#toast', { hasText: /(Added to|Full quality is in) Main title/ }).waitFor({ timeout: 600000 });
+  await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
+  s = await ae();
+  let iv = s.layers.findIndex((l) => l.name === 'interview.mov');
+  let bgl = s.layers[iv - 1];
+  check(iv > 0 && /^Hueloop · /.test(bgl.name) && bgl.in === 4 && bgl.out === 9 && bgl.start === 4, `Selected layer: right above it, from 0:04 to 0:09, the loop starting there (${JSON.stringify(bgl && [bgl.name, bgl.in, bgl.out, bgl.start])})`);
+
+  // Nothing selected, a work area from 12 to 16 s: chosen for you, at the bottom, as a still.
+  await page.evaluate(() => { window.__comp.selectedLayers = []; window.__comp.workAreaStart = 12; window.__comp.workAreaDuration = 4; });
+  await fr.locator('.pl-span option[value="marks"]:not([disabled])', { hasText: '0:12–0:16' }).waitFor({ state: 'attached', timeout: 10000 });
+  check((await fr.locator('.pl-span').inputValue()) === 'marks', 'a work area set: it’s chosen for you');
+  await fr.locator('.seg-btn', { hasText: 'Still image' }).click();
+  await fr.locator('#insert:has-text("still")').click();
+  await fr.locator('#toast', { hasText: /Still added to/ }).waitFor({ timeout: 120000 });
+  s = await ae();
+  bgl = s.layers.at(-1);
+  check(/^Hueloop · /.test(bgl.name) && bgl.in === 12 && bgl.out === 16, `Work area: the bottom layer, from 0:12 to 0:16 (${JSON.stringify([bgl.name, bgl.in, bgl.out])})`);
+
+  // From the playhead: 6 s, to the end of the clip under it (9 s).
+  await fr.locator('.pl-span').selectOption('playhead');
+  check(/0:06–0:09/.test(await fr.locator('.pl-span option[value="playhead"]').textContent()), 'From the playhead: to the end of the clip under it');
+  await fr.locator('#insert:has-text("still")').click();
+  await fr.locator('#toast', { hasText: /Still added to/ }).waitFor({ timeout: 120000 });
+  s = await ae();
+  bgl = s.layers.at(-1);
+  check(bgl.in === 6 && bgl.out === 9, `From the playhead: from 0:06 to 0:09 (${JSON.stringify([bgl.in, bgl.out])})`);
+  await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
+  await page.evaluate(() => { window.__comp.workAreaStart = 0; window.__comp.workAreaDuration = 30; });
   s = await ae();
   check(s.undo === 0, 'every undo group was closed');
 

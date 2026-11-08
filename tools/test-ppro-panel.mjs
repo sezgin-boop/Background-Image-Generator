@@ -277,6 +277,26 @@ try {
   await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
   await fr.locator('.pl-span').selectOption('all');
 
+  // A clip selected: its time is chosen for you, said so, and it goes on a free track above it.
+  await page.evaluate(() => { window.__selection = [window.__seq._tracks[4]._clips.find((c) => c.name === 'title.mov')]; });
+  await fr.locator('.pl-span option[value="picked"]:not([disabled])', { hasText: '0:20–0:30' }).waitFor({ state: 'attached', timeout: 10000 });
+  check((await fr.locator('.pl-span').inputValue()) === 'picked' && /title\.mov/.test(await fr.locator('.pl-span-note').textContent()), 'a clip selected: its time is chosen for you, and said so');
+  check(Number(await fr.locator('.pl-track').inputValue()) === -1 || Number(await fr.locator('.pl-track').inputValue()) > 4, 'and the track is one above it (V5)');
+  await page.evaluate(() => { window.__selection = []; });
+  // From the playhead (0:21): to the end of the clip under it on the highest track (the title, 0:30).
+  await page.evaluate(() => { window.__playhead = 21; });
+  await fr.locator('.pl-span option[value="playhead"]', { hasText: '0:21–0:30' }).waitFor({ state: 'attached', timeout: 10000 });
+  await fr.locator('.pl-span').selectOption('playhead');
+  check((await fr.locator('.pl-track').inputValue()) === '-1', 'From the playhead: every track has clips there, so a new track');
+  await fr.locator('.seg-btn', { hasText: 'Still image' }).click();
+  await fr.locator('#insert:has-text("Add still to sequence")').click();
+  await fr.locator('#toast', { hasText: /Still added to Main edit · V7/ }).waitFor({ timeout: 120000 });
+  s = await tracks();
+  check(s.tracks[6]?.length === 1 && Math.abs(s.tracks[6][0].start - 21) < 1e-6 && Math.abs(s.tracks[6][0].end - 30) < 1e-6, `From the playhead: a still on V7 from 0:21 to 0:30 (${JSON.stringify(s.tracks[6])})`);
+  await fr.locator('.seg-btn', { hasText: 'Video loop' }).click();
+  await page.evaluate(() => { window.__playhead = 0; });
+  await fr.locator('.pl-span').selectOption('all');
+
   // Claude: between the In and Out marks. V5 has a background there now; V6 is free.
   r = await call('hueloop_add_background', { preset: 'aurora', loop_seconds: 3, in_out: true, name: 'Marked Aurora' });
   await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });

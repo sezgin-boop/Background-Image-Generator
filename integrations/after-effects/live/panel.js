@@ -21,7 +21,7 @@
   // The site the installed page names (index.html), and its version of the panel's page.
   var SITE = window.HUELOOP_SITE || 'https://hueloop.app';
   var SHELL = window.HUELOOP_SHELL || 0;
-  var VERSION = '2.1.0';
+  var VERSION = '2.2.0';
   // The Hueloop connector (integrations/claude/server/index.js), when the Claude app runs it.
   var CONNECTOR = window.HUELOOP_CONNECTOR || 'ws://127.0.0.1:47613/hueloop';
   var TOKEN_KEY = 'hueloop:session';
@@ -275,6 +275,8 @@
         width: Math.floor(Number(m.width) || 0),
         height: Math.floor(Number(m.height) || 0),
         replaceItem: PPRO ? String(m.replaceItem || '').slice(0, 80) : '',
+        // After Effects: the layer it goes right above (the one selected), else the bottom.
+        above: PPRO ? 0 : Math.max(0, Math.min(9999, Math.floor(Number(m.above) || 0))),
         range: m.range && !nc ? { from: num(m.range.from, 0, 86400), until: num(m.range.until, 0, 86400) } : null,
         newComp: nc ? { name: String(nc.name || 'Hueloop').slice(0, 80), width: num(nc.width, 4, 30000), height: num(nc.height, 4, 30000), fps: num(nc.fps, 1, 120), duration: num(nc.duration, 0.1, 10800) } : null,
       });
@@ -358,9 +360,9 @@
         properties: {
           comp: { type: 'string', description: 'The comp or sequence by name (or id); leave out for the one open in the app.' },
           track: { type: 'integer', minimum: 1, description: 'Premiere Pro only: the video track (1 = V1); it must be empty where the background goes. Leave out for the lowest one that is (or a new track on top).' },
-          in_out: { type: 'boolean', description: 'Premiere Pro only: just between the sequence\u2019s In and Out marks (list_comps shows them as inOut).' },
-          from_seconds: { type: 'number', minimum: 0, description: 'Premiere Pro only: where on the timeline it starts, in seconds (default 0).' },
-          to_seconds: { type: 'number', description: 'Premiere Pro only: where it ends, in seconds (default: the end of the sequence).' },
+          in_out: { type: 'boolean', description: 'Just between the sequence\u2019s In and Out marks (Premiere Pro), or the comp\u2019s work area (After Effects); list_comps shows them as inOut.' },
+          from_seconds: { type: 'number', minimum: 0, description: 'Where on the timeline it starts, in seconds (default 0).' },
+          to_seconds: { type: 'number', description: 'Where it ends, in seconds (default: the end of the sequence or comp).' },
           new_comp: {
             type: 'object', description: 'Make a new comp or sequence instead.',
             properties: { name: { type: 'string' }, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, fps: { type: 'number', default: 30 }, duration: { type: 'number', description: 'Seconds; default: at least 10 s, whole loops.' } },
@@ -463,11 +465,10 @@
     return empty ? empty.index : -1;
   }
 
-  /** Premiere Pro: the stretch of the sequence Claude asked for, { from, until } in seconds, or null for all of it. */
+  /** The stretch of the sequence (comp) Claude asked for, { from, until } in seconds, or null for all of it. */
   function rangeFor(seq, a) {
-    if (!PPRO) return null;
     if (a.in_out) {
-      if (!seq.inOut) throw new Error('“' + seq.name + '” has no In and Out marks. Ask the person to mark them (I and O on the timeline), or give from_seconds and to_seconds.');
+      if (!seq.inOut) throw new Error(PPRO ? '“' + seq.name + '” has no In and Out marks. Ask the person to mark them (I and O on the timeline), or give from_seconds and to_seconds.' : '“' + seq.name + '” has no work area set (it covers the whole comp). Ask the person to set it (B and N), or give from_seconds and to_seconds.');
       return { from: seq.inOut.start, until: seq.inOut.end };
     }
     if (a.from_seconds == null && a.to_seconds == null) return null;

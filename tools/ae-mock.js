@@ -1,7 +1,8 @@
 // A stand-in for After Effects and its panel runtime (CEP), for tools/test-ae-panel.mjs: enough of
 // both for the panel's code (integrations/after-effects/live/panel.js) and its After Effects script
 // (live/hueloop.jsx, run here as plain JavaScript) to do their work in a browser. Files are kept in
-// memory (window.__files: their sizes), and the project has one comp, "Main title", 800 × 450 at 10 fps.
+// memory (window.__files: their sizes), and the project has one comp, "Main title", 800 × 450 at 10 fps,
+// 30 s long; its work area, playhead (time) and selected layers are set by the test.
 (function () {
   var files = {};
   var dirs = { '/Users/me/Documents': 1, '/Users/me/Work': 1 };
@@ -25,6 +26,8 @@
   function Item(kind, props) { this.id = nextId++; for (var k in props) this[k] = props[k]; }
   window.CompItem = function (props) {
     Item.call(this, 'comp', props); this.layers = new Layers(this); this.selectedLayers = [];
+    // The work area (the whole comp to start with) and the playhead, in seconds.
+    this.workAreaStart = 0; this.workAreaDuration = this.duration; this.time = 0;
     var self = this;
     Object.defineProperty(this, 'numLayers', { get: function () { return self.layers.list.length; } });
     this.layer = function (i) { var l = self.layers.list[i - 1]; l.index = i; l.selected = self.selectedLayers.indexOf(l) >= 0; return l; };
@@ -38,6 +41,8 @@
     var t = { 'ADBE Scale': new Prop([100, 100]), 'ADBE Position': new Prop([comp.width / 2, comp.height / 2]) };
     this.property = function (n) { return n === 'ADBE Transform Group' ? { property: function (k) { return t[k]; } } : null; };
     this.moveToEnd = function () { var a = comp.layers.list; a.splice(a.indexOf(this), 1); a.push(this); };
+    this.moveBefore = function (other) { var a = comp.layers.list; a.splice(a.indexOf(this), 1); a.splice(a.indexOf(other), 0, this); };
+    this.enabled = true;
     this.replaceSource = function (s) { this.source = s; };
     Object.defineProperty(this, 'index', { get: function () { return comp.layers.list.indexOf(this) + 1; }, set: function () {} });
   }
@@ -51,6 +56,13 @@
   var comp = new CompItem({ name: 'Main title', width: 800, height: 450, frameRate: 10, duration: 30, pixelAspect: 1, parentFolder: root });
   items.push(comp);
   window.__comp = comp;
+  // For the test: a clip (not Hueloop's) from `inSecs` to `outSecs`, on top of the comp's layers.
+  window.__clipLayer = function (name, inSecs, outSecs) {
+    var src = new FootageItem({ name: name, width: 800, height: 450, pixelAspect: 1, duration: 60, comment: '', parentFolder: root, usedIn: [], file: '/Users/me/Work/' + name, mainSource: { loop: 1, conformFrameRate: 0 } });
+    var l = comp.layers.add(src);
+    l.inPoint = inSecs; l.outPoint = outSecs;
+    return l;
+  };
   window.app = {
     beginUndoGroup: function (n) { window.__undo = (window.__undo || 0) + 1; },
     endUndoGroup: function () { window.__undo--; },
