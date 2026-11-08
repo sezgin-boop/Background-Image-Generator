@@ -333,7 +333,12 @@ try {
     q._tracks[1].overwriteClip(window.__footage('/Users/me/Work/broll.mov', 12), window.__at(0));
   });
   await fr.locator('.seg-btn', { hasText: 'Active sequence' }).click();
-  await fr.locator('.pl-track option[value="1"][disabled]').waitFor({ state: 'attached', timeout: 10000 });
+  // (Once the panel has read it: this sequence's three tracks, V1 free and V2 not.)
+  for (let i = 0; i < 60; i++) {
+    const o = await fr.locator('.pl-track option').evaluateAll((els) => els.map((e) => e.disabled));
+    if (o.length === 4 && !o[0] && o[1]) break;
+    await page.waitForTimeout(250);
+  }
   check((await fr.locator('.pl-track').inputValue()) === '2', `clips on V2, V1 free: V3 is picked, on top of them (${await fr.locator('.pl-track').inputValue()})`);
   r = await call('hueloop_add_background', { preset: 'aurora', loop_seconds: 3, name: 'Top Aurora' });
   await fr.locator('#insert:not(.busy)').waitFor({ timeout: 600000 });
