@@ -159,6 +159,12 @@ export function oneColorPalettes(store, { compact = false } = {}) {
   let builtFor = '';
   let gen = 0;
   let base = null;
+  // Thumbnails are drawn in idle time (but within 300 ms), so a busy page isn't held up.
+  const later = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 300 }) : setTimeout(fn, 30));
+  // Built only once it's on screen (the studio has it in two panels, most often hidden), and again
+  // for another preset while it is.
+  let shown = false;
+  const want = () => `${store.state.preset || ''}|${color}`;
 
   function build() {
     const mine = ++gen;
@@ -189,9 +195,9 @@ export function oneColorPalettes(store, { compact = false } = {}) {
       } catch (e) {
         pending = Promise.reject(e);
       }
-      pending.then((url) => (job.img.src = url)).catch(() => { /* no WebGL: the strip still shows the colors */ }).finally(() => setTimeout(next, 16));
+      pending.then((url) => (job.img.src = url)).catch(() => { /* no WebGL: the strip still shows the colors */ }).finally(() => later(next));
     };
-    setTimeout(next, 30);
+    later(next);
   }
   let timer = 0;
   input.addEventListener('input', () => {
@@ -211,10 +217,15 @@ export function oneColorPalettes(store, { compact = false } = {}) {
     h('label', { class: 'onecolor-pick' }, input, h('span', null, h('b', null, 'Your color'), label)),
     grid,
     compact ? null : h('p', { class: 'note' }, 'Looks built around your color and fitted to this design: your color goes where its main color is, with shadows and highlights that suit it. Pick another background and the looks follow it.'));
+  if (window.IntersectionObserver) {
+    new IntersectionObserver((entries) => {
+      shown = entries.some((e) => e.isIntersecting);
+      if (shown && builtFor !== want()) build();
+    }).observe(el);
+  } else shown = true;
   return custom(el, {
-    sync(state) {
-      // Built when first shown, and again for another preset.
-      if (el.isConnected && builtFor !== `${state.preset || ''}|${color}`) build();
+    sync() {
+      if (shown && builtFor !== want()) build();
     },
   });
 }
