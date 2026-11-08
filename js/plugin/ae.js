@@ -133,7 +133,7 @@ export function createAETarget(ctx) {
   // (the selected clips' or layers' time, right above them), playhead (from it to the end of the
   // clip under it) or custom. null: chosen for you, from what is selected and marked (spanChoice).
   let span = null;
-  let spanKey = '';
+  let spanFor = ''; // what was selected and marked when it was picked (selectionKey): it holds only for that
   let abort = null;
   let last = null; // what was added last, for the brief
 
@@ -141,13 +141,6 @@ export function createAETarget(ctx) {
     bridge.on('comp', (m) => {
       const had = !!comp;
       comp = m.comp || null;
-      // Something else selected, or other marks: the choice is made again from them.
-      const key = JSON.stringify([comp?.id, comp?.marks, comp?.picked]);
-      if (key !== spanKey) {
-        spanKey = key;
-        span = null;
-        track = null;
-      }
       if (!comp && mode === 'comp') mode = 'new';
       if (comp && !had) mode = 'comp';
       if (!abort) sync();
@@ -185,7 +178,7 @@ export function createAETarget(ctx) {
   const afterRow = h('div', { class: 'pl-edit-row pl-after', hidden: true });
   // Premiere Pro: how long it is on the timeline. (Kept, not rebuilt, so typing in it isn't cut off.)
   // Another stretch picks the track again: the lowest one free there.
-  const spanSel = h('select', { class: 'pl-select pl-span', 'aria-label': 'Length on the timeline', title: 'How much of the timeline the background covers', onchange: () => { span = spanSel.value; track = null; sync(); } });
+  const spanSel = h('select', { class: 'pl-select pl-span', 'aria-label': 'Length on the timeline', title: 'How much of the timeline the background covers', onchange: () => { span = spanSel.value; spanFor = selectionKey(); track = null; sync(); } });
   const spanNote = h('span', { class: 'pl-dim pl-span-note' });
   const fromIn = h('input', { class: 'pl-select pl-time', type: 'text', value: '0:00', 'aria-label': 'Starts at', title: 'Where it starts on the timeline: minutes:seconds, or seconds', oninput: () => { track = null; sync(); } });
   const secsIn = h('input', { class: 'pl-select pl-time', type: 'number', min: '0.5', max: '3600', step: '0.5', value: '10', 'aria-label': 'Seconds long', title: 'How many seconds it lasts', oninput: () => { track = null; sync(); } });
@@ -207,9 +200,13 @@ export function createAETarget(ctx) {
    * layers') time when some are selected, else In to Out (the work area) when they're marked, else
    * the whole sequence (comp). A choice whose clips or marks are gone falls back the same way.
    */
+  /** What is selected and marked: a Length picked by hand holds while this stays the same. */
+  function selectionKey() {
+    return JSON.stringify([comp?.id, comp?.marks?.start, comp?.marks?.end, comp?.picked?.start, comp?.picked?.end, comp?.picked?.track, comp?.picked?.above]);
+  }
   function spanChoice() {
     const ok = (v) => v === 'all' || v === 'custom' || (v === 'marks' && !!comp?.marks) || (v === 'picked' && !!comp?.picked) || (v === 'playhead' && comp?.playhead >= 0);
-    if (span && ok(span)) return span;
+    if (span && spanFor === selectionKey() && ok(span)) return span;
     if (comp?.picked) return 'picked';
     if (comp?.marks) return 'marks';
     return 'all';
@@ -249,7 +246,7 @@ export function createAETarget(ctx) {
     spanSel.value = now;
     customRow.hidden = now !== 'custom';
     // Said when it was chosen for you, so it's clear why it isn't the whole timeline.
-    spanNote.textContent = span ? '' : now === 'picked' ? `the time of ${p.name ? `“${p.name}”` : `the selected ${PPRO ? 'clips' : 'layers'}`}` : now === 'marks' ? `your ${PPRO ? 'In and Out marks' : 'work area'}` : '';
+    spanNote.textContent = span && spanFor === selectionKey() ? '' : now === 'picked' ? `the time of ${p.name ? `“${p.name}”` : `the selected ${PPRO ? 'clips' : 'layers'}`}` : now === 'marks' ? `your ${PPRO ? 'In and Out marks' : 'work area'}` : '';
   }
 
   /** Whether video track `x` has clips in `r` (seconds; null: the whole sequence). */
