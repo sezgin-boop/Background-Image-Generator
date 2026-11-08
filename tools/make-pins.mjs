@@ -31,7 +31,7 @@ const OUT = path.join(root, 'tools', 'pins', 'out');
  * collection that isn't a general one, as on its page), small ones paired with their neighbors.
  */
 const GROUPS = [
-  ['glass', 'Glass'], ['cosmic', 'Cosmic glow'], ['aura', 'Aura'], ['fluted', 'Fluted glass'], ['space', 'Sun, moon & space'],
+  ['glass', 'Glass'], ['cosmic', 'Cosmic glow'], ['aura', 'Aura'], ['horizon', 'Horizon gradient'], ['rings', 'Ring & eclipse'], ['fluted', 'Fluted glass'], ['space', 'Sun, moon & space'],
   ['lumen', 'Lumen glass'], ['petals', 'Floral watercolor'], ['longexp', 'Long exposure'], ['light', 'Light & chrome'],
   ['ocean', 'Ocean from above'], ['relief', 'Sculpted light'], ['paper', 'Paper cut'], ['crimson+neon+thermal', 'Neon, crimson & thermal'],
   ['moodboard', 'Moodboard'], ['chromatic', 'Chromatic'], ['garden-haze', 'Garden haze'], ['black', 'Black'], ['folds', 'Flowing folds'],
