@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-08-glow',
+    date: '2026-11-08',
+    title: 'Cosmic glow: light leaks and molten glows',
+    summary: 'Four new Cosmic glow presets: a soft arc of light on black, like a light leak on film, and a hot glow pouring over a black wave.',
+    items: [
+      {
+        icon: 'sun', tone: 'amber', title: 'Light leaks and molten glows',
+        short: 'Halo Leak and Violet Leak: a soft arc of light on black. Molten Glow and Molten Gold: a hot glow over a black wave.',
+        text: 'Four new presets in Cosmic glow. Halo Leak is a soft, grainy arc of light on black, orange fading to a pale grey, like a light leak on film; Violet Leak is the same in violet and pink. Molten Glow is a hot white-to-orange glow pouring down over a black wave, with a red rim where they meet; Molten Gold is the same in gold and cream. Each one sways gently as it loops, and every color can change in Customize (the leak, its hot spot and far end, the dark; the hot core, the glow, the rim light and the black).',
+        presets: ['cosmic-halo-leak', 'cosmic-molten-glow', 'cosmic-violet-leak', 'cosmic-molten-gold'],
+      },
+    ],
+  },
+  {
     id: '2026-11-08',
     date: '2026-11-08',
     title: 'After Effects and Premiere Pro: a background just where you want it',
