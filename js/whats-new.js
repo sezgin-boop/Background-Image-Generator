@@ -7,24 +7,10 @@
 
 export const RELEASES = [
   {
-    id: '2026-11-08-tidy',
+    id: '2026-11-08-all',
     date: '2026-11-08',
-    title: 'Presets, sorted',
-    summary: 'The older presets are in tidier categories, and there are two new ones: Horizons and Rings & eclipses.',
-    items: [
-      {
-        icon: 'grid', tone: 'teal', title: 'Tidier categories: Horizons, Rings & eclipses',
-        short: 'Aura is soft glows only; horizon gradients and rings of light have categories of their own.',
-        text: 'The older presets are sorted so each category shows what its name says. Aura now holds only soft aura glows; the sunrise and horizon gradients that were in it have a category of their own, Horizons, and the rings, arcs and eclipses spread over Aura, Sun & space, Light and Chromatic are together in Rings & eclipses. Light & chrome is beams, strands and prisms; Chromatic is rainbow light; Neon, Sparkle, Dots and Thermal & warp lost the presets that didn’t fit. Nothing was removed and every preset keeps its link.',
-        presets: ['aura-cotton-candy', 'aura-sunrise', 'aura-golden-hour', 'aura-phantom-arc', 'ring-of-fire', 'prism-ring'],
-      },
-    ],
-  },
-  {
-    id: '2026-11-08-blooms',
-    date: '2026-11-08',
-    title: 'Flower blur: dreamy flowers in motion',
-    summary: 'A new style, Flower blur, with 8 presets: cosmos, dahlias and daisies through a soft, moving lens, swirling in motion blur on pastel light.',
+    title: 'Flower blur, Line fields, colors from one color, and tidier presets',
+    summary: 'Two new styles (Flower blur and Line field, 18 presets), light leaks in Cosmic glow, looks built from one color of yours, presets sorted into tidier categories, and in After Effects and Premiere Pro a background just where you want it.',
     items: [
       {
         icon: 'sparkles', tone: 'rose', title: 'Flower blur: 8 new presets',
@@ -32,56 +18,30 @@ export const RELEASES = [
         text: 'A new style, Flower blur (Design › Mode): flowers drawn petal by petal round a warm center, on long curved stems, with soft bokeh behind, then smeared by blur and motion blur (a sweep, a spin or a zoom) like a dreamy photo taken while the camera moved. Pick a meadow, a bouquet or a close-up, how many flowers, their size, petals, swirl, tilt, center size and color variety, and six colors: the background and its shade, the stems, the petals’ tips and base, the centers. The flowers sway and can turn as it loops. 8 presets, from Cosmos Blur and Peach Dahlias to Magenta Night.',
         presets: ['blooms-cosmos-blur', 'blooms-peach-dahlia', 'blooms-magenta-night', 'blooms-golden-field', 'blooms-daisy-sweep', 'blooms-red-swirl'],
       },
-    ],
-  },
-  {
-    id: '2026-11-08-color',
-    date: '2026-11-08',
-    title: 'Colors from one color',
-    summary: 'Pick one color and get cinematic looks built around it, fitted to the background you’re on, in the studio and in the After Effects and Premiere Pro panels.',
-    items: [
-      {
-        icon: 'palette', tone: 'violet', title: 'Pick a color, get looks for this background',
-        short: 'One color in, eight cinematic looks out: Tonal, Cinematic, Glow, Split tone, Neon night, Pastel, Golden or Silver, Muted film.',
-        text: 'Pick one color (pink, say) and Hueloop builds cinematic looks around it for the background you’re on: Tonal, Cinematic (the opposite color in the shadows, like teal under orange), Glow, Split tone, Neon night, Pastel, Golden (Silver for a warm color) and Muted film. It reads the background first: your color goes where its main color is, so it’s the color you see, and the design keeps its lights and darks. Each look shows as a small picture of your background in it; click one to use it, Ctrl+Z to undo. In the studio it’s under Customize (From your color) and Design › Colors; in the After Effects and Premiere Pro panels, under Customize › Color and as Your color in the Colors tab.',
-        try: { type: 'section', id: 'colors', label: 'Try it' },
-      },
-    ],
-  },
-  {
-    id: '2026-11-08-lines',
-    date: '2026-11-08',
-    title: 'Line fields: a new style of fine strokes',
-    summary: 'A new style, Line field, with 10 presets: short strokes laid along waves, a swirl, a flow or a burst, lit by a soft light, with a gentle moiré.',
-    items: [
       {
         icon: 'curve', tone: 'violet', title: 'Line fields: 10 new presets',
         short: 'Fine strokes along waves, swirls, flows and bursts, bright where the light is: minimal line art that moves.',
         text: 'A new style, Line field (Design › Mode): a fine grid of short strokes, each one turned along a flowing field and lit by a soft light, so the strokes draw the light’s shape and the grid gives a soft moiré. Pick the field (Waves, Swirl, Flow or Burst), the spacing, the strokes’ length and weight, the light’s bands, bend, width and contrast, and four colors: the ground and the strokes from dim to bright. The grid is locked to the pixels and scales with the size, so 4K looks the same as 1080p; the light rolls along the strokes as it loops. 10 presets, from Silver Wave and Mono Swirl to Ink Lines on paper.',
         presets: ['lines-silver-wave', 'lines-mono-swirl', 'lines-violet-waves', 'lines-copper-swirl', 'lines-paper-wave', 'lines-ember-burst'],
       },
-    ],
-  },
-  {
-    id: '2026-11-08-glow',
-    date: '2026-11-08',
-    title: 'Cosmic glow: light leaks and molten glows',
-    summary: 'Four new Cosmic glow presets: a soft arc of light on black, like a light leak on film, and a hot glow pouring over a black wave.',
-    items: [
       {
         icon: 'sun', tone: 'amber', title: 'Light leaks and molten glows',
         short: 'Halo Leak and Violet Leak: a soft arc of light on black. Molten Glow and Molten Gold: a hot glow over a black wave.',
         text: 'Four new presets in Cosmic glow. Halo Leak is a soft, grainy arc of light on black, orange fading to a pale grey, like a light leak on film; Violet Leak is the same in violet and pink. Molten Glow is a hot white-to-orange glow pouring down over a black wave, with a red rim where they meet; Molten Gold is the same in gold and cream. Each one sways gently as it loops, and every color can change in Customize (the leak, its hot spot and far end, the dark; the hot core, the glow, the rim light and the black).',
         presets: ['cosmic-halo-leak', 'cosmic-molten-glow', 'cosmic-violet-leak', 'cosmic-molten-gold'],
       },
-    ],
-  },
-  {
-    id: '2026-11-08',
-    date: '2026-11-08',
-    title: 'After Effects and Premiere Pro: a background just where you want it',
-    summary: 'The panel no longer has to cover the whole sequence: select a clip and the background goes right above it for exactly its length, or fill your In to Out (the work area in After Effects), or start from the playhead.',
-    items: [
+      {
+        icon: 'palette', tone: 'violet', title: 'Pick a color, get looks for this background',
+        short: 'One color in, eight cinematic looks out: Tonal, Cinematic, Glow, Split tone, Neon night, Pastel, Golden or Silver, Muted film.',
+        text: 'Pick one color (pink, say) and Hueloop builds cinematic looks around it for the background you’re on: Tonal, Cinematic (the opposite color in the shadows, like teal under orange), Glow, Split tone, Neon night, Pastel, Golden (Silver for a warm color) and Muted film. It reads the background first: your color goes where its main color is, so it’s the color you see, and the design keeps its lights and darks. Each look shows as a small picture of your background in it; click one to use it, Ctrl+Z to undo. In the studio it’s under Customize (From your color) and Design › Colors; in the After Effects and Premiere Pro panels, under Customize › Color and as Your color in the Colors tab.',
+        try: { type: 'section', id: 'colors', label: 'Try it' },
+      },
+      {
+        icon: 'grid', tone: 'teal', title: 'Tidier categories: Horizons, Rings & eclipses',
+        short: 'Aura is soft glows only; horizon gradients and rings of light have categories of their own.',
+        text: 'The older presets are sorted so each category shows what its name says. Aura now holds only soft aura glows; the sunrise and horizon gradients that were in it have a category of their own, Horizons, and the rings, arcs and eclipses spread over Aura, Sun & space, Light and Chromatic are together in Rings & eclipses. Light & chrome is beams, strands and prisms; Chromatic is rainbow light; Neon, Sparkle, Dots and Thermal & warp lost the presets that didn’t fit. Nothing was removed and every preset keeps its link.',
+        presets: ['aura-cotton-candy', 'aura-sunrise', 'aura-golden-hour', 'aura-phantom-arc', 'ring-of-fire', 'prism-ring'],
+      },
       {
         icon: 'film', tone: 'violet', title: 'Over the selected clip, In to Out, or from the playhead',
         short: 'Select a clip and Add: the background goes above it, for exactly its length. Or In to Out, or from the playhead.',

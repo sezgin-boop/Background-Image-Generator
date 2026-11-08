@@ -1,0 +1,360 @@
+/* The What's New window on the home page (js/ui/whats-new-dialog.js), which doesn't load the studio's
+   style.css: its rules, taken from style.css, with the studio's colors set on the window only. */
+.wn-backdrop {
+  --bg: #07070a;
+  --panel: #121218;
+  --panel-2: #17171f;
+  --field: rgba(255, 255, 255, 0.055);
+  --well: rgba(0, 0, 0, 0.24);
+  --raised: rgba(255, 255, 255, 0.13);
+  --line: rgba(255, 255, 255, 0.075);
+  --line-2: rgba(255, 255, 255, 0.13);
+  --text: #f2f2f7;
+  --text-2: #d0d0da;
+  --muted: #9d9dac;
+  --muted-2: #80808f;
+  --accent: #8b6cff;
+  --accent-2: #a78bfa;
+  --pink: #ff5e8a;
+  --amber: #ffd66b;
+  --grad: linear-gradient(135deg, #7c5cff 0%, #c55cf0 50%, #ff5e8a 100%);
+  --font: ui-sans-serif, system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+  /* Liquid glass: translucent surfaces over the design's own light. */
+  --glass: rgba(18, 18, 25, 0.62);
+  --glass-strong: rgba(20, 20, 28, 0.84);
+  --glass-edge: rgba(255, 255, 255, 0.11);
+  --glass-hi: rgba(255, 255, 255, 0.17);
+  --glass-blur: blur(26px) saturate(175%);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.015) 34%, rgba(255, 255, 255, 0) 58%);
+  --radius-lg: 18px;
+  --gap: 8px;
+  --rail-w: 62px;
+  --panel-w: 296px;
+  /* Theme colors: these are the dark theme's; the light theme's are below (see js/theme.js).
+     ink: the color of text and of the light washes over surfaces; shade: of the dark wells. */
+  --ink-rgb: 255, 255, 255;
+  --shade-rgb: 0, 0, 0;
+  --hi: #ffffff;
+  --inv-bg: #f4f4f8;
+  --inv-fg: #0a0a0d;
+  --sh-12: rgba(0, 0, 0, 0.12);
+  --sh-18: rgba(0, 0, 0, 0.18);
+  --sh-25: rgba(0, 0, 0, 0.25);
+  --sh-30: rgba(0, 0, 0, 0.3);
+  --sh-35: rgba(0, 0, 0, 0.35);
+  --sh-40: rgba(0, 0, 0, 0.4);
+  --sh-45: rgba(0, 0, 0, 0.45);
+  --sh-55: rgba(0, 0, 0, 0.55);
+  --sh-60: rgba(0, 0, 0, 0.6);
+  --sh-65: rgba(0, 0, 0, 0.65);
+  --sh-70: rgba(0, 0, 0, 0.7);
+  --sh-75: rgba(0, 0, 0, 0.75);
+  --sh-80: rgba(0, 0, 0, 0.8);
+  --sh-90: rgba(0, 0, 0, 0.9);
+  --d-000000: #000000;
+  --d-07070a: #07070a;
+  --d-0a0a0e: #0a0a0e;
+  --d-0c0c10-rgb: 12, 12, 16;
+  --d-0d0d12: #0d0d12;
+  --d-0e0e14-rgb: 14, 14, 20;
+  --d-121218: #121218;
+  --d-121219: #121219;
+  --d-14141c-rgb: 20, 20, 28;
+  --d-15141c: #15141c;
+  --d-15151b: #15151b;
+  --d-16161c: #16161c;
+  --d-17161f: #17161f;
+  --d-1a1a22: #1a1a22;
+  --dt-000000: #000000;
+  --dt-111111: #111111;
+  --dt-121217: #121217;
+  --t-6ee7b7: #6ee7b7;
+  --t-6fc8ff: #6fc8ff;
+  --t-6fe3bf: #6fe3bf;
+  --t-7ee0b5: #7ee0b5;
+  --t-7ee2a8: #7ee2a8;
+  --t-7fd6ff: #7fd6ff;
+  --t-7fe3b8: #7fe3b8;
+  --t-9fd8ff: #9fd8ff;
+  --t-b8c0d8: #b8c0d8;
+  --t-b9a6ff: #b9a6ff;
+  --t-bfe6ff: #bfe6ff;
+  --t-c49bff: #c49bff;
+  --t-c9b8ff: #c9b8ff;
+  --t-c9f5e6: #c9f5e6;
+  --t-cfc4ff: #cfc4ff;
+  --t-d4c8ff: #d4c8ff;
+  --t-d8d0ff: #d8d0ff;
+  --t-d9c8ff: #d9c8ff;
+  --t-d9d0ff: #d9d0ff;
+  --t-e0d2ff: #e0d2ff;
+  --t-e9e2ff: #e9e2ff;
+  --t-f1e9cf: #f1e9cf;
+  --t-ff5c8a: #ff5c8a;
+  --t-ff8a8a: #ff8a8a;
+  --t-ff8f9f: #ff8f9f;
+  --t-ff8fd0: #ff8fd0;
+  --t-ff9a9a: #ff9a9a;
+  --t-ff9ad2: #ff9ad2;
+  --t-ffc4e6: #ffc4e6;
+  --t-ffc970: #ffc970;
+  --t-ffd1ea: #ffd1ea;
+  --t-ffd66b: #ffd66b;
+  --t-ffd6ee: #ffd6ee;
+  --t-ffe39a: #ffe39a;
+  --t-ffe7a8: #ffe7a8;
+  --w-ffffff: #ffffff;
+  --wb-ffffff: #ffffff;
+  color-scheme: dark;
+}
+.wn-backdrop.light {
+  --bg: #eceef2;
+  --panel: #ffffff;
+  --panel-2: #f6f7f9;
+  --field: rgba(20, 20, 32, 0.05);
+  --well: rgba(110, 116, 140, 0.12);
+  --raised: rgba(255, 255, 255, 0.95);
+  --line: rgba(20, 20, 32, 0.08);
+  --line-2: rgba(20, 20, 32, 0.14);
+  --text: #15151c;
+  --text-2: #3a3a48;
+  --muted: #6b6b7b;
+  --muted-2: #8b8b9a;
+  --accent: #6a4cf5;
+  --accent-2: #6a4cf5;
+  --glass: rgba(255, 255, 255, 0.74);
+  --glass-strong: rgba(255, 255, 255, 0.92);
+  --glass-edge: rgba(20, 20, 32, 0.09);
+  --glass-hi: rgba(255, 255, 255, 0.9);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.12) 40%, rgba(255, 255, 255, 0) 70%);
+  --ink-rgb: 20, 20, 32;
+  --shade-rgb: 110, 116, 140;
+  --hi: #0d0d14;
+  --inv-bg: #16161d;
+  --inv-fg: #ffffff;
+  --sh-12: rgba(28, 28, 56, 0.036);
+  --sh-18: rgba(28, 28, 56, 0.054);
+  --sh-25: rgba(28, 28, 56, 0.075);
+  --sh-30: rgba(28, 28, 56, 0.09);
+  --sh-35: rgba(28, 28, 56, 0.105);
+  --sh-40: rgba(28, 28, 56, 0.12);
+  --sh-45: rgba(28, 28, 56, 0.135);
+  --sh-55: rgba(28, 28, 56, 0.165);
+  --sh-60: rgba(28, 28, 56, 0.18);
+  --sh-65: rgba(28, 28, 56, 0.195);
+  --sh-70: rgba(28, 28, 56, 0.21);
+  --sh-75: rgba(28, 28, 56, 0.225);
+  --sh-80: rgba(28, 28, 56, 0.24);
+  --sh-90: rgba(28, 28, 56, 0.27);
+  --d-000000: #eceef2;
+  --d-07070a: #eceef2;
+  --d-0a0a0e: #eceef2;
+  --d-0c0c10-rgb: 255, 255, 255;
+  --d-0d0d12: #ffffff;
+  --d-0e0e14-rgb: 255, 255, 255;
+  --d-121218: #ffffff;
+  --d-121219: #f6f7f9;
+  --d-14141c-rgb: 246, 247, 249;
+  --d-15141c: #f6f7f9;
+  --d-15151b: #f6f7f9;
+  --d-16161c: #f6f7f9;
+  --d-17161f: #f6f7f9;
+  --d-1a1a22: #f6f7f9;
+  --dt-000000: #ffffff;
+  --dt-111111: #ffffff;
+  --dt-121217: #ffffff;
+  --t-6ee7b7: #168358;
+  --t-6fc8ff: #0a79bd;
+  --t-6fe3bf: #1a8463;
+  --t-7ee0b5: #208458;
+  --t-7ee2a8: #1e8549;
+  --t-7fd6ff: #0979ae;
+  --t-7fe3b8: #1c8256;
+  --t-9fd8ff: #0a77c2;
+  --t-b8c0d8: #3b58b0;
+  --t-b9a6ff: #390cdf;
+  --t-bfe6ff: #0a77bd;
+  --t-c49bff: #620cdf;
+  --t-c9b8ff: #3e0cdf;
+  --t-c9f5e6: #18815d;
+  --t-cfc4ff: #330cdf;
+  --t-d4c8ff: #3a0cdf;
+  --t-d8d0ff: #300cdf;
+  --t-d9c8ff: #4d0cdf;
+  --t-d9d0ff: #340cdf;
+  --t-e0d2ff: #4d0cdf;
+  --t-e9e2ff: #3f0cdf;
+  --t-f1e9cf: #8a7328;
+  --t-ff5c8a: #df0c47;
+  --t-ff8a8a: #df0c0c;
+  --t-ff8f9f: #df0c2a;
+  --t-ff8fd0: #df0c86;
+  --t-ff9a9a: #df0c0c;
+  --t-ff9ad2: #df0c81;
+  --t-ffc4e6: #df0c85;
+  --t-ffc970: #a06708;
+  --t-ffd1ea: #df0c7e;
+  --t-ffd66b: #916b08;
+  --t-ffd6ee: #df0c87;
+  --t-ffe39a: #916b08;
+  --t-ffe7a8: #916b08;
+  --w-ffffff: #0d0d14;
+  --wb-ffffff: #16161d;
+  color-scheme: light;
+}
+.wn-backdrop { font-family: var(--font); color: var(--text); }
+.wn-backdrop .icon { display: inline-flex; line-height: 0; }
+.wn-backdrop .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+.wn-backdrop .icon-btn:hover:not(:disabled) { background: rgba(var(--ink-rgb), 0.08); color: var(--text); }
+.wn-backdrop .icon-btn.active { color: var(--accent-2); }
+.wn-backdrop .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(var(--ink-rgb), 0.1);
+  background: linear-gradient(180deg, rgba(var(--ink-rgb), 0.1), rgba(var(--ink-rgb), 0.04));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px var(--sh-25);
+  font-weight: 580;
+  font-size: 12.5px;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s, box-shadow 0.15s;
+}
+.wn-backdrop .btn:hover:not(:disabled) { background: linear-gradient(180deg, rgba(var(--ink-rgb), 0.15), rgba(var(--ink-rgb), 0.07)); border-color: rgba(var(--ink-rgb), 0.16); }
+.wn-backdrop .btn:active:not(:disabled) { transform: translateY(1px); }
+.wn-backdrop .btn.primary {
+  border: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 55%), var(--grad);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 10px 26px -8px rgba(170, 90, 255, 0.7);
+  text-shadow: 0 1px 1px rgba(60, 0, 90, 0.25);
+}
+.wn-backdrop .btn.primary:hover:not(:disabled) { filter: brightness(1.08) saturate(1.05); background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 55%), var(--grad); }
+.wn-backdrop .btn.small { height: 32px; padding: 0 11px; }
+.wn-backdrop.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(4, 4, 7, 0.5);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  backdrop-filter: blur(12px) saturate(120%);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.wn-backdrop.modal-backdrop.show { opacity: 1; }
+.wn-backdrop .modal {
+  width: min(480px, 100%);
+  max-height: calc(100vh - 32px); /* older browsers (After Effects' panels) don't know dvh */
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border: 1px solid var(--glass-edge);
+  border-radius: 22px;
+  background: var(--glass-sheen), var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 40px 110px var(--sh-65);
+}
+.wn-backdrop .modal.small { width: min(400px, 100%); }
+.wn-backdrop .icon-btn.small { width: 30px; height: 30px; border: 1px solid var(--line); }
+.wn-backdrop .new-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 15px;
+  padding: 0 5px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: linear-gradient(110deg, #ff4d9d, #a45cff 45%, #ffb347 90%);
+  background-size: 200% 100%;
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) inset, 0 2px 10px -2px rgba(255, 77, 157, 0.7);
+  /* A few shines, then still: a background that moves forever restyles the page on every frame,
+     and with a badge on hundreds of preset thumbnails that made the timeline stutter. */
+  animation: new-shine 3.2s ease-in-out 3;
+}
+.wn-backdrop .new-badge.mini { height: 13px; padding: 0 4px; margin-left: 5px; font-size: 7.5px; }
+.wn-backdrop .new-badge.corner { position: absolute; top: -6px; right: -5px; margin: 0; z-index: 1; }
+.wn-backdrop #help .icon { color: var(--t-7fe3b8); }
+.wn-backdrop #collapse .icon { color: var(--t-b8c0d8); }
+.wn-backdrop { z-index: 60; }
+.wn-backdrop .wn-modal { position: relative; display: flex; flex-direction: column; width: min(780px, 100%); max-height: min(86vh, 900px); max-height: min(86dvh, 900px); overflow: hidden; padding: 0; }
+.wn-backdrop .wn-hero { position: relative; flex: none; display: flex; align-items: flex-start; gap: 12px; padding: 24px 22px 20px; overflow: hidden; border-bottom: 1px solid var(--line); }
+.wn-backdrop .wn-hero-text { position: relative; z-index: 1; flex: 1; }
+.wn-backdrop .wn-hero h2 { margin: 6px 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; background: linear-gradient(100deg, #fff 20%, #ffc4e6 60%, #c7b4ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wn-backdrop .wn-hero p { margin: 0; color: var(--text-2); font-size: 13px; }
+.wn-backdrop .wn-kicker { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 999px; background: rgba(var(--ink-rgb), 0.08); color: var(--t-ffc4e6); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.wn-backdrop .wn-close { position: relative; z-index: 1; }
+.wn-backdrop .wn-orb { position: absolute; border-radius: 50%; filter: blur(34px); opacity: 0.55; pointer-events: none; }
+.wn-backdrop .wn-orb.o1 { width: 220px; height: 220px; left: -60px; top: -120px; background: #7c5cff; animation: wn-float 9s ease-in-out infinite; }
+.wn-backdrop .wn-orb.o2 { width: 200px; height: 200px; right: 60px; top: -130px; background: #ff4d9d; animation: wn-float 11s ease-in-out infinite reverse; }
+.wn-backdrop .wn-orb.o3 { width: 160px; height: 160px; right: -50px; top: -40px; background: #ffb347; opacity: 0.35; animation: wn-float 13s ease-in-out infinite; }
+.wn-backdrop .wn-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 22px 22px 14px; }
+.wn-backdrop .wn-release { display: flex; gap: 12px; }
+.wn-backdrop .wn-rail { position: relative; flex: none; width: 16px; }
+.wn-backdrop .wn-rail::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; background: linear-gradient(180deg, rgba(var(--ink-rgb), 0.12), rgba(var(--ink-rgb), 0.04)); }
+.wn-backdrop .wn-release:first-child .wn-rail::before { top: 26px; }
+.wn-backdrop .wn-dot { position: absolute; left: 2px; top: 22px; width: 12px; height: 12px; border-radius: 50%; background: var(--panel-2); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28); }
+.wn-backdrop .wn-release.latest .wn-dot { background: linear-gradient(135deg, #a45cff, #ff4d9d); box-shadow: 0 0 0 3px rgba(255, 77, 157, 0.2), 0 0 14px rgba(255, 77, 157, 0.7); }
+.wn-backdrop .wn-release-main { flex: 1; min-width: 0; padding: 16px 0 14px; }
+.wn-backdrop .wn-modal .wn-body { overflow-x: hidden; }
+.wn-backdrop .wn-meta { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.wn-backdrop .wn-latest { padding: 2px 7px; border-radius: 999px; background: linear-gradient(135deg, #8b5cf6, #ec4899); color: #fff; font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.wn-backdrop .wn-release h3 { margin: 4px 0 2px; font-size: 17px; font-weight: 750; letter-spacing: -0.01em; }
+.wn-backdrop .wn-summary { margin: 0 0 4px; color: var(--muted); font-size: 12.5px; }
+.wn-backdrop .wn-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.wn-backdrop .wn-item {
+  display: flex;
+  gap: 11px;
+  padding: 13px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(var(--ink-rgb), 0.055), rgba(var(--ink-rgb), 0.02));
+  box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), 0.06);
+  animation: wn-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+.wn-backdrop .wn-release:not(.latest) .wn-item { animation: none; }
+.wn-backdrop .wn-release.latest .wn-item:first-child { grid-column: 1 / -1; }
+.wn-backdrop .wn-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: #fff; background: var(--tone); box-shadow: 0 8px 20px -8px var(--tone-glow), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.wn-backdrop .wn-item-body { flex: 1; min-width: 0; }
+.wn-backdrop .wn-item h4 { display: flex; align-items: center; margin: 1px 0 4px; font-size: 13.5px; font-weight: 700; }
+.wn-backdrop .wn-item p { margin: 0; color: var(--text-2); font-size: 12.3px; line-height: 1.5; }
+.wn-backdrop .wn-thumbs { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.wn-backdrop .wn-thumbs::-webkit-scrollbar { display: none; }
+.wn-backdrop .wn-thumb { flex: none; display: flex; flex-direction: column; gap: 4px; width: 104px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 11px; text-align: left; cursor: pointer; }
+.wn-backdrop .wn-thumb img { width: 104px; height: 65px; border-radius: 10px; object-fit: cover; background: linear-gradient(135deg, #1b1b24, #101016); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); transition: transform 0.18s, box-shadow 0.18s; }
+.wn-backdrop .wn-thumb:hover img { transform: translateY(-2px); box-shadow: 0 0 0 2px rgba(255, 77, 157, 0.6), 0 8px 20px -8px rgba(255, 77, 157, 0.8); }
+.wn-backdrop .wn-thumb span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wn-backdrop .wn-try { margin-top: 10px; gap: 4px; }
+.wn-backdrop .wn-try .icon { opacity: 0.8; }
+.wn-backdrop .wn-foot { display: flex; align-items: center; gap: 10px; flex: none; padding: 12px 18px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 12.5px; }
+.wn-backdrop .wn-foot > .icon { color: var(--t-6fe3bf); }
+.wn-backdrop .wn-foot > span:not(.icon) { flex: 1; }
+.wn-backdrop .wn-theme { border-top: 1px solid var(--line); }
+.wn-backdrop.light .wn-hero h2 { background-image: linear-gradient(100deg, #15151c 20%, #b0306f 62%, #5b3fd6); }
+.wn-backdrop.light.modal-backdrop { background: rgba(28, 28, 48, 0.3); }

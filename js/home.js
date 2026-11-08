@@ -415,6 +415,7 @@ $$('#nav-links a').forEach((a) => a.addEventListener('click', () => {
 function setupApp() {
   const links = $$('[data-get-app]');
   const sync = (ok) => links.forEach((a) => (a.hidden = !ok));
+  links.forEach((a) => ['pointerenter', 'focus', 'touchstart'].forEach((ev) => a.addEventListener(ev, () => prepare().catch(() => {}), { passive: true, once: true })));
   links.forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
     install();
@@ -1346,6 +1347,55 @@ const NEWS_HIGHLIGHTS = 6;
 /** The page keeps each change to a line: its short text, or its first sentence. */
 const firstSentence = (t) => (String(t).match(/^.*?[.!?](?=\s|$)/) || [t])[0];
 
+/**
+ * The What's new links (top bar, footer) open the What's New window, as in the studio, instead of
+ * gliding down the whole page to the section (which drew every moving section on the way and
+ * stuttered). Its code and styles load on the first click; the section stays where it is.
+ */
+function setupNewsDialog() {
+  const links = [...document.querySelectorAll('a[href="#whats-new"]')];
+  if (!links.length) return;
+  let dialog = null;
+  const byId = new Map(SCENE_PRESETS.map((p) => [p.id, p]));
+  // Its code and styles start loading as the pointer comes over a link, so the click opens it at once.
+  let ready = null;
+  const prepare = () => {
+    if (ready) return ready;
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = '/css/whats-new.css';
+    const loaded = new Promise((r) => {
+      css.onload = r;
+      css.onerror = r;
+    });
+    document.head.append(css);
+    ready = Promise.all([import('./ui/whats-new-dialog.js'), loaded]);
+    return ready;
+  };
+  async function open() {
+    if (!dialog) {
+      const [{ createWhatsNew }] = await prepare();
+      dialog = createWhatsNew({
+        thumb: (id) => staticThumb(byId.get(id)),
+        name: (id) => byId.get(id)?.name || id,
+        run: (a) => {
+          if (a.type === 'preset' && byId.has(a.id)) location.href = `/studio?preset=${encodeURIComponent(a.id)}&motion`;
+          else if (a.type === 'link') location.href = a.href;
+          else location.href = '/studio';
+        },
+      });
+      if (document.documentElement.dataset.theme === 'light') document.querySelector('.wn-backdrop')?.classList.add('light');
+    }
+    dialog.open();
+  }
+  links.forEach((a) => ['pointerenter', 'focus', 'touchstart'].forEach((ev) => a.addEventListener(ev, () => prepare().catch(() => {}), { passive: true, once: true })));
+  links.forEach((a) => a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    open().catch(() => document.getElementById('whats-new')?.scrollIntoView({ block: 'start' }));
+  }));
+}
+
 function setupNews() {
   const stage = $('#news-canvas');
   const picksEl = $('#news-picks');
@@ -1717,6 +1767,7 @@ function start() {
   setupHow();
   setupFeatures();
   setupNews();
+  setupNewsDialog();
   setupGallery();
   setupShowcase();
   bigLive($('.final'), $('#final-canvas'), 'ring-of-fire', { speed: 0.55, offset: 0.3 });
