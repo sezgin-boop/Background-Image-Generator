@@ -418,6 +418,53 @@ uniform vec4 u_sprA[2];     // center x, center y, half width, half height
 uniform vec4 u_sprB[2];     // cos(angle), sin(angle), opacity, placement (0 off, 1 behind the glass, 2 on top)
 uniform vec4 u_sprC[2];     // blend mode, follow distortion, colorize, _
 uniform vec3 u_sprTint[2];
+// Recolor the image layer: two slots, each the color picked out of the picture (reference, OKLab)
+// and the color it becomes (target, OKLab; .w on: 1). A colorful reference recolors the pixels of
+// its hue (rotating their hue and scaling their chroma, so the photo's light and texture stay); a
+// grey one recolors the neutral pixels of its lightness (a background, white petals).
+uniform vec4 u_sprRe[4];
+
+float reWeight(vec4 r, vec3 lab, float C, float colorful) {
+  float rc = length(r.yz);
+  if (rc > 0.05) {
+    float d = atan(lab.z, lab.y) - atan(r.z, r.y);
+    d = mod(d + 3.14159265, 6.2831853) - 3.14159265;
+    return colorful * exp(-0.5 * d * d / 0.2025);
+  }
+  float dl = (lab.x - r.x) / 0.2;
+  return (1.0 - colorful) * exp(-0.5 * dl * dl);
+}
+
+// The pixel fully recolored (its hue turned and chroma scaled as the reference's are, so the
+// petals keep their own shading and variety), then mixed in by its weight: a pixel half-way
+// between two colors fades through soft neutral, never through the hues between them.
+vec3 reApply(vec4 r, vec4 t, vec3 lab, float w) {
+  float rc = length(r.yz);
+  vec3 full;
+  if (rc > 0.05) {
+    float tc = length(t.yz);
+    float dh = tc > 0.015 ? atan(t.z, t.y) - atan(r.z, r.y) : 0.0;
+    vec2 ab = mat2(cos(dh), sin(dh), -sin(dh), cos(dh)) * lab.yz * min(tc / rc, 3.0);
+    full = vec3(lab.x + (t.x - r.x) * 0.85, ab);
+  } else {
+    // Darkening a background reads well; lightening a dark one only partly, or its gaps blotch.
+    full = lab + vec3(min((t.x - r.x) * 0.85, 0.3), t.yz - r.yz);
+  }
+  return mix(lab, full, w);
+}
+
+vec3 recolorPicture(vec3 s) {
+  vec3 lab = linToOklab(srgbToLin(s));
+  float C = length(lab.yz);
+  float colorful = smoothstep(0.02, 0.07, C);
+  float w0 = u_sprRe[1].w > 0.5 ? reWeight(u_sprRe[0], lab, C, colorful) : 0.0;
+  float w1 = u_sprRe[3].w > 0.5 ? reWeight(u_sprRe[2], lab, C, colorful) : 0.0;
+  float k = 1.0 / max(1.0, w0 + w1);
+  vec3 o = lab;
+  if (w0 > 0.0) o += reApply(u_sprRe[0], u_sprRe[1], lab, w0 * k) - lab;
+  if (w1 > 0.0) o += reApply(u_sprRe[2], u_sprRe[3], lab, w1 * k) - lab;
+  return clamp(linToSrgb(max(oklabToLin(o), 0.0)), 0.0, 1.0);
+}
 
 vec4 spriteSample(int i, vec2 p) {
   vec4 A = u_sprA[i];
@@ -434,6 +481,7 @@ vec3 spriteOver(int i, vec3 g, vec4 c) {
   float a = c.a * u_sprB[i].z;
   if (a <= 0.0) return g;
   vec3 s = c.rgb;
+  if (i == 0 && (u_sprRe[1].w > 0.5 || u_sprRe[3].w > 0.5)) s = recolorPicture(s);
   if (u_sprC[i].w > 0.5) s = u_sprTint[i];
   else if (u_sprC[i].z > 0.0) {
     float l = dot(s, vec3(0.2126, 0.7152, 0.0722));
@@ -6810,7 +6858,7 @@ void main() {
       return t;
     });
     this.sprInfo = [null, null];
-    this.spr = { A: new Float32Array(8), B: new Float32Array(8), C: new Float32Array(8), tint: new Float32Array(6) };
+    this.spr = { A: new Float32Array(8), B: new Float32Array(8), C: new Float32Array(8), tint: new Float32Array(6), re: new Float32Array(16) };
     this.sh = { type: new Int32Array(6), A: new Float32Array(24), B: new Float32Array(24), C: new Float32Array(24), D: new Float32Array(24) };
     this.pat = {
       type: new Int32Array(4),
@@ -7493,6 +7541,7 @@ void main() {
     const R = Renderer;
     const S = this.spr;
     S.B.fill(0);
+    S.re.fill(0);
     const place = (v) => (v === 'over' ? 2 : 1);
     const im = state.image;
     const ii = this.sprInfo[0];
@@ -7514,6 +7563,17 @@ void main() {
       S.B.set([Math.cos(a), Math.sin(a), im.opacity ?? 1, place(im.place)], 0);
       S.C.set([R.BLENDS[im.blend] ?? 0, im.distort ? 1 : 0, im.colorize || 0, im.fill ? 1 : 0], 0);
       S.tint.set(R.hex(im.tint || '#ffffff'), 0);
+      // Recolor (Hueloop's own preset pictures): each slot's reference color in the picture and the
+      // color picked for it.
+      const from = Array.isArray(im.recolorFrom) && /^img-pic-/.test(im.asset || '') ? im.recolorFrom : [];
+      const to = [state.recolor?.flower, state.recolor?.ground];
+      const hx = /^#[0-9a-f]{6}$/i;
+      for (let k = 0; k < 2; k++) {
+        const f = from[k];
+        const t = to[k];
+        if (!hx.test(f || '') || !hx.test(t || '') || f.toLowerCase() === t.toLowerCase()) continue;
+        S.re.set([...R.oklab(f), 0, ...R.oklab(t), 1], k * 8);
+      }
     }
     const tx = state.text;
     const ti = this.sprInfo[1];
@@ -7545,6 +7605,7 @@ void main() {
     this._arr(p, 'u_sprB', S.B, 4);
     this._arr(p, 'u_sprC', S.C, 4);
     this._arr(p, 'u_sprTint', S.tint, 3);
+    this._arr(p, 'u_sprRe', S.re, 4);
   }
 
   static hex(h) {
@@ -7559,6 +7620,14 @@ void main() {
   }
 
   /** Hex color to OKLab a/b (for split toning). */
+  static oklab(h) {
+    const [r, g, b] = Renderer.lin(h);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s2 = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s2, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s2, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s2];
+  }
+
   static oklabAB(h) {
     const [r, g, b] = Renderer.lin(h);
     const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);

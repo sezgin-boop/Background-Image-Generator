@@ -888,22 +888,37 @@ function linefieldPreset(id, name, colors, p = {}, o = {}) {
 
 // Flower blur: real-looking photographs of flowers shot with intentional camera movement (made for
 // Hueloop to match the user's references: blurred cosmos and dahlias), each the preset's own picture
-// (pictures/flower-*.webp, js/layers.js), brought to life by Hueloop: a slow liquid swirl through the
-// picture, a gentle breathing zoom and motion blur (a spin, a sweep or a zoom) that swells and eases
-// over the loop, like the camera moving. The colors under it are the photo's own, for palettes and
-// the color tools; Hue, Saturation and Brightness recolor the photo itself.
+// (pictures/flower-*.webp, js/layers.js), brought to life by Hueloop: a gentle breathing zoom and
+// motion blur (a spin, a sweep or a zoom) that swells and eases over the loop, like the camera
+// moving. The flowers and the background can take any color: each picture's own colors are measured
+// (image.recolorFrom) and the renderer turns them into the ones picked (state.recolor), keeping the
+// photo's light and petals, so palettes, variations and colors from one color recolor it too.
 const MOTION_KINDS = [['line', 'Sweep'], ['spin', 'Spin'], ['zoom', 'Zoom']].map(([value, label]) => ({ value, label }));
+// The colors to recolor in each picture: its flowers, and its background (or a meadow, or more
+// flowers), where it has one that can change on its own.
+const PICTURE_COLORS = {
+  'flower-cosmos': ['#d78099', '#bcb2af'],
+  'flower-peach': ['#de7e54', ''],
+  'flower-red': ['#88322e', '#d0b8ae'],
+  'flower-lilac': ['#9f72ad', ''],
+  'flower-daisy': ['#d7d9cd', '#8c9f53'],
+  'flower-magenta': ['#811839', '#160604'],
+  'flower-golden': ['#cb5a00', '#c99414'],
+  'flower-blush': ['#b87472', ''],
+};
 function bloomPhoto(id, name, pic, colors, o = {}) {
   const motion = o.motion ?? 0.18;
+  const [flower, ground] = PICTURE_COLORS[pic];
   return {
     id, name, tags: ['new', 'blooms', 'gradient', ...(o.tags || [])], added: '2026-11-08',
     state: {
       gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
       shape: { mode: 'mesh', meshSoftness: 1.4 },
-      image: { on: true, asset: `img-pic-${pic}`, name, fit: 'cover', x: 0.5, y: 0.5, scale: 1.1, rotation: 0, opacity: 1, blend: 'normal', place: 'behind', distort: true },
-      distort: { warp: o.warp ?? 0.015, warpScale: 0.45, warpDetail: 1, liquid: o.liquid ?? 0.02, blur: o.blur ?? 0.04, motionBlur: motion, motionAngle: o.angle ?? 30, motionMode: o.kind || 'spin', motionX: o.mx ?? 0.5, motionY: o.my ?? 0.5 },
-      effects: { grain: o.grain ?? 0.06, grainSize: 1, glow: o.glow ?? 0.12, glowThreshold: 0.75, glowRadius: 0.7, vignette: o.vignette ?? 0.04 },
-      anim: { evolve: 1, drift: 0.04, duration: o.duration ?? 12 },
+      image: { on: true, asset: `img-pic-${pic}`, name, fit: 'cover', x: 0.5, y: 0.5, scale: 1.1, rotation: 0, opacity: 1, blend: 'normal', place: 'behind', distort: true, recolorFrom: [flower, ground] },
+      recolor: { flower, ground },
+      distort: { warp: 0, liquid: 0, blur: o.blur ?? 0.04, motionBlur: motion, motionAngle: o.angle ?? 30, motionMode: o.kind || 'spin', motionX: o.mx ?? 0.5, motionY: o.my ?? 0.5 },
+      effects: { grain: o.grain ?? 0.05, grainSize: 1, glow: o.glow ?? 0.3, glowThreshold: o.threshold ?? 0.45, glowRadius: 0.8, vignette: o.vignette ?? 0.04 },
+      anim: { evolve: 0, drift: 0, duration: o.duration ?? 12 },
       tracks: [
         wave('image.scale', 1.08, 1.14, { label: 'Breathing zoom', min: 0.5, max: 3 }),
         wave('image.rotation', -1.5, 1.5, { label: 'Sway', min: -45, max: 45 }),
@@ -911,14 +926,16 @@ function bloomPhoto(id, name, pic, colors, o = {}) {
       ],
     },
     controls: [
+      C.color('recolor.flower', o.flowerLabel || 'Flowers'),
+      ...(ground ? [C.color('recolor.ground', o.groundLabel || 'Background')] : []),
       C.num('distort.motionBlur', 'Camera movement', 0, 1, 0.005, { hint: 'How much the picture smears, as if the camera moved' }),
       C.seg('distort.motionMode', 'Movement', MOTION_KINDS),
       C.num('distort.motionAngle', 'Movement angle', 0, 360, 1, { when: (s) => s.distort.motionMode === 'line' }),
-      C.num('distort.liquid', 'Swirl', 0, 1), C.num('distort.warp', 'Flow', 0, 1),
       C.num('distort.blur', 'Soft focus', 0, 1, 0.005),
       C.num('image.scale', 'Zoom', 1, 2.5), C.num('image.x', 'Move across', 0, 1), C.num('image.y', 'Move up', 0, 1),
-      C.num('adjust.hue', 'Hue', -180, 180, 1, { unit: '°' }), C.num('adjust.saturation', 'Saturation', 0, 2), C.num('adjust.brightness', 'Brightness', -0.5, 0.5, 0.005),
-      C.num('effects.glow', 'Glow', 0, 1), ctl.grain,
+      C.num('adjust.brightness', 'Brightness', -0.5, 0.5, 0.005), C.num('adjust.saturation', 'Saturation', 0, 2), C.num('adjust.temperature', 'Warmth', -1, 1),
+      C.num('effects.glow', 'Glow', 0, 1), C.num('effects.glowThreshold', 'Glow from', 0, 1, 0.01, { hint: 'Lower lets more of the picture glow' }),
+      ctl.grain, ctl.vignette,
       ctl.speed,
     ],
   };
@@ -2436,12 +2453,12 @@ export const SCENE_PRESETS = [
   // Dither dots
   bloomPhoto('blooms-cosmos-blur', 'Cosmos Blur', 'flower-cosmos', ['#c9d4da', '#e9c8d2', '#f7e8ec', '#e2508a', '#f2b23e'], { kind: 'spin' }),
   bloomPhoto('blooms-peach-dahlia', 'Peach Dahlias', 'flower-peach', ['#e8a070', '#f6c8a4', '#fbe6d4', '#f08a4c', '#d85a24'], { kind: 'line', angle: 35 }),
-  bloomPhoto('blooms-red-swirl', 'Red Swirl', 'flower-red', ['#e8d0d0', '#f4ecec', '#e86a5a', '#a8141e', '#f2c23a'], { kind: 'spin', motion: 0.22 }),
-  bloomPhoto('blooms-lilac', 'Lilac Blooms', 'flower-lilac', ['#b8bcd0', '#d8c8ec', '#f0e8f8', '#a070d8', '#c42a8a'], { kind: 'spin', liquid: 0.015 }),
-  bloomPhoto('blooms-daisy-sweep', 'Daisy Sweep', 'flower-daisy', ['#7aa04a', '#b8d08a', '#f4f6ee', '#ffffff', '#f2c020'], { kind: 'line', angle: 15, motion: 0.2 }),
-  bloomPhoto('blooms-magenta-night', 'Magenta Night', 'flower-magenta', ['#14060e', '#4a0e2e', '#a8145e', '#f03a9a', '#f6a03a'], { kind: 'spin', glow: 0.22, vignette: 0.2 }),
-  bloomPhoto('blooms-golden-field', 'Golden Field', 'flower-golden', ['#6a7a2a', '#c8b84a', '#f8d040', '#f0901a', '#c45a10'], { kind: 'zoom', motion: 0.2 }),
-  bloomPhoto('blooms-blush-close', 'Blush Close-up', 'flower-blush', ['#d8b8b8', '#ecd2d0', '#f8e8e6', '#e88a9a', '#f4c4a0'], { kind: 'spin', liquid: 0.015 }),
+  bloomPhoto('blooms-red-swirl', 'Red Swirl', 'flower-red', ['#e8d0d0', '#f4ecec', '#e86a5a', '#a8141e', '#f2c23a'], { kind: 'spin', motion: 0.22, groundLabel: 'White flowers' }),
+  bloomPhoto('blooms-lilac', 'Lilac Blooms', 'flower-lilac', ['#b8bcd0', '#d8c8ec', '#f0e8f8', '#a070d8', '#c42a8a'], { kind: 'spin' }),
+  bloomPhoto('blooms-daisy-sweep', 'Daisy Sweep', 'flower-daisy', ['#7aa04a', '#b8d08a', '#f4f6ee', '#ffffff', '#f2c020'], { kind: 'line', angle: 15, motion: 0.2, groundLabel: 'Meadow' }),
+  bloomPhoto('blooms-magenta-night', 'Magenta Night', 'flower-magenta', ['#14060e', '#4a0e2e', '#a8145e', '#f03a9a', '#f6a03a'], { kind: 'spin', glow: 0.4, vignette: 0.2 }),
+  bloomPhoto('blooms-golden-field', 'Golden Field', 'flower-golden', ['#6a7a2a', '#c8b84a', '#f8d040', '#f0901a', '#c45a10'], { kind: 'zoom', motion: 0.2, flowerLabel: 'Orange flowers', groundLabel: 'Yellow flowers' }),
+  bloomPhoto('blooms-blush-close', 'Blush Close-up', 'flower-blush', ['#d8b8b8', '#ecd2d0', '#f8e8e6', '#e88a9a', '#f4c4a0'], { kind: 'spin' }),
   linefieldPreset('lines-silver-wave', 'Silver Wave', ['#000000', '#3a3a3a', '#b4b4b4', '#ffffff'], { bands: 2, intensity: 1.25 }),
   linefieldPreset('lines-mono-swirl', 'Mono Swirl', ['#000000', '#383838', '#b0b0b0', '#ffffff'], { layout: 'swirl', cx: 0.82, cy: 0.46, bands: 2, glow: 1.5, intensity: 1.3, cell: 26 }),
   linefieldPreset('lines-copper-swirl', 'Copper Swirl', ['#060403', '#4a2a18', '#c87e50', '#ffe0c4'], { layout: 'swirl', cx: 0.32, cy: 0.58, bands: 3, bend: 1.4, intensity: 1.3 }),

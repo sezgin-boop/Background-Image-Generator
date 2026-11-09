@@ -33,7 +33,7 @@ export async function addImageFile(store, file) {
     persistAsset(id);
     const name = file.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 80);
     store.update((s) => {
-      Object.assign(s.image, { on: true, asset: id, name });
+      Object.assign(s.image, { on: true, asset: id, name, recolorFrom: ['', ''] });
     }, { path: 'image' });
     return true;
   } catch (e) {

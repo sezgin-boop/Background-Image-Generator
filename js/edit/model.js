@@ -155,7 +155,7 @@ export function renderState(edit, { width, height, picAspect, seconds = 8, still
   const grow = cover && fr.straighten ? straightenScale(fr.straighten, aspect, picAspect) : 1;
   s.image = {
     ...s.image, on: true, asset: '', name: '', fit: cover ? 'cover' : 'contain', x: fr.x, y: fr.y, scale: Math.max(0.1, fr.zoom) * grow,
-    rotation: fr.straighten || 0, opacity: 1, blend: 'normal', place: 'behind', distort: false, colorize: 0, fill: false, tint: '#ffffff',
+    rotation: fr.straighten || 0, opacity: 1, blend: 'normal', place: 'behind', distort: false, colorize: 0, fill: false, tint: '#ffffff', recolorFrom: ['', ''],
   };
   s.distort.blur = edit.detail.blur;
   s.distort.motionBlur = lk.motion;

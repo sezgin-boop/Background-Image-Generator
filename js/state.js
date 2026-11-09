@@ -522,7 +522,12 @@ export function defaultState() {
       colorize: 0,
       fill: false,
       tint: '#ffffff',
+      // Colors picked out of the picture that can be recolored (see recolor below): '' for none.
+      recolorFrom: ['', ''],
     },
+    // What the picture's recolorable colors become (image.recolorFrom): its flowers and its
+    // background, say. '' leaves the picture as it is.
+    recolor: { flower: '', ground: '' },
     text: {
       on: false,
       content: 'Hueloop',
@@ -746,6 +751,10 @@ export function hydrate(partial) {
   // Image and text layers: an asset id is a short token, never a URL; text is capped.
   if (!/^img-[a-z0-9-]{1,40}$/.test(s.image.asset)) s.image.asset = '';
   s.image.name = s.image.name.slice(0, 80);
+  const hex6 = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '');
+  s.image.recolorFrom = [0, 1].map((k) => hex6(s.image.recolorFrom?.[k]));
+  s.recolor.flower = hex6(s.recolor.flower);
+  s.recolor.ground = hex6(s.recolor.ground);
   s.text.content = s.text.content.slice(0, 400);
   if (s.image.place !== 'over') s.image.place = 'behind';
   if (s.text.place !== 'behind') s.text.place = 'over';
