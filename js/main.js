@@ -29,7 +29,7 @@ import { createKeys } from './ui/keys.js';
 import { createKeyEditor } from './ui/keyframe-editor.js';
 import { prepareFrame } from './frame.js';
 import { keyTimes } from './keyframes.js';
-import { restoreAssets, usedAssets, onLayersChange, hasClock } from './layers.js';
+import { restoreAssets, usedAssets, onLayersChange, hasClock, isPresetPicture } from './layers.js';
 import { addImageFile } from './ui/layers-panel.js';
 import { createDevicePreview } from './ui/device-preview.js';
 import { createColorCheck } from './ui/color-check.js';
@@ -250,7 +250,9 @@ async function main() {
     // (left as the preset made it) goes away with that preset.
     const cur = SCENE_PRESETS.find((x) => x.id === store.state.preset);
     const presetsOwn = (key) => !!cur?.state[key] && JSON.stringify(presetState(cur)[key]) === JSON.stringify(store.state[key]);
-    if (!p.state.image && !presetsOwn('image')) next.image = clone(store.state.image);
+    // A preset's own photo (Flower blur) is never yours, even once you've zoomed or moved it.
+    const yourPicture = !presetsOwn('image') && !isPresetPicture(store.state.image?.asset);
+    if (!p.state.image && yourPicture) next.image = clone(store.state.image);
     if (!p.state.text && !presetsOwn('text')) next.text = clone(store.state.text);
     // A texture picked over the presets stays as you browse them (unless the preset has its own).
     if (!p.state.texture && !presetsOwn('texture')) next.texture = clone(store.state.texture);
