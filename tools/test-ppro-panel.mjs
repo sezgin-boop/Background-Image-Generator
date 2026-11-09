@@ -197,7 +197,10 @@ try {
   check(true, 'a selected Hueloop clip is recognized');
   await fr.locator('#insert:has-text("Replace it")').waitFor({ timeout: 5000 });
   await fr.locator('.pl-tab[data-tab="presets"]').click();
+  // (Searched for: the presets come a batch at a time, newest first, so it may not be in the first.)
+  await fr.locator('input.pl-search[type="search"]').fill('moss');
   await fr.locator('.pl-card[data-id="grunge-moss"]').click();
+  await fr.locator('input.pl-search[type="search"]').fill('');
   await fr.locator('.pl-tab[data-tab="customize"]').click();
   await fr.locator('.pl-cz-slider', { hasText: 'Loop length' }).locator('input').fill('3');
   await fr.locator('#insert').click();

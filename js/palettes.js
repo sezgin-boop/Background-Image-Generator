@@ -121,9 +121,11 @@ function colorSnapshot(state) {
     shapes: (state.shapes || []).map((s) => s.color),
     tracks: (state.tracks || []).map((tr) => ({ keys: (tr.keys || []).map((k) => (typeof k.v === 'string' ? k.v : null)), from: tr.wave?.from, to: tr.wave?.to })),
     grade: [a.split, a.shadowTint, a.highlightTint],
+    recolor: state.recolor ? [state.recolor.flower, state.recolor.ground] : null,
   };
 }
 function restoreSnapshot(state, snap) {
+  if (state.recolor && snap.recolor) [state.recolor.flower, state.recolor.ground] = snap.recolor;
   state.gradient.stops.forEach((s, i) => (s.color = snap.stops[i]));
   (state.elements || []).forEach((el, i) => ELEMENT_COLOR_KEYS.forEach((k, j) => {
     if (typeof snap.els[i]?.[j] === 'string') el[k] = snap.els[i][j];
@@ -185,9 +187,27 @@ function recolor(state, palette, grade) {
     const p = ramp(labs, t);
     return toHex([L * keep + p[0] * (1 - keep), p[1], p[2]]);
   };
+  // A recolorable picture's colors (its flowers, its background) take the palette color of the
+  // gradient stop nearest them, so the flowers land where the design's accent goes.
+  const nearestPos = (hex) => {
+    const c = lab(hex);
+    let best = stops[0];
+    let bd = Infinity;
+    for (const st of stops) {
+      const d = lab(st.color).reduce((a, v, j) => a + (v - c[j]) ** 2, 0);
+      if (d < bd) {
+        bd = d;
+        best = st;
+      }
+    }
+    return best.pos;
+  };
+  const rc = state.recolor;
+  const rcPos = rc ? { flower: rc.flower && nearestPos(rc.flower), ground: rc.ground && nearestPos(rc.ground) } : {};
   stops.forEach((s) => {
     s.color = map(s.color, s.pos);
   });
+  if (rc) for (const k of ['flower', 'ground']) if (rc[k]) rc[k] = map(rc[k], rcPos[k]);
   for (const el of state.elements || []) {
     for (const k of ELEMENT_COLOR_KEYS) if (typeof el[k] === 'string') el[k] = map(el[k]);
   }

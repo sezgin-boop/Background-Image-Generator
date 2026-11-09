@@ -14,8 +14,8 @@ export const RELEASES = [
     items: [
       {
         icon: 'sparkles', tone: 'rose', title: 'Flower blur: 8 new presets',
-        short: 'Real-looking photos of flowers shot while the camera moved, brought to life: cosmos, dahlias, daisies and more.',
-        text: 'Flower blur: 8 presets made from real-looking photographs of flowers shot with intentional camera movement (cosmos, dahlias, daisies, marigolds and peonies, in pink, peach, red, lilac, white, magenta, gold and blush), brought to life by Hueloop: the camera’s motion blur swells and eases, the picture breathes and sways, and a soft swirl moves through it, all looping seamlessly. In Customize change the camera movement (a spin, a sweep or a zoom), the swirl, the soft focus and the zoom, and recolor the flowers with Hue, Saturation and Brightness. They’re free, like every Hueloop preset that isn’t marked Pro.',
+        short: 'Real-looking photos of flowers shot while the camera moved, brought to life: cosmos, dahlias, daisies and more, in any color you pick.',
+        text: 'Flower blur: 8 presets made from real-looking photographs of flowers shot with intentional camera movement (cosmos, dahlias, daisies, marigolds and peonies, in pink, peach, red, lilac, white, magenta, gold and blush), brought to life by Hueloop: the camera’s motion blur swells and eases and the picture breathes and sways, all looping seamlessly. In Customize pick any color for the flowers and for the background (or the meadow, or the white flowers) and the photo takes it, keeping its light and its petals; the color variations, palettes and colors from one color recolor them too. Change the camera movement (a spin, a sweep or a zoom), the soft focus, the zoom, brightness, saturation and warmth, the glow (and how much of the picture glows), grain and vignette. They’re free, like every Hueloop preset that isn’t marked Pro.',
         presets: ['blooms-cosmos-blur', 'blooms-peach-dahlia', 'blooms-magenta-night', 'blooms-golden-field', 'blooms-daisy-sweep', 'blooms-red-swirl'],
       },
       {
