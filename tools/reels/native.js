@@ -641,7 +641,7 @@ function drawDrop(t, tl) {
 // ---------------------------------------------------------------- 'list'
 
 // Seconds: the logo landing, the logo going up and the window opening, each preset, the end.
-const LIST = { logo: 1.35, open: 1.15, step: 1.2, swap: 0.42, end: 3.6, fade: 1.4 };
+const LIST = { logo: 1.35, open: 1.15, step: 1.2, swap: 0.42, end: 4.6, fade: 1.1 };
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
 const ACCENT = ['#8b6cff', '#ff4f9a'];
 
