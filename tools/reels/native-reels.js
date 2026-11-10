@@ -29,6 +29,15 @@
 //   { group, hook: [line, line], mark (words with a marker behind them), sticker, presets (ids, in
 //   order), featured (the one recolored), palettes, ask, cta, caption }.
 //
+// 'list': a group of presets counted down in a window, the way "30 animations" reels show a pack:
+//   it opens on a background full screen with the Hueloop logo landing big in the middle; the logo
+//   glides up, the headline comes in under it and a glass window opens: the preset playing on the
+//   left, the numbered list on the right scrolling to it, a counter rolling (04 / 13) and a bar
+//   filling as they go by. The light behind the window takes each preset's colors. It ends calm:
+//   the window eases away and the logo comes back with where to find them.
+//   { headline: [line, accent line], title (in the window's bar), presets (ids, in order),
+//   cover (the preset on the cover), cta, caption }.
+//
 // Each has a caption: the post's words, written to CAPTIONS.txt next to the videos.
 
 import { GROUPS } from '../posts/groups.js';
@@ -165,3 +174,22 @@ ${g.tags}`,
   };
 }
 
+
+// 'list' reels: a group counted through in a window.
+NATIVE['list-long-exposure'] = {
+  kind: 'list',
+  headline: ['13 LONG EXPOSURE', 'BACKGROUNDS'],
+  title: 'hueloop — long exposure',
+  presets: ['lx-city-pan', 'lx-neon-rain', 'lx-gold-sparkler', 'lx-light-trails', 'lx-green-sweep', 'lx-champagne-trail', 'lx-amber-room', 'lx-pine-haze', 'lx-ember-smear', 'lx-moon-tide', 'lx-gold-flare', 'lx-dusk-drive', 'lx-meadow-pan'],
+  cover: 'lx-gold-sparkler',
+  cta: ['Try them for free', 'link in bio'],
+  caption: `13 long exposure backgrounds that loop forever ✨
+
+${GROUPS['long-exposure'].what}, all animated. Which number is yours? Tell me in the comments 👇
+
+Change them to any colors and download them as video loops for your edits, posts and wallpapers. Try them for free.
+
+${BIO}
+
+${GROUPS['long-exposure'].tags}`,
+};
