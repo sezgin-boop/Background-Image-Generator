@@ -29,6 +29,18 @@
 //   { group, hook: [line, line], mark (words with a marker behind them), sticker, presets (ids, in
 //   order), featured (the one recolored), palettes, ask, cta, caption }.
 //
+// 'list': a group of presets counted down in a window, the way "30 animations" reels show a pack:
+//   it opens on a background full screen with the Hueloop logo landing big in the middle; the logo
+//   glides up, the headline comes in under it and a glass window opens: the preset playing on the
+//   left, the numbered list on the right scrolling to it, a counter rolling (04 / 13) and a bar
+//   filling as they go by. The light behind the window takes each preset's colors. It ends calm:
+//   the window eases away and the logo comes back with where to find them.
+//   { headline: [line, accent line], title (in the window's bar), presets (ids, in order),
+//   cover (the preset on the cover), cta (the end card: [big line, small line]), caption, and
+//   comment: the comment automation (a DM with the link to whoever comments a keyword):
+//   { keyword (the one word the caption and the end card ask for), link }; make-reels writes its
+//   keywords (that word, its plural, LINK) and messages to <name>-automation.txt }.
+//
 // Each has a caption: the post's words, written to CAPTIONS.txt next to the videos.
 
 import { GROUPS } from '../posts/groups.js';
@@ -165,3 +177,50 @@ ${g.tags}`,
   };
 }
 
+
+// 'list' reels: a group counted through in a window. They ask for a comment, one word (the group's
+// own: EXPOSURE), answered with the link in a DM.
+const LX = ['lx-city-pan', 'lx-neon-rain', 'lx-gold-sparkler', 'lx-light-trails', 'lx-green-sweep', 'lx-champagne-trail', 'lx-amber-room', 'lx-pine-haze', 'lx-ember-smear', 'lx-moon-tide', 'lx-gold-flare', 'lx-dusk-drive', 'lx-meadow-pan'];
+NATIVE['list-long-exposure'] = {
+  kind: 'list',
+  headline: ['13 LONG EXPOSURE', 'BACKGROUNDS'],
+  title: 'hueloop — long exposure',
+  presets: LX,
+  cover: 'lx-gold-sparkler',
+  cta: ['Comment "EXPOSURE" 👇', "I'll send it to you 📩"],
+  comment: { keyword: 'EXPOSURE', link: 'https://hueloop.app/backgrounds/collection/longexp', what: 'all 13 long exposure backgrounds' },
+  caption: `13 long exposure backgrounds that loop forever ✨
+
+Comment "EXPOSURE" and I'll send them to you 📩
+
+${GROUPS['long-exposure'].what}, all animated. Change them to any colors and download them as video loops for your edits, posts and wallpapers. Free.
+
+${GROUPS['long-exposure'].tags}`,
+};
+
+/** The comment automation for a reel that asks for one: its keywords and messages, to copy in. */
+export function automation(reel) {
+  const c = reel.comment;
+  const words = [c.keyword, `${c.keyword}S`, 'LINK'];
+  return `COMMENT AUTOMATION
+Where it listens: Comments, on this post only (pick the post, not all posts).
+When: Keywords. How to search: as a whole word. Fuzzy recognition: on.
+
+Keywords (enter each, then Enter):
+${words.join('\n')}
+
+How they get the link: only for followers (or straight away, for more clicks and fewer follows).
+First message:   Hey! Tap the button and I'll send you the link 👇
+Button:          Send me the link
+Not following:   Almost there! Follow @hueloop_app, then tap the button and the link is yours.
+After follow:    I followed
+Link message:    Here you go ✨ ${c.what[0].toUpperCase() + c.what.slice(1)}, free: ${c.link}
+                 Open one, change its colors, and download it as a video loop.
+  (a variant:)   {username}, here it is ✨ ${c.what}: ${c.link}
+Link button:     Open Hueloop
+Public reply (add each as a variant, they take turns):
+                 Sent it to your DMs 📩
+                 Check your DMs ✨
+                 Just sent it, enjoy 📩
+`;
+}

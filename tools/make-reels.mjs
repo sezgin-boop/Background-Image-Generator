@@ -24,7 +24,7 @@ const OUT = path.resolve(arg('out') || path.join(root, 'tools', 'reels', 'out'))
 const at = arg('at');
 const bg = arg('bg');
 const { REELS } = await import(path.join(root, 'tools/reels/reels.js'));
-const { NATIVE } = await import(path.join(root, 'tools/reels/native-reels.js'));
+const { NATIVE, automation } = await import(path.join(root, 'tools/reels/native-reels.js'));
 const { capturePhone } = await import(path.join(root, 'tools/reels/capture-phone.mjs'));
 const names = arg('only') ? arg('only').split(',') : [...Object.keys(REELS), ...Object.keys(NATIVE)];
 
@@ -78,6 +78,7 @@ for (const name of names) {
   clearInterval(tick);
   await page.waitForTimeout(500);
   const files = await Promise.all(saved);
+  if (native?.comment && !at) fs.writeFileSync(path.join(OUT, `${name}-automation.txt`), automation(native));
   if (native?.caption && !at) {
     const file = path.join(OUT, `${name}-caption.txt`);
     fs.writeFileSync(file, `${native.caption}\n`);

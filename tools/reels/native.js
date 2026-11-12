@@ -12,6 +12,7 @@ import { hydrate, clone } from '/js/state.js';
 import { PALETTES, applyPalette } from '/js/palettes.js';
 import { NATIVE } from './native-reels.js';
 import { encodeReel, save, picture } from './encode.js';
+import { drawWordmark } from './brand.js';
 
 const W = 1080;
 const H = 1920;
@@ -637,11 +638,469 @@ function drawDrop(t, tl) {
   else dropEnd(t, tl);
 }
 
+// ---------------------------------------------------------------- 'list'
+
+// Seconds: the logo landing, the logo going up and the window opening, each preset, the end.
+const LIST = { logo: 1.35, open: 1.15, step: 1.2, swap: 0.42, end: 4.6, fade: 1.1 };
+const MONO = "'JetBrains Mono', ui-monospace, monospace";
+const ACCENT = ['#8b6cff', '#ff4f9a'];
+
+function listTimeline() {
+  const n = reel.presets.length;
+  const open = LIST.logo;
+  const first = open + LIST.open;
+  const end = first + n * LIST.step;
+  return { n, open, first, end, total: end + LIST.end };
+}
+
+// The window: centered across, its preview a 9:16 picture on the left, the list on the right.
+const WIN = (() => {
+  const x = 40;
+  const w = W - 80;
+  const bar = 86;
+  const pad = 30;
+  const row = 64; // the line over the preview (its file name)
+  const pw = 432;
+  const ph = Math.round((pw * 16) / 9);
+  const h = bar + row + ph + pad + 58;
+  const y = 650;
+  return { x, y, w, h, bar, pad, row, preview: { x: x + pad, y: y + bar + row, w: pw, h: ph }, list: { x: x + pad + pw + 40, y: y + bar + row, w: w - pw - pad * 2 - 40, h: ph } };
+})();
+
+const small = document.createElement('canvas');
+small.width = 27;
+small.height = 48;
+const smallCtx = small.getContext('2d');
+const held = document.createElement('canvas');
+const logoCanvas = document.createElement('canvas');
+logoCanvas.width = 1000;
+logoCanvas.height = 420;
+
+/** Render a design at w × h into the WebGL canvas; its size there. */
+function renderAt(spec, t, w, h) {
+  const s = designAt(spec, w, h);
+  const size = { width: s.canvas.width, height: s.canvas.height };
+  renderFrame(gl, s, (t / (s.anim.duration || 12)) % 1, size);
+  return size;
+}
+
+/** The light behind the window: the picture blurred very wide (drawn tiny, then scaled up). */
+function ambient(src, sw, sh, alpha) {
+  smallCtx.clearRect(0, 0, small.width, small.height);
+  smallCtx.drawImage(src, 0, 0, sw, sh, 0, 0, small.width, small.height);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small, -60, -60, W + 120, H + 120);
+  ctx.restore();
+}
+
+const slug = (id) => `${id.replace(/^[a-z]+-/, '')}.loop`;
+const nameOf = (id) => SCENE_PRESETS.find((p) => p.id === id)?.name || id;
+const two = (k) => String(k).padStart(2, '0');
+
+function accentGradient(x0, x1) {
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, ACCENT[0]);
+  g.addColorStop(1, ACCENT[1]);
+  return g;
+}
+
+/** The headline under the logo: a white line, then the accent line glowing. */
+function listHeadline(k, y0, fade = 1) {
+  if (k <= 0 || fade <= 0) return;
+  const [a, b] = reel.headline;
+  const s1 = fitSize([a], 104, W - 140);
+  const s2 = fitSize([b], 150, W - 120);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const k1 = ease(k / 0.7) * fade;
+  const k2 = ease((k - 0.18) / 0.7) * fade;
+  ctx.globalAlpha = k1;
+  ctx.font = `800 ${s1}px Outfit`;
+  ctx.letterSpacing = `${-s1 * 0.03}px`;
+  ctx.fillStyle = '#f2f0f5';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+  ctx.shadowBlur = 24;
+  ctx.fillText(a, W / 2, y0 + (1 - k1) * 30);
+  ctx.globalAlpha = k2;
+  ctx.font = `900 ${s2}px Outfit`;
+  ctx.letterSpacing = `${-s2 * 0.035}px`;
+  const wb = ctx.measureText(b).width;
+  const yb = y0 + s1 * 0.62 + s2 * 0.62 + (1 - k2) * 40;
+  ctx.translate(W / 2, yb);
+  const z = 1.18 - 0.18 * k2;
+  ctx.scale(z, z);
+  ctx.fillStyle = accentGradient(-wb / 2, wb / 2);
+  ctx.shadowColor = 'rgba(255, 79, 154, 0.55)';
+  ctx.shadowBlur = 60;
+  ctx.fillText(b, 0, 0);
+  ctx.shadowBlur = 18;
+  ctx.shadowColor = 'rgba(139, 108, 255, 0.6)';
+  ctx.fillText(b, 0, 0);
+  ctx.restore();
+}
+
+/** The counter in the window's bar: "04 / 13", the number rolling up as it changes. */
+function counter(cur, prev, p, x, y) {
+  const n = reel.presets.length;
+  ctx.save();
+  ctx.font = `700 30px ${MONO}`;
+  ctx.textBaseline = 'middle';
+  const total = ` / ${two(n)}`;
+  const wt = ctx.measureText(total).width;
+  const wn = ctx.measureText('00').width;
+  const w = wn + wt + 40;
+  const h = 52;
+  ctx.beginPath();
+  ctx.roundRect(x - w, y - h / 2, w, h, 14);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.textAlign = 'left';
+  ctx.fillText(total, x - 20 - wt, y + 1);
+  ctx.beginPath();
+  ctx.rect(x - w + 14, y - h / 2 + 4, wn + 8, h - 8);
+  ctx.clip();
+  ctx.fillStyle = '#ffffff';
+  const nx = x - 20 - wt - wn;
+  if (p < 1 && prev !== cur) {
+    ctx.globalAlpha = 1 - p;
+    ctx.fillText(two(prev + 1), nx, y + 1 - p * 34);
+    ctx.globalAlpha = p;
+    ctx.fillText(two(cur + 1), nx, y + 1 + (1 - p) * 34);
+  } else ctx.fillText(two(cur + 1), nx, y + 1);
+  ctx.restore();
+}
+
+/** The numbered list, scrolled so `pos` (a fractional index) sits at the highlight. */
+function listRows(pos, p, cur) {
+  const L = WIN.list;
+  const rowH = 96;
+  const cy = L.y + L.h * 0.47;
+  const base = ctx.globalAlpha;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L.x - 10, L.y, L.w + 20, L.h);
+  ctx.clip();
+  // The highlight, at a fixed place: a soft glow and the accent pill, with a small pop on arrival.
+  const pop = 1 + 0.045 * Math.sin(Math.min(1, p) * Math.PI);
+  ctx.save();
+  ctx.translate(L.x + L.w / 2, cy);
+  ctx.scale(pop, pop);
+  ctx.shadowColor = 'rgba(255, 79, 154, 0.45)';
+  ctx.shadowBlur = 44;
+  ctx.beginPath();
+  ctx.roundRect(-L.w / 2, -rowH / 2 + 8, L.w, rowH - 16, 20);
+  ctx.fillStyle = accentGradient(-L.w / 2, L.w / 2);
+  ctx.fill();
+  ctx.restore();
+  reel.presets.forEach((id, j) => {
+    const d = j - pos;
+    if (Math.abs(d) > 4.6) return;
+    const y = cy + d * rowH;
+    const on = Math.max(0, 1 - Math.abs(d));
+    const a = Math.max(0, 1 - Math.abs(d) * 0.24) * (d < 0 ? 0.55 : 1);
+    ctx.save();
+    ctx.globalAlpha = base * a;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = `700 30px ${MONO}`;
+    ctx.fillStyle = on > 0.5 ? 'rgba(255, 255, 255, 0.92)' : 'rgba(255, 255, 255, 0.4)';
+    ctx.fillText(two(j + 1), L.x + 24, y + 2);
+    const name = nameOf(id);
+    let size = 46;
+    ctx.font = `800 ${size}px Outfit`;
+    const room = L.w - 110;
+    const nw = ctx.measureText(name).width;
+    if (nw > room) {
+      size = Math.floor((size * room) / nw);
+      ctx.font = `800 ${size}px Outfit`;
+    }
+    ctx.letterSpacing = `${-size * 0.015}px`;
+    ctx.fillStyle = on > 0.5 ? '#ffffff' : `rgba(255, 255, 255, ${0.5 + 0.5 * on})`;
+    ctx.fillText(name, L.x + 88, y + 2);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+/** The glass window, scaled by z about its middle, at opacity a. `pv` draws the preview. */
+function listWindow(z, a, cur, prev, p, pv) {
+  const { x, y, w, h, bar } = WIN;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.scale(z, z);
+  ctx.translate(-(x + w / 2), -(y + h / 2));
+  // Glass: dark and a little see-through, a light edge, a long shadow.
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+  ctx.shadowBlur = 90;
+  ctx.shadowOffsetY = 30;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 44);
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, 'rgba(26, 24, 34, 0.84)');
+  g.addColorStop(1, 'rgba(12, 11, 18, 0.9)');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.restore();
+  ctx.beginPath();
+  ctx.roundRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 44);
+  const eg = ctx.createLinearGradient(0, y, 0, y + h);
+  eg.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+  eg.addColorStop(0.4, 'rgba(255, 255, 255, 0.07)');
+  eg.addColorStop(1, 'rgba(255, 255, 255, 0.12)');
+  ctx.strokeStyle = eg;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // The bar: three quiet dots, the title, the counter; a hairline under it.
+  ['#ff5f6d', '#ffbd4a', '#3ddc84'].forEach((c, i) => {
+    ctx.beginPath();
+    ctx.arc(x + 46 + i * 34, y + bar / 2, 10, 0, Math.PI * 2);
+    ctx.fillStyle = c;
+    ctx.globalAlpha = a * 0.85;
+    ctx.fill();
+  });
+  ctx.globalAlpha = a;
+  ctx.font = `500 28px ${MONO}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.fillText(reel.title, x + w / 2 - 20, y + bar / 2 + 1);
+  counter(cur, prev, p, x + w - 30, y + bar / 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.fillRect(x + 1, y + bar, w - 2, 1.5);
+  // The file name over the preview, and what the list is on the right.
+  const P = WIN.preview;
+  ctx.textAlign = 'left';
+  ctx.font = `500 27px ${MONO}`;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.beginPath();
+  ctx.moveTo(P.x + 4, y + bar + WIN.row / 2 - 10);
+  ctx.lineTo(P.x + 20, y + bar + WIN.row / 2);
+  ctx.lineTo(P.x + 4, y + bar + WIN.row / 2 + 10);
+  ctx.fill();
+  ctx.fillText(`/${slug(reel.presets[cur])}`, P.x + 36, y + bar + WIN.row / 2 + 1);
+  ctx.fillStyle = ACCENT[1];
+  ctx.fillText('>', WIN.list.x + 24, y + bar + WIN.row / 2 + 1);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.fillText('loop --all', WIN.list.x + 56, y + bar + WIN.row / 2 + 1);
+  // The preview, in a frame of its own.
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(P.x, P.y, P.w, P.h, 26);
+  ctx.fillStyle = '#050507';
+  ctx.fill();
+  ctx.clip();
+  pv(P);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.roundRect(P.x + 0.75, P.y + 0.75, P.w - 1.5, P.h - 1.5, 26);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // The list.
+  listRows(cur - 1 + p, p, cur);
+  // The bar along the bottom, filling as they go by.
+  const by = y + h - 34;
+  const bx = WIN.list.x + 24;
+  const bw = x + w - 30 - bx;
+  ctx.beginPath();
+  ctx.roundRect(bx, by - 4, bw, 8, 4);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+  ctx.fill();
+  const fill = Math.max(0.02, (cur + p) / reel.presets.length);
+  ctx.beginPath();
+  ctx.roundRect(bx, by - 4, bw * fill, 8, 4);
+  ctx.fillStyle = accentGradient(bx, bx + bw);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawList(t, tl) {
+  const n = tl.n;
+  ctx.fillStyle = '#060509';
+  ctx.fillRect(0, 0, W, H);
+  // Which preset, and how far into the change to it.
+  const u = t - tl.first;
+  const cur = Math.max(0, Math.min(n - 1, Math.floor(u / LIST.step)));
+  const into = u - cur * LIST.step;
+  const p = cur === 0 || u < 0 ? 1 : Math.min(1, into / LIST.swap);
+  const pe = ease(p);
+  const prev = Math.max(0, cur - 1);
+
+  // ---- The opening: a background full screen, the logo landing on it.
+  if (t < tl.open + LIST.open) {
+    // The presets flash by behind the logo (a cut every few frames, each pushing in), then the
+    // first one holds as the logo settles.
+    const flick = 0.17;
+    const nf = Math.min(n, 6);
+    const fi = t < flick * nf ? Math.floor(t / flick) : 0;
+    const id = reel.presets[fi];
+    const k = ease((t - tl.open) / LIST.open); // 0 → 1 as the window opens
+    const size = renderAt(id, t, W, H);
+    const fu = t < flick * nf ? (t % flick) / flick : (t - flick * nf) / 2;
+    const zin = t < flick * nf ? 1.14 - 0.06 * fu : 1.1 - 0.06 * ease(fu);
+    ctx.save();
+    ctx.globalAlpha = 1 - k;
+    ctx.drawImage(gl.canvas, 0, 0, size.width, size.height, (W - W * zin) / 2, (H - H * zin) / 2, W * zin, H * zin);
+    ctx.restore();
+    if (t < flick * nf) flash(0.2 * (1 - fu / 0.4));
+    // A soft dark middle, so the logo reads on any of them.
+    const rg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.75);
+    rg.addColorStop(0, `rgba(6, 5, 9, ${0.45 * (1 - k)})`);
+    rg.addColorStop(1, 'rgba(6, 5, 9, 0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+    ambient(gl.canvas, size.width, size.height, 0.55 * k);
+  }
+  // ---- The window's preview (and the light behind it): the preset, the next one sliding up over it.
+  const P = WIN.preview;
+  let pv = () => {};
+  if (t >= tl.open - 0.05 && t < tl.end + LIST.end) {
+    const tt = Math.max(0, t);
+    if (p < 1) {
+      const s0 = renderAt(reel.presets[prev], tt, P.w, P.h);
+      held.width = s0.width;
+      held.height = s0.height;
+      held.getContext('2d').drawImage(gl.canvas, 0, 0);
+    }
+    const s1 = renderAt(reel.presets[cur], tt, P.w, P.h);
+    if (t >= tl.open + LIST.open * 0.5) ambient(gl.canvas, s1.width, s1.height, (p < 1 ? 0.35 + 0.3 * pe : 0.65) * Math.min(1, (t - tl.open - LIST.open * 0.5) / 0.4));
+    pv = (b) => {
+      if (p < 1) {
+        const z = 1 - 0.06 * pe;
+        const base = ctx.globalAlpha;
+        ctx.save();
+        ctx.globalAlpha = base * (1 - 0.6 * pe);
+        ctx.drawImage(held, 0, 0, held.width, held.height, b.x + (b.w - b.w * z) / 2, b.y + (b.h - b.h * z) / 2 - 40 * pe, b.w * z, b.h * z);
+        ctx.restore();
+      }
+      const dy = (1 - pe) * b.h;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+      ctx.shadowBlur = p < 1 ? 40 : 0;
+      ctx.drawImage(gl.canvas, 0, 0, s1.width, s1.height, b.x, b.y + dy, b.w, b.h);
+      ctx.restore();
+      // Its name, on a soft shade at the foot.
+      const sh = ctx.createLinearGradient(0, b.y + b.h - 220, 0, b.y + b.h);
+      sh.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      sh.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
+      ctx.fillStyle = sh;
+      ctx.fillRect(b.x, b.y + b.h - 220, b.w, 220);
+      const base = ctx.globalAlpha;
+      ctx.save();
+      ctx.globalAlpha = base * (cur === 0 ? 1 : ease((into - 0.25) / 0.3));
+      ctx.font = '800 40px Outfit';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+      ctx.shadowBlur = 16;
+      ctx.fillText(nameOf(reel.presets[cur]), b.x + 26, b.y + b.h - 34);
+      ctx.restore();
+    };
+  }
+  // A dark veil over the light, darker at the top and bottom, so the window and words read.
+  const veil = ctx.createLinearGradient(0, 0, 0, H);
+  veil.addColorStop(0, 'rgba(6, 5, 9, 0.55)');
+  veil.addColorStop(0.35, 'rgba(6, 5, 9, 0.25)');
+  veil.addColorStop(1, 'rgba(6, 5, 9, 0.7)');
+  const veilOn = ease((t - tl.open) / LIST.open);
+  if (veilOn > 0) {
+    ctx.save();
+    ctx.globalAlpha = veilOn;
+    ctx.fillStyle = veil;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  // The line under the big logo while it's in the middle.
+  const sub = ease((t - 0.55) / 0.35) * (1 - ease((t - tl.open) / 0.35));
+  if (sub > 0) pillText(reel.headline.join(' ').toLowerCase(), W / 2, H / 2 + 120, { font: '600 40px Inter', fill: 'rgba(8, 8, 14, 0.55)', alpha: sub, dy: (1 - sub) * 20 });
+
+  // ---- The headline and the window.
+  const e = t - tl.end;
+  const closing = ease(e / 0.7);
+  listHeadline((t - tl.open - 0.35) / 0.9, 400, 1 - closing);
+  const wo = back((t - tl.open - 0.45) / 0.7);
+  if (wo > 0) {
+    const z = (0.86 + 0.14 * wo) * (1 - 0.06 * closing);
+    listWindow(z, Math.min(1, wo * 1.6) * (1 - closing), cur, prev, pe, pv);
+  }
+
+  // ---- The end: the cover background comes back full screen (as at the start), under the logo.
+  if (e > 0) {
+    const k = ease(e / 0.9);
+    const size = renderAt(reel.cover, t, W, H);
+    const zz = 1.06 - 0.04 * ease(e / LIST.end);
+    ctx.save();
+    ctx.globalAlpha = k;
+    ctx.drawImage(gl.canvas, 0, 0, size.width, size.height, (W - W * zz) / 2, (H - H * zz) / 2, W * zz, H * zz);
+    ctx.restore();
+    const rg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.8);
+    rg.addColorStop(0, `rgba(6, 5, 9, ${0.5 * k})`);
+    rg.addColorStop(1, `rgba(6, 5, 9, ${0.15 * k})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+  }
+  // ---- The logo: lands big in the middle, glides up as the window opens, comes back at the end.
+  const land = back((t + 0.12) / 0.5);
+  const up = ease((t - tl.open) / 0.75);
+  const backDown = ease((e - 0.35) / 0.8);
+  const ly = H / 2 - 40 + (250 - (H / 2 - 40)) * up + ((H / 2 - 120) - 250) * backDown;
+  const ls = 200 + (84 - 200) * up + (150 - 84) * backDown;
+  const lc = logoCanvas.getContext('2d');
+  lc.clearRect(0, 0, logoCanvas.width, logoCanvas.height);
+  drawWordmark(lc, logoCanvas.width / 2, logoCanvas.height / 2, ls, 1);
+  // A light sweeping across the letters as it lands.
+  const sw = (t - 0.3) / 0.6;
+  if (sw > 0 && sw < 1) {
+    lc.save();
+    lc.globalCompositeOperation = 'source-atop';
+    const gx = -200 + sw * (logoCanvas.width + 400);
+    const lg = lc.createLinearGradient(gx - 120, 0, gx + 120, 0);
+    lg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    lg.addColorStop(0.5, 'rgba(255, 255, 255, 0.9)');
+    lg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    lc.fillStyle = lg;
+    lc.fillRect(0, 0, logoCanvas.width, logoCanvas.height);
+    lc.restore();
+  }
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (t + 0.1) / 0.15);
+  ctx.translate(W / 2, ly);
+  const lz = 0.6 + 0.4 * land;
+  ctx.scale(lz, lz);
+  ctx.drawImage(logoCanvas, -logoCanvas.width / 2, -logoCanvas.height / 2);
+  ctx.restore();
+
+  // ---- Where to find them, then a slow fade.
+  if (e > 0) {
+    const c1 = ease((e - 0.7) / 0.45);
+    pillText(reel.cta[0], W / 2, H / 2 + 50, { font: '800 52px Outfit', fill: '#ffffff', color: '#0b0b10', alpha: c1, dy: (1 - c1) * 26, h: 108, padX: 50 });
+    const c2 = ease((e - 1.0) / 0.45);
+    pillText(reel.cta[1], W / 2, H / 2 + 170, { font: '600 38px Inter', fill: 'rgba(8, 8, 14, 0.6)', color: 'rgba(255, 255, 255, 0.92)', alpha: c2, dy: (1 - c2) * 20, h: 76, padX: 34 });
+    const f = ease((e - (LIST.end - LIST.fade)) / LIST.fade);
+    if (f > 0) {
+      ctx.fillStyle = `rgba(6, 5, 9, ${f})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- run
 
 window.__run = async () => {
   await document.fonts.ready;
-  await Promise.all(['700 40px Inter', '800 40px Inter', '500 40px Inter', '900 40px Outfit', '800 40px Outfit'].map((f) => document.fonts.load(f)));
+  await Promise.all(['700 40px Inter', '800 40px Inter', '500 40px Inter', '600 40px Inter', '900 40px Outfit', '800 40px Outfit', "500 40px 'JetBrains Mono'", "700 40px 'JetBrains Mono'"].map((f) => document.fonts.load(f)));
   let total;
   let draw;
   if (reel.kind === 'phone') {
@@ -661,6 +1120,10 @@ window.__run = async () => {
     const tl = dropTimeline();
     total = tl.total;
     draw = (t) => drawDrop(t, tl);
+  } else if (reel.kind === 'list') {
+    const tl = listTimeline();
+    total = tl.total;
+    draw = (t) => drawList(t, tl);
   } else {
     // Exactly one loop of the background, so the reel loops without a jump.
     total = designAt(reel.preset, W, H).anim.duration || 12;
@@ -673,7 +1136,10 @@ window.__run = async () => {
     }
     return { seconds: total };
   }
-  draw(reel.kind === 'phone' ? 0.5 : reel.kind === 'drop' ? 1.2 : total * 0.35);
+  if (reel.kind === 'list') {
+    const tl = listTimeline();
+    draw(tl.first + Math.max(0, reel.presets.indexOf(reel.cover)) * LIST.step + LIST.step * 0.7);
+  } else draw(reel.kind === 'phone' ? 0.5 : reel.kind === 'drop' ? 1.2 : total * 0.35);
   save(await picture(out, 'image/jpeg', 0.92), `hueloop-reel-${name}-cover.jpg`);
   save(await encodeReel(out, draw, total, FPS), `hueloop-reel-${name}.mp4`);
   return { seconds: total };
