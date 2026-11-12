@@ -373,6 +373,26 @@ export function styleControls(store) {
     R('blooms', 'drift', { label: 'Drift', min: 0, max: 2, step: 0.01, format: offOr, when: (s) => is('blooms')(s) && motion(s), hint: 'How far the light behind drifts over the loop' }),
     R('blooms', 'sway', { label: 'Sway', min: 0, max: 2, step: 0.01, format: offOr, when: (s) => is('blooms')(s) && motion(s), hint: 'How far the flowers sway on their stems' }),
     R('blooms', 'speed', { label: 'Turn', min: 0, max: 3, step: 1, integer: true, when: (s) => is('blooms')(s) && motion(s), hint: 'How many times the flowers turn per loop', format: cycles('Still') }),
+    // Soft flame
+    segmented(store, { path: 'style.flame.layout', label: 'Shape', when: is('flame'), hint: 'A rising plume, liquid ribbons, one wave of light, a round bloom, or a glow with tongues along its top', options: [
+      { value: 'plume', label: 'Plume' }, { value: 'ribbons', label: 'Ribbons' }, { value: 'wave', label: 'Wave' }, { value: 'bloom', label: 'Bloom' }, { value: 'tongues', label: 'Tongues' },
+    ] }),
+    R('flame', 'size', { label: 'Size', min: 0.3, max: 3, step: 0.01 }),
+    R('flame', 'width', { label: 'Width', min: 0.03, max: 1.5, step: 0.01 }),
+    R('flame', 'reach', { label: 'Reach', min: 0.05, max: 3, step: 0.01, when: (s) => is('flame')(s) && s.style.flame.layout !== 'ribbons', hint: 'How long the plume is, how high the wave or the tongues go, how tall the bloom is' }),
+    R('flame', 'count', { label: 'Count', min: 0, max: 8, step: 0.05, when: (s) => is('flame')(s) && s.style.flame.layout !== 'plume', hint: 'Ribbons, waves across, lobes round the bloom, or tongues' }),
+    R('flame', 'softness', { label: 'Softness', min: 0, max: 1.5, step: 0.01, hint: 'How far the light falls off round the shape' }),
+    R('flame', 'contrast', { label: 'Core', min: 0.2, max: 3, step: 0.01, hint: 'Lower lets the core spread; higher keeps it small in a wide halo' }),
+    R('flame', 'turbulence', { label: 'Turbulence', min: 0, max: 3, step: 0.01, hint: 'How far the flow bends the shape' }),
+    R('flame', 'detail', { label: 'Wisp size', min: 0.3, max: 4, step: 0.01, hint: 'Higher makes smaller, busier wisps' }),
+    R('flame', 'stretch', { label: 'Wisp height', min: 0.3, max: 5, step: 0.01, hint: 'How tall the wisps are against their width' }),
+    R('flame', 'vary', { label: 'Color drift', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Lets the colors wander across the shape' }),
+    R('flame', 'lean', { label: 'Lean', min: -180, max: 180, step: 1, unit: '°' }),
+    R('flame', 'cx', { label: 'Move across', min: -0.2, max: 1.2, step: 0.01 }),
+    R('flame', 'cy', { label: 'Move down', min: -0.4, max: 1.4, step: 0.01 }),
+    R('flame', 'seed', { label: 'Seed', min: 0, max: 60, step: 1, integer: true, hint: 'Another flow for the same shape' }),
+    R('flame', 'flow', { label: 'Flow', min: 0, max: 3, step: 0.01, format: offOr, when: (s) => is('flame')(s) && motion(s), hint: 'How far the smoke moves over the loop' }),
+    R('flame', 'sway', { label: 'Sway', min: 0, max: 3, step: 0.01, format: offOr, when: (s) => is('flame')(s) && motion(s), hint: 'How far the whole shape sways over the loop' }),
     // Line field
     segmented(store, { path: 'style.linefield.layout', label: 'Field', when: is('linefield'), hint: 'What the strokes follow: waves, a swirl round a point, a soft noise flow, or rays bursting from a point', options: [
       { value: 'waves', label: 'Waves' }, { value: 'swirl', label: 'Swirl' }, { value: 'flow', label: 'Flow' }, { value: 'burst', label: 'Burst' },

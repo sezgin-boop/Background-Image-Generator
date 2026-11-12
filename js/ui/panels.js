@@ -63,8 +63,9 @@ const MODES = [
   { value: 'dither', label: 'Dither dots', desc: 'Soft light through a screen of square dots', fresh: 'dither' },
   { value: 'linefield', label: 'Line field', desc: 'Short strokes along waves, a swirl or a flow, lit by a soft light', fresh: 'linefield' },
   { value: 'blooms', label: 'Flower blur', desc: 'Flowers through a soft, moving lens', fresh: 'blooms' },
+  { value: 'flame', label: 'Soft flame', desc: 'A soft flame, ribbons or a wave of light, melted like smoke', fresh: 'flame' },
 ];
-const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms'];
+const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms', 'flame'];
 /** Modes whose colors are dots you place on the canvas. */
 const SPOT_MODES = ['mesh', 'flow', 'retro', 'watercolor'];
 

@@ -208,7 +208,7 @@ function setDiff(a, b) {
 }
 
 // Styles whose stops are only depth (sheets of paper, back to front): a palette may run either way.
-const EITHER_WAY = new Set(['paper']);
+const EITHER_WAY = new Set(['paper', 'flame']);
 
 /**
  * A style preset in each of its style's other palettes (its settings and color spots stay), or null
