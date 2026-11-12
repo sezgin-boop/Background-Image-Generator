@@ -39,7 +39,7 @@
 //   cover (the preset on the cover), cta (the end card: [big line, small line]), caption, and
 //   comment: the comment automation (a DM with the link to whoever comments a keyword):
 //   { keyword (the one word the caption and the end card ask for), link }; make-reels writes its
-//   keywords (that word, its plural, LINK) and messages to <name>-automation.txt }.
+//   keywords (that word, its plural, LINK; or `words`) and messages to <name>-automation.txt }.
 //
 // Each has a caption: the post's words, written to CAPTIONS.txt next to the videos.
 
@@ -198,10 +198,44 @@ ${GROUPS['long-exposure'].what}, all animated. Change them to any colors and dow
 ${GROUPS['long-exposure'].tags}`,
 };
 
+// The presets of 2026-11-12 only: the seven new Fluted glass ones, and the new Velvet flames group.
+NATIVE['list-fluted-glass'] = {
+  kind: 'list',
+  headline: ['7 NEW FLUTED GLASS', 'BACKGROUNDS'],
+  title: 'hueloop — fluted glass',
+  presets: ['fluted-blue-peak', 'fluted-crimson-veil', 'fluted-periwinkle', 'fluted-pink-pane', 'fluted-aurora-peak', 'fluted-solar-veil', 'fluted-mint-spires'],
+  cover: 'fluted-blue-peak',
+  cta: ['Comment "GLASS" 👇', "I'll send it to you 📩"],
+  comment: { keyword: 'GLASS', words: ['GLASS', 'FLUTED', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/fluted', what: 'the new fluted glass backgrounds' },
+  caption: `7 new fluted glass backgrounds that loop forever 🪟
+
+Comment "GLASS" and I'll send them to you 📩
+
+Light behind ribbed glass: a peak of blue, a crimson veil, tall spires of light, all animated. Change them to any colors and download them as video loops for your edits, posts and wallpapers. Free.
+
+#flutedglass #glassaesthetic #motionbackground #videoediting #hueloop`,
+};
+NATIVE['list-velvet-flames'] = {
+  kind: 'list',
+  headline: ['13 VELVET FLAME', 'BACKGROUNDS'],
+  title: 'hueloop — velvet flames',
+  presets: ['flame-orchid', 'flame-teal-marble', 'flame-solar-tongues', 'flame-moon-wave', 'flame-blue-limb', 'flame-opal-smoke', 'flame-indigo-drift', 'flame-gilded-ribbons', 'flame-emerald-plume', 'flame-rust-tulip', 'flame-rose-wave', 'flame-ember-signal', 'flame-cobalt-tongues'],
+  cover: 'flame-orchid',
+  cta: ['Comment "FLAME" 👇', "I'll send it to you 📩"],
+  comment: { keyword: 'FLAME', link: 'https://hueloop.app/backgrounds/collection/flame', what: 'all 13 velvet flame backgrounds' },
+  caption: `13 velvet flame backgrounds that loop forever 🔥
+
+Comment "FLAME" and I'll send them to you 📩
+
+Soft flames, smoke and liquid light under film grain, all animated. Change them to any colors and download them as video loops for your edits, posts and wallpapers. Free.
+
+#grainygradient #gradientbackground #motionbackground #videoediting #hueloop`,
+};
+
 /** The comment automation for a reel that asks for one: its keywords and messages, to copy in. */
 export function automation(reel) {
   const c = reel.comment;
-  const words = [c.keyword, `${c.keyword}S`, 'LINK'];
+  const words = c.words || [c.keyword, `${c.keyword}S`, 'LINK'];
   return `COMMENT AUTOMATION
 Where it listens: Comments, on this post only (pick the post, not all posts).
 When: Keywords. How to search: as a whole word. Fuzzy recognition: on.
