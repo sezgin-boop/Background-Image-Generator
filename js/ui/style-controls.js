@@ -387,6 +387,7 @@ export function styleControls(store) {
     R('flame', 'detail', { label: 'Wisp size', min: 0.3, max: 4, step: 0.01, hint: 'Higher makes smaller, busier wisps' }),
     R('flame', 'stretch', { label: 'Wisp height', min: 0.3, max: 5, step: 0.01, hint: 'How tall the wisps are against their width' }),
     R('flame', 'vary', { label: 'Color drift', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Lets the colors wander across the shape' }),
+    R('flame', 'spray', { label: 'Spray', min: 0, max: 1, step: 0.01, format: offOr, hint: 'Dissolves the light into fine specks, like spray paint' }),
     R('flame', 'lean', { label: 'Lean', min: -180, max: 180, step: 1, unit: '°' }),
     R('flame', 'cx', { label: 'Move across', min: -0.2, max: 1.2, step: 0.01 }),
     R('flame', 'cy', { label: 'Move down', min: -0.4, max: 1.4, step: 0.01 }),

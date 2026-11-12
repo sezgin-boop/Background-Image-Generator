@@ -3427,7 +3427,8 @@ vec3 linefieldView(vec2 p, out float tv) {
 // [1] wisp scale, stretch (how tall the wisps are), lean (radians), width. [2] seed, center x,
 // center y, contrast. [4] color drift, count, reach, sway. [5] flow: how far the warp moves over
 // the loop (its noise leans one way and back, and drifts round a small circle, so it ends where
-// it began).
+// it began), spray (the light dissolves into fine specks, each one fully a color of its own, like
+// spray paint: more of the core's where the light is strong).
 vec3 flameView(vec2 p, out float tv) {
   vec4 S0 = u_style[0];
   vec4 S1 = u_style[1];
@@ -3494,6 +3495,8 @@ vec3 flameView(vec2 p, out float tv) {
   f = pow(f, max(S2.w, 0.05));
   // Color drift: the colors wander a little across the shape, most in its body.
   if (S4.x > 0.0) f = clamp(f + S4.x * 1.4 * psrd(q * 1.3 + sd + 41.0, al2 + 0.4, g) * f * (1.0 - f), 0.0, 1.0);
+  // Spray: specks that stay put while the light moves through them.
+  if (u_style[5].y > 0.0) f = mix(f, grungeStipple(vec2(p.x, p.y), f, 240.0, sd), u_style[5].y);
   tv = f;
   return gradAt(curveAt(wrapT(f + u_offset), 2.0));
 }
@@ -8657,7 +8660,7 @@ void main() {
       S.set([k.detail ?? 1.2, k.stretch ?? 2, (k.lean || 0) * rad, k.width ?? 0.3], 4);
       S.set([k.seed ?? 3, k.cx ?? 0.5, k.cy ?? 0.5, k.contrast ?? 1], 8);
       S.set([k.vary ?? 0.3, k.count ?? 3, k.reach ?? 1, k.sway ?? 1], 16);
-      S.set([k.flow ?? 1, 0, 0, 0], 20);
+      S.set([k.flow ?? 1, k.spray || 0, 0, 0], 20);
     } else if (mode === 'linefield' && st.linefield) {
       const k = st.linefield;
       S.set([R.LINEFIELD_LAYOUTS[k.layout] ?? 0, k.cell ?? 22, k.length ?? 0.75, k.weight ?? 2.2], 0);
