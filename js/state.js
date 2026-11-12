@@ -415,6 +415,7 @@ export function defaultState() {
       wave: 0.4,
       drift: 0,
       tilt: 0,
+      spire: 0,
       slideSpeed: 0,
       sway: 0,
       swayCycles: 1,

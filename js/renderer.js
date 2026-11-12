@@ -496,6 +496,7 @@ uniform vec4 u_glassA;      // strength, count, angle, curve
 uniform vec4 u_glassB;      // light, shadow, frost, irregular
 uniform vec4 u_glassC;      // wave, drift (cells), dispersion, shimmer phase
 uniform vec4 u_glassD;      // reeded: view angle, slide phase, sway (x, y)
+uniform vec4 u_glassE;      // reeded: spires, _, _, _
 uniform vec2 u_glassCenter;
 // Glass mask: limits the glass to a shape. Scene units, y down.
 uniform vec4 u_maskA;       // shape (0 none, 1 card, 2 circle, 3 band, 4 split), feather, invert, corner radius
@@ -652,7 +653,9 @@ Glass glassAt(vec2 p) {
     // (a tan profile: flat in the middle, steep at the edges), seeing k reeds wide. The view angle
     // looks at the reeds from one side: one edge of each reed bends hard, the other gently. Wave
     // slides each reed along its length, by a wave across them (travelling with the slide phase)
-    // and (irregular) a little at random. Sway moves the whole scene behind the glass.
+    // and (irregular) a little at random. Sway moves the whole scene behind the glass. Spires: toward
+    // its edges each reed also looks further up along its length, so a soft edge behind the glass
+    // is drawn into tall thin spikes of light, one at each seam.
     float x = dot(p, dir) * n + drift;
     float id = floor(x);
     float f = fract(x) - 0.5;
@@ -662,7 +665,8 @@ Glass glassAt(vec2 p) {
     float sx = (tan((f + b) * PI * ae) - tan(b * PI * ae)) / tan(PI * a * 0.5) * 0.5 * k;
     float sp = u_glassD.y;
     float slide = u_glassC.x * (0.6 * sin(id * 0.83 + 1.3 + sp) + 0.4 * sin(id * 2.17 + 0.4 + sp) + irr * (hash22(vec2(id, 7.1)).x - 0.5) * 2.0);
-    g.disp = dir * ((sx - f) / n) + perp * (slide * 0.12) + u_glassD.zw;
+    float e2 = 2.0 * abs(f);
+    g.disp = dir * ((sx - f) / n) + perp * (slide * 0.12 - u_glassE.x * 0.3 * e2 * e2 * e2) + u_glassD.zw;
     g.local = vec2(f, 0.0);
     g.edge = abs(2.0 * f);
   } else if (st == 9) {
@@ -8599,6 +8603,7 @@ void main() {
     const sw = G.sway || 0;
     const sc = Math.max(1, Math.round(G.swayCycles || 1));
     this._set(p, 'u_glassD', G.tilt || 0, phase * Math.round(G.slideSpeed || 0), sw * Math.sin(phase * sc), sw * 0.45 * Math.sin(phase * sc * 2));
+    this._set(p, 'u_glassE', G.spire || 0, 0, 0, 0);
     this._set(p, 'u_glassCenter', center[0], center[1]);
     const ma = ((G.maskAngle || 0) * Math.PI) / 180;
     this._set(p, 'u_maskA', R.MASKS[G.maskShape] ?? 0, Math.max(G.maskFeather || 0, 1.5 / height), G.maskInvert ? 1 : 0, G.maskRadius || 0);
