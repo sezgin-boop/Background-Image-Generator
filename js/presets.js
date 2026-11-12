@@ -895,11 +895,11 @@ const FLAME_LAYOUTS = [['plume', 'Plume'], ['ribbons', 'Ribbons'], ['wave', 'Wav
 const flIs = (...list) => (s) => list.includes(s.style.flame.layout);
 function flamePreset(id, name, list, k = {}, o = {}) {
   return {
-    id, name, tags: ['new', 'flame', 'gradient', ...(o.tags || [])], added: '2026-11-12',
+    id, name, tags: ['new', o.group || 'flame', 'gradient', ...(o.tags || [])], added: '2026-11-12',
     state: {
       gradient: { space: 'oklab', stops: stops(list.map(([pos, c]) => [pos, c])) },
       shape: { mode: 'flame', zoom: 1 },
-      style: { flame: { layout: 'plume', size: 1, softness: 0.5, turbulence: 1, detail: 1.2, stretch: 2, lean: 0, width: 0.3, seed: 3, cx: 0.5, cy: 0.5, contrast: 1, vary: 0.3, count: 3, reach: 1, sway: 1, flow: 1, ...k } },
+      style: { flame: { layout: 'plume', size: 1, softness: 0.5, turbulence: 1, detail: 1.2, stretch: 2, lean: 0, width: 0.3, seed: 3, cx: 0.5, cy: 0.5, contrast: 1, vary: 0.3, count: 3, reach: 1, sway: 1, flow: 1, spray: 0, ...k } },
       distort: { warp: 0, liquid: 0 },
       effects: { grain: o.grain ?? 0.2, grainSize: o.grainSize ?? 1.4, grainMono: true, glow: o.glow ?? 0, glowThreshold: 0.6, soft: 0, chroma: 0, vignette: o.vignette ?? 0, ...(o.effects || {}) },
       anim: { evolve: 0, drift: 0, duration: o.duration ?? 14 },
@@ -913,7 +913,7 @@ function flamePreset(id, name, list, k = {}, o = {}) {
       C.num('style.flame.softness', 'Softness', 0, 1.5), C.num('style.flame.contrast', 'Core', 0.2, 3, 0.01, { hint: 'Lower lets the core spread; higher keeps it small in a wide halo' }),
       C.num('style.flame.turbulence', 'Turbulence', 0, 3, 0.01, { hint: 'How far the flow bends the shape' }),
       C.num('style.flame.detail', 'Wisp size', 0.3, 4, 0.01, { hint: 'Higher makes smaller, busier wisps' }), C.num('style.flame.stretch', 'Wisp height', 0.3, 5),
-      C.num('style.flame.vary', 'Color drift', 0, 1), C.num('style.flame.lean', 'Lean', -180, 180, 1, { unit: '°' }),
+      C.num('style.flame.vary', 'Color drift', 0, 1), C.num('style.flame.spray', 'Spray', 0, 1, 0.01, { hint: 'Dissolves the light into fine specks, like spray paint' }), C.num('style.flame.lean', 'Lean', -180, 180, 1, { unit: '°' }),
       C.num('style.flame.cx', 'Move across', -0.2, 1.2), C.num('style.flame.cy', 'Move down', -0.4, 1.4),
       C.int('style.flame.seed', 'Seed', 0, 60), ctl.grain, C.num('effects.grainSize', 'Grain size', 0.5, 3),
       C.head('Motion', onMotion),
@@ -1108,6 +1108,26 @@ function ambience(id, name, palette, seed, o = {}) {
       { kind: 'slider', paths: ['distort.motionAngle', 'distort.warpStretchAngle'], label: 'Direction', min: 0, max: 180, step: 1, unit: '°' },
       C.num('distort.blur', 'Softness', 0, 3, 0.01, { hint: 'How far the colors melt into each other' }),
       C.num('style.retro.size', 'Spot size', 0, 1), ctl.warp, ctl.grain, C.num('effects.vignette', 'Dark corners', 0, 1),
+      C.num('anim.meshMotion', 'Wander', 0, 1, 0.01, { when: onMotion, hint: 'How far the color spots wander over a loop' }), ctl.speed,
+    ],
+  };
+}
+// Ambience after a second set of references (a burnt orange glow between pale light and a dark
+// corner, a peach lantern on grey): soft spots of color as a mesh under film grain. No blur (the
+// mesh is soft already), so they draw quickly. pts: [x, y, color, role].
+function ambGlow(id, name, pts, o = {}) {
+  return {
+    id, name, tags: ['new', 'ambience', 'gradient'], added: '2026-11-12',
+    state: {
+      gradient: meshStops(pts),
+      shape: { mode: 'mesh', meshSoftness: o.soft ?? 1.5, zoom: 1 },
+      distort: filmDistort({ warp: o.warp ?? 0, warpScale: 0.35, warpDetail: 1, liquid: 0, flow: 0, seed: o.seed ?? 5 }),
+      effects: filmEffects({ grain: o.grain ?? 0.2, grainSize: 1.3, vignette: o.vignette ?? 0 }),
+      anim: filmAnim({ drift: 0.04, duration: 14, meshMotion: 0.25 }),
+    },
+    controls: [
+      ...roleColors(pts),
+      C.num('shape.meshSoftness', 'Softness', 0.5, 3, 0.01, { hint: 'How far the colors melt into each other' }), ctl.warp, ctl.grain, C.num('effects.vignette', 'Dark corners', 0, 1),
       C.num('anim.meshMotion', 'Wander', 0, 1, 0.01, { when: onMotion, hint: 'How far the color spots wander over a loop' }), ctl.speed,
     ],
   };
@@ -2807,6 +2827,10 @@ export const SCENE_PRESETS = [
   foldsPreset('graphite-fold', 'Graphite Fold', FOLDS.GRAPHITE, 36, { sheets: 3, angle: 20, bend: 0.6, wave: 0.5 }),
   foldsPreset('rose-gold-fold', 'Rose Gold Fold', FOLDS.ROSE, 96, { sheets: 2, angle: 15, bend: 0.6, wave: 0.4 }),
   // ---- Ambience: muted blurs swept along a diagonal, from the user's references.
+  ambGlow('amb-burnt-glow', 'Burnt Glow', [[0.2, 0.04, '#f1efee', 'Light'], [0.52, 0.02, '#eeebe9', 'Light'], [0.82, 0.06, '#e9e4e1', 'Light'], [0.04, 0.42, '#a39a95', 'Haze'], [0.62, 0.42, '#dd8130', 'Glow'], [0.86, 0.62, '#c25a1c', 'Ember'], [0.5, 0.7, '#8a3a16', 'Ember'], [0.72, 0.94, '#5a2410', 'Shade'], [0.16, 0.9, '#170d0b', 'Dark'], [0.02, 0.98, '#0e0808', 'Dark']], { seed: 5, soft: 1.5 }),
+  ambGlow('amb-peach-lantern', 'Peach Lantern', [[0.1, 0.06, '#74726c', 'Grey'], [0.92, 0.1, '#6a6862', 'Grey'], [0.62, 0.2, '#e9984c', 'Flame'], [0.46, 0.32, '#eba75e', 'Flame'], [0.03, 0.37, '#d2c9b8', 'Pale light'], [0.97, 0.39, '#d6cdbc', 'Pale light'], [0.5, 0.48, '#f2c08e', 'Peach'], [0.56, 0.62, '#f4cba0', 'Peach'], [0.42, 0.76, '#f6d9ba', 'Cream'], [0.08, 0.72, '#6c6a62', 'Grey'], [0.9, 0.78, '#5c5a54', 'Shade'], [0.2, 0.97, '#56544e', 'Shade'], [0.8, 0.98, '#56544e', 'Shade']], { seed: 11, soft: 1.4 }),
+  flamePreset('amb-crimson-spray', 'Crimson Spray', [[0, '#a8242e', 'Spray'], [0.5, '#c8525a', 'Mist'], [1, '#ffffff', 'Paper']],
+    { layout: 'bloom', count: 0, lean: -40, width: 0.25, reach: 3, softness: 0.7, turbulence: 0.6, detail: 0.9, stretch: 1.2, cx: 0.5, cy: 0.5, contrast: 0.8, vary: 0.2, spray: 1, seed: 8, flow: 0.8 }, { group: 'ambience', grain: 0.04, grainSize: 1 }),
   ambience('muted-tide', 'Muted Tide', AMB.TIDE, 3),
   ambience('quiet-mood', 'Quiet Mood', AMB.QUIET, 5, { glow: true }),
   ambience('sage-ambience', 'Sage Ambience', AMB.SAGE, 7, { flip: true }),

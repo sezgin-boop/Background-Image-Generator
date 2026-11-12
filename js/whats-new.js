@@ -9,8 +9,8 @@ export const RELEASES = [
   {
     id: '2026-11-12-all',
     date: '2026-11-12',
-    title: 'Velvet flames, and new fluted glass',
-    summary: 'A new group, Velvet flames: 13 soft flames, smoke and liquid light under film grain, in a new Soft flame style. And seven new Fluted glass presets: veils, peaks and spires.',
+    title: 'Velvet flames, new fluted glass and Ambience',
+    summary: 'A new group, Velvet flames: 13 soft flames, smoke and liquid light under film grain, in a new Soft flame style. Seven new Fluted glass presets: veils, peaks and spires. And three new Ambience presets.',
     items: [
       {
         icon: 'sparkles', tone: 'violet', title: 'Velvet flames: 13 new presets',
@@ -23,6 +23,12 @@ export const RELEASES = [
         short: 'Fine ribs fading into a smooth grainy middle, a peak of light behind the glass, a pink pane, and reeds that pull the light into tall spires.',
         text: 'Seven new presets in Fluted glass, made after your references. Crimson Veil and Solar Veil: fine ribs in red or amber that fade into a smooth, grainy band down the middle (in Customize: where the band is, how wide and how soft). Blue Peak and Aurora Peak: bands of color rising to a peak behind the glass, black at the top, a pale light in the middle. Pink Pane: hot pink, rose and cream behind slanted ribs. Periwinkle Spires and Mint Spires: wide reeds with a new setting, Spires, that draws every soft edge behind the glass into tall thin spikes of light at the seams (also in Design › Glass for reeded glass). The light behind the glass sways slowly, so the bands roll through the ribs; change every color, the number of ribs and how much they stretch the light.',
         presets: ['fluted-crimson-veil', 'fluted-blue-peak', 'fluted-periwinkle', 'fluted-pink-pane', 'fluted-aurora-peak', 'fluted-mint-spires'],
+      },
+      {
+        icon: 'sun', tone: 'amber', title: 'Ambience: 3 new presets',
+        short: 'Burnt Glow, Peach Lantern and Crimson Spray: soft glows under grain, and red sprayed onto white.',
+        text: 'Three new presets in Ambience, made after your references. Burnt Glow: a burnt orange glow between pale light and a dark corner. Peach Lantern: a warm peach light on grey, with a pale band across it. Both are soft spots of color under film grain with no blur to wait for, so they play smoothly; change every color, the softness, the grain and how far the spots wander. Crimson Spray: crimson sprayed in from the corners onto white paper, dissolving in fine specks. It uses a new Spray setting of the Soft flame style (Design › Mode), which turns any soft flame into specks.',
+        presets: ['amb-burnt-glow', 'amb-peach-lantern', 'amb-crimson-spray'],
       },
     ],
   },
