@@ -943,19 +943,20 @@ function bloomPhoto(id, name, pic, colors, o = {}) {
 
 function flutedPreset(id, name, points, groups, g = {}, o = {}) {
   return {
-    id, name, tags: ['new', 'fluted', 'glass', ...(o.tags || [])], added: '2026-10-13',
+    id, name, tags: ['new', 'fluted', 'glass', ...(o.tags || [])], added: o.added || '2026-10-13',
     state: {
-      gradient: { space: 'oklab', stops: stops(points.map(([c, x, y], i) => [i / (points.length - 1), c, x, y])) },
+      gradient: { space: 'oklab', stops: stops(points.map(([c, x, y], i) => [o.at ? o.at[i] : i / (points.length - 1), c, x, y])) },
       shape: o.shape || { mode: 'mesh', meshSoftness: o.soft ?? 1.5, zoom: 1, wrap: 'clamp', repeat: 1, cx: 0.5, cy: 0.5 },
-      distort: { warp: 0, liquid: 0 },
+      distort: { warp: 0, liquid: 0, ...(o.distort || {}) },
       glass: { style: 'reeded', count: 30, strength: 4, curve: 0.1, light: 2, shadow: 1, angle: 0, wave: 0, irregular: 0.2, sway: 0.02, swayCycles: 1, ...g },
-      effects: { grain: o.grain ?? 0.03, glow: o.glow ?? 0.25, glowThreshold: 0.5, vignette: o.vignette ?? 0.05 },
+      effects: { grain: o.grain ?? 0.03, ...(o.grainSize ? { grainSize: o.grainSize } : {}), glow: o.glow ?? 0.25, glowThreshold: 0.5, vignette: o.vignette ?? 0.05 },
       anim: { evolve: 0, drift: 0, duration: 12 },
     },
     controls: [
       ...groups.map(([label, idx]) => C.stops(idx, label)),
       C.int('glass.count', 'Ribs', 4, 90), C.num('glass.strength', 'Stretch', 0, 8), C.num('glass.light', 'Rib light', 0, 3),
       C.num('glass.shadow', 'Rib shadow', 0, 1), C.num('glass.curve', 'Rib roundness', 0, 1.5), C.num('glass.wave', 'Slide', 0, 1.5),
+      ...(o.extra || []),
       ctl.glow, ctl.grain,
       ...reedMotion.filter((c) => c.path !== 'elements.0.floatY'),
     ],
@@ -1398,6 +1399,15 @@ const lumenRing = (look) => (x, y, size, o = {}) => ({ type: 'rings', x, y, size
 const violetRing = lumenRing({ width: 0.0014, inner: 0.025, outer: 0.006, innerGlow: 1.15, outerGlow: 0.3, line: 1, color: '#ffd9f2', glowColor: '#8a3cc4' });
 const steelRing = lumenRing({ width: 0.0016, inner: 0.035, outer: 0.03, innerGlow: 1.2, outerGlow: 0.25, line: 1.1, color: '#eef4fa', glowColor: '#5d7f9e' });
 // Customize for them: the reeds, then how they move.
+// A smooth band through fluted glass (the ribs fade out toward it): where it is, how wide, how softly.
+const FLUTE_VEIL = [
+  C.num('glass.maskX', 'Smooth band', 0, 1, 0.005, { hint: 'Where the ribs fade into smooth glass' }),
+  C.num('glass.maskH', 'Band width', 0, 1, 0.005), C.num('glass.maskFeather', 'Band softness', 0.02, 1.2, 0.005),
+];
+// A peak of light behind fluted glass: bands of color (stops, top to bottom) lifted in the middle.
+const PEAK_AT = [0, 0.3, 0.42, 0.52, 0.62, 0.7, 0.77, 0.85, 0.93, 1];
+const PEAK_SHAPE = { mode: 'curves', combine: 'add', angle: 0, zoom: 1, wrap: 'clamp', curveSmooth: true, tone: [[0, 0], [1, 1]], curveX: [[0, 0], [0.24, 0.05], [0.5, 0.32], [0.76, 0.05], [1, 0]], curveY: [[0, 0], [1, 1]] };
+const SPIRE_CTL = [C.num('glass.spire', 'Spires', 0, 1.5, 0.01, { hint: 'Draws the soft edges behind the glass into tall thin spikes at each seam' })];
 const reedMotion = [
   C.head('Motion', onMotion),
   C.num('glass.sway', 'Sway', 0, 0.15, 0.001, { when: onMotion, hint: 'The light behind the glass sways in a figure of eight, so its lines roll through the reeds' }),
@@ -2682,6 +2692,29 @@ export const SCENE_PRESETS = [
     [['Center', [0, 1]], ['Violet', [2, 3]], ['Light', [4]]], { count: 30, light: 1.6, shadow: 0.9 }, { shape: { mode: 'radial', cx: 0.5, cy: 0.4, scale: 0.95 }, vignette: 0 }),
   flutedPreset('fluted-tiger', 'Tiger Flute', [['#ff6a00', 0.3, 0.02], ['#ff7a10', 0.8, 0.12], ['#f0f0f0', 0.62, 0.32], ['#0e1216', 0.22, 0.4], ['#c4c4c4', 0.18, 0.6], ['#3a3e44', 0.72, 0.58], ['#ff6a00', 0.5, 0.86], ['#e64e00', 0.5, 1.0]],
     [['Orange', [0, 1, 6, 7]], ['White', [2, 4]], ['Black', [3, 5]]], { count: 64, wave: 0.18, slideSpeed: 1 }),
+  // (After the user's second set of references: fine ribs fading into a smooth grainy middle, a
+  // peak of light, a pink pane, wide ribs that draw the light into tall spikes.)
+  flutedPreset('fluted-crimson-veil', 'Crimson Veil', [['#160505', 0.08, 0.1], ['#ee3c26', 0.86, 0.1], ['#f4483c', 0.1, 0.42], ['#b21c2a', 0.5, 0.32], ['#120707', 0.88, 0.46], ['#f78c7c', 0.06, 0.92], ['#d62e46', 0.5, 0.86], ['#3a0a10', 0.94, 0.88]],
+    [['Red', [1, 2, 6]], ['Blush', [5]], ['Deep red', [3]], ['Black', [0, 4, 7]]], { count: 64, strength: 3.2, light: 2.4, shadow: 1, curve: 0.25, irregular: 0, maskShape: 'band', maskAngle: 90, maskInvert: true, maskX: 0.54, maskH: 0.16, maskFeather: 0.3, maskBevel: 0 },
+    { added: '2026-11-12', soft: 1.6, grain: 0.16, grainSize: 1.5, glow: 0.12, vignette: 0, extra: FLUTE_VEIL }),
+  flutedPreset('fluted-blue-peak', 'Blue Peak', [['#000000'], ['#000000'], ['#041c58'], ['#0a58c4'], ['#2c9fe2'], ['#9ccdf0'], ['#ecd6e4'], ['#f58a96'], ['#f04452'], ['#b81c34']],
+    [['Night', [0, 1]], ['Blue', [2, 3]], ['Sky', [4, 5]], ['Light', [6]], ['Red', [7, 8, 9]]], { count: 64, strength: 2.4, light: 1, shadow: 0.6, curve: 0.2, irregular: 0 },
+    { added: '2026-11-12', at: PEAK_AT, shape: PEAK_SHAPE, grain: 0.07, glow: 0.1, vignette: 0 }),
+  flutedPreset('fluted-pink-pane', 'Pink Pane', [['#ff62a6', 0.1, 0.06], ['#ff8cbc', 0.8, 0.08], ['#ff9cc8', 0.3, 0.3], ['#c23c68', 0.72, 0.4], ['#f26a9c', 0.2, 0.56], ['#ffe6cc', 0.9, 0.62], ['#e8467e', 0.14, 0.9], ['#ffd8c0', 0.62, 0.9], ['#fff0dc', 0.95, 0.95]],
+    [['Pink', [0, 1, 2, 4]], ['Rose', [3, 6]], ['Cream', [5, 7, 8]]], { count: 56, strength: 3.4, light: 1.1, shadow: 0.6, curve: 0.3, irregular: 0.1, wave: 0.7, tilt: 0.6 },
+    { added: '2026-11-12', soft: 1.5, grain: 0.06, glow: 0.12, vignette: 0 }),
+  flutedPreset('fluted-periwinkle', 'Periwinkle Spires', [['#aeb6d4', 0.1, 0.04], ['#f6e6d2', 0.74, 0.1], ['#f8ecd8', 0.95, 0.22], ['#6c80cc', 0.2, 0.3], ['#586e9c', 0.6, 0.34], ['#5a72c8', 0.3, 0.52], ['#f2e6da', 0.9, 0.5], ['#8494d4', 0.1, 0.72], ['#cce8e6', 0.6, 0.66], ['#566a86', 0.72, 0.78], ['#b4a4e4', 0.2, 0.96], ['#d2ecea', 0.9, 0.92]],
+    [['Periwinkle', [3, 5, 7]], ['Slate', [0, 4, 9]], ['Cream', [1, 2, 6]], ['Aqua', [8, 11]], ['Lilac', [10]]], { count: 26, strength: 5, light: 0.25, shadow: 0.3, curve: 0.9, irregular: 0.3, wave: 0.35, spire: 0.9 },
+    { added: '2026-11-12', soft: 1.2, grain: 0.07, glow: 0.1, vignette: 0, tags: ['lightgrid'], extra: SPIRE_CTL }),
+  flutedPreset('fluted-aurora-peak', 'Aurora Peak', [['#000000'], ['#000000'], ['#042e2a'], ['#0a8a6a'], ['#3cd8a8'], ['#a8f0d0'], ['#f4fbe4'], ['#d0b0f8'], ['#9a5cf0'], ['#4a1aa8']],
+    [['Night', [0, 1]], ['Green', [2, 3]], ['Mint', [4, 5]], ['Light', [6]], ['Violet', [7, 8, 9]]], { count: 64, strength: 2.4, light: 1, shadow: 0.6, curve: 0.2, irregular: 0 },
+    { added: '2026-11-12', at: PEAK_AT, shape: PEAK_SHAPE, grain: 0.07, glow: 0.1, vignette: 0 }),
+  flutedPreset('fluted-solar-veil', 'Solar Veil', [['#0e0803', 0.08, 0.1], ['#f29a1c', 0.86, 0.1], ['#f6ae2c', 0.1, 0.42], ['#b8540c', 0.5, 0.32], ['#0c0703', 0.88, 0.46], ['#fbe2a0', 0.06, 0.92], ['#e87a14', 0.5, 0.86], ['#2e1404', 0.94, 0.88]],
+    [['Amber', [1, 2, 6]], ['Glow', [5]], ['Copper', [3]], ['Black', [0, 4, 7]]], { count: 64, strength: 3.2, light: 2.4, shadow: 1, curve: 0.25, irregular: 0, maskShape: 'band', maskAngle: 90, maskInvert: true, maskX: 0.54, maskH: 0.16, maskFeather: 0.3, maskBevel: 0 },
+    { added: '2026-11-12', soft: 1.6, grain: 0.16, grainSize: 1.5, glow: 0.12, vignette: 0, extra: FLUTE_VEIL }),
+  flutedPreset('fluted-mint-spires', 'Mint Spires', [['#0c2a26', 0.1, 0.04], ['#e8f6d8', 0.74, 0.1], ['#f2fae0', 0.95, 0.22], ['#1c8a72', 0.2, 0.3], ['#0e4a44', 0.6, 0.34], ['#16a080', 0.3, 0.52], ['#eaf6dc', 0.9, 0.5], ['#3ab89a', 0.1, 0.72], ['#f4dcc0', 0.6, 0.66], ['#0c3a36', 0.72, 0.78], ['#f0b890', 0.2, 0.96], ['#fae8cc', 0.9, 0.92]],
+    [['Mint', [3, 5, 7]], ['Deep green', [0, 4, 9]], ['Light', [1, 2, 6]], ['Sand', [8, 11]], ['Peach', [10]]], { count: 26, strength: 5, light: 0.25, shadow: 0.3, curve: 0.9, irregular: 0.3, wave: 0.35, spire: 0.9 },
+    { added: '2026-11-12', soft: 1.2, grain: 0.07, glow: 0.1, vignette: 0, extra: SPIRE_CTL }),
   reliefPreset('navy-wells', 'Navy Wells', RELIEF.NAVY, 1, { layout: 'wells', scale: 0.5, depth: 0.6, warm: 0.9, gloss: 0.6, glow: 0.5, height: 0.5, swing: 0.5, flow: 0.5 }, { glow: 0.12 }),
   reliefPreset('copper-wells', 'Copper Wells', RELIEF.COPPER, 5, { layout: 'wells', scale: 0.5, depth: 0.6, warm: 0.9, gloss: 0.6, glow: 0.5, height: 0.5, swing: 0.5, flow: 0.5 }, { glow: 0.12 }),
   reliefPreset('silver-wells', 'Silver Wells', RELIEF.SILVER, 2, { layout: 'wells', scale: 0.55, depth: 0.55, warm: 0.8, gloss: 0.65, glow: 0.4, height: 0.45, swing: 0.5, flow: 0.5 }, { glow: 0.12 }),

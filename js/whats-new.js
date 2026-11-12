@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-12-all',
+    date: '2026-11-12',
+    title: 'New fluted glass: veils, peaks and spires',
+    summary: 'Seven new Fluted glass presets: fine ribs fading into a smooth, grainy middle, a peak of light rising behind the glass, a pink pane, and wide reeds that draw the light into tall spires.',
+    items: [
+      {
+        icon: 'layers', tone: 'rose', title: 'Fluted glass: 7 new presets',
+        short: 'Fine ribs fading into a smooth grainy middle, a peak of light behind the glass, a pink pane, and reeds that pull the light into tall spires.',
+        text: 'Seven new presets in Fluted glass, made after your references. Crimson Veil and Solar Veil: fine ribs in red or amber that fade into a smooth, grainy band down the middle (in Customize: where the band is, how wide and how soft). Blue Peak and Aurora Peak: bands of color rising to a peak behind the glass, black at the top, a pale light in the middle. Pink Pane: hot pink, rose and cream behind slanted ribs. Periwinkle Spires and Mint Spires: wide reeds with a new setting, Spires, that draws every soft edge behind the glass into tall thin spikes of light at the seams (also in Design › Glass for reeded glass). The light behind the glass sways slowly, so the bands roll through the ribs; change every color, the number of ribs and how much they stretch the light.',
+        presets: ['fluted-crimson-veil', 'fluted-blue-peak', 'fluted-periwinkle', 'fluted-pink-pane', 'fluted-aurora-peak', 'fluted-mint-spires'],
+      },
+    ],
+  },
+  {
     id: '2026-11-08-all',
     date: '2026-11-08',
     title: 'Flower blur, Line fields, colors from one color, and tidier presets',

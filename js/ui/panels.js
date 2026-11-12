@@ -456,6 +456,7 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'glass.irregular', label: 'Irregular', min: 0, max: 1, step: 0.01, when: glassIs('ribs', 'waves', 'rings', 'tiles', 'diamonds'), hint: 'Uneven, hand-made widths' }),
       slider(store, { path: 'glass.irregular', label: 'Uneven slide', min: 0, max: 1, step: 0.01, when: (s) => glassIs('reeded')(s) && s.glass.wave > 0, hint: 'Some reeds slide more than others' }),
       slider(store, { path: 'glass.tilt', label: 'View angle', min: -1, max: 1, step: 0.01, when: glassIs('reeded'), hint: 'Looks at the reeds from one side: one edge of each reed bends hard, the other gently' }),
+      slider(store, { path: 'glass.spire', label: 'Spires', min: 0, max: 1.5, step: 0.01, when: glassIs('reeded'), hint: 'Draws soft edges behind the glass into tall thin spikes at each seam' }),
       subhead('Light', { when: (s) => glassOn(s) && !glassIs('clear')(s) }),
       slider(store, { path: 'glass.light', label: 'Highlight', min: -1, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s) }),
       slider(store, { path: 'glass.shadow', label: 'Edge shadow', min: 0, max: 1, step: 0.01, when: (s) => glassOn(s) && !glassIs('frosted', 'clear')(s) }),
