@@ -39,7 +39,7 @@ const GROUPS = [
   ['dots+sparkle', 'Dots, bokeh & sparkle'], ['jewel+sorbet', 'Jewel & sorbet pastel'], ['waves', 'Pastel waves'], ['y2k+3d+bubbles', 'Y2K, 3D & bubbles'],
   ['ink', 'Watercolor ink'], ['coastal+sea', 'Coastal & sea'], ['ambience', 'Ambience'], ['rust', 'Rusted horizon'], ['earth', 'Earth tone'],
   ['neutrals+cafe', 'Neutral & café'], ['shadow', 'Shadow'], ['grid', 'Grid & line'], ['film', 'Film grain'], ['gradient', 'Gradient'],
-  ['grunge', 'Grunge texture'], ['analog', 'Analog texture'], ['dither', 'Dither dots'], ['linefield', 'Line field'], ['blooms', 'Blurred flower'], ['everyday+clean', 'Everyday & minimal'],
+  ['grunge', 'Grunge texture'], ['analog', 'Analog texture'], ['dither', 'Dither dots'], ['linefield', 'Line field'], ['blooms', 'Blurred flower'], ['flame', 'Velvet flame'], ['everyday+clean', 'Everyday & minimal'],
 ];
 const GENERIC = new Set(['gradient', 'everyday', 'clean', 'styles', 'signature', 'type', 'film']);
 const PER_DAY = Number(arg('per-day')) || 15;

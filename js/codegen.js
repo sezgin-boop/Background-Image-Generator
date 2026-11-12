@@ -1149,6 +1149,11 @@ export function aiPrompt(state, m, target = 'image') {
       const where = { meadow: 'a few flowers scattered across', bouquet: 'a bouquet of flowers', close: 'one or two flowers close to the lens' }[k.layout] || 'flowers';
       return `a dreamy photograph of ${where}, cosmos and dahlias with soft layered petals and warm centers on long stems, shot with intentional camera movement so they swirl and blur, pastel light background, soft focus, film grain`;
     })(),
+    flame: (() => {
+      const k = state.style?.flame || {};
+      const shape = { plume: 'a soft flame rising like smoke', ribbons: 'liquid ribbons of light folding like marbled ink', wave: 'one glowing band of light along a slow wave', bloom: 'a soft glowing bloom of color', tongues: 'a glow rising in soft tongues of flame' }[k.layout] || 'a soft flame';
+      return `an abstract blurred gradient: ${shape}, heavily out of focus with a bright core, a colored body and a wide halo melting into the ground, strong film grain, moody premium wallpaper`;
+    })(),
     linefield: (() => {
       const k = state.style?.linefield || {};
       const field = { waves: 'flowing along slow S-shaped waves, lit in broad diagonal bands', swirl: 'curving round a swirl like a vortex, lit in spiral arms', flow: 'following a soft noise flow field, lit in drifting clouds', burst: 'pointing out from a center like rays, lit in turning beams' }[k.layout] || 'following a flowing field';

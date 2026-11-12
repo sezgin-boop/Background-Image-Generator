@@ -9,9 +9,15 @@ export const RELEASES = [
   {
     id: '2026-11-12-all',
     date: '2026-11-12',
-    title: 'New fluted glass: veils, peaks and spires',
-    summary: 'Seven new Fluted glass presets: fine ribs fading into a smooth, grainy middle, a peak of light rising behind the glass, a pink pane, and wide reeds that draw the light into tall spires.',
+    title: 'Velvet flames, and new fluted glass',
+    summary: 'A new group, Velvet flames: 13 soft flames, smoke and liquid light under film grain, in a new Soft flame style. And seven new Fluted glass presets: veils, peaks and spires.',
     items: [
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Velvet flames: 13 new presets',
+        short: 'Soft flames, smoke and liquid light under film grain: a pink flame on indigo, teal marbling, a cream wave, red tongues under a pale sky.',
+        text: 'A new group, Velvet flames, made after your references of grainy, blurred flames and liquid gradients: Orchid Flame (pink on indigo), Opal Smoke (pastel smoke on black), Ember Signal (red and periwinkle), Solar Tongues (red tongues under a cream sky), Tidal Marble (cream ribbons folding through teal), Moon Wave (one pale wave of light), Indigo Drift, Blue Limb (the lit edge of a planet), Rust Tulip, Emerald Plume, Gilded Ribbons, Rose Wave and Cobalt Tongues. They use a new style, Soft flame (Design › Mode): one soft shape of light (a plume, ribbons, a wave, a bloom or tongues) melted into smoke by a slow flowing warp. It is drawn soft, with no blur to wait for, so it plays smoothly even on a slow computer. In Customize: every color from the ground to the core, the shape, its size, width and reach, softness, how small the core is, turbulence, the wisps, color drift, lean, grain, and in motion how far the smoke flows and sways. Each loops seamlessly.',
+        presets: ['flame-orchid', 'flame-teal-marble', 'flame-solar-tongues', 'flame-moon-wave', 'flame-blue-limb', 'flame-opal-smoke'],
+      },
       {
         icon: 'layers', tone: 'rose', title: 'Fluted glass: 7 new presets',
         short: 'Fine ribs fading into a smooth grainy middle, a peak of light behind the glass, a pink pane, and reeds that pull the light into tall spires.',
@@ -1293,6 +1299,7 @@ export const LATEST = RELEASES[0].id;
 const FEATURES = {
   dither: '2026-11-02',
   linefield: '2026-11-08',
+  flame: '2026-11-12',
   blooms: '2026-11-08',
   onecolor: '2026-11-08',
   'grid-marks': '2026-10-05',

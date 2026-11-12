@@ -886,6 +886,44 @@ function linefieldPreset(id, name, colors, p = {}, o = {}) {
   };
 }
 
+// Soft flames ("Velvet flames"): one soft shape of light melted into smoke by a slow warp, under
+// heavy film grain (after the user's references: a pink flame on indigo, pastel smoke on black, red
+// tongues under a cream sky, teal marbling, a cream wave, a blue limb of light). The Soft flame
+// style draws it soft, so there is no blur pass. list: [place in the gradient, color, name], from
+// the ground to the core; k: the style's settings.
+const FLAME_LAYOUTS = [['plume', 'Plume'], ['ribbons', 'Ribbons'], ['wave', 'Wave'], ['bloom', 'Bloom'], ['tongues', 'Tongues']].map(([value, label]) => ({ value, label }));
+const flIs = (...list) => (s) => list.includes(s.style.flame.layout);
+function flamePreset(id, name, list, k = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'flame', 'gradient', ...(o.tags || [])], added: '2026-11-12',
+    state: {
+      gradient: { space: 'oklab', stops: stops(list.map(([pos, c]) => [pos, c])) },
+      shape: { mode: 'flame', zoom: 1 },
+      style: { flame: { layout: 'plume', size: 1, softness: 0.5, turbulence: 1, detail: 1.2, stretch: 2, lean: 0, width: 0.3, seed: 3, cx: 0.5, cy: 0.5, contrast: 1, vary: 0.3, count: 3, reach: 1, sway: 1, flow: 1, ...k } },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: o.grain ?? 0.2, grainSize: o.grainSize ?? 1.4, grainMono: true, glow: o.glow ?? 0, glowThreshold: 0.6, soft: 0, chroma: 0, vignette: o.vignette ?? 0, ...(o.effects || {}) },
+      anim: { evolve: 0, drift: 0, duration: o.duration ?? 14 },
+      ...(o.state || {}),
+    },
+    controls: [
+      ...list.map(([, , label], i) => C.stop(i, label)),
+      C.seg('style.flame.layout', 'Shape', FLAME_LAYOUTS),
+      C.num('style.flame.size', 'Size', 0.3, 3), C.num('style.flame.width', 'Width', 0.03, 1.5), C.num('style.flame.reach', 'Reach', 0.05, 3, 0.01, { hint: 'How long the plume is, how high the wave or the tongues go, how tall the bloom is', when: (s) => !flIs('ribbons')(s) }),
+      C.num('style.flame.count', 'Count', 0, 8, 0.05, { hint: 'Ribbons, waves across, lobes or tongues', when: (s) => !flIs('plume')(s) }),
+      C.num('style.flame.softness', 'Softness', 0, 1.5), C.num('style.flame.contrast', 'Core', 0.2, 3, 0.01, { hint: 'Lower lets the core spread; higher keeps it small in a wide halo' }),
+      C.num('style.flame.turbulence', 'Turbulence', 0, 3, 0.01, { hint: 'How far the flow bends the shape' }),
+      C.num('style.flame.detail', 'Wisp size', 0.3, 4, 0.01, { hint: 'Higher makes smaller, busier wisps' }), C.num('style.flame.stretch', 'Wisp height', 0.3, 5),
+      C.num('style.flame.vary', 'Color drift', 0, 1), C.num('style.flame.lean', 'Lean', -180, 180, 1, { unit: '°' }),
+      C.num('style.flame.cx', 'Move across', -0.2, 1.2), C.num('style.flame.cy', 'Move down', -0.4, 1.4),
+      C.int('style.flame.seed', 'Seed', 0, 60), ctl.grain, C.num('effects.grainSize', 'Grain size', 0.5, 3),
+      C.head('Motion', onMotion),
+      C.num('style.flame.flow', 'Flow', 0, 3, 0.01, { when: onMotion, hint: 'How far the smoke moves over the loop' }),
+      C.num('style.flame.sway', 'Sway', 0, 3, 0.01, { when: onMotion }),
+      ctl.speed,
+    ],
+  };
+}
+
 // Flower blur: real-looking photographs of flowers shot with intentional camera movement (made for
 // Hueloop to match the user's references: blurred cosmos and dahlias), each the preset's own picture
 // (pictures/flower-*.webp, js/layers.js), brought to life by Hueloop: a gentle breathing zoom and
@@ -1497,6 +1535,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'flame', label: 'Velvet flames' },
   { id: 'blooms', label: 'Flower blur' },
   { id: 'linefield', label: 'Line fields' },
   { id: 'dither', label: 'Dither dots' },
@@ -2715,6 +2754,33 @@ export const SCENE_PRESETS = [
   flutedPreset('fluted-mint-spires', 'Mint Spires', [['#0c2a26', 0.1, 0.04], ['#e8f6d8', 0.74, 0.1], ['#f2fae0', 0.95, 0.22], ['#1c8a72', 0.2, 0.3], ['#0e4a44', 0.6, 0.34], ['#16a080', 0.3, 0.52], ['#eaf6dc', 0.9, 0.5], ['#3ab89a', 0.1, 0.72], ['#f4dcc0', 0.6, 0.66], ['#0c3a36', 0.72, 0.78], ['#f0b890', 0.2, 0.96], ['#fae8cc', 0.9, 0.92]],
     [['Mint', [3, 5, 7]], ['Deep green', [0, 4, 9]], ['Light', [1, 2, 6]], ['Sand', [8, 11]], ['Peach', [10]]], { count: 26, strength: 5, light: 0.25, shadow: 0.3, curve: 0.9, irregular: 0.3, wave: 0.35, spire: 0.9 },
     { added: '2026-11-12', soft: 1.2, grain: 0.07, glow: 0.1, vignette: 0, extra: SPIRE_CTL }),
+  // ---- Velvet flames: soft flames, smoke and liquid light under film grain (the Soft flame style).
+  flamePreset('flame-orchid', 'Orchid Flame', [[0, '#05031a', 'Night'], [0.3, '#1c1456', 'Indigo'], [0.55, '#6c3a9c', 'Violet'], [0.76, '#c45aa2', 'Magenta'], [0.92, '#f08cb2', 'Pink'], [1, '#f9c4cc', 'Core']],
+    { layout: 'plume', lean: -30, width: 0.24, reach: 1.2, size: 0.85, softness: 1, turbulence: 1.8, detail: 1.4, stretch: 2.6, cx: 0.47, cy: 0.5, contrast: 0.85, vary: 0.5, seed: 5 }),
+  flamePreset('flame-opal-smoke', 'Opal Smoke', [[0, '#030304', 'Black'], [0.3, '#141e4a', 'Deep blue'], [0.5, '#5a9ad8', 'Blue'], [0.68, '#c48ad2', 'Lilac'], [0.86, '#f09aa2', 'Pink'], [1, '#f6b496', 'Salmon']],
+    { layout: 'bloom', count: 0, lean: 35, width: 0.4, reach: 0.8, softness: 1, turbulence: 2.4, detail: 0.9, stretch: 1.2, cx: 0.52, cy: 0.5, contrast: 0.85, vary: 0.8, seed: 12 }),
+  flamePreset('flame-ember-signal', 'Ember Signal', [[0, '#060607', 'Black'], [0.3, '#7a1612', 'Deep red'], [0.54, '#e23c1a', 'Red'], [0.72, '#f28a4c', 'Orange'], [0.9, '#9a96e0', 'Periwinkle'], [1, '#b6c0f6', 'Core']],
+    { layout: 'plume', lean: 8, width: 0.3, reach: 1.6, softness: 0.8, turbulence: 1.3, detail: 1.3, stretch: 3, cx: 0.5, cy: 0.58, contrast: 1.3, vary: 0.6, seed: 21 }),
+  flamePreset('flame-solar-tongues', 'Solar Tongues', [[0, '#f7df9e', 'Sky'], [0.24, '#f5a85c', 'Glow'], [0.42, '#ea432b', 'Flame'], [0.6, '#b62a22', 'Ember'], [0.8, '#5c1a30', 'Plum'], [1, '#371836', 'Shade']],
+    { layout: 'tongues', count: 2.6, reach: 0.36, width: 0.22, softness: 0.7, turbulence: 1.4, detail: 1.4, stretch: 3, cy: 0.56, contrast: 1, vary: 0.3, seed: 7 }),
+  flamePreset('flame-teal-marble', 'Tidal Marble', [[0, '#0b1a32', 'Deep'], [0.36, '#165068', 'Teal'], [0.62, '#5a9aa2', 'Sea'], [0.84, '#b9cdb9', 'Foam'], [1, '#eedfb2', 'Cream']],
+    { layout: 'ribbons', count: 1.1, width: 0.22, softness: 0.55, turbulence: 2.2, detail: 1.1, stretch: 1.4, lean: 20, contrast: 1.25, vary: 0.25, seed: 9 }),
+  flamePreset('flame-moon-wave', 'Moon Wave', [[0, '#12161c', 'Night'], [0.15, '#34424f', 'Slate'], [0.4, '#8fb0cc', 'Haze'], [0.66, '#b9d0de', 'Mist'], [0.9, '#e9e2bc', 'Pale'], [1, '#f7e7a2', 'Light']],
+    { layout: 'wave', count: 1.7, reach: 0.46, width: 0.08, softness: 1.5, turbulence: 0.25, detail: 0.9, stretch: 1.5, cy: 0.46, contrast: 1.6, vary: 0.15, seed: 2 }),
+  flamePreset('flame-indigo-drift', 'Indigo Drift', [[0, '#3b1d27', 'Maroon'], [0.36, '#46284a', 'Plum'], [0.62, '#5a48a6', 'Violet'], [0.84, '#6878e0', 'Periwinkle'], [1, '#7e8ef4', 'Core']],
+    { layout: 'plume', lean: 162, width: 0.28, reach: 1.2, size: 1, softness: 0.9, turbulence: 1.4, detail: 1.1, stretch: 2.2, cx: 0.6, cy: 0.34, contrast: 1, vary: 0.35, seed: 14 }),
+  flamePreset('flame-blue-limb', 'Blue Limb', [[0, '#bcbcb6', 'Haze'], [0.2, '#7f9cc4', 'Sky'], [0.36, '#1f56ae', 'Blue'], [0.48, '#0a1a52', 'Navy'], [0.545, '#1c50b0', 'Rim blue'], [0.6, '#ece2cc', 'Light'], [0.655, '#f28c1c', 'Fire'], [0.7, '#3a0c06', 'Shadow'], [1, '#120303', 'Planet']],
+    { layout: 'bloom', count: 0, width: 1, reach: 1, softness: 0.3, turbulence: 0.04, detail: 0.8, stretch: 1, cx: 0.12, cy: 1.2, contrast: 1, vary: 0, seed: 4, sway: 0.5 }, { grain: 0.26 }),
+  flamePreset('flame-rust-tulip', 'Rust Tulip', [[0, '#a9d2e2', 'Sky'], [0.16, '#f3f3f1', 'Paper'], [0.36, '#f1ece8', 'Paper light'], [0.58, '#d8a294', 'Blush'], [0.78, '#a2432f', 'Rust'], [1, '#7c2618', 'Core']],
+    { layout: 'bloom', count: 3, width: 0.17, reach: 1.5, softness: 1, turbulence: 0.5, detail: 1.1, stretch: 1.6, cy: 0.52, contrast: 0.75, vary: 0.3, seed: 6 }, { grain: 0.28 }),
+  flamePreset('flame-emerald-plume', 'Emerald Plume', [[0, '#020605', 'Black'], [0.3, '#06302a', 'Pine'], [0.55, '#0e8a64', 'Emerald'], [0.78, '#5adca0', 'Mint'], [0.93, '#c8f4c4', 'Pale'], [1, '#f6fbdc', 'Core']],
+    { layout: 'plume', lean: 24, width: 0.22, reach: 1.3, size: 0.85, softness: 1, turbulence: 1.7, detail: 1.5, stretch: 2.8, cx: 0.5, cy: 0.52, contrast: 1.1, vary: 0.45, seed: 31 }),
+  flamePreset('flame-gilded-ribbons', 'Gilded Ribbons', [[0, '#070504', 'Black'], [0.36, '#3a2208', 'Bronze'], [0.62, '#a86a14', 'Amber'], [0.84, '#f0bc4a', 'Gold'], [1, '#fdf0c0', 'Light']],
+    { layout: 'ribbons', count: 1.3, width: 0.2, softness: 0.5, turbulence: 2.4, detail: 1, stretch: 1.8, lean: -25, contrast: 1.6, vary: 0.3, seed: 17 }),
+  flamePreset('flame-rose-wave', 'Rose Wave', [[0, '#1c0a1c', 'Plum'], [0.3, '#5a1c44', 'Wine'], [0.58, '#d0527a', 'Rose'], [0.84, '#f6a48c', 'Peach'], [1, '#fde6c4', 'Light']],
+    { layout: 'wave', count: 2, reach: 0.4, width: 0.1, softness: 1.1, turbulence: 0.9, detail: 1, stretch: 1.6, lean: -12, cy: 0.5, contrast: 1, vary: 0.3, seed: 8 }),
+  flamePreset('flame-cobalt-tongues', 'Cobalt Tongues', [[0, '#e4ecf4', 'Sky'], [0.24, '#9ec4f0', 'Ice'], [0.44, '#2a6ae0', 'Cobalt'], [0.62, '#1430a0', 'Deep blue'], [0.82, '#0a0e3a', 'Night'], [1, '#04040e', 'Shade']],
+    { layout: 'tongues', count: 2.2, reach: 0.4, width: 0.22, softness: 0.7, turbulence: 1.6, detail: 1.3, stretch: 3.2, cy: 0.72, contrast: 1, vary: 0.3, seed: 25 }),
   reliefPreset('navy-wells', 'Navy Wells', RELIEF.NAVY, 1, { layout: 'wells', scale: 0.5, depth: 0.6, warm: 0.9, gloss: 0.6, glow: 0.5, height: 0.5, swing: 0.5, flow: 0.5 }, { glow: 0.12 }),
   reliefPreset('copper-wells', 'Copper Wells', RELIEF.COPPER, 5, { layout: 'wells', scale: 0.5, depth: 0.6, warm: 0.9, gloss: 0.6, glow: 0.5, height: 0.5, swing: 0.5, flow: 0.5 }, { glow: 0.12 }),
   reliefPreset('silver-wells', 'Silver Wells', RELIEF.SILVER, 2, { layout: 'wells', scale: 0.55, depth: 0.55, warm: 0.8, gloss: 0.65, glow: 0.4, height: 0.45, swing: 0.5, flow: 0.5 }, { glow: 0.12 }),

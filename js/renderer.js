@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27, flame: 28 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -19,6 +19,7 @@ export class Renderer {
   static DITHER_LAYOUTS = { ribbon: 0, glows: 1, waves: 2, ripples: 3, orb: 4 };
   static LINEFIELD_LAYOUTS = { waves: 0, swirl: 1, flow: 2, burst: 3 };
   static BLOOM_LAYOUTS = { meadow: 0, bouquet: 1, close: 2 };
+  static FLAME_LAYOUTS = { plume: 0, ribbons: 1, wave: 2, bloom: 3, tongues: 4 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -3418,6 +3419,85 @@ vec3 linefieldView(vec2 p, out float tv) {
   tv = best;
   return col;
 }
+// Soft flame: one soft shape of light (a plume, liquid ribbons, a wave, a bloom or a row of tongues)
+// melted into smoke by a slow flowing warp, after the user's references of grainy, blurred flames
+// and liquid gradients. Soft by construction (no blur pass), so it is quick; the film grain does
+// the rest. It returns a place in the gradient: its first color is the ground, its last the core.
+// u_style: [0] layout (0 plume, 1 ribbons, 2 wave, 3 bloom, 4 tongues), size, softness, turbulence.
+// [1] wisp scale, stretch (how tall the wisps are), lean (radians), width. [2] seed, center x,
+// center y, contrast. [4] color drift, count, reach, sway. [5] flow: how far the warp moves over
+// the loop (its noise leans one way and back, and drifts round a small circle, so it ends where
+// it began).
+vec3 flameView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  vec4 S4 = u_style[4];
+  int lay = int(S0.x + 0.5);
+  float ph = u_style[3].y;
+  float fl = u_style[5].x;
+  float al = 0.25 * fl * sin(ph);
+  float al2 = 0.35 * fl * sin(ph + 1.3);
+  // The shape's own space: centered where it sits, y up, leaned and sized.
+  vec2 q = vec2(p.x - (S2.y - 0.5) * u_aspect, (S2.z - 0.5) - p.y);
+  q = rot(S1.z) * q / max(S0.y, 0.05);
+  q += S4.w * 0.035 * vec2(sin(ph), 0.5 * sin(2.0 * ph));
+  // The warp: tall slow wisps, and a finer layer riding on them.
+  vec2 sd = vec2(S2.x * 1.37, S2.x * -2.11);
+  vec2 w = q * S1.x;
+  w.y /= max(S1.y, 0.2);
+  w += 0.04 * fl * vec2(cos(ph), sin(ph));
+  vec2 g;
+  vec2 d1 = vec2(psrd(w + sd + vec2(3.1, 7.7), al, g), psrd(w + sd + vec2(-11.3, 5.2), al + 1.7, g));
+  vec2 w2 = (w + 0.5 * d1) * 2.2;
+  vec2 d2 = vec2(psrd(w2 + sd + 19.0, al2 + 0.6, g), psrd(w2 + sd - 23.0, al2 + 2.9, g));
+  vec2 qq = q + S0.w * (0.3 * d1 + 0.11 * d2);
+  float soft = 0.15 + 1.6 * S0.z;
+  float wd = max(S1.w, 0.02);
+  float f;
+  if (lay == 1) {
+    // Ribbons: bands of light across a slant, folded into marbling by the warp.
+    float u = (qq.y + 0.45 * qq.x) * max(S4.y, 0.25);
+    float tri = abs(fract(u) - 0.5) * 2.0;
+    f = 1.0 - tri / (wd * 2.0 * (1.0 + soft));
+  } else if (lay == 2) {
+    // Wave: one band of light along a sine.
+    float k = 3.14159265 * max(S4.y, 0.1);
+    float y0 = 0.5 * S4.z * sin(k * qq.x + S2.x);
+    float slope = 0.5 * S4.z * k * cos(k * qq.x + S2.x);
+    f = 1.0 - abs(qq.y - y0) / (sqrt(1.0 + slope * slope) * wd * (1.0 + soft));
+  } else if (lay == 3) {
+    // Bloom: a soft body, taller or wider by its reach, with lobes round its top.
+    vec2 e = qq * vec2(1.0, 1.0 / max(S4.z, 0.1));
+    float r = length(e);
+    float lob = S4.y > 0.5 ? 1.0 + 0.34 * cos(atan(e.x, e.y) * S4.y) * smoothstep(0.0, 1.0, r / wd) : 1.0;
+    f = 1.0 - r / (wd * lob * (1.0 + soft));
+  } else if (lay == 4) {
+    // Tongues: a glow from below whose top edge rises in rounded tongues of uneven height.
+    float x = qq.x * max(S4.y, 0.1);
+    float id = floor(x + 0.5);
+    float hgt = mix(0.4, 1.0, hash22(vec2(id, S2.x + 3.0)).x);
+    float fin = 1.0 - pow(abs(2.0 * (x - id)), 2.2);
+    float top = S4.z * hgt * fin;
+    f = 0.5 + 0.5 * (top - qq.y) / (wd * (1.0 + soft));
+  } else {
+    // Plume: a flame rising along its axis, round at the base and drawn out to a tip.
+    float len = max(S4.z, 0.05);
+    float s = clamp(qq.y / len + 0.5, 0.0, 1.0);
+    float r = wd * (0.16 + 0.84 * pow(1.0 - s, 0.75));
+    f = 1.0 - length(qq - vec2(0.0, clamp(qq.y, -0.5 * len, 0.5 * len))) / (r * (1.0 + soft));
+    // (The tip fades out rather than ending in a point.)
+    f *= 1.0 - smoothstep(0.72, 1.12, qq.y / len + 0.5);
+  }
+  f = clamp(f, 0.0, 1.0);
+  f = f * f * (3.0 - 2.0 * f);
+  f = pow(f, max(S2.w, 0.05));
+  // Color drift: the colors wander a little across the shape, most in its body.
+  if (S4.x > 0.0) f = clamp(f + S4.x * 1.4 * psrd(q * 1.3 + sd + 41.0, al2 + 0.4, g) * f * (1.0 - f), 0.0, 1.0);
+  tv = f;
+  return gradAt(curveAt(wrapT(f + u_offset), 2.0));
+}
+
 // Flower blur: flowers photographed through a soft, moving lens (after the user's reference of
 // blurred cosmos and dahlias): layered petals round a warm center, curved stems, soft bokeh, on a
 // pale ground. The flowers are drawn soft here; Distort's blur and motion blur (line, zoom or spin)
@@ -5268,6 +5348,10 @@ void main() {
 #if !defined(STYLE_ONLY) || STYLE_ONLY == 27
   } else if (u_mode == 27) {
     col = bloomsView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 28
+  } else if (u_mode == 28) {
+    col = flameView(p, tv);
 #endif
 #endif
   } else {
@@ -8567,6 +8651,13 @@ void main() {
       S.set([k.seed ?? 3, R.BLOOM_LAYOUTS[k.layout] ?? 0, k.variety ?? 0.6, k.heart ?? 1], 8);
       S.set([k.shiftX || 0, k.shiftY || 0, k.spread ?? 1, 0], 16);
       S.set([cyc(k.speed), k.sway ?? 1, k.bokeh ?? 0.5, 0], 20);
+    } else if (mode === 'flame' && st.flame) {
+      const k = st.flame;
+      S.set([R.FLAME_LAYOUTS[k.layout] ?? 0, k.size ?? 1, k.softness ?? 0.5, k.turbulence ?? 1], 0);
+      S.set([k.detail ?? 1.2, k.stretch ?? 2, (k.lean || 0) * rad, k.width ?? 0.3], 4);
+      S.set([k.seed ?? 3, k.cx ?? 0.5, k.cy ?? 0.5, k.contrast ?? 1], 8);
+      S.set([k.vary ?? 0.3, k.count ?? 3, k.reach ?? 1, k.sway ?? 1], 16);
+      S.set([k.flow ?? 1, 0, 0, 0], 20);
     } else if (mode === 'linefield' && st.linefield) {
       const k = st.linefield;
       S.set([R.LINEFIELD_LAYOUTS[k.layout] ?? 0, k.cell ?? 22, k.length ?? 0.75, k.weight ?? 2.2], 0);
