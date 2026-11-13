@@ -129,6 +129,25 @@ try {
   await fr.locator('#insert:has-text("Add to comp")').waitFor({ timeout: 90000 });
   check(true, 'the installed page loaded the panel’s code and its After Effects script from the site');
   check(!(await fr.locator('.pl-update').count()), 'an up-to-date panel isn’t asked to reinstall');
+  // A tall, narrow panel: the bar between the preview and the presets drags the presets bigger,
+  // keeps the Add button in reach, is remembered, and goes back on a double-click.
+  {
+    const bodyH = () => fr.locator('#body').evaluate((el) => el.getBoundingClientRect().height);
+    const h0 = await bodyH();
+    const bar = await fr.locator('#split').boundingBox();
+    await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2 - 40 * i);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    const h1 = await bodyH();
+    const btn = await fr.locator('#insert').boundingBox();
+    const tabs = await fr.locator('.pl-tabs').boundingBox();
+    check(h1 > h0 + 200 && btn && btn.y + btn.height <= tabs.y + 1, `the bar drags the presets bigger (${Math.round(h0)} → ${Math.round(h1)} px), Add to comp still in view`);
+    await fr.locator('#split').dblclick();
+    await page.waitForTimeout(300);
+    check(Math.abs((await bodyH()) - h0) < 2, 'a double-click on the bar puts it back');
+  }
   // Browsers without an H.264 encoder (Playwright's own Chromium) make JPEG sequences instead, with
   // no quick version first: both ways are checked, whichever this browser does.
   const avc = await page.evaluate(async () => typeof VideoEncoder === 'function' && (await VideoEncoder.isConfigSupported({ codec: 'avc1.42e01f', width: 640, height: 360, bitrate: 2e6, framerate: 10 })).supported);

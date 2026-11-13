@@ -350,7 +350,11 @@ async function main() {
     // As tall as the panel can spare: smaller in a short panel (which then scrolls), bigger beside
     // the presets in a wide one.
     const vh = window.innerHeight || 600;
-    const maxH = window.innerWidth >= 620 ? Math.max(110, Math.min(300, vh * 0.42)) : Math.max(96, Math.min(240, vh * (vh < 640 ? 0.26 : 0.3)));
+    let maxH = window.innerWidth >= 620 ? Math.max(110, Math.min(300, vh * 0.42)) : Math.max(96, Math.min(240, vh * (vh < 640 ? 0.26 : 0.3)));
+    // Made smaller by the bar under it: the preview gives up its height first (down to a strip),
+    // and only then does the rest of the stage scroll.
+    const capped = stageCap();
+    if (capped) maxH = Math.min(maxH, Math.max(64, capped - (box.scrollHeight - preview.offsetHeight)));
     let w = maxW;
     let hh = w / aspect;
     if (hh > maxH) {
@@ -370,6 +374,76 @@ async function main() {
   }
   new ResizeObserver(layoutPreview).observe(document.body);
   window.addEventListener('resize', layoutPreview);
+
+  // ---- The bar between the preview and the presets (a tall, narrow panel): drag it up to give the
+  // presets more room, down to give it back; double-click puts it back where it was. Remembered.
+  // (A short panel scrolls as one and a wide one puts them side by side, so it shows only here.)
+  function stageCap() {
+    const stage = preview.parentElement;
+    const on = splitOn() && stageH > 0;
+    stage.classList.toggle('sized', on);
+    stage.style.height = on ? `${Math.round(stageH)}px` : '';
+    return on ? stageH : 0;
+  }
+  const split = $('split');
+  const splitOn = () => split && getComputedStyle(split).display !== 'none';
+  let stageH = Number(read('hueloop:stageH')) || 0;
+  const stageLimits = () => {
+    const top = document.querySelector('.pl-top')?.offsetHeight || 46;
+    const tabs = document.querySelector('.pl-tabs')?.offsetHeight || 40;
+    // The stage keeps at least the button and a strip of preview; the presets keep at least a row.
+    return { min: 150, max: Math.max(150, (window.innerHeight || 600) - top - tabs - 150) };
+  };
+  const setStage = (h, save) => {
+    const { min, max } = stageLimits();
+    stageH = h ? Math.min(max, Math.max(min, h)) : 0;
+    layoutPreview();
+    if (save) write('hueloop:stageH', stageH ? String(Math.round(stageH)) : '');
+  };
+  if (split) {
+    let start = null;
+    split.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      split.setPointerCapture(e.pointerId);
+      start = { y: e.clientY, h: preview.parentElement.getBoundingClientRect().height };
+      split.classList.add('dragging');
+      document.body.classList.add('pl-resizing');
+    });
+    let pending = 0;
+    split.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const h = start.h + e.clientY - start.y;
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() => setStage(h, false));
+    });
+    const end = () => {
+      if (!start) return;
+      start = null;
+      split.classList.remove('dragging');
+      document.body.classList.remove('pl-resizing');
+      setStage(stageH, true);
+    };
+    split.addEventListener('pointerup', end);
+    split.addEventListener('pointercancel', end);
+    split.addEventListener('lostpointercapture', end);
+    split.addEventListener('dblclick', () => setStage(0, true));
+    split.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 80 : 24;
+      const now = preview.parentElement.getBoundingClientRect().height;
+      if (e.key === 'ArrowUp') setStage(now - step, true);
+      else if (e.key === 'ArrowDown') setStage(now + step, true);
+      else if (e.key === 'Home') setStage(stageLimits().min, true);
+      else if (e.key === 'End' || e.key === 'Escape') setStage(0, true);
+      else return;
+      e.preventDefault();
+    });
+    // A smaller panel than when it was set: keep the presets' row.
+    window.addEventListener('resize', () => {
+      if (stageH) setStage(stageH, false);
+    });
+    if (stageH) setStage(stageH, false);
+  }
   // The preview gives way to scrolling and to a slow graphics card: while the panel scrolls it
   // holds still, and when frames come slowly (a heavy design, like the Analog ones, in a panel whose
   // browser is slow at drawing) it draws fewer frames, then smaller ones, so the panel is never too

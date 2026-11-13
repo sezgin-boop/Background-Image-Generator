@@ -7,6 +7,19 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-13-all',
+    date: '2026-11-13',
+    title: 'More room for presets in After Effects and Premiere Pro',
+    summary: 'In a tall, narrow panel a bar between the preview and the presets now lets you drag the presets bigger.',
+    items: [
+      {
+        icon: 'layout', tone: 'violet', title: 'Drag the presets bigger',
+        short: 'A bar between the preview and the presets: drag it up for more presets, double-click to put it back.',
+        text: 'In After Effects and Premiere Pro, when the panel is docked tall and narrow, there is now a bar between the preview and the presets. Drag it up and the presets get the room: the preview shrinks first, then the settings above scroll, and the Add button stays in reach at the bottom. Drag it down to give the room back, or double-click it to put it back where it was. The panel remembers where you left it. With the keyboard: focus the bar and use the up and down arrows. (In a short panel, which scrolls as one, and in a wide one, with the presets beside the preview, there is nothing to drag, so the bar doesn\'t show.)',
+      },
+    ],
+  },
+  {
     id: '2026-11-12-all',
     date: '2026-11-12',
     title: 'Velvet flames, new fluted glass and Ambience',
