@@ -375,18 +375,22 @@ async function main() {
   new ResizeObserver(layoutPreview).observe(document.body);
   window.addEventListener('resize', layoutPreview);
 
-  // ---- The bar between the preview and the presets (a tall, narrow panel): drag it up to give the
-  // presets more room, down to give it back; double-click puts it back where it was. Remembered.
-  // (A short panel scrolls as one and a wide one puts them side by side, so it shows only here.)
+  // ---- The bar between the preview and the presets (a narrow panel): drag it up to give the
+  // presets more room, down to give it back; a click switches between big presets and the usual
+  // layout. Remembered. (A wide panel puts them side by side, so it doesn't show there.) A short
+  // panel scrolls as one until the bar is used; then it keeps the presets in view like a tall one.
+  // The drag follows the mouse over the whole page (no pointer capture: some panels' browsers drop
+  // it at once), by pointer or mouse events, whichever the browser sends.
   function stageCap() {
     const stage = preview.parentElement;
     const on = splitOn() && stageH > 0;
     stage.classList.toggle('sized', on);
+    document.documentElement.classList.toggle('pl-fixed', on);
     stage.style.height = on ? `${Math.round(stageH)}px` : '';
     return on ? stageH : 0;
   }
   const split = $('split');
-  const splitOn = () => split && getComputedStyle(split).display !== 'none';
+  const splitOn = () => !!split && getComputedStyle(split).display !== 'none';
   let stageH = Number(read('hueloop:stageH')) || 0;
   const stageLimits = () => {
     const top = document.querySelector('.pl-top')?.offsetHeight || 46;
@@ -401,40 +405,59 @@ async function main() {
     if (save) write('hueloop:stageH', stageH ? String(Math.round(stageH)) : '');
   };
   if (split) {
-    let start = null;
-    split.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      split.setPointerCapture(e.pointerId);
-      start = { y: e.clientY, h: preview.parentElement.getBoundingClientRect().height };
+    let drag = null;
+    let pending = 0;
+    const stageNow = () => preview.parentElement.getBoundingClientRect().height;
+    const begin = (y) => {
+      drag = { y, h: stageNow(), moved: false };
       split.classList.add('dragging');
       document.body.classList.add('pl-resizing');
-    });
-    let pending = 0;
-    split.addEventListener('pointermove', (e) => {
-      if (!start) return;
-      const h = start.h + e.clientY - start.y;
+    };
+    const move = (y) => {
+      if (!drag) return;
+      if (Math.abs(y - drag.y) > 3) drag.moved = true;
+      if (!drag.moved) return;
+      const h = drag.h + y - drag.y;
       cancelAnimationFrame(pending);
       pending = requestAnimationFrame(() => setStage(h, false));
-    });
-    const end = () => {
-      if (!start) return;
-      start = null;
+    };
+    const finish = () => {
+      if (!drag) return;
+      const { moved } = drag;
+      drag = null;
+      cancelAnimationFrame(pending);
       split.classList.remove('dragging');
       document.body.classList.remove('pl-resizing');
-      setStage(stageH, true);
+      // A click without a drag: big presets, or back to the usual layout.
+      if (!moved) setStage(stageH ? 0 : stageLimits().min, true);
+      else setStage(stageH, true);
     };
-    split.addEventListener('pointerup', end);
-    split.addEventListener('pointercancel', end);
-    split.addEventListener('lostpointercapture', end);
-    split.addEventListener('dblclick', () => setStage(0, true));
+    split.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || drag) return;
+      e.preventDefault();
+      begin(e.clientY);
+    });
+    split.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || drag) return;
+      e.preventDefault();
+      begin(e.clientY);
+    });
+    split.addEventListener('touchstart', (e) => {
+      if (drag || !e.touches[0]) return;
+      e.preventDefault();
+      begin(e.touches[0].clientY);
+    }, { passive: false });
+    for (const t of ['pointermove', 'mousemove']) window.addEventListener(t, (e) => move(e.clientY));
+    window.addEventListener('touchmove', (e) => e.touches[0] && move(e.touches[0].clientY), { passive: true });
+    for (const t of ['pointerup', 'mouseup', 'pointercancel', 'touchend', 'touchcancel', 'blur']) window.addEventListener(t, finish);
+    document.addEventListener('mouseleave', finish);
     split.addEventListener('keydown', (e) => {
       const step = e.shiftKey ? 80 : 24;
-      const now = preview.parentElement.getBoundingClientRect().height;
-      if (e.key === 'ArrowUp') setStage(now - step, true);
-      else if (e.key === 'ArrowDown') setStage(now + step, true);
+      if (e.key === 'ArrowUp') setStage(stageNow() - step, true);
+      else if (e.key === 'ArrowDown') setStage(stageNow() + step, true);
       else if (e.key === 'Home') setStage(stageLimits().min, true);
       else if (e.key === 'End' || e.key === 'Escape') setStage(0, true);
+      else if (e.key === 'Enter' || e.key === ' ') setStage(stageH ? 0 : stageLimits().min, true);
       else return;
       e.preventDefault();
     });
