@@ -130,7 +130,7 @@ try {
   check(true, 'the installed page loaded the panel’s code and its After Effects script from the site');
   check(!(await fr.locator('.pl-update').count()), 'an up-to-date panel isn’t asked to reinstall');
   // A tall, narrow panel: the bar between the preview and the presets drags the presets bigger,
-  // keeps the Add button in reach, is remembered, and goes back on a double-click.
+  // keeps the Add button in reach, and a click puts it back (another makes the presets big).
   {
     const bodyH = () => fr.locator('#body').evaluate((el) => el.getBoundingClientRect().height);
     const h0 = await bodyH();
@@ -144,9 +144,14 @@ try {
     const btn = await fr.locator('#insert').boundingBox();
     const tabs = await fr.locator('.pl-tabs').boundingBox();
     check(h1 > h0 + 200 && btn && btn.y + btn.height <= tabs.y + 1, `the bar drags the presets bigger (${Math.round(h0)} → ${Math.round(h1)} px), Add to comp still in view`);
-    await fr.locator('#split').dblclick();
+    await fr.locator('#split').click();
     await page.waitForTimeout(300);
-    check(Math.abs((await bodyH()) - h0) < 2, 'a double-click on the bar puts it back');
+    check(Math.abs((await bodyH()) - h0) < 2, 'a click on the bar puts it back');
+    await fr.locator('#split').click();
+    await page.waitForTimeout(300);
+    check((await bodyH()) > h0 + 200, 'another click makes the presets big');
+    await fr.locator('#split').click();
+    await page.waitForTimeout(300);
   }
   // Browsers without an H.264 encoder (Playwright's own Chromium) make JPEG sequences instead, with
   // no quick version first: both ways are checked, whichever this browser does.
