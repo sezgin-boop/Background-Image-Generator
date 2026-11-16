@@ -205,7 +205,8 @@ async function main() {
   // ---- Account: email sign-in keeps favorites, free export counts and Pro on every device.
   const account = createAccount({ pro, favorites });
   ui.account = account;
-  accountDialog = createAccountDialog({ account, pro, button: $('account') });
+  // "Your profile" in the account menu: the creator profile (Community), in the publish window.
+  accountDialog = createAccountDialog({ account, pro, button: $('account'), onProfile: () => publishDialog.editProfile() });
   account.onChange(() => {
     // While signed in, a pasted key is kept with the account (so every device gets Pro).
     pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
@@ -812,6 +813,7 @@ async function main() {
   if (params.has('community')) {
     setLeftView('community', true);
     if (params.get('community') === 'publish') account.ready.then(() => setTimeout(() => publishDialog.open(), 400));
+    if (params.get('community') === 'profile') account.ready.then(() => setTimeout(() => publishDialog.editProfile(), 400));
   }
   const wanted = params.get('preset');
   const linked = SCENE_PRESETS.find((p) => p.id === (RENAMED[wanted] || wanted));
@@ -883,6 +885,7 @@ async function main() {
     openLayouts: (btn) => layoutsWidget.openPop(btn),
     startTour: () => tour.start(),
     publish: () => publishDialog.open(),
+    profile: () => publishDialog.editProfile(),
   });
   // First visit: a small card next to the presets offers a quick tour (Take the tour runs it again).
   const section = (id) => () => document.querySelector(`.section[data-id="${id}"]`);

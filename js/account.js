@@ -90,13 +90,20 @@ export function createAccount({ pro, favorites }) {
   let enabled = null; // null: not known yet; false: the server has no accounts
   let me = { signedIn: false };
   let ai = { on: false }; // AI variations: { on, pro, left, limit } (the counts once signed in)
+  // The creator profile (name, @handle, bio, links, picture: functions/api/community), once asked
+  // for: undefined until then, null when there is none yet.
+  let profile;
+  let profileLoading = null;
   const listeners = new Set();
   const changed = () => listeners.forEach((fn) => fn(api));
 
   /** Take in the account from the server: its Pro license, favorites and export count. */
   function apply(data) {
     const wasSignedIn = me.signedIn;
+    const wasEmail = me.email;
     me = data?.signedIn ? data : { signedIn: false };
+    // Another person (or nobody): their profile is asked for again.
+    if (!me.signedIn || me.email !== wasEmail) profile = undefined;
     ai = data?.ai || { on: false };
     if (me.signedIn) {
       if (me.license) pro.adopt(me.license);
@@ -237,6 +244,7 @@ export function createAccount({ pro, favorites }) {
     pro.dropAccountLicense();
     me = { signedIn: false };
     ai = { on: ai.on };
+    profile = undefined;
     changed();
   }
 
@@ -340,6 +348,24 @@ export function createAccount({ pro, favorites }) {
     }
     return data;
   }
+  /** The creator profile (loaded once; `force` asks again). Null when there is none, or signed out. */
+  function loadProfile(force = false) {
+    if (!me.signedIn) return Promise.resolve(null);
+    if (profile !== undefined && !force) return Promise.resolve(profile);
+    profileLoading ||= community('me')
+      .then((d) => (profile = d.creator || null))
+      .catch(() => (profile = profile ?? null))
+      .finally(() => {
+        profileLoading = null;
+        changed();
+      });
+    return profileLoading;
+  }
+  /** Keep a profile just saved (so the account menu shows it at once). */
+  function setProfile(c) {
+    profile = c || null;
+    changed();
+  }
   const listDesigns = async () => (await designCall('designs', {}, 'Couldn’t load your saved designs.')).designs || [];
   const putDesign = async (d) => (await designCall(`designs/${d.id}`, { method: 'PUT', body: { name: d.name, data: d.data } }, 'Couldn’t save the design.')).design;
   const deleteDesign = (id) => designCall(`designs/${id}`, { method: 'DELETE', body: {} }, 'Couldn’t delete the design.');
@@ -414,6 +440,8 @@ export function createAccount({ pro, favorites }) {
     remaining,
     listDesigns,
     community,
+    loadProfile,
+    setProfile,
     putDesign,
     deleteDesign,
     getBrandKit,
@@ -438,6 +466,10 @@ export function createAccount({ pro, favorites }) {
     },
     get email() {
       return me.email || '';
+    },
+    /** The creator profile: undefined until loaded (loadProfile), null when there is none. */
+    get profile() {
+      return profile;
     },
     /** Signed in with someone's access link (not as the account's owner). */
     get viaLink() {

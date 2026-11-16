@@ -18,6 +18,11 @@ export const RELEASES = [
         text: 'The new Community button in the Studio’s side rail shows presets other people made and published: what’s trending, the newest and the most loved, by collection, and searchable. Open one and it goes on the canvas as its maker made it, with a bar under it saying who made it: their picture, name, bio and links, a heart to like it, and their page. Everything is also on hueloop.app/community, where every creator has a page of their own (hueloop.app/community/@yourname).',
       },
       {
+        icon: 'user', tone: 'mint', title: 'Your profile, in the Account menu',
+        short: 'Set your name, picture, bio and links once (Account › Your profile); publishing uses them.',
+        text: 'Your creator profile now lives in the Account menu (Account › Your profile, or Your profile in the ⋯ menu on a phone), so you set it up once and change it any time, not in the middle of publishing. It starts with a name and a handle taken from your email, and only those two are needed; add a picture, a line about you and your links when you like. Your picture and name then show on the Account button and in its menu, and Publish goes straight to naming your preset.',
+      },
+      {
         icon: 'upload', tone: 'pink', title: 'Publish your own',
         short: 'Press Publish in the Community panel: your design becomes a preset everyone can use, with your name on it.',
         text: 'Made something you love? Open the Community panel and press Publish. The first time, you set up your creator profile: a picture, your name, an @handle, a line or two about you, and where people can follow you (Instagram, TikTok, YouTube, X, Behance, Dribbble or your website). Then give it a name and a collection, and it’s live, with a picture made from your design. Free with any account. You can edit your profile and delete your presets at any time, and see how many people liked and used them.',

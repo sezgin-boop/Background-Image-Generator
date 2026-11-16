@@ -110,7 +110,7 @@ async function main() {
   pro.refresh().catch(() => {});
   const favorites = createFavorites();
   const account = createAccount({ pro, favorites });
-  accountDialog = createAccountDialog({ account, pro, button: $('account'), app: 'layouts' });
+  accountDialog = createAccountDialog({ account, pro, button: $('account'), app: 'layouts', onProfile: () => { location.href = '/studio?community=profile'; } });
   account.onChange(() => {
     pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
     pro.unlinkFromAccount = account.signedIn ? () => account.unlinkLicense() : null;

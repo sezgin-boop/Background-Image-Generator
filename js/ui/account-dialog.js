@@ -23,7 +23,7 @@ function wordmark() {
   return h('span', { class: 'wordmark acct-wm', 'aria-hidden': 'true' }, 'huelo', h('span', { class: 'wm-o' }, 'o', svg), 'p');
 }
 
-export function createAccountDialog({ account, pro, button, app = '', codeOnly = false }) {
+export function createAccountDialog({ account, pro, button, app = '', codeOnly = false, onProfile = null }) {
   // In Layouts the free allowance is its own: everything free, with a few exports a day.
   const layouts = app === 'layouts';
   const reasonEl = h('p', { class: 'acct-reason', hidden: true });
@@ -189,6 +189,12 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
       toast(`Signed in as ${account.email}${pro.isPro() ? ' · Pro' : ''}`);
       close(true);
       otp.classList.remove('done');
+      // No profile yet: offer to add one (it's what people see on the presets you publish).
+      if (onProfile) {
+        account.loadProfile().then((p) => {
+          if (p === null) setTimeout(() => toast('Add your name and picture to your profile?', { ms: 7000, action: { label: 'Set up', run: () => onProfile() } }), 2700);
+        });
+      }
     } catch (e) {
       showError(e.message);
       lock.shake();
@@ -300,8 +306,12 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   function openMenu() {
     if (menuEl) return closeMenu();
     menuEl = h('div', { class: 'key-menu acct-menu', role: 'menu' },
-      h('div', { class: 'acct-menu-head' }, h('span', { class: 'acct-avatar big' }, (account.email[0] || '?').toUpperCase()),
-        h('div', null, h('div', { class: 'acct-menu-email' }, account.email), h('div', { class: 'acct-menu-plan' }, usageLine()))),
+      h('div', { class: 'acct-menu-head' }, avatarOf(true),
+        h('div', null,
+          account.profile ? h('div', { class: 'acct-menu-name' }, account.profile.name, h('span', null, ` @${account.profile.handle}`)) : null,
+          h('div', { class: 'acct-menu-email' }, account.email), h('div', { class: 'acct-menu-plan' }, usageLine()))),
+      // Your name, picture and links: shown on the presets you publish (Community).
+      onProfile && !account.viaLink ? h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); onProfile(); } }, icon('user', 14), account.profile ? 'Your profile' : 'Set up your profile') : null,
       // Someone using the owner's access link doesn't manage the owner's membership or links.
       account.viaLink ? null : pro.isPro()
         ? h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); pro.upgrade(); } }, icon('sparkles', 14), 'Manage membership')
@@ -450,10 +460,19 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   account.onChange(() => !account.signedIn && hideAccess());
   document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenu());
 
+  /** The account's picture: the profile's photo, else its initials (or the email's) on a color. */
+  function avatarOf(big = false) {
+    const p = account.profile;
+    const el = h('span', { class: `acct-avatar${big ? ' big' : ''}`, 'aria-hidden': 'true' });
+    if (p?.avatar) el.append(h('img', { src: `/api/community/avatar/${encodeURIComponent(p.handle)}?v=${p.v || 0}`, alt: '' }));
+    else el.textContent = ((p?.name || account.email || '?').trim()[0] || '?').toUpperCase();
+    return el;
+  }
   function sync() {
     button.hidden = account.enabled === false;
     button.classList.toggle('signed-in', account.signedIn);
-    avatar.textContent = account.signedIn ? (account.email[0] || '?').toUpperCase() : '';
+    if (account.signedIn && onProfile && account.profile === undefined) account.loadProfile();
+    avatar.replaceChildren(...(account.signedIn ? avatarOf().childNodes : []));
     label.textContent = account.signedIn ? 'Account' : 'Sign in';
     button.title = account.signedIn ? `Signed in as ${account.email}` : 'Sign in with your email';
     if (account.signedIn && !backdrop.hidden) close(true);
@@ -480,8 +499,8 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
     const syncRow = () => {
       row.hidden = account.enabled === false;
       const inn = account.signedIn;
-      av.replaceChildren(inn ? (account.email[0] || '?').toUpperCase() : icon('user', 17));
-      name.textContent = inn ? account.email : 'Not signed in';
+      av.replaceChildren(...(inn ? avatarOf(true).childNodes : [icon('user', 17)]));
+      name.textContent = inn ? account.profile?.name || account.email : 'Not signed in';
       sub.textContent = inn ? usageLine() : 'Sign in to keep your designs on every device.';
       btn.replaceChildren(icon(inn ? 'power' : 'user', 14), h('span', null, inn ? 'Sign out' : 'Sign in'));
     };
