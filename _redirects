@@ -4,4 +4,4 @@
 /backgrounds/dither-mint-signal /backgrounds/dither-ink-ripples 301
 
 # Community: one page for everything, a creator (/community/@handle) and a preset (/community/p/<id>).
-/community/* /community.html 200
+/community/* /community 200
