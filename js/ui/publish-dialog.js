@@ -86,7 +86,11 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
 
   function profileStep(first) {
     step = 'profile';
-    const c = me?.creator || {};
+    // No profile yet: a name and a handle to start from, taken from the email (ana.lima@… → Ana Lima, @ana.lima).
+    const local = (account.email || '').split('@')[0].toLowerCase();
+    const guessHandle = local.replace(/[^a-z0-9_.]/g, '').replace(/[_.]{2,}/g, '.').replace(/^[_.]+|[_.]+$/g, '').slice(0, 24);
+    const guessName = local.split(/[._\-+\d]+/).filter(Boolean).slice(0, 3).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ').slice(0, 40);
+    const c = me?.creator || { name: guessName, handle: guessHandle.length >= 3 ? guessHandle : '' };
     let avatar; // undefined: unchanged; '': removed; data: URL: new
     let hasAvatar = !!c.avatar;
     P.name = h('input', { type: 'text', maxlength: 40, value: c.name || '', placeholder: 'Your name', autocomplete: 'name' });
@@ -149,7 +153,7 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
       if (v !== P.handle.value) P.handle.value = v;
     });
     P.error = errorEl();
-    const save = h('button', { type: 'submit', class: 'btn primary' }, first ? 'Continue' : 'Save');
+    const save = h('button', { type: 'submit', class: 'btn primary' }, afterProfile ? 'Continue' : 'Save');
     const form = h('form', { class: 'pub-body pub-profile', novalidate: true },
       h('div', { class: 'pub-cols' },
         h('div', { class: 'pub-col' },
@@ -173,6 +177,7 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
       try {
         const r = await account.community('me', { method: 'PUT', body });
         me = { ...(me || { items: [] }), creator: r.creator };
+        account.setProfile?.(r.creator);
         onProfile?.(r.creator);
         if (afterProfile) {
           const next = afterProfile;
@@ -191,7 +196,10 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
         save.disabled = false;
       }
     });
-    card.replaceChildren(head(first ? 'Your creator profile' : 'Edit your profile', first ? 'People see this with your presets: your name, your picture and where to find you.' : ''), form);
+    const sub = 'Your name, picture and links: shown on the presets you publish to the community, and on your own page. Only the name and handle are needed.';
+    const pageLink = me?.creator ? h('a', { class: 'pub-page-link', href: creatorUrl(me.creator.handle), target: '_blank', rel: 'noopener' }, icon('external', 13), 'See your page') : null;
+    card.replaceChildren(head(first ? 'Set up your profile' : 'Your profile', sub), form);
+    if (pageLink) form.querySelector('.pub-actions > span')?.replaceWith(pageLink);
     syncPreview();
     setTimeout(() => (c.name ? P.handle : P.name).focus(), 60);
   }

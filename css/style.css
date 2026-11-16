@@ -2388,6 +2388,10 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 .account-btn.signed-in .acct-avatar { display: inline-grid; }
 .acct-avatar { place-items: center; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #8b5cf6, #f43f8e); color: #fff; font-size: 11px; font-weight: 700; }
 .acct-avatar.big { display: inline-grid; flex: none; width: 34px; height: 34px; font-size: 15px; }
+.acct-avatar { overflow: hidden; }
+.acct-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.acct-menu-name { font-size: 13px; font-weight: 650; }
+.acct-menu-name span { color: var(--muted); font-weight: 500; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ------------------------------------------------------------------ Sign-in window */
@@ -3470,6 +3474,8 @@ body.job-on .toast { bottom: calc(var(--job-bottom) + 60px + env(safe-area-inset
 .pub-error[hidden] { display: none; }
 .pub-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pub-note { color: var(--muted); font-size: 11.5px; }
+.pub-page-link { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 12px; text-decoration: none; }
+.pub-page-link:hover { color: var(--text); }
 .pub-lead { margin: 0; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
 .pub-go { gap: 7px; }
 .pub-done { align-items: center; text-align: center; }
