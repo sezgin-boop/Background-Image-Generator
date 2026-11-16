@@ -1106,9 +1106,25 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
 .foot-cols a:hover { color: #fff; }
 .copy { grid-column: 1 / -1; padding-top: 24px; border-top: 1px solid var(--line); font-size: 13px; }
 
-/* ---- Hero intro: starts once the page is ready, slow and soft */
-.js .intro { opacity: 0; transform: translateY(24px); filter: blur(14px); will-change: opacity, transform, filter; }
+/* ---- Hero intro: starts once the page is ready, slow and soft. On a slow phone or connection
+   "ready" (the scripts loaded, the first frame drawn) can be many seconds away, and the page would
+   sit there with no headline and no button: so the words also come in by themselves a moment after
+   the page first shows (intro-late), unless the script got there first (.in turns that off). */
+.js .intro {
+  opacity: 0;
+  transform: translateY(24px);
+  filter: blur(14px);
+  will-change: opacity, transform, filter;
+  animation: intro-late 1.1s cubic-bezier(0.22, 1, 0.36, 1) calc(0.7s + var(--d, 0s)) forwards;
+}
+.hero-inner > .intro:nth-child(2) { --d: 0.12s; }
+.hero-inner > .intro:nth-child(3) { --d: 0.32s; }
+.hero-inner > .intro:nth-child(4) { --d: 0.5s; }
+.hero-inner > .intro:nth-child(5) { --d: 0.66s; }
+.hero-inner > .intro:nth-child(6) { --d: 0.7s; }
+@keyframes intro-late { to { opacity: 1; transform: none; filter: blur(0); } }
 .js .intro.in {
+  animation: none;
   opacity: 1;
   transform: none;
   filter: blur(0);
@@ -1309,7 +1325,7 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .loop-art path { stroke-dasharray: none; }
-  .js .reveal, .js .intro { opacity: 1; transform: none; filter: none; transition: none; }
+  .js .reveal, .js .intro { opacity: 1; transform: none; filter: none; transition: none; animation: none; }
   *, *::before, *::after { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
   .hero-inner, .hero-bg { transform: none; filter: none; opacity: 1; }
 }

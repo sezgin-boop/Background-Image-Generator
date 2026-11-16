@@ -1703,7 +1703,11 @@ async function heroIntro() {
   await within(1500, heroFirstFrame);
   await within(1000, document.fonts?.ready || Promise.resolve());
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  $$('.intro').forEach((el, i) => {
+  const els = $$('.intro');
+  // Late (a slow phone or connection): the words have started coming in by themselves
+  // (intro-late in css/home.css). Leave them to it: starting again would blink.
+  if (els.some((el) => getComputedStyle(el).opacity !== '0')) return;
+  els.forEach((el, i) => {
     el.style.setProperty('--d', `${[0, 0.12, 0.32, 0.5, 0.66][i] ?? 0.7}s`);
     el.classList.add('in');
   });
@@ -1761,8 +1765,11 @@ function start() {
   $$('.marquee-row').forEach((row) => row.append(...[...row.children].map((c) => c.cloneNode(true))));
   setupReveal();
   setupPricing();
-  tileRenderer(); // set up now, so the first animated frame isn't a slow one
   setupHero();
+  // The small tiles' renderer: set up before they're needed, so their first animated frame isn't a
+  // slow one, but after the top of the page has drawn its first frame (two renderers starting at
+  // once hold a slow phone for seconds).
+  Promise.race([heroFirstFrame, new Promise((r) => setTimeout(r, 2500))]).then(() => idle(() => tileRenderer()));
   heroIntro();
   setupHow();
   setupFeatures();
