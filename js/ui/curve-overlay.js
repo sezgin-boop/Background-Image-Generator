@@ -20,6 +20,7 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
   frame.insertBefore(legend, beforeEl);
 
   let active = false;
+  let drawn = false; // something is on the canvas
   let drag = null;
   let hover = null;
 
@@ -74,6 +75,19 @@ export function createCurveOverlay({ store, ui, frame, beforeEl }) {
     const show = active && !ui.fullscreen;
     cvs.classList.toggle('active', show);
     legend.hidden = !show;
+    // Not showing (nearly always: it shows only while a curve is edited): nothing to measure or
+    // draw. Measuring the frame here, on every change to the design, made the browser lay the whole
+    // page out again each time, which was half the cost of moving any slider.
+    if (!show) {
+      if (drawn) {
+        drawn = false;
+        const c = cvs.getContext('2d');
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, cvs.width, cvs.height);
+      }
+      return;
+    }
+    drawn = true;
     const r = rect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = Math.max(1, Math.round(r.width * dpr));

@@ -466,15 +466,25 @@ async function main() {
   keyPrev.addEventListener('click', () => keys.jump(-1));
   keyNext.addEventListener('click', () => keys.jump(1));
   let rulerKey = '';
+  // The ruler's width, kept by a ResizeObserver (-1: not measured yet). Measuring it here, on every
+  // change to the design, made the browser lay the whole page out again each time: with the panels'
+  // many controls that was a third of the cost of moving a slider.
+  let rulerW = -1;
+  let scrubKey = null;
   const renderScrubKeys = (s) => {
     const times = keyTimes(s);
-    scrubKeys.replaceChildren(...times.map((t) => h('span', { style: { left: `${t * 100}%` } })));
-    keyPrev.disabled = keyNext.disabled = !times.length;
+    const k = times.join(',');
+    if (k !== scrubKey) {
+      scrubKey = k;
+      scrubKeys.replaceChildren(...times.map((t) => h('span', { style: { left: `${t * 100}%` } })));
+      keyPrev.disabled = keyNext.disabled = !times.length;
+    }
     renderRuler(s.anim.duration);
   };
   /** Second marks on the timeline: labels as close as the width allows, the loop's end always labelled. */
   function renderRuler(d) {
-    const w = ruler.clientWidth || 400;
+    if (rulerW < 0) rulerW = ruler.clientWidth;
+    const w = rulerW || 400;
     const key = `${d}|${Math.round(w / 20)}`;
     if (rulerKey === key) return;
     rulerKey = key;
@@ -493,7 +503,10 @@ async function main() {
     ticks.push(h('span', { class: 'tick major end', style: { left: '100%' } }, `${Number(d.toFixed(1))}s`));
     ruler.replaceChildren(...ticks);
   }
-  new ResizeObserver(() => renderRuler(store.state.anim.duration)).observe(ruler);
+  new ResizeObserver((entries) => {
+    rulerW = entries[0].contentRect.width;
+    renderRuler(store.state.anim.duration);
+  }).observe(ruler);
   // Click or drag on the ruler to move the playhead.
   ruler.addEventListener('pointerdown', (e) => {
     e.preventDefault();

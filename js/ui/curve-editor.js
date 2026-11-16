@@ -104,9 +104,13 @@ export function curveEditor(store, getLut) {
 
   const PAD = 10;
   const STRIP = 8;
+  // The canvas's size on the page, kept by a ResizeObserver (null: not measured yet; 0 wide: it's
+  // hidden). Measuring it on every change to the design made the browser lay the whole page out
+  // again each time, which was a third of the cost of moving any slider.
+  let size = null;
   const geom = () => {
-    const w = canvas.clientWidth || 260;
-    const hgt = canvas.clientHeight || 170;
+    const w = (size ? size.w : canvas.clientWidth) || 260;
+    const hgt = (size ? size.h : canvas.clientHeight) || 170;
     return { w, h: hgt, x0: PAD + STRIP + 4, y0: PAD, x1: w - PAD, y1: hgt - PAD - STRIP - 4 };
   };
   const toPx = (g, [x, y]) => [g.x0 + x * (g.x1 - g.x0), g.y1 - y * (g.y1 - g.y0)];
@@ -272,7 +276,11 @@ export function curveEditor(store, getLut) {
     if (i > 0 && i < pts.length - 1) store.set(`shape.${active}`, pts.filter((_, j) => j !== i));
   });
 
-  new ResizeObserver(() => draw()).observe(canvas);
+  new ResizeObserver((entries) => {
+    const r = entries[0].contentRect;
+    size = { w: Math.round(r.width), h: Math.round(r.height) };
+    if (size.w) draw();
+  }).observe(canvas);
 
   return {
     el: root,
@@ -280,7 +288,7 @@ export function curveEditor(store, getLut) {
       keyCurve.sync();
       // Hidden (another panel is open): skip the drawing. It is redrawn when it shows again, as
       // its size changes then.
-      if (canvas.offsetParent !== null) draw();
+      if (size ? size.w > 0 : canvas.offsetParent !== null) draw();
     },
     setActive(id) {
       if (active !== id) sel = 1;
