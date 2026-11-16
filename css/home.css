@@ -1476,6 +1476,9 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
 /* Narrow phones (360 px): the top bar keeps its menu button inside. */
 @media (max-width: 600px) { .sc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; } }
 @media (max-width: 380px) { .nav { gap: 8px; padding-left: 14px; padding-right: 8px; } .nav .wordmark { font-size: 22px; } .nav-lay i { display: none; } .nav-actions .btn-sm { padding: 0 9px; font-size: 12.5px; } }
+/* The smallest phones (320 px): the menu button was pushed half out of the bar. Layouts is in the
+   menu and under the headline there. */
+@media (max-width: 345px) { .nav-actions .nav-lay { display: none; } }
 
 /* ---- Phones: shorter, with something to tap at once. The backgrounds to pick under the hero, four
    features (the rest a tap away), the people it's for in a row to swipe, and the news and the plugins

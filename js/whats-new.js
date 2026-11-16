@@ -33,6 +33,11 @@ export const RELEASES = [
         text: 'Dragging a slider, picking a color or moving a point in the Studio made the page measure its whole layout again, three times for every change (for the timeline’s ruler, the curve editor and the curve overlay, even when none of them had changed). With the Studio’s many controls that was most of the cost of a change, and on a phone it made sliders feel sticky. Each change now takes about a quarter of the time, so the preview follows your finger more closely.',
       },
       {
+        icon: 'phone', tone: 'teal', title: 'Fits the smallest phones',
+        short: 'On 320-pixel-wide phones the home menu button and the background pages’ picture no longer stick out.',
+        text: 'Every page was checked on small phones. At 360 pixels wide everything fit already. On the smallest ones (320 pixels, like the first iPhone SE) the home page’s menu button was pushed half out of the bar, and on a background’s page the picture ran past the right edge. Both fit now.',
+      },
+      {
         icon: 'check', tone: 'green', title: 'A clear message when a browser can’t run it',
         short: 'A browser without WebGL 2 now shows why the Studio can’t start, not a black page.',
         text: 'In a browser that can’t run the renderer (WebGL 2 turned off, or a very old browser), the Studio stayed black: the message explaining what to do was written but never shown. It shows now, as it already did in Layouts.',
