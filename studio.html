@@ -61,8 +61,11 @@
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/phone.css">
   <link rel="stylesheet" href="/css/tour.css">
+  <noscript><style>.boot { display: none; }</style></noscript>
 </head>
 <body>
+  <!-- While the app starts (a slow phone or connection): the name and a moving line, not a black page. -->
+  <div class="boot" aria-hidden="true"><span class="wordmark">huelo<span class="wm-o">o<svg viewBox="-10 -10 20 20"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/></svg></span>p</span><i></i></div>
   <!-- A soft, blurred copy of the live design glows behind the glass panels. -->
   <div class="ambient" aria-hidden="true"><canvas id="ambient" width="64" height="40"></canvas></div>
   <div class="app">

@@ -172,12 +172,65 @@ export function renderThumbnail(state, width, height, loopT = 0.12) {
   return r.canvas.toDataURL('image/jpeg', 0.86);
 }
 
+// Thumbnails drawn in the background (color variations, palettes, saved designs) use a renderer of
+// their own, and starting it is costly: a second WebGL context and its shaders. Started while the
+// page's preview is still building its own, it made the page wait for seconds on a slow computer or
+// phone. A page that opens with a preview holds them until its first frame is on screen
+// (releaseThumbnails), or at most `ms`.
+let held = null;
+let letGo = null;
+export function holdThumbnails(ms = 8000) {
+  if (held) return;
+  held = new Promise((resolve) => (letGo = resolve));
+  setTimeout(releaseThumbnails, ms);
+}
+export function releaseThumbnails() {
+  letGo?.();
+  letGo = null;
+  held = null;
+}
+/**
+ * Let them go once `renderer` has really finished the frame it just drew (the graphics card, not
+ * only the page: a frame is handed over long before it's done on a slow one) and the page has a
+ * quiet moment.
+ */
+export function releaseThumbnailsAfter(renderer) {
+  const gl = renderer.gl;
+  let sync = null;
+  try {
+    sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+  } catch {
+    sync = null;
+  }
+  const go = () => setTimeout(releaseThumbnails, 250);
+  const poll = () => {
+    if (!held) return;
+    if (sync) {
+      let st;
+      try {
+        st = gl.clientWaitSync(sync, 0, 0);
+      } catch {
+        st = gl.WAIT_FAILED;
+      }
+      if (st === gl.TIMEOUT_EXPIRED) return void requestAnimationFrame(poll);
+      gl.deleteSync(sync);
+    }
+    if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 1500 });
+    else go();
+  };
+  requestAnimationFrame(poll);
+}
+/** Resolves once thumbnails may be drawn (at once when nothing holds them). */
+export const thumbnailsFree = () => held || Promise.resolve();
+
 /**
  * Like renderThumbnail, but without making the page wait for the GPU: the pixels are read back once
  * it is done, then encoded from memory. Resolves to a data URL. Use this for thumbnails drawn while
  * the preview plays (variations, palettes, saved designs).
  */
 export async function renderThumbnailAsync(state, width, height, loopT = 0.12) {
+  await thumbnailsFree(); // not while the page's own preview is still starting (see holdThumbnails)
   await fontsReady(state); // its fonts and a preset's own picture
   let r = prepare(state);
   const draw = () => {

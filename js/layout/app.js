@@ -27,6 +27,7 @@ import { createInspector } from './inspector.js';
 import { sheetGrip, fitBoardAbove } from './sheet.js';
 import { drawPage, fitText } from './draw.js';
 import { pageStill, bgKey } from './bg.js';
+import { holdThumbnails, releaseThumbnails, releaseThumbnailsAfter } from '../export.js';
 import { createFormatDialog } from './formats.js';
 import { createTimeline } from './timeline.js';
 import { docAnimated } from './anim.js';
@@ -73,6 +74,7 @@ const write = (k, v) => {
 
 function showFatal(message) {
   document.body.classList.add('ready');
+  releaseThumbnails();
   $('stage').replaceChildren(h('div', { class: 'fatal' },
     h('h2', null, 'Your browser can’t run the renderer'),
     h('p', null, message),
@@ -80,6 +82,7 @@ function showFatal(message) {
 }
 
 async function main() {
+  holdThumbnails(); // the other pages' stills wait for the live page's first frame (below)
   // ---- The document: the last one you worked on, or a new one.
   let saved = null;
   try {
@@ -822,6 +825,7 @@ async function main() {
   // ---- The live background: plays the page you work on; quality adapts to keep it smooth.
   let time = 0;
   let pass = 0;
+  let firstLive = false;
   let last = performance.now();
   let quality = 1;
   let acc = 0;
@@ -865,6 +869,12 @@ async function main() {
     }
     if (!board.liveDirty || document.hidden || exporting) return;
     board.renderLive(d.motion ? time / dur : d.bgTime, d.motion ? pass : 0, animate ? quality : 1);
+    if (!firstLive) {
+      // The page you work on is on screen: now the other pages' stills and the small pictures may
+      // start (they use a renderer of their own, costly to start: see holdThumbnails).
+      firstLive = true;
+      releaseThumbnailsAfter(renderer);
+    }
   }
 
   // ---- The studio: edit a background there, or bring the studio's design here.
@@ -1088,4 +1098,9 @@ function createPagesBar({ store, actions, board, getBrand, panels, extra }) {
   return { sync, schedule };
 }
 
-main();
+main().catch((e) => {
+  // Never leave the page hidden behind its start screen.
+  document.body.classList.add('ready');
+  releaseThumbnails();
+  throw e;
+});
