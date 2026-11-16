@@ -8,7 +8,11 @@ import { hydrate, clone } from '/js/state.js';
 import { presetVariations } from '/js/variations.js';
 import { DROPS } from './drops.js';
 
-const key = new URLSearchParams(location.search).get('drop');
+const q = new URLSearchParams(location.search);
+const key = q.get('drop');
+const TT = q.get('size') === 'tiktok';
+const H = TT ? 1920 : 1350;
+if (TT) document.body.classList.add('tt');
 const d = DROPS[key];
 if (!d) throw new Error(`No drop called ${key}: ${Object.keys(DROPS).join(', ')}`);
 const P = (id) => {
@@ -53,7 +57,7 @@ html += `
       <div class="f glass"><span class="ic"><img src="/icons/apps/after-effects.png" alt=""></span><div><b>Your editor</b><small>Free AE &amp; Premiere plugin</small></div></div>
     </div>
   </section>
-  <section class="slide ask"><div class="wall">${[d.hero, ...d.presets, d.hero, ...d.presets, d.hero, ...d.presets].slice(0, 16).map((id) => `<canvas data-tile="${id}"></canvas>`).join('')}</div><div class="shade"></div>
+  <section class="slide ask"><div class="wall">${[d.hero, ...d.presets, d.hero, ...d.presets, d.hero, ...d.presets, d.hero, ...d.presets].slice(0, TT ? 20 : 16).map((id) => `<canvas data-tile="${id}"></canvas>`).join('')}</div><div class="shade"></div>
     <div class="top">${page(total)}<span class="chip glass"><span class="dot"></span>Free to try</span></div>
     <div class="card glass">
       ${WM}
@@ -85,7 +89,7 @@ function draw(state, w, h, t, c) {
   c.height = h;
   c.getContext('2d').drawImage(gl, 0, 0, w, h);
 }
-for (const slide of document.querySelectorAll('.slide[data-preset]')) draw(P(slide.dataset.preset).state, 1080, 1350, Number(slide.dataset.t || 0.3), slide.querySelector('canvas.bg'));
+for (const slide of document.querySelectorAll('.slide[data-preset]')) draw(P(slide.dataset.preset).state, 1080, H, Number(slide.dataset.t || 0.3), slide.querySelector('canvas.bg'));
 // The recolor strip: the preset itself, then four of its color variations.
 const vars = presetVariations(hydrate(clone(P(d.recolor).state)));
 for (const c of document.querySelectorAll('canvas[data-var]')) {

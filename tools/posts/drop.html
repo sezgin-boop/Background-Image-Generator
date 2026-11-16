@@ -83,6 +83,25 @@
   .ask .foot { position: absolute; left: 64px; right: 64px; bottom: 76px; z-index: 5; display: flex; align-items: center; justify-content: space-between; }
   .ask .save { display: inline-flex; align-items: center; gap: 14px; font: 600 26px/1 Inter, sans-serif; color: var(--muted); }
   .ask .save svg { width: 28px; height: 28px; }
+
+  /* TikTok photo mode (?size=tiktok): 1080 × 1920, the words kept out of what TikTok covers: the
+     tabs at the top, the caption and the sound at the bottom, the buttons down the right. */
+  .tt .slide { height: 1920px; }
+  .tt .top { top: 168px; right: 64px; }
+  .tt .hook .words { right: 170px; bottom: 640px; }
+  .tt .hook .foot { right: 170px; bottom: 470px; flex-direction: column; align-items: flex-start; gap: 22px; }
+  .tt .clean .name { right: 170px; bottom: 480px; }
+  .tt .clean .name .arrow { display: none; }
+  .tt .clean .shade { background: linear-gradient(180deg, rgba(4, 4, 8, 0.32) 0%, rgba(4, 4, 8, 0) 14%, rgba(4, 4, 8, 0) 58%, rgba(4, 4, 8, 0.62) 82%, rgba(4, 4, 8, 0.5) 100%); }
+  .tt .feat .head { top: 250px; right: 170px; }
+  .tt .swatches { top: 640px; height: 560px; right: 170px; grid-template-columns: repeat(5, 1fr); }
+  .tt .feats { right: 170px; bottom: 470px; }
+  .tt .f { padding: 20px 20px; gap: 16px; }
+  .tt .f b { font-size: 28px; }
+  .tt .f small { font-size: 19px; }
+  .tt .ask .card { left: 64px; right: 170px; top: 420px; }
+  .tt .ask .foot { bottom: 470px; right: 170px; flex-direction: column; align-items: flex-start; gap: 18px; }
+  .tt .ask .wall { grid-template-columns: repeat(4, 1fr); }
 </style>
 </head>
 <body>
