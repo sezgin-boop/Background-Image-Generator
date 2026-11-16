@@ -273,6 +273,8 @@ body.ready .app { opacity: 1; }
   transition: opacity 0.25s ease, visibility 0s 0.25s;
 }
 .boot > * { opacity: 0; animation: boot-in 0.35s ease 0.25s forwards; }
+/* The scripts are in and the heavy start is next (showBoot in js/ui/boot.js): it's up at once. */
+.boot-now .boot > * { animation-delay: 0s; animation-duration: 0.12s; }
 .boot .wordmark { font-size: 36px; }
 .boot i { position: relative; width: 104px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
 .boot i::after {
