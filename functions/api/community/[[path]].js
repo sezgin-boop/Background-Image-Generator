@@ -403,7 +403,7 @@ export async function onRequest({ request, env, params }) {
   if (!user) return json({ ok: false, error: 'Please sign in first.' }, 401);
   if (route === 'me' && method === 'GET') return me(db, user);
   // Someone using the account through its owner's access link can look, not publish in the owner's name.
-  if (user.via_link && method !== 'GET') return json({ ok: false, error: 'Only the account’s owner can do this.' }, 403);
+  if (user.via_link && method !== 'GET') return json({ ok: false, error: 'You’re signed in with a shared access link. Sign out and sign in with the account’s email to do this.' }, 403);
   const body = method === 'DELETE' ? {} : await readJson(request);
   if (!body) return json({ ok: false, error: 'Bad request.' }, 400);
   if (route === 'me' && method === 'PUT') return saveProfile(db, user, body);

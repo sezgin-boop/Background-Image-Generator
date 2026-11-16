@@ -319,16 +319,34 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
   // ---------------------------------------------------------------- open
 
   async function start(mode) {
+    // (Right after the page opens, who is signed in may not be known yet.)
+    await account?.ready?.catch?.(() => {});
     if (!account?.enabled) {
       toast('Publishing needs Hueloop accounts, which aren’t on here.', { error: true });
       return;
     }
     if (!account.signedIn && !(await account.requestSignIn(mode === 'profile' ? 'Sign in to set up your creator profile.' : 'Sign in to publish your preset. It’s free.'))) return;
+    if (!el) build();
+    // Signed in with a shared access link (Share access: an editor, a teammate, or the owner opening
+    // their own link): publishing would put the owner's name on it, so it asks for the owner's own
+    // sign-in, with the way there one click away.
     if (account.viaLink) {
-      toast('Only the account’s owner can publish.', { error: true });
+      const go = h('button', { type: 'button', class: 'btn primary', onclick: async () => {
+        go.disabled = true;
+        hide();
+        await account.signOut();
+        if (await account.requestSignIn('Sign in with your email to publish. Your designs and Pro stay as they are.')) start(mode);
+      } }, icon('mail', 15), h('span', null, 'Sign in with my email'));
+      card.replaceChildren(
+        head('Sign in with your email to publish'),
+        h('div', { class: 'pub-body' },
+          h('p', { class: 'pub-lead' }, 'This browser is signed in with a shared access link (from Account › Share access), not with the account’s own email. Shared access can use the account but can’t publish in its name.'),
+          h('p', { class: 'pub-note' }, 'If this is your account, sign in with your email: it takes a minute, with a code we email you.'),
+          h('div', { class: 'pub-actions' }, h('button', { type: 'button', class: 'btn', onclick: () => hide() }, 'Not now'), go)));
+      el.hidden = false;
+      requestAnimationFrame(() => el.classList.add('show'));
       return;
     }
-    if (!el) build();
     card.replaceChildren(head(mode === 'profile' ? 'Your creator profile' : 'Publish to the community'), h('div', { class: 'pub-body' }, h('p', { class: 'pub-note' }, 'Loading…')));
     el.hidden = false;
     requestAnimationFrame(() => el.classList.add('show'));
