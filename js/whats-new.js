@@ -28,6 +28,11 @@ export const RELEASES = [
         text: 'Right after opening, the small pictures in the panels (color variations in the Studio, template previews and the other pages in Layouts) were being drawn at the same moment as your main preview, and the page could freeze for a few seconds on a slower computer or phone. They now wait until the preview is on screen and the graphics card has finished it, then fill in one by one.',
       },
       {
+        icon: 'sliders', tone: 'mint', title: 'Sliders respond faster in the Studio',
+        short: 'Every change to a design now costs the page about a quarter of the work it did.',
+        text: 'Dragging a slider, picking a color or moving a point in the Studio made the page measure its whole layout again, three times for every change (for the timeline’s ruler, the curve editor and the curve overlay, even when none of them had changed). With the Studio’s many controls that was most of the cost of a change, and on a phone it made sliders feel sticky. Each change now takes about a quarter of the time, so the preview follows your finger more closely.',
+      },
+      {
         icon: 'check', tone: 'green', title: 'A clear message when a browser can’t run it',
         short: 'A browser without WebGL 2 now shows why the Studio can’t start, not a black page.',
         text: 'In a browser that can’t run the renderer (WebGL 2 turned off, or a very old browser), the Studio stayed black: the message explaining what to do was written but never shown. It shows now, as it already did in Layouts.',
