@@ -84,24 +84,34 @@
   .ask .save { display: inline-flex; align-items: center; gap: 14px; font: 600 26px/1 Inter, sans-serif; color: var(--muted); }
   .ask .save svg { width: 28px; height: 28px; }
 
-  /* TikTok photo mode (?size=tiktok): 1080 × 1920, the words kept out of what TikTok covers: the
-     tabs at the top, the caption and the sound at the bottom, the buttons down the right. */
+  /* TikTok photo mode (?size=tiktok): 1080 × 1920, every word kept in the middle that every phone
+     shows. TikTok fits a photo into the room above its caption, so on many phones it trims about
+     200 pixels off the top and the bottom (more in the post preview), and its buttons run down the
+     right: the words stay between 300 and 1440 down, and clear of the right edge. The background
+     still fills the whole picture, so whatever is trimmed is only more of it. */
   .tt .slide { height: 1920px; }
-  .tt .top { top: 168px; right: 64px; }
+  .tt .top { top: 300px; right: 170px; }
   .tt .hook .words { right: 170px; bottom: 640px; }
-  .tt .hook .foot { right: 170px; bottom: 470px; flex-direction: column; align-items: flex-start; gap: 22px; }
-  .tt .clean .name { right: 170px; bottom: 480px; }
+  .tt .hook .foot { right: 170px; bottom: 480px; flex-direction: column; align-items: flex-start; gap: 22px; }
+  .tt .clean .name { right: 170px; bottom: 490px; }
   .tt .clean .name .arrow { display: none; }
-  .tt .clean .shade { background: linear-gradient(180deg, rgba(4, 4, 8, 0.32) 0%, rgba(4, 4, 8, 0) 14%, rgba(4, 4, 8, 0) 58%, rgba(4, 4, 8, 0.62) 82%, rgba(4, 4, 8, 0.5) 100%); }
-  .tt .feat .head { top: 250px; right: 170px; }
-  .tt .swatches { top: 640px; height: 560px; right: 170px; grid-template-columns: repeat(5, 1fr); }
-  .tt .feats { right: 170px; bottom: 470px; }
-  .tt .f { padding: 20px 20px; gap: 16px; }
-  .tt .f b { font-size: 28px; }
-  .tt .f small { font-size: 19px; }
-  .tt .ask .card { left: 64px; right: 170px; top: 420px; }
-  .tt .ask .foot { bottom: 470px; right: 170px; flex-direction: column; align-items: flex-start; gap: 18px; }
-  .tt .ask .wall { grid-template-columns: repeat(4, 1fr); }
+  .tt .clean .shade { background: linear-gradient(180deg, rgba(4, 4, 8, 0) 0%, rgba(4, 4, 8, 0.34) 13%, rgba(4, 4, 8, 0) 26%, rgba(4, 4, 8, 0) 56%, rgba(4, 4, 8, 0.6) 76%, rgba(4, 4, 8, 0.25) 100%); }
+  .tt .feat .head { top: 380px; right: 170px; }
+  .tt .feat h2 { font-size: 100px; }
+  .tt .feat h2 .serif { font-size: 118px; }
+  .tt .feat .lead { font-size: 27px; margin-top: 16px; }
+  .tt .swatches { top: 650px; height: 470px; right: 170px; }
+  .tt .feats { right: 170px; bottom: 480px; }
+  .tt .f { padding: 18px 18px; gap: 14px; }
+  .tt .f .ic { width: 56px; height: 56px; }
+  .tt .f b { font-size: 27px; }
+  .tt .f small { font-size: 18px; }
+  .tt .ask .card { left: 64px; right: 170px; top: 400px; gap: 24px; padding: 60px 40px 56px; }
+  .tt .ask .card .wm { font-size: 62px; }
+  .tt .ask h2 { font-size: 80px; }
+  .tt .ask h2 .serif { font-size: 94px; }
+  .tt .kw { font-size: 84px; padding: 24px 50px; }
+  .tt .ask .foot { bottom: 480px; right: 170px; flex-direction: column; align-items: flex-start; gap: 16px; }
 </style>
 </head>
 <body>
