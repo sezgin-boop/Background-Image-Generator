@@ -73,8 +73,11 @@
 .bg-col-imgs img { aspect-ratio: 16 / 10; object-fit: cover; border-radius: 9px; }
 
 @media (max-width: 900px) {
-  .bg-hero { grid-template-columns: 1fr; gap: 24px; margin-top: 20px; }
-  .bg-body { grid-template-columns: 1fr; }
+  /* (minmax(0, …): a plain 1fr column is as wide as its longest word, and on a 320 px phone a
+     big title pushed the picture past the screen's edge.) */
+  .bg-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 20px; }
+  .bg-head h1 { overflow-wrap: anywhere; }
+  .bg-body { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .bg-stage { border-radius: 16px; }
