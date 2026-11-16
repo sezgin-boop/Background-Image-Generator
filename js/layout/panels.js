@@ -16,7 +16,7 @@ import { TEMPLATES, CAROUSELS, TEMPLATE_CATS, buildPage, carouselRoles, carousel
 import { GLYPHS, drawElement, drawPage, picturesReady, sideColor } from './draw.js';
 import { makeElement, pageBg, presetBg, plainBg, plainColor, plainThumb, SOLID_SHAPES, brandKey } from './doc.js';
 import { pageStill, bgKey, solidObject } from './bg.js';
-import { renderThumbnailAsync } from '../export.js';
+import { renderThumbnailAsync, thumbnailsFree } from '../export.js';
 import { isVideo, clipOf, clock, VIDEO_LIMITS } from './media.js';
 import { fontsFor } from './actions.js';
 import { NICHES, nicheById } from './niches.js';
@@ -383,6 +383,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       const t = tab === 'carousel' ? carouselById(id) : templateById(id);
       if (!t) return;
       await fontsFor(t);
+      await thumbnailsFree(); // not while the page you work on is still starting
       const d0 = store.doc;
       const own = onOwn(t);
       const { w, h: th } = tileSize();

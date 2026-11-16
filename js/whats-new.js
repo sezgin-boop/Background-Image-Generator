@@ -7,6 +7,29 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-16-all',
+    date: '2026-11-16',
+    title: 'A quicker, calmer start',
+    summary: 'The Studio, Layouts and the photo editor show the Hueloop name while they load instead of a black page, and stop freezing for a moment right after they open.',
+    items: [
+      {
+        icon: 'bolt', tone: 'amber', title: 'No more black page while it loads',
+        short: 'On a slow phone or connection you now see the Hueloop name and a moving line while the app starts.',
+        text: 'Opening the Studio, Layouts or the photo editor on a slow phone or connection used to show a black page for a few seconds, with nothing to say it was coming. Now the Hueloop name and a small moving line show while the app starts, and the app fades in when it is ready. On a fast computer you will hardly see it.',
+      },
+      {
+        icon: 'gauge', tone: 'violet', title: 'Smoother right after opening',
+        short: 'The small pictures (color variations, template previews) now wait until your preview is on screen.',
+        text: 'Right after opening, the small pictures in the panels (color variations in the Studio, template previews and the other pages in Layouts) were being drawn at the same moment as your main preview, and the page could freeze for a few seconds on a slower computer or phone. They now wait until the preview is on screen and the graphics card has finished it, then fill in one by one.',
+      },
+      {
+        icon: 'check', tone: 'green', title: 'A clear message when a browser can’t run it',
+        short: 'A browser without WebGL 2 now shows why the Studio can’t start, not a black page.',
+        text: 'In a browser that can’t run the renderer (WebGL 2 turned off, or a very old browser), the Studio stayed black: the message explaining what to do was written but never shown. It shows now, as it already did in Layouts.',
+      },
+    ],
+  },
+  {
     id: '2026-11-13-all',
     date: '2026-11-13',
     title: 'More room for presets in After Effects and Premiere Pro',

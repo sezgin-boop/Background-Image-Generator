@@ -15,7 +15,7 @@ import { createDesigns } from './designs.js';
 import { createDesignsUi } from './ui/designs-ui.js';
 import { randomScene } from './random.js';
 import { CYCLE, PALETTES, applyPalette } from './palettes.js';
-import { renderThumbnailAsync } from './export.js';
+import { renderThumbnailAsync, holdThumbnails, releaseThumbnails, releaseThumbnailsAfter } from './export.js';
 import { staticThumb } from './preset-thumbs.js';
 import { h, icon, toast } from './ui/dom.js';
 import { stageGrip } from './ui/stage-grip.js';
@@ -119,6 +119,9 @@ async function showPoster(state) {
 }
 
 function showFatal(message) {
+  // (The app is hidden until it's ready: show it, or the message would never be seen.)
+  document.body.classList.add('ready');
+  releaseThumbnails();
   const stage = $('stage');
   stage.innerHTML = '';
   stage.append(h('div', { class: 'fatal' },
@@ -128,6 +131,7 @@ function showFatal(message) {
 }
 
 async function main() {
+  holdThumbnails(); // until the preview's first frame is on screen (below)
   const { state, from, layoutEdit } = await initialState();
   const store = new Store(state);
   // Pictures used by the image layer live in IndexedDB; bring them back for this document.
@@ -171,6 +175,7 @@ async function main() {
   const view = $('view');
   // While the editor starts (on a phone, building its shaders takes a moment), a picture of the
   // design shows where the preview goes, and fades once the first frame is drawn.
+  let firstFrame = false;
   let poster = await showPoster(state);
   let renderer;
   try {
@@ -1380,6 +1385,12 @@ async function main() {
         setTimeout(() => p.remove(), 400);
       });
     }
+    if (!firstFrame) {
+      // The preview is on screen: now the small pictures (color variations, palettes) may start,
+      // once the page has a quiet moment.
+      firstFrame = true;
+      releaseThumbnailsAfter(renderer);
+    }
     if (!prewarmed) {
       // Build, in the background, the shaders with every feature, so switching to any preset shows
       // at once while its own faster shaders are built (see Renderer.prewarm).
@@ -1434,4 +1445,9 @@ async function main() {
   if (['localhost', '127.0.0.1'].includes(location.hostname)) window.backdrop = { store, renderer, ui, defaultState, setPlaying, PALETTES, curveOverlay, keys, keyEditor, seek: (t) => { time = t; requestRender(); } };
 }
 
-main();
+main().catch((e) => {
+  // Never leave the page hidden behind its start screen.
+  document.body.classList.add('ready');
+  releaseThumbnails();
+  throw e;
+});

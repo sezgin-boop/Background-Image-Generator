@@ -1280,4 +1280,8 @@ function createEditExport({ store, media, isPro, pro, account, pause }) {
   return { open, render };
 }
 
-main();
+main().catch((e) => {
+  // Never leave the page hidden behind its start screen.
+  document.body.classList.add('ready');
+  throw e;
+});

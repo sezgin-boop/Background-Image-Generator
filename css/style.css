@@ -258,6 +258,38 @@ button:disabled { cursor: default; opacity: 0.4; }
 body.left-collapsed .app { grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--panel-w); }
 body.ready .app { opacity: 1; }
 
+/* While the app starts: the name and a moving line in the middle, so a slow phone or connection
+   shows that something is coming and not a black page. It waits a moment before it appears (a fast
+   start never shows it) and leaves when the app is ready. */
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0s 0.25s;
+}
+.boot > * { opacity: 0; animation: boot-in 0.35s ease 0.25s forwards; }
+.boot .wordmark { font-size: 36px; }
+.boot i { position: relative; width: 104px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
+.boot i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff3d77, #ffb300, #2ee6a6, #3d7dff);
+  animation: boot-run 1.15s ease-in-out infinite alternate;
+}
+body.ready .boot { opacity: 0; visibility: hidden; }
+:root[data-theme="light"] .boot i { background: rgba(20, 20, 32, 0.1); }
+@keyframes boot-in { to { opacity: 1; } }
+@keyframes boot-run { from { transform: translateX(-20%); } to { transform: translateX(160%); } }
+@media (prefers-reduced-motion: reduce) { .boot i::after { animation: none; width: 100%; opacity: 0.6; } }
+
 .topbar {
   grid-area: top;
   display: flex;
