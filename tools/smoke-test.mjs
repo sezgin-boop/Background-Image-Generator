@@ -110,23 +110,31 @@ async function test(name, fn) {
 
 /** True once the canvas matching `sel` shows more than one color (it was drawn). */
 const drawn = (page, sel) => page.waitForFunction((s) => {
-  const c = document.querySelector(s);
-  if (!c || !c.width) return false;
-  const t = document.createElement('canvas');
-  t.width = 24;
-  t.height = 24;
-  const x = t.getContext('2d');
-  x.drawImage(c, 0, 0, 24, 24);
-  const d = x.getImageData(0, 0, 24, 24).data;
-  let min = 255;
-  let max = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    const v = d[i] + d[i + 1] + d[i + 2];
-    min = Math.min(min, v);
-    max = Math.max(max, v);
-  }
-  return max - min > 12;
-}, sel, { timeout: 45000 });
+  // The canvas is read in a frame asked for from a timer (the check runs on one), so the read comes
+  // after the page's own drawing in that frame. A WebGL canvas read before the page has drawn it
+  // again is empty, and whether a check that ran every frame came before or after the page's
+  // drawing was down to which of the two had started first.
+  const seen = (window.__drawn ||= {});
+  requestAnimationFrame(() => {
+    const c = document.querySelector(s);
+    if (!c || !c.width) return;
+    const t = document.createElement('canvas');
+    t.width = 24;
+    t.height = 24;
+    const x = t.getContext('2d');
+    x.drawImage(c, 0, 0, 24, 24);
+    const d = x.getImageData(0, 0, 24, 24).data;
+    let min = 765;
+    let max = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = d[i] + d[i + 1] + d[i + 2];
+      min = Math.min(min, v);
+      max = Math.max(max, v);
+    }
+    if (max - min > 12) seen[s] = true;
+  });
+  return seen[s] === true;
+}, sel, { timeout: 45000, polling: 200 });
 
 // ---------------------------------------------------------------- the checks
 
