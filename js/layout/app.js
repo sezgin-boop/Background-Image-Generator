@@ -1,6 +1,7 @@
 // Layouts: the page. Social media layouts and carousels on Hueloop backgrounds: pick a format and a
 // template, add your photos and text, change anything, and export pictures, videos or a PDF.
 
+import { showBoot } from '../ui/boot.js';
 import '../ui/no-zoom.js';
 import '../theme.js';
 import { themeButton } from '../ui/theme-picker.js';
@@ -83,6 +84,7 @@ function showFatal(message) {
 
 async function main() {
   holdThumbnails(); // the other pages' stills wait for the live page's first frame (below)
+  await showBoot();
   // ---- The document: the last one you worked on, or a new one.
   let saved = null;
   try {

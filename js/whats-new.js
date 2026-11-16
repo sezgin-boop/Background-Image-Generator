@@ -20,7 +20,7 @@ export const RELEASES = [
       {
         icon: 'bolt', tone: 'amber', title: 'No more black page while it loads',
         short: 'On a slow phone or connection you now see the Hueloop name and a moving line while the app starts.',
-        text: 'Opening the Studio, Layouts or the photo editor on a slow phone or connection used to show a black page for a few seconds, with nothing to say it was coming. Now the Hueloop name and a small moving line show while the app starts, and the app fades in when it is ready. On a fast computer you will hardly see it.',
+        text: 'Opening the Studio, Layouts or the photo editor on a slow phone or connection used to show a black page for a few seconds, with nothing to say it was coming. Now the Hueloop name and a small moving line show while the app starts, and the app fades in when it is ready. It is put on screen before the heavy part of starting begins, so a slower phone shows it within about a second.',
       },
       {
         icon: 'gauge', tone: 'violet', title: 'Smoother right after opening',

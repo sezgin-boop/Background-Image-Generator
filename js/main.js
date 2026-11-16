@@ -1,5 +1,6 @@
 // App bootstrap: store, preview renderer, panels, stage, timeline, shortcuts and autosave.
 
+import { showBoot } from './ui/boot.js';
 import './ui/no-zoom.js';
 import './theme.js';
 import { themeButton, themePicker } from './ui/theme-picker.js';
@@ -132,6 +133,7 @@ function showFatal(message) {
 
 async function main() {
   holdThumbnails(); // until the preview's first frame is on screen (below)
+  await showBoot();
   const { state, from, layoutEdit } = await initialState();
   const store = new Store(state);
   // Pictures used by the image layer live in IndexedDB; bring them back for this document.

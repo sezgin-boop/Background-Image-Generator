@@ -2,6 +2,7 @@
 // light and color, give it film looks (grain, halation, light leaks, textures, a color grade) and
 // export a picture or an MP4 with sound. Everything happens in the browser: nothing is uploaded.
 
+import { showBoot } from '../ui/boot.js';
 import '../ui/no-zoom.js';
 import '../theme.js';
 import { themeButton } from '../ui/theme-picker.js';
@@ -147,6 +148,7 @@ function showFatal(message) {
 }
 
 async function main() {
+  await showBoot();
   let saved = null;
   try {
     saved = JSON.parse(read(KEY) || 'null');
