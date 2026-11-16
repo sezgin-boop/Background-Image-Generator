@@ -10,8 +10,13 @@ export const RELEASES = [
     id: '2026-11-16-all',
     date: '2026-11-16',
     title: 'A quicker, calmer start',
-    summary: 'The Studio, Layouts and the photo editor show the Hueloop name while they load instead of a black page, and stop freezing for a moment right after they open.',
+    summary: 'The Studio, Layouts and the photo editor show the Hueloop name while they load instead of a black page, and stop freezing for a moment right after they open. On a phone the home page shows its headline and buttons in half the time.',
     items: [
+      {
+        icon: 'phone', tone: 'pink', title: 'The home page shows up sooner on phones',
+        short: 'The headline and the Start creating button no longer wait for everything else to load.',
+        text: 'On a slow phone or connection the home page showed its menu and a background, and nothing else, for six or seven seconds: the headline and the buttons waited until every script had loaded and the first animated frame was drawn. They now come in by themselves a moment after the page appears (about three seconds on the same slow phone), and the animated backgrounds further down start only after the top of the page is moving.',
+      },
       {
         icon: 'bolt', tone: 'amber', title: 'No more black page while it loads',
         short: 'On a slow phone or connection you now see the Hueloop name and a moving line while the app starts.',
