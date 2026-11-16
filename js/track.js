@@ -8,10 +8,10 @@ const ON = /(^|\.)hueloop\.app$/.test(location.hostname)
 const sent = new Set();
 
 /** Count `name` (a-z, 0-9, _). `once` counts it once per page view. */
-export function track(name, { once = false } = {}) {
+export function track(name, { once = false, extra = null } = {}) {
   if (!ON || !/^[a-z0-9_]{2,40}$/.test(name) || (once && sent.has(name))) return;
   sent.add(name);
-  const body = { e: name, d: window.matchMedia?.('(pointer: coarse)').matches ? 'm' : 'd' };
+  const body = { e: name, d: window.matchMedia?.('(pointer: coarse)').matches ? 'm' : 'd', ...extra };
   // Where a visit came from (another site's name, or ?utm_source), only with the page view.
   if (name.startsWith('view_')) {
     const src = new URLSearchParams(location.search).get('utm_source') || '';
@@ -32,6 +32,24 @@ export function track(name, { once = false } = {}) {
     /* fall back to fetch */
   }
   fetch('/api/event', { method: 'POST', body: data, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {});
+}
+
+const PRESET_ID = /^[a-z0-9][a-z0-9-]{1,59}$/;
+const picked = new Set();
+
+/**
+ * Count a preset being used, for the presets' table on /stats: `pick` when it is chosen (once per
+ * preset and page view, so browsing back and forth counts it once), `export` when a design made
+ * from it is exported or added to a project (every time, free or Pro). Designs that started from a
+ * preset keep its id however much they were changed; designs with none aren't counted.
+ */
+export function trackPreset(kind, id) {
+  if (!id || !PRESET_ID.test(id) || (kind !== 'pick' && kind !== 'export')) return;
+  if (kind === 'pick') {
+    if (picked.has(id)) return;
+    picked.add(id);
+  }
+  track(`preset_${kind}`, { extra: { p: id, a: appName() } });
 }
 
 /** Which app this page is (for event names): studio, layouts, edit, plugin or site. */

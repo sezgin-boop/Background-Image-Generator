@@ -17,6 +17,7 @@ import { GLYPHS, drawElement, drawPage, picturesReady, sideColor } from './draw.
 import { makeElement, pageBg, presetBg, plainBg, plainColor, plainThumb, SOLID_SHAPES, brandKey } from './doc.js';
 import { pageStill, bgKey, solidObject } from './bg.js';
 import { renderThumbnailAsync, thumbnailsFree } from '../export.js';
+import { trackPreset } from '../track.js';
 import { isVideo, clipOf, clock, VIDEO_LIMITS } from './media.js';
 import { fontsFor } from './actions.js';
 import { NICHES, nicheById } from './niches.js';
@@ -257,7 +258,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       nicheBgs.replaceChildren(...(n ? n.bgs : []).map((id) => {
         const p = SCENE_PRESETS.find((x) => x.id === id);
         if (!p) return null;
-        return h('button', { type: 'button', class: 'lp-sug', title: `Use ${p.name} on every page`, onclick: () => actions.setBackground(presetBg(p.id), 'all') },
+        return h('button', { type: 'button', class: 'lp-sug', title: `Use ${p.name} on every page`, onclick: () => { actions.setBackground(presetBg(p.id), 'all'); trackPreset('pick', p.id); } },
           h('img', { src: staticThumb(p) || '', alt: '', loading: 'lazy' }), h('span', null, p.name));
       }).filter(Boolean));
       render();
@@ -749,7 +750,10 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       favorites,
       designs: { list: () => [] },
       presetState: (p) => presetBg(p.id),
-      onApply: (p) => applyBg(presetBg(p.id), undoable),
+      onApply: (p) => {
+        applyBg(presetBg(p.id), undoable);
+        trackPreset('pick', p.id);
+      },
       onSurprise: () => applyBg(presetBg(SCENE_PRESETS[Math.floor(Math.random() * SCENE_PRESETS.length)].id)),
       onShowSaved: () => {},
     });

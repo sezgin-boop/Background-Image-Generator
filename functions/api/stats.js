@@ -1,6 +1,6 @@
 // Cloudflare Pages Function at /api/stats: the site's counts for hueloop.app/stats — page views,
-// exports, sign-ins and checkouts by day (from /api/event), where visits came from, and how many
-// accounts there are. Only for whoever has the stats key.
+// exports, sign-ins and checkouts by day (from /api/event), where visits came from, which presets are
+// picked and exported, and how many accounts there are. Only for whoever has the stats key.
 //
 // Settings (Cloudflare → your Pages project → Settings):
 //   DB          the D1 database binding
@@ -38,12 +38,13 @@ export async function onRequestGet({ request, env }) {
   const since = dayOf(Date.now() - (days - 1) * 864e5);
   const db = env.DB;
   await readyEvents(db);
-  const [events, refs, users, pro, signups] = await Promise.all([
+  const [events, refs, users, pro, signups, presets] = await Promise.all([
     tryAll(db.prepare('SELECT day, name, device, n FROM events WHERE day >= ? ORDER BY day').bind(since)),
     tryAll(db.prepare('SELECT source, SUM(n) AS n FROM event_refs WHERE day >= ? GROUP BY source ORDER BY n DESC LIMIT 40').bind(since)),
     tryAll(db.prepare('SELECT COUNT(*) AS n FROM users')),
     tryAll(db.prepare('SELECT COUNT(*) AS n FROM users WHERE license_valid = 1')),
     tryAll(db.prepare('SELECT created FROM users WHERE created >= ?').bind(Date.parse(`${since}T00:00:00Z`))),
+    tryAll(db.prepare('SELECT preset, kind, app, device, SUM(n) AS n FROM preset_events WHERE day >= ? GROUP BY preset, kind, app, device').bind(since)),
   ]);
   const newAccounts = {};
   for (const u of signups) newAccounts[dayOf(u.created)] = (newAccounts[dayOf(u.created)] || 0) + 1;
@@ -53,6 +54,7 @@ export async function onRequestGet({ request, env }) {
     days,
     events,
     refs,
+    presets,
     accounts: { total: users[0]?.n || 0, pro: pro[0]?.n || 0, new: newAccounts },
   });
 }

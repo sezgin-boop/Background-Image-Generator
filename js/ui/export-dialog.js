@@ -16,7 +16,7 @@ import { offerShowcase } from '../showcase.js';
 import { claudeBrief, lookFromPrompt, CLAUDE_TARGETS } from '../claude-brief.js';
 import { proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT, FREE_MAX_FPS, FREE_VIDEO_QUALITY, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
-import { track } from '../track.js';
+import { track, trackPreset } from '../track.js';
 import { ALL_SIZES } from '../presets.js';
 import { PLATFORMS, ALL_PLATFORMS, ratioLabel, recommendedLength, lengthOptions, brandMark, BRAND_BG } from '../social.js';
 
@@ -188,6 +188,12 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
   }
   /** Count a free export before it starts. Resolves with a ticket, or null when it can't go ahead. */
   async function beginExport(kind) {
+    const ticket = await reserveExport(kind);
+    // Counted for /stats: which preset this design came from (free and Pro exports alike).
+    if (ticket) trackPreset('export', store.state.preset);
+    return ticket;
+  }
+  async function reserveExport(kind) {
     if (!account || isPro()) return { ok: true, pro: true };
     let r;
     try {

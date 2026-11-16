@@ -27,7 +27,7 @@ import { createBridge } from './bridge.js';
 import { createAETarget, PPRO } from './ae.js';
 import { createAsk } from './ask.js';
 import { paintCustomize } from './customize.js';
-import { track } from '../track.js';
+import { track, trackPreset } from '../track.js';
 
 /** The After Effects panel's page (ae.html), rather than Figma's. */
 const FOR_AE = document.body.dataset.app === 'ae';
@@ -697,7 +697,13 @@ async function main() {
 
   // ---- Insert
   /** `quiet` (a request from Claude): no sign-in or Pro window, just { ok: false, message }. */
-  async function reserve(kind = 'image', { quiet = false } = {}) {
+  async function reserve(kind = 'image', opts = {}) {
+    const ticket = await reserveExport(kind, opts);
+    // Counted for /stats: which preset this design came from (free and Pro alike).
+    if (ticket?.ok) trackPreset('export', state.preset);
+    return ticket;
+  }
+  async function reserveExport(kind, { quiet = false } = {}) {
     if (isPro()) return { ok: true, pro: true };
     let r = await account.reserveExport(kind);
     if (quiet && !r.ok) {
@@ -828,7 +834,7 @@ async function main() {
     const url = staticThumb(p);
     if (url) img.src = url;
     else drawThumb(presetState(p), img);
-    return h('button', { type: 'button', class: 'pl-card', 'data-id': p.id, title: p.name, onclick: () => setDesign(presetState(p)) },
+    return h('button', { type: 'button', class: 'pl-card', 'data-id': p.id, title: p.name, onclick: () => { setDesign(presetState(p)); trackPreset('pick', p.id); } },
       h('span', { class: 'pl-card-pic' }, img, PRO_PRESETS.has(p.id) ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null),
       h('span', { class: 'pl-card-name' }, p.name));
   }

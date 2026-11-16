@@ -41,7 +41,7 @@ import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
 import { createPhoneStudio, PHONE } from './ui/phone-studio.js';
 import { createTour } from './ui/tour.js';
-import { track } from './track.js';
+import { track, trackPreset } from './track.js';
 
 // Counted for the site's stats (js/track.js).
 track('view_studio');
@@ -264,6 +264,7 @@ async function main() {
     // A texture picked over the presets stays as you browse them (unless the preset has its own).
     if (!p.state.texture && !presetsOwn('texture')) next.texture = clone(store.state.texture);
     store.replace(next);
+    trackPreset('pick', p.id);
     ui.previewFresh = true;
     ui.selectedStop = 0;
     ui.patternLayer = 0;
