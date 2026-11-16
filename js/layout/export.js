@@ -14,6 +14,7 @@ import { rgbaToI420, I420_COLOR_SPACE } from '../yuv.js';
 import { nextTask, encoderRoom } from '../yield.js';
 import { startJob } from '../ui/background-job.js';
 import { offerShowcase } from '../showcase.js';
+import { trackPreset } from '../track.js';
 import { zipStore } from '../zip.js';
 import { formatById, pageBg, timelineLength } from './doc.js';
 import { drawPage, picturesReady, fontsReadyFor, bounds } from './draw.js';
@@ -634,7 +635,13 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     }
   }
 
-  async function beginExport(kind) {
+  async function beginExport(kind, pages = []) {
+    const ticket = await reserveExport(kind);
+    // Counted for /stats: the presets behind the exported pages' backgrounds (free and Pro alike).
+    if (ticket) for (const id of new Set(pages.map((p) => pageBg(store.doc, p)?.preset))) trackPreset('export', id);
+    return ticket;
+  }
+  async function reserveExport(kind) {
     if (!account || isPro()) return { ok: true, pro: true };
     let r;
     try {
@@ -667,7 +674,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     const d = JSON.parse(JSON.stringify(store.doc));
     const kind = prefs.kind;
     const idx = kind === 'pdf' || prefs.pages === 'all' ? d.pages.map((_, i) => i) : [store.page];
-    const ticket = await beginExport(kind === 'mp4' ? 'video' : 'image');
+    const ticket = await beginExport(kind === 'mp4' ? 'video' : 'image', idx.map((i) => d.pages[i]));
     if (!ticket) return;
     busy = true;
     syncBusy();

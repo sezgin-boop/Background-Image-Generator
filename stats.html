@@ -47,6 +47,23 @@
     .sc-card .row button { flex: 1; height: 32px; padding: 0 8px; font-size: 13px; }
     .sc-card .ok { border-color: rgba(110, 231, 183, 0.5); color: var(--green); }
     .sc-card .no { color: var(--pink); }
+    .ps-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .ps-list { padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+    .ps-list h3 { margin: 2px 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    .ps-row { display: grid; grid-template-columns: 18px 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 0; }
+    .ps-row .n { color: var(--muted); font-size: 12px; text-align: right; }
+    .ps-row img, .ps-cell img { width: 44px; height: 28px; object-fit: cover; border-radius: 5px; background: #000; display: block; }
+    .ps-row .nm { min-width: 0; }
+    .ps-row .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .ps-row .nm i { display: block; height: 4px; margin-top: 4px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--pink)); min-width: 2px; }
+    .ps-row em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ps-cell { display: flex; align-items: center; gap: 8px; }
+    .ps-cell a, .ps-row a { color: var(--text); text-decoration: none; }
+    .ps-cell a:hover, .ps-row a:hover { text-decoration: underline; }
+    .ps-pro { margin-left: 4px; padding: 0 5px; border-radius: 5px; background: rgba(167, 139, 250, 0.18); color: var(--accent); font-size: 10.5px; font-weight: 700; }
+    .ps-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+    .ps-tools input { width: min(240px, 100%); }
+    .ps-wrap { max-height: 560px; overflow: auto; }
     @media (max-width: 560px) { .step { grid-template-columns: 110px 1fr 90px; } }
   </style>
 </head>
@@ -79,7 +96,7 @@
   // What the event names mean, in the order they are shown.
   const LABELS = {
     view_home: 'Home page', view_studio: 'Studio opened', view_layouts: 'Layouts opened', view_edit: 'Edit opened',
-    view_templates: 'Template pages', view_backgrounds: 'Background pages', view_plugin: 'Plugin page', view_ae: 'After Effects panel', view_ppro: 'Premiere Pro panel', view_plugins: 'Plugins page', download_ae: 'After Effects panel downloads', download_claude: 'Claude connector downloads', download_ppro: 'Premiere Pro panel downloads', copy_install_mac: 'Mac install line copied', copy_install_windows: 'Windows install line copied', pin_background: 'Background page: Save to Pinterest',
+    view_templates: 'Template pages', view_backgrounds: 'Background pages', view_plugin: 'Plugin page', view_ae: 'After Effects panel', view_ppro: 'Premiere Pro panel', view_plugins: 'Plugins page', download_ae: 'After Effects panel downloads', download_claude: 'Claude connector downloads', download_ppro: 'Premiere Pro panel downloads', copy_install_mac: 'Mac install line copied', copy_install_windows: 'Windows install line copied', pin_background: 'Background page: Save to Pinterest', preset_pick: 'Presets picked', preset_export: 'Presets exported',
     live_link: 'Live wallpaper link made', live_link_mac: 'Live wallpaper link made (Mac)',
     cta_start: 'Home: Start creating', cta_background: 'Background page: Open in studio', cta_background_layouts: 'Background page: Use in a post',
     view_wallpapers: 'Wallpapers page', wallpapers_pick: 'Wallpapers page: picked one', wallpapers_get_wallpaper: 'Wallpapers page: Wallpaper', wallpapers_get_story: 'Wallpapers page: Story video',
@@ -227,6 +244,7 @@
       <div class="funnel">${phoneFunnel.map(([l, n], i) => `<div class="step"><span>${esc(l)}</span><i style="width:${phoneFunnel[0][1] ? Math.max(0.5, (n / phoneFunnel[0][1]) * 100) : 0}%"></i><em>${fmt(n)}${i ? ` · ${pct(n, phoneFunnel[i - 1][1])}` : ''}</em></div>`).join('')}</div>
       <h2>The phone path</h2>
       <div class="cards">${phonePath.map(([l, n]) => card(n || 0, l)).join('')}</div>
+      <div id="presets"></div>
       <h2>Every event</h2>
       <div class="wrap"><table><thead><tr><th>Event</th><th>Total</th><th>Computers</th><th>Phones</th>${recentDays.map((d) => `<th>${d.slice(5)}</th>`).join('')}</tr></thead><tbody>
         ${names.map((k) => `<tr><td>${esc(LABELS[k] || k)}</td><td><b>${fmt(totals[k])}</b></td><td>${fmt(dev[k]?.d)}</td><td>${fmt(dev[k]?.m)}</td>${recentDays.map((d) => `<td>${fmt(byDay[d]?.[k])}</td>`).join('')}</tr>`).join('') || '<tr><td>Nothing counted yet</td></tr>'}
@@ -236,8 +254,115 @@
         ${data.refs.map((r) => `<tr><td>${esc(r.source)}</td><td>${fmt(r.n)}</td></tr>`).join('') || '<tr><td>No visits from other sites yet</td><td></td></tr>'}
       </tbody></table></div>
       <p class="note">Visits typed in or from apps that hide where they came from aren’t listed above. Add <code>?utm_source=instagram</code> (or any name) to links you post to see them here.</p>`;
+    renderPresets(data.presets || []);
   }
 
+  // ---- Presets: which ones people pick and export. Names, collections and Pro come from the app's own
+  // list (js/presets.js, loaded once, only here); a preset that is gone since shows its id.
+  let presetInfo = null;
+  const catOrder = [];
+  async function presetList() {
+    if (presetInfo) return presetInfo;
+    presetInfo = new Map();
+    try {
+      const { SCENE_PRESETS, PRESET_CATEGORIES } = await import('/js/presets.js');
+      const cats = PRESET_CATEGORIES.filter((c) => c.id !== 'all' && c.id !== 'new');
+      catOrder.push(...cats.map((c) => c.label));
+      for (const p of SCENE_PRESETS) {
+        const cat = cats.find((c) => (p.tags || []).includes(c.id));
+        presetInfo.set(p.id, { name: p.name, cat: cat?.label || 'Other', pro: !!p.pro });
+      }
+    } catch {
+      /* names unknown: ids are shown */
+    }
+    return presetInfo;
+  }
+  const APP_NAMES = { studio: 'Studio', layouts: 'Layouts', plugin: 'Figma', ae: 'After Effects / Premiere', edit: 'Edit', site: 'Site' };
+  let presetSort = 'export';
+  let presetFilter = '';
+  async function renderPresets(rows) {
+    const box = $('presets');
+    if (!box) return;
+    const info = await presetList();
+    const by = new Map();
+    for (const r of rows) {
+      const p = by.get(r.preset) || { id: r.preset, export: 0, pick: 0, phone: 0, all: 0, apps: {} };
+      p[r.kind] += r.n;
+      p.all += r.n;
+      if (r.device === 'm') p.phone += r.n;
+      if (r.kind === 'export') p.apps[r.app] = (p.apps[r.app] || 0) + r.n;
+      by.set(r.preset, p);
+    }
+    const list = [...by.values()].map((p) => ({ ...p, ...(info.get(p.id) || { name: p.id, cat: '—', pro: false }) }));
+    const exportsN = list.reduce((s, p) => s + p.export, 0);
+    const picksN = list.reduce((s, p) => s + p.pick, 0);
+    if (!list.length) {
+      box.innerHTML = `<h2>Presets</h2><p class="note">No preset picked or exported in this period yet. Counting started on 16 November 2026.</p>`;
+      return;
+    }
+    const thumb = (id) => `<img src="/thumbs/${esc(id)}.webp" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
+    const link = (p) => (info.has(p.id) ? `<a href="/backgrounds/${esc(p.id)}" target="_blank" rel="noopener">${esc(p.name)}</a>` : esc(p.name));
+    const top = (key, label, unit) => {
+      const ranked = list.filter((p) => p[key] > 0).sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name)).slice(0, 10);
+      const max = ranked[0]?.[key] || 1;
+      return `<div class="ps-list"><h3>${esc(label)}</h3>${ranked.map((p, i) => `<div class="ps-row"><span class="n">${i + 1}</span>${thumb(p.id)}<span class="nm"><b>${link(p)}${p.pro ? '<span class="ps-pro">PRO</span>' : ''}</b><i style="width:${(p[key] / max) * 100}%"></i></span><em>${fmt(p[key])} ${unit}</em></div>`).join('') || '<p class="note">None yet.</p>'}</div>`;
+    };
+    // Picked often but rarely exported: people look at it and move on.
+    const looked = list.filter((p) => p.pick >= 5).sort((a, b) => a.export / a.pick - b.export / b.pick || b.pick - a.pick).slice(0, 10);
+    const cats = new Map();
+    for (const p of list) {
+      const c = cats.get(p.cat) || { cat: p.cat, export: 0, pick: 0, presets: 0 };
+      c.export += p.export;
+      c.pick += p.pick;
+      c.presets++;
+      cats.set(p.cat, c);
+    }
+    const catRows = [...cats.values()].sort((a, b) => b.export - a.export || b.pick - a.pick);
+    const appsOf = (p) => Object.entries(p.apps).sort((a, b) => b[1] - a[1]).map(([a, n]) => `${APP_NAMES[a] || a} ${fmt(n)}`).join(' · ');
+    const sorters = {
+      export: (a, b) => b.export - a.export || b.pick - a.pick,
+      pick: (a, b) => b.pick - a.pick || b.export - a.export,
+      rate: (a, b) => (b.pick ? b.export / b.pick : 0) - (a.pick ? a.export / a.pick : 0) || b.export - a.export,
+      name: (a, b) => a.name.localeCompare(b.name),
+    };
+    const shown = () => {
+      const q = presetFilter.trim().toLowerCase();
+      return list.filter((p) => !q || p.name.toLowerCase().includes(q) || p.id.includes(q) || p.cat.toLowerCase().includes(q)).sort(sorters[presetSort]);
+    };
+    const tableRows = () => shown().map((p) => `<tr><td><span class="ps-cell">${thumb(p.id)}${link(p)}${p.pro ? '<span class="ps-pro">PRO</span>' : ''}</span></td><td>${esc(p.cat)}</td><td><b>${fmt(p.export)}</b></td><td>${fmt(p.pick)}</td><td>${p.pick ? pct(p.export, p.pick) : '–'}</td><td>${pct(p.phone, p.all)}</td><td>${esc(appsOf(p)) || '–'}</td></tr>`).join('') || '<tr><td>No preset matches</td></tr>';
+    box.innerHTML = `
+      <h2>Presets</h2>
+      <p class="note"><b>Picked</b>: chosen in the Studio, in Layouts (as a background) or in a plugin panel, once per visit. <b>Exported</b>: a design made from it was exported or added to a project, free or Pro, however much it was changed. Counting started on 16 November 2026.</p>
+      <div class="cards">
+        ${`<div class="card"><b>${fmt(exportsN)}</b><span>Exports from presets</span><small>${fmt(list.filter((p) => p.export).length)} different presets</small></div>`}
+        ${`<div class="card"><b>${fmt(picksN)}</b><span>Presets picked</span><small>${fmt(list.filter((p) => p.pick).length)} different presets</small></div>`}
+        ${`<div class="card"><b>${pct(exportsN, picksN)}</b><span>Exports per pick</span></div>`}
+        ${info.size ? `<div class="card"><b>${fmt(info.size - list.length)}</b><span>Presets nobody used</span><small>of ${fmt(info.size)}</small></div>` : ''}
+      </div>
+      <h2>Top presets</h2>
+      <div class="ps-top">${top('export', 'Most exported', '')}${top('pick', 'Most picked', '')}</div>
+      ${looked.length ? `<h2>Looked at, rarely exported</h2><p class="note">Picked at least 5 times, fewest exports per pick first.</p><div class="wrap"><table><thead><tr><th>Preset</th><th>Picked</th><th>Exported</th><th>Exports per pick</th></tr></thead><tbody>${looked.map((p) => `<tr><td><span class="ps-cell">${thumb(p.id)}${link(p)}</span></td><td>${fmt(p.pick)}</td><td>${fmt(p.export)}</td><td>${pct(p.export, p.pick)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <h2>Collections</h2>
+      <div class="wrap"><table><thead><tr><th>Collection</th><th>Exports</th><th>Picks</th><th>Exports per pick</th><th>Presets used</th></tr></thead><tbody>
+        ${catRows.map((c) => `<tr><td>${esc(c.cat)}</td><td><b>${fmt(c.export)}</b></td><td>${fmt(c.pick)}</td><td>${c.pick ? pct(c.export, c.pick) : '–'}</td><td>${fmt(c.presets)}</td></tr>`).join('')}
+      </tbody></table></div>
+      <h2>Every preset used (${fmt(list.length)})</h2>
+      <div class="ps-tools">
+        <select id="ps-sort"><option value="export">Most exported</option><option value="pick">Most picked</option><option value="rate">Most exports per pick</option><option value="name">By name</option></select>
+        <input id="ps-find" type="search" placeholder="Find a preset or collection">
+      </div>
+      <div class="wrap ps-wrap"><table><thead><tr><th>Preset</th><th>Collection</th><th>Exports</th><th>Picks</th><th>Exports per pick</th><th>On phones</th><th>Exported in</th></tr></thead><tbody id="ps-body">${tableRows()}</tbody></table></div>`;
+    $('ps-sort').value = presetSort;
+    $('ps-find').value = presetFilter;
+    $('ps-sort').addEventListener('change', (e) => {
+      presetSort = e.target.value;
+      $('ps-body').innerHTML = tableRows();
+    });
+    $('ps-find').addEventListener('input', (e) => {
+      presetFilter = e.target.value;
+      $('ps-body').innerHTML = tableRows();
+    });
+  }
   function showLogin() {
     $('login').hidden = false;
     $('controls').hidden = true;

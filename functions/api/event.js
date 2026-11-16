@@ -1,6 +1,7 @@
 // Cloudflare Pages Function at /api/event: anonymous counts of what happens on the site (js/track.js).
 // Each event adds one to a tally per day, event name and phone or computer, and a page view also to
-// the tally of the site it came from. Nothing about the person is kept: no IP address, no cookie, no
+// the tally of the site it came from. A preset picked or exported (preset_pick, preset_export) also
+// adds one to that preset's tally per day, kind, app and device (table preset_events). Nothing about the person is kept: no IP address, no cookie, no
 // user id. Read the counts at hueloop.app/stats (functions/api/stats.js).
 //
 // Settings (Cloudflare → your Pages project → Settings), shared with accounts:
@@ -11,7 +12,10 @@ import { fromOwnSite } from './license.js';
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS events (day TEXT NOT NULL, name TEXT NOT NULL, device TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, name, device))',
   'CREATE TABLE IF NOT EXISTS event_refs (day TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, source))',
+  'CREATE TABLE IF NOT EXISTS preset_events (day TEXT NOT NULL, preset TEXT NOT NULL, kind TEXT NOT NULL, app TEXT NOT NULL, device TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, preset, kind, app, device))',
 ];
+const PRESET_KINDS = { preset_pick: 'pick', preset_export: 'export' };
+const APPS = new Set(['studio', 'layouts', 'edit', 'plugin', 'ae', 'site']);
 let schemaReady = null;
 export function readyEvents(db) {
   schemaReady ||= db.batch(SCHEMA.map((q) => db.prepare(q))).catch((e) => {
@@ -52,6 +56,11 @@ export async function onRequestPost({ request, env }) {
     await readyEvents(env.DB);
     const writes = [env.DB.prepare('INSERT INTO events (day, name, device, n) VALUES (?, ?, ?, 1) ON CONFLICT (day, name, device) DO UPDATE SET n = n + 1').bind(day, name, device)];
     if (source) writes.push(env.DB.prepare('INSERT INTO event_refs (day, source, n) VALUES (?, ?, 1) ON CONFLICT (day, source) DO UPDATE SET n = n + 1').bind(day, source));
+    const preset = PRESET_KINDS[name] && typeof body.p === 'string' && /^[a-z0-9][a-z0-9-]{1,59}$/.test(body.p) ? body.p : '';
+    if (preset) {
+      const app = APPS.has(body.a) ? body.a : 'site';
+      writes.push(env.DB.prepare('INSERT INTO preset_events (day, preset, kind, app, device, n) VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (day, preset, kind, app, device) DO UPDATE SET n = n + 1').bind(day, preset, PRESET_KINDS[name], app, device));
+    }
     await env.DB.batch(writes);
   } catch (e) {
     console.warn('event not counted', e.message);
