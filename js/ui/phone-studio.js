@@ -109,7 +109,7 @@ const thumbBg = (p) => {
   return stops.length ? `linear-gradient(135deg, ${stops.map((s) => s.color).join(', ')})` : '#222';
 };
 
-export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreate, isPlaying, setPlaying, setOutput, openLayouts, startTour }) {
+export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreate, isPlaying, setPlaying, setOutput, openLayouts, startTour, publish }) {
   const mq = window.matchMedia(PHONE);
   const $ = (id) => document.getElementById(id);
   const click = (id) => $(id)?.click();
@@ -138,6 +138,8 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
   ];
   const MENU = [
     ['save', 'Save to My designs', 'tone-mint', () => click('save')],
+    ['upload', 'Publish to the community', 'tone-pink', () => publish?.()],
+    ['people', 'Community presets', 'tone-violet', () => { location.href = '/community'; }],
     ['share', 'Copy a link', 'tone-blue', () => click('share')],
     ['eye', 'Preview on a device', 'tone-blue', () => click('device')],
     ['sparkles', 'Hueloop Pro', 'tone-violet', () => click('pro')],

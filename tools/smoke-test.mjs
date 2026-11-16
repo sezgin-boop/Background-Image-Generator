@@ -37,7 +37,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     return res.end('No server functions here');
   }
-  const file = resolve(req.url);
+  // _redirects: every community address is the one page.
+  const file = /^\/community\/./.test(req.url) ? path.join(root, 'community.html') : resolve(req.url);
   if (!file) {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     return res.end('Not found');
@@ -148,6 +149,8 @@ for (const [name, url] of [
   ['page: background collection', '/backgrounds/collection/glass'],
   ['page: plugins', '/plugins'],
   ['page: wallpapers', '/wallpapers'],
+  ['page: community', '/community'],
+  ['page: a community creator', '/community/@someone'],
   ['page: Figma panel', '/plugin'],
 ]) {
   await test(name, async () => {

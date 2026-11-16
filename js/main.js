@@ -41,6 +41,8 @@ import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
 import { createPhoneStudio, PHONE } from './ui/phone-studio.js';
 import { createTour } from './ui/tour.js';
+import { createCommunity } from './ui/community-view.js';
+import { createPublishDialog } from './ui/publish-dialog.js';
 import { track, trackPreset } from './track.js';
 
 // Counted for the site's stats (js/track.js).
@@ -343,6 +345,27 @@ async function main() {
     onPost: () => exportDialog.open('post'),
   });
   layoutsWidget.mountPanel($('view-layouts'));
+  // Community: presets people published, and publishing your own (with your creator profile). A
+  // community preset opens as it was made (its own canvas and output), with its creator's bar.
+  const publishDialog = createPublishDialog({ store, account, onPublished: () => community.reload(), onProfile: () => community.reload() });
+  const community = createCommunity({
+    store,
+    account,
+    publish: publishDialog,
+    openDesign: (s) => {
+      store.replace(s);
+      ui.previewFresh = true;
+      ui.selectedStop = 0;
+      ui.patternLayer = 0;
+      ui.element = 0;
+      time = 0;
+      designsUi.detach();
+      ui.phone?.refresh();
+      setPlaying(s.output === 'motion' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    },
+  });
+  community.mountView($('view-community'));
+  community.mountBar($('stage-inner'));
   const read = (k) => {
     try {
       return localStorage.getItem(k);
@@ -357,8 +380,8 @@ async function main() {
       /* storage unavailable */
     }
   };
-  const VIEWS = ['presets', 'design', 'saved', 'layouts'];
-  const RAIL_ICONS = { presets: 'grid', design: 'sliders', saved: 'folder', layouts: 'layout' };
+  const VIEWS = ['presets', 'design', 'saved', 'community', 'layouts'];
+  const RAIL_ICONS = { presets: 'grid', design: 'sliders', saved: 'folder', community: 'people', layouts: 'layout' };
   const railBtns = [...document.querySelectorAll('#rail [data-view]')];
   railBtns.forEach((b) => b.prepend(icon(RAIL_ICONS[b.dataset.view], 20)));
   const collapseBtn = $('collapse');
@@ -381,6 +404,7 @@ async function main() {
     });
     write('backdrop:leftView', leftView);
     if (leftView === 'layouts') layoutsWidget.panelShown();
+    if (leftView === 'community') community.shownView();
     if (reveal) {
       setCollapsed(false);
       if (window.matchMedia('(max-width: 1000px)').matches) setMobileTab(leftView === 'design' ? 'design' : 'presets', true);
@@ -778,6 +802,17 @@ async function main() {
   const params = new URLSearchParams(location.search);
   // Old links: renamed presets, and the Winter frost group (removed) opens Polar Sea.
   const RENAMED = { 'navy-channel': 'navy-wells', 'bronze-channel': 'copper-wells', 'obsidian-coil': 'silver-wells', 'graphite-arcs': 'graphite-slabs', 'midnight-ripple': 'midnight-steps', 'titanium-waves': 'titanium-arches', 'desert-titanium': 'desert-slabs', 'midnight-slabs': 'midnight-steps', 'titanium-slabs': 'titanium-arches', 'liquid-gold': 'liquid-ember', 'ultramarine-flow': 'liquid-aurora', 'halo-horizon': 'ember-crest', 'glow-ring': 'violet-crest', afterimage: 'crimson-haze', 'sea-mist': 'pearl-mist', 'sea-glimmer': 'pearl-mist', 'pearl-glimmer': 'pearl-mist', 'silver-tide': 'shore-haze', 'foam-lines': 'shore-haze', 'glass-tide': 'shore-haze', 'dawn-sea': 'shore-haze', 'wind-drift': 'sea-veil', 'wind-lines': 'sea-veil', 'teal-depths': 'sea-veil', 'storm-sea': 'opal-tide', 'analog-sun-print': 'analog-cyanotype', 'dither-copper-pulse': 'dither-copper-dots', 'dither-mint-signal': 'dither-ink-ripples', ...Object.fromEntries(['hoarfrost', 'silver-mist', 'polar-night', 'icicle', 'nordic-dawn', 'first-snow', 'frozen-lake', 'moonlit-snow'].map((id) => [id, 'polar-sea'])) };
+  // ?c=<id>: a community preset (from its page on /community), on the canvas with its creator's bar.
+  if (/^[a-f0-9]{12}$/.test(params.get('c') || '')) {
+    community.openPreset(params.get('c'), { fromLink: true }).then((ok) => {
+      if (ok) setLeftView('community');
+    });
+  }
+  // ?community opens the Community view, and ?community=publish the Publish window (from /community).
+  if (params.has('community')) {
+    setLeftView('community', true);
+    if (params.get('community') === 'publish') account.ready.then(() => setTimeout(() => publishDialog.open(), 400));
+  }
   const wanted = params.get('preset');
   const linked = SCENE_PRESETS.find((p) => p.id === (RENAMED[wanted] || wanted));
   if (linked) {
@@ -803,8 +838,8 @@ async function main() {
   if (params.has('login')) {
     account.ready.then(() => account.enabled && !account.signedIn && account.requestSignIn());
   }
-  if (['preset', 'motion', 'login', 'size', 'export', 'link'].some((k) => params.has(k))) {
-    ['preset', 'motion', 'login', 'size', 'export', 'link'].forEach((k) => params.delete(k));
+  if (['preset', 'motion', 'login', 'size', 'export', 'link', 'c', 'community'].some((k) => params.has(k))) {
+    ['preset', 'motion', 'login', 'size', 'export', 'link', 'c', 'community'].forEach((k) => params.delete(k));
     history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}${location.hash}`);
   }
   // ---- Layouts: this design behind posts, stories and carousels with your photos and text.
@@ -847,6 +882,7 @@ async function main() {
     isPlaying: () => playing, setPlaying, setOutput,
     openLayouts: (btn) => layoutsWidget.openPop(btn),
     startTour: () => tour.start(),
+    publish: () => publishDialog.open(),
   });
   // First visit: a small card next to the presets offers a quick tour (Take the tour runs it again).
   const section = (id) => () => document.querySelector(`.section[data-id="${id}"]`);

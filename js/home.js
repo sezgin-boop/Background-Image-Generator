@@ -1753,6 +1753,46 @@ async function setupShowcase() {
   section.hidden = false;
 }
 
+// ---- From the community: presets people published (functions/api/community), once there are a
+// few. Asked for when the section comes near, so the top of the page loads as fast as before.
+
+const COMMUNITY_MIN = 4;
+function setupCommunity() {
+  const section = $('#community-home');
+  if (!section) return;
+  const go = async () => {
+    let items = [];
+    try {
+      const res = await fetch('/api/community?sort=trending');
+      if (res.ok) items = (await res.json()).items || [];
+    } catch {
+      return;
+    }
+    if (items.length < COMMUNITY_MIN) return;
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const initials = (n) => (String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?').toUpperCase();
+    $('#community-home-grid').innerHTML = items.slice(0, 8).map((p) => {
+      const c = p.creator || {};
+      const av = c.avatar ? `<img src="/api/community/avatar/${encodeURIComponent(c.handle)}?v=${c.v || 0}" alt="" loading="lazy">` : esc(initials(c.name));
+      return `<a class="cmh-card" href="/community/p/${encodeURIComponent(p.id)}"><span class="cmh-img"><img class="cmh-pic" src="/api/community/img/${encodeURIComponent(p.id)}?v=${p.updated || p.created}" alt="" loading="lazy" decoding="async"></span>
+        <span class="cmh-meta"><span class="cmh-av" style="--hue:${Number(c.hue) || 0}">${av}</span><span class="cmh-text"><b>${esc(p.name)}</b><span>by ${esc(c.name)}</span></span></span></a>`;
+    }).join('');
+    section.hidden = false;
+  };
+  if (!('IntersectionObserver' in window)) return void go();
+  const io = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    io.disconnect();
+    go();
+  }, { rootMargin: '1200px 0px' });
+  // The section is hidden until it has something, and the ones around it may be too (phones skip
+  // some): an empty marker where it is is watched instead.
+  const spot = document.createElement('div');
+  spot.setAttribute('aria-hidden', 'true');
+  section.before(spot);
+  io.observe(spot);
+}
+
 // ---- Start
 
 function start() {
@@ -1777,6 +1817,7 @@ function start() {
   setupNewsDialog();
   setupGallery();
   setupShowcase();
+  setupCommunity();
   bigLive($('.final'), $('#final-canvas'), 'ring-of-fire', { speed: 0.55, offset: 0.3 });
   setupMograph();
   setupApp();
