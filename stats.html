@@ -64,6 +64,12 @@
     .ps-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
     .ps-tools input { width: min(240px, 100%); }
     .ps-wrap { max-height: 560px; overflow: auto; }
+    .cmr { display: flex; align-items: center; gap: 10px; text-align: left; }
+    .cmr img { width: 64px; height: 40px; object-fit: cover; border-radius: 6px; background: #000; }
+    .cmr a { color: var(--text); text-decoration: none; }
+    .cmr-why { max-width: 240px; white-space: normal !important; color: var(--muted); font-size: 12px; text-align: left !important; }
+    .cmr-acts { display: flex; gap: 6px; justify-content: flex-end; }
+    .cmr-acts button { height: 28px; padding: 0 9px; font-size: 12px; }
     @media (max-width: 560px) { .step { grid-template-columns: 110px 1fr 90px; } }
   </style>
 </head>
@@ -82,6 +88,7 @@
   </div>
   <p id="msg" class="note"></p>
   <div id="out"></div>
+  <div id="community"></div>
   <div id="showcase"></div>
 </main>
 <script type="module">
@@ -96,7 +103,7 @@
   // What the event names mean, in the order they are shown.
   const LABELS = {
     view_home: 'Home page', view_studio: 'Studio opened', view_layouts: 'Layouts opened', view_edit: 'Edit opened',
-    view_templates: 'Template pages', view_backgrounds: 'Background pages', view_plugin: 'Plugin page', view_ae: 'After Effects panel', view_ppro: 'Premiere Pro panel', view_plugins: 'Plugins page', download_ae: 'After Effects panel downloads', download_claude: 'Claude connector downloads', download_ppro: 'Premiere Pro panel downloads', copy_install_mac: 'Mac install line copied', copy_install_windows: 'Windows install line copied', pin_background: 'Background page: Save to Pinterest', preset_pick: 'Presets picked', preset_export: 'Presets exported',
+    view_templates: 'Template pages', view_backgrounds: 'Background pages', view_plugin: 'Plugin page', view_ae: 'After Effects panel', view_ppro: 'Premiere Pro panel', view_plugins: 'Plugins page', download_ae: 'After Effects panel downloads', download_claude: 'Claude connector downloads', download_ppro: 'Premiere Pro panel downloads', copy_install_mac: 'Mac install line copied', copy_install_windows: 'Windows install line copied', pin_background: 'Background page: Save to Pinterest', preset_pick: 'Presets picked', preset_export: 'Presets exported', view_community: 'Community page', view_community_creator: 'Community: a creator’s page', view_community_preset: 'Community: a preset’s page', community_use: 'Community preset opened in the studio', community_publish: 'Community preset published', community_like: 'Community preset liked', community_open_studio: 'Community: Open in the studio',
     live_link: 'Live wallpaper link made', live_link_mac: 'Live wallpaper link made (Mac)',
     cta_start: 'Home: Start creating', cta_background: 'Background page: Open in studio', cta_background_layouts: 'Background page: Use in a post',
     view_wallpapers: 'Wallpapers page', wallpapers_pick: 'Wallpapers page: picked one', wallpapers_get_wallpaper: 'Wallpapers page: Wallpaper', wallpapers_get_story: 'Wallpapers page: Story video',
@@ -128,9 +135,53 @@
     }
     $('msg').textContent = `Since ${data.since} · updated ${new Date().toLocaleTimeString()}`;
     render(data);
+    loadCommunity();
     loadShowcase();
   }
 
+  // ---- Community presets: published at once; three reports hide one until it is looked at here.
+  // Newest first, and the reported and hidden ones with their reasons.
+  async function communityAct(body) {
+    const res = await fetch('/api/community/review', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) alert('That didn’t work. Try again.');
+    loadCommunity();
+  }
+  async function loadCommunity() {
+    const box = $('community');
+    let d;
+    try {
+      const res = await fetch('/api/community/review', { headers: { Authorization: `Bearer ${key}` }, cache: 'no-store' });
+      if (!res.ok) return box.replaceChildren();
+      d = await res.json();
+    } catch {
+      return;
+    }
+    const reasons = {};
+    for (const r of d.reasons || []) (reasons[r.preset_id] ||= []).push(r.reason);
+    const when = (t) => new Date(t).toLocaleDateString('en', { day: 'numeric', month: 'short' });
+    const state = (p) => (p.c_hidden ? '<span class="err">creator hidden</span>' : p.status === 'live' ? 'live' : p.status === 'hidden' ? '<span class="err">hidden (reports)</span>' : '<span class="err">removed</span>');
+    const row = (p) => `<tr data-id="${esc(p.id)}" data-handle="${esc(p.handle)}">
+      <td><span class="cmr"><img src="/api/community/img/${esc(p.id)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span><a href="/community/p/${esc(p.id)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b></a><br><a class="note" href="/community/@${esc(p.handle)}" target="_blank" rel="noopener">${esc(p.c_name)} @${esc(p.handle)}</a></span></span></td>
+      <td>${state(p)}</td><td>${fmt(p.likes)}</td><td>${fmt(p.uses)}</td><td>${p.reports ? `<b class="err">${fmt(p.reports)}</b>` : '0'}</td><td>${when(p.created)}</td>
+      <td class="cmr-why">${(reasons[p.id] || []).slice(0, 3).map((r) => esc(r)).join(' · ')}</td>
+      <td class="cmr-acts">${p.status === 'live' ? '<button data-act="remove">Remove</button>' : '<button data-act="restore">Put back</button>'}<button data-act="${p.c_hidden ? 'unhide' : 'hide'}">${p.c_hidden ? 'Show creator' : 'Hide creator'}</button><button data-act="delete">Delete</button></td></tr>`;
+    const table = (list, empty) => list.length
+      ? `<div class="wrap"><table><thead><tr><th>Preset</th><th>State</th><th>Likes</th><th>Uses</th><th>Reports</th><th>Published</th><th>Reasons</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`
+      : `<p class="note">${empty}</p>`;
+    const c = d.counts || {};
+    box.innerHTML = `<h2>Community · reported and hidden (${d.flagged.length})</h2>
+      <p class="note">Presets go live at once. Three reports from different people hide one until you look at it: <b>Put back</b> clears its reports, <b>Remove</b> takes it off the site, <b>Delete</b> removes it for good. <b>Hide creator</b> takes everything they published off the site and stops them publishing.</p>
+      <div class="cards" style="margin:10px 0 14px">${[[c.presets, 'Live presets'], [c.creators, 'Creators'], [c.likes, 'Likes'], [c.uses, 'Uses']].map(([n, l]) => `<div class="card"><b>${fmt(n)}</b><span>${l}</span></div>`).join('')}</div>
+      ${table(d.flagged, 'Nothing reported.')}
+      <h2>Community · newest</h2>${table(d.newest, 'Nothing published yet.')}`;
+    box.querySelectorAll('button[data-act]').forEach((b) => b.addEventListener('click', () => {
+      const tr = b.closest('tr');
+      const act = b.dataset.act;
+      if (act === 'delete' && !confirm('Delete this preset for good?')) return;
+      if (act === 'hide' && !confirm(`Hide @${tr.dataset.handle} and everything they published?`)) return;
+      communityAct(act === 'hide' || act === 'unhide' ? { handle: tr.dataset.handle, action: act } : { id: tr.dataset.id, action: act });
+    }));
+  }
   // ---- Made with Hueloop: what people shared, to approve (shown on the home page) or turn down.
   const when = (t) => new Date(t).toLocaleDateString('en', { day: 'numeric', month: 'short' });
   async function picture(id) {
@@ -383,6 +434,7 @@
     key = '';
     $('out').replaceChildren();
     $('showcase').replaceChildren();
+    $('community').replaceChildren();
     $('msg').textContent = '';
     showLogin();
   });

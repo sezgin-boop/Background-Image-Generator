@@ -116,6 +116,7 @@ p { margin: 0; }
 .nav-apps i, .hero-apps i { display: block; border-radius: 8px; background: linear-gradient(135deg, #7dd3fc, #8b6cff); }
 .nav-apps .na-layouts i, .hero-apps i.na-layouts { background: linear-gradient(135deg, #8b6cff, #c85cf0 55%, #ff5ea8); }
 .nav-apps .na-edit i, .hero-apps i.na-edit { background: linear-gradient(135deg, #ffb347, #ff5e7e); }
+.nav-apps .na-community i, .hero-apps i.na-community { background: linear-gradient(135deg, #6ee7b7, #3b82f6 60%, #a78bfa); }
 @media (max-width: 600px) {
   .hero-apps { display: flex; justify-content: center; gap: 8px; margin-top: 2px; }
   .hero-apps a {
@@ -690,6 +691,21 @@ section { position: relative; }
 .filter[aria-pressed="true"] { background: #f5f3ef; color: #0b0b10; box-shadow: none; }
 /* Made with Hueloop (js/home.js fills it from /api/showcase) */
 .showcase { padding: 120px 24px 20px; }
+/* From the community (setupCommunity in js/home.js) */
+.cmh { padding: 120px 24px 20px; }
+.cmh-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 16px; max-width: 1200px; margin: 0 auto; }
+.cmh-card { display: block; min-width: 0; color: var(--ink); text-decoration: none; }
+.cmh-card .cmh-img { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 10; border-radius: 16px; background: #111; box-shadow: 0 0 0 1px var(--line), 0 20px 44px -22px rgba(0, 0, 0, 0.8); }
+.cmh-card img.cmh-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.cmh-card:hover img.cmh-pic { transform: scale(1.05); }
+.cmh-meta { display: flex; align-items: center; gap: 8px; padding: 10px 2px 0; min-width: 0; }
+.cmh-av { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; overflow: hidden; border-radius: 50%; background: radial-gradient(120% 120% at 20% 10%, hsl(calc(var(--hue, 260) + 40) 90% 70%), hsl(var(--hue, 260) 75% 52%) 55%, hsl(calc(var(--hue, 260) - 30) 70% 32%)); color: #fff; font: 700 11px var(--display, Outfit, sans-serif); }
+.cmh-av img { width: 100%; height: 100%; object-fit: cover; }
+.cmh-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.cmh-text b { overflow: hidden; font-size: 14.5px; text-overflow: ellipsis; white-space: nowrap; }
+.cmh-text span { overflow: hidden; color: var(--ink-2); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.cmh-ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 34px; }
+@media (max-width: 900px) { .cmh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; } .cmh { padding-top: 80px; } }
 .sc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 270px)); justify-content: center; gap: 18px 16px; max-width: var(--wrap); margin: 0 auto; }
 .sc-item { display: block; margin: 0; color: var(--ink); text-decoration: none; }
 .sc-item img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 14px; background: #111; box-shadow: 0 0 0 1px var(--line), 0 20px 44px -22px rgba(0, 0, 0, 0.8); }
@@ -1221,7 +1237,7 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
   .nav-menu { display: block; }
   .nav-actions { margin-left: auto; }
   .nav-links .nav-lay-link { display: block; }
-  .nav-links .nav-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+  .nav-links .nav-apps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 6px; }
   .nav-links .nav-apps a {
     display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px; border-radius: 14px;
     background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); font-size: 15px;

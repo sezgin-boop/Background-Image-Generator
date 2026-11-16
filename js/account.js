@@ -35,10 +35,10 @@ function keepToken(token) {
 const LOCAL_USAGE = 'hueloop:usage';
 const LOCAL_LAYOUT_USAGE = 'hueloop:usage:layouts';
 
-async function call(path, { method = 'GET', body } = {}) {
+async function call(path, { method = 'GET', body, base = API } = {}) {
   let res;
   try {
-    res = await fetch(API + path, {
+    res = await fetch(base + path, {
       method,
       credentials: 'same-origin',
       headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}) },
@@ -324,6 +324,22 @@ export function createAccount({ pro, favorites }) {
     if (!data.ok) throw new Error(data.error || fallback);
     return data;
   }
+  /** The community presets' API (functions/api/community), signed in as this account. Throws its error. */
+  async function community(path, { method = 'GET', body, fallback = 'Something went wrong. Try again.' } = {}) {
+    const data = await call(path, { method, body, base: '/api/community/' });
+    if (data.status === 401 && me.signedIn) {
+      me = { signedIn: false };
+      changed();
+    }
+    if (!data.ok) {
+      const e = new Error(data.error || fallback);
+      e.field = data.field;
+      e.needsProfile = !!data.needsProfile;
+      e.status = data.status;
+      throw e;
+    }
+    return data;
+  }
   const listDesigns = async () => (await designCall('designs', {}, 'Couldn’t load your saved designs.')).designs || [];
   const putDesign = async (d) => (await designCall(`designs/${d.id}`, { method: 'PUT', body: { name: d.name, data: d.data } }, 'Couldn’t save the design.')).design;
   const deleteDesign = (id) => designCall(`designs/${id}`, { method: 'DELETE', body: {} }, 'Couldn’t delete the design.');
@@ -397,6 +413,7 @@ export function createAccount({ pro, favorites }) {
     unlinkLicense,
     remaining,
     listDesigns,
+    community,
     putDesign,
     deleteDesign,
     getBrandKit,

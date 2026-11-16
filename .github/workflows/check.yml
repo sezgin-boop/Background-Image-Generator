@@ -48,6 +48,9 @@ jobs:
       - name: Live wallpaper links are Pro, kept under a code and served sandboxed
         run: node tools/test-live-links.mjs
 
+      - name: Community presets publish, list, like, report and are moderated
+        run: node --no-warnings tools/test-community.mjs
+
       - name: The server functions parse
         run: for f in $(find functions -name '*.js'); do node --check "$f" || exit 1; done
 
