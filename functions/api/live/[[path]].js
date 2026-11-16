@@ -13,7 +13,7 @@
 // Settings: DB (the D1 database shared with accounts). Without it, POST answers 503 and the studio
 // says to download the file instead.
 
-import { fromOwnSite, sha256Hex, isKey, checkLicense } from '../license.js';
+import { fromOwnSite, sha256Hex, isKey, checkKey } from '../license.js';
 import { currentUser } from '../account/[[path]].js';
 
 const SCHEMA = 'CREATE TABLE IF NOT EXISTS live (id TEXT PRIMARY KEY, html TEXT NOT NULL, kh TEXT NOT NULL, created INTEGER NOT NULL)';
@@ -56,13 +56,13 @@ export async function tokenOk(env, key, token) {
 
 /**
  * The Pro license behind a request (its key), or '' when there is none: a signed token for the
- * key, the key checked with Lemon Squeezy, or the signed-in account's own license.
+ * key, the key checked (our purchase records, then Lemon Squeezy), or the signed-in account's own license.
  */
 export async function proKey(env, request, { key, token, instanceId } = {}) {
   if (await tokenOk(env, key, token)) return key;
   if (isKey(key)) {
     try {
-      const r = await checkLicense(env, 'validate', key, { instanceId: typeof instanceId === 'string' ? instanceId.slice(0, 100) : '' });
+      const r = await checkKey(env, 'validate', key, { instanceId: typeof instanceId === 'string' ? instanceId.slice(0, 100) : '' });
       if (r.valid) return key;
     } catch {
       /* Lemon Squeezy didn't answer: try the account */

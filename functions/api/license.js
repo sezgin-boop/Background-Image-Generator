@@ -1,8 +1,10 @@
-// Cloudflare Pages Function at /api/license: checks Hueloop Pro license keys with Lemon Squeezy.
+// Cloudflare Pages Function at /api/license: checks Hueloop Pro license keys, with our own records of
+// every purchase (functions/api/purchases.js) and with Lemon Squeezy.
 //
 // Settings (Cloudflare → your Pages project → Settings → Variables):
-//   LS_STORE_ID    optional: another Lemon Squeezy store id to accept besides Hueloop's (below)
-//   LS_PRODUCT_ID  optional: more product ids to accept besides Hueloop Pro's (below), separated by
+//   DB             the D1 database binding: the purchase records (without it, only Lemon Squeezy is asked)
+//   LS_STORE_ID    optional: another Lemon Squeezy store id to accept besides Hueloop's (in purchases.js)
+//   LS_PRODUCT_ID  optional: more product ids to accept besides Hueloop Pro's (in purchases.js), separated by
 //                  commas or spaces
 //   LICENSE_SIGNING_KEY  (secret) the private key that signs license tokens, as JSON. The app checks
 //                  each token with the matching public key in js/config.js, so a license can't be
@@ -13,24 +15,9 @@
 // store and product before the app unlocks Pro, and keeps the app on its own origin. The account
 // functions (functions/api/account) use the same checks for keys linked to an account.
 
-// Lemon Squeezy's API. LS_API_URL can point it at a stand-in for local testing (unset in production).
-export const lsApi = (env) => env.LS_API_URL || 'https://api.lemonsqueezy.com/v1';
+import { lsApi, notOurs, lsClosed, recordForKey, isActive, noteStatus } from './purchases.js';
 
-// Hueloop's store and its Pro products in live mode (Monthly, Lifetime). They're built in so that a
-// mistyped or outdated setting can't turn real keys away. Test-mode products have their own ids
-// and are never accepted, so nobody gets Pro with a test card.
-const STORE_ID = '482323';
-const PRO_PRODUCTS = ['1385870', '1385787'];
-const TEST_PRODUCTS = ['1385590', '1385595'];
-const ids = (v) => String(v ?? '').split(/[^0-9]+/).filter(Boolean);
-
-/** Is this Lemon Squeezy store and product (from a key's details) Hueloop Pro? '' if so, or why not. */
-export function notOurs(env, { store_id, product_id, product_name, test_mode } = {}) {
-  if (![STORE_ID, ...ids(env.LS_STORE_ID)].includes(String(store_id))) return 'This key is from a different store.';
-  if (test_mode === true || TEST_PRODUCTS.includes(String(product_id))) return 'This is a test key from Lemon Squeezy’s test mode, so it can’t unlock Pro. Use the key from a real purchase.';
-  if (![...PRO_PRODUCTS, ...ids(env.LS_PRODUCT_ID)].includes(String(product_id))) return `This key is for ${product_name ? `“${product_name}”` : 'a different product'}, not Hueloop Pro.`;
-  return '';
-}
+export { lsApi, notOurs };
 const ACTIONS = { activate: 'activate', validate: 'validate', deactivate: 'deactivate' };
 
 const TOKEN_TTL = 10 * 24 * 3600 * 1000; // a signed license works offline this long; the app renews it daily
@@ -111,6 +98,41 @@ export async function checkLicense(env, action, key, { instanceId = '', name = '
   };
 }
 
+/** The answer our purchase records give for a key, in checkLicense's shape. */
+function fromRecord(rec, instanceId) {
+  if (isActive(rec)) {
+    return { valid: true, status: 'active', plan: rec.plan || '', email: rec.email || '', instanceId: instanceId || `hl-${crypto.randomUUID()}`, error: '', record: true };
+  }
+  const status = rec?.status === 'active' ? 'expired' : rec?.status || '';
+  const error = rec?.status === 'refunded' ? 'This purchase was refunded, so its key no longer unlocks Pro.' : friendly(rec ? '' : 'not found', status);
+  return { valid: false, status, plan: '', email: '', instanceId: '', error, record: true };
+}
+
+/**
+ * checkLicense with our purchase records (functions/api/purchases.js) in front of Lemon Squeezy:
+ * a lifetime key with an active record is confirmed from the record alone; other keys are asked about
+ * as before, and the record answers when Lemon Squeezy doesn't. Once Lemon Squeezy has closed, only
+ * the records answer. Same results as checkLicense (plus `record: true` when the record answered).
+ */
+export async function checkKey(env, action, key, opts = {}) {
+  let rec = null;
+  try {
+    rec = await recordForKey(env.DB, key);
+  } catch {
+    rec = null; // no database or no table: Lemon Squeezy alone, as before
+  }
+  if (lsClosed(env)) return action === 'deactivate' ? { valid: false, deactivated: true } : fromRecord(rec, opts.instanceId);
+  if (action === 'validate' && rec?.kind === 'lifetime' && isActive(rec)) return fromRecord(rec, opts.instanceId);
+  try {
+    const r = await checkLicense(env, action, key, opts);
+    if (rec && !r.valid) await noteStatus(env.DB, rec, r.status).catch(() => {});
+    return r;
+  } catch (e) {
+    if (action !== 'deactivate' && isActive(rec)) return fromRecord(rec, opts.instanceId);
+    throw e;
+  }
+}
+
 export async function onRequestPost({ request, env }) {
   if (!fromOwnSite(request)) return json({ valid: false, error: 'Not allowed.' }, 403);
   let body;
@@ -126,12 +148,13 @@ export async function onRequestPost({ request, env }) {
 
   let r;
   try {
-    r = await checkLicense(env, action, key, { instanceId, name: body.name || 'Hueloop' });
+    r = await checkKey(env, action, key, { instanceId, name: body.name || 'Hueloop' });
   } catch (e) {
     return json({ valid: false, error: e.message }, e.status || 502);
   }
   if (action === 'deactivate') return json(r);
-  return json({ ...r, token: r.valid ? await signToken(env, key, r.instanceId, r.plan) : '' });
+  const { record, ...out } = r;
+  return json({ ...out, token: r.valid ? await signToken(env, key, r.instanceId, r.plan) : '' });
 }
 
 function friendly(error, status) {

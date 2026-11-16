@@ -9,7 +9,8 @@
 //   RESEND_API_KEY  (secret) an API key from resend.com, which sends the sign-in emails.
 //   EMAIL_FROM      optional sender, e.g. "Hueloop <login@hueloop.app>" (the domain must be verified in Resend).
 //   LS_API_KEY      optional (secret) a Lemon Squeezy API key: buyers who sign in with the email they
-//                   bought with get Pro automatically, without pasting their key.
+//                   bought with get Pro automatically, without pasting their key, and every purchase is
+//                   copied into our own records once a day (functions/api/purchases.js).
 // Plus the license settings described in functions/api/license.js. Accounts switch on once DB and
 // RESEND_API_KEY are both set; until then the app runs without accounts.
 //
@@ -32,7 +33,8 @@
 // cookie for hueloop.app, so there the session is a token instead: verify with {client: 'token'}
 // answers with sessionToken, and later requests send it as "Authorization: Bearer <token>".
 
-import { json, sha256Hex, fromOwnSite, isKey, signToken, checkLicense, lsApi, notOurs } from '../license.js';
+import { json, sha256Hex, fromOwnSite, isKey, signToken, checkKey, lsApi, notOurs } from '../license.js';
+import { recordForEmail, isActive, lsClosed, syncIfDue } from '../purchases.js';
 import { aiOn, aiLimits, cleanSpec, createVariation, cleanBrief, pickPresets } from '../ai.js';
 
 const FREE_DAY = 3;
@@ -171,16 +173,24 @@ async function licenseForEmail(env, email) {
   return '';
 }
 
+/** A Pro key bought with this email: from our purchase records first, else from Lemon Squeezy. Returns the key or ''. */
+async function keyForEmail(env, db, email) {
+  const rec = await recordForEmail(db, email).catch(() => null);
+  if (isActive(rec) && isKey(rec.license_key)) return rec.license_key;
+  return lsClosed(env) ? '' : licenseForEmail(env, email);
+}
+
 /**
- * The account's Pro status, re-checked with Lemon Squeezy once a day. Keys found by the purchase
- * email are validated without using an activation; keys pasted in were activated once for the account.
+ * The account's Pro status, re-checked once a day: with our purchase records, and with Lemon Squeezy
+ * (see checkKey). Keys found by the purchase email are validated without using an activation; keys
+ * pasted in were activated once for the account.
  */
 export async function refreshPro(env, db, user, { force = false } = {}) {
   let u = user;
   if (!u.license_key) {
     // A buyer who signs in with their purchase email gets Pro without pasting the key (checked daily).
     if (!force && now() - (u.license_checked || 0) < LICENSE_RECHECK) return u;
-    const key = await licenseForEmail(env, u.email);
+    const key = await keyForEmail(env, db, u.email);
     await db.prepare('UPDATE users SET license_checked = ? WHERE id = ?').bind(now(), u.id).run();
     if (!key) return { ...u, license_checked: now() };
     await db.prepare("UPDATE users SET license_key = ?, license_source = 'email', license_checked = 0 WHERE id = ?").bind(key, u.id).run();
@@ -188,12 +198,12 @@ export async function refreshPro(env, db, user, { force = false } = {}) {
   }
   if (!force && now() - (u.license_checked || 0) < LICENSE_RECHECK) return u;
   try {
-    const r = await checkLicense(env, 'validate', u.license_key, { instanceId: u.license_instance || '' });
+    const r = await checkKey(env, 'validate', u.license_key, { instanceId: u.license_instance || '' });
     const valid = r.valid ? 1 : 0;
     await db.prepare('UPDATE users SET license_valid = ?, license_plan = ?, license_checked = ? WHERE id = ?').bind(valid, r.plan || u.license_plan || '', now(), u.id).run();
     return { ...u, license_valid: valid, license_plan: r.plan || u.license_plan, license_checked: now() };
   } catch {
-    return u; // Lemon Squeezy unreachable: keep what we knew
+    return u; // Lemon Squeezy unreachable and no record: keep what we knew
   }
 }
 
@@ -424,7 +434,7 @@ async function linkLicense(env, db, user, body) {
   if (user.license_key === key && user.license_valid) return json({ ok: true, account: await publicAccount(env, db, user) });
   let r;
   try {
-    r = await checkLicense(env, 'activate', key, { name: `Hueloop account ${user.email}` });
+    r = await checkKey(env, 'activate', key, { name: `Hueloop account ${user.email}` });
   } catch (e) {
     return json({ ok: false, error: e.message }, e.status || 502);
   }
@@ -437,7 +447,7 @@ async function linkLicense(env, db, user, body) {
 
 async function unlinkLicense(env, db, user) {
   if (user.license_key && user.license_instance && user.license_source === 'key') {
-    await checkLicense(env, 'deactivate', user.license_key, { instanceId: user.license_instance }).catch(() => {});
+    await checkKey(env, 'deactivate', user.license_key, { instanceId: user.license_instance }).catch(() => {});
   }
   // A key found by the purchase email would come straight back, so it stays: only pasted keys go.
   if (user.license_source !== 'email') {
@@ -649,7 +659,7 @@ async function putBrand(db, user, body) {
   return json({ ok: true, brand });
 }
 
-export async function onRequest({ request, env, params }) {
+export async function onRequest({ request, env, params, waitUntil }) {
   if (!fromOwnSite(request)) return json({ ok: false, error: 'Not allowed.' }, 403);
   const route = (Array.isArray(params.path) ? params.path : [params.path]).filter(Boolean).join('/');
   const method = request.method;
@@ -686,6 +696,8 @@ export async function onRequest({ request, env, params }) {
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
   if (route === 'me' && method === 'GET') {
+    // Once a day, the first visit copies new Pro purchases from Lemon Squeezy into our records (after answering).
+    if (env.LS_API_KEY && typeof waitUntil === 'function') waitUntil(syncIfDue(env, db));
     if (!user) return json({ signedIn: false, accounts: true, ai: { on: aiOn(env) } });
     // ?check=1 right after a checkout: look for the new purchase now (at most every 15 seconds).
     const check = new URL(request.url).searchParams.get('check') === '1' && !(user.license_key && user.license_valid) && now() - (user.license_checked || 0) > 15e3;

@@ -88,6 +88,7 @@
   </div>
   <p id="msg" class="note"></p>
   <div id="out"></div>
+  <div id="purchases"></div>
   <div id="community"></div>
   <div id="showcase"></div>
 </main>
@@ -135,8 +136,44 @@
     }
     $('msg').textContent = `Since ${data.since} · updated ${new Date().toLocaleTimeString()}`;
     render(data);
+    renderPurchases(data.purchases);
     loadCommunity();
     loadShowcase();
+  }
+
+  // ---- Pro purchases kept in our own records (Lemon Squeezy closes on March 31, 2027): how many, how
+  // the last copy went, and a button to copy now.
+  function renderPurchases(p) {
+    const box = $('purchases');
+    if (!p) return box.replaceChildren();
+    const s = p.sync || {};
+    const at = (t) => new Date(t).toLocaleString('en', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const last = s.finished
+      ? s.error ? `<span class="err">The last copy (${at(s.finished)}) failed: ${esc(s.error)}</span>` : `Last copied ${at(s.finished)}: ${fmt(s.copied)} license keys.`
+      : 'Not copied yet.';
+    const why = p.closed
+      ? 'Lemon Squeezy has closed: Pro uses the records copied before then.'
+      : p.noKey
+        ? '<span class="err">No Lemon Squeezy API key (LS_API_KEY) is set, so nothing is copied.</span> Make one in Lemon Squeezy → Settings → API and add it in Cloudflare (Pages project → Settings → Variables and Secrets, as a secret).'
+        : 'Copied from Lemon Squeezy once a day by itself. Lifetime keys are confirmed from these records; when Lemon Squeezy closes (March 31, 2027) they keep working from here.';
+    box.innerHTML = `<h2>Pro purchases · our own records</h2>
+      <p class="note">${why}</p>
+      <div class="cards" style="margin:10px 0">${[[p.lifetime, 'Lifetime, active'], [p.subscriptions, 'Monthly, active'], [p.ended, 'Ended or refunded'], [p.total, 'All kept']].map(([n, l]) => `<div class="card"><b>${fmt(n)}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="ps-tools">${p.canSync ? '<button id="sync-purchases" type="button">Copy from Lemon Squeezy now</button>' : ''}<span class="note" id="sync-note">${last}</span></div>`;
+    $('sync-purchases')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      $('sync-note').textContent = 'Copying…';
+      let d = null;
+      try {
+        const res = await fetch('/api/stats', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync-purchases' }) });
+        d = await res.json().catch(() => null);
+      } catch { /* shown below */ }
+      if (d?.purchases) renderPurchases(d.purchases);
+      else {
+        $('sync-note').innerHTML = '<span class="err">Couldn’t reach the server.</span>';
+        e.target.disabled = false;
+      }
+    });
   }
 
   // ---- Community presets: published at once; three reports hide one until it is looked at here.
@@ -435,6 +472,7 @@
     $('out').replaceChildren();
     $('showcase').replaceChildren();
     $('community').replaceChildren();
+    $('purchases').replaceChildren();
     $('msg').textContent = '';
     showLogin();
   });

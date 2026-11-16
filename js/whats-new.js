@@ -28,6 +28,11 @@ export const RELEASES = [
         text: 'Made something you love? Open the Community panel and press Publish. The first time, you set up your creator profile: a picture, your name, an @handle, a line or two about you, and where people can follow you (Instagram, TikTok, YouTube, X, Behance, Dribbble or your website). Then give it a name and a collection, and it’s live, with a picture made from your design. Free with any account. You can edit your profile and delete your presets at any time, and see how many people liked and used them.',
       },
       {
+        icon: 'key', tone: 'blue', title: 'Your Pro purchase, kept safe with Hueloop',
+        short: 'Pro purchases are now kept in Hueloop’s own records, so Lifetime Pro keeps working whatever happens to the payment provider.',
+        text: 'Lemon Squeezy, which sells Hueloop Pro for us, is closing in 2027 and moving to Stripe. So every Pro purchase is now also kept in Hueloop’s own records, and your Pro is checked against them first. A Lifetime license is confirmed from them straight away, and will keep working after the change, on every device you sign in on. Nothing changes for you: your key, your account and your plan stay as they are.',
+      },
+      {
         icon: 'phone', tone: 'pink', title: 'The home page shows up sooner on phones',
         short: 'The headline and the Start creating button no longer wait for everything else to load.',
         text: 'On a slow phone or connection the home page showed its menu and a background, and nothing else, for six or seven seconds: the headline and the buttons waited until every script had loaded and the first animated frame was drawn. They now come in by themselves a moment after the page appears (about three seconds on the same slow phone), and the animated backgrounds further down start only after the top of the page is moving.',
