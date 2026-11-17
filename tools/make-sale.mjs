@@ -1,9 +1,11 @@
-// Makes the sale posts (tools/posts/sale.html): three slides for a sale (Black Friday): the offer over
-// a live Hueloop background with a countdown and the code, what Pro gives, and the ask. 1080 × 1350
-// for Instagram and 1080 × 1920 for TikTok's photo mode, with the caption, into
-// tools/posts/out/sale-<code>/ and sale-<code>-tiktok/, each with a zip.
+// Makes the sale posts (tools/posts/sale.html): seven slides for a sale (Black Friday) that show what
+// people get: the offer, 4K loops for edits, wallpapers for every screen, the Pro looks, any color,
+// Free vs Pro, and the prices with the code to type at checkout. 1080 × 1350 for Instagram and
+// 1080 × 1920 for TikTok's photo mode, with the caption, into tools/posts/out/sale-<code>/ and
+// sale-<code>-tiktok/, each with a zip. --duration is how long Monthly keeps the discount
+// (once, repeating or forever, as set on the code in Lemon Squeezy).
 //
-//   node tools/make-sale.mjs --name="Black Friday" --percent=30 --code=BLACKFRIDAY --ends=2026-11-27T00:00:00Z
+//   node tools/make-sale.mjs --name="Black Friday" --percent=30 --code=BLACKFRIDAY --ends=2026-11-27T00:00:00Z --duration=once
 
 import { chromium } from 'playwright';
 import http from 'http';
@@ -33,13 +35,19 @@ const NAME = arg('name') || 'Black Friday';
 const PERCENT = Number(arg('percent') || 30);
 const CODE = arg('code') || 'BLACKFRIDAY';
 const ENDS = arg('ends') || '';
-const LOOK = arg('look') || 'hol-mulled-wine';
+const DURATION = arg('duration') || 'once';
 const until = ENDS ? new Date(ENDS).toLocaleDateString('en', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
-const caption = `${NAME}: ${PERCENT}% off Hueloop Pro 🖤
+const caption = `${NAME}: ${PERCENT}% off Hueloop Pro 🖤 Here's what you get:
 
-Unlimited exports, 4K video loops at 60 fps, 8K images and every Pro background, in any colors, with no watermark. Monthly or Lifetime.
+∞ Unlimited exports
+🎬 4K video loops at 60 fps for your edits, Reels and streams
+🖥 8K wallpapers for every screen, and live ones that move
+✨ Every Pro background, in any color
+🚫 No watermark
 
-Code ${CODE} at checkout${until ? `, until ${until}` : ''}. Link in bio: hueloop.app
+Type ${CODE} at checkout${until ? `, until ${until}` : ''}. Link in bio: hueloop.app
+
+Save this for your next edit 📌
 
 #blackfriday #blackfridaydeals #motionbackground #videoediting #hueloop`;
 
@@ -53,7 +61,7 @@ for (const TT of [false, true]) {
   fs.mkdirSync(dir, { recursive: true });
   const page = await browser.newPage({ viewport: { width: 1080, height: H } });
   page.on('pageerror', (e) => console.error(`  ${key}: ${e.message}`));
-  const qs = new URLSearchParams({ name: NAME, percent: String(PERCENT), code: CODE, ends: ENDS, look: LOOK, ...(TT ? { size: 'tiktok' } : {}) });
+  const qs = new URLSearchParams({ name: NAME, percent: String(PERCENT), code: CODE, ends: ENDS, duration: DURATION, ...(TT ? { size: 'tiktok' } : {}) });
   await page.goto(`${BASE}/tools/posts/sale.html?${qs}`);
   await page.waitForFunction(() => window.__ready, null, { timeout: 600000 });
   const count = await page.evaluate(() => window.__slides);
