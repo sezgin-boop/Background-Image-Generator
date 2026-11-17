@@ -2,15 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Hueloop · sale post</title>
-<!-- A sale post (Black Friday) that shows what people get, drawn here and saved slide by slide by
+<title>Hueloop · sale ad</title>
+<!-- A sale carousel (Black Friday) made to run as a paid ad, drawn here and saved slide by slide by
      tools/make-sale.mjs:
-     /tools/posts/sale.html?name=Black%20Friday&percent=30&code=BLACKFRIDAY&ends=2026-11-27T00:00:00Z&duration=once[&size=tiktok]
-     01 the offer (the glass "%"), 02 4K loops for edits (an editor with a player and a timeline),
-     03 wallpapers for every screen (a desktop and a phone), 04 the Pro looks, 05 any color,
-     06 Free vs Pro, 07 the prices with the code to type at checkout. The backgrounds are drawn by
-     Hueloop's renderer; the end date is a date, so the post stays true whenever it goes out. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&display=swap">
+     /tools/posts/sale.html?name=Black%20Friday&percent=30&ends=2026-11-27T00:00:00Z[&size=tiktok]
+     People who see an ad don't know Hueloop yet, so the first slide says what it is next to the
+     offer. 01 the offer (the glass "%"), 02 the Pro looks (a mosaic), 03 4K loops for edits (an
+     editor with a player and a timeline), 04 wallpapers for every screen (a desktop and a phone),
+     05 any color, 06 Free vs Pro, 07 the ask: see the sale on hueloop.app. No prices and no code:
+     the site shows both, with the code to copy. The backgrounds are drawn by Hueloop's renderer;
+     the end date is a date, so the ad stays true whenever it runs. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800;900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
   :root { --ink: #f6f4f0; --muted: rgba(246, 244, 240, 0.7); --gold: linear-gradient(100deg, #fff4dc 0%, #ffd28a 35%, #ff8a6b 68%, #ff4d8d 100%);
     --top: 110px; --bottom: 90px; --right: 64px; }
@@ -34,28 +36,39 @@
   .page { font: 500 21px/1 'JetBrains Mono', monospace; letter-spacing: 0.04em; color: var(--muted); }
   .kick { margin: 18px 0 0; font: 700 20px/1 Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #ffd28a; }
   h2 { margin: 0; font: 800 88px/0.95 Outfit, sans-serif; letter-spacing: -0.045em; }
-  h2 .g { background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  /* Gold words are painted through the text, which is cut at the word's box: the padding keeps the
+     last letter's overhang (the "%") inside it, and the margin takes the space back. */
+  .g { background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.12em; margin-right: -0.12em; }
   .serif { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; letter-spacing: -0.02em; }
   .lead { margin: 0; font: 400 29px/1.38 Inter, sans-serif; color: var(--muted); max-width: 900px; }
   .vis { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
   .note { display: flex; align-items: center; gap: 14px; font: 500 23px/1.3 Inter, sans-serif; color: var(--muted); }
   .note b { padding: 8px 14px; border-radius: 12px; font: 800 22px/1 Outfit, sans-serif; color: #170a06; background: linear-gradient(100deg, #fff1d6, #ffd28a 50%, #ff9a7a); }
   .tag { position: absolute; padding: 6px 10px; border-radius: 9px; font: 900 15px/1 Outfit, sans-serif; letter-spacing: 0.06em; color: #170a06; background: linear-gradient(100deg, #fff1d6, #ffd28a 50%, #ff9a7a); }
-  canvas.fill { display: block; width: 100%; height: 100%; }
+  canvas.fill { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .pill { display: inline-flex; align-items: center; gap: 12px; align-self: center; padding: 16px 26px; border-radius: 999px; font: 600 25px/1 Inter, sans-serif;
+    background: rgba(12, 6, 9, 0.55); box-shadow: inset 0 0 0 1.5px rgba(255, 210, 138, 0.45); backdrop-filter: blur(12px); }
+  .pill i { font-style: normal; color: #ffd28a; }
 
-  /* 01 the offer */
-  .s1 .shade { background: radial-gradient(80% 55% at 50% 42%, rgba(5, 3, 7, 0.2), rgba(5, 3, 7, 0) 70%), linear-gradient(180deg, rgba(5, 3, 7, 0.5) 0%, rgba(5, 3, 7, 0) 25%, rgba(5, 3, 7, 0.3) 55%, rgba(5, 3, 7, 0.9) 100%); }
-  .s1 .vis { flex-direction: column; justify-content: flex-end; text-align: center; gap: 22px; }
-  .pct { position: absolute; left: 50%; top: 46%; width: 760px; translate: -50% -50%; mix-blend-mode: screen; -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%); mask-image: radial-gradient(closest-side, #000 72%, transparent 100%); transform: rotate(-6deg); }
-  .off { position: relative; font: 900 190px/0.85 Outfit, sans-serif; letter-spacing: -0.06em; }
-  .off .g { background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 16px 60px rgba(255, 110, 90, 0.4)); }
-  .s1 .sub { position: relative; margin: 0; font: 600 34px/1.3 Inter, sans-serif; }
-  .s1 .sub span { color: var(--muted); font-weight: 500; }
-  .codebox { position: relative; display: inline-flex; align-items: center; gap: 16px; align-self: center; padding: 16px 24px; border-radius: 18px; border: 2px dashed rgba(255, 210, 138, 0.6); background: rgba(12, 6, 9, 0.55); backdrop-filter: blur(12px);
-    font: 700 34px/1 'JetBrains Mono', monospace; letter-spacing: 0.08em; color: #ffe2b0; }
-  .codebox span { font: 600 21px/1.2 Inter, sans-serif; letter-spacing: 0; color: var(--muted); text-align: left; }
+  /* 01 the offer, and what Hueloop is */
+  .s1 .shade { background: radial-gradient(80% 55% at 50% 40%, rgba(5, 3, 7, 0.15), rgba(5, 3, 7, 0) 70%), linear-gradient(180deg, rgba(5, 3, 7, 0.5) 0%, rgba(5, 3, 7, 0) 25%, rgba(5, 3, 7, 0.35) 52%, rgba(5, 3, 7, 0.92) 100%); }
+  .s1 .vis { flex-direction: column; justify-content: flex-end; text-align: center; gap: 24px; }
+  .pct { position: absolute; left: 50%; top: 40%; width: 740px; translate: -50% -50%; mix-blend-mode: screen; -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%); mask-image: radial-gradient(closest-side, #000 72%, transparent 100%); transform: rotate(-6deg); }
+  .big-off { position: relative; font: 900 200px/0.85 Outfit, sans-serif; letter-spacing: -0.05em; }
+  .big-off .g { filter: drop-shadow(0 16px 60px rgba(255, 110, 90, 0.4)); }
+  .s1 .sub { position: relative; margin: 0; font: 800 46px/1.1 Outfit, sans-serif; letter-spacing: -0.02em; }
+  .s1 .sub span { display: block; margin-top: 12px; font: 400 29px/1.35 Inter, sans-serif; letter-spacing: 0; color: var(--muted); }
 
-  /* 02 the editor: a player with a title over the loop, and a timeline under it */
+  /* 02 the Pro looks: a mosaic, one big and the rest small */
+  .mosaic { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 14px; width: 100%; height: 100%; }
+  .mosaic figure { position: relative; margin: 0; overflow: hidden; border-radius: 22px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14), 0 20px 50px rgba(0, 0, 0, 0.45); }
+  .mosaic figure.big { grid-column: span 2; grid-row: span 2; border-radius: 28px; }
+  .mosaic figcaption { position: absolute; left: 12px; bottom: 12px; padding: 7px 10px; border-radius: 10px; font: 600 17px/1 Inter, sans-serif; background: rgba(8, 6, 10, 0.6); backdrop-filter: blur(8px); }
+  .mosaic .big figcaption { left: 18px; bottom: 18px; padding: 10px 14px; font-size: 22px; }
+  .mosaic .tag { right: 12px; top: 12px; font-size: 13px; padding: 5px 8px; }
+  .mosaic .big .tag { right: 18px; top: 18px; font-size: 16px; padding: 7px 11px; }
+
+  /* 03 the editor: a player with a title over the loop, and a timeline under it */
   .editor { width: 100%; border-radius: 26px; overflow: hidden; background: #0d0b12; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14), 0 40px 90px rgba(0, 0, 0, 0.6); }
   .ed-top { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 18px; background: #16131c; }
   .ed-top i { width: 12px; height: 12px; border-radius: 50%; background: #3a3542; }
@@ -68,10 +81,10 @@
   .track { position: relative; height: 34px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
   .clip { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; }
   .clip.loop { display: flex; align-items: center; padding-left: 12px; font: 700 14px/1 'JetBrains Mono', monospace; color: #170a06; background: linear-gradient(90deg, #ff4d8d, #ff8a6b 30%, #ffd28a 55%, #ff8a6b 80%, #ff4d8d); }
-  .clip.t { background: #7c5cff; } .clip.v { background: #3d7dff; } .clip.a { background: #2ee6a6; opacity: 0.7; }
+  .clip.t { background: #7c5cff; } .clip.a { background: #2ee6a6; opacity: 0.7; }
   .head { position: absolute; top: 8px; bottom: 10px; left: 38%; width: 3px; border-radius: 2px; background: #ff4d6d; box-shadow: 0 0 10px #ff4d6d; }
 
-  /* 03 a desktop and a phone */
+  /* 04 a desktop and a phone */
   .screens { position: relative; width: 100%; height: 100%; }
   .monitor { position: absolute; left: 0; top: 6%; width: 78%; }
   .monitor .glass { aspect-ratio: 16 / 10; border-radius: 22px; overflow: hidden; border: 14px solid #0d0b12; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.16), 0 40px 90px rgba(0, 0, 0, 0.6); }
@@ -80,13 +93,7 @@
   .phone .time { position: absolute; left: 0; right: 0; top: 13%; text-align: center; font: 300 96px/1 Inter, sans-serif; letter-spacing: -0.03em; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.35); }
   .phone .date { position: absolute; left: 0; right: 0; top: 8.5%; text-align: center; font: 600 17px/1 Inter, sans-serif; opacity: 0.9; }
   .phone .notch { position: absolute; left: 50%; top: 16px; width: 34%; height: 30px; translate: -50% 0; border-radius: 20px; background: #000; }
-  .screens .tag.t1 { left: 18px; top: calc(4% + 26px); } .screens .tag.t2 { right: 24px; bottom: 30px; }
-
-  /* 04 the Pro looks */
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 100%; }
-  .grid figure { position: relative; margin: 0; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 20px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14), 0 20px 50px rgba(0, 0, 0, 0.45); }
-  .grid figcaption { position: absolute; left: 10px; bottom: 10px; padding: 6px 9px; border-radius: 9px; font: 600 16px/1 Inter, sans-serif; background: rgba(8, 6, 10, 0.6); backdrop-filter: blur(8px); }
-  .grid .tag { right: 10px; top: 10px; font-size: 13px; padding: 5px 8px; }
+  .screens .tag.t1 { left: 18px; top: calc(6% + 26px); } .screens .tag.t2 { right: 24px; bottom: 30px; }
 
   /* 05 any color */
   .recolor { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 14px; }
@@ -102,29 +109,32 @@
   .cmp .r:first-child span:last-child { color: #ffd28a; }
   .cmp b { font: 700 27px/1.2 Inter, sans-serif; }
   .cmp .f { font: 500 24px/1.25 Inter, sans-serif; color: rgba(246, 244, 240, 0.5); }
-  .cmp .p { font: 800 28px/1.15 Outfit, sans-serif; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .cmp .p { justify-self: start; font: 800 28px/1.15 Outfit, sans-serif; }
 
-  /* 07 the prices */
-  .prices { width: 100%; display: flex; flex-direction: column; gap: 18px; }
-  .price { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 30px 34px; border-radius: 28px; background: rgba(12, 10, 16, 0.6); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.16); backdrop-filter: blur(16px); }
-  .price.best { background: linear-gradient(140deg, rgba(255, 210, 138, 0.2), rgba(255, 77, 141, 0.12)), rgba(12, 10, 16, 0.6); box-shadow: inset 0 0 0 2px rgba(255, 210, 138, 0.6), 0 24px 60px rgba(255, 120, 80, 0.2); }
-  .price b { display: block; font: 800 40px/1 Outfit, sans-serif; letter-spacing: -0.02em; }
-  .price small { display: block; margin-top: 10px; font: 500 22px/1.2 Inter, sans-serif; color: var(--muted); }
-  .price .n { text-align: right; white-space: nowrap; }
-  .price .n s { display: block; font: 600 26px/1 Inter, sans-serif; color: rgba(246, 244, 240, 0.5); }
-  .price .n strong { display: block; margin-top: 8px; font: 900 74px/0.9 Outfit, sans-serif; letter-spacing: -0.04em; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .s7 .codebox { margin-top: 10px; }
+  /* 07 the ask: three looks fanned out, and the address */
+  .s7 .shade { background: linear-gradient(180deg, rgba(5, 3, 7, 0.55), rgba(5, 3, 7, 0.3) 40%, rgba(5, 3, 7, 0.85)); }
+  .s7 .vis { flex-direction: column; gap: 44px; }
+  .fan { position: relative; width: 100%; flex: 1; min-height: 0; }
+  .fan figure { position: absolute; top: 50%; left: 50%; height: 88%; aspect-ratio: 4 / 5; margin: 0; overflow: hidden; border-radius: 28px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.18), 0 40px 90px rgba(0, 0, 0, 0.6); }
+  .fan figure:nth-child(1) { translate: -100% -48%; rotate: -8deg; height: 78%; }
+  .fan figure:nth-child(2) { translate: -50% -52%; z-index: 2; height: 94%; }
+  .fan figure:nth-child(3) { translate: 0% -48%; rotate: 8deg; height: 78%; }
+  .url { display: inline-flex; align-items: center; gap: 18px; padding: 26px 40px; border-radius: 999px; font: 800 46px/1 Outfit, sans-serif; letter-spacing: -0.02em; color: #170a06;
+    background: linear-gradient(100deg, #fff1d6, #ffd28a 45%, #ff9a7a 80%, #ff6f91); box-shadow: 0 24px 70px rgba(255, 120, 80, 0.35); }
+  .url span { font: 600 30px/1 Inter, sans-serif; letter-spacing: 0; }
 
   /* TikTok photo mode: 1080 × 1920, the words kept between 300 and 1440 down and clear of the buttons on the right. */
   .tt .slide { height: 1920px; }
   .tt { --top: 290px; --bottom: 470px; --right: 150px; }
   .tt h2 { font-size: 76px; }
   .tt .lead { font-size: 26px; }
-  .tt .off { font-size: 170px; }
-  .tt .pct { width: 700px; top: 40%; }
+  .tt .big-off { font-size: 176px; }
+  .tt .s1 .sub { font-size: 40px; }
+  .tt .s1 .sub span { font-size: 26px; }
+  .tt .pct { width: 680px; top: 36%; }
   .tt .cmp .r { min-height: 80px; padding: 0 22px; }
   .tt .cmp b { font-size: 23px; } .tt .cmp .f { font-size: 21px; } .tt .cmp .p { font-size: 24px; }
-  .tt .price { padding: 24px 26px; } .tt .price .n strong { font-size: 62px; } .tt .price b { font-size: 34px; }
+  .tt .url { font-size: 40px; padding: 22px 34px; } .tt .url span { font-size: 26px; }
 </style>
 </head>
 <body>
@@ -134,7 +144,6 @@
   import { SCENE_PRESETS } from '/js/presets.js';
   import { hydrate, clone } from '/js/state.js';
   import { presetVariations } from '/js/variations.js';
-  import { PRO } from '/js/config.js';
 
   const q = new URLSearchParams(location.search);
   const TT = q.get('size') === 'tiktok';
@@ -142,37 +151,40 @@
   if (TT) document.body.classList.add('tt');
   const name = q.get('name') || 'Black Friday';
   const percent = Number(q.get('percent') || 30);
-  const code = q.get('code') || 'BLACKFRIDAY';
   const ends = Date.parse(q.get('ends') || '') || 0;
-  const duration = q.get('duration') || 'once';
   const P = (id) => SCENE_PRESETS.find((x) => x.id === id) || SCENE_PRESETS.find((x) => x.id === 'flame-orchid');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const WM = '<div class="wm">huelo<span class="o">o</span>p</div>';
-  const until = ends ? new Date(ends).toLocaleDateString('en', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
-  const priceOf = (s) => parseFloat(String(s).replace(/[^0-9.,]/g, '').replace(',', '.'));
-  const sym = String(PRO.priceLifetime).replace(/[0-9.,\s]/g, '') || '€';
-  const less = (p) => `${sym}${(Math.round(priceOf(p) * (100 - percent)) / 100).toFixed(2)}`;
-  const monthlyFor = duration === 'forever' ? 'a month' : duration === 'repeating' ? 'a month at first' : 'your first month';
+  const until = ends ? new Date(ends - 1).toLocaleDateString('en', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
   const proCount = Math.floor(SCENE_PRESETS.filter((p) => p.pro).length / 10) * 10;
   const total = 7;
   const bar = (i) => `<div class="bar">${WM}${i === 1 ? `<span class="live"><i></i>${esc(name)}</span>` : `<span class="page">${String(i).padStart(2, '0')} / ${String(total).padStart(2, '0')}</span>`}</div>`;
   const head = (k, h, lead) => `<div><p class="kick">${k}</p><h2 style="margin-top:14px">${h}</h2>${lead ? `<p class="lead" style="margin-top:18px">${lead}</p>` : ''}</div>`;
-  const LOOKS = [['spectrum-eclipse', 'Spectrum Eclipse'], ['fluted-orchid', 'Orchid Glass'], ['molten-silk', 'Molten Silk'], ['stage-lights', 'Stage Lights'], ['ember-mirror', 'Ember Mirror'], ['lumen-rose-reeds', 'Rose Reeds'],
-    ['chromatic-eclipse', 'Chromatic Eclipse'], ['solar-rise', 'Solar Rise'], ['galaxy', 'Galaxy'], ['crimson-wave', 'Crimson Wave'], ['aura-silver-edge', 'Silver Edge'], ['hol-window-lights', 'Window Lights']];
+  // The mosaic: the first is the big one; Instagram shows six (3 × 3 cells), TikTok nine (3 × 4).
+  const LOOKS = [['spectrum-eclipse', 'Spectrum Eclipse'], ['molten-silk', 'Molten Silk'], ['fluted-orchid', 'Orchid Glass'], ['stage-lights', 'Stage Lights'], ['ember-mirror', 'Ember Mirror'], ['lumen-rose-reeds', 'Rose Reeds'],
+    ['solar-rise', 'Solar Rise'], ['galaxy', 'Galaxy'], ['chromatic-eclipse', 'Chromatic Eclipse']];
+  const tile = ([id, n], i) => `<figure class="${i ? '' : 'big'}"><canvas class="fill" data-look="${id}" data-w="${i ? 480 : 960}" data-h="${i ? 400 : 800}"></canvas><span class="tag">PRO</span><figcaption>${esc(n)}</figcaption></figure>`;
 
   document.body.insertAdjacentHTML('beforeend', `
   <section class="slide s1" data-bg="hol-mulled-wine"><canvas class="bg"></canvas><div class="shade"></div>
     <div class="frame">${bar(1)}
       <div class="vis">
         <img class="pct" src="/pictures/sale/percent.webp" alt="">
-        <div class="off"><span class="g">${percent}%</span> off</div>
-        <p class="sub">Hueloop Pro, this week only<br><span>Here's everything you get →</span></p>
-        <div class="codebox">${esc(code)}<span>type it at checkout${until ? `<br>until ${esc(until)}` : ''}</span></div>
+        <div class="big-off"><span class="g">${percent}%</span> off</div>
+        <p class="sub">Hueloop Pro<span>Moving backgrounds for your videos,<br>Reels and screens</span></p>
+        <div class="pill">${esc(name)}${until ? ` <i>·</i> until ${esc(until)}` : ''}</div>
       </div>
     </div>
   </section>
-  <section class="slide" data-bg="molten-silk" data-soft><canvas class="bg soft"></canvas>
+  <section class="slide" data-bg="spectrum-eclipse" data-soft><canvas class="bg soft"></canvas>
     <div class="frame">${bar(2)}
+      ${head('Every look', `<span class="g">${proCount}+</span> Pro backgrounds`, 'Glass, light, flames, eclipses and more. Every one moves, loops and takes any color.')}
+      <div class="vis"><div class="mosaic">${LOOKS.slice(0, TT ? 9 : 6).map(tile).join('')}</div></div>
+      <p class="note">Try any of them free on hueloop.app</p>
+    </div>
+  </section>
+  <section class="slide" data-bg="molten-silk" data-soft><canvas class="bg soft"></canvas>
+    <div class="frame">${bar(3)}
       ${head('For your edits', 'Unlimited <span class="g">4K loops</span>', 'Seamless moving backgrounds for intros, titles, Reels, TikToks and streams. 60 fps, no jump at the loop.')}
       <div class="vis"><div class="editor">
         <div class="ed-top"><i></i><i></i><i></i><span>intro.mp4 · 3840 × 2160 · 60 fps</span></div>
@@ -185,7 +197,7 @@
     </div>
   </section>
   <section class="slide" data-bg="fluted-orchid" data-soft><canvas class="bg soft"></canvas>
-    <div class="frame">${bar(3)}
+    <div class="frame">${bar(4)}
       ${head('For your screens', 'Wallpapers for <span class="g">every screen</span>', '8K images at any size: phone, tablet, desktop, even print. Or a live wallpaper that moves.')}
       <div class="vis"><div class="screens">
         <div class="monitor"><div class="glass"><canvas class="fill" data-look="fluted-orchid" data-w="960" data-h="600"></canvas></div><div class="stand"></div></div>
@@ -193,13 +205,6 @@
         <span class="tag t1">8K</span><span class="tag t2">LIVE</span>
       </div></div>
       <p class="note"><b>Free</b> up to 4K, no live wallpapers</p>
-    </div>
-  </section>
-  <section class="slide" data-bg="stage-lights" data-soft><canvas class="bg soft"></canvas>
-    <div class="frame">${bar(4)}
-      ${head('Every look', `<span class="g">${proCount}+</span> Pro backgrounds`, 'Glass, light, flames, eclipses and more, and every new one we make.')}
-      <div class="vis"><div class="grid">${LOOKS.slice(0, 9).map(([id, n]) => `<figure><canvas class="fill" data-look="${id}" data-w="400" data-h="300"></canvas><span class="tag">PRO</span><figcaption>${esc(n)}</figcaption></figure>`).join('')}</div></div>
-      <p class="note"><b>Free</b> try them, with a watermark</p>
     </div>
   </section>
   <section class="slide" data-bg="ember-mirror" data-soft><canvas class="bg soft"></canvas>
@@ -215,26 +220,24 @@
       ${head('Side by side', 'Free <span class="serif">vs</span> <span class="g">Pro</span>', '')}
       <div class="vis"><div class="cmp">
         <div class="r"><span></span><span>Free</span><span>Pro</span></div>
-        <div class="r"><b>Exports</b><span class="f">3 a day</span><span class="p">Unlimited</span></div>
-        <div class="r"><b>Video</b><span class="f">1080p · 30 fps</span><span class="p">4K · 60 fps</span></div>
-        <div class="r"><b>Images</b><span class="f">Up to 4K</span><span class="p">8K, any size</span></div>
-        <div class="r"><b>Pro looks</b><span class="f">Watermarked</span><span class="p">All ${proCount}+</span></div>
-        <div class="r"><b>Live wallpapers</b><span class="f">—</span><span class="p">Mac, Windows, OBS</span></div>
-        <div class="r"><b>Code &amp; AI prompts</b><span class="f">Preview</span><span class="p">Copy &amp; download</span></div>
-        <div class="r"><b>Watermark</b><span class="f">On Pro looks</span><span class="p">Never</span></div>
+        <div class="r"><b>Exports</b><span class="f">3 a day</span><span class="p g">Unlimited</span></div>
+        <div class="r"><b>Video</b><span class="f">1080p · 30 fps</span><span class="p g">4K · 60 fps</span></div>
+        <div class="r"><b>Images</b><span class="f">Up to 4K</span><span class="p g">8K, any size</span></div>
+        <div class="r"><b>Pro looks</b><span class="f">Watermarked</span><span class="p g">All ${proCount}+</span></div>
+        <div class="r"><b>Live wallpapers</b><span class="f">—</span><span class="p g">Mac, Windows, OBS</span></div>
+        <div class="r"><b>Code &amp; AI prompts</b><span class="f">Preview</span><span class="p g">Copy &amp; download</span></div>
+        <div class="r"><b>Watermark</b><span class="f">On Pro looks</span><span class="p g">Never</span></div>
       </div></div>
       <p class="note">Personal and commercial use, on every plan</p>
     </div>
   </section>
-  <section class="slide s7" data-bg="hol-mulled-wine" data-t="2"><canvas class="bg"></canvas><div class="shade" style="background:linear-gradient(180deg,rgba(5,3,7,.55),rgba(5,3,7,.35) 40%,rgba(5,3,7,.85))"></div>
+  <section class="slide s7" data-bg="hol-mulled-wine" data-t="2"><canvas class="bg"></canvas><div class="shade"></div>
     <div class="frame">${bar(7)}
-      ${head(esc(name), `<span class="g">${percent}% off</span> Pro`, 'Pick a plan on hueloop.app (link in bio) and type the code at checkout.')}
-      <div class="vis"><div class="prices">
-        <div class="price best"><div><b>Lifetime</b><small>Pay once, keep it forever</small></div><div class="n"><s>${esc(PRO.priceLifetime)}</s><strong>${less(PRO.priceLifetime)}</strong></div></div>
-        <div class="price"><div><b>Monthly</b><small>${esc(monthlyFor === 'a month' ? 'Every month' : `For ${monthlyFor}`)}, cancel any time</small></div><div class="n"><s>${esc(PRO.priceMonthly)}</s><strong>${less(PRO.priceMonthly)}</strong></div></div>
-        <div class="codebox">${esc(code)}<span>type it at checkout${until ? `<br>until ${esc(until)}` : ''}</span></div>
-      </div></div>
-      <p class="note">hueloop.app · link in bio · save this 📌</p>
+      ${head(`${esc(name)}${until ? ` · until ${esc(until)}` : ''}`, `<span class="g">${percent}% off</span> Pro`, 'Every background, every size, no limits. Start free, then see the sale on the site.')}
+      <div class="vis">
+        <div class="fan"><figure><canvas class="fill" data-look="molten-silk" data-w="480" data-h="600"></canvas></figure><figure><canvas class="fill" data-look="spectrum-eclipse" data-w="560" data-h="700"></canvas></figure><figure><canvas class="fill" data-look="fluted-orchid" data-w="480" data-h="600"></canvas></figure></div>
+        <div class="url">hueloop.app <span>→</span></div>
+      </div>
     </div>
   </section>`);
 
@@ -263,6 +266,7 @@
     draw(s, 300, 400, 0.5, c);
     c.parentElement.insertAdjacentHTML('beforeend', `<span>${v ? esc(v.name) : 'Original'}</span>`);
   }
+  window.__pro = proCount;
   window.__slides = document.querySelectorAll('.slide').length;
   window.__ready = true;
 </script>

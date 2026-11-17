@@ -8,6 +8,7 @@ const KEY = 'hueloop:deal';
 const FRESH = 5 * 60e3;
 let current = null;
 let loading = null;
+let settled = false;
 const subs = new Set();
 
 const valid = (d) => !!d && typeof d.code === 'string' && /^[A-Za-z0-9_-]{2,40}$/.test(d.code) && d.percent > 0 && d.percent <= 90 && typeof d.name === 'string';
@@ -34,6 +35,7 @@ export function loadDeal() {
       }
     }
     current = valid(deal) ? deal : null;
+    settled = true;
     subs.forEach((fn) => fn(dealOn()));
     return dealOn();
   })();
@@ -60,7 +62,10 @@ export function dealOn(now = Date.now()) {
 /** Run fn with the deal (or null) once it's known, and again if it changes. */
 export function onDeal(fn) {
   subs.add(fn);
-  loadDeal();
+  // A deal kept from earlier in the visit is known at once, before later callers subscribe: they get
+  // it straight away (else the sale never showed on a page opened again within a few minutes).
+  if (settled) fn(dealOn());
+  else loadDeal();
   return () => subs.delete(fn);
 }
 

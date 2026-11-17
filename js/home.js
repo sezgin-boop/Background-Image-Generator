@@ -12,6 +12,11 @@ import { PRO } from './config.js';
 import { checkoutUrl, dealOn, onDeal, timeLeft, peekDeal, copyCode } from './deal.js';
 import { PRO_PRESETS } from './pro.js';
 import { markPro, savedPro } from './pro-mark.js';
+
+// The sale is hidden from members (they have Pro already); ?sale shows it anyway, so the owner, who
+// is a member, can see it.
+const SALE_PREVIEW = new URLSearchParams(location.search).has('sale');
+const saleForMe = () => SALE_PREVIEW || !savedPro();
 import { createNudge } from './ui/nudge.js';
 import { RELEASES, formatDate } from './whats-new.js';
 import { canInstall, install, onInstallChange, offerBanner } from './app-install.js';
@@ -198,7 +203,7 @@ const HERO = ['aura-phantom-arc', 'aurora-night', 'molten-silk', 'aura-galactic-
 const SALE_HERO = ['hol-mulled-wine', 'molten-silk', 'ember-mirror', 'cosmic-molten-glow', 'hol-firework'].filter((id) => byId.has(id));
 const saleHeroIds = () => (SALE_HERO.length === HERO.length ? SALE_HERO : null);
 // A sale this visit already knows about: start in its look, before /api/deal answers.
-if (peekDeal()?.everyone && !savedPro() && saleHeroIds()) HERO.splice(0, HERO.length, ...saleHeroIds());
+if (peekDeal()?.everyone && saleForMe() && saleHeroIds()) HERO.splice(0, HERO.length, ...saleHeroIds());
 const SLIDE_MS = 10000;
 const HERO_SPEED = 0.6; // calmer than the presets' own pace
 const heroEl = $('.hero');
@@ -1682,7 +1687,7 @@ function setupMograph() {
 // headline's shine in gold, a glass "%" floating beside it, the sale's name outlined along the bottom,
 // and a "Get Pro −30%" button in place of "See how it works". It goes back when the sale ends.
 function saleHero(deal) {
-  const on = !!deal?.everyone && !savedPro();
+  const on = !!deal?.everyone && saleForMe();
   document.documentElement.classList.toggle('sale-on', on);
   for (const el of $$('.hero-sale-art, .hero-sale-word, .hero-sale-cta')) el.hidden = !on;
   if (!on) return;
@@ -1732,7 +1737,7 @@ function setupSale() {
   onDeal((deal) => {
     saleHero(deal);
     clearInterval(tick);
-    const on = !!deal?.everyone && !savedPro();
+    const on = !!deal?.everyone && saleForMe();
     sec.hidden = !on;
     if (banner) banner.hidden = !on;
     $$('[data-plan-sale]').forEach((el) => (el.hidden = !on));
@@ -1968,7 +1973,7 @@ function start() {
   // The pop-up card once they've scrolled a while: the holiday drop, a Pro deal, or "there are more".
   createNudge({
     where: 'home',
-    isPro: savedPro,
+    isPro: () => !saleForMe(),
     open: {
       holiday: () => (location.href = '/studio?collection=holiday&from=nudge'),
       deal: () => (document.querySelector('#sale:not([hidden])') || document.getElementById('pricing'))?.scrollIntoView({ behavior: 'smooth', block: 'center' }),

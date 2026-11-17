@@ -73,5 +73,18 @@ try {
 } finally {
   server.close();
 }
+// The page's side (js/deal.js): a deal kept from earlier in the visit reaches every subscriber, even
+// ones that subscribe after it was read (the sale didn't show on a page opened again).
+{
+  const store = new Map([['hueloop:deal', JSON.stringify({ at: Date.now(), deal: { code: 'BLACKFRIDAY', name: 'Black Friday', percent: 30, everyone: true, ends: Date.now() + day } })]]);
+  globalThis.sessionStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  globalThis.fetch = async () => { throw new Error('no fetch expected'); };
+  const { loadDeal, onDeal } = await import('../js/deal.js');
+  const seen = [];
+  loadDeal();
+  onDeal((d) => seen.push(['late', d?.code]));
+  await new Promise((r) => setTimeout(r, 10));
+  check(seen.length === 1 && seen[0][1] === 'BLACKFRIDAY', 'a kept deal reaches a page part that subscribes after it was read');
+}
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll deal checks passed');
 process.exit(failed ? 1 : 0);
