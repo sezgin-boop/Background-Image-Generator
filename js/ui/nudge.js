@@ -1,0 +1,164 @@
+// The pop-up card: one small card that slides up in a corner to tell someone what they'd like to
+// know, picked for them from what they're doing. At most one a page view, never over a dialog,
+// gone for days once closed:
+//   holiday  while the Holiday glow drop is on: its backgrounds and a countdown to when they go.
+//   deal     while a Pro deal is on (PRO.deal), to someone who isn't Pro and showed interest: tried
+//            a Pro preset, ran out of free exports, or came back. The words follow the reason.
+//   more     on the home page, to someone scrolling through it: there are hundreds more.
+// It comes on the home page once they've scrolled a third of the way or after half a minute, and in
+// the studio after 40 seconds (or a few seconds after a signal, such as trying a Pro preset), not on
+// a phone-sized studio. What's shown, opened and closed is counted (track: nudge_show_<kind>…).
+//
+//   const nudge = createNudge({ where: 'home' | 'studio', isPro, open: { holiday, deal, more } });
+//   nudgeSignal('pro-preset', { name })    from anywhere (also remembered for the next visit)
+
+import { SCENE_PRESETS, HOLIDAY, holidayOn } from '../presets.js';
+import { dealOn, timeLeft } from '../deal.js';
+import { staticThumb } from '../preset-thumbs.js';
+import { track } from '../track.js';
+import { loadNudge, saveNudge, nudgeListeners, nudgeSignal } from '../nudge-signal.js';
+
+const DAY = 864e5;
+// How long a closed card stays away, and the least time between two showings of the same card.
+const REST = { holiday: 4 * DAY, deal: 3 * DAY, more: 14 * DAY };
+const GAP = DAY;
+const load = loadNudge;
+const save = saveNudge;
+const listeners = nudgeListeners;
+export { nudgeSignal };
+
+const CSS = `
+.hl-nudge { position: fixed; left: 18px; bottom: 18px; z-index: 950; width: min(360px, calc(100vw - 24px)); padding: 14px; border-radius: 18px;
+  color: #f5f3ef; font: 400 14px/1.45 Inter, ui-sans-serif, system-ui, sans-serif; background: rgba(16, 15, 22, 0.86);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 24px 60px rgba(0, 0, 0, 0.45); backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3); opacity: 0; transform: translateY(16px) scale(0.98); transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.15); }
+.hl-nudge.in { opacity: 1; transform: none; }
+.hl-nudge-x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer; font-size: 16px; line-height: 28px; }
+.hl-nudge-x:hover { background: rgba(255, 255, 255, 0.16); }
+.hl-nudge-pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 34px 12px 0; }
+.hl-nudge-pics img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 9px; background: #000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.hl-nudge-kicker { display: inline-flex; align-items: center; gap: 7px; font: 600 11.5px/1 Inter, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #ffd28a; }
+.hl-nudge-kicker i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.hl-nudge b.hl-nudge-title { display: block; margin: 6px 34px 4px 0; font: 700 18px/1.2 Outfit, ui-sans-serif, sans-serif; letter-spacing: -0.01em; }
+.hl-nudge p { margin: 0; color: rgba(245, 243, 239, 0.75); }
+.hl-nudge-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.hl-nudge-clock { font: 600 12.5px/1.2 ui-monospace, 'SF Mono', Menlo, monospace; color: rgba(245, 243, 239, 0.7); font-variant-numeric: tabular-nums; }
+.hl-nudge-clock b { color: #fff; font-weight: 700; }
+.hl-nudge-go { flex: none; display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer; text-decoration: none;
+  font: 700 14px/1 Inter, sans-serif; color: #fff; background: linear-gradient(135deg, #7c5cff 0%, #c55cf0 50%, #ff5e8a 100%); box-shadow: 0 8px 22px rgba(197, 92, 240, 0.35); }
+.hl-nudge-go:hover { filter: brightness(1.08); }
+.hl-nudge-code { display: inline-block; margin-top: 8px; padding: 3px 8px; border-radius: 7px; border: 1px dashed rgba(255, 255, 255, 0.35); font: 700 12.5px/1.3 ui-monospace, Menlo, monospace; letter-spacing: 0.06em; }
+@media (max-width: 600px) { .hl-nudge { left: 12px; right: 12px; bottom: 12px; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .hl-nudge { transition: opacity 0.2s ease; transform: none; } }
+`;
+
+const pics = (ids) => ids.map((id) => SCENE_PRESETS.find((p) => p.id === id)).filter(Boolean).map((p) => staticThumb(p)).filter(Boolean);
+
+export function createNudge({ where, isPro = () => false, open = {} }) {
+  let shown = false;
+  let card = null;
+  let tick = 0;
+  const v0 = load();
+  // A visit is a day with a page of Hueloop open: "came back" is a second one.
+  const today = new Date().toISOString().slice(0, 10);
+  if (v0.lastDay !== today) save({ ...v0, lastDay: today, visits: (v0.visits || 0) + 1 });
+
+  const rested = (v, kind) => Date.now() - (v.closed?.[kind] || 0) > REST[kind] && Date.now() - (v.seen?.[kind] || 0) > GAP;
+
+  /** The card for this person now, or null. */
+  function pick() {
+    const v = load();
+    const deal = dealOn();
+    const interest = v.interest && Date.now() - v.interest.at < 14 * DAY ? v.interest : null;
+    if (deal && !isPro() && rested(v, 'deal') && (interest || (v.visits || 0) >= 2)) {
+      const off = `${deal.percent}% off`;
+      const text = interest?.kind === 'pro-preset' && interest.name
+        ? `You tried ${interest.name}, a Pro look. Unlock it and every Pro preset for ${off}.`
+        : interest?.kind === 'limit'
+          ? `Out of free exports? With Pro they’re unlimited, in 4K, with no watermark. ${off} for the holidays.`
+          : `Welcome back. For the holidays, Pro is ${off}: unlimited exports, 4K video and every Pro preset.`;
+      return { kind: 'deal', kicker: deal.name, title: `${off} Hueloop Pro`, text, code: deal.code, ends: deal.ends, go: `Get ${off}`, pics: pics(['hol-window-lights', 'hol-golden-candles', 'hol-snow-globe']) };
+    }
+    if (holidayOn() && rested(v, 'holiday')) {
+      const n = SCENE_PRESETS.filter((p) => p.tags?.includes(HOLIDAY.id)).length;
+      return { kind: 'holiday', kicker: 'Limited holiday drop', title: `${HOLIDAY.label} is here`, text: `${n} holiday backgrounds: fairy lights through glass, velvet pine, champagne, candlelight. Free to try, here until January 6.`, ends: HOLIDAY.ends, go: 'See them', pics: pics(['hol-window-lights', 'hol-velvet-pine', 'hol-dither-bauble']) };
+    }
+    if (where === 'home' && rested(v, 'more')) {
+      const n = Math.floor(SCENE_PRESETS.length / 10) * 10;
+      return { kind: 'more', kicker: 'Free to use', title: 'Liked these?', text: `There are ${n}+ more backgrounds in the studio. Change any of them to your colors and download it as a video loop or a wallpaper.`, go: 'Open the studio', pics: pics(['flame-orchid', 'cosmic-rose-planet', 'fluted-blue-peak']) };
+    }
+    return null;
+  }
+
+  function close(kind, how) {
+    if (!card) return;
+    clearInterval(tick);
+    const v = load();
+    if (how === 'close') save({ ...v, closed: { ...v.closed, [kind]: Date.now() } });
+    track(`nudge_${how}_${kind}`);
+    const el = card;
+    card = null;
+    el.classList.remove('in');
+    setTimeout(() => el.remove(), 400);
+  }
+
+  function show() {
+    if (shown) return;
+    // Never over a window or the studio's tour: try again a little later.
+    if (document.querySelector('dialog[open], .modal.open, .backdrop:not([hidden]), .tour-card, .tour-layer')) {
+      setTimeout(show, 15000);
+      return;
+    }
+    const n = pick();
+    if (!n) return;
+    shown = true;
+    if (!document.getElementById('hl-nudge-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'hl-nudge-css', textContent: CSS }));
+    const el = document.createElement('aside');
+    el.className = 'hl-nudge';
+    el.setAttribute('aria-label', n.title);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    el.innerHTML = `<button type="button" class="hl-nudge-x" aria-label="Close">×</button>
+      ${n.pics.length === 3 ? `<div class="hl-nudge-pics">${n.pics.map((src) => `<img src="${esc(src)}" alt="">`).join('')}</div>` : ''}
+      <span class="hl-nudge-kicker"><i></i>${esc(n.kicker)}</span>
+      <b class="hl-nudge-title">${esc(n.title)}</b>
+      <p>${esc(n.text)}</p>
+      ${n.code ? `<span class="hl-nudge-code">Code ${esc(n.code)} · applied at checkout</span>` : ''}
+      <div class="hl-nudge-foot"><span class="hl-nudge-clock">${n.ends ? `Ends in <b></b>` : ''}</span><button type="button" class="hl-nudge-go">${esc(n.go)}</button></div>`;
+    const clock = el.querySelector('.hl-nudge-clock b');
+    const update = () => {
+      if (clock) clock.textContent = timeLeft(n.ends);
+    };
+    update();
+    if (clock) tick = setInterval(update, 1000);
+    el.querySelector('.hl-nudge-x').addEventListener('click', () => close(n.kind, 'close'));
+    el.querySelector('.hl-nudge-go').addEventListener('click', () => {
+      close(n.kind, 'open');
+      open[n.kind]?.();
+    });
+    document.body.append(el);
+    card = el;
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+    const v = load();
+    save({ ...v, seen: { ...v.seen, [n.kind]: Date.now() } });
+    track(`nudge_show_${n.kind}`);
+  }
+
+  // When it comes.
+  const later = (ms) => setTimeout(show, ms);
+  if (where === 'home') {
+    const onScroll = () => {
+      const deep = scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight);
+      if (deep > 0.33) {
+        removeEventListener('scroll', onScroll);
+        later(600);
+      }
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    later(30000);
+  } else if (innerWidth >= 760) {
+    later(40000);
+    // A signal (a Pro preset tried, the free exports run out) brings the deal sooner.
+    listeners.add(() => dealOn() && !isPro() && later(4000));
+  }
+  return { show, signal: nudgeSignal };
+}

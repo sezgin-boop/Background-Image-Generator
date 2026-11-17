@@ -35,6 +35,10 @@ export const COLLECTIONS = {
     h1: 'Blurred flower backgrounds',
     lede: 'Dreamy flowers through a soft, moving lens: cosmos, dahlias and daisies swirling in motion blur on pastel light, for edits, phone wallpapers and soft aesthetic posts.',
   },
+  holiday: {
+    h1: 'Holiday backgrounds',
+    lede: 'Christmas and New Year backgrounds without the clip art: fairy lights through ribbed glass, velvet flames in pine and mulled wine, champagne bokeh, a dotted bauble, candlelight, sparklers and snow behind glass. A limited holiday drop, free to try until January 6.',
+  },
   flame: {
     h1: 'Velvet flame backgrounds',
     lede: 'Soft flames, smoke and liquid light under film grain: grainy blurred gradients that rise, fold and flow, for moody edits, covers and wallpapers.',

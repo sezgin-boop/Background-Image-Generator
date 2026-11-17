@@ -2858,6 +2858,13 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 .filter-chip.new-chip.active { color: #fff; background: linear-gradient(135deg, #8b5cf6, #ec4899); border-color: transparent; }
 .new-shelf .shelf-title { color: var(--w-ffffff); }
 .new-shelf .shelf-title .icon { color: var(--t-ff8fd0); filter: drop-shadow(0 0 6px rgba(255, 94, 170, 0.6)); }
+/* The limited holiday drop: a gold chip, and how long is left beside its shelf and list. */
+.filter-chip.holiday-chip { color: #ffe2a8; border-color: rgba(255, 196, 106, 0.4); background: linear-gradient(135deg, rgba(200, 32, 46, 0.24), rgba(232, 168, 72, 0.2)); }
+.filter-chip.holiday-chip .icon { color: #ffd28a; }
+.filter-chip.holiday-chip.active { color: #fff; background: linear-gradient(135deg, #b81f2e, #d69a3a); border-color: transparent; }
+.holiday-shelf .shelf-title .icon { color: #ffd28a; filter: drop-shadow(0 0 6px rgba(255, 196, 106, 0.6)); }
+.holiday-left { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; color: #ffd28a; background: rgba(232, 168, 72, 0.12); box-shadow: inset 0 0 0 1px rgba(232, 168, 72, 0.3); }
+.grid-head .holiday-left { margin-left: 8px; }
 
 /* Rail: every button has its own color, so they read at a glance */
 .rail-btn { color: var(--text-2); }

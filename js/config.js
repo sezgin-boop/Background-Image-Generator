@@ -14,6 +14,11 @@ export const PRO = {
   priceMonthlyTag: 'Launch price',
   priceMonthlyWas: '',
   priceLifetime: '€34.99',
+  // A time-limited deal on Pro (js/deal.js): the checkout links carry this discount code, and the
+  // pop-up card (js/ui/nudge.js) offers it to people who showed interest in Pro. Make the same code
+  // in Lemon Squeezy first (Store → Discounts: this code, this percent, both products, ending on
+  // this date); an empty code offers no deal anywhere.
+  deal: { code: '', percent: 30, name: 'Holiday deal', ends: '2027-01-07T00:00:00+02:00' },
   // License checks go through the site's own server function (functions/api/license.js).
   licenseApi: '/api/license',
   // Where subscribers manage or cancel their plan and find their license key.

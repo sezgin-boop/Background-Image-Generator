@@ -662,5 +662,21 @@ export const THUMB_HASHES = {
   "chrome-drop": "d656f47b",
   "liquid-metal": "855671ac",
   "frosted-title": "7da5e0ee",
-  "lock-screen": "e6907749"
+  "lock-screen": "e6907749",
+  "hol-window-lights": "3cf74111",
+  "hol-velvet-pine": "c8ece714",
+  "hol-mulled-wine": "8b3b4218",
+  "hol-silver-tinsel": "603aaa49",
+  "hol-ruby-glass": "bd653a70",
+  "hol-frosted-window": "11b10baf",
+  "hol-champagne": "26c315a1",
+  "hol-pine-lights": "53d6349e",
+  "hol-dither-bauble": "2a64df25",
+  "hol-snow-globe": "cf7e3ad4",
+  "hol-candlelight": "6b687021",
+  "hol-polar-aurora": "06ee157b",
+  "hol-silver-sparkler": "9f07d6ad",
+  "hol-golden-candles": "1b582925",
+  "hol-firework": "1b1f4d5d",
+  "hol-stardust": "10bf45d2"
 };

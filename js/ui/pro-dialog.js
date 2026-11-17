@@ -3,6 +3,7 @@
 
 import { h, icon, toast } from './dom.js';
 import { PRO } from '../config.js';
+import { dealOn, checkoutUrl } from '../deal.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { createLiveHero } from './live-hero.js';
 import { hydrate, clone } from '../state.js';
@@ -101,9 +102,12 @@ export function createProDialog({ pro, me = null }) {
   const keyError = h('p', { class: 'pro-error', hidden: true });
   const num = (v) => parseFloat(String(v).replace(/[^0-9.,]/g, '').replace(',', '.'));
   const payback = Math.round(num(PRO.priceLifetime) / num(PRO.priceMonthly));
+  // While a deal is on (PRO.deal), both plans say so and their checkout links carry its code.
+  const deal = dealOn();
+  const dealTag = deal ? `${deal.name}: −${deal.percent}% at checkout` : '';
   const plans = h('div', { class: 'pro-plans' },
-    plan('Monthly', PRO.priceMonthly, '/ month', 'Everything in Pro. Cancel any time.', PRO.checkoutMonthly, false, PRO.priceMonthlyWas, PRO.priceMonthlyTag),
-    plan('Lifetime', PRO.priceLifetime, 'once', `Pay once, keep Pro and every update.${payback > 1 ? ` Pays for itself in about ${payback} months.` : ''}`, PRO.checkoutLifetime, true));
+    plan('Monthly', PRO.priceMonthly, '/ month', 'Everything in Pro. Cancel any time.', checkoutUrl('monthly'), false, PRO.priceMonthlyWas, dealTag || PRO.priceMonthlyTag),
+    plan('Lifetime', PRO.priceLifetime, 'once', `Pay once, keep Pro and every update.${payback > 1 ? ` Pays for itself in about ${payback} months.` : ''}`, checkoutUrl('lifetime'), true, '', dealTag));
 
   // ---- What Pro adds, as tiles with a small picture each and the free → Pro difference.
   const perk = (cls, visual, title, free, pro_) => anim(h('div', { class: `perk perk-${cls}` },

@@ -8,7 +8,7 @@ import { offerBanner, rememberTool } from './app-install.js';
 import { Store, hydrate, clone, decodeShare, encodeShare, defaultState } from './state.js';
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
-import { SCENE_PRESETS, NEW_PRESETS, ALL_SIZES } from './presets.js';
+import { SCENE_PRESETS, NEW_PRESETS, ALL_SIZES, PRESET_CATEGORIES } from './presets.js';
 import { createFavorites } from './favorites.js';
 import { createAccount } from './account.js';
 import { createAccountDialog } from './ui/account-dialog.js';
@@ -44,6 +44,7 @@ import { createTour } from './ui/tour.js';
 import { createCommunity } from './ui/community-view.js';
 import { createPublishDialog } from './ui/publish-dialog.js';
 import { track, trackPreset } from './track.js';
+import { createNudge, nudgeSignal } from './ui/nudge.js';
 
 // Counted for the site's stats (js/track.js).
 track('view_studio');
@@ -253,6 +254,8 @@ async function main() {
   ui.presets = presetBrowser;
 
   function applyPreset(p, { quiet = false } = {}) {
+    // Trying a Pro look is a reason to mention a Pro deal (the pop-up card, js/ui/nudge.js).
+    if (p.pro && !pro.isPro()) nudgeSignal('pro-preset', { name: p.name });
     const output = store.state.output;
     const next = presetState(p, store.state.canvas);
     next.output = output;
@@ -815,6 +818,26 @@ async function main() {
     if (params.get('community') === 'publish') account.ready.then(() => setTimeout(() => publishDialog.open(), 400));
     if (params.get('community') === 'profile') account.ready.then(() => setTimeout(() => publishDialog.editProfile(), 400));
   }
+  // ?collection=<id> opens the presets on that collection (the pop-up card on the home page).
+  if (PRESET_CATEGORIES.some((c) => c.id === params.get('collection'))) {
+    setLeftView('presets', true);
+    presetBrowser.setFilter(params.get('collection'));
+    // and puts its first free preset on the canvas (unless the link names one).
+    const first = !params.get('preset') && SCENE_PRESETS.find((p) => p.tags?.includes(params.get('collection')) && !p.pro && p.added);
+    if (first) applyPreset(first);
+  }
+  // The pop-up card: the holiday drop, a Pro deal for those who tried Pro looks (js/ui/nudge.js).
+  createNudge({
+    where: 'studio',
+    isPro: () => pro.isPro(),
+    open: {
+      holiday: () => {
+        setLeftView('presets', true);
+        presetBrowser.setFilter('holiday');
+      },
+      deal: () => pro.upgrade(),
+    },
+  });
   const wanted = params.get('preset');
   const linked = SCENE_PRESETS.find((p) => p.id === (RENAMED[wanted] || wanted));
   if (linked) {
@@ -840,8 +863,8 @@ async function main() {
   if (params.has('login')) {
     account.ready.then(() => account.enabled && !account.signedIn && account.requestSignIn());
   }
-  if (['preset', 'motion', 'login', 'size', 'export', 'link', 'c', 'community'].some((k) => params.has(k))) {
-    ['preset', 'motion', 'login', 'size', 'export', 'link', 'c', 'community'].forEach((k) => params.delete(k));
+  if (['preset', 'motion', 'login', 'size', 'export', 'link', 'c', 'community', 'collection'].some((k) => params.has(k))) {
+    ['preset', 'motion', 'login', 'size', 'export', 'link', 'c', 'community', 'collection'].forEach((k) => params.delete(k));
     history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}${location.hash}`);
   }
   // ---- Layouts: this design behind posts, stories and carousels with your photos and text.
