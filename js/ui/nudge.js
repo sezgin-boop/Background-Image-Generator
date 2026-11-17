@@ -2,18 +2,20 @@
 // know, picked for them from what they're doing. At most one a page view, never over a dialog,
 // gone for days once closed:
 //   holiday  while the Holiday glow drop is on: its backgrounds and a countdown to when they go.
-//   deal     while a Pro deal is on (PRO.deal), to someone who isn't Pro and showed interest: tried
-//            a Pro preset, ran out of free exports, or came back. The words follow the reason.
+//   deal     while a Pro deal is on (js/deal.js: a listed code Lemon Squeezy has published), to
+//            someone who isn't Pro: everyone during a sale (Black Friday), else those who showed
+//            interest: tried a Pro preset, ran out of free exports, or came back. The words follow
+//            the reason.
 //   more     on the home page, to someone scrolling through it: there are hundreds more.
-// It comes on the home page once they've scrolled a third of the way or after half a minute, and in
-// the studio after 40 seconds (or a few seconds after a signal, such as trying a Pro preset), not on
-// a phone-sized studio. What's shown, opened and closed is counted (track: nudge_show_<kind>…).
+// It comes on the home page once they've scrolled a third of the way or after half a minute (after 8
+// seconds during a sale), and in the studio after 40 seconds (20 during a sale, or a few seconds
+// after a signal, such as trying a Pro preset), not on a phone-sized studio. What's shown, opened and closed is counted (track: nudge_show_<kind>…).
 //
 //   const nudge = createNudge({ where: 'home' | 'studio', isPro, open: { holiday, deal, more } });
 //   nudgeSignal('pro-preset', { name })    from anywhere (also remembered for the next visit)
 
 import { SCENE_PRESETS, HOLIDAY, holidayOn } from '../presets.js';
-import { dealOn, timeLeft } from '../deal.js';
+import { dealOn, loadDeal, timeLeft } from '../deal.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { track } from '../track.js';
 import { loadNudge, saveNudge, nudgeListeners, nudgeSignal } from '../nudge-signal.js';
@@ -70,14 +72,17 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
     const v = load();
     const deal = dealOn();
     const interest = v.interest && Date.now() - v.interest.at < 14 * DAY ? v.interest : null;
-    if (deal && !isPro() && rested(v, 'deal') && (interest || (v.visits || 0) >= 2)) {
+    if (deal && !isPro() && rested(v, 'deal') && (deal.everyone || interest || (v.visits || 0) >= 2)) {
       const off = `${deal.percent}% off`;
       const text = interest?.kind === 'pro-preset' && interest.name
         ? `You tried ${interest.name}, a Pro look. Unlock it and every Pro preset for ${off}.`
         : interest?.kind === 'limit'
-          ? `Out of free exports? With Pro they’re unlimited, in 4K, with no watermark. ${off} for the holidays.`
-          : `Welcome back. For the holidays, Pro is ${off}: unlimited exports, 4K video and every Pro preset.`;
-      return { kind: 'deal', kicker: deal.name, title: `${off} Hueloop Pro`, text, code: deal.code, ends: deal.ends, go: `Get ${off}`, pics: pics(['hol-window-lights', 'hol-golden-candles', 'hol-snow-globe']) };
+          ? `Out of free exports? With Pro they’re unlimited, in 4K, with no watermark. ${deal.name}: ${off}.`
+          : (v.visits || 0) >= 2
+            ? `Welcome back. ${deal.name}: Pro is ${off}, with unlimited exports, 4K video and every Pro preset.`
+            : `Unlimited exports, 4K video at 60 fps, 8K images and every Pro preset, with no watermark. Monthly or Lifetime.`;
+      const looks = deal.everyone ? ['chrome-ribbons', 'deep-spotlight', 'crimson-wave'] : ['hol-window-lights', 'hol-golden-candles', 'hol-snow-globe'];
+      return { kind: 'deal', kicker: deal.name, title: `${off} Hueloop Pro`, text, code: deal.code, ends: deal.ends, go: `Get ${off}`, pics: pics(looks) };
     }
     if (holidayOn() && rested(v, 'holiday')) {
       const n = SCENE_PRESETS.filter((p) => p.tags?.includes(HOLIDAY.id)).length;
@@ -102,7 +107,9 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
     setTimeout(() => el.remove(), 400);
   }
 
-  function show() {
+  async function show() {
+    if (shown) return;
+    await loadDeal();
     if (shown) return;
     // Never over a window or the studio's tour: try again a little later.
     if (document.querySelector('dialog[open], .modal.open, .backdrop:not([hidden]), .tour-card, .tour-layer')) {
@@ -155,8 +162,11 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
     };
     addEventListener('scroll', onScroll, { passive: true });
     later(30000);
+    // During a sale it comes sooner.
+    loadDeal().then((d) => d?.everyone && !isPro() && later(8000));
   } else if (innerWidth >= 760) {
     later(40000);
+    loadDeal().then((d) => d?.everyone && !isPro() && later(20000));
     // A signal (a Pro preset tried, the free exports run out) brings the deal sooner.
     listeners.add(() => dealOn() && !isPro() && later(4000));
   }

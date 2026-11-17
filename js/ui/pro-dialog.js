@@ -3,7 +3,7 @@
 
 import { h, icon, toast } from './dom.js';
 import { PRO } from '../config.js';
-import { dealOn, checkoutUrl } from '../deal.js';
+import { dealOn, onDeal, checkoutUrl } from '../deal.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { createLiveHero } from './live-hero.js';
 import { hydrate, clone } from '../state.js';
@@ -55,7 +55,7 @@ export function createProDialog({ pro, me = null }) {
   // Checkout links: filled in with the signed-in account's email, so the purchase lands on it.
   const buyLinks = [];
   let checkoutAt = 0;
-  const buyLink = (name, url, best) => {
+  const buyLink = (name, url, best, kind) => {
     const a = h('a', {
       class: `btn wide pro-buy-btn${best ? ' primary' : ''}`, href: url, target: '_blank', rel: 'noopener',
       onclick: () => {
@@ -63,16 +63,27 @@ export function createProDialog({ pro, me = null }) {
         track(`checkout_${best ? 'lifetime' : 'monthly'}`);
       },
     }, h('span', null, `Get ${name}`));
-    buyLinks.push({ a, url });
+    buyLinks.push({ a, kind });
     return a;
   };
-  const plan = (name, price, per, blurb, url, best, was, tag) => anim(h('div', { class: `pro-plan ${best ? 'best' : 'pro-plan-monthly'}` },
+  // Each plan's tag: the deal while one is on (Lemon Squeezy's, js/deal.js), else the monthly launch tag.
+  const dealTags = [];
+  const tagFor = (kind) => {
+    const deal = dealOn();
+    return deal ? `${deal.name}: −${deal.percent}% at checkout` : kind === 'monthly' ? PRO.priceMonthlyTag || '' : '';
+  };
+  const plan = (name, price, per, blurb, url, best, was, kind) => anim(h('div', { class: `pro-plan ${best ? 'best' : 'pro-plan-monthly'}` },
     best ? h('span', { class: 'pro-flag' }, 'Best value') : null,
-    h('div', { class: 'pro-plan-name' }, name, tag ? h('span', { class: 'pro-deal' }, tag) : null),
+    h('div', { class: 'pro-plan-name' }, name, (() => {
+      const t = h('span', { class: 'pro-deal' }, tagFor(kind));
+      t.hidden = !t.textContent;
+      dealTags.push({ t, kind });
+      return t;
+    })()),
     h('div', { class: 'pro-price' }, was ? h('s', { class: 'pro-was' }, was) : null, h('b', null, price), h('span', null, per)),
     h('p', { class: 'pro-blurb' }, blurb),
     url
-      ? buyLink(name, url, best)
+      ? buyLink(name, url, best, kind)
       : h('button', { type: 'button', class: 'btn wide', disabled: true, title: 'The store isn’t open yet' }, 'Checkout opens soon')));
 
   // Back from the checkout tab: look for the purchase now, and again shortly (the key can take a moment).
@@ -102,12 +113,10 @@ export function createProDialog({ pro, me = null }) {
   const keyError = h('p', { class: 'pro-error', hidden: true });
   const num = (v) => parseFloat(String(v).replace(/[^0-9.,]/g, '').replace(',', '.'));
   const payback = Math.round(num(PRO.priceLifetime) / num(PRO.priceMonthly));
-  // While a deal is on (PRO.deal), both plans say so and their checkout links carry its code.
-  const deal = dealOn();
-  const dealTag = deal ? `${deal.name}: −${deal.percent}% at checkout` : '';
+  // While a deal is on, both plans say so and their checkout links carry its code (see sync).
   const plans = h('div', { class: 'pro-plans' },
-    plan('Monthly', PRO.priceMonthly, '/ month', 'Everything in Pro. Cancel any time.', checkoutUrl('monthly'), false, PRO.priceMonthlyWas, dealTag || PRO.priceMonthlyTag),
-    plan('Lifetime', PRO.priceLifetime, 'once', `Pay once, keep Pro and every update.${payback > 1 ? ` Pays for itself in about ${payback} months.` : ''}`, checkoutUrl('lifetime'), true, '', dealTag));
+    plan('Monthly', PRO.priceMonthly, '/ month', 'Everything in Pro. Cancel any time.', checkoutUrl('monthly'), false, PRO.priceMonthlyWas, 'monthly'),
+    plan('Lifetime', PRO.priceLifetime, 'once', `Pay once, keep Pro and every update.${payback > 1 ? ` Pays for itself in about ${payback} months.` : ''}`, checkoutUrl('lifetime'), true, '', 'lifetime'));
 
   // ---- What Pro adds, as tiles with a small picture each and the free → Pro difference.
   const perk = (cls, visual, title, free, pro_) => anim(h('div', { class: `perk perk-${cls}` },
@@ -308,8 +317,13 @@ export function createProDialog({ pro, me = null }) {
     tagline.textContent = own ? 'Your membership' : 'Unlock everything in Hueloop.';
     const lic = pro.license;
     signinRow.hidden = own || !pro.signInHint;
-    for (const { a, url } of buyLinks) {
+    for (const { a, kind } of buyLinks) {
+      const url = checkoutUrl(kind);
       a.href = pro.accountEmail ? `${url}${url.includes('?') ? '&' : '?'}checkout[email]=${encodeURIComponent(pro.accountEmail)}` : url;
+    }
+    for (const { t, kind } of dealTags) {
+      t.textContent = tagFor(kind);
+      t.hidden = !t.textContent;
     }
     if (own && lic) {
       const kind = planKind(lic);
@@ -339,6 +353,7 @@ export function createProDialog({ pro, me = null }) {
     if (!own) setConfirm(false);
   }
   pro.onChange(sync);
+  onDeal(sync);
 
   let lastFocus = null;
   let hideTimer = 0;

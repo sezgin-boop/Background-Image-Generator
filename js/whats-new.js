@@ -19,6 +19,11 @@ export const RELEASES = [
         presets: ['hol-window-lights', 'hol-velvet-pine', 'hol-mulled-wine', 'hol-dither-bauble', 'hol-champagne', 'hol-candlelight', 'hol-polar-aurora', 'hol-firework'],
         try: { type: 'filter', id: 'holiday', label: 'See Holiday glow' },
       },
+      {
+        icon: 'phone', tone: 'blue', title: 'The home page fits small phones',
+        short: 'The words at the top no longer run off the right edge of a phone.',
+        text: 'On a phone about 390 pixels wide, the line under the headline ran a little past the right edge and lost its last letters, because the top of the page took the width of its widest part. It now keeps to the screen, and the Layouts, Edit photos and Community buttons under it share the width on the narrowest phones.',
+      },
     ],
   },
   {
