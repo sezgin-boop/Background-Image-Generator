@@ -45,6 +45,12 @@ const PAGES = {
   'community.html': 'community',
 };
 
+// Bumped to give every chunk a new name at once. A CDN edge can keep a wrong answer for a chunk's
+// name: during a deploy, a chunk asked for before it had arrived came back as the home page (a 200
+// with the page's HTML), and the edge kept that for a year under /build/chunks/*'s caching. New
+// names are the way out (2: after the 2026-11-17 deploy).
+const GENERATION = 2;
+
 async function bundle(outdir) {
   return esbuild.build({
     absWorkingDir: root,
@@ -61,6 +67,7 @@ async function bundle(outdir) {
     minifySyntax: true,
     keepNames: true,
     legalComments: 'none',
+    banner: { js: `/*g${GENERATION}*/` },
     metafile: true,
     logLevel: 'warning',
   });
