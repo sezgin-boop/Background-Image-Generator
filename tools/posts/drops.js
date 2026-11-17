@@ -32,6 +32,16 @@ export const DROPS = {
     what: 'Light behind ribbed glass: a peak of blue, a crimson veil, tall spires of light',
     emoji: '🪟', tags: '#flutedglass #glassaesthetic #motionbackground #videoediting #hueloop',
   },
+  'cosmic-glow': {
+    label: 'Cosmic glow', count: 18, noun: 'cosmic glow backgrounds',
+    hook: ['POV: you found', 'free backgrounds', 'that'], accent: 'glow.',
+    hero: 'cosmic-deep-space-flare',
+    presets: ['cosmic-rose-planet', 'cosmic-green-aurora', 'cosmic-molten-gold', 'cosmic-violet-leak', 'cosmic-red-giant'],
+    recolor: 'cosmic-rose-planet',
+    keyword: 'GLOW', words: ['GLOW', 'GLOWS', 'COSMIC', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/cosmic',
+    what: 'Light leaks, solar flares and glowing planet arcs under film grain',
+    emoji: '✨', tags: '#lightleak #grainygradient #motionbackground #videoediting #hueloop',
+  },
 };
 
 /** The post's caption. */
