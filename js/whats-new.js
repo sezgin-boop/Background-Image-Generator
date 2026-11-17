@@ -20,6 +20,11 @@ export const RELEASES = [
         try: { type: 'filter', id: 'holiday', label: 'See Holiday glow' },
       },
       {
+        icon: 'sparkles', tone: 'amber', title: 'Black Friday: 30% off Pro',
+        short: 'Pro is 30% off with a code you copy and enter at checkout, and the sale shows every time you open the page.',
+        text: 'While the sale is on, the home page opens in its colors with a countdown, both plans with their sale prices, the code to copy, six of the best Pro looks and what Pro gives next to what Free gives. Copy the code and enter it at checkout yourself; it isn’t added for you. The sale used to stay hidden when you opened the page again within a few minutes; it now shows every time.',
+      },
+      {
         icon: 'phone', tone: 'blue', title: 'The home page fits small phones',
         short: 'The words at the top no longer run off the right edge of a phone.',
         text: 'On a phone about 390 pixels wide, the line under the headline ran a little past the right edge and lost its last letters, because the top of the page took the width of its widest part. It now keeps to the screen, and the Layouts, Edit photos and Community buttons under it share the width on the narrowest phones.',
