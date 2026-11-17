@@ -54,6 +54,9 @@ jobs:
       - name: Pro purchases kept in our own records
         run: node --no-warnings tools/test-purchases.mjs
 
+      - name: Pro deals come from Lemon Squeezy, only listed and published codes
+        run: node --no-warnings tools/test-deal.mjs
+
       - name: The server functions parse
         run: for f in $(find functions -name '*.js'); do node --check "$f" || exit 1; done
 

@@ -28,7 +28,7 @@ const STORE_ID = '482323';
 const PRO_PRODUCTS = ['1385870', '1385787'];
 const TEST_PRODUCTS = ['1385590', '1385595'];
 const ids = (v) => String(v ?? '').split(/[^0-9]+/).filter(Boolean);
-const stores = (env) => [...new Set([STORE_ID, ...ids(env.LS_STORE_ID)])];
+export const stores = (env) => [...new Set([STORE_ID, ...ids(env.LS_STORE_ID)])];
 
 /** Is this Lemon Squeezy store and product (from a key's details) Hueloop Pro? '' if so, or why not. */
 export function notOurs(env, { store_id, product_id, product_name, test_mode } = {}) {

@@ -126,6 +126,12 @@ p { margin: 0; }
   }
   .hero-apps i { width: 24px; height: 24px; border-radius: 50%; }
 }
+/* On the narrowest phones the three app pills share the width instead of running off the side. */
+@media (max-width: 420px) {
+  .hero-apps { gap: 6px; max-width: 100%; }
+  .hero-apps a { gap: 6px; padding: 0 10px 0 6px; font-size: 13px; }
+  .hero-apps i { width: 20px; height: 20px; }
+}
 @media (max-width: 520px) {
   .nav-actions { gap: 6px; }
   .nav-actions .btn-sm { height: 36px; padding: 0 12px; font-size: 13px; }
@@ -222,6 +228,9 @@ p { margin: 0; }
   align-items: center;
   gap: 24px;
   max-width: 980px;
+  /* The hero is a grid: without these the widest line sets its width and the text runs off a phone. */
+  width: 100%;
+  min-width: 0;
   opacity: calc(1 - var(--hp, 0) * 1.3);
   transform: translateY(calc(var(--hp, 0) * -70px)) scale(calc(1 - var(--hp, 0) * 0.06));
 }
@@ -1019,6 +1028,15 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
 .price .price-was[hidden] { display: none; }
 .plan-deal { display: inline-block; padding: 3px 9px; border-radius: 999px; background: linear-gradient(95deg, #7c5cff, #ff5e8a); color: #fff; font: 700 11.5px var(--font); letter-spacing: 0.02em; vertical-align: middle; }
 .plan-deal[hidden] { display: none; }
+/* The hero's sale badge (a deal for everyone, js/home.js dealBadge): name, how much off, a countdown. */
+.deal-chip { order: -1; display: inline-flex; align-items: center; gap: 10px; margin: 0 0 -6px; padding: 7px 14px 7px 7px; border-radius: 999px; text-decoration: none; color: var(--ink);
+  font: 500 13.5px/1.2 var(--font); background: rgba(10, 10, 14, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 10px 30px rgba(0, 0, 0, 0.35); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.deal-chip[hidden] { display: none; }
+.deal-chip b { padding: 5px 10px; border-radius: 999px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; font-size: 11.5px; color: #0b0b10; background: linear-gradient(95deg, #ffd28a, #ff9ec4); }
+.deal-chip span:not(.deal-left) { font-weight: 700; }
+.deal-chip .deal-left { color: var(--ink-2); font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.deal-chip:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 10px 30px rgba(0, 0, 0, 0.35); }
+@media (max-width: 420px) { .deal-chip { font-size: 12.5px; gap: 7px; } .deal-chip .deal-left { font-size: 11.5px; } }
 .plan-sub { color: var(--muted); font-size: 15px; min-height: 46px; }
 .plan .btn { margin: 4px 0 8px; }
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; font-size: 15px; color: var(--ink-2); }

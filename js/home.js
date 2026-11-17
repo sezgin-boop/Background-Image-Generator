@@ -9,7 +9,7 @@ import { hydrate, clone } from './state.js';
 import { hueShifter } from './variations.js';
 import { animate, normalizeTracks } from './keyframes.js';
 import { PRO } from './config.js';
-import { checkoutUrl, dealOn } from './deal.js';
+import { checkoutUrl, dealOn, onDeal, timeLeft } from './deal.js';
 import { PRO_PRESETS } from './pro.js';
 import { markPro, savedPro } from './pro-mark.js';
 import { createNudge } from './ui/nudge.js';
@@ -1675,6 +1675,26 @@ function setupMograph() {
 
 // ---- Pricing, from the store settings in js/config.js
 
+/** The hero's deal badge while a sale is on (a deal for everyone): its name, how much off, and how long is left. */
+let badgeTick = 0;
+function dealBadge(deal) {
+  const el = $('#deal-chip');
+  if (!el) return;
+  clearInterval(badgeTick);
+  el.hidden = !deal?.everyone;
+  if (el.hidden) return;
+  el.querySelector('[data-deal-name]').textContent = deal.name;
+  el.querySelector('[data-deal-off]').textContent = `${deal.percent}% off Pro`;
+  const left = el.querySelector('[data-deal-left]');
+  const tick = () => (left.textContent = deal.ends ? `ends in ${timeLeft(deal.ends)}` : `code ${deal.code}`);
+  tick();
+  if (deal.ends) badgeTick = setInterval(tick, 1000);
+  if (!el.dataset.wired) {
+    el.dataset.wired = '1';
+    el.addEventListener('click', () => track('deal_badge'));
+  }
+}
+
 function setupPricing() {
   $$('[data-price="monthly"]').forEach((el) => (el.textContent = PRO.priceMonthly));
   // The monthly plan's tag ("Launch price") and, if set, an earlier price crossed out.
@@ -1682,19 +1702,22 @@ function setupPricing() {
     el.textContent = PRO.priceMonthlyWas || '';
     el.hidden = !PRO.priceMonthlyWas;
   });
-  // The tag says the deal while one is on (PRO.deal; the checkout links below carry its code).
-  const deal = dealOn();
-  const tag = deal ? `${deal.name}: −${deal.percent}%` : PRO.priceMonthlyTag || '';
-  $$('[data-price-deal]').forEach((el) => {
-    el.textContent = tag;
-    el.hidden = !tag;
-  });
   $$('[data-price="lifetime"]').forEach((el) => (el.textContent = PRO.priceLifetime));
-  $$('[data-checkout]').forEach((a) => {
-    const url = checkoutUrl(a.dataset.checkout === 'monthly' ? 'monthly' : 'lifetime');
-    a.href = url || '/studio?upgrade';
-    a.addEventListener('click', () => track(`checkout_${a.dataset.checkout === 'monthly' ? 'monthly' : 'lifetime'}`));
-  });
+  $$('[data-checkout]').forEach((a) => a.addEventListener('click', () => track(`checkout_${a.dataset.checkout === 'monthly' ? 'monthly' : 'lifetime'}`)));
+  // The plans' tags say the deal while one is on (Lemon Squeezy's, js/deal.js), and the checkout
+  // links carry its code; the hero gets a badge with a countdown to its end.
+  const showDeal = () => {
+    const deal = dealOn();
+    $$('[data-price-deal]').forEach((el) => {
+      const monthly = el.dataset.priceDeal !== 'lifetime';
+      el.textContent = deal ? `${deal.name}: −${deal.percent}%` : monthly ? PRO.priceMonthlyTag || '' : '';
+      el.hidden = !el.textContent;
+    });
+    $$('[data-checkout]').forEach((a) => (a.href = checkoutUrl(a.dataset.checkout === 'monthly' ? 'monthly' : 'lifetime') || '/studio?upgrade'));
+    dealBadge(deal);
+  };
+  showDeal();
+  onDeal(showDeal);
   const num = (s) => parseFloat(String(s).replace(/[^0-9.,]/g, '').replace(',', '.'));
   const months = Math.round(num(PRO.priceLifetime) / num(PRO.priceMonthly));
   if (months > 1) $('#life-payback').textContent = `Pays for itself in about ${months} months.`;

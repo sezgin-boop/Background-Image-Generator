@@ -135,6 +135,8 @@
           <a href="/community"><i class="na-community" aria-hidden="true"></i>Community</a>
         </div>
         <p class="fine intro">No download · No credit card · Works in Chrome, Safari, Edge and Firefox</p>
+        <!-- The sale badge (js/home.js dealBadge): last here so the intro animation's order stays, shown first (order: -1). -->
+        <a class="deal-chip" id="deal-chip" href="#pricing" hidden><b data-deal-name>Sale</b><span data-deal-off></span><span class="deal-left" data-deal-left></span></a>
       </div>
       <div class="hero-now" id="hero-now" hidden>
         <div class="hero-now-text">
@@ -644,7 +646,7 @@
         </article>
         <article class="plan plan-life reveal">
           <span class="best">Best value</span>
-          <h3>Pro <span class="plan-tag">Lifetime</span></h3>
+          <h3>Pro <span class="plan-tag">Lifetime</span> <span class="plan-deal" data-price-deal="lifetime" hidden></span></h3>
           <p class="price"><b data-price="lifetime">€34.99</b><span>once</span></p>
           <p class="plan-sub">Pay once, keep Pro forever. <span id="life-payback">Pays for itself in 6 months.</span></p>
           <a class="btn btn-brand btn-block" data-checkout="lifetime" href="https://hueloop.lemonsqueezy.com/checkout/buy/0e7aa05d-ef8d-4565-94ef-02723ac89be9">Get Lifetime</a>
