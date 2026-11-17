@@ -40,6 +40,18 @@ export function loadDeal() {
   return loading;
 }
 
+/** The deal this visit already knows (kept from an earlier page), at once and without asking: so a page
+ * can start in a sale's look before /api/deal answers. Null if none is kept. */
+export function peekDeal() {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+    const d = kept && Date.now() - kept.at < FRESH && valid(kept.deal) ? kept.deal : null;
+    return d && (!d.ends || Date.now() < d.ends) ? d : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The deal on now ({ code, name, percent, ends, everyone }), or null (also before it's loaded). */
 export function dealOn(now = Date.now()) {
   return current && (!current.starts || now >= current.starts) && (!current.ends || now < current.ends) ? current : null;
@@ -52,12 +64,45 @@ export function onDeal(fn) {
   return () => subs.delete(fn);
 }
 
-/** The checkout link for a plan ('monthly' or 'lifetime'), with the deal's code while one is on. */
+/** The checkout link for a plan ('monthly' or 'lifetime'). The deal's code isn't filled in: people
+ * copy it (copyCode) and enter it at checkout themselves. */
 export function checkoutUrl(plan) {
-  const url = plan === 'monthly' ? PRO.checkoutMonthly : PRO.checkoutLifetime;
-  const d = dealOn();
-  if (!url || !d) return url;
-  return `${url}${url.includes('?') ? '&' : '?'}checkout%5Bdiscount_code%5D=${encodeURIComponent(d.code)}`;
+  return plan === 'monthly' ? PRO.checkoutMonthly : PRO.checkoutLifetime;
+}
+
+/** Copy a deal's code to the clipboard; the button says so for a moment. Resolves true when copied. */
+export async function copyCode(code, button) {
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(code);
+    ok = true;
+  } catch {
+    // An older browser, or no permission: copy through a selected text field instead.
+    const t = Object.assign(document.createElement('textarea'), { value: code });
+    t.setAttribute('readonly', '');
+    Object.assign(t.style, { position: 'fixed', opacity: '0' });
+    document.body.append(t);
+    t.select();
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    t.remove();
+  }
+  if (button) {
+    const label = button.querySelector('[data-copy-label]') || button;
+    const was = label.dataset.was || label.textContent;
+    label.dataset.was = was;
+    label.textContent = ok ? 'Copied ✓' : 'Select it and copy';
+    button.classList.toggle('copied', ok);
+    clearTimeout(button._copyT);
+    button._copyT = setTimeout(() => {
+      label.textContent = was;
+      button.classList.remove('copied');
+    }, 1800);
+  }
+  return ok;
 }
 
 /** How long until a time (ms or a date), in words: "49 days", "2 days 7 h", or "07:12:33" in the last two days. */

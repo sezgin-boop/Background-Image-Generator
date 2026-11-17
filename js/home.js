@@ -9,7 +9,7 @@ import { hydrate, clone } from './state.js';
 import { hueShifter } from './variations.js';
 import { animate, normalizeTracks } from './keyframes.js';
 import { PRO } from './config.js';
-import { checkoutUrl, dealOn, onDeal, timeLeft } from './deal.js';
+import { checkoutUrl, dealOn, onDeal, timeLeft, peekDeal, copyCode } from './deal.js';
 import { PRO_PRESETS } from './pro.js';
 import { markPro, savedPro } from './pro-mark.js';
 import { createNudge } from './ui/nudge.js';
@@ -194,6 +194,11 @@ function renderLive(t, now) {
 // ---- Hero: a few showpiece presets, one after another
 
 const HERO = ['aura-phantom-arc', 'aurora-night', 'molten-silk', 'aura-galactic-bloom', 'sparko'];
+// During a sale the hero shows warm black, crimson and gold ones instead (as many as HERO, so the dots stay).
+const SALE_HERO = ['hol-mulled-wine', 'molten-silk', 'ember-mirror', 'cosmic-molten-glow', 'hol-firework'].filter((id) => byId.has(id));
+const saleHeroIds = () => (SALE_HERO.length === HERO.length ? SALE_HERO : null);
+// A sale this visit already knows about: start in its look, before /api/deal answers.
+if (peekDeal()?.everyone && !savedPro() && saleHeroIds()) HERO.splice(0, HERO.length, ...saleHeroIds());
 const SLIDE_MS = 10000;
 const HERO_SPEED = 0.6; // calmer than the presets' own pace
 const heroEl = $('.hero');
@@ -1673,49 +1678,105 @@ function setupMograph() {
   }, '0px', 0.55);
 }
 
+// ---- The sale's hero: while a deal for everyone is on, the hero turns to it: warm backgrounds, the
+// headline's shine in gold, a glass "%" floating beside it, the sale's name outlined along the bottom,
+// and a "Get Pro −30%" button in place of "See how it works". It goes back when the sale ends.
+function saleHero(deal) {
+  const on = !!deal?.everyone && !savedPro();
+  document.documentElement.classList.toggle('sale-on', on);
+  for (const el of $$('.hero-sale-art, .hero-sale-word, .hero-sale-cta')) el.hidden = !on;
+  if (!on) return;
+  for (const el of $$('.hero [data-sale-name]')) el.textContent = deal.name;
+  const off = $('[data-hero-off]');
+  if (off) off.textContent = `−${deal.percent}%`;
+  // Switch the slideshow to the sale's backgrounds if it started on the usual ones.
+  const ids = saleHeroIds();
+  if (ids && HERO[0] !== ids[0]) {
+    HERO.splice(0, HERO.length, ...ids);
+    hero.dots.forEach((d, i) => d.setAttribute('aria-label', byId.get(HERO[i]).name));
+    if (hero.r) showHero(0);
+  }
+}
+
 // ---- The sale: a section after the hero while a deal for everyone is on (Black Friday): a live
-// Hueloop background, the offer in big type, a countdown to its end, and both plans with the code.
+// Hueloop background, the offer in big type, a countdown to its end, both plans with their prices
+// with the code, the code to copy (people paste it at checkout themselves), six Pro looks, and what
+// Pro gives next to what Free gives. The pricing section gets a banner and each plan its sale price.
 const SALE_LOOK = ['hol-mulled-wine', 'flame-orchid'];
 function setupSale() {
   const sec = $('#sale');
   if (!sec) return;
+  const banner = $('.pricing-sale');
   let tick = 0;
   let started = false;
   const two = (n) => String(n).padStart(2, '0');
   const priceOf = (s) => parseFloat(String(s).replace(/[^0-9.,]/g, '').replace(',', '.'));
   const symbol = String(PRO.priceLifetime).replace(/[0-9.,\s]/g, '') || '€';
+  const less = (price, pct) => {
+    const n = priceOf(price);
+    return n ? `${symbol}${(Math.round(n * (100 - pct)) / 100).toFixed(2)}` : '';
+  };
+  const proCount = SCENE_PRESETS.filter((p) => p.pro).length;
+  $$('[data-pro-count]', sec).forEach((el) => (el.textContent = `${Math.floor(proCount / 10) * 10}+`));
   $$('[data-sale-buy]', sec).forEach((a) => a.addEventListener('click', () => {
     track(`checkout_${a.dataset.saleBuy}`);
     track('sale_buy');
   }));
+  let code = '';
+  $$('[data-sale-copy]').forEach((b) => b.addEventListener('click', () => {
+    if (!code) return;
+    copyCode(code, b);
+    track('deal_copy');
+  }));
+  const safe = (c) => String(c).replace(/[^A-Za-z0-9_-]/g, '');
   onDeal((deal) => {
+    saleHero(deal);
     clearInterval(tick);
-    sec.hidden = !deal?.everyone || savedPro();
-    if (sec.hidden) return;
-    $$('[data-sale-name]', sec).forEach((el) => (el.textContent = deal.name));
-    $('[data-sale-percent]', sec).textContent = deal.percent;
-    $('[data-sale-minus]', sec).textContent = `−${deal.percent}%`;
-    $('[data-sale-code]', sec).textContent = deal.code;
-    const life = priceOf(PRO.priceLifetime);
-    $('[data-sale-was]', sec).textContent = PRO.priceLifetime;
-    $('[data-sale-now]', sec).textContent = life ? `${symbol}${(Math.round(life * (100 - deal.percent)) / 100).toFixed(2)}` : `−${deal.percent}%`;
+    const on = !!deal?.everyone && !savedPro();
+    sec.hidden = !on;
+    if (banner) banner.hidden = !on;
+    $$('[data-plan-sale]').forEach((el) => (el.hidden = !on));
+    if (!on) return;
+    code = deal.code;
+    $$('[data-sale-name]').forEach((el) => (el.textContent = deal.name));
+    $$('[data-sale-percent]').forEach((el) => (el.textContent = deal.percent));
+    $$('[data-sale-code]').forEach((el) => (el.textContent = deal.code));
+    // How long a subscription keeps the discount, in words for the Monthly plan.
+    const monthlyFor = deal.duration === 'forever' ? 'a month, for good' : deal.duration === 'repeating' ? `a month for ${deal.months} months` : 'for your first month';
+    const prices = { lifetime: [PRO.priceLifetime, less(PRO.priceLifetime, deal.percent)], monthly: [PRO.priceMonthly, less(PRO.priceMonthly, deal.percent)] };
+    for (const kind of ['lifetime', 'monthly']) {
+      const [was, now] = prices[kind];
+      $(`[data-sale-was="${kind}"]`, sec).textContent = now ? was : '';
+      $(`[data-sale-now="${kind}"]`, sec).textContent = now || `−${deal.percent}%`;
+      const line = $(`[data-plan-sale="${kind}"]`);
+      if (line) {
+        line.innerHTML = now
+          ? `<b>${now}</b> ${kind === 'monthly' ? monthlyFor : 'once'} with the code <code>${safe(deal.code)}</code>`
+          : `−${deal.percent}% with the code <code>${safe(deal.code)}</code>`;
+      }
+    }
+    $('[data-sale-note="monthly"]', sec).textContent = `${monthlyFor}, cancel any time`;
     $$('[data-sale-buy]', sec).forEach((a) => (a.href = checkoutUrl(a.dataset.saleBuy) || '#pricing'));
     $('[data-sale-until]', sec).textContent = deal.ends ? `ends ${new Date(deal.ends).toLocaleString('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'for a short time';
     const clock = Object.fromEntries($$('[data-clock]', sec).map((el) => [el.dataset.clock, el]));
+    const left = $('[data-sale-left]');
     const tickClock = () => {
-      const left = Math.max(0, (deal.ends || 0) - Date.now());
-      if (deal.ends && !left) {
+      const ms = Math.max(0, (deal.ends || 0) - Date.now());
+      if (deal.ends && !ms) {
         clearInterval(tick);
         sec.hidden = true;
+        if (banner) banner.hidden = true;
         return;
       }
-      const secs = Math.floor(left / 1000);
+      const secs = Math.floor(ms / 1000);
       clock.d.textContent = two(Math.floor(secs / 86400));
       clock.h.textContent = two(Math.floor((secs % 86400) / 3600));
       clock.m.textContent = two(Math.floor((secs % 3600) / 60));
       clock.s.textContent = two(secs % 60);
+      if (left) left.textContent = `ends in ${timeLeft(deal.ends)}`;
     };
     $('.sale-clock', sec).hidden = !deal.ends;
+    if (left) left.textContent = deal.ends ? '' : 'for a short time';
     if (deal.ends) {
       tickClock();
       tick = setInterval(tickClock, 1000);

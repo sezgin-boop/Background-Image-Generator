@@ -3,7 +3,7 @@
 
 import { h, icon, toast } from './dom.js';
 import { PRO } from '../config.js';
-import { dealOn, onDeal, checkoutUrl } from '../deal.js';
+import { dealOn, onDeal, checkoutUrl, copyCode } from '../deal.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { createLiveHero } from './live-hero.js';
 import { hydrate, clone } from '../state.js';
@@ -70,7 +70,7 @@ export function createProDialog({ pro, me = null }) {
   const dealTags = [];
   const tagFor = (kind) => {
     const deal = dealOn();
-    return deal ? `${deal.name}: −${deal.percent}% at checkout` : kind === 'monthly' ? PRO.priceMonthlyTag || '' : '';
+    return deal ? `${deal.name}: −${deal.percent}% with code ${deal.code}` : kind === 'monthly' ? PRO.priceMonthlyTag || '' : '';
   };
   const plan = (name, price, per, blurb, url, best, was, kind) => anim(h('div', { class: `pro-plan ${best ? 'best' : 'pro-plan-monthly'}` },
     best ? h('span', { class: 'pro-flag' }, 'Best value') : null,
@@ -331,7 +331,9 @@ export function createProDialog({ pro, me = null }) {
     saleRibbon.hidden = !deal?.everyone || own;
     if (!saleRibbon.hidden) {
       const until = deal.ends ? ` · ends ${new Date(deal.ends).toLocaleString('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '';
-      saleRibbon.replaceChildren(h('i', { 'aria-hidden': 'true' }), h('b', null, deal.name), h('span', null, `${deal.percent}% off both plans, code ${deal.code} applied at checkout${until}`));
+      const copy = h('button', { type: 'button', class: 'pro-sale-copy', title: 'Copy the code, then enter it at checkout', onclick: (e) => { copyCode(deal.code, e.currentTarget); track('deal_copy'); } },
+        deal.code, h('span', { 'data-copy-label': '' }, 'Copy'));
+      saleRibbon.replaceChildren(h('i', { 'aria-hidden': 'true' }), h('b', null, deal.name), h('span', null, `${deal.percent}% off both plans with the code`), copy, h('span', null, `enter it at checkout${until}`));
     }
     if (own && lic) {
       const kind = planKind(lic);

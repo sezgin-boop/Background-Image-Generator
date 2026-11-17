@@ -268,6 +268,28 @@ p { margin: 0; }
   animation: shine 7s linear infinite;
 }
 @keyframes shine { to { background-position: -220% 0; } }
+
+/* ---- The sale's hero (html.sale-on, js/home.js saleHero): gold shine, a floating glass "%", the
+   sale's name outlined along the bottom, and a gold "Get Pro" button in place of "See how it works". */
+.sale-on .shine { background-image: linear-gradient(100deg, #fff4dc 0%, #ffd28a 18%, #ff9a6b 36%, #ff5e8a 54%, #fff4dc 70%, #ffd28a 88%, #fff4dc 100%); }
+.sale-on .hero-scrim { background:
+  radial-gradient(70% 55% at 50% 48%, rgba(6, 3, 5, 0.6), rgba(6, 3, 5, 0.2) 60%, transparent 80%),
+  linear-gradient(180deg, rgba(6, 3, 5, 0.5) 0%, transparent 22%, transparent 66%, rgba(6, 3, 5, 0.8) 100%); }
+.hero-sale-art { position: absolute; z-index: 0; right: max(-5vw, -90px); top: 50%; width: min(38vw, 580px); height: auto; pointer-events: none; user-select: none;
+  mix-blend-mode: screen; -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%); mask-image: radial-gradient(closest-side, #000 72%, transparent 100%); filter: drop-shadow(0 0 40px rgba(255, 110, 70, 0.25)); translate: 0 -46%; animation: sale-float 9s ease-in-out infinite; }
+.hero-sale-art[hidden], .hero-sale-word[hidden], .hero-sale-cta[hidden] { display: none; }
+@keyframes sale-float { 0%, 100% { transform: rotate(-6deg) translateY(0); } 50% { transform: rotate(3deg) translateY(-22px); } }
+.hero-sale-word { position: absolute; z-index: 0; left: 0; right: 0; bottom: -0.16em; margin: 0; white-space: nowrap; text-align: center; pointer-events: none;
+  font: 900 clamp(80px, 15vw, 250px)/1 var(--display); letter-spacing: -0.06em; text-transform: uppercase; color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 220, 180, 0.14); }
+.sale-on .hero-how { display: none; }
+.hero-sale-cta b { font-weight: 800; }
+@media (max-width: 960px) { .hero-sale-art { width: 46vw; right: -8vw; top: 24%; opacity: 0.7; } }
+@media (max-width: 640px) {
+  .hero-sale-art { width: 62vw; right: -14vw; top: 13%; opacity: 0.55; translate: 0 0; }
+  .hero-sale-word { font-size: 24vw; bottom: 64px; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-sale-art { animation: none; } }
 .hero-lede { max-width: 640px; font-size: clamp(17px, 1.6vw, 20px); color: rgba(255, 255, 255, 0.84); text-shadow: 0 2px 20px rgba(0, 0, 0, 0.4); }
 .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
 .fine { font-size: 13px; color: rgba(255, 255, 255, 0.62); }
@@ -338,50 +360,104 @@ p { margin: 0; }
 .sale-off-word { font-weight: 800; font-size: clamp(54px, 6vw, 88px); color: #fff; }
 .sale-what { flex-basis: 100%; margin-top: 10px; font-weight: 700; font-size: clamp(24px, 2.4vw, 32px); letter-spacing: -0.02em; color: rgba(255, 255, 255, 0.92); }
 .sale-sub { margin: 0; max-width: 520px; color: rgba(245, 243, 239, 0.74); font-size: 16.5px; line-height: 1.55; }
+.sale-card { grid-template-rows: auto auto; }
+.btn-sale { gap: 10px; color: #170a06; background: linear-gradient(100deg, #fff1d6 0%, #ffd28a 45%, #ff9a7a 100%); box-shadow: 0 12px 40px rgba(255, 150, 100, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.5); font-weight: 700; }
+.btn-sale:hover { box-shadow: 0 16px 50px rgba(255, 150, 100, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.6); }
+.btn-sale b { font-weight: 800; }
+/* The two plans as price cards: the old price struck through, the new one in gold. */
+.sale-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 560px; }
+.sale-price { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 18px; text-decoration: none; color: var(--ink);
+  background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.sale-price:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(255, 210, 138, 0.5); }
+.sale-price.sp-best { background: linear-gradient(140deg, rgba(255, 210, 138, 0.2), rgba(255, 77, 141, 0.12)); box-shadow: inset 0 0 0 1.5px rgba(255, 210, 138, 0.55), 0 16px 40px rgba(255, 120, 80, 0.18); }
+.sp-name { font: 700 15px/1.2 var(--font); }
+.sp-name em { display: block; margin-top: 3px; font-style: normal; font-weight: 500; font-size: 12.5px; color: rgba(245, 243, 239, 0.62); }
+.sp-num { display: flex; align-items: baseline; gap: 10px; }
+.sp-num s { color: rgba(245, 243, 239, 0.5); font: 600 16px/1 var(--font); }
+.sp-num b { font: 800 34px/1 var(--display); letter-spacing: -0.03em; background: linear-gradient(100deg, #fff4dc, #ffd28a 50%, #ff9a7a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* The code to copy, and how to use it. */
+.sale-code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.sale-code { display: inline-flex; align-items: center; gap: 12px; padding: 7px 7px 7px 14px; border-radius: 12px; border: 1.5px dashed rgba(255, 210, 138, 0.6); background: rgba(12, 6, 9, 0.5);
+  color: #ffe2b0; cursor: pointer; font: 700 15px/1 var(--mono); letter-spacing: 0.08em; }
+.sale-code i { padding: 8px 12px; border-radius: 8px; font: 700 13px/1 var(--font); font-style: normal; letter-spacing: 0; color: #170a06; background: linear-gradient(100deg, #fff1d6, #ffd28a 50%, #ff9a7a); }
+.sale-code:hover i, .sale-code.copied i { filter: brightness(1.08); }
+.sale-how { color: rgba(245, 243, 239, 0.65); font-size: 13.5px; }
+/* Six Pro looks in a tilted grid, drifting slowly, with their names and a count. */
+.sale-gallery { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; transform: rotate(-4deg); }
+.sale-gallery figure { position: relative; margin: 0; overflow: hidden; border-radius: 16px; aspect-ratio: 16 / 10; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.sale-gallery figure:nth-child(even) { translate: 0 22px; }
+.sale-gallery img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sale-gallery figcaption { position: absolute; left: 8px; bottom: 8px; padding: 5px 8px; border-radius: 8px; font: 600 11.5px/1 var(--font); background: rgba(8, 6, 10, 0.6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.sale-gallery figcaption::after { content: "PRO"; margin-left: 6px; padding: 2px 5px; border-radius: 5px; font: 900 9.5px/1 var(--display); letter-spacing: 0.06em; color: #170a06; background: linear-gradient(100deg, #fff1d6, #ffd28a); }
+.sale-pro { position: absolute; right: -6px; bottom: -14px; padding: 10px 16px; border-radius: 14px; font: 700 15px/1 var(--font); color: #170a06; transform: rotate(4deg);
+  background: linear-gradient(100deg, #fff1d6, #ffd28a 50%, #ff9a7a); box-shadow: 0 12px 30px rgba(255, 150, 100, 0.45); }
+.sale-pro b { font: 900 20px/1 var(--display); }
+/* What Pro gives, across the card: each with what Free gives beside it. */
+.sale-gets { position: relative; z-index: 2; grid-column: 1 / -1; margin-top: 8px; padding-top: 30px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.sale-gets h3 { margin: 0 0 18px; font: 800 26px/1.1 var(--display); letter-spacing: -0.02em; }
+.sale-gets ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.sale-gets li { display: grid; grid-template-columns: 44px 1fr; column-gap: 14px; row-gap: 4px; align-items: start; padding: 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.045); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.sale-gets li i { grid-row: span 3; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font: 800 15px/1 var(--display); font-style: normal; color: #170a06;
+  background: linear-gradient(135deg, #fff1d6, #ffd28a 50%, #ff9a7a); }
+.sale-gets li b { font: 700 16.5px/1.2 var(--font); }
+.sale-gets li span { color: rgba(245, 243, 239, 0.72); font-size: 14px; line-height: 1.45; }
+.sale-gets li small { color: rgba(245, 243, 239, 0.45); font-size: 12.5px; }
+.sale-uses { margin: 16px 0 0; color: rgba(245, 243, 239, 0.6); font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sale.in .sale-gallery figure { animation: sale-in 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.1) both; }
+  .sale.in .sale-gallery figure:nth-child(2) { animation-delay: 0.06s; }
+  .sale.in .sale-gallery figure:nth-child(3) { animation-delay: 0.12s; }
+  .sale.in .sale-gallery figure:nth-child(4) { animation-delay: 0.18s; }
+  .sale.in .sale-gallery figure:nth-child(5) { animation-delay: 0.24s; }
+  .sale.in .sale-gallery figure:nth-child(6) { animation-delay: 0.3s; }
+  @keyframes sale-in { from { opacity: 0; transform: translateY(30px); } }
+}
+@media (max-width: 960px) {
+  .sale-card { grid-template-columns: 1fr; padding: 40px 32px; min-height: 0; }
+  .sale-shade { background: linear-gradient(0deg, rgba(4, 2, 6, 0.94) 0%, rgba(4, 2, 6, 0.8) 60%, rgba(4, 2, 6, 0.4) 100%); }
+  .sale-gallery { order: -1; max-width: 520px; width: 100%; justify-self: center; transform: rotate(-3deg); }
+  .sale-gets ul { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .sale { padding: 22px 12px 4px; }
+  .sale-card { padding: 28px 18px 24px; gap: 22px; border-radius: 26px; }
+  .sale-clock { gap: 8px; }
+  .sale-clock span { width: 64px; height: 64px; border-radius: 15px; }
+  .sale-clock b { font-size: 24px; }
+  .sale-word { display: none; }
+  .sale-prices { grid-template-columns: 1fr; }
+  .sale-gallery { gap: 8px; }
+  .sale-gallery figcaption { font-size: 10px; }
+  .sale-gets ul { grid-template-columns: 1fr; }
+  .sale-gets h3 { font-size: 22px; }
+}
+/* The pricing section during a sale: a banner over the plans, and each Pro plan's price with the code. */
+.pricing-sale { position: relative; overflow: hidden; display: flex; align-items: center; gap: 22px; max-width: 1120px; margin: 0 auto 18px; padding: 18px 22px 18px 0; border-radius: 24px;
+  background: radial-gradient(120% 140% at 0% 50%, rgba(160, 20, 40, 0.5), rgba(20, 8, 12, 0.3) 60%), rgba(12, 6, 9, 0.8); box-shadow: inset 0 0 0 1px rgba(255, 196, 140, 0.3), 0 24px 70px rgba(160, 20, 40, 0.15); }
+.pricing-sale[hidden] { display: none; }
+.pricing-sale img { flex: none; width: 150px; height: 150px; margin: -24px -18px -24px -6px; mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(closest-side, #000 70%, transparent 100%); mask-image: radial-gradient(closest-side, #000 70%, transparent 100%); }
+.ps-text { flex: 1; min-width: 0; }
+.ps-kicker { display: flex; align-items: center; gap: 8px; margin: 0; color: #ffd28a; font: 700 12.5px/1 var(--font); letter-spacing: 0.12em; text-transform: uppercase; }
+.ps-kicker i { width: 8px; height: 8px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 12px #ff4d6d; }
+.ps-title { margin: 8px 0 4px; font: 800 28px/1.1 var(--display); letter-spacing: -0.02em; }
+.ps-title b { background: linear-gradient(100deg, #fff4dc, #ffd28a 50%, #ff8a6b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ps-how { margin: 0; color: rgba(245, 243, 239, 0.65); font-size: 14px; }
+.plan-sale { margin: -4px 0 0; padding: 8px 12px; border-radius: 12px; font-size: 14px; color: #ffe8c4; background: rgba(255, 196, 140, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 196, 140, 0.3); }
+.plan-sale[hidden] { display: none; }
+.plan-sale b { font: 800 20px/1 var(--display); background: linear-gradient(100deg, #fff4dc, #ffd28a 50%, #ff9a7a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.plan-sale code { font: 700 12.5px/1 var(--mono); letter-spacing: 0.06em; color: #ffd28a; }
+@media (max-width: 640px) {
+  .pricing-sale { flex-wrap: wrap; padding: 16px; gap: 12px; }
+  .pricing-sale img { width: 90px; height: 90px; margin: -14px -10px -14px -14px; }
+  .ps-title { font-size: 22px; }
+}
 .sale-clock { display: flex; gap: 10px; }
 .sale-clock span { display: grid; place-items: center; width: 78px; height: 78px; border-radius: 18px; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .sale-clock b { font: 800 30px/1 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin-top: 8px; }
 .sale-clock i { font: 600 10.5px/1 var(--font); font-style: normal; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(245, 243, 239, 0.6); margin-bottom: 8px; }
-.sale-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
-.btn-sale { gap: 10px; color: #170a06; background: linear-gradient(100deg, #fff1d6 0%, #ffd28a 45%, #ff9a7a 100%); box-shadow: 0 12px 40px rgba(255, 150, 100, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.5); font-weight: 700; }
-.btn-sale:hover { box-shadow: 0 16px 50px rgba(255, 150, 100, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.6); }
-.btn-sale s { opacity: 0.55; font-weight: 600; }
-.btn-sale b { font-weight: 800; }
-.sale-ctas .btn-glass b { margin-left: 6px; color: #ffd28a; }
-.sale-code { margin: 2px 0 0; color: rgba(245, 243, 239, 0.62); font-size: 13.5px; }
-.sale-code b { padding: 3px 8px; border-radius: 7px; border: 1px dashed rgba(255, 210, 138, 0.55); color: #ffe2b0; font: 700 12.5px/1 var(--mono); letter-spacing: 0.08em; }
-/* Three Pro looks fanned out on the right, with a PRO tag. */
-.sale-stack { position: relative; z-index: 1; height: 380px; }
-.sale-stack img { position: absolute; width: 78%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 20px; box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.2); outline: 1px solid rgba(255, 255, 255, 0.16); outline-offset: -1px; }
-.sale-stack img:nth-child(1) { left: 0; top: 10%; transform: rotate(-9deg); }
-.sale-stack img:nth-child(2) { right: 0; top: 0; transform: rotate(7deg); }
-.sale-stack img:nth-child(3) { left: 11%; bottom: 0; transform: rotate(-1.5deg); }
-.sale-pro { position: absolute; right: 6%; bottom: 14%; padding: 8px 14px; border-radius: 12px; font: 900 18px/1 var(--display); letter-spacing: 0.06em; color: #170a06;
-  background: linear-gradient(100deg, #fff1d6, #ffd28a 50%, #ff9a7a); box-shadow: 0 12px 30px rgba(255, 150, 100, 0.45); transform: rotate(6deg); }
-@media (prefers-reduced-motion: no-preference) {
-  .sale.in .sale-stack img { animation: sale-in 1s cubic-bezier(0.2, 0.9, 0.25, 1.1) both; }
-  .sale.in .sale-stack img:nth-child(2) { animation-delay: 0.08s; }
-  .sale.in .sale-stack img:nth-child(3) { animation-delay: 0.16s; }
-  @keyframes sale-in { from { opacity: 0; translate: 0 40px; } }
-}
-@media (max-width: 960px) {
-  .sale-card { grid-template-columns: 1fr; padding: 40px 32px; min-height: 0; }
-  .sale-stack { height: 240px; order: -1; max-width: 460px; width: 100%; justify-self: center; }
-  .sale-shade { background: linear-gradient(0deg, rgba(4, 2, 6, 0.92) 0%, rgba(4, 2, 6, 0.75) 55%, rgba(4, 2, 6, 0.3) 100%); }
-}
-@media (max-width: 640px) {
-  .sale { padding: 22px 12px 4px; }
-  .sale-card { padding: 28px 20px 26px; gap: 22px; border-radius: 26px; }
-  .sale-stack { height: 190px; }
-  .sale-clock { gap: 8px; }
-  .sale-clock span { width: 64px; height: 64px; border-radius: 15px; }
-  .sale-clock b { font-size: 24px; }
-  .sale-ctas, .sale-ctas .btn { width: 100%; }
-  .sale-ctas .btn { justify-content: center; }
-  .sale-word { display: none; }
-  .sale-stack img { width: 72%; }
-}
+
 
 /* ---- Sections */
 section { position: relative; }
