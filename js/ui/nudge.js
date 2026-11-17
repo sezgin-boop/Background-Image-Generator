@@ -15,7 +15,7 @@
 //   nudgeSignal('pro-preset', { name })    from anywhere (also remembered for the next visit)
 
 import { SCENE_PRESETS, HOLIDAY, holidayOn } from '../presets.js';
-import { dealOn, loadDeal, timeLeft } from '../deal.js';
+import { dealOn, loadDeal, timeLeft, copyCode } from '../deal.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { track } from '../track.js';
 import { loadNudge, saveNudge, nudgeListeners, nudgeSignal } from '../nudge-signal.js';
@@ -49,7 +49,11 @@ const CSS = `
 .hl-nudge-go { flex: none; display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer; text-decoration: none;
   font: 700 14px/1 Inter, sans-serif; color: #fff; background: linear-gradient(135deg, #7c5cff 0%, #c55cf0 50%, #ff5e8a 100%); box-shadow: 0 8px 22px rgba(197, 92, 240, 0.35); }
 .hl-nudge-go:hover { filter: brightness(1.08); }
-.hl-nudge-code { display: inline-block; margin-top: 8px; padding: 3px 8px; border-radius: 7px; border: 1px dashed rgba(255, 255, 255, 0.35); font: 700 12.5px/1.3 ui-monospace, Menlo, monospace; letter-spacing: 0.06em; }
+.hl-nudge-code { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; padding: 6px 6px 6px 10px; border-radius: 9px; border: 1px dashed rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.04);
+  color: inherit; cursor: pointer; font: 700 13px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.06em; }
+.hl-nudge-code span { padding: 4px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); font: 700 11.5px/1 Inter, sans-serif; letter-spacing: 0; }
+.hl-nudge-code:hover span, .hl-nudge-code.copied span { background: rgba(255, 255, 255, 0.22); }
+.hl-nudge-how { display: block; margin-top: 6px; color: rgba(245, 243, 239, 0.6); font-size: 12px; }
 /* A sale (Black Friday): wine-dark glass with a warm rim, the offer in gold, a pulsing dot. */
 .hl-nudge.sale { background: radial-gradient(120% 90% at 100% 0%, rgba(150, 20, 40, 0.5), rgba(20, 8, 12, 0) 60%), rgba(12, 6, 9, 0.92);
   box-shadow: inset 0 0 0 1px rgba(255, 196, 140, 0.28), 0 24px 70px rgba(0, 0, 0, 0.5), 0 0 60px rgba(255, 77, 109, 0.12); }
@@ -59,7 +63,8 @@ const CSS = `
 .hl-nudge.sale b.hl-nudge-title { font-size: 26px; font-weight: 900; letter-spacing: -0.03em; background: linear-gradient(100deg, #fff4dc, #ffd28a 40%, #ff8a6b 75%, #ff4d8d);
   -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hl-nudge.sale .hl-nudge-go { color: #170a06; background: linear-gradient(100deg, #fff1d6, #ffd28a 45%, #ff9a7a); box-shadow: 0 8px 24px rgba(255, 150, 100, 0.35); }
-.hl-nudge.sale .hl-nudge-code { border-color: rgba(255, 210, 138, 0.5); color: #ffe2b0; }
+.hl-nudge.sale .hl-nudge-code { border-color: rgba(255, 210, 138, 0.55); color: #ffe2b0; }
+.hl-nudge.sale .hl-nudge-code span { color: #170a06; background: linear-gradient(100deg, #fff1d6, #ffd28a); }
 @media (max-width: 600px) { .hl-nudge { left: 12px; right: 12px; bottom: 12px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .hl-nudge { transition: opacity 0.2s ease; transform: none; } }
 `;
@@ -139,7 +144,7 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
       <span class="hl-nudge-kicker"><i></i>${esc(n.kicker)}</span>
       <b class="hl-nudge-title">${esc(n.title)}</b>
       <p>${esc(n.text)}</p>
-      ${n.code ? `<span class="hl-nudge-code">Code ${esc(n.code)} · at checkout</span>` : ''}
+      ${n.code ? `<button type="button" class="hl-nudge-code" title="Copy the code, then enter it at checkout">${esc(n.code)}<span data-copy-label>Copy code</span></button><small class="hl-nudge-how">Enter it at checkout.</small>` : ''}
       <div class="hl-nudge-foot"><span class="hl-nudge-clock">${n.ends ? `Ends in <b></b>` : ''}</span><button type="button" class="hl-nudge-go">${esc(n.go)}</button></div>`;
     const clock = el.querySelector('.hl-nudge-clock b');
     const update = () => {
@@ -148,6 +153,10 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
     update();
     if (clock) tick = setInterval(update, 1000);
     el.querySelector('.hl-nudge-x').addEventListener('click', () => close(n.kind, 'close'));
+    el.querySelector('.hl-nudge-code')?.addEventListener('click', (e) => {
+      copyCode(n.code, e.currentTarget);
+      track('deal_copy');
+    });
     el.querySelector('.hl-nudge-go').addEventListener('click', () => {
       close(n.kind, 'open');
       open[n.kind]?.();

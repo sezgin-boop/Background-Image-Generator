@@ -1,7 +1,8 @@
 // Cloudflare Pages Function at /api/deal: the Pro deal on now, as Lemon Squeezy has it. DEALS below
 // lists the codes the site may offer; this asks Lemon Squeezy which of them are
 // published, live (between their start and expiry) and a percentage off, and answers with the first
-// that is: { deal: { code, name, percent, starts, ends, everyone } } or { deal: null }. So a deal is
+// that is: { deal: { code, name, percent, starts, ends, everyone, duration, months } } or { deal: null }
+// (duration: how long a subscription keeps it, 'once', 'repeating' for `months`, or 'forever'). So a deal is
 // switched on, changed and ended in Lemon Squeezy alone, and the site never offers a code Lemon
 // Squeezy wouldn't take, nor a private one (only listed codes are ever shown).
 //
@@ -46,7 +47,10 @@ export async function liveDeals(env, list = DEALS) {
     if (!a || a.status !== 'published' || a.test_mode || a.amount_type !== 'percent') continue;
     const percent = Number(a.amount);
     if (!(percent > 0 && percent <= 90)) continue;
-    out.push({ code: a.code, name: want.name, percent, starts: time(a.starts_at), ends: time(a.expires_at), everyone: !!want.everyone });
+    // How long a subscription keeps the discount: 'once' (the first payment), 'repeating' (months) or 'forever'.
+    const duration = ['once', 'repeating', 'forever'].includes(a.duration) ? a.duration : 'once';
+    const months = duration === 'repeating' ? Math.max(1, Number(a.duration_in_months) || 1) : 0;
+    out.push({ code: a.code, name: want.name, percent, starts: time(a.starts_at), ends: time(a.expires_at), everyone: !!want.everyone, duration, months });
   }
   return out;
 }

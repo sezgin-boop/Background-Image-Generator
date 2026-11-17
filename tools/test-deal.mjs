@@ -39,6 +39,11 @@ try {
   check(d.length === 2 && d[0].code === 'BLACKFRIDAY' && d[0].percent === 40 && d[0].everyone && d[0].name === 'Black Friday', 'a listed, published code is offered with Lemon Squeezy’s percent');
   check(!d.some((x) => x.code === 'FREEPRO'), 'an unlisted code (a private 100% one) is never offered');
   check(d[0].ends > Date.now() + 2 * day, 'its end comes from Lemon Squeezy');
+  DISCOUNTS = [disc('BLACKFRIDAY', { duration: 'repeating', duration_in_months: 3 })];
+  d = await liveDeals(env, LIST);
+  check(d[0].duration === 'repeating' && d[0].months === 3, 'how long a subscription keeps it comes from Lemon Squeezy');
+  DISCOUNTS = [disc('BLACKFRIDAY')];
+  check((await liveDeals(env, LIST))[0].duration === 'once', 'with no duration given, it’s the first payment only');
 
   DISCOUNTS = [disc('BLACKFRIDAY', { status: 'draft' }), disc('HOLIDAY', { test_mode: true })];
   check((await liveDeals(env, LIST)).length === 0, 'drafts and test-mode codes aren’t offered');

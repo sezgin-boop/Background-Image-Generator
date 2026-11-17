@@ -120,6 +120,10 @@
         <canvas id="hero-canvas"></canvas>
         <div class="hero-scrim"></div>
       </div>
+      <!-- During a sale (js/home.js saleHero): a glass "%" floating beside the headline, and the sale's
+           name in giant outlined letters along the bottom. -->
+      <img class="hero-sale-art" src="/pictures/sale/percent.webp" alt="" width="900" height="900" hidden aria-hidden="true">
+      <p class="hero-sale-word" hidden aria-hidden="true" data-sale-name>Black Friday</p>
       <div class="hero-inner">
         <p class="chip intro"><span class="chip-dot"></span><span><b data-count-presets>679</b> presets · 4K video · 8K images</span></p>
         <h1 class="hero-title intro">Backgrounds that <span class="shine">come alive.</span></h1>
@@ -127,6 +131,7 @@
         <div class="cta-row intro">
           <a class="btn btn-light btn-lg" id="hero-start" href="/studio">Start creating — free <span class="arrow" aria-hidden="true">→</span></a>
           <a class="btn btn-glass btn-lg hero-how" href="#how"><span class="play-dot" aria-hidden="true"></span>See how it works</a>
+          <a class="btn btn-sale btn-lg hero-sale-cta" href="#sale" hidden>Get Pro <b data-hero-off>−30%</b></a>
           <a class="btn btn-glass btn-lg hero-wall" href="/wallpapers" data-track="home_wallpapers"><span class="play-dot" aria-hidden="true"></span>Wallpapers for your phone</a>
         </div>
         <div class="hero-apps intro" aria-label="More in Hueloop">
@@ -156,25 +161,42 @@
       <div class="sale-card">
         <canvas class="sale-bg" aria-hidden="true"></canvas>
         <div class="sale-shade" aria-hidden="true"></div>
-        <p class="sale-word" aria-hidden="true" data-sale-name>Black Friday</p>
         <div class="sale-copy">
           <p class="sale-kicker"><i aria-hidden="true"></i><span data-sale-name>Black Friday</span> · Hueloop Pro</p>
           <h2 class="sale-title" id="sale-h"><span class="sale-off"><b data-sale-percent>30</b>%</span><span class="sale-off-word">off</span><span class="sale-what">everything in Pro</span></h2>
-          <p class="sale-sub">Unlimited exports, 4K video at 60 fps, 8K images, live wallpapers and every Pro preset, with no watermark.</p>
+          <p class="sale-sub">Every background without limits: unlimited exports, 4K video loops, 8K wallpapers and every Pro look, for your edits, posts, streams and screens.</p>
           <div class="sale-clock" role="timer" aria-label="Time left">
             <span><b data-clock="d">00</b><i>days</i></span><span><b data-clock="h">00</b><i>hours</i></span><span><b data-clock="m">00</b><i>min</i></span><span><b data-clock="s">00</b><i>sec</i></span>
           </div>
-          <div class="sale-ctas">
-            <a class="btn btn-sale btn-lg" data-sale-buy="lifetime" href="#pricing"><span>Get Lifetime</span><s data-sale-was></s><b data-sale-now></b></a>
-            <a class="btn btn-glass btn-lg" data-sale-buy="monthly" href="#pricing">Monthly <b data-sale-minus>−30%</b></a>
+          <div class="sale-prices">
+            <a class="sale-price sp-best" data-sale-buy="lifetime" href="#pricing"><span class="sp-name">Lifetime <em>pay once, keep forever</em></span><span class="sp-num"><s data-sale-was="lifetime"></s><b data-sale-now="lifetime"></b></span></a>
+            <a class="sale-price" data-sale-buy="monthly" href="#pricing"><span class="sp-name">Monthly <em data-sale-note="monthly">cancel any time</em></span><span class="sp-num"><s data-sale-was="monthly"></s><b data-sale-now="monthly"></b></span></a>
           </div>
-          <p class="sale-code">Code <b data-sale-code>BLACKFRIDAY</b> · applied at checkout · <span data-sale-until>ends soon</span></p>
+          <div class="sale-code-row">
+            <button type="button" class="sale-code" data-sale-copy title="Copy the code, then paste it at checkout"><span data-sale-code>BLACKFRIDAY</span><i data-copy-label>Copy code</i></button>
+            <span class="sale-how">Paste it at checkout · <span data-sale-until>ends soon</span></span>
+          </div>
         </div>
-        <div class="sale-stack" aria-hidden="true">
-          <img src="/backgrounds/img/chrome-ribbons.jpg" alt="" loading="lazy" width="960" height="540">
-          <img src="/backgrounds/img/deep-spotlight.jpg" alt="" loading="lazy" width="960" height="540">
-          <img src="/backgrounds/img/hol-window-lights.jpg" alt="" loading="lazy" width="960" height="540">
-          <span class="sale-pro">PRO</span>
+        <div class="sale-gallery" aria-hidden="true">
+          <figure><img src="/backgrounds/img/spectrum-eclipse.jpg" alt="" loading="lazy" width="960" height="540"><figcaption>Spectrum Eclipse</figcaption></figure>
+          <figure><img src="/backgrounds/img/fluted-orchid.jpg" alt="" loading="lazy" width="960" height="540"><figcaption>Orchid Glass</figcaption></figure>
+          <figure><img src="/backgrounds/img/molten-silk.jpg" alt="" loading="lazy" width="960" height="540"><figcaption>Molten Silk</figcaption></figure>
+          <figure><img src="/backgrounds/img/stage-lights.jpg" alt="" loading="lazy" width="960" height="540"><figcaption>Stage Lights</figcaption></figure>
+          <figure><img src="/backgrounds/img/ember-mirror.jpg" alt="" loading="lazy" width="960" height="540"><figcaption>Ember Mirror</figcaption></figure>
+          <figure><img src="/backgrounds/img/lumen-rose-reeds.jpg" alt="" loading="lazy" width="960" height="540"><figcaption>Rose Reeds</figcaption></figure>
+          <span class="sale-pro"><b data-pro-count>130+</b> Pro looks</span>
+        </div>
+        <div class="sale-gets">
+          <h3>What you get with Pro</h3>
+          <ul>
+            <li><i aria-hidden="true">∞</i><b>Unlimited exports</b><span>Download as many videos, images and GIFs as you need.</span><small>Free: 3 a day</small></li>
+            <li><i aria-hidden="true">4K</i><b>4K video at 60 fps</b><span>Seamless loops for edits, Reels, TikTok and streams.</span><small>Free: 1080p, 30 fps</small></li>
+            <li><i aria-hidden="true">8K</i><b>8K images, any size</b><span>Wallpapers for phones, desktops and print.</span><small>Free: up to 4K</small></li>
+            <li><i aria-hidden="true">★</i><b>Every Pro look</b><span><span data-pro-count>130+</span> premium backgrounds, and every new one.</span><small>Free: try them, with a watermark</small></li>
+            <li><i aria-hidden="true">▣</i><b>Live wallpapers</b><span>Moving desktops on Mac and Windows, and scenes for OBS.</span><small>Free: not included</small></li>
+            <li><i aria-hidden="true">&lt;/&gt;</i><b>Code &amp; AI prompts</b><span>CSS, React and SwiftUI, ready to paste into your site or app.</span><small>Free: preview only</small></li>
+          </ul>
+          <p class="sale-uses">Use it all in your videos, posts, stories, slides, streams, websites and wallpapers, for personal and commercial work.</p>
         </div>
       </div>
     </section>
@@ -643,6 +665,16 @@
         <h2 class="reveal">Start free. Go Pro when you're ready.</h2>
         <p class="section-lede reveal">Every plan lets you use your backgrounds for personal and commercial work.</p>
       </header>
+      <!-- During a sale (js/home.js setupSale): what it is, the code to copy, and when it ends. -->
+      <div class="pricing-sale" hidden>
+        <img src="/pictures/sale/loop.webp" alt="" width="900" height="900" aria-hidden="true" loading="lazy">
+        <div class="ps-text">
+          <p class="ps-kicker"><i aria-hidden="true"></i><span data-sale-name>Black Friday</span> · <span data-sale-left></span></p>
+          <p class="ps-title"><b data-sale-percent>30</b>% off Monthly and Lifetime</p>
+          <p class="ps-how">Copy the code and paste it at checkout.</p>
+        </div>
+        <button type="button" class="sale-code" data-sale-copy title="Copy the code, then paste it at checkout"><span data-sale-code>BLACKFRIDAY</span><i data-copy-label>Copy code</i></button>
+      </div>
       <div class="plans">
         <article class="plan reveal">
           <h3>Free</h3>
@@ -662,6 +694,7 @@
         <article class="plan plan-pro reveal">
           <h3>Pro <span class="plan-tag">Monthly</span> <span class="plan-deal" data-price-deal>Launch price</span></h3>
           <p class="price"><s class="price-was" data-price-was="monthly" hidden></s><b data-price="monthly">€5.99</b><span>/ month</span></p>
+          <p class="plan-sale" data-plan-sale="monthly" hidden></p>
           <p class="plan-sub">Everything unlocked. Cancel any time.</p>
           <a class="btn btn-light btn-block" data-checkout="monthly" href="https://hueloop.lemonsqueezy.com/checkout/buy/a7e2bbf4-507d-460c-8a0c-cd38037d7e79">Get Pro Monthly</a>
           <ul class="checks">
@@ -677,6 +710,7 @@
           <span class="best">Best value</span>
           <h3>Pro <span class="plan-tag">Lifetime</span> <span class="plan-deal" data-price-deal="lifetime" hidden></span></h3>
           <p class="price"><b data-price="lifetime">€34.99</b><span>once</span></p>
+          <p class="plan-sale" data-plan-sale="lifetime" hidden></p>
           <p class="plan-sub">Pay once, keep Pro forever. <span id="life-payback">Pays for itself in 6 months.</span></p>
           <a class="btn btn-brand btn-block" data-checkout="lifetime" href="https://hueloop.lemonsqueezy.com/checkout/buy/0e7aa05d-ef8d-4565-94ef-02723ac89be9">Get Lifetime</a>
           <ul class="checks">
