@@ -50,6 +50,16 @@ const CSS = `
   font: 700 14px/1 Inter, sans-serif; color: #fff; background: linear-gradient(135deg, #7c5cff 0%, #c55cf0 50%, #ff5e8a 100%); box-shadow: 0 8px 22px rgba(197, 92, 240, 0.35); }
 .hl-nudge-go:hover { filter: brightness(1.08); }
 .hl-nudge-code { display: inline-block; margin-top: 8px; padding: 3px 8px; border-radius: 7px; border: 1px dashed rgba(255, 255, 255, 0.35); font: 700 12.5px/1.3 ui-monospace, Menlo, monospace; letter-spacing: 0.06em; }
+/* A sale (Black Friday): wine-dark glass with a warm rim, the offer in gold, a pulsing dot. */
+.hl-nudge.sale { background: radial-gradient(120% 90% at 100% 0%, rgba(150, 20, 40, 0.5), rgba(20, 8, 12, 0) 60%), rgba(12, 6, 9, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(255, 196, 140, 0.28), 0 24px 70px rgba(0, 0, 0, 0.5), 0 0 60px rgba(255, 77, 109, 0.12); }
+.hl-nudge.sale .hl-nudge-kicker { color: #ffd28a; }
+.hl-nudge.sale .hl-nudge-kicker i { background: #ff4d6d; box-shadow: 0 0 12px #ff4d6d; animation: hl-pulse 1.6s ease-in-out infinite; }
+@keyframes hl-pulse { 50% { opacity: 0.35; } }
+.hl-nudge.sale b.hl-nudge-title { font-size: 26px; font-weight: 900; letter-spacing: -0.03em; background: linear-gradient(100deg, #fff4dc, #ffd28a 40%, #ff8a6b 75%, #ff4d8d);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hl-nudge.sale .hl-nudge-go { color: #170a06; background: linear-gradient(100deg, #fff1d6, #ffd28a 45%, #ff9a7a); box-shadow: 0 8px 24px rgba(255, 150, 100, 0.35); }
+.hl-nudge.sale .hl-nudge-code { border-color: rgba(255, 210, 138, 0.5); color: #ffe2b0; }
 @media (max-width: 600px) { .hl-nudge { left: 12px; right: 12px; bottom: 12px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .hl-nudge { transition: opacity 0.2s ease; transform: none; } }
 `;
@@ -82,7 +92,7 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
             ? `Welcome back. ${deal.name}: Pro is ${off}, with unlimited exports, 4K video and every Pro preset.`
             : `Unlimited exports, 4K video at 60 fps, 8K images and every Pro preset, with no watermark. Monthly or Lifetime.`;
       const looks = deal.everyone ? ['chrome-ribbons', 'deep-spotlight', 'crimson-wave'] : ['hol-window-lights', 'hol-golden-candles', 'hol-snow-globe'];
-      return { kind: 'deal', kicker: deal.name, title: `${off} Hueloop Pro`, text, code: deal.code, ends: deal.ends, go: `Get ${off}`, pics: pics(looks) };
+      return { kind: 'deal', sale: !!deal.everyone, kicker: deal.name, title: `${off} Hueloop Pro`, text, code: deal.code, ends: deal.ends, go: `Get ${off}`, pics: pics(looks) };
     }
     if (holidayOn() && rested(v, 'holiday')) {
       const n = SCENE_PRESETS.filter((p) => p.tags?.includes(HOLIDAY.id)).length;
@@ -121,7 +131,7 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
     shown = true;
     if (!document.getElementById('hl-nudge-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'hl-nudge-css', textContent: CSS }));
     const el = document.createElement('aside');
-    el.className = 'hl-nudge';
+    el.className = `hl-nudge${n.sale ? ' sale' : ''}`;
     el.setAttribute('aria-label', n.title);
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     el.innerHTML = `<button type="button" class="hl-nudge-x" aria-label="Close">×</button>
@@ -129,7 +139,7 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
       <span class="hl-nudge-kicker"><i></i>${esc(n.kicker)}</span>
       <b class="hl-nudge-title">${esc(n.title)}</b>
       <p>${esc(n.text)}</p>
-      ${n.code ? `<span class="hl-nudge-code">Code ${esc(n.code)} · applied at checkout</span>` : ''}
+      ${n.code ? `<span class="hl-nudge-code">Code ${esc(n.code)} · at checkout</span>` : ''}
       <div class="hl-nudge-foot"><span class="hl-nudge-clock">${n.ends ? `Ends in <b></b>` : ''}</span><button type="button" class="hl-nudge-go">${esc(n.go)}</button></div>`;
     const clock = el.querySelector('.hl-nudge-clock b');
     const update = () => {
