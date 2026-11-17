@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hueloop · sale post</title>
+<!-- A sale post (Black Friday), drawn here and saved slide by slide by tools/make-sale.mjs:
+     /tools/posts/sale.html?name=Black%20Friday&percent=30&code=BLACKFRIDAY&ends=2026-11-27T00:00:00Z[&size=tiktok]
+     01 the offer over a live Hueloop background and when it ends (a date, so the post stays true
+     whenever it goes out), 02 what Pro gives, 03 the ask with the code. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+  :root { --ink: #f6f4f0; --muted: rgba(246, 244, 240, 0.7); --gold: linear-gradient(100deg, #fff4dc 0%, #ffd28a 35%, #ff8a6b 68%, #ff4d8d 100%); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #050307; }
+  body { display: flex; flex-direction: column; gap: 20px; font-family: Inter, system-ui, sans-serif; color: var(--ink); }
+  .slide { position: relative; width: 1080px; height: 1350px; overflow: hidden; background: #050307; isolation: isolate; }
+  .slide.off { display: none; }
+  .bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -3; }
+  .shade { position: absolute; inset: 0; z-index: -2; }
+  .slide::after { content: ""; position: absolute; inset: 0; z-index: 20; pointer-events: none; opacity: 0.1; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .wm { font: 900 44px/1 Outfit, sans-serif; letter-spacing: -0.045em; }
+  .wm .o { background: conic-gradient(from 200deg, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .top { position: absolute; top: 60px; left: 64px; right: 64px; display: flex; align-items: center; justify-content: space-between; z-index: 5; }
+  .live { display: inline-flex; align-items: center; gap: 12px; height: 54px; padding: 0 22px; border-radius: 999px; font: 700 21px/1 Inter, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #ffd28a;
+    background: rgba(12, 6, 9, 0.55); box-shadow: inset 0 0 0 1.5px rgba(255, 196, 140, 0.35); backdrop-filter: blur(16px); }
+  .live i { width: 12px; height: 12px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 0 6px rgba(255, 77, 109, 0.2), 0 0 18px #ff4d6d; }
+  .word { position: absolute; left: -10px; right: -10px; z-index: -1; margin: 0; text-align: center; white-space: nowrap; font: 900 250px/0.82 Outfit, sans-serif; letter-spacing: -0.06em; text-transform: uppercase;
+    color: transparent; -webkit-text-stroke: 2.5px rgba(255, 255, 255, 0.2); }
+  .off { display: block; font: 900 360px/0.8 Outfit, sans-serif; letter-spacing: -0.07em; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 20px 70px rgba(255, 110, 90, 0.4)); }
+  .off small { font-size: 0.5em; letter-spacing: -0.04em; }
+  .off-word { font: 800 150px/0.9 Outfit, sans-serif; letter-spacing: -0.05em; }
+  .serif { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; letter-spacing: -0.02em; }
+  .code { display: inline-flex; align-items: center; gap: 14px; padding: 16px 24px; border-radius: 18px; border: 2px dashed rgba(255, 210, 138, 0.6); font: 700 34px/1 'JetBrains Mono', monospace; letter-spacing: 0.08em; color: #ffe2b0; background: rgba(12, 6, 9, 0.45); backdrop-filter: blur(12px); }
+  .code span { font: 600 22px/1 Inter, sans-serif; letter-spacing: 0.02em; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 12px; }
+  .chip { display: inline-flex; align-items: center; height: 56px; padding: 0 24px; border-radius: 999px; font: 600 23px/1 Inter, sans-serif; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.18); backdrop-filter: blur(14px); }
+  .mono { font: 500 22px/1 'JetBrains Mono', monospace; letter-spacing: 0.04em; color: var(--muted); }
+
+  /* 01 the offer */
+  .s1 .shade { background: radial-gradient(90% 60% at 50% 55%, rgba(5, 3, 7, 0.55), rgba(5, 3, 7, 0) 75%), linear-gradient(180deg, rgba(5, 3, 7, 0.45) 0%, rgba(5, 3, 7, 0) 25%, rgba(5, 3, 7, 0) 60%, rgba(5, 3, 7, 0.85) 100%); }
+  .s1 .word { top: 190px; }
+  .s1 .mid { position: absolute; left: 64px; right: 64px; top: 330px; z-index: 5; text-align: center; }
+  .s1 .pro { margin-top: 20px; font: 800 64px/1 Outfit, sans-serif; letter-spacing: -0.03em; }
+  .s1 .foot { position: absolute; left: 64px; right: 64px; bottom: 80px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 26px; }
+  .clock { display: flex; gap: 14px; }
+  .clock div { display: grid; place-items: center; width: 132px; height: 132px; border-radius: 28px; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.16); backdrop-filter: blur(16px); }
+  .clock b { font: 800 54px/1 Outfit, sans-serif; margin-top: 16px; }
+  .clock .wide { width: auto; padding: 0 44px; grid-auto-flow: column; gap: 22px; }
+  .clock .wide b { margin: 0; }
+  .clock .wide i { margin: 0; }
+  .clock i { font: 600 17px/1 Inter, sans-serif; font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+
+  /* 02 what Pro gives */
+  .s2 .bg { filter: blur(40px) brightness(0.35) saturate(1.2); transform: scale(1.2); }
+  .s2 .head { position: absolute; left: 64px; right: 64px; top: 170px; z-index: 5; }
+  .s2 h2 { margin: 0; font: 800 104px/0.92 Outfit, sans-serif; letter-spacing: -0.045em; }
+  .s2 h2 .serif { font-size: 122px; }
+  .s2 .lead { margin: 22px 0 0; font: 400 30px/1.35 Inter, sans-serif; color: var(--muted); max-width: 860px; }
+  .looks { position: absolute; left: 64px; right: 64px; top: 520px; height: 330px; z-index: 5; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .looks div { position: relative; overflow: hidden; border-radius: 24px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.16), 0 24px 50px rgba(0, 0, 0, 0.5); }
+  .looks canvas { display: block; width: 100%; height: 100%; }
+  .looks span { position: absolute; left: 12px; bottom: 12px; padding: 7px 11px; border-radius: 10px; font: 900 16px/1 Outfit, sans-serif; letter-spacing: 0.06em; color: #170a06; background: linear-gradient(100deg, #fff1d6, #ffd28a 50%, #ff9a7a); }
+  .perks { position: absolute; left: 64px; right: 64px; bottom: 80px; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .perk { padding: 26px 28px; border-radius: 26px; background: rgba(12, 10, 16, 0.55); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.14); backdrop-filter: blur(16px); }
+  .perk b { display: block; font: 800 40px/1 Outfit, sans-serif; letter-spacing: -0.02em; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .perk small { display: block; margin-top: 10px; font: 500 23px/1.3 Inter, sans-serif; color: var(--muted); }
+
+  /* 03 the ask */
+  .s3 .shade { background: radial-gradient(70% 55% at 50% 50%, rgba(5, 3, 7, 0.88), rgba(5, 3, 7, 0.5) 70%, rgba(5, 3, 7, 0.8)); }
+  .s3 .card { position: absolute; left: 90px; right: 90px; top: 250px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 30px; padding: 76px 56px 70px; border-radius: 48px; text-align: center;
+    background: radial-gradient(120% 90% at 100% 0%, rgba(150, 20, 40, 0.45), rgba(20, 8, 12, 0) 60%), rgba(12, 6, 9, 0.6); box-shadow: inset 0 0 0 1.5px rgba(255, 196, 140, 0.3), 0 30px 90px rgba(0, 0, 0, 0.5); backdrop-filter: blur(18px); }
+  .s3 h2 { margin: 0; font: 800 88px/0.95 Outfit, sans-serif; letter-spacing: -0.045em; }
+  .s3 h2 .g { background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .s3 .how { margin: 0; font: 500 30px/1.4 Inter, sans-serif; color: var(--muted); }
+  .s3 .how b { color: var(--ink); }
+  .s3 .foot { position: absolute; left: 64px; right: 64px; bottom: 80px; z-index: 5; display: flex; align-items: center; justify-content: space-between; }
+
+  /* TikTok photo mode (?size=tiktok): 1080 × 1920, the words kept between 300 and 1440 down and clear of the right edge. */
+  .tt .slide { height: 1920px; }
+  .tt .top { top: 300px; }
+  .tt .s1 .word { top: 450px; }
+  .tt .s1 .mid { top: 590px; }
+  .tt .s1 .foot { bottom: 470px; }
+  .tt .s2 .head { top: 420px; }
+  .tt .s2 h2 { font-size: 92px; }
+  .tt .s2 h2 .serif { font-size: 108px; }
+  .tt .looks { top: 720px; height: 420px; right: 150px; }
+  .tt .perks { bottom: 470px; right: 150px; }
+  .tt .perk { padding: 20px 22px; }
+  .tt .perk b { font-size: 34px; }
+  .tt .perk small { font-size: 20px; }
+  .tt .s3 .card { left: 150px; right: 150px; top: 440px; padding: 60px 40px; gap: 26px; }
+  .tt .s3 h2 { font-size: 76px; }
+  .tt .s3 .foot { bottom: 470px; }
+</style>
+</head>
+<body>
+<script type="module">
+  import { Renderer } from '/js/renderer.js';
+  import { renderFrame } from '/js/frame.js';
+  import { SCENE_PRESETS } from '/js/presets.js';
+  import { hydrate, clone } from '/js/state.js';
+
+  const q = new URLSearchParams(location.search);
+  const TT = q.get('size') === 'tiktok';
+  const H = TT ? 1920 : 1350;
+  if (TT) document.body.classList.add('tt');
+  const name = q.get('name') || 'Black Friday';
+  const percent = Number(q.get('percent') || 30);
+  const code = q.get('code') || 'BLACKFRIDAY';
+  const ends = Date.parse(q.get('ends') || '') || 0;
+  const look = q.get('look') || 'hol-mulled-wine';
+  const P = (id) => SCENE_PRESETS.find((x) => x.id === id) || SCENE_PRESETS.find((x) => x.id === 'flame-orchid');
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const WM = '<div class="wm">huelo<span class="o">o</span>p</div>';
+  const until = ends ? new Date(ends).toLocaleDateString('en', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
+
+  document.body.insertAdjacentHTML('beforeend', `
+  <section class="slide s1" data-preset="${look}"><canvas class="bg"></canvas><div class="shade"></div>
+    <div class="top">${WM}<span class="live"><i></i>${esc(name)}</span></div>
+    <p class="word">${esc(name.split(' ')[0])}</p>
+    <div class="mid"><span class="off">${percent}<small>%</small></span><span class="off-word">off <span class="serif">Pro</span></span><div class="pro">Hueloop, this week only</div></div>
+    <div class="foot">
+      ${ends ? `<div class="clock"><div class="wide"><i>ends</i><b>${esc(new Date(ends).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}</b></div></div>` : ''}
+      <span class="code">${esc(code)}<span>at checkout${until ? ` · ends ${esc(until)}` : ''}</span></span>
+    </div>
+  </section>
+  <section class="slide s2" data-preset="${look}"><canvas class="bg"></canvas>
+    <div class="top">${WM}<span class="mono">02 / 03</span></div>
+    <div class="head"><h2>Everything in <span class="serif">Pro.</span></h2><p class="lead">Every Pro background, in any colors you want, exported the way you need it.</p></div>
+    <div class="looks"><div><canvas data-look="hol-window-lights"></canvas><span>PRO</span></div><div><canvas data-look="chrome-ribbons"></canvas><span>PRO</span></div><div><canvas data-look="deep-spotlight"></canvas><span>PRO</span></div></div>
+    <div class="perks">
+      <div class="perk"><b>Unlimited</b><small>exports, no daily limit</small></div>
+      <div class="perk"><b>4K · 60 fps</b><small>seamless video loops</small></div>
+      <div class="perk"><b>8K images</b><small>any size, no watermark</small></div>
+      <div class="perk"><b>Every preset</b><small>and every future update</small></div>
+    </div>
+  </section>
+  <section class="slide s3" data-preset="${look}" data-t="2"><canvas class="bg"></canvas><div class="shade"></div>
+    <div class="top"><span class="mono">03 / 03</span><span class="live"><i></i>${esc(name)}</span></div>
+    <div class="card">
+      ${WM}
+      <h2><span class="g">${percent}% off</span><br>Monthly or Lifetime</h2>
+      <span class="code">${esc(code)}</span>
+      <p class="how">Go to <b>hueloop.app</b>, link in bio.<br>The code is applied at checkout${until ? `,<br>until ${esc(until)}` : ''}.</p>
+    </div>
+    <div class="foot"><span class="mono">hueloop.app</span><span class="mono">Save this 📌</span></div>
+  </section>`);
+
+  await document.fonts.ready;
+  await Promise.all(['900 40px Outfit', '800 40px Outfit', 'italic 400 40px "Instrument Serif"', '700 20px "JetBrains Mono"'].map((f) => document.fonts.load(f)));
+  const gl = document.createElement('canvas');
+  const r = new Renderer(gl, { preserveDrawingBuffer: true });
+  function draw(id, w, h, t, c) {
+    const s = hydrate(clone(P(id).state));
+    s.canvas = { ...s.canvas, width: w, height: h };
+    renderFrame(r, s, t, { width: w, height: h });
+    c.width = w;
+    c.height = h;
+    c.getContext('2d').drawImage(gl, 0, 0, w, h);
+  }
+  for (const s of document.querySelectorAll('.slide[data-preset]')) draw(s.dataset.preset, 1080, H, Number(s.dataset.t || 0.6), s.querySelector('canvas.bg'));
+  for (const c of document.querySelectorAll('canvas[data-look]')) draw(c.dataset.look, 480, 660, 0.5, c);
+  window.__slides = document.querySelectorAll('.slide').length;
+  window.__ready = true;
+</script>
+</body>
+</html>
