@@ -1673,6 +1673,63 @@ function setupMograph() {
   }, '0px', 0.55);
 }
 
+// ---- The sale: a section after the hero while a deal for everyone is on (Black Friday): a live
+// Hueloop background, the offer in big type, a countdown to its end, and both plans with the code.
+const SALE_LOOK = ['hol-mulled-wine', 'flame-orchid'];
+function setupSale() {
+  const sec = $('#sale');
+  if (!sec) return;
+  let tick = 0;
+  let started = false;
+  const two = (n) => String(n).padStart(2, '0');
+  const priceOf = (s) => parseFloat(String(s).replace(/[^0-9.,]/g, '').replace(',', '.'));
+  const symbol = String(PRO.priceLifetime).replace(/[0-9.,\s]/g, '') || '€';
+  $$('[data-sale-buy]', sec).forEach((a) => a.addEventListener('click', () => {
+    track(`checkout_${a.dataset.saleBuy}`);
+    track('sale_buy');
+  }));
+  onDeal((deal) => {
+    clearInterval(tick);
+    sec.hidden = !deal?.everyone || savedPro();
+    if (sec.hidden) return;
+    $$('[data-sale-name]', sec).forEach((el) => (el.textContent = deal.name));
+    $('[data-sale-percent]', sec).textContent = deal.percent;
+    $('[data-sale-minus]', sec).textContent = `−${deal.percent}%`;
+    $('[data-sale-code]', sec).textContent = deal.code;
+    const life = priceOf(PRO.priceLifetime);
+    $('[data-sale-was]', sec).textContent = PRO.priceLifetime;
+    $('[data-sale-now]', sec).textContent = life ? `${symbol}${(Math.round(life * (100 - deal.percent)) / 100).toFixed(2)}` : `−${deal.percent}%`;
+    $$('[data-sale-buy]', sec).forEach((a) => (a.href = checkoutUrl(a.dataset.saleBuy) || '#pricing'));
+    $('[data-sale-until]', sec).textContent = deal.ends ? `ends ${new Date(deal.ends).toLocaleString('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'for a short time';
+    const clock = Object.fromEntries($$('[data-clock]', sec).map((el) => [el.dataset.clock, el]));
+    const tickClock = () => {
+      const left = Math.max(0, (deal.ends || 0) - Date.now());
+      if (deal.ends && !left) {
+        clearInterval(tick);
+        sec.hidden = true;
+        return;
+      }
+      const secs = Math.floor(left / 1000);
+      clock.d.textContent = two(Math.floor(secs / 86400));
+      clock.h.textContent = two(Math.floor((secs % 86400) / 3600));
+      clock.m.textContent = two(Math.floor((secs % 3600) / 60));
+      clock.s.textContent = two(secs % 60);
+    };
+    $('.sale-clock', sec).hidden = !deal.ends;
+    if (deal.ends) {
+      tickClock();
+      tick = setInterval(tickClock, 1000);
+    }
+    if (!started) {
+      started = true;
+      const look = SALE_LOOK.find((id) => SCENE_PRESETS.some((p) => p.id === id));
+      if (look) live($('.sale-card', sec), look, { paint: cover($('.sale-bg', sec)), speed: 0.7 });
+      watch(sec, (v) => v && sec.classList.add('in'));
+      track('sale_view', { once: true });
+    }
+  });
+}
+
 // ---- Pricing, from the store settings in js/config.js
 
 /** The hero's deal badge while a sale is on (a deal for everyone): its name, how much off, and how long is left. */
@@ -1846,13 +1903,14 @@ function start() {
   setupGallery();
   setupShowcase();
   setupCommunity();
+  setupSale();
   // The pop-up card once they've scrolled a while: the holiday drop, a Pro deal, or "there are more".
   createNudge({
     where: 'home',
     isPro: savedPro,
     open: {
       holiday: () => (location.href = '/studio?collection=holiday&from=nudge'),
-      deal: () => document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' }),
+      deal: () => (document.querySelector('#sale:not([hidden])') || document.getElementById('pricing'))?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
       more: () => (location.href = '/studio?from=nudge'),
     },
   });

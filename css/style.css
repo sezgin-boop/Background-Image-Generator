@@ -1978,6 +1978,12 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 .pro-price b { font-size: 28px; font-weight: 750; color: var(--text); }
 .pro-price span { color: var(--muted); font-size: 13px; }
 .pro-price .pro-was { align-self: center; color: var(--muted); font-size: 15px; font-weight: 500; text-decoration: line-through; text-decoration-color: rgba(255, 94, 138, 0.85); text-decoration-thickness: 1.5px; }
+/* The Pro window's sale ribbon (Black Friday), over the plans. */
+.pro-sale { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; font-size: 12.5px; color: #ffe8c4;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(160, 20, 40, 0.55), rgba(30, 10, 14, 0.2) 70%), rgba(20, 8, 12, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 196, 140, 0.3); }
+.pro-sale[hidden] { display: none; }
+.pro-sale i { width: 8px; height: 8px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 10px #ff4d6d; }
+.pro-sale b { font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-size: 11.5px; background: linear-gradient(100deg, #fff4dc, #ffd28a 50%, #ff8a6b); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pro-deal { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: linear-gradient(95deg, #7c5cff, #ff5e8a); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; vertical-align: 1px; }
 .pro-blurb { margin: 0 0 6px; color: var(--text-2); font-size: 12.5px; line-height: 1.4; flex: 1; }
 .pro-plan a.btn { text-decoration: none; justify-content: center; }

@@ -150,6 +150,35 @@
     </section>
 
     <div class="sheet">
+    <!-- A sale (a deal for everyone, from Lemon Squeezy through /api/deal): shown only while one is on
+         (js/home.js setupSale). A live Hueloop background, the offer, a countdown and the two plans. -->
+    <section class="sale" id="sale" hidden aria-labelledby="sale-h">
+      <div class="sale-card">
+        <canvas class="sale-bg" aria-hidden="true"></canvas>
+        <div class="sale-shade" aria-hidden="true"></div>
+        <p class="sale-word" aria-hidden="true" data-sale-name>Black Friday</p>
+        <div class="sale-copy">
+          <p class="sale-kicker"><i aria-hidden="true"></i><span data-sale-name>Black Friday</span> · Hueloop Pro</p>
+          <h2 class="sale-title" id="sale-h"><span class="sale-off"><b data-sale-percent>30</b>%</span><span class="sale-off-word">off</span><span class="sale-what">everything in Pro</span></h2>
+          <p class="sale-sub">Unlimited exports, 4K video at 60 fps, 8K images, live wallpapers and every Pro preset, with no watermark.</p>
+          <div class="sale-clock" role="timer" aria-label="Time left">
+            <span><b data-clock="d">00</b><i>days</i></span><span><b data-clock="h">00</b><i>hours</i></span><span><b data-clock="m">00</b><i>min</i></span><span><b data-clock="s">00</b><i>sec</i></span>
+          </div>
+          <div class="sale-ctas">
+            <a class="btn btn-sale btn-lg" data-sale-buy="lifetime" href="#pricing"><span>Get Lifetime</span><s data-sale-was></s><b data-sale-now></b></a>
+            <a class="btn btn-glass btn-lg" data-sale-buy="monthly" href="#pricing">Monthly <b data-sale-minus>−30%</b></a>
+          </div>
+          <p class="sale-code">Code <b data-sale-code>BLACKFRIDAY</b> · applied at checkout · <span data-sale-until>ends soon</span></p>
+        </div>
+        <div class="sale-stack" aria-hidden="true">
+          <img src="/backgrounds/img/chrome-ribbons.jpg" alt="" loading="lazy" width="960" height="540">
+          <img src="/backgrounds/img/deep-spotlight.jpg" alt="" loading="lazy" width="960" height="540">
+          <img src="/backgrounds/img/hol-window-lights.jpg" alt="" loading="lazy" width="960" height="540">
+          <span class="sale-pro">PRO</span>
+        </div>
+      </div>
+    </section>
+
     <!-- On a phone: backgrounds to tap, right away (js/home.js fills it) -->
     <section class="tap" id="tap" aria-labelledby="tap-h">
       <header class="tap-head"><h2 id="tap-h">Tap one to start</h2><a href="/backgrounds/">See all <span data-count-presets>679</span> →</a></header>

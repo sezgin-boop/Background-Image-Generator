@@ -161,7 +161,9 @@ export function createProDialog({ pro, me = null }) {
     h('div', { class: 'pro-key-row' }, keyInput, activateBtn),
     keyError,
     signinRow));
-  const buyView = h('div', { class: 'pro-buy' }, reasonEl, plans, features, keyBox);
+  // During a sale (a deal for everyone): a ribbon over the plans with its name, how much off and its end.
+  const saleRibbon = h('div', { class: 'pro-sale', hidden: true });
+  const buyView = h('div', { class: 'pro-buy' }, reasonEl, saleRibbon, plans, features, keyBox);
 
   // ---- Members: the membership card, what's included, billing and this device's activation.
   const planKind = (lic) => {
@@ -324,6 +326,12 @@ export function createProDialog({ pro, me = null }) {
     for (const { t, kind } of dealTags) {
       t.textContent = tagFor(kind);
       t.hidden = !t.textContent;
+    }
+    const deal = dealOn();
+    saleRibbon.hidden = !deal?.everyone || own;
+    if (!saleRibbon.hidden) {
+      const until = deal.ends ? ` · ends ${new Date(deal.ends).toLocaleString('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '';
+      saleRibbon.replaceChildren(h('i', { 'aria-hidden': 'true' }), h('b', null, deal.name), h('span', null, `${deal.percent}% off both plans, code ${deal.code} applied at checkout${until}`));
     }
     if (own && lic) {
       const kind = planKind(lic);
