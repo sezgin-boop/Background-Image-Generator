@@ -9,8 +9,10 @@ import { hydrate, clone } from './state.js';
 import { hueShifter } from './variations.js';
 import { animate, normalizeTracks } from './keyframes.js';
 import { PRO } from './config.js';
+import { checkoutUrl, dealOn } from './deal.js';
 import { PRO_PRESETS } from './pro.js';
-import { markPro } from './pro-mark.js';
+import { markPro, savedPro } from './pro-mark.js';
+import { createNudge } from './ui/nudge.js';
 import { RELEASES, formatDate } from './whats-new.js';
 import { canInstall, install, onInstallChange, offerBanner } from './app-install.js';
 import { icon } from './ui/dom.js';
@@ -1232,7 +1234,7 @@ function setupGallery() {
   const hoverCanvas = { el: null };
   const hover = live(gallery, order[0], { active: false, paint: (src) => hoverCanvas.el && cover(hoverCanvas.el)(src) });
 
-  const SHOWN_CATEGORIES = ['all', 'new', 'flame', 'blooms', 'linefield', 'dither', 'analog', 'grunge', 'sheets', 'paper', 'longexp', 'cosmic', 'fluted', 'lightgrid', 'relief', 'ambience', 'black', 'garden-haze', 'folds', 'sea', 'petals', 'terra', 'waves', 'ocean', 'ink', 'rust', 'crimson', 'earth', 'jewel', 'sorbet', 'coastal', 'cafe', 'autumn', 'botanical', 'neutrals', 'y2k', 'everyday', 'clean', '3d', 'neon', 'aura', 'horizon', 'rings', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
+  const SHOWN_CATEGORIES = ['all', 'new', 'holiday', 'flame', 'blooms', 'linefield', 'dither', 'analog', 'grunge', 'sheets', 'paper', 'longexp', 'cosmic', 'fluted', 'lightgrid', 'relief', 'ambience', 'black', 'garden-haze', 'folds', 'sea', 'petals', 'terra', 'waves', 'ocean', 'ink', 'rust', 'crimson', 'earth', 'jewel', 'sorbet', 'coastal', 'cafe', 'autumn', 'botanical', 'neutrals', 'y2k', 'everyday', 'clean', '3d', 'neon', 'aura', 'horizon', 'rings', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
   const cats = PRESET_CATEGORIES.filter((c) => SHOWN_CATEGORIES.includes(c.id) && (c.id === 'all' || SCENE_PRESETS.some((p) => p.tags?.includes(c.id))));
   cats.forEach((c) => {
     const b = document.createElement('button');
@@ -1680,13 +1682,16 @@ function setupPricing() {
     el.textContent = PRO.priceMonthlyWas || '';
     el.hidden = !PRO.priceMonthlyWas;
   });
+  // The tag says the deal while one is on (PRO.deal; the checkout links below carry its code).
+  const deal = dealOn();
+  const tag = deal ? `${deal.name}: −${deal.percent}%` : PRO.priceMonthlyTag || '';
   $$('[data-price-deal]').forEach((el) => {
-    el.textContent = PRO.priceMonthlyTag || '';
-    el.hidden = !PRO.priceMonthlyTag;
+    el.textContent = tag;
+    el.hidden = !tag;
   });
   $$('[data-price="lifetime"]').forEach((el) => (el.textContent = PRO.priceLifetime));
   $$('[data-checkout]').forEach((a) => {
-    const url = a.dataset.checkout === 'monthly' ? PRO.checkoutMonthly : PRO.checkoutLifetime;
+    const url = checkoutUrl(a.dataset.checkout === 'monthly' ? 'monthly' : 'lifetime');
     a.href = url || '/studio?upgrade';
     a.addEventListener('click', () => track(`checkout_${a.dataset.checkout === 'monthly' ? 'monthly' : 'lifetime'}`));
   });
@@ -1818,6 +1823,16 @@ function start() {
   setupGallery();
   setupShowcase();
   setupCommunity();
+  // The pop-up card once they've scrolled a while: the holiday drop, a Pro deal, or "there are more".
+  createNudge({
+    where: 'home',
+    isPro: savedPro,
+    open: {
+      holiday: () => (location.href = '/studio?collection=holiday&from=nudge'),
+      deal: () => document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' }),
+      more: () => (location.href = '/studio?from=nudge'),
+    },
+  });
   bigLive($('.final'), $('#final-canvas'), 'ring-of-fire', { speed: 0.55, offset: 0.3 });
   setupMograph();
   setupApp();

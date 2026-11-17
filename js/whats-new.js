@@ -7,6 +7,21 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-17-holiday',
+    date: '2026-11-17',
+    title: 'Holiday glow: a limited holiday drop',
+    summary: 'Sixteen new holiday backgrounds in Hueloop’s own styles, here until January 6: fairy lights through glass, velvet pine, mulled wine, champagne bokeh, a dotted bauble, candlelight, sparklers and snow behind glass.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'amber', title: 'Holiday glow',
+        short: 'Christmas and New Year backgrounds without the clip art, for a limited time.',
+        text: 'The holidays brought in through color and light, in the styles you already use: Window Lights (fairy lights through ribbed glass), Velvet Pine and Mulled Wine (velvet flames in evergreen and burgundy with gold), Silver Tinsel, Ruby Glass, Frosted Window (snow behind frosted glass), Champagne Bokeh, Pine Lights, Dither Bauble and Snow Globe (an ornament made of dots), Candlelight, Polar Aurora, Silver Sparkler, Golden Candles, Gold Firework and Gold Stardust. They’re in their own Holiday glow tab, with Holiday Lights and Gold Sparkler, until January 6; then they leave the preset lists (anything you made with them keeps working). Change every color in Customize, like any preset.',
+        presets: ['hol-window-lights', 'hol-velvet-pine', 'hol-mulled-wine', 'hol-dither-bauble', 'hol-champagne', 'hol-candlelight', 'hol-polar-aurora', 'hol-firework'],
+        try: { type: 'filter', id: 'holiday', label: 'See Holiday glow' },
+      },
+    ],
+  },
+  {
     id: '2026-11-16-all',
     date: '2026-11-16',
     title: 'Community presets, and a quicker start',

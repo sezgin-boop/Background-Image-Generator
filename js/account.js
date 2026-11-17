@@ -7,6 +7,7 @@
 import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, LAYOUT_EXPORTS_DAY } from './pro.js';
 import { cleanFavorites } from './favorites.js';
 import { track, appName } from './track.js';
+import { nudgeSignal } from './nudge-signal.js';
 
 const API = '/api/account/';
 
@@ -257,6 +258,8 @@ export function createAccount({ pro, favorites }) {
     const res = await reserve(kind, opts);
     // Counted for the site's stats: an export, or what stopped one (sign in first, a limit reached).
     track(res.ok ? `export_${opts.app || appName()}` : `blocked_${String(res.reason || 'other').replace(/-/g, '_')}`);
+    // Out of free exports: a reason to mention a Pro deal (the pop-up card, js/ui/nudge.js).
+    if (!res.ok && ['day', 'month', 'layout-day'].includes(res.reason)) nudgeSignal('limit');
     return res;
   }
   async function reserve(kind, { app = '' } = {}) {

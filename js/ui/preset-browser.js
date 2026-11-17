@@ -3,7 +3,8 @@
 // preset, the ones on screen first, and shared by every card that shows that preset.
 
 import { h, icon, toast, newBadge } from './dom.js';
-import { SCENE_PRESETS, PRESET_CATEGORIES } from '../presets.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES, HOLIDAY } from '../presets.js';
+import { timeLeft } from '../deal.js';
 import { PRO_PRESETS } from '../pro.js';
 import { renderThumbnailAsync } from '../export.js';
 import { staticThumb } from '../preset-thumbs.js';
@@ -207,7 +208,9 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   const allChip = chip('all', 'All');
   const favChip = chip('favorites', 'Favorites', 'fav-chip', 'heart');
   const mineChip = h('button', { type: 'button', class: 'filter-chip mine-chip', onclick: () => onShowSaved() }, icon('folder', 11), 'My designs');
-  const catChips = CATS.map((c) => (c.id === 'new' ? chip(c.id, c.label, 'new-chip', 'sparkles') : chip(c.id, c.label)));
+  const catChips = CATS.map((c) => (c.id === 'new' ? chip(c.id, c.label, 'new-chip', 'sparkles') : c.id === HOLIDAY.id ? chip(c.id, c.label, 'holiday-chip', 'sparkles') : chip(c.id, c.label)));
+  // The holiday drop is here for a limited time: its shelf and its list say how long is left.
+  const holidayLeft = () => h('span', { class: 'holiday-left' }, `Ends in ${timeLeft(HOLIDAY.ends)}`);
   const strip = h('div', { class: 'cat-strip', role: 'tablist', 'aria-label': 'Categories' }, allChip, favChip, mineChip, ...catChips);
   const arrow = (dir) => h('button', { type: 'button', class: `strip-arrow ${dir}`, 'aria-label': dir === 'left' ? 'Scroll left' : 'Scroll right', tabindex: '-1', onclick: () => strip.scrollBy({ left: (dir === 'left' ? -1 : 1) * strip.clientWidth * 0.7, behavior: 'smooth' }) }, icon(dir === 'left' ? 'prev' : 'next', 14));
   const leftArrow = arrow('left');
@@ -252,6 +255,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     return h('section', { class: `shelf${opts.cls ? ` ${opts.cls}` : ''}` },
       h('div', { class: 'shelf-head' },
         h('button', { type: 'button', class: 'shelf-title', onclick: () => setFilter(id) }, opts.icon ? icon(opts.icon, 13) : null, title, h('span', { class: 'shelf-count' }, String(list.length))),
+        id === HOLIDAY.id ? holidayLeft() : null,
         h('span', { class: 'grow' }),
         list.length > 2 ? nav(-1) : null, list.length > 2 ? nav(1) : null,
         h('button', { type: 'button', class: 'link-btn shelf-all', onclick: () => setFilter(id) }, 'See all')),
@@ -262,7 +266,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     const favList = favorites.list.map((id) => SCENE_PRESETS.find((p) => p.id === id)).filter(Boolean);
     shelves.replaceChildren(
       ...(favList.length ? [shelf('Favorites', favList, 'favorites', { icon: 'heart', cls: 'fav-shelf' })] : []),
-      ...CATS.map((c) => shelf(c.label, ordered(inCatSorted(c.id)), c.id, c.id === 'new' ? { icon: 'sparkles', cls: 'new-shelf' } : {})),
+      ...CATS.map((c) => shelf(c.label, ordered(inCatSorted(c.id)), c.id, c.id === 'new' ? { icon: 'sparkles', cls: 'new-shelf' } : c.id === HOLIDAY.id ? { icon: 'sparkles', cls: 'holiday-shelf' } : {})),
     );
   }
   let shelvesBuilt = false;
@@ -316,7 +320,8 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
       const where = filter === 'all' ? 'all presets' : filter === 'favorites' ? 'your favorites' : catLabel[filter];
       gridHead.replaceChildren(
         h('button', { type: 'button', class: 'link-btn grid-back', onclick: () => { search.value = ''; setFilter('all'); } }, icon('prev', 13), 'All'),
-        h('span', { class: 'grid-where' }, q ? `${list.length} result${list.length === 1 ? '' : 's'} in ${where}` : `${catLabel[filter] || 'Favorites'} · ${list.length}`));
+        h('span', { class: 'grid-where' }, q ? `${list.length} result${list.length === 1 ? '' : 's'} in ${where}` : `${catLabel[filter] || 'Favorites'} · ${list.length}`),
+        filter === HOLIDAY.id ? holidayLeft() : null);
       empty.replaceChildren(
         h('b', null, `No presets match “${search.value.trim()}”`),
         h('span', null, filter === 'all' ? 'Try a color, a mood or a style: “blue”, “glass”, “sunset”.' : 'Search every category instead.'),

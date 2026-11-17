@@ -1555,6 +1555,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'holiday', label: 'Holiday glow' },
   { id: 'flame', label: 'Velvet flames' },
   { id: 'blooms', label: 'Flower blur' },
   { id: 'linefield', label: 'Line fields' },
@@ -7430,6 +7431,108 @@ export const SCENE_PRESETS = [
     ],
   },
 ];
+
+// ---- Holiday glow, 2026-11-17: a limited holiday drop. The holidays brought in only through color
+// and light (candlelight, fairy lights, gold, pine, wine, frost), in Hueloop's own styles: velvet
+// flames, fluted and frosted glass, bokeh, dither dots, light leaks, sparkler trails, lumen columns
+// and line fields. Each starts from a preset of that style (its controls too) with its colors and a
+// few settings changed. They're listed until HOLIDAY.ends; after that they leave the preset lists
+// (a design or a link made with one still opens, since a design carries its whole state).
+export const HOLIDAY = { id: 'holiday', label: 'Holiday glow', ends: '2027-01-07T00:00:00+02:00' };
+/** True while the holiday drop is on. */
+export const holidayOn = (now = Date.now()) => now < Date.parse(HOLIDAY.ends);
+{
+  const base = (id) => SCENE_PRESETS.find((p) => p.id === id);
+  const jclone = (o) => JSON.parse(JSON.stringify(o));
+  const hol = (id, name, from, edit, o = {}) => {
+    const b = base(from);
+    const state = jclone(b.state);
+    edit(state);
+    return { id, name, tags: ['new', 'holiday', ...(o.tags || [])], added: '2026-11-17', limited: HOLIDAY.ends, ...(o.pro ? { pro: true } : {}), state, controls: o.controls || b.controls };
+  };
+  const recolor = (s, cols) => s.gradient.stops.forEach((st, i) => { st.color = cols[i % cols.length]; });
+  const grainy = (s, o = {}) => { s.effects = { ...s.effects, grain: 0.14, grainSize: 1.2, grainMono: true, ...o }; };
+  const HOLIDAY_PRESETS = [
+    // Fairy lights seen through ribbed glass, like a lit window at night.
+    hol('hol-window-lights', 'Window Lights', 'holiday-lights', (s) => {
+      recolor(s, ['#8a1020', '#e8a848', '#0f4a2c', '#d0502c']);
+      s.dots = { ...s.dots, size: 0.8, density: 0.55, matte: 0.9 };
+      s.glass = { style: 'reeded', count: 46, strength: 2.6, curve: 0.25, light: 2.2, shadow: 1, angle: 0, wave: 0, irregular: 0, sway: 0.02, swayCycles: 1, maskShape: 'none' };
+      grainy(s, { glow: 0.6, vignette: 0.35 });
+    }, { pro: true, tags: ['glass', 'dots'] }),
+    // Velvet flames in evergreen and gold, and in burgundy with a gold tip.
+    hol('hol-velvet-pine', 'Velvet Pine', 'flame-orchid', (s) => recolor(s, ['#010604', '#04241a', '#0b4a30', '#2f7a45', '#c9a54e', '#f6e6b4']), { tags: ['flame'] }),
+    hol('hol-mulled-wine', 'Mulled Wine', 'flame-orchid', (s) => {
+      recolor(s, ['#070102', '#2a0408', '#6e0d1a', '#b0222c', '#e88a4a', '#fbd9a0']);
+      Object.assign(s.style.flame, { lean: 20, seed: 9 });
+    }, { tags: ['flame'] }),
+    hol('hol-silver-tinsel', 'Silver Tinsel', 'flame-gilded-ribbons', (s) => recolor(s, ['#020308', '#141a2c', '#4a5a7a', '#b8c6e0', '#f4f8ff']), { tags: ['flame'] }),
+    // Ribbed glass over ruby and gold.
+    hol('hol-ruby-glass', 'Ruby Glass', 'fluted-crimson-veil', (s) => recolor(s, ['#120405', '#c8202a', '#e0a040', '#8a1020', '#0e0506', '#f2c070', '#b01c2c', '#2a0a0c']), { tags: ['fluted', 'glass'] }),
+    // Snow falling behind frosted glass.
+    hol('hol-frosted-window', 'Frosted Window', 'snowfall', (s) => {
+      recolor(s, ['#071226', '#1d3c66', '#9cc0e6']);
+      s.dots = { ...s.dots, size: 0.22, density: 0.6, opacity: 0.95 };
+      s.glass = { style: 'frosted', strength: 0.45, count: 20, frost: 0.3 };
+      grainy(s, { glow: 0.3, vignette: 0.35 });
+    }, { tags: ['dots', 'glass'] }),
+    // Gold lights out of focus: champagne on black, and warm lights over pine green.
+    hol('hol-champagne', 'Champagne Bokeh', 'holiday-lights', (s) => {
+      s.gradient.stops.forEach((st, i) => { st.color = ['#e8c27a', '#fff1cf', '#b8862e', '#f4d9a0'][i]; });
+      s.dots = { ...s.dots, size: 0.4, density: 0.75, matte: 0.97 };
+      grainy(s, { glow: 0.7, vignette: 0.6 });
+    }, { tags: ['dots', 'sparkle'] }),
+    hol('hol-pine-lights', 'Pine Lights', 'holiday-lights', (s) => {
+      recolor(s, ['#03140c', '#0b3a22', '#062818', '#124a2c']);
+      s.dots = { ...s.dots, colorMode: 'solid', color: '#ffd690', blend: 'screen', matte: 0, size: 0.5, density: 0.6, softness: 0.6 };
+      grainy(s, { glow: 0.55, vignette: 0.45 });
+    }, { tags: ['dots'] }),
+    // A glowing ornament made of dots, in red and gold, and an icy snow globe.
+    hol('hol-dither-bauble', 'Dither Bauble', 'dither-ember-orb', (s) => {
+      recolor(s, ['#050102', '#3a0610', '#c8202e', '#ffd28a']);
+      Object.assign(s.style.dither, { size: 1.1 });
+    }, { tags: ['dither'] }),
+    hol('hol-snow-globe', 'Snow Globe', 'dither-ember-orb', (s) => {
+      recolor(s, ['#02040a', '#0e2240', '#5a8ac8', '#eaf4ff']);
+      Object.assign(s.style.dither, { size: 1.1, glow: 1.3 });
+    }, { pro: true, tags: ['dither'] }),
+    // A light leak tuned to a candle flame in the dark.
+    hol('hol-candlelight', 'Candlelight', 'cosmic-molten-glow', (s) => grainy(s, { grain: 0.18, vignette: 0.6 }), { tags: ['cosmic'] }),
+    // The northern lights over a winter night.
+    hol('hol-polar-aurora', 'Polar Aurora', 'cosmic-green-aurora', (s) => {
+      recolor(s, ['#bff5e0', '#8ee6c8', '#4fb89a', '#2a6e74', '#06142a', '#0a1c38', '#1c3e5a', '#6fd0b4', '#050e22', '#0c2040']);
+      Object.assign(s.elements[0], { color: '#eafff6', rimColor: '#a8f0d8', hazeColor: '#7ee0c0', fillColor: '#04102a' });
+    }, { tags: ['cosmic'] }),
+    // Sparkler trails in silver.
+    hol('hol-silver-sparkler', 'Silver Sparkler', 'lx-gold-sparkler', (s) => {
+      recolor(s, ['#0a1020', '#030407', '#05070c', '#030406', '#06080e', '#0c1222', '#0e1426']);
+      for (const e of s.elements || []) Object.assign(e, { color: '#ffffff', glowColor: '#bcd4ff', accent: '#7a9ae0' });
+    }, { tags: ['longexp'] }),
+    // Glass columns lit like candles, on burgundy.
+    hol('hol-golden-candles', 'Golden Candles', 'lumen-frost-columns', (s) => {
+      recolor(s, ['#0c0204', '#2a0810']);
+      Object.assign(s.elements[0], { count: 5, size: 0.5, color: '#fff0c8', glowColor: '#ffc46a', accent: '#b8642a' });
+    }, { pro: true, tags: ['lumen'] }),
+    // Fine strokes bursting out like a firework, gold on a midnight blue.
+    hol('hol-firework', 'Gold Firework', 'lines-ember-burst', (s) => {
+      recolor(s, ['#02040c', '#1a1a3a', '#e8b850', '#fff4d6']);
+      Object.assign(s.style.linefield, { intensity: 1.5, cy: 0.45 });
+      s.effects = { ...s.effects, glow: 0.3 };
+    }, { pro: true, tags: ['linefield'] }),
+    // Gold dust and twinkling stars on a warm night.
+    hol('hol-stardust', 'Gold Stardust', 'starfield', (s) => {
+      recolor(s, ['#a87a30', '#4a3212', '#140d05', '#030201']);
+      s.dots = { ...s.dots, color: '#ffe6b0', density: 0.65 };
+      s.glitter = { ...s.glitter, tint: 0.7, amount: 0.45 };
+      s.effects = { ...s.effects, glow: 0.5 };
+    }, { tags: ['sparkle', 'dots'] }),
+  ];
+  if (holidayOn()) {
+    // Two older presets join them while it's on (they stay where they are when it ends).
+    for (const id of ['holiday-lights', 'lx-gold-sparkler']) base(id).tags.push('holiday');
+    SCENE_PRESETS.push(...HOLIDAY_PRESETS);
+  } else PRESET_CATEGORIES.splice(PRESET_CATEGORIES.findIndex((c) => c.id === HOLIDAY.id), 1);
+}
 
 // "New": presets added in the last two weeks (and always the dozen newest, so the New shelf is
 // never empty), worked out from each preset's `added` date rather than kept as a tag that
