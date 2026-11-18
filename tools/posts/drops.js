@@ -43,14 +43,14 @@ export const DROPS = {
     emoji: '✨', tags: '#lightleak #grainygradient #motionbackground #videoediting #hueloop',
   },
   'neon-coast': {
-    label: 'Neon coast', count: 16, noun: 'sunset coast backgrounds',
-    hook: ['Release week', 'calls for'], accent: 'sunsets.',
+    label: 'GTA 6 style', count: 16, noun: 'GTA 6 style backgrounds',
+    hook: ['GTA 6 is out.', 'Your edits need'], accent: 'sunsets.',
     hero: 'coast-twin-palms',
     presets: ['coast-ocean-drive', 'coast-neon-skyline', 'coast-pink-clouds', 'coast-sun-on-water', 'coast-sliced-sunset'],
     recolor: 'coast-ocean-drive',
-    keyword: 'COAST', words: ['COAST', 'SUNSET', 'NEON', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/coast',
+    keyword: 'GTA', words: ['GTA', 'GTA6', 'GTA 6', 'COAST', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/coast',
     what: 'Hot pink sunsets, palm silhouettes, a neon skyline and pool light',
-    emoji: '🌴', tags: '#sunsetaesthetic #miamiaesthetic #synthwave #motionbackground #hueloop',
+    emoji: '🌴', tags: '#gta6 #gtavi #gta6edit #sunsetaesthetic #hueloop',
   },
 };
 

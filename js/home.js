@@ -1970,6 +1970,7 @@ function start() {
     where: 'home',
     isPro: savedPro,
     open: {
+      trend: () => (location.href = '/studio?collection=coast&from=nudge'),
       holiday: () => (location.href = '/studio?collection=holiday&from=nudge'),
       deal: () => (document.querySelector('#sale:not([hidden])') || document.getElementById('pricing'))?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
       more: () => (location.href = '/studio?from=nudge'),
