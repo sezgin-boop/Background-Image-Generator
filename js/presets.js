@@ -7418,6 +7418,8 @@ export const SCENE_PRESETS = [
     tags: ['type'],
     pro: true,
     state: {
+      // Laid out for a phone: on a story it fills the screen as made (Renderer.frameFit).
+      objectFrame: 0.5625,
       gradient: { space: 'oklch', stops: stops([[0, '#1a0b3d', 0.2, 0.12], [0.4, '#6d4bff', 0.85, 0.3], [0.7, '#ff7eb3', 0.2, 0.75], [1, '#ffd2a1', 0.8, 0.9]]) },
       shape: { mode: 'mesh', meshSoftness: 1.3 },
       distort: { warp: 0.3, warpScale: 0.7, warpDetail: 3, liquid: 0.15, blur: 0.2 },

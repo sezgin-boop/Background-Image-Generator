@@ -7,6 +7,25 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-18-fit',
+    date: '2026-11-18',
+    title: 'Stories show the whole design',
+    summary: 'On a story or a phone wallpaper, a background made wide is now seen whole across the width, not cut down to its middle. Fill is one tap away.',
+    items: [
+      {
+        icon: 'phone', tone: 'violet', title: 'Fit for stories',
+        short: 'A wide design keeps all of itself on a tall canvas: the eclipse stays round, a title fits.',
+        text: 'Switch a background to Story or another tall size and it used to keep its height and lose its sides: a circle ran off the edges and a title was cut to its middle letters. Now the design is fitted to the width, with more of it above and below, and a line of text wider than the canvas is made smaller to fit. To go back to the old look, pick Fill under Canvas › Tall canvas (Size on phones). Backgrounds made for phones still fill the screen as they were made. It’s the same drawing, scaled, so nothing gets slower.',
+        try: { type: 'section', id: 'canvas', label: 'Open Canvas' },
+      },
+      {
+        icon: 'sparkles', tone: 'amber', title: 'New icons in the phone menu',
+        short: 'Studio, Layouts, Edit and Community each have their own glass icon.',
+        text: 'Open the menu on a phone and the four apps now have icons of their own: a glowing orb for the Studio, stacked posts for Layouts, a photo with a slider for Edit, and avatars for Community.',
+      },
+    ],
+  },
+  {
     id: '2026-11-17-holiday',
     date: '2026-11-17',
     title: 'Holiday glow: a limited holiday drop',

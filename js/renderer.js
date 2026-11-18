@@ -114,6 +114,7 @@ void main() {
   static GLOBE_VERT = `#version 300 es
 precision highp float;
 uniform float u_aspect;
+uniform float u_fit;
 uniform vec4 u_A;
 uniform vec4 u_B;
 uniform vec4 u_C;
@@ -199,7 +200,7 @@ void slab() {
     fadeS = smoothstep(0.0, 0.06, life) * pow(1.0 - life, 1.6) * 0.7;
   }
   vec2 sc = vec2(u_A.x + q.x * u_A.z, u_A.y - q.y * u_A.z);
-  gl_Position = vec4(sc.x / (u_aspect * 0.5), -sc.y / 0.5, 0.0, 1.0);
+  gl_Position = vec4(sc.x / (u_aspect * 0.5 * u_fit), -sc.y / (0.5 * u_fit), 0.0, 1.0);
   float nz = clamp(P.z / max(max(B.x, B.z), 0.01), -1.0, 1.0);
   float front = 0.5 + 0.5 * nz;
   float fade = mix(1.0 - u_D.y, 1.0, front) * fadeS;
@@ -269,7 +270,7 @@ void main() {
   float cr = cos(u_C.w), sr = sin(u_C.w);
   q = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
   vec2 sc = vec2(u_A.x + q.x * u_A.z, u_A.y - q.y * u_A.z);
-  gl_Position = vec4(sc.x / (u_aspect * 0.5), -sc.y / 0.5, 0.0, 1.0);
+  gl_Position = vec4(sc.x / (u_aspect * 0.5 * u_fit), -sc.y / (0.5 * u_fit), 0.0, 1.0);
   float nz = u_G.z > 0.0 ? Nw.z : P.z / max(rr, 0.001);
   float front = 0.5 + 0.5 * (u_G.z > 0.0 ? clamp(P.z, -1.0, 1.0) : nz);
   float fade = mix(1.0 - u_D.y, 1.0, front);
@@ -727,6 +728,7 @@ vec2 lensField(vec2 p, bool forDispersion) {
 out vec4 outColor;
 uniform vec2 u_res;
 uniform float u_aspect;
+uniform float u_fit;
 uniform sampler2D u_grad;
 uniform sampler2D u_curves;
 uniform int u_mode;
@@ -5174,7 +5176,9 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
 
 void main() {
   vec2 uv = vec2(gl_FragCoord.x / u_res.x, 1.0 - gl_FragCoord.y / u_res.y);
-  vec2 p = (uv - 0.5) * vec2(u_aspect, 1.0);
+  // Fit (a canvas taller than square): the design is seen whole across the width, with more of
+  // it above and below, instead of cut down to its middle (see Renderer.frameFit).
+  vec2 p = (uv - 0.5) * vec2(u_aspect, 1.0) * u_fit;
 
   if (u_pixelate > 0.0) p = (floor(p / u_pixelate) + 0.5) * u_pixelate;
 
@@ -5491,6 +5495,7 @@ out vec4 outColor;
 uniform sampler2D u_scene;
 uniform vec2 u_res;
 uniform float u_aspect;
+uniform float u_fit;
 uniform float u_unit;
 uniform float u_phase;
 uniform float u_frame;
@@ -6555,7 +6560,7 @@ void main() {
   // Misconverged beams: red lands a little right of green, blue a little left.
   if (u_crt.x > 0.0 && u_crt2.x > 0.0) split.x += u_crt2.x * u_crt.x * 0.9 * u_unit / u_res.x;
 #endif
-  vec2 sp0 = (uv - 0.5) * vec2(u_aspect, 1.0);
+  vec2 sp0 = (uv - 0.5) * vec2(u_aspect, 1.0) * u_fit;
   vec2 gmask = vec2(0.0, 1.0);
 #ifdef GLASS
   if (u_glassStyle > 0) {
@@ -7628,7 +7633,7 @@ void main() {
   }
 
   /** Placement, size and look of the image and text layers for this frame. */
-  _packSprites(state, aspect) {
+  _packSprites(state, aspect, fit = 1) {
     const R = Renderer;
     const S = this.spr;
     S.B.fill(0);
@@ -7648,7 +7653,8 @@ void main() {
         w = aspect;
         hh = aspect / ia;
       }
-      const k = Math.max(0.01, im.scale ?? 1);
+      // A picture covers (or fits in) the canvas, which with Fit is larger in the design's units.
+      const k = Math.max(0.01, im.scale ?? 1) * fit;
       const a = ((im.rotation || 0) * Math.PI) / 180;
       S.A.set([((im.x ?? 0.5) - 0.5) * aspect, (im.y ?? 0.5) - 0.5, (w * k) / 2, (hh * k) / 2], 0);
       S.B.set([Math.cos(a), Math.sin(a), im.opacity ?? 1, place(im.place)], 0);
@@ -7674,7 +7680,10 @@ void main() {
       S.B.set([1, 0, tx.opacity ?? 1, place(tx.place)], 4);
       S.C.set([R.BLENDS[tx.blend] ?? 0, tx.distort ? 1 : 0, 0, 0], 4);
     } else if (tx && tx.on && ti && ti.fontPx) {
-      const unit = Math.max(0.005, tx.size || 0.1) / ti.fontPx;
+      let unit = Math.max(0.005, tx.size || 0.1) / ti.fontPx;
+      // On a canvas taller than square, a title wider than the canvas is made smaller to fit across it.
+      const room = 0.47 * aspect * fit;
+      if (aspect < 1 && (ti.w * unit) / 2 > room) unit *= room / ((ti.w * unit) / 2);
       const a = ((tx.rotation || 0) * Math.PI) / 180;
       S.A.set([((tx.x ?? 0.5) - 0.5) * aspect, (tx.y ?? 0.5) - 0.5, (ti.w * unit) / 2, (ti.h * unit) / 2], 4);
       S.B.set([Math.cos(a), Math.sin(a), tx.opacity ?? 1, place(tx.place)], 4);
@@ -7725,6 +7734,21 @@ void main() {
     const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
     const s2 = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
     return [1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s2, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s2];
+  }
+
+  /**
+   * How the design is framed on a canvas taller than square (state.canvas.frame). 'fit': scaled to
+   * the width, so a design made wide is seen whole on a story, with more of it above and below.
+   * 'fill': the same height as on a wide canvas, cut down to its middle. 'auto' (the default):
+   * fit, except for a design laid out for a phone (objectFrame narrower than square), which fills.
+   * The factor is how many design units (canvas heights at 16:9) the canvas height spans.
+   */
+  static frameFit(state, aspect) {
+    if (!(aspect > 0) || aspect >= 1) return 1;
+    const f = state?.canvas?.frame;
+    const of = state?.objectFrame || 0;
+    const fill = f === 'fill' || (f !== 'fit' && of > 0 && of < 1);
+    return fill ? 1 : 1 / aspect;
   }
 
   /**
@@ -8023,7 +8047,7 @@ void main() {
     try {
       const aspect = this.canvas.width / Math.max(1, this.canvas.height) || 16 / 9;
       this._packElements(state, 0, aspect);
-      this._packSprites(state, aspect);
+      this._packSprites(state, aspect, fit);
       this._packShapes(state, 0, aspect);
       const feat = this._features(state);
       if (this.usedAll) return;
@@ -8958,7 +8982,9 @@ void main() {
     const { shape: s, distort: d, effects: e, anim: a, adjust: adj } = state;
     const phase = loopT * Math.PI * 2;
     const aspect = width / height;
-    const unit = height / 1080;
+    const fit = R.frameFit(state, aspect);
+    // Sizes given in pixels at 1080p follow the design: with Fit, at the width's scale.
+    const unit = height / 1080 / fit;
     const rad = Math.PI / 180;
     const center = [(s.cx - 0.5) * aspect, s.cy - 0.5];
 
@@ -8969,7 +8995,7 @@ void main() {
 
     // Objects, pictures and shapes first: the shaders are chosen by what the design uses.
     this._packElements(state, loopT, aspect);
-    this._packSprites(state, aspect);
+    this._packSprites(state, aspect, R.frameFit(state, aspect));
     this._packShapes(state, loopT, aspect);
     let feat = this._features(state);
 
@@ -8995,6 +9021,7 @@ void main() {
     this._int(sp, 'u_lineTex', 2);
     this._set(sp, 'u_res', sw, sh);
     this._set(sp, 'u_aspect', aspect);
+    this._set(sp, 'u_fit', fit);
     this._int(sp, 'u_mode', R.MODES[s.mode] ?? 0);
     this._set(sp, 'u_center', center[0], center[1]);
     {
@@ -9069,7 +9096,7 @@ void main() {
     this._setSprites(sp);
     this._setShapes(sp);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (this.globes.length) this._drawGlobes(aspect, sh / 1080);
+    if (this.globes.length) this._drawGlobes(aspect, sh / 1080 / fit, fit);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.target.tex);
@@ -9090,6 +9117,7 @@ void main() {
     this._int(pp, 'u_scene', 0);
     this._set(pp, 'u_res', width, height);
     this._set(pp, 'u_aspect', aspect);
+    this._set(pp, 'u_fit', fit);
     this._set(pp, 'u_unit', unit);
     this._set(pp, 'u_phase', phase);
     // Grain and stipple specks are scattered anew grainFps times a second (0 keeps them still).
@@ -9097,7 +9125,7 @@ void main() {
     this._set(pp, 'u_frame', e.grainAnimated && grainFps > 0 ? Math.floor(loopT * (a.duration || 10) * grainFps) : 0);
     this._set(pp, 'u_lodMax', this.target.levels - 1);
     this._set(pp, 'u_sceneLod', shrink);
-    this._set(pp, 'u_centerUv', s.cx, s.cy);
+    this._set(pp, 'u_centerUv', 0.5 + (s.cx - 0.5) / fit, 0.5 + (s.cy - 0.5) / fit);
     this._set(pp, 'u_chroma', e.chroma * 0.02);
     this._set(pp, 'u_soft', e.soft);
     this._set(pp, 'u_glow', e.glow, e.glowThreshold, e.glowRadius);
@@ -9247,7 +9275,7 @@ void main() {
   }
 
   /** Globe particles: points added over the scene (before glow and grain). */
-  _drawGlobes(aspect, unit) {
+  _drawGlobes(aspect, unit, fit = 1) {
     const gl = this.gl;
     this.globeProg ||= this._program(Renderer.GLOBE_VERT, Renderer.GLOBE_FRAG);
     const gp = this.globeProg;
@@ -9258,6 +9286,7 @@ void main() {
     // Add light; keep the scene's alpha (it carries the field for contour lines).
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
     this._set(gp, 'u_aspect', aspect);
+    this._set(gp, 'u_fit', fit);
     for (const { el, X, Y, size, spin, ph, loopT } of this.globes) {
       const slab = el.layout === 'slab';
       const rows = Math.max(4, Math.min(160, Math.round(el.density || 60)));
