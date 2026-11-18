@@ -15,14 +15,16 @@ import { NATIVE } from './native-reels.js';
 import { encodeReel, save, picture } from './encode.js';
 import { drawWordmark } from './brand.js';
 
-const W = 1080;
-const H = 1920;
-const FPS = 30;
 const q = new URLSearchParams(location.search);
 const name = q.get('reel');
 const BG = Math.min(1, Math.max(0.25, Number(q.get('bg')) || 1));
 const reel = NATIVE[name];
 if (!reel) throw new Error(`no reel ${name}`);
+// A 'wallpaper' reel can be wide (1920 × 1080, for YouTube); everything else is 1080 × 1920.
+const WIDE = reel.kind === 'wallpaper' && reel.wide;
+const W = WIDE ? 1920 : 1080;
+const H = WIDE ? 1080 : 1920;
+const FPS = 30;
 
 const out = document.getElementById('out');
 out.width = W;
@@ -210,6 +212,59 @@ function drawMood(t) {
   ctx.shadowOffsetY = 2;
   lines.forEach((l, i) => ctx.fillText(l, W / 2, top + i * lh));
   ctx.restore();
+}
+
+// ---------------------------------------------------------------- 'wallpaper'
+
+/** One background as a live wallpaper, exactly one loop long, so the video loops with no jump: on a
+ * phone's lock screen (the date and a big clock) with a line in white boxes, the way people post
+ * their wallpaper; or wide with nothing over it but a small hueloop.app (for a YouTube loop). */
+function drawWallpaper(t) {
+  drawDesign(reel.preset, t);
+  if (WIDE) {
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.font = '600 26px Inter';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+    ctx.shadowBlur = 12;
+    ctx.fillText('hueloop.app', W - 44, H - 40);
+    ctx.restore();
+    return;
+  }
+  // The lock screen: a soft shade at the top, the date, the clock, the two buttons at the bottom.
+  const g = ctx.createLinearGradient(0, 0, 0, H * 0.4);
+  g.addColorStop(0, 'rgba(0, 0, 0, 0.32)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H * 0.4);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+  ctx.shadowBlur = 20;
+  ctx.font = '600 46px Inter';
+  ctx.fillText(reel.date || 'Thursday 19 November', W / 2, 330);
+  ctx.font = '700 250px Inter';
+  ctx.letterSpacing = '-6px';
+  ctx.fillText(reel.time || '9:41', W / 2, 520);
+  ctx.letterSpacing = '0px';
+  ctx.shadowBlur = 0;
+  for (const x of [150, W - 150]) {
+    ctx.beginPath();
+    ctx.arc(x, H - 190, 68, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(30, 30, 36, 0.4)';
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.roundRect(W / 2 - 140, H - 40, 280, 10, 5);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.fill();
+  ctx.restore();
+  if (reel.lines) boxed(reel.lines, reel.textY || 1180);
 }
 
 // ---------------------------------------------------------------- 'drop'
@@ -1263,8 +1318,9 @@ window.__run = async () => {
     draw = (t) => drawList(t, tl);
   } else {
     // Exactly one loop of the background, so the reel loops without a jump.
+    await whenAssetsReady([SCENE_PRESETS.find((p) => p.id === reel.preset)?.state.image].filter((im) => im?.on && im.asset).map((im) => im.asset));
     total = designAt(reel.preset, W, H).anim.duration || 12;
-    draw = drawMood;
+    draw = reel.kind === 'wallpaper' ? drawWallpaper : drawMood;
   }
   if (q.get('at')) {
     for (const t of q.get('at').split(',').map(Number)) {

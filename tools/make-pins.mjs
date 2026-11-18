@@ -31,6 +31,7 @@ const OUT = path.join(root, 'tools', 'pins', 'out');
  * collection that isn't a general one, as on its page), small ones paired with their neighbors.
  */
 const GROUPS = [
+  ['coast', 'GTA 6 style'],
   ['holiday', 'Christmas & holiday'],
   ['glass', 'Glass'], ['cosmic', 'Cosmic glow'], ['aura', 'Aura'], ['horizon', 'Horizon gradient'], ['rings', 'Ring & eclipse'], ['fluted', 'Fluted glass'], ['space', 'Sun, moon & space'],
   ['lumen', 'Lumen glass'], ['petals', 'Floral watercolor'], ['longexp', 'Long exposure'], ['light', 'Light & chrome'],
@@ -50,6 +51,7 @@ const ONLY = arg('only');
 
 /** The boards (create them on Pinterest with exactly these names), and which tags go to each, first match wins. */
 const BOARDS = [
+  { name: 'GTA 6 Wallpapers', tags: ['coast'], title: (n) => `${n} GTA 6 Live Wallpaper · Vice City Sunset Background (Animated)`, words: ['gta 6 wallpaper', 'gta 6 live wallpaper', 'gta 6 background', 'vice city wallpaper', 'gta 6 aesthetic', 'synthwave sunset wallpaper'] },
   { name: 'Christmas & Holiday Backgrounds', tags: ['holiday'], title: (n) => `${n} Christmas Background · Free Animated Holiday Wallpaper`, words: ['christmas background', 'holiday wallpaper', 'christmas aesthetic', 'winter aesthetic wallpaper', 'new years eve background'] },
   { name: 'Grunge Texture Backgrounds', tags: ['grunge', 'analog'], title: (n, tags = []) => `${n} ${tags.includes('analog') ? 'Analog' : 'Grunge'} Texture Background · Free Animated Wallpaper`, words: ['grunge texture', 'texture background', 'grunge aesthetic', 'paper texture background', 'textured wallpaper'], analogWords: ['analog texture', 'film texture', 'cyanotype aesthetic', 'photocopy texture', 'texture background'] },
   { name: 'Glass & 3D Backgrounds', tags: ['glass', 'fluted', 'lumen', 'relief', '3d', 'bubbles', 'chromatic', 'sheets'], title: (n) => `${n} 3D Glass Background · Free Animated Wallpaper`, words: ['3d background', 'glass aesthetic', 'abstract wallpaper', 'animated background', '3d wallpaper'] },
@@ -58,7 +60,7 @@ const BOARDS = [
   { name: 'Gradient Backgrounds', tags: ['aura', 'light', 'ambience', 'sorbet', 'clean', 'gradient'], title: (n) => `${n} Gradient Background · Free Animated Wallpaper`, words: ['gradient background', 'gradient wallpaper', 'aura aesthetic', 'pastel background', 'aesthetic background'] },
   { name: 'Aesthetic Wallpapers', tags: [], title: (n) => `${n} Aesthetic Wallpaper · Free Animated Phone & Desktop Background`, words: ['aesthetic wallpaper', 'phone wallpaper', 'iphone wallpaper aesthetic', 'desktop wallpaper', 'live wallpaper'] },
 ];
-const ORDER = ['Christmas & Holiday Backgrounds', 'Grunge Texture Backgrounds', 'Aesthetic Wallpapers', 'Gradient Backgrounds', 'Dark & Cosmic Backgrounds', 'Glass & 3D Backgrounds', 'Animated Backgrounds'];
+const ORDER = ['GTA 6 Wallpapers', 'Christmas & Holiday Backgrounds', 'Grunge Texture Backgrounds', 'Aesthetic Wallpapers', 'Gradient Backgrounds', 'Dark & Cosmic Backgrounds', 'Glass & 3D Backgrounds', 'Animated Backgrounds'];
 // Collections that are about a look more than a technique go to Aesthetic Wallpapers before the rest.
 const AESTHETIC = ['petals', 'blooms', 'garden-haze', 'botanical', 'paper', 'folds', 'terra', 'earth', 'rust', 'ink', 'autumn', 'neutrals', 'jewel', 'coastal', 'cafe', 'sea', 'ocean', 'moodboard', 'warm'];
 
@@ -71,8 +73,10 @@ const presets = SCENE_PRESETS.filter((p) => fs.existsSync(path.join(root, 'backg
 function boardOf(p) {
   const tags = p.tags || [];
   const aesthetic = BOARDS.find((b) => b.name === 'Aesthetic Wallpapers');
-  if (tags.includes('holiday')) return BOARDS[0];
-  if (tags.includes('grunge') || tags.includes('analog')) return BOARDS[1];
+  const named = (name) => BOARDS.find((b) => b.name === name);
+  if (tags.includes('coast')) return named('GTA 6 Wallpapers');
+  if (tags.includes('holiday')) return named('Christmas & Holiday Backgrounds');
+  if (tags.includes('grunge') || tags.includes('analog')) return named('Grunge Texture Backgrounds');
   if (tags.some((t) => AESTHETIC.includes(t)) && !tags.some((t) => ['glass', 'cosmic', 'space', 'neon', 'black'].includes(t))) return aesthetic;
   return BOARDS.find((b) => b.tags.some((t) => tags.includes(t))) || aesthetic;
 }
@@ -92,7 +96,9 @@ function pinRow(p) {
   const { lede, colors } = pageFacts(p.id);
   let title = board.title(p.name, p.tags);
   if (title.length > 100) title = `${p.name} · Free Animated Background`.slice(0, 100);
-  const tail = ' Free to download as a 4K video loop, a live wallpaper or an image at any size, or change its colors first at hueloop.app.';
+  const tail = (p.tags || []).includes('coast')
+    ? ' A GTA 6 style background by Hueloop (not affiliated with Rockstar Games): download it as a video loop for your phone, PC, edits or stream, or change its colors first at hueloop.app.'
+    : ' Free to download as a 4K video loop, a live wallpaper or an image at any size, or change its colors first at hueloop.app.';
   const description = `${lede}${tail}`.slice(0, 500);
   const words = (p.tags || []).includes('analog') && board.analogWords ? board.analogWords : board.words;
   const keywords = [...new Set([...words, ...colors.slice(0, 3).map((c) => `${c} background`), 'hueloop'])].join(', ');

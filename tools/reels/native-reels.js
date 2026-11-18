@@ -47,6 +47,13 @@
 //   { keyword (the one word the caption and the end card ask for), link }; make-reels writes its
 //   keywords (that word, its plural, LINK; or `words`) and messages to <name>-automation.txt }.
 //
+// 'wallpaper': one background as a live wallpaper, exactly one loop long (it loops with no jump).
+//   On a phone's lock screen (date, a big clock) with lines in white boxes, for TikTok and Shorts,
+//   where people search "<game> live wallpaper"; or wide (wide: true, 1920 × 1080) with nothing over
+//   it but a small hueloop.app, for a long YouTube loop (make-reels.mjs --repeat=<minutes> plays it
+//   over and over into a longer file without drawing it again).
+//   { preset, lines, textY, date, time, wide, caption, title (a YouTube title, for wide ones) }.
+//
 // Each has a caption: the post's words, written to CAPTIONS.txt next to the videos.
 
 import { GROUPS } from '../posts/groups.js';
@@ -213,6 +220,42 @@ Which number would you use? 👇
 
 #gta6 #gtavi #gta6edit #sunsetaesthetic #hueloop`,
 };
+
+// GTA 6 live wallpapers: what people search for the week the game came out ("gta 6 live
+// wallpaper", "gta 6 animated wallpaper", "gta 6 wallpaper 4k"). Hueloop's own backgrounds.
+const GTA_TAGS = '#gta6 #gta6wallpaper #livewallpaper #vicecity #hueloop';
+const GTA_PHONE = [
+  ['coast-twin-palms', 'Twin Palms', ['GTA 6 live wallpaper 🌴', 'it actually moves']],
+  ['coast-ocean-drive', 'Ocean Drive', ['POV: your lock screen', 'after GTA 6 came out']],
+  ['coast-neon-skyline', 'Neon Skyline', ['GTA 6 wallpaper', 'that loops forever 🌆']],
+  ['coast-night-drive', 'Night Drive', ['Vice City at night', 'as your wallpaper 🌃']],
+];
+for (const [id, label, lines] of GTA_PHONE) {
+  NATIVE[`wallpaper-gta6-${id.replace('coast-', '')}`] = {
+    kind: 'wallpaper', preset: id, lines,
+    caption: `GTA 6 live wallpaper: ${label} 🌴 It loops forever.
+
+Comment "GTA" and I'll send you all 16 📩 Free to try, in any colors, for your phone, PC and edits.
+
+${GTA_TAGS}`,
+    comment: { keyword: 'GTA', words: ['GTA', 'GTA6', 'GTA 6', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/coast', what: 'all 16 GTA 6 live wallpapers', price: 'free to try' },
+  };
+}
+for (const [id, label] of [['coast-ocean-drive', 'Ocean Drive'], ['coast-neon-skyline', 'Neon Skyline']]) {
+  NATIVE[`wallpaper-gta6-${id.replace('coast-', '')}-wide`] = {
+    kind: 'wallpaper', preset: id, wide: true,
+    title: `GTA 6 Live Wallpaper – ${label} (Vice City Sunset) | Animated Background Loop`,
+    caption: `GTA 6 Live Wallpaper – ${label} (Vice City Sunset) | Animated Background Loop
+
+A GTA 6 style live wallpaper that loops forever, for your PC, TV, stream or edits.
+Get it as a live wallpaper (Wallpaper Engine, Lively, Plash), a 4K video loop or an image, in any colors: https://hueloop.app/backgrounds/${id}
+All 16 GTA 6 style backgrounds: https://hueloop.app/backgrounds/collection/coast
+
+Made by Hueloop. Not affiliated with Rockstar Games.
+
+#gta6 #gta6wallpaper #livewallpaper`,
+  };
+}
 
 // 'list' reels: a group counted through in a window. They ask for a comment, one word (the group's
 // own: EXPOSURE), answered with the link in a DM.

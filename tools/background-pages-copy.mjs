@@ -35,8 +35,19 @@ export const COLLECTIONS = {
     h1: 'Blurred flower backgrounds',
     lede: 'Dreamy flowers through a soft, moving lens: cosmos, dahlias and daisies swirling in motion blur on pastel light, for edits, phone wallpapers and soft aesthetic posts.',
   },
+  // Named the way people search for them ("gta 6 wallpaper", "gta 6 live wallpaper", "gta 6
+  // background"): title, desc and presetTitle replace the usual ones, faq comes before the usual one.
   coast: {
-    h1: 'GTA 6 style backgrounds',
+    h1: 'GTA 6 live wallpapers & backgrounds',
+    title: 'GTA 6 Live Wallpapers & Backgrounds: 16 Animated, 4K',
+    desc: '16 GTA 6 style live wallpapers and backgrounds that move: Vice City sunsets, palm silhouettes, a neon skyline and light trails, looping forever. For your phone, PC, edits, thumbnails and streams, up to 4K. Made by Hueloop; not affiliated with Rockstar Games.',
+    presetTitle: (name) => `${name}: GTA 6 style live wallpaper & animated background`,
+    faq: [
+      ['How do I use one as a GTA 6 live wallpaper on my phone?', 'Open it, pick the phone size and download it as a video loop (MP4). On Android, set the video as your wallpaper in your launcher or with a free video-wallpaper app. On iPhone, save the video to Photos and turn it into a Live Photo wallpaper with a free live-wallpaper app. Or download it as an image for a still wallpaper.'],
+      ['And on my PC or Mac?', 'Download it as a live wallpaper and open it in Wallpaper Engine or Lively Wallpaper on Windows, or in Plash on a Mac, where it plays live at any screen size. Or download it as a 4K video loop or an image.'],
+      ['Can I use them in my GTA 6 edits, thumbnails and streams?', 'Yes. Download a seamless video loop (up to 4K with Pro) for your edits, an image for thumbnails, or put the live wallpaper behind your stream as an OBS browser source. They are also in the free After Effects and Premiere Pro plugin.'],
+      ['Are these from the game?', 'No. They are Hueloop\'s own animated backgrounds in the sunset-coast look GTA 6 made famous: palms, a huge low sun, pink skies and neon. Hueloop is not affiliated with Rockstar Games.'],
+    ],
     lede: 'Backgrounds in the sunset-coast look of GTA 6, for edits, thumbnails and stream scenes about the game (made by Hueloop; not affiliated with Rockstar Games): hot pink and orange skies over the sea, palm silhouettes in front of a huge low sun, pink clouds, a neon skyline in the bay, light trails, pool light through wavy glass and blinds at dusk. All animated and looping, as video, wallpapers or images, in any colors.',
   },
   holiday: {
