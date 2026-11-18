@@ -2,31 +2,34 @@
 
 import { STYLE_PALETTES, styleStops } from './styles.js';
 
+// The sizes people make most come first (a vertical one among them), then the rest by where it's used.
 export const SIZE_PRESETS = [
-  { group: 'Desktop', items: [
-    { id: 'fhd', label: 'Full HD', w: 1920, h: 1080 },
-    { id: 'qhd', label: 'QHD 1440p', w: 2560, h: 1440 },
+  { group: 'Most used', items: [
+    { id: 'fhd', label: 'Full HD 16:9', w: 1920, h: 1080 },
+    { id: 'story', label: 'Story / Reel / TikTok 9:16', w: 1080, h: 1920 },
+    { id: 'igpost', label: 'Instagram post 4:5', w: 1080, h: 1350 },
+    { id: 'square', label: 'Square 1:1', w: 2048, h: 2048 },
+    { id: 'youtube', label: 'YouTube thumbnail', w: 1280, h: 720 },
     { id: '4k', label: '4K UHD', w: 3840, h: 2160 },
+    { id: 'iphone', label: 'iPhone wallpaper', w: 1179, h: 2556 },
+  ] },
+  { group: 'Desktop', items: [
+    { id: 'qhd', label: 'QHD 1440p', w: 2560, h: 1440 },
     { id: '5k', label: '5K', w: 5120, h: 2880 },
     { id: 'ultrawide', label: 'Ultrawide 21:9', w: 3440, h: 1440 },
     { id: 'macbook', label: 'MacBook Pro 14″', w: 3024, h: 1964 },
     { id: 'imac', label: 'iMac 24″', w: 4480, h: 2520 },
+  ] },
+  { group: 'Phone & tablet', items: [
+    { id: 'android', label: 'Android QHD+', w: 1440, h: 3120 },
+    { id: 'ipad', label: 'iPad Pro 12.9″', w: 2048, h: 2732 },
   ] },
   { group: 'Work', items: [
     { id: 'call', label: 'Zoom / Teams / Meet', w: 1920, h: 1080 },
     { id: 'slides', label: 'Slides 16:9 (4K)', w: 3840, h: 2160 },
     { id: 'linkedin', label: 'LinkedIn banner', w: 1584, h: 396 },
     { id: 'twitter', label: 'X / Twitter header', w: 1500, h: 500 },
-    { id: 'youtube', label: 'YouTube thumbnail', w: 1280, h: 720 },
     { id: 'a4', label: 'A4 portrait (150 dpi)', w: 1754, h: 2480 },
-  ] },
-  { group: 'Mobile & social', items: [
-    { id: 'iphone', label: 'iPhone Pro', w: 1179, h: 2556 },
-    { id: 'android', label: 'Android QHD+', w: 1440, h: 3120 },
-    { id: 'ipad', label: 'iPad Pro 12.9″', w: 2048, h: 2732 },
-    { id: 'story', label: 'Story / Reel 9:16', w: 1080, h: 1920 },
-    { id: 'igpost', label: 'Instagram 4:5', w: 1080, h: 1350 },
-    { id: 'square', label: 'Square', w: 2048, h: 2048 },
   ] },
 ];
 
@@ -7586,7 +7589,7 @@ export const coastTrendOn = (now = Date.now()) => now < Date.parse(COAST.until);
       effects: film(),
       anim: { evolve: 1, drift: 0.1 },
       tracks: breathe(0.65, 0.95),
-    }, skyControls(7), { tags: ['palm'] }),
+    }, skyControls(7), { tags: ['palm'], pro: true }),
     // Two leaning palms in front of a huge low sun, teal above.
     scene('coast-twin-palms', 'Twin Palms', {
       gradient: sky([[0, '#06203a'], [0.25, '#1d3a7a'], [0.45, '#7a3aa8'], [0.62, '#f0508c'], [0.78, '#ff8a5a'], [0.92, '#ffc870'], [1, '#ffe9a8']]),
@@ -7639,7 +7642,7 @@ export const coastTrendOn = (now = Date.now()) => now < Date.parse(COAST.until);
       s.style.skyline = { ...s.style.skyline, city: 'downtown', height: 0.42, density: 0.55, windows: 0.3, sun: 0.7, sunX: 0.5, water: 0.5, haze: 0.6, horizon: 0.74 };
       s.image = palms('sides', '#110518');
       s.effects = film({ grain: 0.08 });
-    }, { tags: ['city', 'palm'], controls: [...base('city-dusk').controls, C.color('image.tint', 'Palms')] }),
+    }, { tags: ['city', 'palm'], pro: true, controls: [...base('city-dusk').controls, C.color('image.tint', 'Palms')] }),
     // Light trails on the causeway: hot pink, amber and teal.
     coast('coast-night-drive', 'Night Drive', 'lx-city-pan', (s) => {
       recolor(s, ['#0a0616', '#06030e', '#0c0514', '#3a0a4a', '#0a2a4a']);
@@ -7664,7 +7667,7 @@ export const coastTrendOn = (now = Date.now()) => now < Date.parse(COAST.until);
     // Fluted glass over a peak of magenta and orange light.
     coast('coast-neon-flutes', 'Neon Flutes', 'fluted-aurora-peak', (s) => {
       recolor(s, ['#07030f', '#3a0a5a', '#ff2a8a', '#ff8a3a', '#ffe9a0', '#ff4fa0', '#2a0a4a', '#07030f']);
-    }, { tags: ['fluted', 'glass', 'neon'] }),
+    }, { tags: ['fluted', 'glass', 'neon'], pro: true }),
     // Evening sun through the blinds, with a palm outside the window.
     coast('coast-blinds', 'Blinds at Dusk', 'noir-blinds', (s) => {
       recolor(s, ['#ff7aa8', '#c8387a', '#3a0f4a']);
@@ -7679,11 +7682,11 @@ export const coastTrendOn = (now = Date.now()) => now < Date.parse(COAST.until);
     // The sun as a ball of dots.
     coast('coast-dotted-sun', 'Dotted Sun', 'dither-ember-orb', (s) => {
       recolor(s, ['#0c0418', '#5a1470', '#ff3d8a', '#ff9a3c', '#ffe9a0']);
-    }, { tags: ['dither'] }),
+    }, { tags: ['dither'], pro: true }),
     // The sun sliced by ribbed glass, pink into gold on a violet night.
     coast('coast-sliced-sunset', 'Sliced Sunset', 'sliced-sun', (s) => {
       recolor(s, ['#fff6c8', '#ffd060', '#ff7a4a', '#f0308a', '#2a0f55', '#140a33']);
-    }, { tags: ['glass', 'sun'] }),
+    }, { tags: ['glass', 'sun'], pro: true }),
   ];
   SCENE_PRESETS.push(...COAST_PRESETS);
 }

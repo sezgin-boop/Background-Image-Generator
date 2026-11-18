@@ -21,7 +21,10 @@ const P = (id) => {
   if (!p) throw new Error(`No preset ${id}`);
   return p;
 };
-const total = 1 + d.presets.length + 2;
+// Pictures that aren't Hueloop's (a game's own art for a post about its look): only when
+// make-drops.mjs was given the folder that holds them (--art=<folder>, served at /art/).
+const ART = q.get('art') === '1' ? d.art : null;
+const total = 1 + (ART?.cover ? 1 : 0) + d.presets.length + 2;
 const two = (n) => String(n).padStart(2, '0');
 const WM = '<div class="wm">huelo<span class="o">o</span>p</div>';
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -33,16 +36,33 @@ const I = {
 };
 const page = (i) => `<span class="mono page">${two(i)} / ${two(total)}</span>`;
 
+const FREE = d.someFree ? 'Free to try' : 'Free';
+const CREDIT = ART?.credit ? `<p class="credit">${ART.credit}</p>` : '';
+// The hook: the best preset full screen, or (with art) the picture across the top, fading into a
+// blurred copy of itself under the words.
 let html = `
-  <section class="slide hook" data-preset="${d.hero}" data-t="0.3"><canvas class="bg"></canvas><div class="shade"></div>
+  <section class="slide hook${ART ? ' art' : ''}" ${ART ? '' : `data-preset="${d.hero}" data-t="0.3"`}>${ART ? `<img class="bg soft" src="/art/${ART.key}" alt=""><img class="pic" src="/art/${ART.key}" alt="" style="object-position:${ART.at || '50% 20%'}">` : '<canvas class="bg"></canvas>'}<div class="shade"></div>
     <div class="top">${WM}<span class="chip glass"><span class="dot"></span>New · ${d.count} presets</span></div>
     <div class="words"><h1>${d.hook.map((l) => `<span class="ln">${l}</span>`).join('')}<span class="serif accent">${d.accent}</span></h1></div>
-    <div class="foot"><div class="facts"><span class="chip glass">Free</span><span class="chip glass">Loops forever</span><span class="chip glass">Any color</span></div><span class="swipe">Swipe <span class="arrow glass">${ARROW}</span></span></div>
+    <div class="foot"><div class="facts"><span class="chip glass">${FREE}</span><span class="chip glass">Loops forever</span><span class="chip glass">Any color</span></div><span class="swipe">Swipe <span class="arrow glass">${ARROW}</span></span></div>
+    ${CREDIT}
   </section>`;
+// With art, a slide that sets it next to the presets: the look, and the backgrounds made in it.
+if (ART?.cover) {
+  html += `
+  <section class="slide match" data-preset="${d.recolor}" data-t="0.5" data-soft><canvas class="bg soft"></canvas>
+    <div class="top">${page(2)}${WM}</div>
+    <div class="head"><h2>The look. <span class="serif">Now it moves.</span></h2></div>
+    <figure class="theirs"><img src="/art/${ART.cover}" alt=""><figcaption class="chip glass">${ART.name}</figcaption></figure>
+    <div class="ours">${[d.hero, ...d.presets].slice(0, 3).map((id) => `<figure><canvas data-wide="${id}"></canvas></figure>`).join('')}<span class="chip glass"><span class="dot"></span>${d.count} moving backgrounds in that look</span></div>
+    ${CREDIT}
+  </section>`;
+}
+const first = ART?.cover ? 3 : 2;
 d.presets.forEach((id, i) => {
   html += `
   <section class="slide clean" data-preset="${id}" data-t="0.35"><canvas class="bg"></canvas><div class="shade"></div>
-    <div class="top">${page(i + 2)}${WM}</div>
+    <div class="top">${page(i + first)}${WM}</div>
     <div class="name"><div><h2>${P(id).name}</h2><small>${d.label} · loops forever</small></div><span class="arrow glass">${ARROW}</span></div>
   </section>`;
 });
@@ -105,5 +125,6 @@ for (const c of document.querySelectorAll('canvas[data-var]')) {
   if (v) c.parentElement.insertAdjacentHTML('beforeend', `<span>${v.name}</span>`);
 }
 for (const c of document.querySelectorAll('canvas[data-tile]')) draw(P(c.dataset.tile).state, 300, 420, 0.4, c);
+for (const c of document.querySelectorAll('canvas[data-wide]')) draw(P(c.dataset.wide).state, 640, 800, 0.4, c);
 window.__slides = document.querySelectorAll('.slide').length;
 window.__ready = true;

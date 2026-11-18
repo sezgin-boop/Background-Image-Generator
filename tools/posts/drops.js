@@ -9,7 +9,11 @@
 // A drop: { label (the group, for "New · Velvet flames"), count, noun (plural), hook: [line, line],
 //   accent (the hook's last word, set large in italic), hero (the hook's preset), presets (the best
 //   ones, in order), recolor (the preset shown in other colors on the features slide), keyword,
-//   link (the page the DM sends), what (for the caption), emoji, tags (5 hashtags) }.
+//   link (the page the DM sends), what (for the caption), emoji, tags (5 hashtags),
+//   someFree (some of the group is Pro: the post says "free to try", not "free"),
+//   art (pictures that aren't Hueloop's and aren't kept in this repo, shown only when
+//   make-drops.mjs is given --art=<folder> with them: key, the hook's picture, with `at`, the part
+//   of it to keep in view; cover, a wide picture for the slide that sets it next to the presets) }.
 
 export const DROPS = {
   'velvet-flames': {
@@ -51,12 +55,16 @@ export const DROPS = {
     keyword: 'GTA', words: ['GTA', 'GTA6', 'GTA 6', 'COAST', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/coast',
     what: 'Hot pink sunsets, palm silhouettes, a neon skyline and pool light',
     emoji: '🌴', tags: '#gta6 #gtavi #gta6edit #sunsetaesthetic #hueloop',
+    someFree: true,
+    // Rockstar's own GTA 6 key art and cover art, for the posts only (never on the site, never in
+    // this repo): node tools/make-drops.mjs --only=neon-coast --art=<folder with these two files>.
+    art: { key: 'key-art.jpg', at: '60% 16%', cover: 'cover-wide.jpg', name: 'GTA 6', credit: 'GTA 6 artwork © Rockstar Games. Hueloop is not affiliated with Rockstar Games.' },
   },
 };
 
 /** The post's caption. */
 export function dropCaption(d) {
-  return `${d.count} ${d.noun} that look expensive (they're free) ${d.emoji}
+  return `${d.count} ${d.noun} that look expensive (${d.someFree ? 'free to try' : "they're free"}) ${d.emoji}
 
 Comment "${d.keyword}" and I'll send you all ${d.count} 📩
 
@@ -82,7 +90,7 @@ First message:   Hey! Tap the button and I'll send you the link 👇
 Button:          Send me the link
 Not following:   Almost there! Follow @hueloop_app, then tap the button and the link is yours.
 After follow:    I followed
-Link message:    Here you go ✨ All ${d.count} ${d.noun}, free: ${d.link}
+Link message:    Here you go ✨ All ${d.count} ${d.noun}, ${d.someFree ? 'free to try' : 'free'}: ${d.link}
                  Open one, change its colors, and download it as a video loop.
   (a variant:)   {username}, here it is ✨ all ${d.count} ${d.noun}: ${d.link}
 Link button:     Open Hueloop

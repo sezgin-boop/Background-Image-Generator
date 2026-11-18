@@ -9,7 +9,7 @@ import { hydrate, clone } from './state.js';
 import { hueShifter } from './variations.js';
 import { animate, normalizeTracks } from './keyframes.js';
 import { PRO } from './config.js';
-import { checkoutUrl, dealOn, onDeal, timeLeft, peekDeal, copyCode } from './deal.js';
+import { checkoutUrl, dealOn, onDeal, loadDeal, timeLeft, lastDeal, copyCode } from './deal.js';
 import { PRO_PRESETS } from './pro.js';
 import { markPro, savedPro } from './pro-mark.js';
 import { createNudge } from './ui/nudge.js';
@@ -197,8 +197,9 @@ const HERO = ['aura-phantom-arc', 'aurora-night', 'molten-silk', 'aura-galactic-
 // During a sale the hero shows warm black, crimson and gold ones instead (as many as HERO, so the dots stay).
 const SALE_HERO = ['hol-mulled-wine', 'molten-silk', 'ember-mirror', 'cosmic-molten-glow', 'hol-firework'].filter((id) => byId.has(id));
 const saleHeroIds = () => (SALE_HERO.length === HERO.length ? SALE_HERO : null);
-// A sale this visit already knows about: start in its look, before /api/deal answers.
-if (peekDeal()?.everyone && saleHeroIds()) HERO.splice(0, HERO.length, ...saleHeroIds());
+// A sale already known about (this visit, or the last one): start in its look, before /api/deal answers.
+const knownDeal = lastDeal();
+if (knownDeal?.everyone && saleHeroIds()) HERO.splice(0, HERO.length, ...saleHeroIds());
 const SLIDE_MS = 10000;
 const HERO_SPEED = 0.6; // calmer than the presets' own pace
 const heroEl = $('.hero');
@@ -1950,8 +1951,14 @@ function start() {
   $('#year').textContent = String(new Date().getFullYear());
   $$('.marquee-row').forEach((row) => row.append(...[...row.children].map((c) => c.cloneNode(true))));
   setupReveal();
+  // The top of the page opens in the sale's look if one is on. A return visit knows from last time
+  // (and is corrected if that changed); a first visit waits a moment for the answer, which was asked
+  // for with the page, so it doesn't open in the usual look and change to the sale's a second later.
+  if (knownDeal?.everyone) saleHero(knownDeal);
+  const dealKnown = knownDeal !== undefined ? Promise.resolve()
+    : Promise.race([loadDeal().then(saleHero), new Promise((r) => setTimeout(r, 900))]).catch(() => {});
   setupPricing();
-  setupHero();
+  dealKnown.then(setupHero);
   // The small tiles' renderer: set up before they're needed, so their first animated frame isn't a
   // slow one, but after the top of the page has drawn its first frame (two renderers starting at
   // once hold a slow phone for seconds).

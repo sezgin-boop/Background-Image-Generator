@@ -30,6 +30,12 @@ export const RELEASES = [
         short: 'Studio, Layouts, Edit and Community each have their own glass icon.',
         text: 'Open the menu on a phone and the four apps now have icons of their own: a glowing orb for the Studio, stacked posts for Layouts, a photo with a slider for Edit, and avatars for Community.',
       },
+      {
+        icon: 'phone', tone: 'blue', title: 'The sizes you use most come first',
+        short: 'Story / Reel / TikTok, Instagram post and Square now sit at the top of the size list.',
+        text: 'The canvas size list used to start with seven desktop sizes, and the vertical ones were at the very bottom. It now opens with the most used: Full HD 16:9, Story / Reel / TikTok 9:16, Instagram post 4:5, Square 1:1, YouTube thumbnail, 4K and iPhone wallpaper. The other desktop, phone and work sizes follow.',
+        try: { type: 'section', id: 'canvas', label: 'Open Canvas' },
+      },
     ],
   },
   {
