@@ -5,6 +5,9 @@
 //   node tools/make-drops.mjs --only=velvet-flames    one drop, into tools/posts/out/drop-velvet-flames/
 //   node tools/make-drops.mjs                          every drop
 //   --out=<folder>                                     somewhere else
+//   --art=<folder>                                     pictures a drop names under `art` (a game's own
+//                                                      art, for a post about its look) that aren't kept
+//                                                      in this repo: served from that folder for the post
 //   --size=tiktok                                      1080 × 1920 for TikTok's photo mode (the words kept
 //                                                      clear of its tabs, caption and buttons), into drop-<name>-tiktok/
 
@@ -21,11 +24,12 @@ const { zipStore } = await import(path.join(root, 'js/zip.js'));
 const keys = arg('only') ? arg('only').split(',') : Object.keys(DROPS);
 const TT = arg('size') === 'tiktok';
 const H = TT ? 1920 : 1350;
+const ART = arg('art') ? path.resolve(arg('art')) : null;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const server = http.createServer((q, r) => {
   const c = decodeURIComponent(q.url.split('?')[0]);
-  const p = path.join(root, c);
+  const p = ART && c.startsWith('/art/') ? path.join(ART, c.slice(5)) : path.join(root, c);
   if (c.includes('..') || !fs.existsSync(p) || !fs.statSync(p).isFile()) {
     r.writeHead(404);
     return r.end();
@@ -46,7 +50,7 @@ for (const key of keys) {
   fs.mkdirSync(dir, { recursive: true });
   const page = await browser.newPage({ viewport: { width: 1080, height: H } });
   page.on('pageerror', (e) => console.error(`  ${key}: ${e.message}`));
-  await page.goto(`${BASE}/tools/posts/drop.html?drop=${key}${TT ? '&size=tiktok' : ''}`);
+  await page.goto(`${BASE}/tools/posts/drop.html?drop=${key}${TT ? '&size=tiktok' : ''}${ART && d.art ? '&art=1' : ''}`);
   await page.waitForFunction(() => window.__ready, null, { timeout: 600000 });
   const count = await page.evaluate(() => window.__slides);
   const files = [];

@@ -6,6 +6,9 @@ import { PRO } from './config.js';
 
 const KEY = 'hueloop:deal';
 const FRESH = 5 * 60e3;
+// The last answer, kept between visits: what a page starts with (lastDeal) while it asks again.
+const LAST = 'hueloop:deal-last';
+const LAST_FOR = 3 * 24 * 3600e3;
 let current = null;
 let loading = null;
 let settled = false;
@@ -23,10 +26,18 @@ export function loadDeal() {
       else throw new Error('stale');
     } catch {
       try {
-        const res = await fetch('/api/deal', { headers: { Accept: 'application/json' } });
-        deal = res.ok ? (await res.json()).deal || null : null;
+        // The home page asks with the page itself (index.html), before this code has arrived.
+        const early = typeof window !== 'undefined' ? window.__hlDeal : null;
+        let data = early ? await early : null;
+        if (!data) {
+          const res = await fetch('/api/deal', { headers: { Accept: 'application/json' } });
+          data = res.ok ? await res.json() : null;
+        }
+        deal = data?.deal || null;
         try {
-          sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), deal }));
+          const keep = JSON.stringify({ at: Date.now(), deal });
+          sessionStorage.setItem(KEY, keep);
+          if (data) localStorage.setItem(LAST, keep);
         } catch {
           /* kept for this page only */
         }
@@ -51,6 +62,22 @@ export function peekDeal() {
     return d && (!d.ends || Date.now() < d.ends) ? d : null;
   } catch {
     return null;
+  }
+}
+
+/** What the last answer said, this visit or an earlier one in the last few days: the deal (if it
+ * hasn't ended), null for "none was on", or undefined when nothing is known (a first visit). A page
+ * starts with it, so it opens in the right look at once; loadDeal's answer then corrects it. */
+export function lastDeal() {
+  const now = peekDeal();
+  if (now) return now;
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEY) || 'null') || JSON.parse(localStorage.getItem(LAST) || 'null');
+    if (!kept || !(Date.now() - kept.at < LAST_FOR)) return undefined;
+    const d = valid(kept.deal) ? kept.deal : null;
+    return d && (!d.starts || Date.now() >= d.starts) && (!d.ends || Date.now() < d.ends) ? d : null;
+  } catch {
+    return undefined;
   }
 }
 
