@@ -92,7 +92,7 @@ for (const name of names) {
   }
   // A long loop for YouTube: the one loop, played over and over, copied as it is (no new drawing).
   const minutes = Number(arg('repeat'));
-  if (minutes > 0 && native?.kind === 'wallpaper' && !at) {
+  if (minutes > 0 && native?.kind === 'wallpaper' && native.wide && !at) {
     const one = files.find((f) => f.endsWith('.mp4'));
     const long = one.replace(/\.mp4$/, `-${minutes}min.mp4`);
     const times = Math.ceil((minutes * 60) / res.seconds);
