@@ -8,6 +8,7 @@ import { remapTracks, copyTracks, trackJumps } from '../keyframes.js';
 import { gradientEditor } from './gradient-editor.js';
 import { curveEditor } from './curve-editor.js';
 import { SIZE_PRESETS, ALL_SIZES } from '../presets.js';
+import { Renderer } from '../renderer.js';
 import { objectControls } from './objects.js';
 import { shapeControls } from './shapes-panel.js';
 import { shadowControls } from './shadows-panel.js';
@@ -149,9 +150,15 @@ function canvasSize(store) {
     }, { path: 'canvas' }),
   }, icon('swap', 15));
   const ratio = h('span', { class: 'ratio' });
+  // On a tall canvas (a story, a phone): the whole design across the width (Fit), or its middle at
+  // the height it has on a wide canvas (Fill). See Renderer.frameFit.
+  const frameBtns = [['fit', 'Fit', 'See the whole design across the width'], ['fill', 'Fill', 'Fill the height, cropping the sides']].map(([v, label, title]) =>
+    h('button', { type: 'button', class: 'seg-btn', 'data-v': v, title, onclick: () => store.update((s) => { s.canvas.frame = v; }, { path: 'canvas' }) }, label));
+  const frameRow = h('div', { class: 'frame-row', hidden: true }, h('span', { class: 'dim-label' }, 'Tall canvas'), h('div', { class: 'segmented' }, frameBtns));
   const el = h('div', { class: 'ctl' },
     h('div', { class: 'select-wrap' }, sel, icon('chevron', 14)),
-    h('div', { class: 'dims' }, h('span', { class: 'dim-label' }, 'W'), wIn, h('span', { class: 'dim-label' }, 'H'), hIn, swap, ratio));
+    h('div', { class: 'dims' }, h('span', { class: 'dim-label' }, 'W'), wIn, h('span', { class: 'dim-label' }, 'H'), hIn, swap, ratio),
+    frameRow);
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   return custom(el, {
     sync(s) {
@@ -164,6 +171,9 @@ function canvasSize(store) {
       const rw = w / g;
       const rh = hh / g;
       ratio.textContent = rw <= 64 && rh <= 64 ? `${rw}:${rh}` : `${(w / hh).toFixed(2)}:1`;
+      frameRow.hidden = !(hh > w);
+      const on = Renderer.frameFit(s, w / hh) > 1 ? 'fit' : 'fill';
+      frameBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === on));
     },
   });
 }

@@ -279,6 +279,7 @@ body.ph:not(.ph-more) .ph-bottom {
 
 /* Still or moving. */
 .ph-seg { display: flex; gap: 4px; margin: 0 12px; padding: 3px; border-radius: 12px; background: var(--field); }
+.ph-seg[hidden] { display: none; }
 .ph-seg button {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px;
   border: 0; border-radius: 9px; background: none; color: var(--muted); font: 650 13px/1 inherit; cursor: pointer;

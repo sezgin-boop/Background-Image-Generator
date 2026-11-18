@@ -299,7 +299,8 @@ export function defaultState() {
     palette: '',
     variation: '',
     output: 'motion',
-    canvas: { preset: 'fhd', width: 1920, height: 1080 },
+    // frame: how a wide design sits on a tall canvas (Renderer.frameFit): 'auto', 'fit' or 'fill'.
+    canvas: { preset: 'fhd', width: 1920, height: 1080, frame: 'auto' },
     gradient: {
       space: 'oklab',
       easing: 'linear',
@@ -764,6 +765,7 @@ export function hydrate(partial) {
   if (s.output !== 'still') s.output = 'motion';
   s.canvas.width = Math.max(16, Math.min(8192, Math.round(s.canvas.width)));
   s.canvas.height = Math.max(16, Math.min(8192, Math.round(s.canvas.height)));
+  if (!['auto', 'fit', 'fill'].includes(s.canvas.frame)) s.canvas.frame = 'auto';
   s.version = STATE_VERSION;
   return s;
 }

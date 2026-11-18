@@ -17,6 +17,7 @@ import { OBJECT_TYPES, TYPE_LABEL, TYPE_CHAR } from './objects.js';
 import { addImageFile } from './layers-panel.js';
 import { keyTimes, keyablePath, remapTracks } from '../keyframes.js';
 import { GLASS_STYLES } from './panels.js';
+import { Renderer } from '../renderer.js';
 
 export const PHONE = '(max-width: 760px)';
 const PAGE = 48; // preset cards drawn at a time
@@ -759,11 +760,18 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
       }, h('span', { class: 'ph-chip-icon' }, box), h('span', { class: 'ph-chip-label' }, SIZE_NAMES[sz.id] || sz.label));
     }));
     const dims = h('p', { class: 'ph-note' });
+    // A tall size: the whole design across the width (Fit) or its middle, filling the height (Fill).
+    const frameSeg = h('div', { class: 'ph-seg' }, [['fit', 'Fit the design'], ['fill', 'Fill the screen']].map(([v, label]) =>
+      h('button', { type: 'button', 'data-v': v, onclick: () => { store.update((s) => { s.canvas.frame = v; }, { path: 'canvas' }); store.commit(); } }, h('span', null, label))));
     sizeSync = () => {
+      const { width: w, height: hh } = store.state.canvas;
       [...row.children].forEach((b) => b.classList.toggle('active', b.dataset.id === store.state.canvas.preset));
-      dims.textContent = `${store.state.canvas.width} × ${store.state.canvas.height} pixels. More sizes in All settings.`;
+      dims.textContent = `${w} × ${hh} pixels. More sizes in All settings.`;
+      frameSeg.hidden = !(hh > w);
+      const on = Renderer.frameFit(store.state, w / hh) > 1 ? 'fit' : 'fill';
+      [...frameSeg.children].forEach((b) => b.classList.toggle('active', b.dataset.v === on));
     };
-    sheetBody.append(row, dims);
+    sheetBody.append(row, frameSeg, dims);
     sizeSync();
   }
   let sizeSync = null;

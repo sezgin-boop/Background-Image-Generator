@@ -114,9 +114,11 @@ p { margin: 0; }
 .nav-apps, .hero-apps { display: none; }
 .nav-apps a, .hero-apps a { text-decoration: none; }
 .nav-apps i, .hero-apps i { display: block; border-radius: 8px; background: linear-gradient(135deg, #7dd3fc, #8b6cff); }
-.nav-apps .na-layouts i, .hero-apps i.na-layouts { background: linear-gradient(135deg, #8b6cff, #c85cf0 55%, #ff5ea8); }
-.nav-apps .na-edit i, .hero-apps i.na-edit { background: linear-gradient(135deg, #ffb347, #ff5e7e); }
-.nav-apps .na-community i, .hero-apps i.na-community { background: linear-gradient(135deg, #6ee7b7, #3b82f6 60%, #a78bfa); }
+/* Each app's own glass icon (pictures/apps/, one AI picture cut in four), over its gradient while it loads. */
+.nav-apps .na-studio i { background: url(/pictures/apps/studio.webp) center / cover no-repeat, linear-gradient(135deg, #7dd3fc, #8b6cff); }
+.nav-apps .na-layouts i, .hero-apps i.na-layouts { background: url(/pictures/apps/layouts.webp) center / cover no-repeat, linear-gradient(135deg, #8b6cff, #c85cf0 55%, #ff5ea8); }
+.nav-apps .na-edit i, .hero-apps i.na-edit { background: url(/pictures/apps/edit.webp) center / cover no-repeat, linear-gradient(135deg, #ffb347, #ff5e7e); }
+.nav-apps .na-community i, .hero-apps i.na-community { background: url(/pictures/apps/community.webp) center / cover no-repeat, linear-gradient(135deg, #6ee7b7, #3b82f6 60%, #a78bfa); }
 @media (max-width: 600px) {
   .hero-apps { display: flex; justify-content: center; gap: 8px; margin-top: 2px; }
   .hero-apps a {
@@ -124,7 +126,7 @@ p { margin: 0; }
     background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink);
     font-size: 14px; font-weight: 650; white-space: nowrap; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   }
-  .hero-apps i { width: 24px; height: 24px; border-radius: 50%; }
+  .hero-apps i { width: 26px; height: 26px; border-radius: 8px; }
 }
 /* On the narrowest phones the three app pills share the width instead of running off the side. */
 @media (max-width: 420px) {
@@ -1408,7 +1410,7 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
     display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px; border-radius: 14px;
     background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); font-size: 15px;
   }
-  .nav-links .nav-apps i { width: 26px; height: 26px; margin-bottom: 6px; }
+  .nav-links .nav-apps i { width: 46px; height: 46px; margin-bottom: 8px; border-radius: 13px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
   .nav-links .nav-apps b { color: #fff; font-weight: 700; }
   .nav-links .nav-apps span { color: var(--ink-2); font-size: 12px; }
 }
