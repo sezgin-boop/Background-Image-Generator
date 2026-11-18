@@ -35,6 +35,8 @@ export class Renderer {
   static GRID_MARKS = { plus: 0, dot: 1, x: 2 };
   static GLASS = { none: 0, ribs: 1, waves: 2, rings: 3, tiles: 4, hex: 5, diamonds: 6, bubbles: 7, shards: 8, frosted: 9, clear: 10, reeded: 11 };
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
+  // Round objects and how far their body reaches, in sizes (see contentFit).
+  static ROUND_OBJECTS = new Map([['sun', 1], ['planet', 1], ['orb', 1], ['bubble', 1], ['blob', 1], ['halo', 1], ['blackhole', 2], ['particles', 1], ['rings', 1]]);
   static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12, shape3d: 13, rings: 14, pills: 15, ribbon: 16 };
   static SOLIDS = { sphere: 0, torus: 1, cube: 2, pill: 3, cylinder: 4, gem: 5, cone: 6, blob: 7, plus: 8, asterisk: 9, hash: 10, star: 11 };
   static MATERIALS = { glass: 0, chrome: 1, clay: 2, iridescent: 3 };
@@ -5222,7 +5224,7 @@ void main() {
   // Outside Curves mode the X and Y curves bend the design: raising a point of the X curve lifts
   // that column, moving a Y curve point right shifts that row.
   if (u_curveBend.x > 0.0 || u_curveBend.y > 0.0) {
-    vec2 cu = vec2(p.x / u_aspect, p.y) + 0.5;
+    vec2 cu = vec2(p.x / u_aspect, p.y) / u_fit + 0.5;
     float bx = curveAt(curveIn(cu.x, u_curveFx.y, u_curveFx.z, u_curveFx3.x), 0.0);
     float by = curveAt(curveIn(cu.y, u_curveFx2.x, u_curveFx2.y, u_curveFx3.y), 1.0);
     if (u_curveFx2.z != 0.0) {
@@ -5364,7 +5366,8 @@ void main() {
   } else {
     float t;
     if (u_mode == 0) {
-      float e = abs(u_aspect * cos(u_angle)) + abs(sin(u_angle));
+      // A linear gradient is a fill: it spans the canvas, whatever the framing (u_fit).
+      float e = (abs(u_aspect * cos(u_angle)) + abs(sin(u_angle))) * u_fit;
       t = 0.5 + dr.x / (e * u_zoom);
     } else if (u_mode == 1) {
       t = length(d) / (u_zoom * 0.5 * length(vec2(u_aspect, 1.0)));
@@ -5385,7 +5388,8 @@ void main() {
       float a = atan(dr.y, dr.x);
       t = (u_wrap == 2 ? abs(a) / PI : a / TAU + 0.5) + length(d) * u_twist / u_zoom;
     } else if (u_mode == 5) {
-      vec2 cu = vec2(dr.x / (u_aspect * u_zoom), dr.y / u_zoom) + 0.5;
+      // Curves are laid across the canvas, like a linear gradient: they span it whatever the framing.
+      vec2 cu = vec2(dr.x / (u_aspect * u_zoom * u_fit), dr.y / (u_zoom * u_fit)) + 0.5;
       float cx = curveAt(curveIn(cu.x, u_curveFx.y, u_curveFx.z, u_curveFx3.x), 0.0);
       float cy = curveAt(curveIn(cu.y, u_curveFx2.x, u_curveFx2.y, u_curveFx3.y), 1.0);
       if (u_curveFx2.z != 0.0) {
@@ -7737,18 +7741,55 @@ void main() {
   }
 
   /**
-   * How the design is framed on a canvas taller than square (state.canvas.frame). 'fit': scaled to
-   * the width, so a design made wide is seen whole on a story, with more of it above and below.
-   * 'fill': the same height as on a wide canvas, cut down to its middle. 'auto' (the default):
-   * fit, except for a design laid out for a phone (objectFrame narrower than square), which fills.
-   * The factor is how many design units (canvas heights at 16:9) the canvas height spans.
+   * How the design is framed on a canvas taller than square (state.canvas.frame): how far it is
+   * zoomed out, 1 (as on a wide canvas, cut down to its middle) to 1 / aspect (as wide as on a
+   * 16:9 canvas). 'fill' is 1 and 'fit' is the most. 'auto' (the default) zooms out only as far as
+   * the design's own content needs to be seen whole across the width (contentFit): a title, a glass
+   * card, a round object. A design with none of those, or laid out for a phone (objectFrame
+   * about 9:16), fills as it always has.
    */
   static frameFit(state, aspect) {
     if (!(aspect > 0) || aspect >= 1) return 1;
     const f = state?.canvas?.frame;
+    if (f === 'fill') return 1;
+    const full = 1 / aspect;
+    if (f === 'fit') return full;
     const of = state?.objectFrame || 0;
-    const fill = f === 'fill' || (f !== 'fit' && of > 0 && of < 1);
-    return fill ? 1 : 1 / aspect;
+    if (of > 0 && of <= 0.65) return 1;
+    const need = Renderer.contentFit(state, aspect);
+    // Steps of 5%, so content that moves a little doesn't make the frame breathe.
+    return Math.min(full, Math.max(1, Math.ceil(need * 20 - 1e-6) / 20));
+  }
+
+  /**
+   * How far a tall canvas must zoom out for the design's content to fit across it: text, a glass
+   * card or circle, and round objects (those that are whole on a wide canvas; a planet's limb
+   * rising from below is meant to be cut). Positions are shares of the canvas, sizes shares of its
+   * height, so a body half as wide as the canvas is tall needs 2 * (offset + half / aspect).
+   */
+  static contentFit(state, aspect) {
+    const WIDE = 16 / 9;
+    const MARGIN = 0.94;
+    let need = 1;
+    const add = (x, half) => {
+      if (!(half > 0) || half > 0.5) return;
+      const off = Math.abs((x ?? 0.5) - 0.5);
+      if (off * WIDE + half > 0.5 * WIDE * 1.02) return; // cut on a wide canvas too
+      need = Math.max(need, (2 * (off + half / aspect)) / MARGIN);
+    };
+    for (const el of state?.elements || []) {
+      if (el.on === false || !Renderer.ROUND_OBJECTS.has(el.type)) continue;
+      add(el.x, Math.max(0, el.size || 0) * (Renderer.ROUND_OBJECTS.get(el.type) || 1));
+    }
+    const G = state?.glass;
+    if (G && G.style && G.style !== 'none' && (G.maskShape === 'card' || G.maskShape === 'circle')) add(G.maskX, (G.maskW ?? 1) / 2);
+    const t = state?.text;
+    if (t && t.on && t.content && !t.blocks?.length) {
+      const longest = Math.max(...String(t.content).replace(/\{[a-z]+\}/g, '00:00').split('\n').map((l) => l.length));
+      const em = (t.upper || (t.weight || 400) >= 700 ? 0.66 : 0.56) + (t.spacing || 0);
+      add(t.x, 0.5 * Math.max(0.005, t.size || 0.1) * longest * em);
+    }
+    return need;
   }
 
   /**
