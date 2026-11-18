@@ -1,6 +1,8 @@
 // The pop-up card: one small card that slides up in a corner to tell someone what they'd like to
 // know, picked for them from what they're doing. At most one a page view, never over a dialog,
 // gone for days once closed:
+//   trend    while the GTA 6 style collection is new (COAST in js/presets.js): the game is out, here
+//            are backgrounds for edits about it. First of all, once; the others follow on later pages.
 //   holiday  while the Holiday glow drop is on: its backgrounds and a countdown to when they go.
 //   deal     while a Pro deal is on (js/deal.js: a listed code Lemon Squeezy has published), to
 //            someone who isn't Pro: everyone during a sale (Black Friday), else those who showed
@@ -11,10 +13,10 @@
 // seconds during a sale), and in the studio after 40 seconds (20 during a sale, or a few seconds
 // after a signal, such as trying a Pro preset), not on a phone-sized studio. What's shown, opened and closed is counted (track: nudge_show_<kind>…).
 //
-//   const nudge = createNudge({ where: 'home' | 'studio', isPro, open: { holiday, deal, more } });
+//   const nudge = createNudge({ where: 'home' | 'studio', isPro, open: { trend, holiday, deal, more } });
 //   nudgeSignal('pro-preset', { name })    from anywhere (also remembered for the next visit)
 
-import { SCENE_PRESETS, HOLIDAY, holidayOn } from '../presets.js';
+import { SCENE_PRESETS, HOLIDAY, holidayOn, COAST, coastTrendOn } from '../presets.js';
 import { dealOn, loadDeal, timeLeft, copyCode } from '../deal.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { track } from '../track.js';
@@ -22,7 +24,7 @@ import { loadNudge, saveNudge, nudgeListeners, nudgeSignal } from '../nudge-sign
 
 const DAY = 864e5;
 // How long a closed card stays away, and the least time between two showings of the same card.
-const REST = { holiday: 4 * DAY, deal: 3 * DAY, more: 14 * DAY };
+const REST = { trend: 5 * DAY, holiday: 4 * DAY, deal: 3 * DAY, more: 14 * DAY };
 const GAP = DAY;
 const load = loadNudge;
 const save = saveNudge;
@@ -65,6 +67,15 @@ const CSS = `
 .hl-nudge.sale .hl-nudge-go { color: #170a06; background: linear-gradient(100deg, #fff1d6, #ffd28a 45%, #ff9a7a); box-shadow: 0 8px 24px rgba(255, 150, 100, 0.35); }
 .hl-nudge.sale .hl-nudge-code { border-color: rgba(255, 210, 138, 0.55); color: #ffe2b0; }
 .hl-nudge.sale .hl-nudge-code span { color: #170a06; background: linear-gradient(100deg, #fff1d6, #ffd28a); }
+/* The trend card (GTA 6 style): a sunset, pink into orange. */
+.hl-nudge.trend { background: radial-gradient(130% 100% at 100% 0%, rgba(255, 61, 154, 0.38), rgba(26, 10, 51, 0) 62%), radial-gradient(120% 90% at 0% 100%, rgba(255, 154, 60, 0.22), rgba(26, 10, 51, 0) 60%), rgba(20, 8, 38, 0.94);
+  box-shadow: inset 0 0 0 1px rgba(255, 122, 184, 0.34), 0 24px 70px rgba(0, 0, 0, 0.5), 0 0 60px rgba(255, 61, 154, 0.16); }
+.hl-nudge.trend .hl-nudge-kicker { color: #ffb347; }
+.hl-nudge.trend .hl-nudge-kicker i { background: #ff3d9a; box-shadow: 0 0 12px #ff3d9a; animation: hl-pulse 1.6s ease-in-out infinite; }
+.hl-nudge.trend b.hl-nudge-title { font-size: 24px; font-weight: 900; letter-spacing: -0.03em; background: linear-gradient(100deg, #fff0b8, #ffb347 35%, #ff5a8a 70%, #c06bff);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hl-nudge.trend .hl-nudge-go { color: #1a0a33; background: linear-gradient(100deg, #ffe08a, #ff9a3c 45%, #ff5a8a); box-shadow: 0 8px 24px rgba(255, 90, 138, 0.4); }
+.hl-nudge-fine { display: block; margin-top: 8px; color: rgba(245, 243, 239, 0.5); font-size: 11px; }
 @media (max-width: 600px) { .hl-nudge { left: 12px; right: 12px; bottom: 12px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .hl-nudge { transition: opacity 0.2s ease; transform: none; } }
 `;
@@ -87,6 +98,15 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
     const v = load();
     const deal = dealOn();
     const interest = v.interest && Date.now() - v.interest.at < 14 * DAY ? v.interest : null;
+    if (coastTrendOn() && rested(v, 'trend')) {
+      const n = SCENE_PRESETS.filter((p) => p.tags?.includes(COAST.id)).length;
+      // The reader's own day: "out" from the game's day where they are.
+      const d = new Date();
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return { kind: 'trend', trend: true, kicker: day >= COAST.out ? 'GTA 6 is out' : 'GTA 6 is almost here', title: 'Backgrounds for your GTA\u00a06 edits',
+        text: `${n} new animated backgrounds in that sunset-coast look: palms on a huge low sun, a neon skyline, pink clouds. Free to try, in any colors.`,
+        fine: 'Made by Hueloop. Not affiliated with Rockstar Games.', go: 'See them', pics: pics(['coast-twin-palms', 'coast-neon-skyline', 'coast-ocean-drive']) };
+    }
     if (deal && !isPro() && rested(v, 'deal') && (deal.everyone || interest || (v.visits || 0) >= 2)) {
       const off = `${deal.percent}% off`;
       const text = interest?.kind === 'pro-preset' && interest.name
@@ -136,7 +156,7 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
     shown = true;
     if (!document.getElementById('hl-nudge-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'hl-nudge-css', textContent: CSS }));
     const el = document.createElement('aside');
-    el.className = `hl-nudge${n.sale ? ' sale' : ''}`;
+    el.className = `hl-nudge${n.sale ? ' sale' : ''}${n.trend ? ' trend' : ''}`;
     el.setAttribute('aria-label', n.title);
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     el.innerHTML = `<button type="button" class="hl-nudge-x" aria-label="Close">×</button>
@@ -144,6 +164,7 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
       <span class="hl-nudge-kicker"><i></i>${esc(n.kicker)}</span>
       <b class="hl-nudge-title">${esc(n.title)}</b>
       <p>${esc(n.text)}</p>
+      ${n.fine ? `<small class="hl-nudge-fine">${esc(n.fine)}</small>` : ''}
       ${n.code ? `<button type="button" class="hl-nudge-code" title="Copy the code, then enter it at checkout">${esc(n.code)}<span data-copy-label>Copy code</span></button><small class="hl-nudge-how">Enter it at checkout.</small>` : ''}
       <div class="hl-nudge-foot"><span class="hl-nudge-clock">${n.ends ? `Ends in <b></b>` : ''}</span><button type="button" class="hl-nudge-go">${esc(n.go)}</button></div>`;
     const clock = el.querySelector('.hl-nudge-clock b');
@@ -181,10 +202,13 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
     };
     addEventListener('scroll', onScroll, { passive: true });
     later(30000);
+    // The trend card comes soon, while it's new to them.
+    if (coastTrendOn() && rested(load(), 'trend')) later(5000);
     // During a sale it comes sooner.
     loadDeal().then((d) => d?.everyone && !isPro() && later(8000));
   } else if (innerWidth >= 760) {
     later(40000);
+    if (coastTrendOn() && rested(load(), 'trend')) later(12000);
     loadDeal().then((d) => d?.everyone && !isPro() && later(20000));
     // A signal (a Pro preset tried, the free exports run out) brings the deal sooner.
     listeners.add(() => dealOn() && !isPro() && later(4000));

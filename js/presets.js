@@ -1555,7 +1555,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
-  { id: 'coast', label: 'Neon coast' },
+  { id: 'coast', label: 'GTA 6 style' },
   { id: 'holiday', label: 'Holiday glow' },
   { id: 'flame', label: 'Velvet flames' },
   { id: 'blooms', label: 'Flower blur' },
@@ -7537,11 +7537,16 @@ export const holidayOn = (now = Date.now()) => now < Date.parse(HOLIDAY.ends);
   } else PRESET_CATEGORIES.splice(PRESET_CATEGORIES.findIndex((c) => c.id === HOLIDAY.id), 1);
 }
 
-// ---- Neon coast, 2026-11-18: a sunset coast after dark. Hot pink and orange skies over the sea,
+// ---- GTA 6 style ("Neon coast"), 2026-11-18: a sunset coast after dark. Hot pink and orange skies over the sea,
 // palm silhouettes, pink clouds, a neon skyline, light trails, pool light through wavy glass and
 // blinds at dusk. The palms are Hueloop's own pictures (pictures/coast-*.webp: silhouettes with a
 // clear sky, drawn in one color over the design, so they take any color).
-export const COAST = { id: 'coast', label: 'Neon coast' };
+// It came out the week a much-awaited game set on such a coast did, and carries that game's name the
+// way people search for it ("GTA 6 style": a look, not Rockstar's own work; the pages say so).
+// `out` is the game's day: the pop-up card says so from then (js/ui/nudge.js), until `until`.
+export const COAST = { id: 'coast', label: 'GTA 6 style', out: '2026-11-19', until: '2026-12-10T00:00:00Z' };
+/** True while the pop-up card for the collection is on. */
+export const coastTrendOn = (now = Date.now()) => now < Date.parse(COAST.until);
 {
   const base = (id) => SCENE_PRESETS.find((p) => p.id === id);
   const jclone = (o) => JSON.parse(JSON.stringify(o));

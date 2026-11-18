@@ -831,6 +831,10 @@ async function main() {
     where: 'studio',
     isPro: () => pro.isPro(),
     open: {
+      trend: () => {
+        setLeftView('presets', true);
+        presetBrowser.setFilter('coast');
+      },
       holiday: () => {
         setLeftView('presets', true);
         presetBrowser.setFilter('holiday');

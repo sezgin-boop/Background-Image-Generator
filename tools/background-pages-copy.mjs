@@ -36,8 +36,8 @@ export const COLLECTIONS = {
     lede: 'Dreamy flowers through a soft, moving lens: cosmos, dahlias and daisies swirling in motion blur on pastel light, for edits, phone wallpapers and soft aesthetic posts.',
   },
   coast: {
-    h1: 'Neon coast backgrounds',
-    lede: 'A sunset coast after dark: hot pink and orange skies over the sea, palm silhouettes in front of a huge low sun, pink clouds, a neon skyline in the bay, light trails, pool light through wavy glass and blinds at dusk. Animated backgrounds for edits, thumbnails, stream scenes and phone wallpapers, in any colors.',
+    h1: 'GTA 6 style backgrounds',
+    lede: 'Backgrounds in the sunset-coast look of GTA 6, for edits, thumbnails and stream scenes about the game (made by Hueloop; not affiliated with Rockstar Games): hot pink and orange skies over the sea, palm silhouettes in front of a huge low sun, pink clouds, a neon skyline in the bay, light trails, pool light through wavy glass and blinds at dusk. All animated and looping, as video, wallpapers or images, in any colors.',
   },
   holiday: {
     h1: 'Holiday backgrounds',
