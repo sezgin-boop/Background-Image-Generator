@@ -380,6 +380,8 @@ for (const p of presets) {
     ? ['Is it free?', `${p.name} is a Pro background. You can open it in the studio and change everything free; downloading it needs Hueloop Pro, which also gives you 4K video, 8K images and no "Made with Hueloop" mark.`]
     : ['Is it free?', `Yes. Open ${p.name} in the studio and download it free as an image or an HD video after a free sign-in; free downloads carry a small "Made with Hueloop" mark. Pro adds 4K video, 8K images and removes the mark.`];
   const faqs = [freeQ, ...FAQ.map(([q, a]) => [q, a.replaceAll('{name}', p.name)])];
+  // A collection named the way people search for it names its backgrounds that way too.
+  if (own && COLLECTIONS[own]?.presetTitle) d.title = COLLECTIONS[own].presetTitle(p.name);
   const colors = p.controls.filter((c) => c.kind === 'color').map((c) => c.label);
   const settings = p.controls.filter((c) => c.kind !== 'color').map((c) => c.label);
   const rel = related(p);
@@ -453,8 +455,9 @@ for (const id of pages) {
   const url = `${SITE}/backgrounds/collection/${id}`;
   const trail = [['Home', '/'], ['Backgrounds', '/backgrounds/'], [catLabel.get(id), '']];
   const free = ps.filter((p) => !p.pro).length;
-  const desc = `${ps.length} ${C.h1.toLowerCase().replace(/ backgrounds$/, '')} backgrounds that move: ${C.lede.charAt(0).toLowerCase()}${C.lede.slice(1)}`.slice(0, 300);
+  const desc = C.desc || `${ps.length} ${C.h1.toLowerCase().replace(/ backgrounds$/, '')} backgrounds that move: ${C.lede.charAt(0).toLowerCase()}${C.lede.slice(1)}`.slice(0, 300);
   const faqs = [
+    ...(C.faq || []),
     ['Are these backgrounds free?', `${free === ps.length ? 'All of them are' : `${free} of the ${ps.length} are`} free to download as an image or an HD video after a free sign-in. ${free === ps.length ? '' : 'The ones marked Pro can be opened and changed free, and downloaded with Hueloop Pro. '}Free downloads carry a small "Made with Hueloop" mark.`],
     ...FAQ.slice(1).map(([q, a]) => [q, a.replace('{name}', 'each background')]),
   ];
@@ -463,7 +466,7 @@ for (const id of pages) {
       mainEntity: { '@type': 'ItemList', numberOfItems: ps.length, itemListElement: ps.map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: p.name, url: `${SITE}/backgrounds/${p.id}` })) } },
     crumbsLd(trail), faqLd(faqs),
   ] };
-  const html = `${head({ title: `${C.h1}: ${ps.length} animated, free to customize | Hueloop`, desc, url, og: { src: `${SITE}${imgOf(ps[0])}`, w: IMG_W, h: IMG_H }, ld })}  <main id="main" class="tp bg">
+  const html = `${head({ title: `${C.title || `${C.h1}: ${ps.length} animated, free to customize`} | Hueloop`, desc, url, og: { src: `${SITE}${imgOf(ps[0])}`, w: IMG_W, h: IMG_H }, ld })}  <main id="main" class="tp bg">
 ${crumbs(trail)}    <header class="tp-hero">
       <p class="eyebrow">${ps.length} backgrounds · all animated</p>
       <h1>${esc(C.h1)}</h1>

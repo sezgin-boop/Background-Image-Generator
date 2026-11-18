@@ -12,6 +12,8 @@
 //   --out=<folder>                                    somewhere else
 //   --art=<folder>                                    a picture a reel names under `art` (not Hueloop's,
 //                                                     not kept in this repo): served from that folder
+//   --repeat=<minutes>                                a wide 'wallpaper' reel played over and over into a
+//                                                     <name>-<minutes>min.mp4 (needs ffmpeg; nothing redrawn)
 //   --bg=0.67                                         backgrounds drawn smaller and scaled up: much
 //                                                     quicker without a graphics chip (words stay sharp)
 
@@ -19,6 +21,7 @@ import { chromium } from 'playwright';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+import { execFileSync } from 'child_process';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
@@ -86,6 +89,15 @@ for (const name of names) {
     const file = path.join(OUT, `${name}-caption.txt`);
     fs.writeFileSync(file, `${native.caption}\n`);
     files.push(file);
+  }
+  // A long loop for YouTube: the one loop, played over and over, copied as it is (no new drawing).
+  const minutes = Number(arg('repeat'));
+  if (minutes > 0 && native?.kind === 'wallpaper' && !at) {
+    const one = files.find((f) => f.endsWith('.mp4'));
+    const long = one.replace(/\.mp4$/, `-${minutes}min.mp4`);
+    const times = Math.ceil((minutes * 60) / res.seconds);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-stream_loop', String(times - 1), '-i', one, '-c', 'copy', '-movflags', '+faststart', long]);
+    files.push(long);
   }
   console.log(`\r${name}: ${res.seconds.toFixed(1)} s reel, made in ${Math.round((Date.now() - t0) / 1000)} s\n  ${files.map((f) => path.relative(process.cwd(), f)).join('\n  ')}`);
   await ctx.close();
