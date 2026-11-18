@@ -6,12 +6,13 @@
 <!-- A sale carousel (Black Friday) made to run as a paid ad, drawn here and saved slide by slide by
      tools/make-sale.mjs:
      /tools/posts/sale.html?name=Black%20Friday&percent=30&ends=2026-11-27T00:00:00Z[&size=tiktok]
-     People who see an ad don't know Hueloop yet, so the first slide says what it is next to the
-     offer. 01 the offer (the glass "%"), 02 the Pro looks (a mosaic), 03 4K loops for edits (an
-     editor with a player and a timeline), 04 wallpapers for every screen (a desktop and a phone),
-     05 any color, 06 Free vs Pro, 07 the ask: see the sale on hueloop.app. No prices and no code:
-     the site shows both, with the code to copy. The backgrounds are drawn by Hueloop's renderer;
-     the end date is a date, so the ad stays true whenever it runs. -->
+     People who see an ad don't know Hueloop yet, so every slide says plainly what it is and what
+     they get. 01 the offer (the glass "%"), 02 what Hueloop is (all its backgrounds, a mosaic),
+     03 what you get with Pro (the home page's cards, with what Free gives), 04 who it's for and why,
+     05 the plugins (Premiere Pro, After Effects, Claude, Figma), 06 any color, 07 the ask: three
+     steps to start free and the sale on hueloop.app. No prices and no code: the site shows both,
+     with the code to copy. The backgrounds are drawn by Hueloop's renderer; the end date is a date,
+     so the ad stays true whenever it runs. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800;900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
   :root { --ink: #f6f4f0; --muted: rgba(246, 244, 240, 0.7); --gold: linear-gradient(100deg, #fff4dc 0%, #ffd28a 35%, #ff8a6b 68%, #ff4d8d 100%);
@@ -59,7 +60,7 @@
   .s1 .sub { position: relative; margin: 0; font: 800 46px/1.1 Outfit, sans-serif; letter-spacing: -0.02em; }
   .s1 .sub span { display: block; margin-top: 12px; font: 400 29px/1.35 Inter, sans-serif; letter-spacing: 0; color: var(--muted); }
 
-  /* 02 the Pro looks: a mosaic, one big and the rest small */
+  /* 02 the backgrounds: a mosaic, one big and the rest small */
   .mosaic { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 14px; width: 100%; height: 100%; }
   .mosaic figure { position: relative; margin: 0; overflow: hidden; border-radius: 22px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14), 0 20px 50px rgba(0, 0, 0, 0.45); }
   .mosaic figure.big { grid-column: span 2; grid-row: span 2; border-radius: 28px; }
@@ -68,57 +69,49 @@
   .mosaic .tag { right: 12px; top: 12px; font-size: 13px; padding: 5px 8px; }
   .mosaic .big .tag { right: 18px; top: 18px; font-size: 16px; padding: 7px 11px; }
 
-  /* 03 the editor: a player with a title over the loop, and a timeline under it */
-  .editor { width: 100%; border-radius: 26px; overflow: hidden; background: #0d0b12; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14), 0 40px 90px rgba(0, 0, 0, 0.6); }
-  .ed-top { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 18px; background: #16131c; }
-  .ed-top i { width: 12px; height: 12px; border-radius: 50%; background: #3a3542; }
-  .ed-top span { margin-left: 12px; font: 500 16px/1 'JetBrains Mono', monospace; color: rgba(246, 244, 240, 0.55); }
-  .player { position: relative; aspect-ratio: 16 / 9; }
-  .player .title { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font: 800 64px/0.95 Outfit, sans-serif; letter-spacing: -0.03em; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.45); }
-  .player .title small { display: block; margin-top: 12px; font: 500 22px/1 Inter, sans-serif; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.85; }
-  .player .tag { right: 16px; top: 16px; }
-  .tl { position: relative; padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 8px; background: #110e16; }
-  .track { position: relative; height: 34px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
-  .clip { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; }
-  .clip.loop { display: flex; align-items: center; padding-left: 12px; font: 700 14px/1 'JetBrains Mono', monospace; color: #170a06; background: linear-gradient(90deg, #ff4d8d, #ff8a6b 30%, #ffd28a 55%, #ff8a6b 80%, #ff4d8d); }
-  .clip.t { background: #7c5cff; } .clip.a { background: #2ee6a6; opacity: 0.7; }
-  .head { position: absolute; top: 8px; bottom: 10px; left: 38%; width: 3px; border-radius: 2px; background: #ff4d6d; box-shadow: 0 0 10px #ff4d6d; }
+  /* 03 what you get with Pro, and 04 who it's for: cards with an icon */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 16px; width: 100%; height: 100%; }
+  .card { display: flex; flex-direction: column; gap: 10px; padding: 26px 26px 24px; border-radius: 26px; background: rgba(14, 11, 18, 0.62); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.12), 0 24px 60px rgba(0, 0, 0, 0.35); backdrop-filter: blur(16px); }
+  .ico { font-style: normal; display: grid; place-items: center; width: 60px; height: 60px; flex: none; border-radius: 17px; font: 900 22px/1 Outfit, sans-serif; color: #2a1206;
+    background: linear-gradient(140deg, #fff1d6, #ffd28a 50%, #ff9a7a); box-shadow: 0 10px 26px rgba(255, 140, 90, 0.3); }
+  .ico svg { width: 30px; height: 30px; fill: none; stroke: #2a1206; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .card b { margin-top: 6px; font: 700 31px/1.15 Inter, sans-serif; letter-spacing: -0.01em; }
+  .card .d { font: 400 23px/1.35 Inter, sans-serif; color: var(--muted); }
+  .card small { margin-top: auto; padding-top: 6px; font: 500 19px/1.2 Inter, sans-serif; color: rgba(246, 244, 240, 0.48); }
+  .whys { display: flex; flex-wrap: wrap; gap: 12px; }
+  .why { display: inline-flex; align-items: center; gap: 10px; padding: 13px 18px; border-radius: 999px; font: 600 22px/1 Inter, sans-serif; background: rgba(14, 11, 18, 0.6); box-shadow: inset 0 0 0 1.5px rgba(255, 210, 138, 0.4); }
+  .why i { font-style: normal; color: #ffd28a; }
 
-  /* 04 a desktop and a phone */
-  .screens { position: relative; width: 100%; height: 100%; }
-  .monitor { position: absolute; left: 0; top: 6%; width: 78%; }
-  .monitor .glass { aspect-ratio: 16 / 10; border-radius: 22px; overflow: hidden; border: 14px solid #0d0b12; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.16), 0 40px 90px rgba(0, 0, 0, 0.6); }
-  .monitor .stand { width: 26%; height: 70px; margin: 0 auto; background: linear-gradient(180deg, #1a1720, #0d0b12); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); }
-  .phone { position: absolute; right: 0; bottom: 0; height: 100%; aspect-ratio: 9 / 19.5; border-radius: 52px; overflow: hidden; border: 12px solid #0d0b12; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.2), 0 40px 90px rgba(0, 0, 0, 0.7); }
-  .phone .time { position: absolute; left: 0; right: 0; top: 13%; text-align: center; font: 300 96px/1 Inter, sans-serif; letter-spacing: -0.03em; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.35); }
-  .phone .date { position: absolute; left: 0; right: 0; top: 8.5%; text-align: center; font: 600 17px/1 Inter, sans-serif; opacity: 0.9; }
-  .phone .notch { position: absolute; left: 50%; top: 16px; width: 34%; height: 30px; translate: -50% 0; border-radius: 20px; background: #000; }
-  .screens .tag.t1 { left: 18px; top: calc(6% + 26px); } .screens .tag.t2 { right: 24px; bottom: 30px; }
+  /* 05 the plugins: an app's icons, what it does, and Claude asked in the panel */
+  .apps { display: flex; flex-direction: column; gap: 18px; width: 100%; height: 100%; justify-content: center; }
+  .app { display: flex; align-items: center; gap: 26px; padding: 28px 30px; border-radius: 28px; background: rgba(14, 11, 18, 0.62); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.12), 0 24px 60px rgba(0, 0, 0, 0.35); backdrop-filter: blur(16px); }
+  .app b { display: block; font: 800 36px/1.1 Outfit, sans-serif; letter-spacing: -0.02em; }
+  .app small { display: block; margin-top: 8px; font: 400 23px/1.35 Inter, sans-serif; color: var(--muted); }
+  .logos { flex: none; display: flex; gap: 10px; }
+  .lg { position: relative; overflow: hidden; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 21px; box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+  .lg img { position: absolute; top: -10px; left: -10px; width: 104px; height: 104px; max-width: none; }
+  .lg.ae { background: #00005b; } .lg.pr { background: #2e001f; }
+  .lg.figma { background: #1e1e1e; } .lg.figma svg { width: 34px; height: 51px; }
+  .lg.claude { background: #f4efe6; } .lg.claude svg { width: 52px; height: 52px; }
+  .ask { margin-top: 14px; display: inline-block; padding: 12px 18px; border-radius: 16px; font: 500 22px/1.2 Inter, sans-serif; color: #f6f4f0; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+  .ask em { font-style: normal; color: #ffd28a; }
 
-  /* 05 any color */
+  /* 06 any color */
   .recolor { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 14px; }
   .recolor .big { flex: 1; min-height: 0; border-radius: 24px; overflow: hidden; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.16), 0 30px 70px rgba(0, 0, 0, 0.5); }
   .recolor .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
   .recolor .sw { position: relative; aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14); }
   .recolor .sw span { position: absolute; left: 8px; bottom: 8px; padding: 5px 8px; border-radius: 8px; font: 600 15px/1 Inter, sans-serif; background: rgba(8, 6, 10, 0.55); }
 
-  /* 06 Free vs Pro */
-  .cmp { width: 100%; border-radius: 28px; overflow: hidden; background: rgba(12, 10, 16, 0.6); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.14); backdrop-filter: blur(16px); }
-  .cmp .r { display: grid; grid-template-columns: 1.15fr 1fr 1.2fr; align-items: center; min-height: 92px; padding: 0 28px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-  .cmp .r:first-child { border-top: 0; min-height: 70px; font: 700 18px/1 Inter, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-  .cmp .r:first-child span:last-child { color: #ffd28a; }
-  .cmp b { font: 700 27px/1.2 Inter, sans-serif; }
-  .cmp .f { font: 500 24px/1.25 Inter, sans-serif; color: rgba(246, 244, 240, 0.5); }
-  .cmp .p { justify-self: start; font: 800 28px/1.15 Outfit, sans-serif; }
-
-  /* 07 the ask: three looks fanned out, and the address */
-  .s7 .shade { background: linear-gradient(180deg, rgba(5, 3, 7, 0.55), rgba(5, 3, 7, 0.3) 40%, rgba(5, 3, 7, 0.85)); }
-  .s7 .vis { flex-direction: column; gap: 44px; }
-  .fan { position: relative; width: 100%; flex: 1; min-height: 0; }
-  .fan figure { position: absolute; top: 50%; left: 50%; height: 88%; aspect-ratio: 4 / 5; margin: 0; overflow: hidden; border-radius: 28px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.18), 0 40px 90px rgba(0, 0, 0, 0.6); }
-  .fan figure:nth-child(1) { translate: -100% -48%; rotate: -8deg; height: 78%; }
-  .fan figure:nth-child(2) { translate: -50% -52%; z-index: 2; height: 94%; }
-  .fan figure:nth-child(3) { translate: 0% -48%; rotate: 8deg; height: 78%; }
+  /* 07 the ask: three steps, and the address */
+  .s7 .shade { background: linear-gradient(180deg, rgba(5, 3, 7, 0.6), rgba(5, 3, 7, 0.35) 40%, rgba(5, 3, 7, 0.85)); }
+  .s7 .vis { flex-direction: column; gap: 40px; }
+  .steps { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+  .step { display: flex; align-items: center; gap: 24px; padding: 24px 28px; border-radius: 26px; background: rgba(14, 11, 18, 0.6); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.12); backdrop-filter: blur(16px); }
+  .step .n { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 50%; font: 900 30px/1 Outfit, sans-serif; color: #2a1206; background: linear-gradient(140deg, #fff1d6, #ffd28a 50%, #ff9a7a); }
+  .step .th { flex: none; width: 120px; height: 84px; border-radius: 16px; overflow: hidden; margin-left: auto; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14); }
+  .step b { display: block; font: 800 34px/1.1 Outfit, sans-serif; letter-spacing: -0.02em; }
+  .step small { display: block; margin-top: 6px; font: 400 22px/1.3 Inter, sans-serif; color: var(--muted); }
   .url { display: inline-flex; align-items: center; gap: 18px; padding: 26px 40px; border-radius: 999px; font: 800 46px/1 Outfit, sans-serif; letter-spacing: -0.02em; color: #170a06;
     background: linear-gradient(100deg, #fff1d6, #ffd28a 45%, #ff9a7a 80%, #ff6f91); box-shadow: 0 24px 70px rgba(255, 120, 80, 0.35); }
   .url span { font: 600 30px/1 Inter, sans-serif; letter-spacing: 0; }
@@ -132,8 +125,10 @@
   .tt .s1 .sub { font-size: 40px; }
   .tt .s1 .sub span { font-size: 26px; }
   .tt .pct { width: 680px; top: 36%; }
-  .tt .cmp .r { min-height: 80px; padding: 0 22px; }
-  .tt .cmp b { font-size: 23px; } .tt .cmp .f { font-size: 21px; } .tt .cmp .p { font-size: 24px; }
+  .tt .card { padding: 22px 20px 20px; gap: 8px; } .tt .card b { font-size: 26px; } .tt .card .d { font-size: 20px; } .tt .card small { font-size: 17px; }
+  .tt .ico { width: 52px; height: 52px; } .tt .why { font-size: 19px; padding: 11px 15px; }
+  .tt .app { padding: 24px 24px; gap: 20px; } .tt .app b { font-size: 31px; } .tt .app small { font-size: 21px; } .tt .lg { width: 72px; height: 72px; } .tt .lg img { top: -9px; left: -9px; width: 90px; height: 90px; } .tt .ask { font-size: 19px; }
+  .tt .step { padding: 20px 22px; } .tt .step b { font-size: 29px; } .tt .step small { font-size: 20px; } .tt .step .th { width: 96px; height: 70px; }
   .tt .url { font-size: 40px; padding: 22px 34px; } .tt .url span { font-size: 26px; }
 </style>
 </head>
@@ -157,13 +152,35 @@
   const WM = '<div class="wm">huelo<span class="o">o</span>p</div>';
   const until = ends ? new Date(ends - 1).toLocaleDateString('en', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
   const proCount = Math.floor(SCENE_PRESETS.filter((p) => p.pro).length / 10) * 10;
+  const allCount = Math.floor(SCENE_PRESETS.length / 10) * 10;
   const total = 7;
+  const svg = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
+  // What you get with Pro: as on the home page (index.html, "What you get with Pro").
+  const GETS = [
+    ['∞', 'Unlimited exports', 'As many videos, images and GIFs as you need', '3 a day'],
+    ['4K', '4K video at 60 fps', 'Seamless loops for edits, Reels and streams', '1080p, 30 fps'],
+    ['8K', '8K images, any size', 'Wallpapers for phones, desktops and print', 'up to 4K'],
+    ['★', `Every Pro look`, `${proCount}+ premium backgrounds, and every new one`, 'with a watermark'],
+    [svg('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'), 'Live wallpapers', 'Moving desktops on Mac and Windows, OBS scenes', 'not included'],
+    ['</>', 'Code & AI prompts', 'CSS, React and SwiftUI, ready to paste', 'preview only'],
+  ].map(([i, t, d, f]) => [i.startsWith('<svg') ? i : esc(i), esc(t), esc(d), esc(f)]);
+  // Who it's for, and what each of them makes with it.
+  const WHO = [
+    [svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4-2.5z"/>'), 'Video editors', 'Intros, titles and lower thirds'],
+    [svg('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'), 'Content creators', 'Reels, TikToks and YouTube that stand out'],
+    [svg('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>'), 'Designers', 'Posters, brand visuals and Figma frames'],
+    [svg('<circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.5 6.5 0 0 0 0 9M16.5 7.5a6.5 6.5 0 0 1 0 9M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8"/>'), 'Streamers', 'Moving scenes for Twitch and YouTube'],
+    [svg('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'), 'Developers', 'Website heroes in CSS, React and SwiftUI'],
+    [svg('<rect x="3" y="4" width="13" height="10" rx="1.5"/><rect x="15" y="8" width="6" height="12" rx="1.5"/><path d="M7 18h5"/>'), 'Everyone', 'Phone and desktop wallpapers that move'],
+  ];
+  const FIGMA = '<svg viewBox="0 0 200 300"><path fill="#0acf83" d="M50 300c27.6 0 50-22.4 50-50v-50H50c-27.6 0-50 22.4-50 50s22.4 50 50 50z"/><path fill="#a259ff" d="M0 150c0-27.6 22.4-50 50-50h50v100H50c-27.6 0-50-22.4-50-50z"/><path fill="#f24e1e" d="M0 50C0 22.4 22.4 0 50 0h50v100H50C22.4 100 0 77.6 0 50z"/><path fill="#ff7262" d="M100 0h50c27.6 0 50 22.4 50 50s-22.4 50-50 50h-50V0z"/><path fill="#1abcfe" d="M200 150c0 27.6-22.4 50-50 50s-50-22.4-50-50 22.4-50 50-50 50 22.4 50 50z"/></svg>';
+  const CLAUDE = '<svg viewBox="0 0 24 24"><path d="M13.60 11.93L20.58 11.64M13.36 12.85L19.11 16.45M12.79 13.39L16.51 19.96M12.17 13.59L13.01 21.47M11.36 13.47L8.26 20.54M10.70 12.94L5.17 16.95M10.40 12.03L1.65 12.19M10.55 11.33L4.03 8.31M11.24 10.59L6.95 2.61M12.03 10.40L12.17 2.77M12.95 10.71L16.96 5.32M13.45 11.32L20.11 8.21" fill="none" stroke="#d97757" stroke-width="2.3" stroke-linecap="round"/></svg>';
   const bar = (i) => `<div class="bar">${WM}${i === 1 ? `<span class="live"><i></i>${esc(name)}</span>` : `<span class="page">${String(i).padStart(2, '0')} / ${String(total).padStart(2, '0')}</span>`}</div>`;
   const head = (k, h, lead) => `<div><p class="kick">${k}</p><h2 style="margin-top:14px">${h}</h2>${lead ? `<p class="lead" style="margin-top:18px">${lead}</p>` : ''}</div>`;
   // The mosaic: the first is the big one; Instagram shows six (3 × 3 cells), TikTok nine (3 × 4).
   const LOOKS = [['spectrum-eclipse', 'Spectrum Eclipse'], ['molten-silk', 'Molten Silk'], ['fluted-orchid', 'Orchid Glass'], ['stage-lights', 'Stage Lights'], ['ember-mirror', 'Ember Mirror'], ['lumen-rose-reeds', 'Rose Reeds'],
     ['solar-rise', 'Solar Rise'], ['galaxy', 'Galaxy'], ['chromatic-eclipse', 'Chromatic Eclipse']];
-  const tile = ([id, n], i) => `<figure class="${i ? '' : 'big'}"><canvas class="fill" data-look="${id}" data-w="${i ? 480 : 960}" data-h="${i ? 400 : 800}"></canvas><span class="tag">PRO</span><figcaption>${esc(n)}</figcaption></figure>`;
+  const tile = ([id, n], i) => `<figure class="${i ? '' : 'big'}"><canvas class="fill" data-look="${id}" data-w="${i ? 480 : 960}" data-h="${i ? 400 : 800}"></canvas>${P(id).pro ? '<span class="tag">PRO</span>' : ''}<figcaption>${esc(n)}</figcaption></figure>`;
 
   document.body.insertAdjacentHTML('beforeend', `
   <section class="slide s1" data-bg="hol-mulled-wine"><canvas class="bg"></canvas><div class="shade"></div>
@@ -178,64 +195,53 @@
   </section>
   <section class="slide" data-bg="spectrum-eclipse" data-soft><canvas class="bg soft"></canvas>
     <div class="frame">${bar(2)}
-      ${head('Every look', `<span class="g">${proCount}+</span> Pro backgrounds`, 'Glass, light, flames, eclipses and more. Every one moves, loops and takes any color.')}
+      ${head('What is Hueloop?', `<span class="g">${allCount}+</span> moving backgrounds`, 'Pick one, make it your colors and download it as a 4K video loop, a wallpaper or an image. All in your browser.')}
       <div class="vis"><div class="mosaic">${LOOKS.slice(0, TT ? 9 : 6).map(tile).join('')}</div></div>
-      <p class="note">Try any of them free on hueloop.app</p>
+      <p class="note">Free to try · ${proCount}+ of them are Pro</p>
     </div>
   </section>
   <section class="slide" data-bg="molten-silk" data-soft><canvas class="bg soft"></canvas>
     <div class="frame">${bar(3)}
-      ${head('For your edits', 'Unlimited <span class="g">4K loops</span>', 'Seamless moving backgrounds for intros, titles, Reels, TikToks and streams. 60 fps, no jump at the loop.')}
-      <div class="vis"><div class="editor">
-        <div class="ed-top"><i></i><i></i><i></i><span>intro.mp4 · 3840 × 2160 · 60 fps</span></div>
-        <div class="player"><canvas class="fill" data-look="spectrum-eclipse" data-w="960" data-h="540"></canvas><div class="title"><div>YOUR TITLE<small>Chapter one</small></div></div><span class="tag">4K · 60 FPS</span></div>
-        <div class="tl"><div class="track"><span class="clip t" style="left:4%;width:30%"></span><span class="clip t" style="left:52%;width:22%"></span></div>
-          <div class="track"><span class="clip loop" style="left:0;width:100%">∞ hueloop · spectrum-eclipse · 4K loop</span></div>
-          <div class="track"><span class="clip a" style="left:0;width:88%"></span></div><span class="head"></span></div>
-      </div></div>
-      <p class="note"><b>Free</b> 1080p · 30 fps · 3 exports a day</p>
+      ${head('Unlock everything', 'What you get <span class="serif">with</span> <span class="g">Pro</span>', '')}
+      <div class="vis"><div class="cards">${GETS.map(([ic, t, d, f]) => `<div class="card"><i class="ico">${ic}</i><b>${t}</b><span class="d">${d}</span><small>Free: ${f}</small></div>`).join('')}</div></div>
+      <p class="note">Personal and commercial use · no watermark</p>
     </div>
   </section>
-  <section class="slide" data-bg="fluted-orchid" data-soft><canvas class="bg soft"></canvas>
+  <section class="slide" data-bg="stage-lights" data-soft><canvas class="bg soft"></canvas>
     <div class="frame">${bar(4)}
-      ${head('For your screens', 'Wallpapers for <span class="g">every screen</span>', '8K images at any size: phone, tablet, desktop, even print. Or a live wallpaper that moves.')}
-      <div class="vis"><div class="screens">
-        <div class="monitor"><div class="glass"><canvas class="fill" data-look="fluted-orchid" data-w="960" data-h="600"></canvas></div><div class="stand"></div></div>
-        <div class="phone"><canvas class="fill" data-look="hol-mulled-wine" data-w="390" data-h="845"></canvas><span class="notch"></span><span class="date">Friday, November 27</span><span class="time">9:41</span></div>
-        <span class="tag t1">8K</span><span class="tag t2">LIVE</span>
+      ${head('Who it’s for', 'Made for <span class="g">creators</span>', '')}
+      <div class="vis"><div class="cards">${WHO.map(([ic, t, d]) => `<div class="card"><i class="ico">${ic}</i><b>${t}</b><span class="d">${d}</span></div>`).join('')}</div></div>
+      <div class="whys"><span class="why"><i>✓</i>Pay once, keep it forever</span><span class="why"><i>✓</i>Every new look included</span><span class="why"><i>✓</i>Use it for clients</span></div>
+    </div>
+  </section>
+  <section class="slide" data-bg="cosmic-molten-glow" data-soft><canvas class="bg soft"></canvas>
+    <div class="frame">${bar(5)}
+      ${head('Works where you work', 'Right inside <span class="g">your apps</span>', 'Free plugins, so you never leave your project.')}
+      <div class="vis"><div class="apps">
+        <div class="app"><span class="logos"><span class="lg pr"><img src="/icons/apps/premiere-pro.png" alt=""></span><span class="lg ae"><img src="/icons/apps/after-effects.png" alt=""></span></span><div><b>Premiere Pro &amp; After Effects</b><small>Pick a background in the panel: it lands in your sequence or comp as a seamless loop.</small></div></div>
+        <div class="app"><span class="logos"><span class="lg claude">${CLAUDE}</span></span><div><b>Works with Claude</b><small>Just ask, and Claude makes the change for you:</small><span class="ask">“<em>darker, teal and orange, slower</em>”</span></div></div>
+        <div class="app"><span class="logos"><span class="lg figma">${FIGMA}</span></span><div><b>Figma</b><small>Fill any frame with a background, at the frame’s own size.</small></div></div>
       </div></div>
-      <p class="note"><b>Free</b> up to 4K, no live wallpapers</p>
+      <p class="note">Mac and Windows · hueloop.app/plugins</p>
     </div>
   </section>
   <section class="slide" data-bg="ember-mirror" data-soft><canvas class="bg soft"></canvas>
-    <div class="frame">${bar(5)}
+    <div class="frame">${bar(6)}
       ${head('Made yours', 'Any color, <span class="serif">in one tap</span>', 'Match your brand, your video or your mood. Every background, every color.')}
       <div class="vis"><div class="recolor"><div class="big"><canvas class="fill" data-look="ember-mirror" data-w="960" data-h="540"></canvas></div>
         <div class="row">${[0, 1, 2, 3, 4].map((k) => `<div class="sw"><canvas class="fill" data-var="${k}" data-of="ember-mirror"></canvas></div>`).join('')}</div></div></div>
       <p class="note">Then export it as a loop, a wallpaper or an image</p>
     </div>
   </section>
-  <section class="slide" data-bg="cosmic-molten-glow" data-soft><canvas class="bg soft"></canvas>
-    <div class="frame">${bar(6)}
-      ${head('Side by side', 'Free <span class="serif">vs</span> <span class="g">Pro</span>', '')}
-      <div class="vis"><div class="cmp">
-        <div class="r"><span></span><span>Free</span><span>Pro</span></div>
-        <div class="r"><b>Exports</b><span class="f">3 a day</span><span class="p g">Unlimited</span></div>
-        <div class="r"><b>Video</b><span class="f">1080p · 30 fps</span><span class="p g">4K · 60 fps</span></div>
-        <div class="r"><b>Images</b><span class="f">Up to 4K</span><span class="p g">8K, any size</span></div>
-        <div class="r"><b>Pro looks</b><span class="f">Watermarked</span><span class="p g">All ${proCount}+</span></div>
-        <div class="r"><b>Live wallpapers</b><span class="f">—</span><span class="p g">Mac, Windows, OBS</span></div>
-        <div class="r"><b>Code &amp; AI prompts</b><span class="f">Preview</span><span class="p g">Copy &amp; download</span></div>
-        <div class="r"><b>Watermark</b><span class="f">On Pro looks</span><span class="p g">Never</span></div>
-      </div></div>
-      <p class="note">Personal and commercial use, on every plan</p>
-    </div>
-  </section>
   <section class="slide s7" data-bg="hol-mulled-wine" data-t="2"><canvas class="bg"></canvas><div class="shade"></div>
     <div class="frame">${bar(7)}
-      ${head(`${esc(name)}${until ? ` · until ${esc(until)}` : ''}`, `<span class="g">${percent}% off</span> Pro`, 'Every background, every size, no limits. Start free, then see the sale on the site.')}
+      ${head(`${esc(name)}${until ? ` · until ${esc(until)}` : ''}`, 'Try it free, <span class="g">today</span>', 'Three steps, a minute each.')}
       <div class="vis">
-        <div class="fan"><figure><canvas class="fill" data-look="molten-silk" data-w="480" data-h="600"></canvas></figure><figure><canvas class="fill" data-look="spectrum-eclipse" data-w="560" data-h="700"></canvas></figure><figure><canvas class="fill" data-look="fluted-orchid" data-w="480" data-h="600"></canvas></figure></div>
+        <div class="steps">
+          <div class="step"><span class="n">1</span><div><b>Open hueloop.app</b><small>No download, no credit card</small></div><span class="th"><canvas class="fill" data-look="fluted-orchid" data-w="240" data-h="168"></canvas></span></div>
+          <div class="step"><span class="n">2</span><div><b>Make it yours</b><small>Pick a background, change its colors</small></div><span class="th"><canvas class="fill" data-look="spectrum-eclipse" data-w="240" data-h="168"></canvas></span></div>
+          <div class="step"><span class="n">3</span><div><b>Get Pro ${percent}% off</b><small>The code is on the site${until ? `, until ${esc(until)}` : ''}</small></div><span class="th"><canvas class="fill" data-look="molten-silk" data-w="240" data-h="168"></canvas></span></div>
+        </div>
         <div class="url">hueloop.app <span>→</span></div>
       </div>
     </div>
@@ -267,6 +273,7 @@
     c.parentElement.insertAdjacentHTML('beforeend', `<span>${v ? esc(v.name) : 'Original'}</span>`);
   }
   window.__pro = proCount;
+  window.__all = allCount;
   window.__slides = document.querySelectorAll('.slide').length;
   window.__ready = true;
 </script>

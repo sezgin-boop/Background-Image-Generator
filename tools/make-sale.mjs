@@ -1,8 +1,9 @@
 // Makes the sale ad (tools/posts/sale.html): seven slides for a sale (Black Friday) made to run as a
-// paid ad: the offer with what Hueloop is, the Pro looks, 4K loops for edits, wallpapers for every
-// screen, any color, Free vs Pro, and the ask (see the sale on hueloop.app). No prices and no code:
-// the site shows both. 1080 × 1350 for Instagram / Facebook and 1080 × 1920 for TikTok, with the ad
-// text (AD.txt: primary text, headline, a headline per card, TikTok's text, the link), into
+// paid ad, each saying plainly what Hueloop is and what people get: the offer, all the backgrounds,
+// what you get with Pro, who it's for and why, the plugins (Premiere Pro, After Effects, Claude,
+// Figma), any color, and three steps to start free (the sale is on hueloop.app). No prices and no
+// code: the site shows both. 1080 × 1350 for Instagram / Facebook and 1080 × 1920 for TikTok, with
+// the ad text (AD.txt: primary text, headline, a headline per card, TikTok's text, the link), into
 // tools/posts/out/sale-<code>/ and sale-<code>-tiktok/, each with a zip.
 //
 //   node tools/make-sale.mjs --name="Black Friday" --percent=30 --code=BLACKFRIDAY --ends=2026-11-27T00:00:00Z
@@ -43,13 +44,14 @@ Link: https://hueloop.app/?utm_source=ads&utm_campaign=${CODE.toLowerCase()}#sal
 Button: Learn more
 
 Primary text (Instagram / Facebook):
-Moving backgrounds for your videos, Reels and screens 🎬
+${'${ALL}'}+ moving backgrounds for your videos, Reels and screens 🎬
 Hueloop Pro is ${PERCENT}% off for ${NAME}${until ? `, until ${until}` : ''}.
 
 ∞ Unlimited exports
 🎬 4K loops at 60 fps for your edits
 🖥 8K and live wallpapers
 ✨ ${'${PRO}'}+ Pro looks, in any color
+🧩 Free plugins for Premiere Pro, After Effects (with Claude) and Figma
 
 Start free on hueloop.app
 
@@ -58,12 +60,12 @@ Description: ${NAME}${until ? `, until ${until}` : ''}
 
 Card headlines (one per slide, carousel ads):
 1  ${PERCENT}% off Hueloop Pro
-2  ${'${PRO}'}+ moving backgrounds
-3  4K loops for your edits
-4  Wallpapers for every screen
-5  Any color, in one tap
-6  Free vs Pro
-7  See the sale on hueloop.app
+2  ${'${ALL}'}+ moving backgrounds
+3  What you get with Pro
+4  Made for creators
+5  Plugins for Premiere, AE & Figma
+6  Any color, in one tap
+7  Try it free on hueloop.app
 
 TikTok ad text:
 Moving backgrounds for your edits and screens. Hueloop Pro is ${PERCENT}% off${until ? ` until ${until.replace(/^(\w{3})\w*/, '$1')}` : ''} 🖤
@@ -90,9 +92,9 @@ for (const TT of [false, true]) {
     await page.screenshot({ path: path.join(dir, file), type: 'jpeg', quality: 94, timeout: 300000 });
     files.push(file);
   }
-  const pro = String(await page.evaluate(() => window.__pro));
+  const [pro, all] = (await page.evaluate(() => [window.__pro, window.__all])).map(String);
   await page.close();
-  fs.writeFileSync(path.join(dir, 'AD.txt'), caption.replaceAll('${PRO}', pro));
+  fs.writeFileSync(path.join(dir, 'AD.txt'), caption.replaceAll('${PRO}', pro).replaceAll('${ALL}', all));
   files.push('AD.txt');
   const base = `Hueloop-${NAME.replace(/[^A-Za-z0-9]+/g, '-')}-${TT ? 'TikTok' : 'Instagram'}`;
   const zip = zipStore(files.map((f) => ({ name: `${base}/${f}`, data: new Uint8Array(fs.readFileSync(path.join(dir, f))) })));
