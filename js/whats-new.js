@@ -9,13 +9,13 @@ export const RELEASES = [
   {
     id: '2026-11-18-fit',
     date: '2026-11-18',
-    title: 'Stories show the whole design',
-    summary: 'On a story or a phone wallpaper, a background made wide is now seen whole across the width, not cut down to its middle. Fill is one tap away.',
+    title: 'Stories keep what matters',
+    summary: 'On a story or a phone wallpaper, a title, a glass card or a round object is no longer cut at the sides: the design zooms out just as far as it needs. Fit and Fill are one tap away.',
     items: [
       {
-        icon: 'phone', tone: 'violet', title: 'Fit for stories',
-        short: 'A wide design keeps all of itself on a tall canvas: the eclipse stays round, a title fits.',
-        text: 'Switch a background to Story or another tall size and it used to keep its height and lose its sides: a circle ran off the edges and a title was cut to its middle letters. Now the design is fitted to the width, with more of it above and below, and a line of text wider than the canvas is made smaller to fit. Plain gradients still fill the whole screen. To go back to the old look, pick Fill under Canvas › Tall canvas (Size on phones). Backgrounds made for phones still fill the screen as they were made. It’s the same drawing, scaled, so nothing gets slower.',
+        icon: 'phone', tone: 'violet', title: 'Stories keep what matters',
+        short: 'On a tall canvas a title, a glass card or a round object is no longer cut at the sides.',
+        text: 'Switch a background to Story or another tall size and it used to keep its height and lose its sides: an eclipse ran off the edges and a title was cut to its middle letters. Now the design zooms out just as far as its own content needs (a title, a glass card, a planet), and everything else fills the screen as before. Under Canvas › Tall canvas (Size on phones) you can pick Fit to see the whole wide design, or Fill for the old look. It’s the same drawing, scaled, so nothing gets slower.',
         try: { type: 'section', id: 'canvas', label: 'Open Canvas' },
       },
       {

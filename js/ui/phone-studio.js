@@ -761,14 +761,14 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
     }));
     const dims = h('p', { class: 'ph-note' });
     // A tall size: the whole design across the width (Fit) or its middle, filling the height (Fill).
-    const frameSeg = h('div', { class: 'ph-seg' }, [['fit', 'Fit the design'], ['fill', 'Fill the screen']].map(([v, label]) =>
+    const frameSeg = h('div', { class: 'ph-seg' }, [['auto', 'Auto'], ['fit', 'Fit the design'], ['fill', 'Fill the screen']].map(([v, label]) =>
       h('button', { type: 'button', 'data-v': v, onclick: () => { store.update((s) => { s.canvas.frame = v; }, { path: 'canvas' }); store.commit(); } }, h('span', null, label))));
     sizeSync = () => {
       const { width: w, height: hh } = store.state.canvas;
       [...row.children].forEach((b) => b.classList.toggle('active', b.dataset.id === store.state.canvas.preset));
       dims.textContent = `${w} × ${hh} pixels. More sizes in All settings.`;
       frameSeg.hidden = !(hh > w);
-      const on = Renderer.frameFit(store.state, w / hh) > 1 ? 'fit' : 'fill';
+      const on = ['fit', 'fill'].includes(store.state.canvas.frame) ? store.state.canvas.frame : 'auto';
       [...frameSeg.children].forEach((b) => b.classList.toggle('active', b.dataset.v === on));
     };
     sheetBody.append(row, frameSeg, dims);

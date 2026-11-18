@@ -150,9 +150,10 @@ function canvasSize(store) {
     }, { path: 'canvas' }),
   }, icon('swap', 15));
   const ratio = h('span', { class: 'ratio' });
-  // On a tall canvas (a story, a phone): the whole design across the width (Fit), or its middle at
-  // the height it has on a wide canvas (Fill). See Renderer.frameFit.
-  const frameBtns = [['fit', 'Fit', 'See the whole design across the width'], ['fill', 'Fill', 'Fill the height, cropping the sides']].map(([v, label, title]) =>
+  // On a tall canvas (a story, a phone): zoomed out as far as the design's content needs (Auto), the
+  // whole design across the width (Fit), or its middle at the height it has on a wide canvas (Fill).
+  // See Renderer.frameFit.
+  const frameBtns = [['auto', 'Auto', 'Zoom out only as far as the design needs'], ['fit', 'Fit', 'See the whole design across the width'], ['fill', 'Fill', 'Fill the height, cropping the sides']].map(([v, label, title]) =>
     h('button', { type: 'button', class: 'seg-btn', 'data-v': v, title, onclick: () => store.update((s) => { s.canvas.frame = v; }, { path: 'canvas' }) }, label));
   const frameRow = h('div', { class: 'frame-row', hidden: true }, h('span', { class: 'dim-label' }, 'Tall canvas'), h('div', { class: 'segmented' }, frameBtns));
   const el = h('div', { class: 'ctl' },
@@ -172,7 +173,7 @@ function canvasSize(store) {
       const rh = hh / g;
       ratio.textContent = rw <= 64 && rh <= 64 ? `${rw}:${rh}` : `${(w / hh).toFixed(2)}:1`;
       frameRow.hidden = !(hh > w);
-      const on = Renderer.frameFit(s, w / hh) > 1 ? 'fit' : 'fill';
+      const on = ['fit', 'fill'].includes(s.canvas.frame) ? s.canvas.frame : 'auto';
       frameBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === on));
     },
   });
