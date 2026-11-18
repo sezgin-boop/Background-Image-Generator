@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hueloop · Page not found</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a0a0d">
+  <!-- The page for an address that isn't on the site. Having it at the top makes Cloudflare Pages
+       answer such addresses with a real 404, not with the home page and a 200 (which search
+       engines read as a copy of the home page, and which was kept by CDN edges as the "file" when
+       a new file was asked for a moment before its deploy went live). -->
+  <style>
+    :root { color-scheme: dark; }
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: #0a0a0d; color: #f4f4f8; font: 400 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; }
+    main { max-width: 380px; }
+    img { width: 84px; height: 84px; border-radius: 20px; }
+    h1 { margin: 22px 0 8px; font-size: 22px; line-height: 1.25; }
+    p { margin: 0; color: #a9a9b8; }
+    nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
+    a { border-radius: 999px; padding: 12px 22px; background: rgba(255, 255, 255, 0.08); color: #f4f4f8; font-weight: 650; text-decoration: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+    a.main { background: #f4f4f8; color: #0a0a0d; box-shadow: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/icons/icon-192.png" alt="">
+    <h1>This page isn’t here</h1>
+    <p>The address may be mistyped, or the page has moved. Everything else is where it was.</p>
+    <nav>
+      <a class="main" href="/">Hueloop home</a>
+      <a href="/studio">Open the Studio</a>
+      <a href="/backgrounds/">Backgrounds</a>
+    </nav>
+  </main>
+</body>
+</html>

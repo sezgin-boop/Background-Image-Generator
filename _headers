@@ -6,10 +6,127 @@
   Cache-Control: public, max-age=0, must-revalidate
 # The bundled code (tools/build.mjs): each page's own file is checked on every visit; the parts it
 # loads have their contents' fingerprint in their names, so they never change and are kept a year.
+# They are listed one by one below, not as /build/chunks/*: a rule for the folder would also cover
+# a part that isn't there yet (asked for a moment before its deploy is live), and the not-found
+# answer would be kept a year by a CDN edge or a browser. The presets' own pictures likewise.
 /build/app/*
   Cache-Control: public, max-age=0, must-revalidate
-/build/chunks/*
+# >>> files kept long: written by tools/build.mjs, one rule per file (see there). Don't edit.
+/build/chunks/bg-7XK6O54A.js
   Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-2TCGFZDX.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-32OVKMLC.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-37YSNF4J.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-43HUMUYW.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-44PFEUMO.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-45FPJNVT.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-4BPTK57N.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-5ZSV3YWD.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-7CVUVM35.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-A6TE37FQ.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-AH6RRV3Q.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-ASNSJT7I.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-CLUOH762.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-CNY3QB6J.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-DC2P3TSP.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-E2KFFBTD.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-EEPBVXWI.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-G2FJAYUH.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-JX2JJHMV.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-KAON4PXM.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-LNWHYAC2.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-M63H5JBX.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-MDFOEK4E.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-NJGQLDMD.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-NNRX7T6J.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-OD7DAANF.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-PTPKVG4C.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-QYHU6Q4X.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-RYMVMKQF.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-TBVAIIWQ.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-UOS2VP4G.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-WWYU7LT7.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/chunk-XZE6AZTG.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/claude-brief-7TSYRME3.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/codegen-63SXTO64.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/frame-CYJTXQU6.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/mini-MCZJS5WJ.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/mp4-muxer-2RRV636R.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/presets-DU2M7C4Z.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/renderer-DUB77CE2.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/state-BN5V4LZF.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/webm-muxer-AYUTQS5Y.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/whats-new-dialog-SS6TYZ6E.js
+  Cache-Control: public, max-age=31536000, immutable
+/build/chunks/zip-4S65ORUQ.js
+  Cache-Control: public, max-age=31536000, immutable
+/pictures/coast-frame.webp
+  Cache-Control: public, max-age=604800
+/pictures/coast-pair.webp
+  Cache-Control: public, max-age=604800
+/pictures/coast-palms.webp
+  Cache-Control: public, max-age=604800
+/pictures/coast-sides.webp
+  Cache-Control: public, max-age=604800
+/pictures/flower-blush.webp
+  Cache-Control: public, max-age=604800
+/pictures/flower-cosmos.webp
+  Cache-Control: public, max-age=604800
+/pictures/flower-daisy.webp
+  Cache-Control: public, max-age=604800
+/pictures/flower-golden.webp
+  Cache-Control: public, max-age=604800
+/pictures/flower-lilac.webp
+  Cache-Control: public, max-age=604800
+/pictures/flower-magenta.webp
+  Cache-Control: public, max-age=604800
+/pictures/flower-peach.webp
+  Cache-Control: public, max-age=604800
+/pictures/flower-red.webp
+  Cache-Control: public, max-age=604800
+# <<< files kept long
 /
   Cache-Control: public, max-age=0, must-revalidate
 /index.html
@@ -37,33 +154,35 @@
   Cache-Control: public, max-age=0, must-revalidate
 /sw.js
   Cache-Control: no-cache
+# The picture folders below hold hundreds of files, too many to list one by one (Pages reads 100
+# rules), so their rules cover the folder: browsers keep the pictures long, a CDN edge only ten
+# minutes (s-maxage), so a wrong answer for one that isn't there yet doesn't stay at the edge.
 # The app's splash screens and install pictures (remade rarely, by tools/make-app-icons.mjs).
 /icons/splash/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400, s-maxage=600
 /icons/screens/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400, s-maxage=600
 # Sample pictures for layout templates and the home page (remade rarely): kept for a day.
 /samples/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400, s-maxage=600
 # Pictures of templates on the template pages (/templates/…; remade by tools/make-template-pages.mjs
 # when templates change): kept for a day.
 /templates/img/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400, s-maxage=600
 /templates/og/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400, s-maxage=600
 # Pictures on the background pages (/backgrounds/…, remade by tools/make-background-pages.mjs when a
 # preset changes): their links carry the preset's fingerprint (?v=...), so they can be kept long.
 /backgrounds/img/*
-  Cache-Control: public, max-age=2592000
+  Cache-Control: public, max-age=2592000, s-maxage=600
 # Ready-made preset thumbnails: their links carry the preset's fingerprint (?v=...), so they can
 # be kept for a long time.
 /thumbs/*
-  Cache-Control: public, max-age=2592000
+  Cache-Control: public, max-age=2592000, s-maxage=600
   Access-Control-Allow-Origin: *
-# A preset's own pictures (Flower blur's photos, js/layers.js): kept for a week, and open to the
-# panels and live wallpapers, which may load them from another origin.
+# A preset's own pictures (Flower blur's photos, the palms; js/layers.js): open to the panels and
+# live wallpapers, which may load them from another origin. Kept for a week, by the rules above.
 /pictures/*
-  Cache-Control: public, max-age=604800
   Access-Control-Allow-Origin: *
 # The Canva app (integrations/canva, built by `npm run build:site` there): Canva loads it from here
 # while the app is previewed, and shows the preset pictures above in its window.
@@ -125,4 +244,4 @@
   Cache-Control: no-cache
 # The Pinterest pictures (tools/make-pins.mjs): Pinterest fetches them; their links carry a version.
 /pins/*
-  Cache-Control: public, max-age=2592000
+  Cache-Control: public, max-age=2592000, s-maxage=600
