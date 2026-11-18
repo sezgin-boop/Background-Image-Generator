@@ -9,6 +9,7 @@ import { Renderer } from '/js/renderer.js';
 import { renderFrame } from '/js/frame.js';
 import { SCENE_PRESETS } from '/js/presets.js';
 import { hydrate, clone } from '/js/state.js';
+import { whenAssetsReady } from '/js/layers.js';
 import { PALETTES, applyPalette } from '/js/palettes.js';
 import { NATIVE } from './native-reels.js';
 import { encodeReel, save, picture } from './encode.js';
@@ -223,9 +224,16 @@ const DROP = { hook: 1.8, beat: 0.8, use: 2.0, color: 2.4, end: 4.0, fade: 1.3 }
 // reel, and the right edge (the buttons): words stay between these.
 const SAFE = { top: 200, bottom: 1340 };
 
+// A picture that isn't Hueloop's, for the hook (reel.art; only with make-reels.mjs --art=<folder>).
+const ART = q.get('art') === '1' && reel.art ? reel.art : null;
+let artPic = null;
+let artSoft = null;
+const artLayer = document.createElement('canvas');
+const artSnap = document.createElement('canvas');
+
 function dropTimeline() {
   const n = reel.presets.length;
-  const beats = DROP.hook;
+  const beats = ART ? reel.hookSeconds || DROP.hook : DROP.hook;
   const use = beats + n * DROP.beat;
   const color = use + DROP.use;
   const end = color + DROP.color;
@@ -369,6 +377,120 @@ function dropHook(t) {
   }
 }
 
+/** The hook on a picture (reel.art): it fills the top and fades into a blurred copy of itself, pushing
+ * in slowly; the words sit under the faces. It ends in a glitch, cut to the first preset. */
+function dropArtHook(t, tl) {
+  const AH = 1400; // the picture's share of the height
+  const push = 1.02 + 0.07 * (t / tl.beats);
+  ctx.drawImage(artSoft, 0, 0, W, H);
+  // The picture, covering W × AH around its focus, with its lower edge faded out.
+  const pw = artPic.naturalWidth;
+  const ph = artPic.naturalHeight;
+  const k = Math.max(W / pw, AH / ph) * push;
+  const [fx, fy] = ART.focus || [0.5, 0.2];
+  const dw = pw * k;
+  const dh = ph * k;
+  const dx = Math.min(0, Math.max(W - dw, W / 2 - fx * dw));
+  const dy = Math.min(0, Math.max(AH - dh, AH * 0.3 - fy * dh));
+  const layer = artLayer;
+  const lc = layer.getContext('2d');
+  if (layer.width !== W || layer.height !== H) {
+    layer.width = W;
+    layer.height = H;
+  }
+  lc.globalCompositeOperation = 'source-over';
+  lc.clearRect(0, 0, W, H);
+  lc.imageSmoothingQuality = 'high';
+  lc.drawImage(artPic, dx, dy, dw, dh);
+  const m = lc.createLinearGradient(0, 0, 0, AH);
+  m.addColorStop(0, '#000');
+  m.addColorStop(0.56, '#000');
+  m.addColorStop(0.92, 'rgba(0, 0, 0, 0)');
+  lc.globalCompositeOperation = 'destination-in';
+  lc.fillStyle = m;
+  lc.fillRect(0, 0, W, H);
+  ctx.drawImage(layer, 0, 0);
+  flash(0.22 * (1 - t / 0.12));
+  const sc = ctx.createLinearGradient(0, 0, 0, H);
+  sc.addColorStop(0, 'rgba(6, 3, 14, 0.4)');
+  sc.addColorStop(0.16, 'rgba(6, 3, 14, 0)');
+  sc.addColorStop(0.4, 'rgba(6, 3, 14, 0)');
+  sc.addColorStop(0.58, 'rgba(8, 3, 16, 0.6)');
+  sc.addColorStop(1, 'rgba(8, 3, 16, 0.82)');
+  ctx.fillStyle = sc;
+  ctx.fillRect(0, 0, W, H);
+  // The words: the first line is the news, bigger, there from the first frame.
+  const big = fitSize([reel.hook[0]], 190);
+  const size = fitSize(reel.hook.slice(1), 118);
+  const y0 = 985;
+  if (reel.chip) {
+    const c = back((t - 0.25) / 0.3);
+    if (c > 0) pillText(reel.chip, W / 2, y0 - big * 0.62 - 52, { font: '800 32px Inter', fill: 'rgba(10, 6, 20, 0.6)', alpha: Math.min(1, c), dy: (1 - c) * 20, h: 74, padX: 32 });
+  }
+  bigLine(reel.hook[0], y0, big, { scale: 0.93 + 0.07 * back(t / 0.28) });
+  reel.hook.slice(1).forEach((line, j) => {
+    const x = (t - 0.35 - j * 0.14) / 0.3;
+    bigLine(line, y0 + big * 0.6 + size * 0.62 + j * size * 1.08, size, {
+      alpha: Math.min(1, Math.max(0, x * 3)),
+      scale: 0.6 + 0.4 * back(x),
+      mark: reel.mark,
+      markP: back((t - 0.85) / 0.35),
+    });
+  });
+  if (ART.credit) {
+    ctx.save();
+    ctx.globalAlpha = 0.55 * ease((t - 0.5) / 0.4);
+    ctx.font = '500 24px Inter';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(ART.credit, W / 2, 1392);
+    ctx.restore();
+  }
+  // Under the words, four of the backgrounds already moving: what the reel is about, from the start.
+  const tw = 222;
+  const gap = 22;
+  const x0 = (W - (4 * tw + 3 * gap)) / 2;
+  reel.presets.slice(0, 4).forEach((id, j) => {
+    const a = back((t - 0.3 - j * 0.09) / 0.34);
+    if (a <= 0) return;
+    const b = { x: x0 + j * (tw + gap), y: 1436, w: tw, h: 395 };
+    ctx.save();
+    ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+    ctx.scale(a, a);
+    ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+    ctx.shadowBlur = 30;
+    ctx.fillStyle = '#0a0612';
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 24);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    drawDesign(id, t, b, 24);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 24);
+    ctx.stroke();
+    ctx.restore();
+  });
+  // Out: the picture breaks into shifted slices, more of them toward the cut.
+  const g = (t - (tl.beats - 0.3)) / 0.3;
+  if (g > 0) {
+    const snap = artSnap;
+    snap.width = W / 2;
+    snap.height = H / 2;
+    snap.getContext('2d').drawImage(out, 0, 0, W / 2, H / 2);
+    for (let b = 0; b < 12; b++) {
+      const yy = Math.floor(((b * 0.61 + 0.13) % 1) * H);
+      const bh = 50 + ((b * 37) % 130);
+      const sx = (((b * 73) % 9) - 4) * 70 * g;
+      ctx.drawImage(snap, 0, yy / 2, W / 2, bh / 2, sx, yy, W, bh);
+    }
+    flash(0.5 * g * g);
+  }
+}
+
 /** Story bars along the top: which of the presets this is, and that more are coming. */
 function storyBars(i, p, n) {
   const x0 = 50;
@@ -472,7 +594,7 @@ function dropUse(t, tl) {
     ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
     ctx.shadowBlur = 20;
     ctx.font = '600 48px Inter';
-    ctx.fillText('Thursday 6 November', W / 2, SAFE.top + 130);
+    ctx.fillText(reel.date || 'Thursday 6 November', W / 2, SAFE.top + 130);
     ctx.font = '700 250px Inter';
     ctx.letterSpacing = '-6px';
     ctx.fillText('9:41', W / 2, SAFE.top + 340);
@@ -500,11 +622,11 @@ function dropUse(t, tl) {
     ctx.fillStyle = '#ffffff';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
     ctx.shadowBlur = 40;
-    ctx.fillText('YOUR TITLE', 0, 0, W - 100);
+    ctx.fillText(reel.title?.[0] || 'YOUR TITLE', 0, 0, W - 100);
     ctx.font = '600 44px Inter';
     ctx.letterSpacing = '10px';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.fillText('A FILM BY YOU', 0, 120);
+    ctx.fillText(reel.title?.[1] || 'A FILM BY YOU', 0, 120);
     ctx.restore();
   }
   const pu = ease((v - 0.1) / 0.22);
@@ -631,7 +753,7 @@ function dropEnd(t, tl) {
 }
 
 function drawDrop(t, tl) {
-  if (t < tl.beats) dropHook(t);
+  if (t < tl.beats) (ART ? dropArtHook(t, tl) : dropHook(t));
   else if (t < tl.use) dropBeat(t, tl);
   else if (t < tl.color) dropUse(t, tl);
   else if (t < tl.end) dropColor(t, tl);
@@ -1117,6 +1239,21 @@ window.__run = async () => {
     total = scenes[scenes.length - 1].to;
     draw = (t) => drawPhone(t, scenes);
   } else if (reel.kind === 'drop') {
+    // Presets that carry a picture of Hueloop's own (palms): loaded before anything is drawn.
+    await whenAssetsReady(reel.presets.map((id) => SCENE_PRESETS.find((p) => p.id === id)?.state.image).filter((im) => im?.on && im.asset).map((im) => im.asset));
+    if (ART) {
+      artPic = new Image();
+      artPic.src = `/art/${ART.key}`;
+      await artPic.decode();
+      // A blurred, darkened copy of it, drawn once: what the picture fades into.
+      artSoft = document.createElement('canvas');
+      artSoft.width = W / 4;
+      artSoft.height = H / 4;
+      const sc = artSoft.getContext('2d');
+      sc.filter = 'blur(16px) brightness(0.42) saturate(1.35)';
+      const k = Math.max(W / artPic.naturalWidth, H / artPic.naturalHeight) * 1.3 / 4;
+      sc.drawImage(artPic, (W / 4 - artPic.naturalWidth * k) / 2, (H / 4 - artPic.naturalHeight * k) / 2, artPic.naturalWidth * k, artPic.naturalHeight * k);
+    }
     const tl = dropTimeline();
     total = tl.total;
     draw = (t) => drawDrop(t, tl);
