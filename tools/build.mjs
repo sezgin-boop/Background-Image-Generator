@@ -49,6 +49,8 @@ const PAGES = {
 // name: during a deploy, a chunk asked for before it had arrived came back as the home page (a 200
 // with the page's HTML), and the edge kept that for a year under /build/chunks/*'s caching. New
 // names are the way out (2: after the 2026-11-17 deploy).
+// Since 2026-11-18 the site has a 404.html, so Pages answers an address with no file with a 404
+// and no-store, and nothing wrong is kept; this stays as the way out should it happen again.
 const GENERATION = 2;
 
 async function bundle(outdir) {
@@ -75,36 +77,6 @@ async function bundle(outdir) {
 
 const list = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []);
 
-// ---- _headers: a long cache time only for files that are there.
-// A rule for a whole folder (/build/chunks/*) also covers files that aren't there: asked for a
-// moment before their deploy is live, they are answered with the not-found page, and a CDN edge or
-// a browser then keeps that answer for as long as the rule says (a year, for code). So the files
-// kept long are listed one by one, between two marks in _headers: this build's chunks and the
-// presets' own pictures. Anything else in those folders gets Pages' own short caching.
-const HEADERS = path.join(root, '_headers');
-const MARKS = ['# >>> files kept long: written by tools/build.mjs, one rule per file (see there). Don\'t edit.', '# <<< files kept long'];
-const MAX_RULES = 100; // Cloudflare Pages reads no more than this many rules in _headers
-function longLivedRules(chunks) {
-  const pictures = list(path.join(root, 'pictures')).filter((f) => /\.webp$/.test(f));
-  return [
-    MARKS[0],
-    ...[...chunks].sort().flatMap((f) => [`/build/chunks/${f}`, '  Cache-Control: public, max-age=31536000, immutable']),
-    ...pictures.flatMap((f) => [`/pictures/${f}`, '  Cache-Control: public, max-age=604800']),
-    MARKS[1],
-  ].join('\n');
-}
-/** _headers with the listed files' rules between the marks. */
-function headersWith(chunks) {
-  const text = fs.readFileSync(HEADERS, 'utf8');
-  const a = text.indexOf(MARKS[0]);
-  const b = text.indexOf(MARKS[1]);
-  if (a < 0 || b < a) throw new Error('_headers: the marks for the files kept long are missing');
-  const next = text.slice(0, a) + longLivedRules(chunks) + text.slice(b + MARKS[1].length);
-  const rules = next.split('\n').filter((l) => l.startsWith('/')).length;
-  if (rules > MAX_RULES) throw new Error(`_headers has ${rules} rules; Cloudflare Pages reads only ${MAX_RULES}. Fewer chunks, or fewer rules elsewhere.`);
-  return next;
-}
-
 if (check) {
   // Build into a scratch folder and compare with build/ (chunks of the build before may be extra).
   const tmp = fs.mkdtempSync(path.join(root, '.build-check-'));
@@ -121,7 +93,6 @@ if (check) {
     for (const [page, name] of Object.entries(PAGES)) {
       if (!fs.readFileSync(path.join(root, page), 'utf8').includes(`src="/build/app/${name}.js"`)) bad.push(`${page} (doesn't load /build/app/${name}.js)`);
     }
-    if (headersWith(list(path.join(tmp, 'chunks'))) !== fs.readFileSync(HEADERS, 'utf8')) bad.push('_headers (the files kept long)');
     if (bad.length) {
       console.error(`build/ is out of date with js/; run node tools/build.mjs and commit build/:\n  ${bad.join('\n  ')}`);
       process.exit(1);
@@ -146,7 +117,6 @@ if (check) {
   const keep = new Set([...chunks, ...(before.chunks || [])]);
   for (const f of list(path.join(OUT, 'chunks'))) if (!keep.has(f)) fs.rmSync(path.join(OUT, 'chunks', f));
   fs.writeFileSync(manifest, `${JSON.stringify({ chunks, previous: before.chunks || [] }, null, 1)}\n`);
-  fs.writeFileSync(HEADERS, headersWith(chunks));
 
   // Point each page at its file.
   for (const [page, name] of Object.entries(PAGES)) {

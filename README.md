@@ -422,6 +422,8 @@ Then open the printed URL. You need Chrome, Edge, Firefox or Safari 15 or later,
 
 **The code bundle.** The pages don't load `js/` directly: each loads its bundle from `build/app/` (`home`, `studio`, `layouts`, `edit`, `plugin`, `preset-page`, `canva-connect`), made from `js/` by `tools/build.mjs` with esbuild. Everything a page shares with others or loads later (the video muxers, the ZIP writer…) is in `build/chunks/`, named by a fingerprint of its contents. So a visit loads about 20 files instead of up to a hundred, and on the next visit only the page's own small file is checked again: the chunks are kept by the browser for a year (`_headers`). **After changing anything in `js/`, run the build and commit `build/` with it**:
 
+**Addresses that aren't there.** `404.html` at the top makes Cloudflare Pages answer an address with no file with a real 404 and `Cache-Control: no-store` (without it, Pages treats the site as a single-page app and answers with the home page, a 200 and the folder's cache rule from `_headers`). That matters during a deploy: a new file asked for a moment before it is live was kept by CDN edges and browsers as the home page, for a year under `/build/chunks/*` and a week under `/pictures/*`. To check: `curl -sI https://hueloop.app/build/chunks/nope-$RANDOM.js` should say `404` and `no-store` (always ask for a made-up name, never a real file's, before a deploy is known to be live). `GENERATION` in `tools/build.mjs` (new names for every chunk) and `PICTURE_VERSION` in `js/layers.js` remain as ways out should a wrong answer ever be kept again.
+
 ```bash
 cd tools && npm ci && cd ..        # once: esbuild and Playwright, pinned in tools/package.json
 node tools/build.mjs               # writes build/ and points the pages at it
@@ -595,6 +597,7 @@ tools/test-access-links.mjs  Access links on a SQLite stand-in for D1: sign in w
 tools/test-ae-panel.mjs  The After Effects panel end to end (loaded from the site like a real install, tools/ae-mock.js for After Effects) and Claude through the connector
 tools/test-ppro-panel.mjs  The same panel in Premiere Pro end to end (tools/ppro-mock.js for Premiere Pro): tracks, one long clip (or copies end to end), In to Out / selected clips (chosen for you, above them) / from the playhead / custom stretches on part-used tracks (never covering a clip), replace, stills, new sequences
 integrations/canva/     The Canva app (React, Canva's App UI Kit, the engine bundled from js/)
+404.html                The page for an address that isn't there (and what makes Pages answer it with a 404, see above)
 robots.txt, _headers    Crawler rules (AI training crawlers blocked, AI assistants allowed) and security and caching headers
 terms.html, privacy.html  Terms of service and privacy policy (templates to fill in)
 ```
