@@ -45,10 +45,13 @@ export function addAsset(url, id = assetId(url)) {
 // the site's /pictures/<name>.webp, loaded the first time it's needed, so a design using it stays
 // small and works anywhere on the site without being stored.
 const PRESET_PICTURE = /^img-pic-([a-z0-9-]+)$/;
+// Part of each picture's address. Raise it when a picture is replaced, or to get past a wrong answer
+// a CDN edge kept for an address (a file asked for a moment before its deploy went live).
+const PICTURE_VERSION = 2;
 export const isPresetPicture = (id) => PRESET_PICTURE.test(id || '');
 export const presetPictureUrl = (id) => {
   const m = PRESET_PICTURE.exec(id || '');
-  return m ? `/pictures/${m[1]}.webp` : '';
+  return m ? `/pictures/${m[1]}.webp?v=${PICTURE_VERSION}` : '';
 };
 /** Starts loading a preset's picture the first time it's asked for. */
 function ensureAsset(id) {
