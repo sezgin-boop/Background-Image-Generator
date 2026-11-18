@@ -9,9 +9,16 @@ export const RELEASES = [
   {
     id: '2026-11-18-fit',
     date: '2026-11-18',
-    title: 'Stories keep what matters',
-    summary: 'On a story or a phone wallpaper, a title, a glass card or a round object is no longer cut at the sides: the design zooms out just as far as it needs. Fit and Fill are one tap away.',
+    title: 'Neon coast, and stories that keep what matters',
+    summary: 'Sixteen new backgrounds from a sunset coast after dark: palms in front of a huge low sun, pink clouds, a neon skyline, light trails and pool light. And on a story, titles, glass cards and round objects are no longer cut at the sides.',
     items: [
+      {
+        icon: 'sun', tone: 'pink', title: 'Neon coast',
+        short: 'Hot pink sunsets, palm silhouettes, a neon skyline and pool light: sixteen new backgrounds.',
+        text: 'A coast city at sunset and after dark, in sixteen backgrounds: Ocean Drive (the sun going down behind a row of palms), Twin Palms (two leaning palms in front of a huge low sun), Palm Frame (palms around an empty sky, with room for a title), Sun on the Water, Pink Clouds, Neon Skyline and Bayfront (the city mirrored in the bay), Night Drive (light trails in pink, amber and teal), Heat Wave, Poolside (pool light through wavy glass), Deco Glass, Neon Flutes, Blinds at Dusk, Pink Stucco, Dotted Sun and Sliced Sunset. The palms are silhouettes that take any color (Customize › Palms), and every sky, sun and light can be recolored. They’re in their own Neon coast tab.',
+        presets: ['coast-twin-palms', 'coast-ocean-drive', 'coast-neon-skyline', 'coast-pink-clouds', 'coast-sun-on-water', 'coast-sliced-sunset', 'coast-blinds', 'coast-poolside'],
+        try: { type: 'filter', id: 'coast', label: 'See Neon coast' },
+      },
       {
         icon: 'phone', tone: 'violet', title: 'Stories keep what matters',
         short: 'On a tall canvas a title, a glass card or a round object is no longer cut at the sides.',

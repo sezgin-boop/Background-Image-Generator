@@ -42,6 +42,16 @@ export const DROPS = {
     what: 'Light leaks, solar flares and glowing planet arcs under film grain',
     emoji: '✨', tags: '#lightleak #grainygradient #motionbackground #videoediting #hueloop',
   },
+  'neon-coast': {
+    label: 'Neon coast', count: 16, noun: 'sunset coast backgrounds',
+    hook: ['Release week', 'calls for'], accent: 'sunsets.',
+    hero: 'coast-twin-palms',
+    presets: ['coast-ocean-drive', 'coast-neon-skyline', 'coast-pink-clouds', 'coast-sun-on-water', 'coast-sliced-sunset'],
+    recolor: 'coast-ocean-drive',
+    keyword: 'COAST', words: ['COAST', 'SUNSET', 'NEON', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/coast',
+    what: 'Hot pink sunsets, palm silhouettes, a neon skyline and pool light',
+    emoji: '🌴', tags: '#sunsetaesthetic #miamiaesthetic #synthwave #motionbackground #hueloop',
+  },
 };
 
 /** The post's caption. */

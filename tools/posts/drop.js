@@ -6,6 +6,7 @@ import { renderFrame } from '/js/frame.js';
 import { SCENE_PRESETS } from '/js/presets.js';
 import { hydrate, clone } from '/js/state.js';
 import { presetVariations } from '/js/variations.js';
+import { whenAssetsReady } from '/js/layers.js';
 import { DROPS } from './drops.js';
 
 const q = new URLSearchParams(location.search);
@@ -78,6 +79,9 @@ for (const h of document.querySelectorAll('.hook h1')) {
   const wide = () => [...h.querySelectorAll('.ln')].some((l) => l.scrollWidth > h.clientWidth);
   while (wide() && size > 60) h.style.fontSize = `${(size -= 2)}px`;
 }
+
+// Presets that carry a picture of Hueloop's own (palms, flowers): loaded before anything is drawn.
+await whenAssetsReady([d.hero, d.recolor, ...d.presets, ...[...document.querySelectorAll('[data-preset], [data-tile]')].map((el) => el.dataset.preset || el.dataset.tile)].map((id) => P(id)?.state.image).filter((im) => im?.on && im.asset).map((im) => im.asset));
 
 const gl = document.createElement('canvas');
 const r = new Renderer(gl, { preserveDrawingBuffer: true });
