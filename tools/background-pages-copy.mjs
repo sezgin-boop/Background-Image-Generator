@@ -35,6 +35,10 @@ export const COLLECTIONS = {
     h1: 'Blurred flower backgrounds',
     lede: 'Dreamy flowers through a soft, moving lens: cosmos, dahlias and daisies swirling in motion blur on pastel light, for edits, phone wallpapers and soft aesthetic posts.',
   },
+  coast: {
+    h1: 'Neon coast backgrounds',
+    lede: 'A sunset coast after dark: hot pink and orange skies over the sea, palm silhouettes in front of a huge low sun, pink clouds, a neon skyline in the bay, light trails, pool light through wavy glass and blinds at dusk. Animated backgrounds for edits, thumbnails, stream scenes and phone wallpapers, in any colors.',
+  },
   holiday: {
     h1: 'Holiday backgrounds',
     lede: 'Christmas and New Year backgrounds without the clip art: fairy lights through ribbed glass, velvet flames in pine and mulled wine, champagne bokeh, a dotted bauble, candlelight, sparklers and snow behind glass. A limited holiday drop, free to try until January 6.',

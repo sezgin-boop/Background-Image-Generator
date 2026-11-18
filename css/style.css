@@ -2876,6 +2876,11 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 .filter-chip.holiday-chip { color: #ffe2a8; border-color: rgba(255, 196, 106, 0.4); background: linear-gradient(135deg, rgba(200, 32, 46, 0.24), rgba(232, 168, 72, 0.2)); }
 .filter-chip.holiday-chip .icon { color: #ffd28a; }
 .filter-chip.holiday-chip.active { color: #fff; background: linear-gradient(135deg, #b81f2e, #d69a3a); border-color: transparent; }
+/* Neon coast: a sunset chip. */
+.filter-chip.coast-chip { color: #ffd0e4; border-color: rgba(255, 90, 160, 0.45); background: linear-gradient(135deg, rgba(122, 43, 208, 0.28), rgba(255, 61, 154, 0.24) 55%, rgba(255, 154, 60, 0.24)); }
+.filter-chip.coast-chip .icon { color: #ffb347; }
+.filter-chip.coast-chip.active { color: #fff; background: linear-gradient(135deg, #7a2bd0, #ff3d9a 55%, #ff9a3c); border-color: transparent; }
+.coast-shelf .shelf-title .icon { color: #ff7ab8; filter: drop-shadow(0 0 6px rgba(255, 90, 160, 0.6)); }
 .holiday-shelf .shelf-title .icon { color: #ffd28a; filter: drop-shadow(0 0 6px rgba(255, 196, 106, 0.6)); }
 .holiday-left { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; color: #ffd28a; background: rgba(232, 168, 72, 0.12); box-shadow: inset 0 0 0 1px rgba(232, 168, 72, 0.3); }
 .grid-head .holiday-left { margin-left: 8px; }

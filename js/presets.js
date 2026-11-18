@@ -1555,6 +1555,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'coast', label: 'Neon coast' },
   { id: 'holiday', label: 'Holiday glow' },
   { id: 'flame', label: 'Velvet flames' },
   { id: 'blooms', label: 'Flower blur' },
@@ -7534,6 +7535,152 @@ export const holidayOn = (now = Date.now()) => now < Date.parse(HOLIDAY.ends);
     for (const id of ['holiday-lights', 'lx-gold-sparkler']) base(id).tags.push('holiday');
     SCENE_PRESETS.push(...HOLIDAY_PRESETS);
   } else PRESET_CATEGORIES.splice(PRESET_CATEGORIES.findIndex((c) => c.id === HOLIDAY.id), 1);
+}
+
+// ---- Neon coast, 2026-11-18: a sunset coast after dark. Hot pink and orange skies over the sea,
+// palm silhouettes, pink clouds, a neon skyline, light trails, pool light through wavy glass and
+// blinds at dusk. The palms are Hueloop's own pictures (pictures/coast-*.webp: silhouettes with a
+// clear sky, drawn in one color over the design, so they take any color).
+export const COAST = { id: 'coast', label: 'Neon coast' };
+{
+  const base = (id) => SCENE_PRESETS.find((p) => p.id === id);
+  const jclone = (o) => JSON.parse(JSON.stringify(o));
+  const tagsOf = (o) => ['new', 'coast', 'sunset', 'miami', 'vice', ...(o.tags || [])];
+  const meta = (o) => ({ added: '2026-11-18', ...(o.pro ? { pro: true } : {}) });
+  /** A preset built on an existing one: its state, edited. */
+  const coast = (id, name, from, edit, o = {}) => {
+    const b = base(from);
+    const state = jclone(b.state);
+    edit(state);
+    return { id, name, tags: tagsOf(o), ...meta(o), state, controls: o.controls || b.controls };
+  };
+  /** A preset made from scratch. */
+  const scene = (id, name, state, controls, o = {}) => ({ id, name, tags: tagsOf(o), ...meta(o), state, controls });
+  const recolor = (s, cols) => s.gradient.stops.forEach((st, i) => { st.color = cols[i % cols.length]; });
+  const sky = (list) => ({ space: 'oklab', stops: stops(list) });
+  /** Palm silhouettes over the design, in one color. */
+  const palms = (pic, tint = '#140620', o = {}) => ({ on: true, asset: `img-pic-coast-${pic}`, name: 'Palms', fit: 'cover', x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1, blend: 'normal', place: 'over', distort: false, fill: true, tint, ...o });
+  const sun = (o = {}) => ({ type: 'sun', style: 'sun', x: 0.5, y: 0.7, size: 0.11, glowSize: 0.55, glow: 0.8, rim: 0, softness: 0.015, color: '#fff6d8', glowColor: '#ff7a3a', ...o });
+  // The sun breathes: its glow swells and settles once a loop.
+  const breathe = (lo, hi) => [wave('elements.0.glow', lo, hi, { label: 'Sun glow', min: 0, max: 2 })];
+  const film = (o = {}) => ({ grain: 0.1, grainSize: 1.1, grainMono: true, glow: 0.3, glowThreshold: 0.6, vignette: 0.22, ...o });
+  const SUNSET = [[0, '#170a3d'], [0.28, '#4a1a7a'], [0.5, '#c2287e'], [0.66, '#ff5a5a'], [0.8, '#ff9a3c'], [0.92, '#ffd070'], [1, '#fff0b8']];
+  const skyControls = (n, extra = []) => [
+    C.stops([0, 1], 'Night sky'), C.stops([2, 3], 'Pink'), C.stops(Array.from({ length: n - 4 }, (_, i) => i + 4), 'Horizon'),
+    C.elColor(0, 'color', 'Sun'), C.elColor(0, 'glowColor', 'Sun glow'), C.el(0, 'size', 'Sun size', 0.02, 0.4, 0.001), C.el(0, 'y', 'Sun height', 0, 1, 0.001),
+    C.color('image.tint', 'Palms'), ...extra, C.num('effects.grain', 'Grain', 0, 0.5),
+  ];
+  const COAST_PRESETS = [
+    // The sun going down behind a row of palms.
+    scene('coast-ocean-drive', 'Ocean Drive', {
+      gradient: sky(SUNSET),
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0.04, warpScale: 0.8, liquid: 0 },
+      elements: [sun()],
+      image: palms('palms'),
+      effects: film(),
+      anim: { evolve: 1, drift: 0.1 },
+      tracks: breathe(0.65, 0.95),
+    }, skyControls(7), { tags: ['palm'] }),
+    // Two leaning palms in front of a huge low sun, teal above.
+    scene('coast-twin-palms', 'Twin Palms', {
+      gradient: sky([[0, '#06203a'], [0.25, '#1d3a7a'], [0.45, '#7a3aa8'], [0.62, '#f0508c'], [0.78, '#ff8a5a'], [0.92, '#ffc870'], [1, '#ffe9a8']]),
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0.05, warpScale: 0.8, liquid: 0 },
+      elements: [sun({ y: 0.66, size: 0.26, glowSize: 0.5, glow: 0.55, softness: 0.01, color: '#ffe9a0', glowColor: '#ff4d8a' })],
+      image: palms('pair', '#0d0518'),
+      effects: film({ glow: 0.25 }),
+      anim: { evolve: 1, drift: 0.1 },
+      tracks: breathe(0.42, 0.68),
+    }, skyControls(7), { tags: ['palm'], pro: true }),
+    // Palms framing an empty sky: room for a title.
+    scene('coast-palm-frame', 'Palm Frame', {
+      gradient: sky([[0, '#2a0f5a'], [0.3, '#8a2a9a'], [0.52, '#ff4f8a'], [0.72, '#ff8f5a'], [0.9, '#ffd07a'], [1, '#fff2c0']]),
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0.06, warpScale: 0.7, liquid: 0 },
+      elements: [sun({ y: 0.8, size: 0.07, glowSize: 0.7, glow: 0.9 })],
+      image: palms('frame', '#16071f'),
+      effects: film({ glow: 0.35 }),
+      anim: { evolve: 1, drift: 0.1 },
+      tracks: breathe(0.75, 1.05),
+    }, skyControls(6), { tags: ['palm'] }),
+    // The sun on the water: a hot sky, a glinting sea and the palms in front.
+    scene('coast-sun-on-water', 'Sun on the Water', {
+      gradient: sky([[0, '#ffe7a8'], [0.25, '#ff9a5a'], [0.5, '#e8407a'], [0.75, '#6a2a8a'], [1, '#1a0f3d']]),
+      shape: { mode: 'seascape', zoom: 1 },
+      style: { seascape: { horizon: 0.6, haze: 0.35, waves: 0.55, glints: 0.7, length: 0.6, angle: 0, softness: 0.45, washes: 0.4, speed: 1 } },
+      distort: { warp: 0, liquid: 0, seed: 7 },
+      elements: [sun({ y: 0.5, size: 0.09, glowSize: 0.6, glow: 0.9 })],
+      image: palms('pair', '#12051c'),
+      effects: film({ grain: 0.12 }),
+      anim: { evolve: 0, drift: 0, duration: 14 },
+      tracks: breathe(0.75, 1.05),
+    }, [C.stop(0, 'Light'), C.stop(1, 'Orange'), C.stop(2, 'Pink'), C.stop(3, 'Violet'), C.stop(4, 'Deep'), C.num('style.seascape.horizon', 'Horizon', 0.1, 0.9), C.num('style.seascape.glints', 'Glints', 0, 1), C.num('style.seascape.waves', 'Waves', 0, 1), C.elColor(0, 'color', 'Sun'), C.el(0, 'size', 'Sun size', 0.02, 0.4, 0.001), C.color('image.tint', 'Palms')], { tags: ['palm', 'sea'], pro: true }),
+    // Cumulus clouds lit pink and orange from below.
+    coast('coast-pink-clouds', 'Pink Clouds', 'blue-sky', (s) => {
+      recolor(s, ['#fff1c9', '#ffb38a', '#ff6fa3', '#8a5cd0', '#1e2a78']);
+      s.style.sky = { ...s.style.sky, scale: 0.55, cover: 0.55, warp: 0.6, wind: 0.3 };
+      s.effects = film({ grain: 0.07, glow: 0.2, vignette: 0.1 });
+    }, { tags: ['clouds'] }),
+    // The city after dark, lit pink and violet, mirrored in the bay.
+    coast('coast-neon-skyline', 'Neon Skyline', 'city-dusk', (s) => {
+      recolor(s, ['#ffc0e8', '#ff3d9a', '#7a2bd0', '#241060', '#07041a']);
+      s.style.skyline = { ...s.style.skyline, city: 'towers', height: 0.55, density: 0.6, windows: 0.7, sun: 0, water: 0.8, haze: 0.6, horizon: 0.68 };
+      s.effects = film({ grain: 0.08, glow: 0.45, glowThreshold: 0.5 });
+    }, { tags: ['city', 'neon'], pro: true }),
+    // The skyline at sunset behind the palms.
+    coast('coast-bayfront', 'Bayfront', 'city-dusk', (s) => {
+      recolor(s, ['#fff0b0', '#ff9a4a', '#e8487a', '#5a2a7a', '#1a0c2e']);
+      s.style.skyline = { ...s.style.skyline, city: 'downtown', height: 0.42, density: 0.55, windows: 0.3, sun: 0.7, sunX: 0.5, water: 0.5, haze: 0.6, horizon: 0.74 };
+      s.image = palms('sides', '#110518');
+      s.effects = film({ grain: 0.08 });
+    }, { tags: ['city', 'palm'], controls: [...base('city-dusk').controls, C.color('image.tint', 'Palms')] }),
+    // Light trails on the causeway: hot pink, amber and teal.
+    coast('coast-night-drive', 'Night Drive', 'lx-city-pan', (s) => {
+      recolor(s, ['#0a0616', '#06030e', '#0c0514', '#3a0a4a', '#0a2a4a']);
+      Object.assign(s.elements[0], { y: 0.44, color: '#fff0fa', glowColor: '#ff2a8a', accent: '#ffb040', count: 34, brightness: 2.2 });
+      Object.assign(s.elements[1], { y: 0.66, color: '#eafcff', glowColor: '#18e0d0', accent: '#ff5aa8', count: 26 });
+    }, { tags: ['neon', 'light'] }),
+    // Velvet flames in sunset colors: the heat coming off the road.
+    coast('coast-heat-wave', 'Heat Wave', 'flame-orchid', (s) => {
+      recolor(s, ['#12041f', '#4a0f6e', '#c8246e', '#ff5a3c', '#ffb347', '#fff0b0']);
+      Object.assign(s.style.flame, { lean: -12, seed: 5 });
+    }, { tags: ['flame'] }),
+    // Pool water through wavy glass: aqua with a pink towel of light.
+    coast('coast-poolside', 'Poolside', 'wavy-glass', (s) => {
+      recolor(s, ['#063a5a', '#0fa8c8', '#7af0e0', '#ff7ab8', '#ffe08a']);
+      s.effects = { ...s.effects, grain: 0.08, glow: 0.25 };
+    }, { tags: ['glass', 'pool'] }),
+    // Glass blocks, as in a deco hallway, with the sunset behind them.
+    coast('coast-glass-blocks', 'Deco Glass', 'glass-blocks', (s) => {
+      recolor(s, ['#2a1466', '#ff4f9a', '#ff9a4a', '#18c8c0', '#ffe08a']);
+      s.effects = { ...s.effects, grain: 0.07 };
+    }, { tags: ['glass'], pro: true }),
+    // Fluted glass over a peak of magenta and orange light.
+    coast('coast-neon-flutes', 'Neon Flutes', 'fluted-aurora-peak', (s) => {
+      recolor(s, ['#07030f', '#3a0a5a', '#ff2a8a', '#ff8a3a', '#ffe9a0', '#ff4fa0', '#2a0a4a', '#07030f']);
+    }, { tags: ['fluted', 'glass', 'neon'] }),
+    // Evening sun through the blinds, with a palm outside the window.
+    coast('coast-blinds', 'Blinds at Dusk', 'noir-blinds', (s) => {
+      recolor(s, ['#ff7aa8', '#c8387a', '#3a0f4a']);
+      s.shadows = { ...s.shadows, color: '#1a0626', strength: 0.86, light: '#ffb060', glow: 0.7 };
+      s.effects = { ...s.effects, grain: 0.12, glow: 0.3, vignette: 0.4 };
+    }, { tags: ['shadow', 'palm'] }),
+    // Palm shadows on a pink stucco wall.
+    coast('coast-palm-shade', 'Pink Stucco', 'golden-palms', (s) => {
+      recolor(s, ['#ffc0c8', '#ff8fa8', '#e86a8a', '#ffb090']);
+      s.shadows = { ...s.shadows, color: '#4a1450', light: '#ffe0b0' };
+    }, { tags: ['shadow', 'palm'] }),
+    // The sun as a ball of dots.
+    coast('coast-dotted-sun', 'Dotted Sun', 'dither-ember-orb', (s) => {
+      recolor(s, ['#0c0418', '#5a1470', '#ff3d8a', '#ff9a3c', '#ffe9a0']);
+    }, { tags: ['dither'] }),
+    // The sun sliced by ribbed glass, pink into gold on a violet night.
+    coast('coast-sliced-sunset', 'Sliced Sunset', 'sliced-sun', (s) => {
+      recolor(s, ['#fff6c8', '#ffd060', '#ff7a4a', '#f0308a', '#2a0f55', '#140a33']);
+    }, { tags: ['glass', 'sun'] }),
+  ];
+  SCENE_PRESETS.push(...COAST_PRESETS);
 }
 
 // "New": presets added in the last two weeks (and always the dozen newest, so the New shelf is
