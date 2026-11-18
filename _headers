@@ -6,6 +6,9 @@
   Cache-Control: public, max-age=0, must-revalidate
 # The bundled code (tools/build.mjs): each page's own file is checked on every visit; the parts it
 # loads have their contents' fingerprint in their names, so they never change and are kept a year.
+# (These rules are for files that are there. An address with no file gets the site's 404.html with
+# a 404 and no-store from Cloudflare Pages, whatever its folder's rule: without a 404.html, Pages
+# answered with the home page and this year-long rule, and CDN edges kept that as the file.)
 /build/app/*
   Cache-Control: public, max-age=0, must-revalidate
 /build/chunks/*

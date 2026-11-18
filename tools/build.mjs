@@ -49,6 +49,8 @@ const PAGES = {
 // name: during a deploy, a chunk asked for before it had arrived came back as the home page (a 200
 // with the page's HTML), and the edge kept that for a year under /build/chunks/*'s caching. New
 // names are the way out (2: after the 2026-11-17 deploy).
+// Since 2026-11-18 the site has a 404.html, so Pages answers an address with no file with a 404
+// and no-store, and nothing wrong is kept; this stays as the way out should it happen again.
 const GENERATION = 2;
 
 async function bundle(outdir) {
