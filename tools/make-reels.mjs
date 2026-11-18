@@ -10,6 +10,8 @@
 //   node tools/make-reels.mjs --only=showcase         one reel
 //   node tools/make-reels.mjs --only=showcase --at=1.5,6,13   just those moments, as pictures
 //   --out=<folder>                                    somewhere else
+//   --art=<folder>                                    a picture a reel names under `art` (not Hueloop's,
+//                                                     not kept in this repo): served from that folder
 //   --bg=0.67                                         backgrounds drawn smaller and scaled up: much
 //                                                     quicker without a graphics chip (words stay sharp)
 
@@ -23,6 +25,7 @@ const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.le
 const OUT = path.resolve(arg('out') || path.join(root, 'tools', 'reels', 'out'));
 const at = arg('at');
 const bg = arg('bg');
+const ART = arg('art') ? path.resolve(arg('art')) : null;
 const { REELS } = await import(path.join(root, 'tools/reels/reels.js'));
 const { NATIVE, automation } = await import(path.join(root, 'tools/reels/native-reels.js'));
 const { capturePhone } = await import(path.join(root, 'tools/reels/capture-phone.mjs'));
@@ -33,7 +36,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 // pictures), without its server functions.
 const server = http.createServer((q, r) => {
   const c = decodeURIComponent(q.url.split('?')[0]);
-  const p = path.join(root, c);
+  const p = ART && c.startsWith('/art/') ? path.join(ART, c.slice(5)) : path.join(root, c);
   const file = c.includes('..') || q.url.startsWith('/api/') ? null : (c.endsWith('/') ? [path.join(p, 'index.html')] : [p, `${p}.html`, path.join(p, 'index.html')]).find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
   if (!file) {
     r.writeHead(404);
@@ -67,7 +70,7 @@ for (const name of names) {
     const file = path.join(OUT, d.suggestedFilename());
     saved.push(d.saveAs(file).then(() => file));
   });
-  await page.goto(`${BASE}/tools/reels/${native ? 'native' : 'reel'}.html?reel=${name}${at ? `&at=${at}` : ''}${bg ? `&bg=${bg}` : ''}`);
+  await page.goto(`${BASE}/tools/reels/${native ? 'native' : 'reel'}.html?reel=${name}${at ? `&at=${at}` : ''}${bg ? `&bg=${bg}` : ''}${ART && native?.art ? '&art=1' : ''}`);
   await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
   const t0 = Date.now();
   const tick = setInterval(async () => {

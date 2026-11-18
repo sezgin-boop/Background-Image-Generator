@@ -28,6 +28,12 @@
 //   number?"; no zoom back into a preset at the end, which looked like a click on it.)
 //   { group, hook: [line, line], mark (words with a marker behind them), sticker, presets (ids, in
 //   order), featured (the one recolored), palettes, ask, cta, caption }.
+//   A drop about a look people know from somewhere else can open on that thing's own picture
+//   instead of the presets flashing by: art { key (the file), focus ([x, y], the part of it to keep
+//   in view), credit (a small line under the words) }, with hookSeconds and chip (a small label
+//   over the words). The picture isn't Hueloop's and isn't kept in this repo: it's shown only when
+//   make-reels.mjs is given --art=<folder that holds it>. title: [big, small] replaces "YOUR TITLE"
+//   on the title shown over one of them, and date the lock screen's.
 //
 // 'list': a group of presets counted down in a window, the way "30 animations" reels show a pack:
 //   it opens on a background full screen with the Hueloop logo landing big in the middle; the logo
@@ -178,6 +184,36 @@ ${g.tags}`,
 }
 
 
+// GTA 6 style (the `coast` collection), the week the game came out: it opens on Rockstar's own key
+// art (for the reel only, never on the site: node tools/make-reels.mjs --only=drop-gta6
+// --art=<folder with key-art.jpg>), then the backgrounds made in that look, cut on the beat.
+NATIVE['drop-gta6'] = {
+  kind: 'drop',
+  hook: ['GTA 6 IS OUT', '16 backgrounds', 'for your edits'],
+  mark: 'for your edits',
+  sticker: 'NEW',
+  chip: 'SAVE THIS FOR YOUR GTA 6 EDITS',
+  art: { key: 'key-art.jpg', focus: [0.555, 0], credit: 'GTA 6 artwork © Rockstar Games · Hueloop is not affiliated' },
+  hookSeconds: 2.4,
+  presets: ['coast-twin-palms', 'coast-ocean-drive', 'coast-neon-skyline', 'coast-pink-clouds', 'coast-sun-on-water', 'coast-night-drive', 'coast-sliced-sunset', 'coast-palm-frame'],
+  featured: 'coast-sliced-sunset',
+  palettes: ['Synth Sunset', 'Neon Tokyo', 'Ocean Deep'],
+  title: ['VICE NIGHTS', 'A GTA 6 EDIT'],
+  date: 'Thursday 19 November',
+  ask: 'Which number? 👇',
+  cta: 'comment GTA and I’ll send the link 📩',
+  comment: { keyword: 'GTA', words: ['GTA', 'GTA6', 'GTA 6', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/coast', what: 'all 16 GTA 6 style backgrounds', price: 'free to try' },
+  caption: `GTA 6 is out. Your edits need these 🌴
+
+Comment "GTA" and I'll send you all 16 backgrounds 📩
+
+Hot pink sunsets, palm silhouettes, a neon skyline and light trails, all animated and looping forever. Change them to any colors and download them as video loops for your edits, thumbnails and stream scenes. Free to try.
+
+Which number would you use? 👇
+
+#gta6 #gtavi #gta6edit #sunsetaesthetic #hueloop`,
+};
+
 // 'list' reels: a group counted through in a window. They ask for a comment, one word (the group's
 // own: EXPOSURE), answered with the link in a DM.
 const LX = ['lx-city-pan', 'lx-neon-rain', 'lx-gold-sparkler', 'lx-light-trails', 'lx-green-sweep', 'lx-champagne-trail', 'lx-amber-room', 'lx-pine-haze', 'lx-ember-smear', 'lx-moon-tide', 'lx-gold-flare', 'lx-dusk-drive', 'lx-meadow-pan'];
@@ -248,7 +284,7 @@ First message:   Hey! Tap the button and I'll send you the link 👇
 Button:          Send me the link
 Not following:   Almost there! Follow @hueloop_app, then tap the button and the link is yours.
 After follow:    I followed
-Link message:    Here you go ✨ ${c.what[0].toUpperCase() + c.what.slice(1)}, free: ${c.link}
+Link message:    Here you go ✨ ${c.what[0].toUpperCase() + c.what.slice(1)}, ${c.price || 'free'}: ${c.link}
                  Open one, change its colors, and download it as a video loop.
   (a variant:)   {username}, here it is ✨ ${c.what}: ${c.link}
 Link button:     Open Hueloop
