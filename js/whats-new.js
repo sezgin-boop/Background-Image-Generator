@@ -15,7 +15,7 @@ export const RELEASES = [
       {
         icon: 'phone', tone: 'violet', title: 'Fit for stories',
         short: 'A wide design keeps all of itself on a tall canvas: the eclipse stays round, a title fits.',
-        text: 'Switch a background to Story or another tall size and it used to keep its height and lose its sides: a circle ran off the edges and a title was cut to its middle letters. Now the design is fitted to the width, with more of it above and below, and a line of text wider than the canvas is made smaller to fit. To go back to the old look, pick Fill under Canvas › Tall canvas (Size on phones). Backgrounds made for phones still fill the screen as they were made. It’s the same drawing, scaled, so nothing gets slower.',
+        text: 'Switch a background to Story or another tall size and it used to keep its height and lose its sides: a circle ran off the edges and a title was cut to its middle letters. Now the design is fitted to the width, with more of it above and below, and a line of text wider than the canvas is made smaller to fit. Plain gradients still fill the whole screen. To go back to the old look, pick Fill under Canvas › Tall canvas (Size on phones). Backgrounds made for phones still fill the screen as they were made. It’s the same drawing, scaled, so nothing gets slower.',
         try: { type: 'section', id: 'canvas', label: 'Open Canvas' },
       },
       {

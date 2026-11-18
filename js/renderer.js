@@ -5222,7 +5222,7 @@ void main() {
   // Outside Curves mode the X and Y curves bend the design: raising a point of the X curve lifts
   // that column, moving a Y curve point right shifts that row.
   if (u_curveBend.x > 0.0 || u_curveBend.y > 0.0) {
-    vec2 cu = vec2(p.x / u_aspect, p.y) + 0.5;
+    vec2 cu = vec2(p.x / u_aspect, p.y) / u_fit + 0.5;
     float bx = curveAt(curveIn(cu.x, u_curveFx.y, u_curveFx.z, u_curveFx3.x), 0.0);
     float by = curveAt(curveIn(cu.y, u_curveFx2.x, u_curveFx2.y, u_curveFx3.y), 1.0);
     if (u_curveFx2.z != 0.0) {
@@ -5364,7 +5364,8 @@ void main() {
   } else {
     float t;
     if (u_mode == 0) {
-      float e = abs(u_aspect * cos(u_angle)) + abs(sin(u_angle));
+      // A linear gradient is a fill: it spans the canvas, whatever the framing (u_fit).
+      float e = (abs(u_aspect * cos(u_angle)) + abs(sin(u_angle))) * u_fit;
       t = 0.5 + dr.x / (e * u_zoom);
     } else if (u_mode == 1) {
       t = length(d) / (u_zoom * 0.5 * length(vec2(u_aspect, 1.0)));
@@ -5385,7 +5386,8 @@ void main() {
       float a = atan(dr.y, dr.x);
       t = (u_wrap == 2 ? abs(a) / PI : a / TAU + 0.5) + length(d) * u_twist / u_zoom;
     } else if (u_mode == 5) {
-      vec2 cu = vec2(dr.x / (u_aspect * u_zoom), dr.y / u_zoom) + 0.5;
+      // Curves are laid across the canvas, like a linear gradient: they span it whatever the framing.
+      vec2 cu = vec2(dr.x / (u_aspect * u_zoom * u_fit), dr.y / (u_zoom * u_fit)) + 0.5;
       float cx = curveAt(curveIn(cu.x, u_curveFx.y, u_curveFx.z, u_curveFx3.x), 0.0);
       float cy = curveAt(curveIn(cu.y, u_curveFx2.x, u_curveFx2.y, u_curveFx3.y), 1.0);
       if (u_curveFx2.z != 0.0) {
