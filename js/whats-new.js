@@ -7,17 +7,43 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-19-dune',
+    date: '2026-11-19',
+    title: 'Dune: desert sand that moves',
+    summary: 'A new Dune style and twelve backgrounds made with it: soft swells of sand with fine wind lines, a dark dune under a pale sky, dunes fading into mist, a red ridge from above, gold light on sand, copper folds and weathered wood. The wind shifts the sand and carries it across.',
+    items: [
+      {
+        icon: 'sun', tone: 'amber', title: 'Dune',
+        short: 'Twelve backgrounds of desert sand, moving slowly under the wind.',
+        text: 'Sand Sea (soft swells of sand from cream to deep brown, combed with fine wind lines), Ember Crest (a dark dune with a sharp crest against a pale sky, ripples down its slope and sand lifting off it), Desert Dusk (a peach sky over a plum dune), Mist Valley (dunes one behind another, fading into mist), Red Ridge (a ridge of red sand from above, one side in the sun and one in deep shade), Gold Veins (lines of gold light across sand), Copper Silk, Driftwood (grain winding round its knots), Sandstorm (the wind carrying sand across the dunes), Bone Dunes, Moon Dune (a silver crest under a deep blue night) and Canyon (bands of red rock). The dunes travel with the wind, the ripples creep and the sand flies, in a loop with no jump. Ember Crest, Mist Valley, Gold Veins, Sandstorm and Moon Dune are Pro.',
+        presets: ['dune-sand-sea', 'dune-ember-crest', 'dune-desert-dusk', 'dune-mist-valley', 'dune-red-ridge', 'dune-gold-veins', 'dune-moon', 'dune-driftwood'],
+        try: { type: 'filter', id: 'dune', label: 'See Dune' },
+      },
+      {
+        icon: 'sliders', tone: 'violet', title: 'The Dune style',
+        short: 'Make your own desert: waves, a crest against the sky, layers in mist, or winding grain.',
+        text: 'Dune is a new style in Design. Pick a scene (Waves, Crest, Layers or Grain), then set how many dunes there are and how far they wind, how sharp their crests are, the light and shade, the fine wind lines and how fine they are, a line of light along each crest, the haze, and how much sand blows in the wind and which way. In motion the sand breathes, the dunes travel, the ripples creep and the blowing sand flies, each as far as you like. Every color can change, and there are seven sets of colors to start from: Sahara, Ember, Rust, Dusk, Bone, Arrakis and Night.',
+        try: { type: 'preset', id: 'dune-sand-sea', label: 'Open Sand Sea' },
+      },
+      {
+        icon: 'sparkles', tone: 'mint', title: 'Shorter group names',
+        short: 'GTA 6, Analog, Grunge, Paper and Earth: the groups are named in a word or two.',
+        text: 'The preset groups have simpler names: GTA 6 style is now GTA 6, Analog textures is Analog, Grunge textures is Grunge, Paper textures is Paper and Earth backgrounds is Earth. Nothing else about them changed.',
+      },
+    ],
+  },
+  {
     id: '2026-11-18-fit',
     date: '2026-11-18',
-    title: 'GTA 6 style backgrounds, and stories that keep what matters',
+    title: 'GTA 6 backgrounds, and stories that keep what matters',
     summary: 'Sixteen new backgrounds from a sunset coast after dark: palms in front of a huge low sun, pink clouds, a neon skyline, light trails and pool light. And on a story, titles, glass cards and round objects are no longer cut at the sides.',
     items: [
       {
-        icon: 'sun', tone: 'pink', title: 'GTA 6 style',
+        icon: 'sun', tone: 'pink', title: 'GTA 6',
         short: 'For your GTA 6 edits: hot pink sunsets, palm silhouettes, a neon skyline and pool light. Sixteen new backgrounds.',
         text: 'A coast city at sunset and after dark, in sixteen backgrounds: Ocean Drive (the sun going down behind a row of palms), Twin Palms (two leaning palms in front of a huge low sun), Palm Frame (palms around an empty sky, with room for a title), Sun on the Water, Pink Clouds, Neon Skyline and Bayfront (the city mirrored in the bay), Night Drive (light trails in pink, amber and teal), Heat Wave, Poolside (pool light through wavy glass), Deco Glass, Neon Flutes, Blinds at Dusk, Pink Stucco, Dotted Sun and Sliced Sunset. The palms are silhouettes that take any color (Customize › Palms), and every sky, sun and light can be recolored. They’re in their own GTA 6 style tab. Made by Hueloop: not affiliated with Rockstar Games.',
         presets: ['coast-twin-palms', 'coast-ocean-drive', 'coast-neon-skyline', 'coast-pink-clouds', 'coast-sun-on-water', 'coast-sliced-sunset', 'coast-blinds', 'coast-poolside'],
-        try: { type: 'filter', id: 'coast', label: 'See GTA 6 style' },
+        try: { type: 'filter', id: 'coast', label: 'See GTA 6' },
       },
       {
         icon: 'phone', tone: 'violet', title: 'Stories keep what matters',
@@ -382,15 +408,15 @@ export const RELEASES = [
   {
     id: '2026-10-27-analog',
     date: '2026-10-27',
-    title: 'Analog textures: cyanotype, film, photocopy and paint',
+    title: 'Analog: cyanotype, film, photocopy and paint',
     summary: 'A new Analog style and sixteen Analog textures, each made to match a reference: cyanotype blues on canvas, smoke, burnt and scratched film, tape on a scanner\u2019s glass, a scanner\u2019s light, motion-blurred photocopies, squeegee paintings and sprayed paint, from the colors you pick. And two more Grunge textures: Acid Denim and Patina Wall.',
     items: [
       {
-        icon: 'sparkles', tone: 'violet', title: 'Analog textures',
+        icon: 'sparkles', tone: 'violet', title: 'Analog',
         short: 'Sixteen photographic and print textures: cyanotype, smoke, film, scanner glass, photocopy, squeegee paint and spray.',
         text: 'Cyanotype and Rose Print (an airbrushed cyanotype on canvas, in bands of deep blue, or rose, with sprayed edges and the weave showing); Blue Smoke (grainy smoke rising into a dark slate sky); Teal Film and Amber Leak (burnt film, lit like a camera sees it: a hole melting through with bubbled edges and light flaring out of it, a soft bloom of light from the edge and an uneven strip of light down the other side, overexposing from red through orange and yellow to white); Black Film (long scratches, a haze and a scuffed edge); Scanner Glass (pieces of clear tape on dusty glass); Blue Scan (a scanner\u2019s light spilling in, with a flare and long lines); Photocopy and Pink Toner (a motion-blurred photocopy in grain, or toner); Red Smear and Glitch Smear (paint dragged with a squeegee in straight-edged bands, or smeared with a splatter of specks); Ink Roll (a speckled rolled-ink print); Magenta Spray (sprayed paint meeting navy along a rough diagonal); and Gold Stroke and Chalk Stroke (one dry brush stroke). In motion they drift slowly, film grain boils, leaks flicker and a scanner light passes, as seamless loops. Plus two Grunge textures: Acid Denim (bleached denim with its twill) and Patina Wall.',
         presets: ['analog-cyanotype', 'analog-teal-film', 'analog-red-smear', 'analog-magenta-stroke', 'analog-blue-smoke', 'analog-scanner-glass', 'analog-black-film', 'analog-glitch-smear'],
-        try: { type: 'filter', id: 'analog', label: 'See Analog textures' },
+        try: { type: 'filter', id: 'analog', label: 'See Analog' },
       },
       {
         icon: 'grid', tone: 'pink', title: 'On your phone, the newest first',
@@ -421,15 +447,15 @@ export const RELEASES = [
   {
     id: '2026-10-26',
     date: '2026-10-26',
-    title: 'Grunge textures, and Hueloop in Premiere Pro',
+    title: 'Grunge, and Hueloop in Premiere Pro',
     summary: 'Grunge textures: twenty-five worn, stained backgrounds like the scanned paper, concrete and plaster textures designers put under their work, in many colors: stained paper, watercolor washes, sponged and suede specks, brushed plaster, corduroy ribs, sprayed fades and grainy light. A new Grunge style in Design makes them in your own colors, and in motion the stains drift slowly over the grain. And the After Effects panel fits however you dock it, with Claude in the same download.',
     items: [
       {
-        icon: 'sparkles', tone: 'violet', title: 'Grunge textures',
+        icon: 'sparkles', tone: 'violet', title: 'Grunge',
         short: 'Twenty-five stained, speckled and brushed textures: paper, concrete, plaster, suede, corduroy, spray and grain.',
         text: 'Soft textures to put under your words and photos: Powder Blue, Lavender Stain, Kraft Stain, Moss Grunge, Rust Grunge, Concrete and Charcoal Grunge (stained paper and concrete, with fine grain, specks, faint cracks and burnt edges); Mist Wash, Blush Wash and Mint Wash (watercolor washes with drops); Maroon Suede, Mustard Suede, Forest Suede and Sea Salt (sponged and suede specks); Sage Plaster, Terracotta Plaster and Stone Plaster (brushed plaster with chalky strokes); Lime Corduroy and Navy Corduroy (ribs over soft tone); Spray Fade, Sunset Spray and Ink Spray (a fade sprayed in fine specks); and Cobalt Grain, Ember Grain and Violet Grain (bands of light in heavy grain). In motion the stains drift slowly over the still grain, and the light drifts round. In Customize, change the colors, the surface, the size, contrast and roughness of the stains, the grain and speck size, a fade from one side, a band of light, burnt edges, specks, scratches and relief.',
         presets: ['grunge-powder-blue', 'grunge-maroon-suede', 'grunge-sea-salt', 'grunge-moss', 'grunge-sage-plaster', 'grunge-spray-fade', 'grunge-cobalt-grain', 'grunge-kraft-stain'],
-        try: { type: 'filter', id: 'grunge', label: 'See Grunge textures' },
+        try: { type: 'filter', id: 'grunge', label: 'See Grunge' },
       },
       {
         icon: 'sparkles', tone: 'mint', title: 'Grunge style',
@@ -563,11 +589,11 @@ export const RELEASES = [
     summary: 'Paper: twelve backgrounds of layered cut paper, and fifteen paper textures: crumpled, folded and torn paper, and fine papers (watercolor, kraft, handmade with petals, old laid paper). Two new styles in Design, Paper and Paper sheet, make them in your own colors. And the Code tab now writes code that looks like your design, and every preset\'s color variations were checked and made better.',
     items: [
       {
-        icon: 'sparkles', tone: 'pink', title: 'Paper textures',
+        icon: 'sparkles', tone: 'pink', title: 'Paper',
         short: 'Fifteen paper backgrounds: crumpled, folded and torn paper, and watercolor, kraft, handmade and old paper.',
         text: 'Real paper, lit from the side: Crumpled White, Crumpled Kraft, Black Crumple and Blush Crumple (crumpled and smoothed out again, every facet catching the light its own way); Old Letter, Folded Note and Navy Fold (folded like a letter or a map, worn pale along the folds); Torn Pastels, Torn Collage, Torn Sunset and Torn Forest (strips torn across and laid one over another, the white core of the paper showing along each tear, with a fringe of fibres and a soft shadow); and Watercolor Paper, Kraft Paper, Petal Paper (handmade, with bits of petal and thread) and Parchment (old laid paper with stains and foxing). In Customize, change the colors, the form, the paper, the wrinkles, the folds or strips, where the light comes from, the grain, fibres, specks and age; in motion the light sways across the paper.',
         presets: ['sheet-crumpled-white', 'sheet-crumpled-kraft', 'sheet-black-crumple', 'sheet-old-letter', 'sheet-torn-pastels', 'sheet-torn-collage', 'sheet-petal-paper', 'sheet-watercolor-paper'],
-        try: { type: 'filter', id: 'sheets', label: 'See Paper textures' },
+        try: { type: 'filter', id: 'sheets', label: 'See Paper' },
       },
       {
         icon: 'sparkles', tone: 'mint', title: 'Paper sheet style',
@@ -1431,6 +1457,7 @@ export const LATEST = RELEASES[0].id;
 
 /** When each feature arrived; its NEW badge shows for NEW_DAYS after that. */
 const FEATURES = {
+  dune: '2026-11-19',
   dither: '2026-11-02',
   linefield: '2026-11-08',
   flame: '2026-11-12',

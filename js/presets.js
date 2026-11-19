@@ -927,6 +927,51 @@ function flamePreset(id, name, list, k = {}, o = {}) {
   };
 }
 
+// Dune: sand under wind (the Dune style, duneView in js/renderer.js). A preset is its colors (from
+// the deepest shadow to the lightest sand; with a sky, the last third is the sky) and its settings.
+const DUNE_LAYOUTS = [['waves', 'Waves'], ['crest', 'Crest'], ['layers', 'Layers'], ['grain', 'Grain']].map(([value, label]) => ({ value, label }));
+const duIs = (...list) => (s) => list.includes(s.style.dune.layout);
+function dunePreset(id, name, list, k = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'dune', ...(o.tags || [])], added: '2026-11-19', ...(o.pro ? { pro: true } : {}),
+    state: {
+      gradient: { space: 'oklab', stops: stops(list.map(([pos, c]) => [pos, c])) },
+      shape: { mode: 'dune', zoom: 1 },
+      style: { dune: { layout: 'waves', size: 1, softness: 0.6, drift: 1, wind: 60, lines: 0.6, fine: 1, light: 60, seed: 3, height: 0.5, contrast: 1, sharp: 0.5, tone: 1, creep: 0, sand: 0, gust: 1, haze: 0, count: 2.2, bend: 1, flow: 1, veins: 0, shift: 0, ...k } },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: o.grain ?? 0.2, grainSize: o.grainSize ?? 1.2, grainMono: true, glow: 0, soft: 0, chroma: 0, vignette: o.vignette ?? 0, ...(o.effects || {}) },
+      anim: { evolve: 0, drift: 0, duration: o.duration ?? 16 },
+      ...(o.state || {}),
+    },
+    controls: [
+      ...list.map(([, , label], i) => C.stop(i, label)),
+      C.seg('style.dune.layout', 'Scene', DUNE_LAYOUTS),
+      C.num('style.dune.size', 'Size', 0.3, 3),
+      C.num('style.dune.count', 'Count', 0.5, 8, 0.05, { hint: 'Waves of sand, dunes one behind another, or rings of grain', when: (s) => !duIs('crest')(s) }),
+      C.num('style.dune.bend', 'Winding', 0, 3, 0.01, { hint: 'How far the sand winds instead of running straight' }),
+      C.num('style.dune.sharp', 'Crest', 0, 1, 0.01, { hint: 'A soft even swell, or a long slope up to a crest with a steep face behind it', when: duIs('waves', 'grain') }),
+      C.num('style.dune.softness', 'Softness', 0, 1),
+      C.num('style.dune.contrast', 'Light and shade', 0, 2.5),
+      C.num('style.dune.tone', 'Light to dark', -1.5, 1.5, 0.01, { hint: 'How far the picture runs from light at the top to dark at the bottom', when: duIs('waves', 'grain') }),
+      C.num('style.dune.height', 'Height', 0, 1, 0.01, { hint: 'Where the crest sits, or how light the whole picture is' }),
+      C.num('style.dune.lines', 'Wind lines', 0, 2, 0.01, { hint: 'Fine lines combed into the sand by the wind' }),
+      C.num('style.dune.fine', 'Line fineness', 0.3, 3),
+      C.num('style.dune.veins', 'Crest light', 0, 1.5, 0.01, { hint: 'A line of light along each crest', when: duIs('waves', 'grain') }),
+      C.num('style.dune.haze', 'Haze', 0, 1.5, 0.01, { hint: 'Dust in the troughs, haze on the horizon, or mist between the dunes' }),
+      C.num('style.dune.sand', 'Blowing sand', 0, 3, 0.01, { hint: 'Sand flying in the wind' }),
+      C.num('style.dune.wind', 'Wind direction', -180, 180, 1, { unit: '°', hint: 'The way the wind blows: the waves lie across it and the sand flies along it' }),
+      C.num('style.dune.shift', 'Move across', -0.6, 0.6),
+      C.int('style.dune.seed', 'Seed', 0, 60), ctl.grain, C.num('effects.grainSize', 'Grain size', 0.5, 3),
+      C.head('Motion', onMotion),
+      C.num('style.dune.flow', 'Breathe', 0, 3, 0.01, { when: onMotion, hint: 'How far the sand shifts shape over the loop' }),
+      C.int('style.dune.drift', 'Travel', 0, 3, { when: (s) => onMotion(s) && duIs('waves', 'grain')(s), hint: 'How many waves the dunes travel with the wind per loop' }),
+      C.int('style.dune.creep', 'Ripples creep', 0, 4, { when: (s) => onMotion(s) && duIs('crest')(s), hint: 'How many ripples creep down the slope per loop' }),
+      C.int('style.dune.gust', 'Gust', 0, 3, { when: (s) => onMotion(s) && s.style.dune.sand > 0, hint: 'How fast the sand flies' }),
+      ctl.speed,
+    ],
+  };
+}
+
 // Flower blur: real-looking photographs of flowers shot with intentional camera movement (made for
 // Hueloop to match the user's references: blurred cosmos and dahlias), each the preset's own picture
 // (pictures/flower-*.webp, js/layers.js), brought to life by Hueloop: a gentle breathing zoom and
@@ -1558,15 +1603,16 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
-  { id: 'coast', label: 'GTA 6 style' },
+  { id: 'dune', label: 'Dune' },
+  { id: 'coast', label: 'GTA 6' },
   { id: 'holiday', label: 'Holiday glow' },
   { id: 'flame', label: 'Velvet flames' },
   { id: 'blooms', label: 'Flower blur' },
   { id: 'linefield', label: 'Line fields' },
   { id: 'dither', label: 'Dither dots' },
-  { id: 'analog', label: 'Analog textures' },
-  { id: 'grunge', label: 'Grunge textures' },
-  { id: 'sheets', label: 'Paper textures' },
+  { id: 'analog', label: 'Analog' },
+  { id: 'grunge', label: 'Grunge' },
+  { id: 'sheets', label: 'Paper' },
   { id: 'paper', label: 'Paper cut' },
   { id: 'longexp', label: 'Long exposure' },
   { id: 'fluted', label: 'Fluted glass' },
@@ -1585,7 +1631,7 @@ export const PRESET_CATEGORIES = [
   { id: 'ink', label: 'Watercolor ink' },
   { id: 'rust', label: 'Rusted Horizons' },
   { id: 'crimson', label: 'Crimson Haze' },
-  { id: 'earth', label: 'Earth backgrounds' },
+  { id: 'earth', label: 'Earth' },
   { id: 'jewel', label: 'Jewel tones' },
   { id: 'sorbet', label: 'Sorbet' },
   { id: 'coastal', label: 'Coastal' },
@@ -7547,7 +7593,7 @@ export const holidayOn = (now = Date.now()) => now < Date.parse(HOLIDAY.ends);
 // It came out the week a much-awaited game set on such a coast did, and carries that game's name the
 // way people search for it ("GTA 6 style": a look, not Rockstar's own work; the pages say so).
 // `out` is the game's day: the pop-up card says so from then (js/ui/nudge.js), until `until`.
-export const COAST = { id: 'coast', label: 'GTA 6 style', out: '2026-11-19', until: '2026-12-10T00:00:00Z' };
+export const COAST = { id: 'coast', label: 'GTA 6', out: '2026-11-19', until: '2026-12-10T00:00:00Z' };
 /** True while the pop-up card for the collection is on. */
 export const coastTrendOn = (now = Date.now()) => now < Date.parse(COAST.until);
 {
@@ -7690,6 +7736,50 @@ export const coastTrendOn = (now = Date.now()) => now < Date.parse(COAST.until);
   ];
   SCENE_PRESETS.push(...COAST_PRESETS);
 }
+
+// ---- Dune: desert sand under wind (the Dune style), after the user's references: soft sand waves
+// from cream to deep brown with fine wind lines, a dark dune with a sharp crest under a pale sky, a
+// dusk sky over a plum dune, dunes fading into mist, a red ridge from above, lines of gold light,
+// copper folds and weathered wood. All drawn by Hueloop (no pictures), so every color can change.
+export const DUNE_PRESETS = [
+  // Soft swells of sand from cream to deep brown, combed with fine wind lines.
+  dunePreset('dune-sand-sea', 'Sand Sea', [[0, '#3f1806', 'Deep shade'], [0.22, '#86400f', 'Shade'], [0.45, '#c47a2c', 'Sand'], [0.66, '#dba55e', 'Light sand'], [0.85, '#efd3a0', 'Pale sand'], [1, '#f9eed6', 'Highlight']],
+    { layout: 'waves', wind: 66, count: 2.1, bend: 0.85, sharp: 0.45, softness: 0.85, contrast: 1, lines: 0.9, fine: 1, tone: 0.95, height: 0.52, seed: 3 }),
+  // One dark dune with a sharp crest against a pale sky, ripples down its slope, sand lifting off it.
+  dunePreset('dune-ember-crest', 'Ember Crest', [[0, '#0e0a09', 'Deep shade'], [0.2, '#2c1c15', 'Shade'], [0.42, '#6e3a12', 'Sand'], [0.62, '#bb7a30', 'Crest light'], [0.72, '#ecd6b8', 'Horizon'], [1, '#f5eada', 'Sky']],
+    { layout: 'crest', wind: 0, light: 180, height: 0.4, size: 1.1, softness: 0.25, contrast: 1.1, lines: 1.1, fine: 1, sand: 1.1, gust: 1, haze: 0.6, creep: 1, bend: 1, seed: 5 }, { pro: true, tags: ['dark'] }),
+  // A peach dusk sky over a plum dune, haze lying on the horizon.
+  dunePreset('dune-desert-dusk', 'Desert Dusk', [[0, '#170a10', 'Deep shade'], [0.22, '#31151d', 'Shade'], [0.44, '#532529', 'Sand'], [0.62, '#8e4a38', 'Crest light'], [0.72, '#f7c2a0', 'Horizon'], [1, '#ea9368', 'Sky']],
+    { layout: 'crest', wind: 0, light: 0, height: 0.5, size: 1.5, softness: 0.55, contrast: 0.9, lines: 0.7, fine: 1.2, sand: 0.6, gust: 1, haze: 1, creep: 1, bend: 0.8, seed: 11, shift: -0.08 }, { tags: ['sunset'] }),
+  // Dunes one behind another, fading into warm mist.
+  dunePreset('dune-mist-valley', 'Mist Valley', [[0, '#231512', 'Near dunes'], [0.24, '#573629', 'Shade'], [0.46, '#8a6350', 'Sand'], [0.66, '#b99785', 'Far dunes'], [0.84, '#dac8b9', 'Mist'], [1, '#f0e8df', 'Sky']],
+    { layout: 'layers', wind: 0, count: 6, size: 1.1, softness: 0.75, contrast: 1, haze: 1.1, lines: 0.5, height: 0.48, bend: 1.2, seed: 7, sand: 0 }, { pro: true }),
+  // A ridge of red sand from above: one side in the sun, the other in deep shade.
+  dunePreset('dune-red-ridge', 'Red Ridge', [[0, '#260402', 'Deep shade'], [0.24, '#6c1305', 'Shade'], [0.46, '#b3370f', 'Red sand'], [0.66, '#dd6c2c', 'Sand'], [0.85, '#f1a364', 'Light sand'], [1, '#f9cf9c', 'Highlight']],
+    { layout: 'waves', wind: 28, light: 28, count: 1.05, bend: 1.5, sharp: 0.95, softness: 0.06, contrast: 1.7, lines: 0.6, fine: 1.4, tone: 0.25, height: 0.5, veins: 0.25, seed: 14 }),
+  // Lines of gold light winding across sand.
+  dunePreset('dune-gold-veins', 'Gold Veins', [[0, '#2b2108', 'Deep shade'], [0.25, '#5c4a13', 'Shade'], [0.48, '#8d7624', 'Sand'], [0.68, '#b99b3a', 'Light sand'], [0.86, '#dfc864', 'Gold'], [1, '#faf0b4', 'Light']],
+    { layout: 'waves', wind: 12, light: 12, count: 3.3, bend: 1.8, sharp: 0.6, softness: 0.3, contrast: 0.6, lines: 0.7, fine: 1.3, tone: 0.3, height: 0.42, veins: 1.3, seed: 21 }, { pro: true, grain: 0.26 }),
+  // Soft copper folds, like satin in low light.
+  dunePreset('dune-copper-silk', 'Copper Silk', [[0, '#170b06', 'Deep shade'], [0.24, '#4a2414', 'Shade'], [0.46, '#8a4a2a', 'Copper'], [0.66, '#b9714b', 'Light copper'], [0.85, '#dda57e', 'Shine'], [1, '#f7dec4', 'Highlight']],
+    { layout: 'waves', wind: -18, light: -18, count: 1.7, bend: 2, sharp: 0.5, softness: 1, contrast: 1.7, lines: 0.2, fine: 0.6, tone: 0.2, height: 0.45, veins: 0.6, seed: 9 }, { grain: 0.12 }),
+  // Weathered wood: grain winding round its knots.
+  dunePreset('dune-driftwood', 'Driftwood', [[0, '#1a0e07', 'Deep shade'], [0.24, '#4b2812', 'Shade'], [0.46, '#7b4b24', 'Wood'], [0.66, '#a9753f', 'Light wood'], [0.85, '#c99b63', 'Pale wood'], [1, '#e4c69c', 'Highlight']],
+    { layout: 'grain', wind: 80, count: 5.5, bend: 1.7, sharp: 0.75, softness: 0.8, contrast: 0.9, lines: 2, fine: 1.1, tone: 0.3, height: 0.44, seed: 17, drift: 0 }),
+  // A storm of sand: the wind lifts it off the dunes and carries it across.
+  dunePreset('dune-sandstorm', 'Sandstorm', [[0, '#3c1c08', 'Near dunes'], [0.24, '#7c4a1a', 'Shade'], [0.46, '#b47c34', 'Sand'], [0.66, '#d5a55c', 'Far dunes'], [0.85, '#e8c98e', 'Dust'], [1, '#f3dfb6', 'Sky']],
+    { layout: 'layers', wind: 4, count: 4, size: 1.3, softness: 0.9, contrast: 1.1, haze: 0.9, lines: 0.6, height: 0.56, bend: 1.3, sand: 2.4, gust: 2, seed: 26 }, { pro: true }),
+  // Pale, quiet dunes the color of bone.
+  dunePreset('dune-bone', 'Bone Dunes', [[0, '#6b5d4d', 'Deep shade'], [0.24, '#9b8b77', 'Shade'], [0.46, '#c1b19b', 'Sand'], [0.66, '#ddd1bd', 'Light sand'], [0.85, '#efe7d9', 'Pale sand'], [1, '#fbf7ef', 'Highlight']],
+    { layout: 'waves', wind: 100, light: 100, count: 2.4, bend: 1, sharp: 0.55, softness: 0.7, contrast: 0.8, lines: 0.7, fine: 1.1, tone: 0.5, height: 0.56, seed: 31 }, { tags: ['minimal'], grain: 0.16 }),
+  // A dune under the moon: a silver crest against a deep blue night.
+  dunePreset('dune-moon', 'Moon Dune', [[0, '#020308', 'Deep shade'], [0.22, '#0a1122', 'Shade'], [0.44, '#1b2944', 'Sand'], [0.62, '#8494b6', 'Crest light'], [0.72, '#34466a', 'Horizon'], [1, '#080f22', 'Sky']],
+    { layout: 'crest', wind: 180, light: 0, height: 0.46, size: 1.2, softness: 0.3, contrast: 1.2, lines: 0.9, fine: 1.1, sand: 0.9, gust: 1, haze: 0.9, creep: 1, bend: 1, seed: 19 }, { pro: true, tags: ['dark', 'night'] }),
+  // Sandstone walls: bands of red and orange rock, worn smooth.
+  dunePreset('dune-canyon', 'Canyon', [[0, '#280903', 'Deep shade'], [0.24, '#7b2507', 'Shade'], [0.46, '#c14d14', 'Red rock'], [0.66, '#e9853a', 'Rock'], [0.85, '#f7ba72', 'Light rock'], [1, '#fde6bc', 'Highlight']],
+    { layout: 'grain', wind: 20, count: 2.6, bend: 2, sharp: 0.9, softness: 0.4, contrast: 1.7, lines: 1.2, fine: 0.9, tone: 0.5, height: 0.5, veins: 0.12, seed: 33, drift: 0 }),
+];
+SCENE_PRESETS.push(...DUNE_PRESETS);
 
 // "New": presets added in the last two weeks (and always the dozen newest, so the New shelf is
 // never empty), worked out from each preset's `added` date rather than kept as a tag that

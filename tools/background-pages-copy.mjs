@@ -35,6 +35,10 @@ export const COLLECTIONS = {
     h1: 'Blurred flower backgrounds',
     lede: 'Dreamy flowers through a soft, moving lens: cosmos, dahlias and daisies swirling in motion blur on pastel light, for edits, phone wallpapers and soft aesthetic posts.',
   },
+  dune: {
+    h1: 'Dune backgrounds',
+    lede: 'Desert sand that moves: soft swells of sand from cream to deep brown with fine wind lines, a dark dune with a sharp crest under a pale sky, dunes fading into mist, a red ridge from above, gold light on sand, copper folds and weathered wood. The wind shifts the sand and carries it across. Animated and looping, as video, wallpapers or images, in any colors.',
+  },
   // Named the way people search for them ("gta 6 wallpaper", "gta 6 live wallpaper", "gta 6
   // background"): title, desc and presetTitle replace the usual ones, faq comes before the usual one.
   coast: {

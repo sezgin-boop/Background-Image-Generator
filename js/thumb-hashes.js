@@ -694,5 +694,17 @@ export const THUMB_HASHES = {
   "coast-blinds": "84785a03",
   "coast-palm-shade": "6bbab4f2",
   "coast-dotted-sun": "5bd4f9b2",
-  "coast-sliced-sunset": "e8431da4"
+  "coast-sliced-sunset": "e8431da4",
+  "dune-sand-sea": "4e4877e7",
+  "dune-ember-crest": "87238eac",
+  "dune-desert-dusk": "91789a13",
+  "dune-mist-valley": "bb8d6103",
+  "dune-red-ridge": "74d595ae",
+  "dune-gold-veins": "6d4561d5",
+  "dune-copper-silk": "573e18f9",
+  "dune-driftwood": "eeeb1734",
+  "dune-sandstorm": "74b9997d",
+  "dune-bone": "7a8762f8",
+  "dune-moon": "6e7cdfdd",
+  "dune-canyon": "bb583399"
 };
