@@ -1151,8 +1151,8 @@ export function aiPrompt(state, m, target = 'image') {
     })(),
     dune: (() => {
       const k = state.style?.dune || {};
-      const scene = { waves: 'long soft swells of desert sand seen close, with fine wind lines combed along them', crest: 'one sand dune with a sharp crest against a pale hazy sky, fine ripples down its slope', layers: 'sand dunes one behind another fading into warm mist', grain: 'winding rings of grain like weathered wood or sandstone strata' }[k.layout] || 'desert sand';
-      return `${scene}${k.sand > 0 ? ', sand blowing in the wind' : ''}, soft light and deep shade, fine sand grain, calm minimal premium wallpaper`;
+      const scene = { waves: 'long soft swells of desert sand seen close, with fine wind lines combed along them', crest: 'one sand dune with a sharp crest against a pale hazy sky, fine ripples down its slope', layers: 'sand dunes one behind another fading into warm mist', grain: 'weathered wood, its fibres winding round a knot, with fine dark cracks', silk: 'satin fabric in long soft folds with a sheen where it turns to the light', light: 'curved lines of light across a sandy surface, like sunlight through water, each a bright edge with a soft ribbon of light behind it', ridge: 'the sharp winding crest of a sand dune seen from above, one side in the sun with small dark bushes, the other in deep shade' }[k.layout] || 'desert sand';
+      return `${scene}${k.sand > 0 ? ', sand blowing in the wind' : ''}${k.sun > 0 && ['crest', 'layers'].includes(k.layout) ? ', a pale sun low in the haze behind the dunes' : ''}, soft light and deep shade, fine sand grain, calm minimal premium wallpaper`;
     })(),
     flame: (() => {
       const k = state.style?.flame || {};

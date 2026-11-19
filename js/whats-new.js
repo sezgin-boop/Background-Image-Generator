@@ -10,19 +10,19 @@ export const RELEASES = [
     id: '2026-11-19-dune',
     date: '2026-11-19',
     title: 'Dune: desert sand that moves',
-    summary: 'A new Dune style and twelve backgrounds made with it: soft swells of sand with fine wind lines, a dark dune under a pale sky, dunes fading into mist, a red ridge from above, gold light on sand, copper folds and weathered wood. The wind shifts the sand and carries it across.',
+    summary: 'A new Dune style and twelve backgrounds made with it: soft swells of sand with fine wind lines, a dark dune under a pale sky, dunes fading into mist, a sun sinking behind red dunes, a red ridge from above, lines of light on gold sand, copper satin and weathered wood. The wind shifts the sand and carries it across.',
     items: [
       {
         icon: 'sun', tone: 'amber', title: 'Dune',
         short: 'Twelve backgrounds of desert sand, moving slowly under the wind.',
-        text: 'Sand Sea (soft swells of sand from cream to deep brown, combed with fine wind lines), Ember Crest (a dark dune with a sharp crest against a pale sky, ripples down its slope and sand lifting off it), Desert Dusk (a peach sky over a plum dune), Mist Valley (dunes one behind another, fading into mist), Red Ridge (a ridge of red sand from above, one side in the sun and one in deep shade), Gold Veins (lines of gold light across sand), Copper Silk, Driftwood (grain winding round its knots), Sandstorm (the wind carrying sand across the dunes), Bone Dunes, Moon Dune (a silver crest under a deep blue night) and Canyon (bands of red rock). The dunes travel with the wind, the ripples creep and the sand flies, in a loop with no jump. Ember Crest, Mist Valley, Gold Veins, Sandstorm and Moon Dune are Pro.',
-        presets: ['dune-sand-sea', 'dune-ember-crest', 'dune-desert-dusk', 'dune-mist-valley', 'dune-red-ridge', 'dune-gold-veins', 'dune-moon', 'dune-driftwood'],
+        text: 'Sand Sea (soft swells of sand from cream to deep brown, combed with fine wind lines), Ember Crest (a dark dune with a sharp crest against a pale sky, ripples down its slope and sand lifting off it), Desert Dusk (a peach sky over a plum dune), Mist Valley (dunes one behind another, fading into mist), Sandstorm (the wind carrying sand across the dunes), Moon Dune (a silver crest under a deep blue night), Desert Sun (a huge pale sun sinking into the haze behind red dunes), Bone Dunes (a pale dune under a white sun), Red Ridge (the winding crest of a red dune from above: one side in the sun, dotted with bushes, the other in deep shade), Gold Veins (curved lines of light across gold sand, each a bright edge with a soft ribbon behind it, swaying and glinting), Copper Silk (satin in long soft folds with a sheen that rolls across it) and Driftwood (fibres winding round a knot, with the light moving over them). The dunes travel with the wind, the ripples creep and the sand flies, in a loop with no jump. Ember Crest, Mist Valley, Gold Veins, Sandstorm and Moon Dune are Pro.',
+        presets: ['dune-sand-sea', 'dune-ember-crest', 'dune-desert-dusk', 'dune-sun', 'dune-red-ridge', 'dune-gold-veins', 'dune-copper-silk', 'dune-bone'],
         try: { type: 'filter', id: 'dune', label: 'See Dune' },
       },
       {
         icon: 'sliders', tone: 'violet', title: 'The Dune style',
-        short: 'Make your own desert: waves, a crest against the sky, layers in mist, or winding grain.',
-        text: 'Dune is a new style in Design. Pick a scene (Waves, Crest, Layers or Grain), then set how many dunes there are and how far they wind, how sharp their crests are, the light and shade, the fine wind lines and how fine they are, a line of light along each crest, the haze, and how much sand blows in the wind and which way. In motion the sand breathes, the dunes travel, the ripples creep and the blowing sand flies, each as far as you like. Every color can change, and there are seven sets of colors to start from: Sahara, Ember, Rust, Dusk, Bone, Arrakis and Night.',
+        short: 'Make your own desert: waves, a crest against the sky, layers in mist, a ridge, silk, lines of light, or wood.',
+        text: 'Dune is a new style in Design. Pick a scene (Waves, Crest, Layers, Ridge, Silk, Light or Wood), then set how many dunes there are and how far they wind, how sharp and how soft they are, the light and shade and where the light comes from, the fine detail, the haze, a sun behind the dunes (its size and place), and how much sand blows in the wind and which way. In motion the forms breathe, the dunes travel, silk\u2019s folds roll, the ripples creep, the lines of light glint and the blowing sand flies, each as far as you like. Every color can change, and there are seven sets of colors to start from: Sahara, Ember, Rust, Dusk, Bone, Arrakis and Night.',
         try: { type: 'preset', id: 'dune-sand-sea', label: 'Open Sand Sea' },
       },
       {
