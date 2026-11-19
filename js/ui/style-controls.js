@@ -122,6 +122,8 @@ function paletteChips(store, mode) {
 
 const cycles = (off) => (v) => (v > 0 ? `${v}×` : off);
 const offOr = (v) => (v > 0 ? v.toFixed(2) : 'Off');
+const stClouds = (s) => s.style.storm.layout !== 'horizon';
+const stBolt = (s) => s.style.storm.bolt > 0;
 const wcFlowers = (s) => ['flower', 'sprig', 'garden', 'pond'].includes(s.style.watercolor.form);
 
 /** "New Sky": another of the style's palettes with new settings and a new seed. */
@@ -405,6 +407,50 @@ export function styleControls(store) {
     R('dune', 'drift', { label: 'Travel', min: 0, max: 3, step: 1, integer: true, when: (s) => is('dune')(s) && motion(s) && s.style.dune.layout === 'waves', hint: 'How many waves the dunes travel with the wind per loop', format: cycles('Still') }),
     R('dune', 'creep', { label: 'Ripples creep', min: 0, max: 4, step: 1, integer: true, when: (s) => is('dune')(s) && motion(s) && ['crest', 'ripples'].includes(s.style.dune.layout), hint: 'How many ripples creep with the wind per loop', format: cycles('Still') }),
     R('dune', 'gust', { label: 'Gust', min: 0, max: 3, step: 1, integer: true, when: (s) => is('dune')(s) && motion(s) && s.style.dune.sand > 0, hint: 'How fast the sand flies', format: cycles('Still') }),
+    // Storm
+    segmented(store, { path: 'style.storm.layout', label: 'Scene', when: is('storm'), hint: 'Clouds that fill the picture, or a dark cloud deck over a horizon', options: [
+      { value: 'clouds', label: 'Clouds' }, { value: 'horizon', label: 'Horizon' },
+    ] }),
+    R('storm', 'size', { label: 'Cloud size', min: 0.3, max: 3, step: 0.01 }),
+    R('storm', 'cover', { label: 'Cover', min: 0, max: 1, step: 0.01, hint: 'How dark and thick the clouds are' }),
+    R('storm', 'contrast', { label: 'Contrast', min: 0.2, max: 2, step: 0.01, hint: 'From an even grey sky to hard light and dark' }),
+    R('storm', 'turbulence', { label: 'Turbulence', min: 0, max: 3, step: 0.01, hint: 'How torn the clouds are' }),
+    R('storm', 'tone', { label: 'Light to dark', min: -1.5, max: 1.5, step: 0.01, hint: 'Lighter toward the bottom of the picture, or toward the top' }),
+    R('storm', 'seed', { label: 'Seed', min: 0, max: 60, step: 1, integer: true, hint: 'Another sky of the same kind' }),
+    R('storm', 'swirl', { label: 'Swirl', min: -3, max: 3, step: 0.01, format: (v) => (v ? v.toFixed(2) : 'Off'), when: (s) => is('storm')(s) && stClouds(s), hint: 'The clouds wind round the moon\'s place and open there in an eye (either way round)' }),
+    R('storm', 'horizon', { label: 'Horizon', min: 0.3, max: 0.95, step: 0.005, when: (s) => is('storm')(s) && !stClouds(s), hint: 'How far down the picture the horizon lies' }),
+    R('storm', 'glow', { label: 'Horizon light', min: 0, max: 1.5, step: 0.01, format: offOr, when: (s) => is('storm')(s) && !stClouds(s), hint: 'The band of pale light between the cloud deck and the ground' }),
+    R('storm', 'mist', { label: 'Mist', min: 0, max: 1.5, step: 0.01, format: offOr, when: (s) => is('storm')(s) && !stClouds(s), hint: 'Haze lying on the horizon' }),
+    R('storm', 'shafts', { label: 'Rain shafts', min: 0, max: 1.5, step: 0.01, format: offOr, when: (s) => is('storm')(s) && !stClouds(s), hint: 'Dark curtains of rain hanging from the deck across the light' }),
+    R('storm', 'funnel', { label: 'Twister', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('storm')(s) && !stClouds(s), hint: 'A funnel that hangs from the deck down to the ground' }),
+    R('storm', 'funnelX', { label: 'Twister across', min: 0, max: 1, step: 0.01, when: (s) => is('storm')(s) && !stClouds(s) && s.style.storm.funnel > 0 }),
+    R('storm', 'moon', { label: 'Moon', min: 0, max: 1.5, step: 0.01, format: offOr, hint: 'A moon (or a low sun) behind the clouds: its disc shows where they are thin, its light comes through them' }),
+    R('storm', 'moonSize', { label: 'Moon size', min: 0.01, max: 0.3, step: 0.005, when: (s) => is('storm')(s) && (s.style.storm.moon > 0 || (stClouds(s) && s.style.storm.swirl !== 0)), hint: 'The moon\'s size (and the size of a swirl\'s eye)' }),
+    R('storm', 'moonX', { label: 'Moon across', min: 0, max: 1, step: 0.01, when: (s) => is('storm')(s) && (s.style.storm.moon > 0 || (stClouds(s) && s.style.storm.swirl !== 0)), hint: 'Move the moon (and the center of a swirl) left or right' }),
+    R('storm', 'moonY', { label: 'Moon down', min: 0, max: 1, step: 0.01, when: (s) => is('storm')(s) && (s.style.storm.moon > 0 || (stClouds(s) && s.style.storm.swirl !== 0)), hint: 'Move the moon (and the center of a swirl) up or down' }),
+    R('storm', 'flash', { label: 'Flash', min: 0, max: 2, step: 0.01, format: offOr, hint: 'How brightly the lightning lights the clouds from inside' }),
+    R('storm', 'flashSize', { label: 'Flash size', min: 0.05, max: 1, step: 0.01, when: (s) => is('storm')(s) && s.style.storm.flash > 0, hint: 'How much of the sky a flash lights' }),
+    R('storm', 'bolt', { label: 'Bolt', min: 0, max: 1.5, step: 0.01, format: offOr, hint: 'A lightning bolt you can see, not only its light in the clouds' }),
+    segmented(store, { path: 'style.storm.boltKind', label: 'Bolt kind', when: (s) => is('storm')(s) && stBolt(s), hint: 'It strikes down to the ground, or crawls across the sky under the clouds', options: [
+      { value: 'strike', label: 'Strike' }, { value: 'crawl', label: 'Crawl' },
+    ] }),
+    R('storm', 'boltX', { label: 'Bolt across', min: 0, max: 1, step: 0.01, when: (s) => is('storm')(s) && stBolt(s) && s.style.storm.boltKind !== 'crawl', hint: 'Where the bolt comes down' }),
+    R('storm', 'wander', { label: 'Wander', min: 0, max: 1, step: 0.01, when: (s) => is('storm')(s) && stBolt(s) && s.style.storm.boltKind !== 'crawl', hint: 'How far from that place each new strike may fall' }),
+    R('storm', 'forks', { label: 'Forks', min: 0, max: 6, step: 1, integer: true, when: (s) => is('storm')(s) && stBolt(s) }),
+    R('storm', 'jag', { label: 'Jagged', min: 0, max: 2, step: 0.01, when: (s) => is('storm')(s) && stBolt(s), hint: 'From a nearly straight bolt to a wild zigzag' }),
+    R('storm', 'boltWidth', { label: 'Bolt width', min: 0.3, max: 3, step: 0.01, when: (s) => is('storm')(s) && stBolt(s) }),
+    R('storm', 'live', { label: 'Life', min: 0, max: 1, step: 0.01, format: offOr, when: (s) => is('storm')(s) && stBolt(s), hint: 'The bolt grows from the cloud, flickers, and its forks come and go' }),
+    R('storm', 'writhe', { label: 'Squirm', min: 0, max: 2, step: 0.01, format: offOr, when: (s) => is('storm')(s) && stBolt(s) && s.style.storm.live > 0, hint: 'How far the bolt\'s path squirms while it is lit' }),
+    R('storm', 'rain', { label: 'Rain', min: 0, max: 2, step: 0.01, format: offOr }),
+    R('storm', 'slant', { label: 'Rain slant', min: -45, max: 45, step: 1, unit: '°', when: (s) => is('storm')(s) && (s.style.storm.rain > 0 || s.style.storm.shafts > 0), hint: 'How far the wind leans the rain' }),
+    R('storm', 'rainLength', { label: 'Rain streaks', min: 0.3, max: 3, step: 0.01, when: (s) => is('storm')(s) && s.style.storm.rain > 0, hint: 'How long each streak of rain is' }),
+    R('storm', 'strikes', { label: 'Strikes', min: 0, max: 8, step: 1, integer: true, when: (s) => is('storm')(s) && (s.style.storm.flash > 0 || stBolt(s)), hint: 'How many times the lightning strikes per loop (0: it stays lit all the time)', format: (v) => (v > 0 ? `${v}×` : 'Always lit') }),
+    R('storm', 'hold', { label: 'Stays lit', min: 0, max: 1, step: 0.01, when: (s) => is('storm')(s) && (s.style.storm.flash > 0 || stBolt(s)), hint: 'How brightly the lightning stays on after it strikes (0: only a flash)' }),
+    R('storm', 'timing', { label: 'First strike', min: 0, max: 1, step: 0.005, when: (s) => is('storm')(s) && (s.style.storm.flash > 0 || stBolt(s)) && s.style.storm.strikes > 0, hint: 'When in the loop the first strike falls: move it so the still image or the first frame catches the lightning' }),
+    R('storm', 'boil', { label: 'Breathe', min: 0, max: 3, step: 0.01, format: offOr, when: (s) => is('storm')(s) && motion(s), hint: 'How far the clouds turn over as they move' }),
+    R('storm', 'drift', { label: 'Travel', min: 0, max: 2, step: 0.01, format: offOr, when: (s) => is('storm')(s) && motion(s), hint: 'How far the clouds travel over the loop (in a swirl, how far they turn)' }),
+    R('storm', 'wind', { label: 'Cloud direction', min: -180, max: 180, step: 1, unit: '°', when: (s) => is('storm')(s) && motion(s) && stClouds(s) && s.style.storm.swirl === 0 && s.style.storm.drift > 0, hint: 'The way the clouds travel' }),
+    R('storm', 'rainSpeed', { label: 'Rain speed', min: 1, max: 4, step: 1, integer: true, when: (s) => is('storm')(s) && motion(s) && s.style.storm.rain > 0, format: cycles('Still') }),
     // Soft flame
     segmented(store, { path: 'style.flame.layout', label: 'Shape', when: is('flame'), hint: 'A rising plume, liquid ribbons, one wave of light, a round bloom, or a glow with tongues along its top', options: [
       { value: 'plume', label: 'Plume' }, { value: 'ribbons', label: 'Ribbons' }, { value: 'wave', label: 'Wave' }, { value: 'bloom', label: 'Bloom' }, { value: 'tongues', label: 'Tongues' },

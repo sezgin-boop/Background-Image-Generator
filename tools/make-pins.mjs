@@ -31,6 +31,7 @@ const OUT = path.join(root, 'tools', 'pins', 'out');
  * collection that isn't a general one, as on its page), small ones paired with their neighbors.
  */
 const GROUPS = [
+  ['storm', 'Storm'],
   ['dune', 'Dune'],
   ['coast', 'GTA 6'],
   ['holiday', 'Christmas & holiday'],

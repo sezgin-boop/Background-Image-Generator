@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27, flame: 28, dune: 29 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27, flame: 28, dune: 29, storm: 30 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -21,6 +21,8 @@ export class Renderer {
   static BLOOM_LAYOUTS = { meadow: 0, bouquet: 1, close: 2 };
   static FLAME_LAYOUTS = { plume: 0, ribbons: 1, wave: 2, bloom: 3, tongues: 4 };
   static DUNE_LAYOUTS = { waves: 0, crest: 1, layers: 2, ripples: 3 };
+  static STORM_LAYOUTS = { clouds: 0, horizon: 1 };
+  static STORM_BOLTS = { strike: 0, crawl: 1 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -753,7 +755,7 @@ uniform int u_meshCount;
 uniform vec2 u_meshPos[16];
 uniform float u_meshT[16];
 uniform float u_meshPow;
-uniform vec4 u_style[8];  // settings of the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline, Ocean); [3]: loop time, its angle; [4], [5]: more Ocean and Watercolor settings
+uniform vec4 u_style[12];  // settings of the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline, Ocean); [3]: loop time, its angle; [4], [5]: more Ocean and Watercolor settings
 uniform vec2 u_seed;
 uniform vec4 u_warp;      // amount, scale, octaves, liquid
 uniform vec2 u_warpStretch; // amount, angle
@@ -3777,6 +3779,331 @@ vec3 duneView(vec2 p, out float tv) {
   return col;
 }
 
+// Storm: weather, not a gradient. Heavy thunderclouds that roll and breathe, lightning that lights
+// them from inside, strikes down as a forked bolt or crawls across the sky, slanted rain, and (with a horizon) a band of pale light under the cloud deck over dark
+// ground, with rain shafts or a funnel hanging from it. Colors run from the darkest cloud (first)
+// to the lightning (last); the pale light on the horizon sits about three quarters along.
+// u_style: [0] scene (0 clouds fill the picture, 1 a cloud deck over a horizon), size, turbulence,
+// boil (how far the clouds turn over as they breathe). [1] wind (the way the clouds travel and the rain
+// slants), drift (how far the clouds travel, or turn in a swirl), cover (how dark and thick),
+// contrast. [2] seed, horizon (down the picture), glow (the light on the horizon), mist.
+// [3] loop time, its angle, _, writhe (how far a bolt's path squirms while it is lit). [4] strikes (per loop, whole; 0 = the lightning stays), flash (how
+// bright the clouds light up), flash size, hold (how long the lightning stays lit after it
+// strikes). [5] bolt, its place across, forks, how jagged. [6] rain, its speed (whole), streak
+// length, slant. [7] bolt width, light to dark down the picture, when in the loop the first
+// strike falls, how far the bolt wanders between strikes. [8] bolt kind (0 strikes down, 1 crawls
+// across the sky), _, moon (a light behind the clouds), its size. [9] the moon's place across and down, swirl (the clouds wind round the moon's
+// place), rain shafts. [10] funnel, its place across, life (the bolt grows, flickers and its
+// forks come and go).
+float stormHash(float n) { return fract(sin(n * 127.1 + u_style[2].x * 311.7) * 43758.5453); }
+float stormJag(float y, float s) {
+  float i = floor(y);
+  return mix(stormHash(i + s), stormHash(i + 1.0 + s), fract(y)) * 2.0 - 1.0;
+}
+// A bolt's path: sideways steps of several sizes, joined by straight runs (so it has corners).
+float stormPath(float y, float s, float jag) {
+  return jag * (0.075 * stormJag(y * 4.0, s) + 0.035 * stormJag(y * 11.0, s + 17.0) + 0.014 * stormJag(y * 31.0, s + 41.0) + 0.005 * stormJag(y * 83.0, s + 67.0));
+}
+// The squirm on top of it: middle-sized steps that melt from one set into the next over time.
+float stormSquirm(float y, float s, float jag, vec3 mo) {
+  if (mo.z <= 0.0) return 0.0;
+  float a = 0.034 * stormJag(y * 7.0, s + mo.x * 101.0) + 0.014 * stormJag(y * 19.0, s + mo.x * 101.0 + 23.0);
+  float b = 0.034 * stormJag(y * 7.0, s + (mo.x + 1.0) * 101.0) + 0.014 * stormJag(y * 19.0, s + (mo.x + 1.0) * 101.0 + 23.0);
+  return mo.z * jag * mix(a, b, mo.y);
+}
+// How steeply the path leans at y: from its two largest step sizes only, so the bolt's width
+// does not flicker at every small corner.
+float stormLean(float y, float s, float jag) {
+  float e = 0.006;
+  return jag * (0.075 * (stormJag((y + e) * 4.0, s) - stormJag((y - e) * 4.0, s)) + 0.035 * (stormJag((y + e) * 11.0, s + 17.0) - stormJag((y - e) * 11.0, s + 17.0))) / (2.0 * e);
+}
+// A bolt and its forks, in its own space: it starts at the origin and runs span along +y.
+// life: how long ago it struck (of a loop), how alive it is, how far it squirms, how long it
+// takes to grow to its end. tip: 0 it ends hard (on the ground), 1 it thins out to nothing.
+// x: the white core, y: the glow round it.
+vec2 stormBolt(vec2 q, float span, float s, float jag, float wd, float forks, float lean, vec4 life, float tip) {
+  float t = q.y / span;
+  if (t < -0.06 || t > 1.25) return vec2(0.0);
+  float u = life.x, live = life.y;
+  float tick = floor(u * 224.0);
+  float mf = fract(u * 40.0);
+  vec3 mo = vec3(floor(u * 40.0), mf * mf * (3.0 - 2.0 * mf), life.z);
+  float head = u / max(life.w, 0.0005);
+  float p0 = stormPath(0.0, s, jag) + stormSquirm(0.0, s, jag, mo);
+  float xm = lean * t + stormPath(q.y, s, jag) + stormSquirm(q.y, s, jag, mo) - p0;
+  float sl0 = lean / span + stormLean(q.y, s, jag);
+  float d = abs(q.x - xm) / sqrt(1.0 + sl0 * sl0);
+  float tc = clamp(t, 0.0, 1.0);
+  float m = smoothstep(-0.02, 0.05, t) * (1.0 - smoothstep(1.0 - 0.004 / span, 1.0 + 0.004 / span, t)) * (1.0 - smoothstep(head - 0.05, head, t));
+  m *= mix(1.0, pow(1.0 - tc, 0.8), tip);
+  float flick = mix(1.0, 0.55 + 0.45 * stormHash(tick + s), live);
+  float bead = exp(-pow((t - fract(u * 35.0 + s)) / 0.07, 2.0)) * live;
+  float w1 = wd * (1.0 + 0.9 * bead) * mix(1.0, 1.0 - 0.6 * tc, tip);
+  float core = m * flick * exp(-d * d / (w1 * w1));
+  float glow = m * flick * (0.55 * exp(-d / (w1 * 9.0)) + 0.2 * exp(-d / 0.1));
+  int nb = int(forks + 0.5);
+  for (int k = 0; k < 6; k++) {
+    if (k >= nb) break;
+    float fk = float(k) + 1.0;
+    float h1 = stormHash(s + fk * 3.7), h2 = stormHash(s + fk * 9.1), h3 = stormHash(s + fk * 15.3);
+    float tk = 0.1 + 0.62 * h1;
+    if (head < tk) continue;
+    float yk = tk * span;
+    float len = min(0.16 + 0.3 * h2, 0.97 - tk) * span;
+    float uu = (q.y - yk) / len;
+    if (uu < 0.0 || uu > 1.0) continue;
+    // Each fork has its own life: it grows out, burns a while, goes dark, and comes again.
+    float nk = floor(3.0 + 5.0 * stormHash(s + fk * 33.9));
+    float age = u - tk * life.w;
+    float fa = mix(age, fract(age * nk) / nk, step(0.5, live));
+    float burn = 0.02 + 0.07 * stormHash(s + fk * 27.1);
+    float alive = mix(1.0, 1.0 - smoothstep(burn, burn + 0.012, fa), live);
+    if (alive <= 0.001) continue;
+    float hf = fa / max(life.w, 0.0005) * span / len;
+    float sl = (h3 < 0.5 ? -1.0 : 1.0) * (0.35 + 0.7 * stormHash(s + fk * 21.7));
+    float xk = lean * tk + stormPath(yk, s, jag) + stormSquirm(yk, s, jag, mo) - p0;
+    float sb = s + fk * 53.0;
+    float off = stormPath(yk, sb, jag * 0.8) + stormSquirm(yk, sb, jag * 0.8, mo);
+    float xb = xk + sl * (q.y - yk) + stormPath(q.y, sb, jag * 0.8) + stormSquirm(q.y, sb, jag * 0.8, mo) - off;
+    float slb = sl + stormLean(q.y, sb, jag * 0.8);
+    float db = abs(q.x - xb) / sqrt(1.0 + slb * slb);
+    float fade = pow(1.0 - uu, 1.3) * alive * (1.0 - smoothstep(hf - 0.12, hf, uu)) * mix(1.0, 0.4 + 0.6 * stormHash(tick * 1.3 + s + fk * 5.0), live) * mix(1.0, 1.0 - 0.7 * tc, tip);
+    float wb = wd * (0.3 + 0.4 * (1.0 - uu));
+    core += 0.8 * fade * exp(-db * db / (wb * wb));
+    glow += 0.3 * fade * smoothstep(0.0, 0.08, uu) * exp(-db / (wb * 9.0));
+  }
+  return vec2(min(core, 1.0), min(glow, 1.0));
+}
+// Rain: three depths of thin streaks falling along the slant, the near ones longer and faster.
+// Each streak falls a whole number of rounds per loop, so the loop closes.
+float stormRain(vec2 p, float ang, float lt, float amount, float spd, float len, vec2 sd) {
+  if (amount <= 0.0) return 0.0;
+  vec2 w = rot(ang) * p;
+  vec2 g;
+  float veil = 0.6 + 0.4 * psrd(vec2(w.x * 1.6, w.y * 0.22) + sd + 50.0, TAU * lt, g);
+  float acc = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float fk = float(k);
+    float xx = w.x * 110.0 * (1.0 + 0.9 * fk);
+    float lane = floor(xx);
+    float cell = max(len, 0.05) * 0.34 / (1.0 + 0.45 * fk);
+    float N = 16.0;
+    float trav = N * max(1.0, floor(spd * (3.0 - fk) + 0.5));
+    float yy = w.y / cell - trav * lt + stormHash(lane * 1.7 + fk * 31.0) * N;
+    float fy = fract(yy);
+    float id = mod(floor(yy), N) + lane * 13.0 + fk * 101.0;
+    float h1 = stormHash(id), h2 = stormHash(id + 7.3), h3 = stormHash(id + 19.1);
+    float on = step(1.0 - min(0.95, 0.42 * amount), h1);
+    float fx = fract(xx) - (0.25 + 0.5 * h2);
+    float w0 = 0.05 + 0.06 * h3;
+    float wd = max(w0, 0.8 * fwidth(xx));
+    float a = 0.12 + 0.3 * h3;
+    float b = a + 0.3 + 0.25 * h2;
+    float streak = smoothstep(a, a + 0.12, fy) * (1.0 - smoothstep(b - 0.12, b, fy));
+    acc += on * exp(-fx * fx / (wd * wd)) * (w0 / wd) * streak * (0.5 + 0.5 * h3) * (1.0 - 0.25 * fk);
+  }
+  return min(amount, 2.0) * veil * acc;
+}
+// The clouds at a point. x: the big masses, y: the billows on them (both about -1..1; high is
+// thick cloud, low is the thin cloud in the creases between billows).
+vec2 stormCloud(vec2 c, float al, float turb, vec2 sd) {
+  vec2 g;
+  vec2 w = c + sd;
+  vec2 d1 = vec2(psrd(w * 0.4 + vec2(3.1, 7.7), al, g), psrd(w * 0.4 + vec2(-11.3, 5.2), al + 1.7, g));
+  w += 0.3 * turb * d1;
+  float big = 0.7 * psrd(w * 0.5, al, g) + 0.3 * psrd(w * 1.15 + 5.0, al + 0.9, g);
+  float amp = 0.5, sum = 0.0, norm = 0.0;
+  vec2 q = w * 1.25 + 0.25 * turb * d1;
+  for (int i = 0; i < 5; i++) {
+    sum += amp * abs(psrd(q + float(i) * 7.3, al * (1.0 + 0.35 * float(i)) + float(i), g));
+    norm += amp;
+    q = mat2(1.6, 1.2, -1.2, 1.6) * q;
+    amp *= 0.46;
+  }
+  return vec2(big, sum / norm * 2.4 - 1.05);
+}
+// The clouds over a point of the picture, tau of a loop along their travel: straight on, wound
+// round a center, or as a deck running away to the horizon.
+vec2 stormSky(vec2 p, float tau, float al, vec2 sd, vec2 ctr) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  float size = max(S0.y, 0.05);
+  vec2 c;
+  if (S0.x > 0.5) {
+    float up = (u_style[2].y - 0.5) - p.y;
+    c = vec2(p.x * 1.2, 1.0) / (max(up, 0.0) + 0.12) * (0.5 / size) - vec2(0.25 * cos(S1.x), -1.0) * S1.y * tau;
+  } else if (u_style[9].z != 0.0) {
+    vec2 q = p - ctr;
+    c = rot((u_style[9].z * 1.3 + S1.y * tau * 2.0) / (2.2 * length(q) + 0.4)) * q * (1.9 / size);
+  } else {
+    c = p * (1.9 / size) - vec2(cos(S1.x), sin(S1.x)) * S1.y * tau;
+  }
+  return stormCloud(c, al, S0.z, sd);
+}
+float stormPulse(float u) { return u < 0.0 ? 0.0 : exp(-u / 0.011) * smoothstep(0.0, 0.0015, u); }
+// How lit a strike is, u of a loop after it fell: three quick strokes, an afterglow, and the hold.
+float stormEnv(float u, float hold, float gap) {
+  if (u < 0.0) return 0.0;
+  float fl = min(stormPulse(u) + 0.7 * stormPulse(u - 0.02) + 0.45 * stormPulse(u - 0.037) + 0.22 * exp(-u / 0.05), 1.0);
+  float held = hold * (1.0 - smoothstep(0.7 * gap, 0.86 * gap, u));
+  return held + (1.0 - held) * fl;
+}
+vec3 stormView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0];
+  vec4 S1 = u_style[1];
+  vec4 S2 = u_style[2];
+  vec4 S4 = u_style[4];
+  vec4 S5 = u_style[5];
+  vec4 S6 = u_style[6];
+  vec4 S7 = u_style[7];
+  vec4 S8 = u_style[8];
+  vec4 S9 = u_style[9];
+  vec4 SA = u_style[10];
+  int lay = int(S0.x + 0.5);
+  float lt = u_style[3].x;
+  float ph = u_style[3].y;
+  vec2 sd = vec2(S2.x * 1.37, S2.x * -2.11);
+  float al = 0.45 * S0.w * sin(ph);
+  float hy = lay == 1 ? S2.y - 0.5 : 2.0;
+  float up = hy - p.y;
+  bool sky = up > 0.0;
+  vec2 g;
+  vec2 mp = vec2((S9.x - 0.5) * u_aspect, S9.y - 0.5);
+  vec2 cl;
+  if (S1.y != 0.0) {
+    vec2 a = stormSky(p, lt, al, sd, mp);
+    vec2 b = stormSky(p, lt - 1.0, al, sd, mp);
+    float wa = 1.0 - lt, wb = lt;
+    cl = (a * wa + b * wb) / sqrt(wa * wa + wb * wb);
+  } else {
+    cl = stormSky(p, 0.0, al, sd, mp);
+  }
+  // (In a swirl the clouds open round the center: the eye.)
+  float mr = length(p - mp);
+  float msz = max(S8.w, 0.01);
+  float eye = lay == 0 && S9.z != 0.0 ? 1.1 * exp(-mr * mr / (0.012 + 6.0 * msz * msz)) : 0.0;
+  float n = 0.62 * cl.x + 0.38 * cl.y - eye;
+  float dens = smoothstep(-0.55, 0.55, n * S1.w + (S1.z - 0.5) * 0.5);
+  float puff = clamp(-cl.y * 1.4, 0.0, 1.0);
+  float densA = smoothstep(-0.5, 0.5, (0.85 * cl.x + 0.15 * cl.y - eye) * S1.w + (S1.z - 0.5) * 0.5);
+  float f = mix(mix(0.46, 0.2, S1.z), 0.03, densA) + 0.05 * puff * (1.0 - 0.5 * densA);
+  f += S7.y * 0.3 * p.y;
+  // A moon (or a low sun) behind the clouds: its disc where they are thin, its light through them.
+  float moonL = 0.0;
+  if (S8.z > 0.0) {
+    float disc = 1.0 - smoothstep(msz - 0.004, msz + 0.004, mr);
+    float halo = exp(-max(mr - msz, 0.0) / (msz * 2.4 + 0.05));
+    moonL = S8.z * (0.8 * disc * pow(1.0 - dens, 1.6) + halo * (0.1 + 0.5 * (1.0 - dens) + 0.12 * puff));
+    f += moonL;
+  }
+  // The strike this moment belongs to, how long ago it fell and how lit it is.
+  float N = S4.x;
+  float ev = 0.0, env = clamp(S4.w, 0.0, 1.0), age = lt + 1.0;
+  if (N > 0.0) {
+    float x = fract(lt - S7.z) * N;
+    ev = floor(x);
+    // (The first strike falls exactly when asked; the later ones a little late, each by its own amount.)
+    age = (x - ev - (ev < 0.5 ? 0.0 : 0.12 * stormHash(ev * 5.3 + 2.0))) / N;
+    env = stormEnv(age, clamp(S4.w, 0.0, 1.0), 1.0 / N);
+  }
+  int kind = int(S8.x + 0.5);
+  // (The clouds flicker with the bolt.)
+  if (S5.x > 0.0) env *= mix(1.0, 0.72 + 0.28 * stormHash(floor(age * 224.0) + 3.0), clamp(SA.z, 0.0, 1.0));
+  float skyTop = -0.5;
+  float skyBot = lay == 1 ? hy : 0.5;
+  float bx = ((S5.y - 0.5) + S7.w * (stormHash(ev * 7.9 + 4.0) - 0.5)) * u_aspect;
+  float cy = mix(skyTop, skyBot, 0.14 + 0.3 * stormHash(ev * 9.7 + 6.0));
+  vec2 src = vec2((stormHash(ev * 3.1 + 1.0) - 0.5) * 0.8 * u_aspect, mix(skyTop, skyBot, 0.2 + 0.5 * stormHash(ev * 6.7 + 9.0)));
+  if (S5.x > 0.0) src = kind == 1 ? vec2(0.0, cy) : vec2(bx, skyTop + 0.12 * (skyBot - skyTop));
+  float R = max(S4.z, 0.05);
+  vec2 ds = p - src;
+  if (S5.x > 0.0 && kind == 1) ds.x *= 0.45;
+  float r2 = dot(ds, ds);
+  float light = env * S4.y * (exp(-r2 / (R * R)) + 0.25 * exp(-r2 / (R * R * 9.0)));
+  // A second, far-off flicker, out of step with the first.
+  if (N > 0.0) {
+    float x2 = fract(lt - S7.z + 0.5 / N + 0.37) * N;
+    float e2 = floor(x2) + 40.0;
+    vec2 s2 = vec2((stormHash(e2 * 3.1) - 0.5) * 0.9 * u_aspect, mix(skyTop, skyBot, 0.25 + 0.6 * stormHash(e2 * 6.7)));
+    float q2 = dot(p - s2, p - s2);
+    light += 0.5 * S4.y * stormEnv((x2 - floor(x2) - 0.2 * stormHash(e2 * 5.3)) / N, 0.0, 1.0 / N) * exp(-q2 / (R * R * 0.6));
+  }
+  // Lit from inside: the thin cloud glows, the thick cores stay dark.
+  light = 1.0 - exp(-light);
+  f += light * (0.1 + 0.62 * (1.0 - dens) + 0.14 * puff);
+  if (lay == 1) {
+    // The gap of light on the horizon, the cloud deck lit from below near it, and the ground.
+    float gl = clamp(S2.z, 0.0, 1.5);
+    if (sky) {
+      f += gl * 0.22 * exp(-up / 0.22) * (1.0 - 0.6 * dens);
+      f = mix(f, 0.5 + 0.24 * gl, exp(-up / (0.035 + 0.03 * gl)) * min(gl + 0.25, 1.0));
+      // Rain shafts: dark curtains hanging from the deck across the light, leaning with the wind.
+      if (S9.w > 0.0) {
+        float sx = p.x + sin(S6.w) * up * 1.2;
+        float sn = 0.65 * psrd(vec2(sx * 2.1, 0.3) + sd + 77.0, al * 2.0 + 1.0, g) + 0.35 * psrd(vec2(sx * 6.3, 1.7) + sd + 13.0, al * 3.0, g);
+        float sh = smoothstep(-0.05, 0.55, sn) * (0.75 + 0.25 * psrd(vec2(sx * 30.0, up * 3.0) + sd, 0.0, g));
+        f = mix(f, f * 0.3 + 0.02, clamp(S9.w, 0.0, 1.5) * 0.7 * sh * exp(-up / 0.2));
+      }
+      // A funnel: a dark column that hangs from the deck, thin at the ground, swaying.
+      if (SA.x > 0.0) {
+        float base = 0.46;
+        float t = clamp(up / base, 0.0, 1.0);
+        float xc = (SA.y - 0.5) * u_aspect + (1.0 - t) * (0.05 * sin(ph) + 0.025 * sin(2.0 * ph + up * 9.0)) + 0.07 * (1.0 - t) * (1.0 - t);
+        float w = 0.011 + 0.1 * pow(t, 2.0) + 0.5 * pow(t, 9.0);
+        float d = (p.x - xc) / w;
+        float edge = 0.06 * psrd(vec2(up * 26.0, d * 0.6) + sd, 2.0 * ph, g);
+        float body = 1.0 - smoothstep(0.72 + edge, 1.0 + edge, abs(d));
+        float band = 0.5 + 0.5 * sin(up * 120.0 / (0.3 + t) + d * 2.4 - TAU * lt * 6.0);
+        float fun = 0.035 + 0.1 * (0.5 - 0.5 * d) * (0.6 + 0.4 * band) + 0.5 * light * (0.5 - 0.5 * d);
+        f = mix(f, fun, body * clamp(SA.x, 0.0, 1.0) * (1.0 - 0.75 * smoothstep(0.75, 1.0, t)));
+        // (The dust it throws up where it touches down.)
+        float dust = exp(-up / 0.035) * exp(-pow((p.x - xc) / 0.11, 2.0)) * (0.6 + 0.4 * psrd(vec2(p.x * 14.0, up * 30.0) + sd, 3.0 * ph, g));
+        f = mix(f, 0.06, clamp(SA.x, 0.0, 1.0) * 0.85 * dust);
+      }
+    } else {
+      float dn = -up;
+      float rip = psrd(vec2(p.x * 3.0, dn * 40.0) + sd, al, g);
+      f = 0.035 + (0.2 * gl + 0.5 * light) * exp(-dn / 0.05) * (0.8 + 0.2 * rip) + 0.02 * (1.0 - dn * 2.0);
+      if (S5.x > 0.0 && kind == 0) {
+        float foot = exp(-pow((p.x - bx) / 0.12, 2.0)) * exp(-dn / 0.2);
+        f += S5.x * env * (0.3 * foot + 0.5 * exp(-pow((p.x - bx) / 0.025, 2.0)) * exp(-dn / 0.16)) * (0.6 + 0.4 * rip);
+      }
+      // (The moon's road on the water.)
+      if (S8.z > 0.0) f += S8.z * 0.5 * exp(-pow((p.x - mp.x) / (0.03 + 0.5 * dn), 2.0)) * exp(-dn / 0.3) * (0.45 + 0.55 * smoothstep(-0.2, 0.5, psrd(vec2(p.x * 9.0, dn * 150.0) + sd, 2.0 * ph, g)));
+    }
+    f = mix(f, 0.42, clamp(S2.w, 0.0, 1.5) * 0.5 * exp(-abs(up) / 0.07));
+  }
+  // Rain, lighter than what it falls in front of, and brighter while the lightning is on.
+  float rain = stormRain(p, S6.w, lt, S6.x, S6.y, S6.z, sd);
+  f += rain * (0.26 + 0.3 * min(light + 0.3 * env * S4.y, 1.0));
+  // The lightning itself.
+  float core = 0.0;
+  if (S5.x > 0.0 && env > 0.001 && sky) {
+    float wd = max(S7.x, 0.2) * 0.0026;
+    float live = clamp(SA.z, 0.0, 1.0);
+    float sq = u_style[3].w * live;
+    vec2 bolt = vec2(0.0);
+    float near = 0.0;
+    if (kind == 1) {
+      // A crawler: it runs across the sky under the clouds, one way or the other.
+      float way = stormHash(ev * 4.3 + 8.0) < 0.5 ? -1.0 : 1.0;
+      vec2 q = vec2((p.y - cy) * way, way * p.x + 0.5 * u_aspect + 0.05);
+      bolt = stormBolt(q, u_aspect + 0.1, ev * 13.0 + 5.0, S5.w, wd, S5.z, 0.1 * (stormHash(ev * 11.3) - 0.5), vec4(age, live, sq, 0.03), 0.5);
+      near = exp(-abs(p.y - cy) / 0.25);
+    } else {
+      vec2 q = p - vec2(bx, skyTop + 0.02);
+      bolt = stormBolt(q, (lay == 1 ? hy : 0.6) - skyTop - 0.02, ev * 13.0 + 5.0, S5.w, wd, S5.z, 0.12 * (stormHash(ev * 11.3) - 0.5), vec4(age, live, sq, 0.011), 0.0);
+      near = exp(-abs(p.x - bx) / 0.3);
+    }
+    core = bolt.x * env * min(S5.x, 1.0);
+    f += S5.x * env * (0.75 * bolt.y + 0.22 * near * (1.0 - 0.7 * dens));
+  }
+  f = clamp(max(f, core), 0.0, 1.0);
+  tv = f;
+  vec3 col = gradAt(curveAt(wrapT(f + u_offset), 2.0));
+  return mix(col, vec3(1.0), 0.75 * core * core);
+}
+
 // Flower blur: flowers photographed through a soft, moving lens (after the user's reference of
 // blurred cosmos and dahlias): layered petals round a warm center, curved stems, soft bokeh, on a
 // pale ground. The flowers are drawn soft here; Distort's blur and motion blur (line, zoom or spin)
@@ -5638,6 +5965,10 @@ void main() {
   } else if (u_mode == 29) {
     col = duneView(p, tv);
 #endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 30
+  } else if (u_mode == 30) {
+    col = stormView(p, tv);
+#endif
 #endif
   } else {
     float t;
@@ -7200,7 +7531,7 @@ void main() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, L, 3, 0, gl.RED, gl.FLOAT, null);
     this.target = null;
     this.meshPos = new Float32Array(32);
-    this.styleData = new Float32Array(32);
+    this.styleData = new Float32Array(48);
     this.meshT = new Float32Array(16);
     const M = Renderer.MAX_EL;
     this.el = {
@@ -9013,6 +9344,19 @@ void main() {
       S[15] = Math.max(0, Math.round(k.creep ?? 0));
       S.set([k.sun || 0, k.sunX ?? 0.5, k.sunY ?? 0.3, k.sunSize ?? 0.12], 24);
       S.set([k.faces || 0, k.spine || 0, k.valley || 0, 0], 28);
+    } else if (mode === 'storm' && st.storm) {
+      const k = st.storm;
+      S.set([R.STORM_LAYOUTS[k.layout] ?? 0, k.size ?? 1, k.turbulence ?? 1, k.boil ?? 1], 0);
+      S.set([(k.wind ?? 20) * rad, k.drift || 0, k.cover ?? 0.6, k.contrast ?? 1], 4);
+      S.set([k.seed ?? 3, k.horizon ?? 0.72, k.glow ?? 0.8, k.mist || 0], 8);
+      S.set([cyc(k.strikes), k.flash ?? 1, k.flashSize ?? 0.3, k.hold || 0], 16);
+      S.set([k.bolt || 0, k.boltX ?? 0.5, Math.round(k.forks ?? 3), k.jag ?? 1], 20);
+      S.set([k.rain || 0, cyc(k.rainSpeed), k.rainLength ?? 1, (k.slant ?? 12) * rad], 24);
+      S.set([k.boltWidth ?? 1, k.tone || 0, k.timing ?? 0.985, k.wander ?? 0.3], 28);
+      S.set([R.STORM_BOLTS[k.boltKind] ?? 0, 0, k.moon || 0, k.moonSize ?? 0.06], 32);
+      S.set([k.moonX ?? 0.5, k.moonY ?? 0.3, k.swirl || 0, k.shafts || 0], 36);
+      S.set([k.funnel || 0, k.funnelX ?? 0.5, k.live ?? 1, 0], 40);
+      S[15] = k.writhe ?? 0.3;
     } else if (mode === 'linefield' && st.linefield) {
       const k = st.linefield;
       S.set([R.LINEFIELD_LAYOUTS[k.layout] ?? 0, k.cell ?? 22, k.length ?? 0.75, k.weight ?? 2.2], 0);

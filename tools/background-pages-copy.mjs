@@ -35,6 +35,10 @@ export const COLLECTIONS = {
     h1: 'Blurred flower backgrounds',
     lede: 'Dreamy flowers through a soft, moving lens: cosmos, dahlias and daisies swirling in motion blur on pastel light, for edits, phone wallpapers and soft aesthetic posts.',
   },
+  storm: {
+    h1: 'Storm backgrounds',
+    lede: 'Thunderclouds, lightning and rain that move: dark clouds lit from inside, forked bolts that grow, flicker and change with every strike, lightning crawling across the sky, a cloud deck over a band of light on the horizon, a moon behind the clouds, a swirl with an eye, a twister, heavy rain. Animated and looping, as video, live wallpapers or images, in any colors.',
+  },
   dune: {
     h1: 'Dune backgrounds',
     lede: 'Desert sand that moves: soft swells of sand from cream to deep brown with fine wind lines, a dark dune with a sharp crest under a pale sky, dunes fading into mist, a red ridge from above, gold light on sand, copper folds and weathered wood. The wind shifts the sand and carries it across. Animated and looping, as video, wallpapers or images, in any colors.',

@@ -1149,6 +1149,11 @@ export function aiPrompt(state, m, target = 'image') {
       const where = { meadow: 'a few flowers scattered across', bouquet: 'a bouquet of flowers', close: 'one or two flowers close to the lens' }[k.layout] || 'flowers';
       return `a dreamy photograph of ${where}, cosmos and dahlias with soft layered petals and warm centers on long stems, shot with intentional camera movement so they swirl and blur, pastel light background, soft focus, film grain`;
     })(),
+    storm: (() => {
+      const k = state.style?.storm || {};
+      const scene = k.layout === 'horizon' ? 'a dark storm cloud deck over a low horizon with a band of pale light under it' : k.swirl ? 'storm clouds winding in a swirl round a bright eye' : 'heavy dark thunderclouds filling the frame';
+      return `${scene}${k.bolt > 0 ? (k.boltKind === 'crawl' ? ', lightning crawling across the sky under the clouds' : ', a forked lightning bolt striking down') : k.flash > 0 ? ', lit from inside by lightning' : ''}${k.moon > 0 ? ', a moon glowing behind the clouds' : ''}${k.layout === 'horizon' && k.funnel > 0 ? ', a tornado funnel hanging from the clouds to the ground' : ''}${k.layout === 'horizon' && k.shafts > 0 ? ', dark shafts of rain on the horizon' : ''}${k.rain > 0 ? ', slanted rain' : ''}, dramatic low light, film grain, moody premium wallpaper`;
+    })(),
     dune: (() => {
       const k = state.style?.dune || {};
       const scene = { waves: 'long soft swells of desert sand seen close, with fine wind lines combed along them', crest: k.valley > 0.5 ? 'two sand dunes with a dip between them against a hazy sky, fine ripples down their slopes' : k.spine > 0.5 ? 'one sand dune against the sky, its sharp crest winding down in an S, one side in the light and the other in deep shade' : 'one sand dune with a sharp crest against a pale hazy sky, fine ripples down its slope', layers: k.faces > 0.3 ? 'a field of sand dunes one behind another, each with a lit side and a shaded side, fading into warm haze' : 'sand dunes one behind another fading into warm mist', ripples: 'wind ripples in sand seen low and close under raking light, small far off and wide apart near' }[k.layout] || 'desert sand';

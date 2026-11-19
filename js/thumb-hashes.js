@@ -706,5 +706,19 @@ export const THUMB_HASHES = {
   "dune-copper": "bd75655c",
   "dune-sun": "0d4ffc4c",
   "dune-gold-ripples": "4029cd9e",
-  "dune-bone": "514880c0"
+  "dune-bone": "514880c0",
+  "storm-thunderhead": "4b8ee79c",
+  "storm-gilded-strike": "2bfaefdd",
+  "storm-front": "50ee0176",
+  "storm-silver-lining": "ab9bf04e",
+  "storm-violet": "b1957480",
+  "storm-sunset-front": "a1570b26",
+  "storm-eye": "60943650",
+  "storm-supercell": "2188f03f",
+  "storm-anvil-crawler": "72752a41",
+  "storm-twister": "479f6259",
+  "storm-strike": "12da7f79",
+  "storm-crimson-sky": "a02925e8",
+  "storm-glass": "8703dedc",
+  "storm-downpour": "7748e50d"
 };
