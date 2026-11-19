@@ -7,11 +7,24 @@
 
 export const RELEASES = [
   {
-    id: '2026-11-19-dune',
+    id: '2026-11-19-storm',
     date: '2026-11-19',
-    title: 'Dune: desert sand that moves',
-    summary: 'A new Dune style and twelve backgrounds made with it: soft swells of sand with fine wind lines, a dark dune under a pale sky, a red dune half in light and half in shade, dunes fading into mist, the sun going down between two dunes, wind ripples in gold sand. The wind shifts the sand and carries it across.',
+    title: 'Storm and Dune: weather and desert sand that move',
+    summary: 'Two new styles. Storm: fourteen backgrounds of thunderclouds, lightning and rain, where every strike is a new bolt that grows, flickers and forks. And a new Dune style and twelve backgrounds made with it: soft swells of sand with fine wind lines, a dark dune under a pale sky, a red dune half in light and half in shade, dunes fading into mist, the sun going down between two dunes, wind ripples in gold sand. The wind shifts the sand and carries it across.',
     items: [
+      {
+        icon: 'sparkles', tone: 'blue', title: 'Storm',
+        short: 'Fourteen backgrounds of thunderclouds, lightning and rain.',
+        text: 'Thunderhead (dark clouds lit from inside by lightning), Gilded Strike (a white bolt through gold clouds on black), Storm Front (a dark cloud deck over a band of pale light on the horizon), Silver Lining (a moon behind black and silver clouds), Violet Storm (a bolt striking the horizon in the rain), Sunset Front (a dark deck over an orange horizon, with shafts of rain hanging from it), Eye of the Storm (clouds winding in a swirl round a bright eye), Supercell (a green storm sky), Anvil Crawler (lightning that crawls across the sky), Twister (a funnel hanging from the clouds, swaying), Strike, Crimson Sky, Storm Glass (a strike seen through fluted glass) and Downpour (heavy slanted rain). The lightning is alive: every strike is a new bolt in a new place that grows down from the cloud, flickers, and its forks come and go. Gilded Strike, Silver Lining, Violet Storm, Sunset Front, Eye of the Storm and Twister are Pro.',
+        presets: ['storm-thunderhead', 'storm-gilded-strike', 'storm-front', 'storm-silver-lining', 'storm-violet', 'storm-sunset-front', 'storm-eye', 'storm-twister'],
+        try: { type: 'filter', id: 'storm', label: 'See Storm' },
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'The Storm style',
+        short: 'Make your own storm: move the moon, change the lightning, add rain or a twister.',
+        text: 'Storm is a new style in Design, and everything in it can change. Pick a scene (clouds that fill the picture, or a cloud deck over a horizon), then set the clouds (their size, how dark and thick they are, how torn), the lightning (how brightly it lights the clouds, a bolt that strikes down or crawls across the sky, where it falls and how far it wanders, its forks, how jagged and how wide it is, how alive it is, how many times it strikes per loop and how long it stays lit), a moon behind the clouds (its size and its place across and down the picture), a swirl that winds the clouds round an eye, the light on the horizon, rain shafts, a twister and where it stands, and the rain (how heavy, how slanted, how long its streaks). First strike sets when in the loop the lightning falls, so a still image catches it. Ten color sets, from Night and Violet to Gold, Sunset and Crimson.',
+        try: { type: 'preset', id: 'storm-thunderhead', label: 'Open Thunderhead' },
+      },
       {
         icon: 'sun', tone: 'amber', title: 'Dune',
         short: 'Twelve backgrounds of desert sand, moving slowly under the wind.',
@@ -1457,6 +1470,7 @@ export const LATEST = RELEASES[0].id;
 
 /** When each feature arrived; its NEW badge shows for NEW_DAYS after that. */
 const FEATURES = {
+  storm: '2026-11-19',
   dune: '2026-11-19',
   dither: '2026-11-02',
   linefield: '2026-11-08',

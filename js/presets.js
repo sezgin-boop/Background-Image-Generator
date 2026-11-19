@@ -980,6 +980,78 @@ function dunePreset(id, name, list, k = {}, o = {}) {
   };
 }
 
+// Storm: thunderclouds, lightning and rain (the Storm style, stormView in js/renderer.js). A preset
+// is its colors (from the darkest cloud to the lightning; the fifth is the light on the horizon)
+// and its settings.
+const STORM_LAYOUTS = [['clouds', 'Clouds'], ['horizon', 'Horizon']].map(([value, label]) => ({ value, label }));
+const STORM_BOLTS = [['strike', 'Strike'], ['crawl', 'Crawl']].map(([value, label]) => ({ value, label }));
+const STORM_STOPS = ['Night', 'Deep cloud', 'Cloud', 'Lit cloud', 'Glow', 'Lightning'];
+const stK = (s) => s.style.storm;
+const stClouds = (s) => stK(s).layout !== 'horizon';
+const stBolt = (s) => stK(s).bolt > 0;
+const stStrike = (s) => stBolt(s) && stK(s).boltKind !== 'crawl';
+const stMoon = (s) => stK(s).moon > 0 || (stClouds(s) && stK(s).swirl !== 0);
+const stLit = (s) => stK(s).flash > 0 || stBolt(s);
+function stormPreset(id, name, colors, k = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'storm', 'dark', ...(o.tags || [])], added: '2026-11-19', ...(o.pro ? { pro: true } : {}),
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
+      shape: { mode: 'storm', zoom: 1 },
+      style: { storm: { layout: 'clouds', size: 1, turbulence: 1, boil: 1, wind: 20, drift: 0.5, cover: 0.6, contrast: 1, seed: 3, horizon: 0.72, glow: 0.8, mist: 0, strikes: 3, flash: 1, flashSize: 0.3, hold: 0, bolt: 0, boltX: 0.5, forks: 3, jag: 1, boltWidth: 1, wander: 0.3, timing: 0.985, rain: 0, rainSpeed: 1, rainLength: 1, slant: 12, tone: 0, boltKind: 'strike', live: 1, writhe: 0.3, moon: 0, moonX: 0.5, moonY: 0.3, moonSize: 0.06, swirl: 0, shafts: 0, funnel: 0, funnelX: 0.5, ...k } },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: o.grain ?? 0.16, grainSize: 1.1, grainMono: true, glow: o.glow ?? 0.3, glowThreshold: 0.7, soft: 0, chroma: 0, vignette: o.vignette ?? 0.35 },
+      anim: { evolve: 0, drift: 0, duration: 16 },
+      ...(o.state || {}),
+    },
+    controls: [
+      ...STORM_STOPS.map((label, i) => C.stop(i, label)),
+      C.seg('style.storm.layout', 'Scene', STORM_LAYOUTS),
+      C.num('style.storm.size', 'Cloud size', 0.3, 3),
+      C.num('style.storm.cover', 'Cover', 0, 1, 0.01, { hint: 'How dark and thick the clouds are' }),
+      C.num('style.storm.contrast', 'Contrast', 0.2, 2),
+      C.num('style.storm.turbulence', 'Turbulence', 0, 3, 0.01, { hint: 'How torn the clouds are' }),
+      C.num('style.storm.swirl', 'Swirl', -3, 3, 0.01, { when: stClouds, hint: 'The clouds wind round the moon\'s place and open there in an eye' }),
+      C.num('style.storm.horizon', 'Horizon', 0.3, 0.95, 0.005, { when: (s) => !stClouds(s) }),
+      C.num('style.storm.glow', 'Horizon light', 0, 1.5, 0.01, { when: (s) => !stClouds(s), hint: 'The band of pale light between the cloud deck and the ground' }),
+      C.num('style.storm.mist', 'Mist', 0, 1.5, 0.01, { when: (s) => !stClouds(s) }),
+      C.num('style.storm.shafts', 'Rain shafts', 0, 1.5, 0.01, { when: (s) => !stClouds(s), hint: 'Dark curtains of rain hanging from the deck across the light' }),
+      C.num('style.storm.funnel', 'Twister', 0, 1, 0.01, { when: (s) => !stClouds(s), hint: 'A funnel that hangs from the deck down to the ground' }),
+      C.num('style.storm.funnelX', 'Twister across', 0, 1, 0.01, { when: (s) => !stClouds(s) && stK(s).funnel > 0 }),
+      C.head('Moon'),
+      C.num('style.storm.moon', 'Moon', 0, 1.5, 0.01, { hint: 'A moon (or a low sun) behind the clouds' }),
+      C.num('style.storm.moonX', 'Moon across', 0, 1, 0.01, { when: stMoon, hint: 'Move the moon left or right' }),
+      C.num('style.storm.moonY', 'Moon down', 0, 1, 0.01, { when: stMoon, hint: 'Move the moon up or down' }),
+      C.num('style.storm.moonSize', 'Moon size', 0.01, 0.3, 0.005, { when: stMoon }),
+      C.head('Lightning'),
+      C.num('style.storm.flash', 'Flash', 0, 2, 0.01, { hint: 'How brightly the lightning lights the clouds from inside' }),
+      C.num('style.storm.flashSize', 'Flash size', 0.05, 1, 0.01, { when: (s) => stK(s).flash > 0 }),
+      C.num('style.storm.bolt', 'Bolt', 0, 1.5, 0.01, { hint: 'A lightning bolt you can see, not only its light in the clouds' }),
+      { ...C.seg('style.storm.boltKind', 'Bolt kind', STORM_BOLTS), when: stBolt },
+      C.num('style.storm.boltX', 'Bolt across', 0, 1, 0.01, { when: stStrike, hint: 'Where the bolt comes down' }),
+      C.num('style.storm.wander', 'Wander', 0, 1, 0.01, { when: stStrike, hint: 'How far from that place each new strike may fall' }),
+      C.int('style.storm.forks', 'Forks', 0, 6, { when: stBolt }),
+      C.num('style.storm.jag', 'Jagged', 0, 2, 0.01, { when: stBolt }),
+      C.num('style.storm.boltWidth', 'Bolt width', 0.3, 3, 0.01, { when: stBolt }),
+      C.num('style.storm.live', 'Life', 0, 1, 0.01, { when: stBolt, hint: 'The bolt grows from the cloud, flickers, and its forks come and go' }),
+      C.num('style.storm.writhe', 'Squirm', 0, 2, 0.01, { when: stBolt, hint: 'How far the bolt\'s path squirms while it is lit' }),
+      C.int('style.storm.strikes', 'Strikes', 0, 8, { when: stLit, hint: 'How many times the lightning strikes per loop (0: it stays lit all the time)' }),
+      C.num('style.storm.hold', 'Stays lit', 0, 1, 0.01, { when: stLit, hint: 'How brightly the lightning stays on after it strikes' }),
+      C.num('style.storm.timing', 'First strike', 0, 1, 0.005, { when: (s) => stLit(s) && stK(s).strikes > 0, hint: 'When in the loop the first strike falls' }),
+      C.head('Rain'),
+      C.num('style.storm.rain', 'Rain', 0, 2),
+      C.num('style.storm.slant', 'Rain slant', -45, 45, 1, { unit: '°', when: (s) => stK(s).rain > 0 || stK(s).shafts > 0 }),
+      C.num('style.storm.rainLength', 'Rain streaks', 0.3, 3, 0.01, { when: (s) => stK(s).rain > 0 }),
+      C.int('style.storm.seed', 'Seed', 0, 60), ctl.grain, C.num('effects.glow', 'Bloom', 0, 1),
+      C.head('Motion', onMotion),
+      C.num('style.storm.boil', 'Breathe', 0, 3, 0.01, { when: onMotion, hint: 'How far the clouds turn over as they move' }),
+      C.num('style.storm.drift', 'Travel', 0, 2, 0.01, { when: onMotion, hint: 'How far the clouds travel over the loop (in a swirl, how far they turn)' }),
+      C.int('style.storm.rainSpeed', 'Rain speed', 1, 4, { when: (s) => onMotion(s) && stK(s).rain > 0 }),
+      ctl.speed,
+    ],
+  };
+}
+
 // Flower blur: real-looking photographs of flowers shot with intentional camera movement (made for
 // Hueloop to match the user's references: blurred cosmos and dahlias), each the preset's own picture
 // (pictures/flower-*.webp, js/layers.js), brought to life by Hueloop: a gentle breathing zoom and
@@ -1611,6 +1683,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'storm', label: 'Storm' },
   { id: 'dune', label: 'Dune' },
   { id: 'coast', label: 'GTA 6' },
   { id: 'holiday', label: 'Holiday glow' },
@@ -7794,6 +7867,55 @@ export const DUNE_PRESETS = [
   DUNE_PRESETS.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 SCENE_PRESETS.push(...DUNE_PRESETS);
+
+// ---- Storm: real weather (the Storm style), from the owner's own idea of a storm rather than from
+// references: thunderclouds lit from inside, forked bolts that grow, flicker and change with every
+// strike, lightning crawling across the sky, a cloud deck over a band of light on the horizon,
+// rain, a moon behind the clouds, a swirl with an eye, a twister. All drawn by Hueloop (no
+// pictures), so every color and every part can change.
+const STORM_COLORS = {
+  night: ['#02040a', '#0a1322', '#1a2a40', '#3b536e', '#8fa6bd', '#e8f0ff'],
+  violet: ['#03030a', '#0d0c22', '#231c44', '#4a3f7a', '#a493d6', '#f4eeff'],
+  steel: ['#05080c', '#131b24', '#2a3644', '#566676', '#a9b6c0', '#f2f6fa'],
+  green: ['#020605', '#08160f', '#16301f', '#3a5c3c', '#9db48a', '#f1f7dc'],
+  silver: ['#030304', '#0e0f12', '#1f2126', '#44474f', '#a3a7b0', '#f6f7fa'],
+  gold: ['#030202', '#0e0a06', '#22170b', '#5a3d14', '#d9a441', '#fff3cf'],
+  sunset: ['#05030a', '#150c22', '#3a1840', '#a13a52', '#f08a4b', '#ffe9c2'],
+  ice: ['#01060a', '#051820', '#0c3440', '#1f6f7c', '#7fd6d8', '#effdfb'],
+  crimson: ['#050202', '#160607', '#3a0b0e', '#8a1a1a', '#f0603a', '#ffe6d0'],
+  dust: ['#050403', '#14100b', '#2c2418', '#5e4f36', '#b9a47c', '#f6ecd4'],
+};
+export const STORM_PRESETS = [
+  // Dark clouds that fill the picture, lit from inside by lightning, no bolt.
+  stormPreset('storm-thunderhead', 'Thunderhead', STORM_COLORS.night, { size: 1.1, strikes: 4, flash: 1.2, flashSize: 0.36, hold: 0.75, wind: 15 }, { tags: ['night'] }),
+  // A white bolt through gold clouds on black.
+  stormPreset('storm-gilded-strike', 'Gilded Strike', STORM_COLORS.gold, { bolt: 1, forks: 5, strikes: 4, flash: 1.2, flashSize: 0.36, hold: 0.85, cover: 0.62, wander: 0.5, writhe: 0.5, seed: 5, boltWidth: 1.3 }, { pro: true, glow: 0.45 }),
+  // A dark cloud deck with a band of pale light on the horizon, far lightning and thin rain.
+  stormPreset('storm-front', 'Storm Front', STORM_COLORS.steel, { layout: 'horizon', strikes: 4, flash: 0.9, flashSize: 0.28, hold: 0.4, glow: 1.1, rain: 0.5, drift: 0.6, horizon: 0.7, cover: 0.7 }),
+  // A moon behind black and silver clouds, under heavy grain.
+  stormPreset('storm-silver-lining', 'Silver Lining', STORM_COLORS.silver, { size: 1.2, cover: 0.62, moon: 1, moonX: 0.6, moonY: 0.3, moonSize: 0.07, strikes: 3, flash: 0.5, flashSize: 0.3, timing: 0.5, wind: 10 }, { pro: true, grain: 0.22, tags: ['night'] }),
+  // A violet bolt striking the horizon in the rain, a new one in a new place every time.
+  stormPreset('storm-violet', 'Violet Storm', STORM_COLORS.violet, { layout: 'horizon', bolt: 1, boltX: 0.58, forks: 4, strikes: 4, flash: 0.75, hold: 0.8, glow: 0.7, rain: 0.8, wander: 0.6, horizon: 0.74, writhe: 0.5 }, { pro: true, tags: ['night'] }),
+  // A dark deck over an orange horizon, with shafts of rain hanging from it.
+  stormPreset('storm-sunset-front', 'Sunset Front', STORM_COLORS.sunset, { layout: 'horizon', glow: 1.4, shafts: 1, horizon: 0.7, cover: 0.66, strikes: 4, flash: 0.6, flashSize: 0.25, hold: 0.3, drift: 0.6, slant: 14 }, { pro: true, tags: ['sunset'] }),
+  // Clouds winding in a swirl round a bright eye.
+  stormPreset('storm-eye', 'Eye of the Storm', STORM_COLORS.night, { swirl: 1.6, moon: 0.9, moonX: 0.5, moonY: 0.42, moonSize: 0.06, size: 1.1, strikes: 4, flash: 0.6, flashSize: 0.22, timing: 0.5 }, { pro: true }),
+  // A green storm sky over a horizon, mist on the ground.
+  stormPreset('storm-supercell', 'Supercell', STORM_COLORS.green, { layout: 'horizon', size: 1.3, strikes: 3, flash: 1, flashSize: 0.4, hold: 0.6, glow: 1.3, mist: 0.6, rain: 0.3, horizon: 0.78, cover: 0.65, seed: 11 }),
+  // Lightning that crawls across the sky under a teal deck.
+  stormPreset('storm-anvil-crawler', 'Anvil Crawler', STORM_COLORS.ice, { layout: 'horizon', bolt: 1, boltKind: 'crawl', forks: 6, strikes: 4, flash: 0.4, flashSize: 0.3, hold: 0.85, glow: 0.7, horizon: 0.76, writhe: 0.6, cover: 0.7, boltWidth: 1.3 }, { glow: 0.45 }),
+  // A funnel hanging from the deck to the ground, swaying, against dusty light.
+  stormPreset('storm-twister', 'Twister', STORM_COLORS.dust, { layout: 'horizon', funnel: 1, funnelX: 0.55, glow: 1.5, horizon: 0.76, cover: 0.42, contrast: 0.8, strikes: 3, flash: 0.5, flashSize: 0.3, timing: 0.5, shafts: 0.4 }, { pro: true }),
+  // A forked bolt through night clouds, with rain.
+  stormPreset('storm-strike', 'Strike', STORM_COLORS.night, { bolt: 1, forks: 4, strikes: 3, flash: 1, hold: 0.85, rain: 0.7, cover: 0.7, wander: 0.5, seed: 5 }, { tags: ['night'] }),
+  // A red storm over water.
+  stormPreset('storm-crimson-sky', 'Crimson Sky', STORM_COLORS.crimson, { layout: 'horizon', moon: 1, moonX: 0.5, moonY: 0.5, moonSize: 0.09, glow: 0.9, horizon: 0.72, strikes: 2, flash: 0.4, timing: 0.5 }, { tags: ['sunset'] }),
+  // A strike seen through fluted glass.
+  stormPreset('storm-glass', 'Storm Glass', STORM_COLORS.steel, { size: 1.2, strikes: 4, flash: 1, flashSize: 0.35, hold: 0.8, bolt: 1, boltX: 0.45, forks: 4 }, { state: { glass: { style: 'reeded', count: 12, strength: 0.35, curve: 0.8, light: 0.16, shadow: 0.25 } } }),
+  // Heavy slanted rain under a grey sky, with a far flicker now and then.
+  stormPreset('storm-downpour', 'Downpour', STORM_COLORS.steel, { size: 1.8, cover: 0.45, contrast: 0.7, strikes: 2, flash: 0.5, flashSize: 0.6, timing: 0.5, rain: 2, rainSpeed: 2, rainLength: 1.2, slant: 16, tone: 0.5, drift: 0.4 }, { glow: 0.1 }),
+];
+SCENE_PRESETS.push(...STORM_PRESETS);
 
 // "New": presets added in the last two weeks (and always the dozen newest, so the New shelf is
 // never empty), worked out from each preset's `added` date rather than kept as a tag that

@@ -22,7 +22,7 @@ export class Renderer {
   static FLAME_LAYOUTS = { plume: 0, ribbons: 1, wave: 2, bloom: 3, tongues: 4 };
   static DUNE_LAYOUTS = { waves: 0, crest: 1, layers: 2, ripples: 3 };
   static STORM_LAYOUTS = { clouds: 0, horizon: 1 };
-  static STORM_BOLTS = { strike: 0, crawl: 1, burst: 2 };
+  static STORM_BOLTS = { strike: 0, crawl: 1 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -3780,24 +3780,21 @@ vec3 duneView(vec2 p, out float tv) {
 }
 
 // Storm: weather, not a gradient. Heavy thunderclouds that roll and breathe, lightning that lights
-// them from inside, strikes down as a forked bolt, crawls across the sky or bursts from one
-// point, slanted rain, and (with a horizon) a band of pale light under the cloud deck over dark
+// them from inside, strikes down as a forked bolt or crawls across the sky, slanted rain, and (with a horizon) a band of pale light under the cloud deck over dark
 // ground, with rain shafts or a funnel hanging from it. Colors run from the darkest cloud (first)
 // to the lightning (last); the pale light on the horizon sits about three quarters along.
 // u_style: [0] scene (0 clouds fill the picture, 1 a cloud deck over a horizon), size, turbulence,
 // boil (how far the clouds turn over as they breathe). [1] wind (the way the clouds travel and the rain
 // slants), drift (how far the clouds travel, or turn in a swirl), cover (how dark and thick),
 // contrast. [2] seed, horizon (down the picture), glow (the light on the horizon), mist.
-// [3] loop time, its angle, reach (how far a burst's bolts go), writhe (how far a bolt's path
-// squirms while it is lit). [4] strikes (per loop, whole; 0 = the lightning stays), flash (how
+// [3] loop time, its angle, _, writhe (how far a bolt's path squirms while it is lit). [4] strikes (per loop, whole; 0 = the lightning stays), flash (how
 // bright the clouds light up), flash size, hold (how long the lightning stays lit after it
 // strikes). [5] bolt, its place across, forks, how jagged. [6] rain, its speed (whole), streak
 // length, slant. [7] bolt width, light to dark down the picture, when in the loop the first
 // strike falls, how far the bolt wanders between strikes. [8] bolt kind (0 strikes down, 1 crawls
-// across the sky, 2 bursts from one point), bolts in a burst, moon (a light behind the clouds),
-// its size. [9] the moon's place across and down, swirl (the clouds wind round the moon's
+// across the sky), _, moon (a light behind the clouds), its size. [9] the moon's place across and down, swirl (the clouds wind round the moon's
 // place), rain shafts. [10] funnel, its place across, life (the bolt grows, flickers and its
-// forks come and go), a burst's place down the picture.
+// forks come and go).
 float stormHash(float n) { return fract(sin(n * 127.1 + u_style[2].x * 311.7) * 43758.5453); }
 float stormJag(float y, float s) {
   float i = floor(y);
@@ -3948,7 +3945,7 @@ float stormPulse(float u) { return u < 0.0 ? 0.0 : exp(-u / 0.011) * smoothstep(
 float stormEnv(float u, float hold, float gap) {
   if (u < 0.0) return 0.0;
   float fl = min(stormPulse(u) + 0.7 * stormPulse(u - 0.02) + 0.45 * stormPulse(u - 0.037) + 0.22 * exp(-u / 0.05), 1.0);
-  float held = hold * (1.0 - smoothstep(0.62 * gap, 0.78 * gap, u));
+  float held = hold * (1.0 - smoothstep(0.7 * gap, 0.86 * gap, u));
   return held + (1.0 - held) * fl;
 }
 vec3 stormView(vec2 p, out float tv) {
@@ -4005,7 +4002,8 @@ vec3 stormView(vec2 p, out float tv) {
   if (N > 0.0) {
     float x = fract(lt - S7.z) * N;
     ev = floor(x);
-    age = (x - ev - 0.2 * stormHash(ev * 5.3 + 2.0)) / N;
+    // (The first strike falls exactly when asked; the later ones a little late, each by its own amount.)
+    age = (x - ev - (ev < 0.5 ? 0.0 : 0.12 * stormHash(ev * 5.3 + 2.0))) / N;
     env = stormEnv(age, clamp(S4.w, 0.0, 1.0), 1.0 / N);
   }
   int kind = int(S8.x + 0.5);
@@ -4016,7 +4014,7 @@ vec3 stormView(vec2 p, out float tv) {
   float bx = ((S5.y - 0.5) + S7.w * (stormHash(ev * 7.9 + 4.0) - 0.5)) * u_aspect;
   float cy = mix(skyTop, skyBot, 0.14 + 0.3 * stormHash(ev * 9.7 + 6.0));
   vec2 src = vec2((stormHash(ev * 3.1 + 1.0) - 0.5) * 0.8 * u_aspect, mix(skyTop, skyBot, 0.2 + 0.5 * stormHash(ev * 6.7 + 9.0)));
-  if (S5.x > 0.0) src = kind == 2 ? vec2(bx, mix(skyTop, skyBot, SA.w)) : kind == 1 ? vec2(0.0, cy) : vec2(bx, skyTop + 0.12 * (skyBot - skyTop));
+  if (S5.x > 0.0) src = kind == 1 ? vec2(0.0, cy) : vec2(bx, skyTop + 0.12 * (skyBot - skyTop));
   float R = max(S4.z, 0.05);
   vec2 ds = p - src;
   if (S5.x > 0.0 && kind == 1) ds.x *= 0.45;
@@ -4086,19 +4084,7 @@ vec3 stormView(vec2 p, out float tv) {
     float sq = u_style[3].w * live;
     vec2 bolt = vec2(0.0);
     float near = 0.0;
-    if (kind == 2) {
-      // A burst: bolts thrown out from one point, each on its own way.
-      int K = int(clamp(S8.y, 1.0, 8.0) + 0.5);
-      float reach = max(u_style[3].z, 0.05);
-      for (int j = 0; j < 8; j++) {
-        if (j >= K) break;
-        float fj = float(j);
-        float a = TAU * (fj + 0.7 * stormHash(ev * 3.0 + fj * 4.1)) / float(K) + 0.22 * sin(ph + fj * 1.7);
-        vec2 b = stormBolt(rot(-a) * (p - src), reach * (0.55 + 0.45 * stormHash(ev * 5.0 + fj * 8.3)), ev * 13.0 + 5.0 + fj * 37.0, S5.w, wd, S5.z, 0.0, vec4(age + fj * 0.0131, live, sq, 0.008), 1.0);
-        bolt = vec2(max(bolt.x, b.x), min(bolt.y + b.y, 1.0));
-      }
-      near = exp(-length(p - src) / 0.25);
-    } else if (kind == 1) {
+    if (kind == 1) {
       // A crawler: it runs across the sky under the clouds, one way or the other.
       float way = stormHash(ev * 4.3 + 8.0) < 0.5 ? -1.0 : 1.0;
       vec2 q = vec2((p.y - cy) * way, way * p.x + 0.5 * u_aspect + 0.05);
@@ -9366,11 +9352,10 @@ void main() {
       S.set([cyc(k.strikes), k.flash ?? 1, k.flashSize ?? 0.3, k.hold || 0], 16);
       S.set([k.bolt || 0, k.boltX ?? 0.5, Math.round(k.forks ?? 3), k.jag ?? 1], 20);
       S.set([k.rain || 0, cyc(k.rainSpeed), k.rainLength ?? 1, (k.slant ?? 12) * rad], 24);
-      S.set([k.boltWidth ?? 1, k.tone || 0, k.timing || 0, k.wander ?? 0.3], 28);
-      S.set([R.STORM_BOLTS[k.boltKind] ?? 0, Math.round(k.bolts ?? 5), k.moon || 0, k.moonSize ?? 0.06], 32);
+      S.set([k.boltWidth ?? 1, k.tone || 0, k.timing ?? 0.985, k.wander ?? 0.3], 28);
+      S.set([R.STORM_BOLTS[k.boltKind] ?? 0, 0, k.moon || 0, k.moonSize ?? 0.06], 32);
       S.set([k.moonX ?? 0.5, k.moonY ?? 0.3, k.swirl || 0, k.shafts || 0], 36);
-      S.set([k.funnel || 0, k.funnelX ?? 0.5, k.live ?? 1, k.boltY ?? 0.4], 40);
-      S[14] = k.reach ?? 0.6;
+      S.set([k.funnel || 0, k.funnelX ?? 0.5, k.live ?? 1, 0], 40);
       S[15] = k.writhe ?? 0.3;
     } else if (mode === 'linefield' && st.linefield) {
       const k = st.linefield;
