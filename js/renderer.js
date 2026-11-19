@@ -20,7 +20,7 @@ export class Renderer {
   static LINEFIELD_LAYOUTS = { waves: 0, swirl: 1, flow: 2, burst: 3 };
   static BLOOM_LAYOUTS = { meadow: 0, bouquet: 1, close: 2 };
   static FLAME_LAYOUTS = { plume: 0, ribbons: 1, wave: 2, bloom: 3, tongues: 4 };
-  static DUNE_LAYOUTS = { waves: 0, crest: 1, layers: 2, grain: 3, silk: 4, light: 5, ridge: 6 };
+  static DUNE_LAYOUTS = { waves: 0, crest: 1, layers: 2, ripples: 3 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -753,7 +753,7 @@ uniform int u_meshCount;
 uniform vec2 u_meshPos[16];
 uniform float u_meshT[16];
 uniform float u_meshPow;
-uniform vec4 u_style[7];  // settings of the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline, Ocean); [3]: loop time, its angle; [4], [5]: more Ocean and Watercolor settings
+uniform vec4 u_style[8];  // settings of the style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline, Ocean); [3]: loop time, its angle; [4], [5]: more Ocean and Watercolor settings
 uniform vec2 u_seed;
 uniform vec4 u_warp;      // amount, scale, octaves, liquid
 uniform vec2 u_warpStretch; // amount, angle
@@ -3508,18 +3508,21 @@ vec3 flameView(vec2 p, out float tv) {
 
 // Dune: desert sand under wind, after the user's references (soft sand waves from cream to deep
 // brown with fine wind lines, a dark dune with a sharp crest against a pale sky, dunes fading into
-// mist, swirling grain). Soft by construction; the film grain is the sand's own grain. Colors run
-// from the deepest shadow (first) to the lightest sand; with a sky (the crest), the lower two
-// thirds of the gradient are the sand and the top third the sky, from the horizon's haze up.
-// u_style: [0] layout (0 waves, 1 crest, 2 layers, 3 grain, 4 silk, 5 light, 6 ridge), size,
-// softness, drift (how many waves the dunes travel, or the folds roll, per loop, whole). [1] wind (radians: the way it blows), wind lines, their
+// mist). Only sand: no other materials. Soft by construction; the film grain is the sand's own
+// grain. Colors run from the deepest shadow (first) to the lightest sand; with a sky (the crest),
+// the lower two thirds of the gradient are the sand and the top third the sky, from the horizon's
+// haze up.
+// u_style: [0] layout (0 waves, 1 crest, 2 layers, 3 ripples), size, softness, drift (how many
+// waves the dunes travel per loop, whole). [1] wind (radians: the way it blows), wind lines, their
 // fineness, light (radians: the side it comes from). [2] seed, height (where the crest or the
 // light sits), contrast, sharpness (a soft swell .. a steep slip face). [3].z tone (how far the
-// picture runs from light to dark), [3].w ripples' own travel (whole turns). [4] blowing sand,
-// gust (how fast it flies, whole), haze, count (waves, layers or rings). [5] bend (how far the
-// forms wind), flow (how far they breathe over the loop), veins (a line of light along each
-// crest, silk's sheen, the lines of light), shift across. [6] sun (behind the dunes, in the crest's
-// and the layers' sky), its place across and down the picture, its size.
+// picture runs from light to dark), [3].w how many ripples creep per loop (whole). [4] blowing
+// sand, gust (how fast it flies, whole), haze, count (waves, layers or ripples). [5] bend (how far
+// the forms wind), flow (how far they breathe over the loop), veins (a line of light along each
+// crest), shift across. [6] sun (behind the dunes, in the crest's and the layers' sky), its place
+// across and down the picture, its size. [7] faces (the layers' dunes get a lit and a shaded
+// side), spine (the crest's flanks meet in a sharp edge winding down from the peak), valley (the
+// crest is two dunes with a dip between them).
 float duneHash(float n) { return fract(sin(n * 127.1 + u_style[2].x * 311.7) * 43758.5453); }
 
 // Wind lines: fine, uneven lines that follow the sand (c.x along them, c.y across), like combed sand.
@@ -3580,17 +3583,6 @@ float duneSand(vec2 p, float ang, float lt, float ph, float amount, float gust) 
   return min(amount, 2.5) * veil * (0.4 * veil + 0.16 * acc);
 }
 
-// Silk's surface: long folds across the wind, a slow swell with finer ones riding on it. Each part
-// is a whole multiple of the first, so the folds can roll a whole number of times per loop.
-float duneFolds(vec2 w, float cnt, float bendK, float softK, float travel, vec2 sd, float al, float al2) {
-  vec2 g;
-  float d1 = psrd(vec2(w.x * 0.33, w.y * 0.22) + sd, al, g);
-  float d2 = psrd(vec2(w.x * 0.8, w.y * 0.45) + sd + 7.3, al2, g);
-  float u = w.x * cnt + bendK * (0.85 * d1 + 0.3 * d2) - travel;
-  float k = 1.0 - 0.8 * softK;
-  return 0.6 * sin(6.2831853 * u) + k * (0.26 * sin(6.2831853 * (2.0 * u + 0.35 * d2) + 1.3) + 0.1 * sin(6.2831853 * 4.0 * u + 2.1 + 3.0 * d1));
-}
-
 // A sun (or a moon) in the sky: a pale disc of the sky's own color with a glow round it. How much
 // of it shows at this point (the disc fully, the glow less).
 float duneSun(vec2 pp) {
@@ -3609,6 +3601,7 @@ vec3 duneView(vec2 p, out float tv) {
   vec4 S2 = u_style[2];
   vec4 S4 = u_style[4];
   vec4 S5 = u_style[5];
+  vec4 SX = u_style[7];
   int lay = int(S0.x + 0.5);
   float lt = u_style[3].x;
   float ph = u_style[3].y;
@@ -3633,6 +3626,8 @@ vec3 duneView(vec2 p, out float tv) {
     float n = psrd(vec2(x * 0.8, 1.7) + sd, al, g);
     float hx = (x - 0.12 * dir) * 1.15;
     float hump = exp(-hx * hx) + 0.35 * exp(-pow((x + 0.75 * dir) * 1.6, 2.0));
+    // (A valley: two dunes, one either side, with a dip between them.)
+    if (SX.z > 0.0) hump = mix(hump, exp(-pow((x + 0.8) * 1.45, 2.0)) + 0.86 * exp(-pow((x - 0.76) * 1.35, 2.0)) - 0.08, clamp(SX.z, 0.0, 1.0));
     float yc = cy - 0.2 * size * (0.8 + 0.4 * clamp(u_aspect, 0.5, 2.0)) * (hump - 0.5) + 0.02 * S5.x * n;
     float d = pp.y - yc;
     // The sky: from the haze on the horizon up to the top of the picture.
@@ -3641,9 +3636,12 @@ vec3 duneView(vec2 p, out float tv) {
     // The dune: a lit flank and a shaded one either side of the spine that runs down from the peak,
     // a rim of light under the crest, darker toward the foot.
     float dn = clamp(d / max(0.5 - yc, 0.08), 0.0, 1.0);
-    float spine = (0.12 * dir + 0.9 * d * dir - x) * lit * dir + 0.16 * psrd(vec2(d * 1.8, x * 0.7) + sd + 9.0, al2, g);
-    float flank = smoothstep(-0.3 - 0.5 * soft, 0.38 + 0.5 * soft, spine);
-    float body = mix(0.07, 0.4, flank) * (1.0 - 0.45 * dn) + 0.2 * exp(-max(d, 0.0) / (0.035 + 0.1 * soft));
+    float spine = (0.12 * dir + mix(0.9, 0.25, clamp(SX.y, 0.0, 1.0)) * d * dir - x) * lit * dir + 0.16 * psrd(vec2(d * 1.8, x * 0.7) + sd + 9.0, al2, g);
+    // (A spine: the edge between the flanks drawn sharp, winding down from the peak in an S.)
+    float sp = clamp(SX.y, 0.0, 1.0);
+    spine += sp * 0.3 * sin(d * 6.5 + S2.x) * smoothstep(0.0, 0.25, d);
+    float flank = smoothstep(mix(-0.3 - 0.5 * soft, -0.012, sp), mix(0.38 + 0.5 * soft, 0.012, sp), spine);
+    float body = mix(0.07, 0.4 + 0.12 * sp, flank) * (1.0 - (0.45 - 0.2 * sp) * dn) + 0.2 * exp(-max(d, 0.0) / (0.035 + 0.1 * soft)) * mix(1.0, flank, sp);
     // Ripples down the slope: even lines that follow the crest, closer together toward it.
     float rc = pow(max(d, 0.0) + 0.002, 0.8);
     float wav = 1.3 * psrd(vec2(x * 1.4, rc * 5.0) + sd + 4.0, al2, g);
@@ -3688,6 +3686,16 @@ vec3 duneView(vec2 p, out float tv) {
       float yc = base + amp * nz;
       float dl = pp.y - yc;
       float t = mix(0.74, 0.1, pow(k, 0.9));
+      // Faces: each dune has a side in the light and a side in the shade, split where its crest
+      // turns over, the edge slanting down its flank.
+      if (SX.x > 0.0 && dl > -0.05) {
+        float xs = xx - lit * max(dl, 0.0) * 2.2;
+        vec2 gf;
+        psrd(vec2(xs, fi * 3.1 + sd.y), al * (0.5 + k), gf);
+        float sl = gf.x + 0.63 * S5.x * cos(xs * 1.4 + fi * 2.0 + 0.6 * sin(ph) * S5.y * k);
+        float face = smoothstep(-0.25 - 1.5 * soft, 0.25 + 1.5 * soft, sl * lit);
+        t += SX.x * (face - 0.45) * 0.5 * (0.35 + 0.65 * k) * (1.0 - 0.4 * smoothstep(0.0, 0.5, dl));
+      }
       // Mist settles at each dune's foot; light catches its crest.
       t += hz * 0.4 * (1.0 - k) * smoothstep(0.0, 0.22, dl);
       t += S2.z * 0.07 * exp(-max(dl, 0.0) / (0.012 + 0.05 * soft)) * (0.4 + 0.6 * k);
@@ -3709,105 +3717,30 @@ vec3 duneView(vec2 p, out float tv) {
       done = true;
     }
   } else if (lay == 3) {
-    // Grain: weathered wood. Fibres run along the grain and wind round the knots; bands of uneven
-    // width lie along them (no even rings), with dark cracks, all lit from one side as relief.
+    // Ripples: wind ripples across the sand, seen low and close: small and close together far
+    // upwind, wide apart near, each with a lit slope up to its crest and a dark face behind it,
+    // wavy and forking, over the sand's own broad swells. They creep with the wind.
     vec2 w = rot(-S1.x) * pp / size;
-    float d1 = psrd(w * 0.5 + sd, al, g);
-    float d2 = psrd(w * 1.25 + 5.1 + 0.6 * d1 + sd, al2 + 2.0, g);
-    float h = w.x * 0.9 + S5.x * (1.2 * d1 + 0.42 * d2);
-    float along = w.y + 0.5 * d1;
     float cnt = max(S4.w, 0.25);
-    float bandA = psrd(vec2(h * cnt * 1.3, along * 0.12) + sd + 31.0, 0.0, g);
-    float bandB = psrd(vec2(h * cnt * 3.4 + 2.0, along * 0.25) + sd + 47.0, 0.0, g);
-    float fa = duneLines(vec2(along * 0.8, h * 0.55), S1.z, al);
-    float fb = duneLines(vec2(along * 0.8, h * 0.55 + 0.0014), S1.z, al);
-    float fib = (fa - fb) * 5.0 + 0.5 * fa;
-    float cr = psrd(vec2(h * cnt * 2.1 + 9.0, along * 0.3) + sd + 63.0, 0.0, g);
-    float crack = smoothstep(0.05 + 0.05 * soft, 0.0, abs(cr)) * smoothstep(-0.25, 0.35, psrd(w * 0.7 + sd + 80.0, 0.0, g));
-    vec2 gk;
-    float knots = psrd(w * 0.42 + 17.0 + sd, al * 0.7, gk);
-    float la = S1.w - S1.x;
-    f = 0.5 + (S2.y - 0.5) - tone * pp.y * 0.5 + 0.34 * knots + S2.z * (0.045 * dot(gk, vec2(cos(la), sin(la))) + 0.17 * bandA + 0.07 * bandB) + S1.y * 0.035 * fib - 0.6 * S2.w * crack;
-    f += S5.z * 0.25 * smoothstep(0.3, 0.9, bandA) * (0.5 + 0.5 * fa);
+    float u = cnt * 5.0 * log(1.0 + 2.2 * max(w.x + 0.62, 0.0));
+    float d1 = psrd(vec2(w.y * 1.6, u * 0.35) + sd, al, g);
+    float d2 = psrd(vec2(w.y * 4.2, u * 0.9) + sd + 7.3, al2, g);
+    float uu = u + S5.x * (0.42 * d1 + 0.13 * d2);
+    float s = fract(uu - u_style[3].w * lt);
+    if (lit < 0.0) s = 1.0 - s;
+    float a = mix(0.5, 0.8, S2.w);
+    float up = mix(0.42, 1.0, pow(clamp(s / a, 0.0, 1.0), 1.3));
+    float dn = mix(0.0, 0.42, pow(clamp((s - a) / (1.0 - a), 0.0, 1.0), 0.8));
+    float ew = 0.03 + 0.3 * soft;
+    float shade = mix(up, dn, smoothstep(a - ew, a + ew * 0.6, s));
+    vec2 gs;
+    float swell = psrd(vec2(w.y * 0.55, w.x * 0.7) + sd + 19.0, al, gs);
+    float fineL = S1.y > 0.0 ? duneLines(vec2(w.y * 0.9, uu / (cnt * 5.0)), S1.z, al) : 0.0;
+    f = 0.5 + (S2.y - 0.5) - tone * pp.y * 0.7 + S2.z * (0.44 * (shade - 0.5) * (0.75 + 0.25 * swell) + 0.17 * swell) + S1.y * 0.03 * fineL;
+    f += S5.z * 0.3 * exp(-pow((s - a) / (0.03 + 0.06 * soft), 2.0));
+    // Haze over the far sand.
+    if (S4.z > 0.0) f = mix(f, 0.86, clamp(S4.z, 0.0, 1.0) * 0.75 * smoothstep(0.25, -0.75, w.x));
     f = clamp(f, 0.0, 1.0);
-  } else if (lay == 4) {
-    // Silk: a smooth surface in long folds, lit from one side, with a sheen where it turns to the light.
-    vec2 w = rot(-S1.x) * pp / size;
-    float cnt = max(S4.w, 0.2);
-    float tr = S0.w * lt;
-    float e = 0.012;
-    float h0 = duneFolds(w, cnt, S5.x, soft, tr, sd, al, al2);
-    float hx = duneFolds(w + vec2(e, 0.0), cnt, S5.x, soft, tr, sd, al, al2);
-    float hy = duneFolds(w + vec2(0.0, e), cnt, S5.x, soft, tr, sd, al, al2);
-    vec2 gr = vec2(hx - h0, hy - h0) / e;
-    vec3 n = normalize(vec3(-gr * 0.17 * S2.z / cnt, 1.0));
-    float la = S1.w - S1.x;
-    vec3 L = normalize(vec3(cos(la), sin(la), 0.55));
-    float diff = dot(n, L);
-    float spec = pow(max(dot(n, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0), mix(5.0, 140.0, S2.w));
-    float fineL = S1.y > 0.0 ? duneLines(vec2(w.y * 0.7, w.x * 0.5 + 0.02 * h0), S1.z, al) : 0.0;
-    f = 0.5 + (S2.y - 0.5) - tone * pp.y * 0.6 + 1.05 * (diff - 0.482) + 0.12 * h0 + S5.z * 0.65 * spec + S1.y * 0.03 * fineL;
-    if (S4.z > 0.0) f = mix(f, 0.8, clamp(S4.z, 0.0, 1.0) * 0.4 * smoothstep(0.2, -0.6, h0));
-    f = clamp(f, 0.0, 1.0);
-  } else if (lay == 5) {
-    // Light: lines of light across sand, as through water or glass: each a bright edge with a soft
-    // glow, some with a ribbon of light behind them. They fan out as they run, sway a little and
-    // glint along their length; they don't travel.
-    vec2 w = rot(-S1.x) * pp / size;
-    float d1 = psrd(vec2(w.x * 0.3, w.y * 0.3) + sd, al, g);
-    float d2 = psrd(vec2(w.x * 0.7, w.y * 0.6) + sd + 7.3, al2, g);
-    float cnt = max(S4.w, 0.25);
-    float u = w.x * cnt * (1.0 + 0.35 * w.y) + S5.x * (0.5 * d1 + 0.12 * d2 + 0.55 * w.y * w.y) + 0.05 * S5.y * sin(ph + 2.2 * w.y);
-    float id = floor(u);
-    float s = fract(u);
-    float hb = duneHash(id * 3.1 + 1.0), hw = duneHash(id * 5.7 + 2.0), he = 0.3 + 0.45 * duneHash(id * 7.3 + 4.0);
-    float wl = (0.0045 + 0.03 * soft) * cnt / size;
-    float l1 = exp(-pow((s - he) / wl, 2.0));
-    float rw = 0.08 + 0.22 * hw;
-    float rib = smoothstep(he - rw - 0.035, he - rw + 0.01, s) * (1.0 - smoothstep(he - 0.5 * wl, he + wl, s));
-    rib *= mix(0.45, 1.0, clamp((s - (he - rw)) / rw, 0.0, 1.0));
-    float l2 = exp(-pow((s - (he - rw)) / (1.6 * wl), 2.0));
-    float ribOn = step(0.42, hw);
-    float halo = exp(-abs(s - he) / (0.05 + 0.1 * soft));
-    float bri = (0.3 + 0.7 * hb) * (0.8 + 0.2 * sin(ph + 6.2831853 * hw));
-    float glint = 0.82 + 0.18 * sin(6.2831853 * (w.y * 0.8 - S4.y * lt + hb));
-    float lightT = bri * glint * (0.95 * l1 + ribOn * (0.55 * rib + 0.3 * l2) + 0.16 * halo);
-    // The sand: darker toward one side, in soft patches, with a fine relief.
-    vec2 gm;
-    float mott = psrd(pp * 6.5 + sd + 50.0, 0.0, gm);
-    float shadeN = psrd(pp * 0.8 + sd + 33.0, al * 0.5, g);
-    float base = 0.34 + (S2.y - 0.5) - tone * pp.y * 0.5 + 0.13 * shadeN + S2.z * (0.025 * mott + 0.014 * gm.x);
-    float fineL = S1.y > 0.0 ? duneLines(vec2(w.y * 0.8, u / cnt), S1.z, al) : 0.0;
-    f = clamp(base + S5.z * 0.52 * lightT + S1.y * 0.02 * fineL, 0.0, 1.0);
-  } else if (lay == 6) {
-    // Ridge: a dune's crest from above. One side lies in the sun, smooth, with bushes in dark specks;
-    // the other falls into deep shade behind the crest, mottled, with small ripples of its own.
-    vec2 w = rot(-S1.x) * pp / size;
-    float R = S5.x * (0.2 * psrd(vec2(w.y * 0.85, 0.3) + sd, al, g) + 0.07 * psrd(vec2(w.y * 2.6, 1.9) + sd, al2, g)) + 0.01 * psrd(vec2(w.y * 9.0, 4.0) + sd, 0.0, g);
-    float s = (w.x - R) * lit;
-    vec2 gA, gB;
-    float nA = psrd(w * 2.2 + sd + 11.0, al, gA);
-    float nB = psrd(w * 6.5 + sd + 3.0, al2, gB);
-    float emb = -lit * (0.6 * gA.x + 0.4 * gB.x);
-    float sun = 0.66 + 0.2 * exp(min(s, 0.0) / 0.25) - 0.08 * smoothstep(0.0, -1.2, s) + S2.z * (0.05 * emb + 0.03 * nA);
-    // Bushes: dark specks in loose clusters, each with a little shadow.
-    float clus = smoothstep(0.05, 0.6, psrd(w * 1.3 + sd + 70.0, 0.0, g));
-    float speck = 0.0;
-    for (int k = 0; k < 2; k++) {
-      float sc = k == 0 ? 70.0 : 31.0;
-      vec2 hh = hash22(floor(w * sc) + sd.x * 3.0 + float(k) * 17.0);
-      vec2 cf = fract(w * sc) - 0.5 - (hh - 0.5) * 0.6;
-      speck = max(speck, step(1.0 - (k == 0 ? 0.3 : 0.14) * clus * S1.y, hh.x) * smoothstep(0.3, 0.06, length(cf * vec2(1.0, 1.3)) / (0.5 + 0.7 * hh.y)));
-    }
-    sun -= 0.45 * speck;
-    float shd = mix(0.02, 0.3, 1.0 - exp(-max(s, 0.0) / 0.42)) + S2.z * (0.05 * emb + 0.035 * nA);
-    float rp = sin(6.2831853 * (w.x * 13.0 * S1.z + 2.0 * psrd(vec2(w.y * 2.0, w.x * 1.5) + sd + 5.0, al2, g)));
-    shd += S1.y * 0.05 * rp * exp(-max(s, 0.0) / 0.55) * smoothstep(0.0, 0.06, s);
-    float aa = 0.0025 + 0.035 * soft;
-    f = mix(sun, shd, smoothstep(-aa, aa, s));
-    f += (0.1 + 0.3 * S5.z) * exp(-pow((s + 0.004) / (0.006 + 0.02 * soft), 2.0));
-    f = clamp(f + (S2.y - 0.5) - tone * pp.y * 0.3, 0.0, 1.0);
-    sandMask = smoothstep(-0.012, 0.012, s) * exp(-max(s, 0.0) / 0.1);
   } else {
     // Waves: long swells of sand across the wind, each with a gentle windward slope up to its crest
     // and a slip face falling away behind it, in a picture that runs from light to dark.
@@ -3837,7 +3770,7 @@ vec3 duneView(vec2 p, out float tv) {
   // Sand in the air, in the sand's lightest color.
   if (S4.x > 0.0) {
     float sandA = duneSand(pp, S1.x, lt, ph, S4.x, S4.y) * sandMask;
-    vec3 lightC = gradAt(curveAt(wrapT((lay == 1 ? 0.62 : lay == 6 ? 0.8 : 0.94) + u_offset), 2.0));
+    vec3 lightC = gradAt(curveAt(wrapT((lay == 1 ? 0.62 : 0.94) + u_offset), 2.0));
     col = mix(col, lightC, clamp(sandA * 0.75, 0.0, 0.85));
   }
   tv = f;
@@ -7267,7 +7200,7 @@ void main() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, L, 3, 0, gl.RED, gl.FLOAT, null);
     this.target = null;
     this.meshPos = new Float32Array(32);
-    this.styleData = new Float32Array(28);
+    this.styleData = new Float32Array(32);
     this.meshT = new Float32Array(16);
     const M = Renderer.MAX_EL;
     this.el = {
@@ -9079,6 +9012,7 @@ void main() {
       S[14] = k.tone ?? 1;
       S[15] = Math.max(0, Math.round(k.creep ?? 0));
       S.set([k.sun || 0, k.sunX ?? 0.5, k.sunY ?? 0.3, k.sunSize ?? 0.12], 24);
+      S.set([k.faces || 0, k.spine || 0, k.valley || 0, 0], 28);
     } else if (mode === 'linefield' && st.linefield) {
       const k = st.linefield;
       S.set([R.LINEFIELD_LAYOUTS[k.layout] ?? 0, k.cell ?? 22, k.length ?? 0.75, k.weight ?? 2.2], 0);
