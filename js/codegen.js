@@ -1149,6 +1149,11 @@ export function aiPrompt(state, m, target = 'image') {
       const where = { meadow: 'a few flowers scattered across', bouquet: 'a bouquet of flowers', close: 'one or two flowers close to the lens' }[k.layout] || 'flowers';
       return `a dreamy photograph of ${where}, cosmos and dahlias with soft layered petals and warm centers on long stems, shot with intentional camera movement so they swirl and blur, pastel light background, soft focus, film grain`;
     })(),
+    dune: (() => {
+      const k = state.style?.dune || {};
+      const scene = { waves: 'long soft swells of desert sand seen close, with fine wind lines combed along them', crest: 'one sand dune with a sharp crest against a pale hazy sky, fine ripples down its slope', layers: 'sand dunes one behind another fading into warm mist', grain: 'winding rings of grain like weathered wood or sandstone strata' }[k.layout] || 'desert sand';
+      return `${scene}${k.sand > 0 ? ', sand blowing in the wind' : ''}, soft light and deep shade, fine sand grain, calm minimal premium wallpaper`;
+    })(),
     flame: (() => {
       const k = state.style?.flame || {};
       const shape = { plume: 'a soft flame rising like smoke', ribbons: 'liquid ribbons of light folding like marbled ink', wave: 'one glowing band of light along a slow wave', bloom: 'a soft glowing bloom of color', tongues: 'a glow rising in soft tongues of flame' }[k.layout] || 'a soft flame';

@@ -25,9 +25,10 @@
 // Flower blur: the ground's light and its shade, the stems, the petals' tips and their base, the
 // centers.
 
-export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms', 'flame'];
+export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms', 'flame', 'dune'];
 
 export const STYLE_INFO = {
+  dune: { label: 'Dune', hint: 'Desert sand under wind: long swells of sand with fine wind lines, a dune with a sharp crest against the sky, dunes fading into mist, or winding grain. Sand can fly in the wind. Colors run from the deepest shadow to the lightest sand; with a sky, the last third of the colors is the sky.' },
   flame: { label: 'Soft flame', hint: 'One soft shape of light (a plume, liquid ribbons, a wave, a bloom or a row of tongues) melted into smoke by a slow flowing warp. Made for heavy film grain. The first color is the ground, the last the core, with the halo and the body between.' },
   sky: { label: 'Sky', hint: 'Soft clouds drifting over a sky that gets lighter toward the horizon. Colors run from the clouds to the top of the sky.' },
   aurora: { label: 'Aurora', hint: 'Curtains of light rising from a folding band over a starry night. Colors run from the brightest light to the night.' },
@@ -223,6 +224,15 @@ export const STYLE_PALETTES = {
     P('Gold', ['#eef0d6', '#c6cc96', '#4e7230', '#fff6c8', '#f2a21c', '#c45a10']),
     P('Blue', ['#e8ecf2', '#b8c4d6', '#4a6a4a', '#f2f6ff', '#5a7ad8', '#f0e06a']),
   ],
+  dune: [
+    P('Sahara', ['#3a1708', '#7a3a12', '#b86a24', '#d99a52', '#ecc890', '#f6ead2']),
+    P('Ember', ['#100c0b', '#3d2a23', '#935110', '#c98a4a', '#f0e1ce', '#f7efe2']),
+    P('Rust', ['#240604', '#6a1608', '#b83a12', '#e0703a', '#f2a468', '#f9d2a8']),
+    P('Dusk', ['#1c0f1a', '#3a1f2c', '#6e3438', '#b8684e', '#e89a74', '#f4b890']),
+    P('Bone', ['#3a3028', '#6a5a4a', '#9a8a74', '#c4b49c', '#e2d6c2', '#f4eee2']),
+    P('Arrakis', ['#1a1206', '#4a3410', '#8a6a1c', '#c4a03a', '#e6cc78', '#f6ecc0']),
+    P('Night', ['#04060c', '#0e1626', '#243450', '#56688a', '#a4b0c4', '#e4e8f0']),
+  ],
   flame: [
     P('Orchid', ['#05031a', '#1c1456', '#6c3a9c', '#c45aa2', '#f08cb2', '#f9c4cc']),
     P('Ember', ['#060607', '#7a1612', '#e23c1a', '#f28a4c', '#ffd9a0']),
@@ -322,6 +332,7 @@ const SURPRISE = {
   grunge: (r, k, pick) => ({ ...k, surface: pick(['stained', 'stained', 'wash', 'speckle', 'plaster', 'ribbed', 'spray', 'glow']), scale: r(0.3, 0.75), contrast: r(0.35, 0.75), grain: r(0.25, 0.7), grit: r(0.2, 0.6), specks: r(0, 0.4), scratches: r(0, 0.5), relief: r(0, 0.6), burn: r(0, 0.5), detail: r(0.3, 0.8), warp: r(0.2, 0.7), angle: pick([90, 90, -90, 0, 45]), turn: Math.round(r(-60, 60)) }),
   analog: (r, k, pick) => ({ ...k, surface: pick(['cyanotype', 'cyanotype', 'film', 'copy', 'smear', 'brush']), scale: r(0.3, 0.7), contrast: r(0.4, 0.8), grain: r(0.3, 0.7), detail: r(0.3, 0.8), warp: r(0.2, 0.6), streaks: r(0.3, 0.8), dust: r(0, 0.5), scratches: r(0, 0.5), leak: pick([0, 0, 0.4, 0.7]), border: pick([0, 0, 0, 0.5]), turn: pick([0, 90, -30, 30, 60]), spread: r(0.35, 0.65), angle: pick([-90, -90, 90, 0, 135]), specks: pick([0, 0, 0.4]) }),
   blooms: (r, k, pick) => ({ ...k, layout: pick(['meadow', 'meadow', 'bouquet', 'close']), count: pick([4, 5, 6, 7, 8]), size: r(0.9, 1.4), swirl: r(0.15, 0.6), petals: pick([7, 8, 9, 10, 12, 14]), variety: r(0.4, 0.9), tilt: r(0.2, 0.7), seed: Math.round(r(1, 40)), bokeh: r(0, 0.8) }),
+  dune: (r, k, pick) => ({ ...k, layout: pick(['waves', 'waves', 'waves', 'crest', 'layers', 'grain']), size: r(0.8, 1.3), softness: r(0.4, 0.9), wind: Math.round(r(20, 110)), lines: r(0.3, 1), fine: r(0.7, 1.4), seed: Math.round(r(1, 40)), height: r(0.4, 0.6), contrast: r(0.7, 1.4), sharp: r(0.2, 0.9), count: r(1.4, 3.2), bend: r(0.6, 1.5), sand: pick([0, 0, 0.5, 0.9]), haze: pick([0, 0, 0.4, 0.8]), veins: pick([0, 0, 0, 0.5]) }),
   flame: (r, k, pick) => ({ ...k, layout: pick(['plume', 'plume', 'ribbons', 'wave', 'bloom', 'tongues']), size: r(0.8, 1.2), width: r(0.14, 0.34), reach: r(0.4, 1.4), count: pick([1, 1.5, 2, 2.5, 3]), softness: r(0.5, 1.2), turbulence: r(0.6, 2.2), detail: r(0.9, 1.7), stretch: r(1.4, 3), lean: Math.round(r(-40, 40)), contrast: r(0.8, 1.3), vary: r(0.1, 0.6), seed: Math.round(r(1, 50)), cx: r(0.4, 0.6), cy: r(0.42, 0.6) }),
   linefield: (r, k, pick) => ({ ...k, layout: pick(['waves', 'waves', 'swirl', 'flow', 'burst']), cell: pick([9, 10, 12, 14, 16]), length: r(0.6, 0.95), weight: pick([1, 1.2, 1.4, 1.8]), bands: pick([2, 3, 4, 5]), bend: r(0.6, 1.4), contrast: r(0.8, 1.5), follow: r(0, 0.6), width: r(0.7, 1.3), glow: r(0.8, 1.3), cx: r(0.35, 0.65), cy: r(0.35, 0.65), rows: pick([1, 1, 0.7, 0.6]) }),
   dither: (r, k, pick) => ({ ...k, layout: pick(['ribbon', 'ribbon', 'glows', 'waves', 'ripples', 'orb']), cell: pick([3, 3, 4, 5]), matrix: pick([8, 8, 4]), intensity: r(0.85, 1.15), width: r(0.8, 1.3), glow: r(0.8, 1.2), shiftX: Math.round(r(-260, 220)), shiftY: Math.round(r(-40, 120)), waves: pick([3, 4, 5]) }),

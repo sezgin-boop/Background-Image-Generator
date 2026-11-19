@@ -31,7 +31,8 @@ const OUT = path.join(root, 'tools', 'pins', 'out');
  * collection that isn't a general one, as on its page), small ones paired with their neighbors.
  */
 const GROUPS = [
-  ['coast', 'GTA 6 style'],
+  ['dune', 'Dune'],
+  ['coast', 'GTA 6'],
   ['holiday', 'Christmas & holiday'],
   ['glass', 'Glass'], ['cosmic', 'Cosmic glow'], ['aura', 'Aura'], ['horizon', 'Horizon gradient'], ['rings', 'Ring & eclipse'], ['fluted', 'Fluted glass'], ['space', 'Sun, moon & space'],
   ['lumen', 'Lumen glass'], ['petals', 'Floral watercolor'], ['longexp', 'Long exposure'], ['light', 'Light & chrome'],
@@ -62,7 +63,7 @@ const BOARDS = [
 ];
 const ORDER = ['GTA 6 Wallpapers', 'Christmas & Holiday Backgrounds', 'Grunge Texture Backgrounds', 'Aesthetic Wallpapers', 'Gradient Backgrounds', 'Dark & Cosmic Backgrounds', 'Glass & 3D Backgrounds', 'Animated Backgrounds'];
 // Collections that are about a look more than a technique go to Aesthetic Wallpapers before the rest.
-const AESTHETIC = ['petals', 'blooms', 'garden-haze', 'botanical', 'paper', 'folds', 'terra', 'earth', 'rust', 'ink', 'autumn', 'neutrals', 'jewel', 'coastal', 'cafe', 'sea', 'ocean', 'moodboard', 'warm'];
+const AESTHETIC = ['dune', 'petals', 'blooms', 'garden-haze', 'botanical', 'paper', 'folds', 'terra', 'earth', 'rust', 'ink', 'autumn', 'neutrals', 'jewel', 'coastal', 'cafe', 'sea', 'ocean', 'moodboard', 'warm'];
 
 const { SCENE_PRESETS } = await import(path.join(root, 'js/presets.js'));
 const { COLLECTIONS } = await import(path.join(root, 'tools/background-pages-copy.mjs'));
