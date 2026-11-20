@@ -7,7 +7,8 @@
 import { VS, COMMON, GRID, GLYPH, COPY, AREA, PRE, POST } from './shaders.js';
 import { FRAGS } from './shaders2.js';
 import { bakeGradient, toSrgb } from '../../color.js';
-import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, areaOn, areaByDepth, DIFFUSION, DITHER_ALGOS } from './data.js';
+import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, areaOn, areaByDepth, needsDepth, lightPts, DIFFUSION, DITHER_ALGOS } from './data.js';
+import { paintMap } from './paint.js';
 import { depthState } from './depth.js';
 import { selectionMap, subjectMap } from './select.js';
 import { styleById } from './styles.js';
@@ -155,9 +156,11 @@ export class Stylize {
     this.grid = this._target(gl.NEAREST, gl.NEAREST);
     this.a = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
     this.b = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
-    this.m = this._target(gl.LINEAR, gl.LINEAR);
+    this.m = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
     this.depthTex = this._tex(gl.LINEAR, gl.LINEAR);
     this.depthVer = 0;
+    this.depth2Tex = this._tex(gl.LINEAR, gl.LINEAR);
+    this.depth2Ver = 0;
     this.small = this._target(gl.NEAREST, gl.NEAREST);
     this.keys = {};
     this.auto = null;
@@ -432,24 +435,45 @@ export class Stylize {
         this.span = this._span(art, opts);
       }
     }
-    // Light streaks: the picture with its lights smeared, made once for this picture and these
-    // settings, and read by everything after in place of the picture.
-    if (art.fxStreak > 0) {
+    // How near each part of the picture is (fog, falloff, parallax): the depth map as a texture.
+    const depth2 = needsDepth(art) && depthState().status === 'ready' ? depthState().map : null;
+    if (depth2 && this.depth2Ver !== depth2.id) {
+      this.depth2Ver = depth2.id;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.depth2Tex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, depth2.w, depth2.h, 0, gl.RED, gl.UNSIGNED_BYTE, depth2.data);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    }
+    // Before the style: light streaks, lights placed on the picture and parallax. The picture with
+    // these in it is made once for this picture and these settings (every frame while it sways),
+    // and read by everything after in place of the picture.
+    const lit = lightPts(art);
+    const sway = art.areaPara > 0 && depth2 && art.play !== false ? art.areaPara : 0;
+    if (art.fxStreak > 0 || lit.length || sway > 0) {
       const p = this._prog('pre');
       if (p) {
         const pw = Math.max(2, Math.min(4096, this.srcW));
         const ph = Math.max(2, Math.min(4096, this.srcH));
         const [lo, hi] = this.span || [0, 1];
-        const key = [this.srcSerial, pw, ph, art.fxStreak, art.fxStreakLen, art.fxStreakAngle, art.fxStreakColor, lo, hi].join();
+        const key = [this.srcSerial, pw, ph, art.fxStreak, art.fxStreakLen, art.fxStreakAngle, art.fxStreakColor, lo, hi, art.areaLights, art.areaLightSize, art.areaLightAmount, art.areaLightColor, sway, sway > 0 ? time : 0, depth2?.id].join();
         if (this.keys.pre !== key) {
           this.keys.pre = key;
           this._size(this.b, pw, ph);
           this._use(p);
           this._t('u_src0', this.srcTex);
+          this._t('u_depth2', this.depth2Tex);
           this._f('u_res', pw, ph);
           this._f('u_streak', art.fxStreak, art.fxStreakLen, (art.fxStreakAngle * Math.PI) / 180, art.fxStreakColor);
           // Only the lightest part of the picture's range sends out streaks.
           this._f('u_from', lo + (hi - lo) * 0.74, lo + (hi - lo) * 1.04);
+          this._f('u_para', sway, time, depth2 ? 1 : 0);
+          const ll = new Float32Array(16);
+          lit.forEach((q, i) => ll.set([q[0], q[1], 1, 0], i * 4));
+          const loc = this._loc('u_lights');
+          if (loc) gl.uniform4fv(loc, ll);
+          this._f('u_lite', art.areaLightSize, art.areaLightAmount);
+          this._f('u_litec', ...hexRgb(art.areaLightColor));
           this._quad(this.b, pw, ph);
           gl.bindTexture(gl.TEXTURE_2D, this.b.tex);
           gl.generateMipmap(gl.TEXTURE_2D);
@@ -466,10 +490,10 @@ export class Stylize {
     // ready, the style shows all over (Selection: nowhere, as nothing is picked yet).
     const sharp = areaByDepth(art) ? subjectMap() : null;
     const depthMap = areaByDepth(art) && !sharp && depthState().status === 'ready' ? depthState().map : null;
-    const picked = art.area === 'select' ? selectionMap() : null;
+    const picked = art.area === 'select' ? selectionMap() : art.area === 'paint' ? paintMap() : null;
     const dm = sharp || depthMap || picked;
-    const masked = areaByDepth(art) || art.area === 'select';
-    const areaProg = style && areaOn(art) && (!masked || dm || art.area === 'select') ? this._prog('area') : null;
+    const masked = areaByDepth(art) || art.area === 'select' || art.area === 'paint';
+    const areaProg = style && areaOn(art) && (!masked || dm || art.area === 'select' || art.area === 'paint') ? this._prog('area') : null;
     const styled = areaProg ? this.m : target;
     if (areaProg) this._size(this.m, w, h);
     let ok = false;
@@ -504,7 +528,7 @@ export class Stylize {
         this._quad(target, w, h);
       }
     } else if (areaProg) {
-      const ids = { side: 1, circle: 2, band: 3, subject: 4, background: 5, select: 6 };
+      const ids = { side: 1, circle: 2, band: 3, subject: 4, background: 5, select: 6, paint: 7 };
       // (The depth map goes up before the textures are bound to their units, or it would take one's place.)
       if (dm && this.depthVer !== dm.id) {
         this.depthVer = dm.id;
@@ -514,9 +538,17 @@ export class Stylize {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, dm.w, dm.h, 0, gl.RED, gl.UNSIGNED_BYTE, dm.data);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       }
+      // (The style's picture read soft, for the glow round its marks.)
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.m.tex);
+      gl.generateMipmap(gl.TEXTURE_2D);
       this._use(areaProg);
       this._common(art, style, opts);
       this._t('u_m', this.m.tex);
+      this._t('u_depth2', this.depth2Tex);
+      this._f('u_dfx', art.areaFog || 0, art.areaFall || 0, depth2 ? 1 : 0, 0);
+      this._f('u_fogc', ...hexRgb(art.areaFogColor));
+      this._f('u_mk', art.markGlow || 0, art.markSplit || 0);
       if (dm) {
         this._t('u_depth', this.depthTex);
         // A traced mask is cut in its middle; the depth map where near and far part, moved by Depth cut.
@@ -532,7 +564,7 @@ export class Stylize {
       this._f('u_rest', Math.min(1, Math.max(0, art.rest || 0)));
       const [slo, shi] = this.span || [0, 1];
       this._f('u_area4', art.lights > 0 ? Math.max(0.001, slo + (shi - slo) * art.lights) : 0, 0.01 + (art.lightsSoft ?? 0.12) * 0.5 * (shi - slo), art.lightsFlip ? 1 : 0, Math.max(0, Math.log2(Math.max(1, size * 0.45))));
-      this._f('u_area2', art.areaSize, art.areaSoft, art.areaFlip ? 1 : 0, showMask && art.area === 'select' ? 1 : 0);
+      this._f('u_area2', art.areaSize, art.areaSoft, art.areaFlip ? 1 : 0, showMask && (art.area === 'select' || art.area === 'paint') ? 1 : 0);
       this._quad(target, w, h);
     }
     if (finish) {
@@ -565,6 +597,7 @@ export class Stylize {
         ];
         const l = this._loc('u_fx');
         if (l) gl.uniform4fv(l, new Float32Array(fx));
+        this._f('u_fx2', art.fxThreshold || 0, art.fxDiffuse || 0, art.fxFragment || 0, 0);
         this._quad(null, w, h);
       }
     }

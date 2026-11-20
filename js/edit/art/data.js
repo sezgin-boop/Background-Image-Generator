@@ -191,6 +191,8 @@ export function artDefaults() {
     rest: 0,
     // Marks over what is behind them: how they are laid on, how see-through, how many of the cells get one, and how soft a blurred picture behind is.
     blend: 'normal', markOpacity: 1, coverage: 1, bgSoft: 0.86,
+    // Glow and color fringes on the marks alone (not on the picture behind them).
+    markGlow: 0, markSplit: 0,
     chars: 'standard', text: '', font: 'mono', aspect: 0.55, match: 0.5, edges: 0, scatter: 0, cover: 0,
     algo: 'bayer4', spread: 1,
     anim: 'none', animSpeed: 1, animAmount: 0.6,
@@ -200,11 +202,19 @@ export function artDefaults() {
     area: 'all', areaX: 0.5, areaY: 0.5, areaAngle: 0, areaSize: 0.45, areaSoft: 0.3, areaFlip: false,
     // Subject or Background (by depth, js/edit/art/depth.js): the cut moved nearer (-) or farther (+).
     areaCut: 0,
+    // Depth effects (they use the same depth map): fog over what is far, the style fading with
+    // distance, and the picture swaying a little as if it had depth (it moves: a loop).
+    areaFog: 0, areaFogColor: '#c9d4e6', areaFall: 0, areaPara: 0,
+    // Lights placed on the picture ("x,y;x,y", up to 4): each brightens the picture round it before the style reads it.
+    areaLights: '', areaLightSize: 0.3, areaLightAmount: 0.8, areaLightColor: '#ffffff',
+    // A mask painted with a brush (a small picture kept as a data: address).
+    areaPaint: '',
     // Selection (js/edit/art/select.js): the points clicked on the picture, "x,y,l;…" (l 1 add, 0 take away).
     areaPts: '',
     // Motion on: a style that moves keeps moving. Off (Still): it is held at the moment `freeze` (seconds).
     play: true, freeze: 1.3,
     // Light streaks: the lights of the picture smeared one way (drawn before the style, so the style reads them too).
+    fxThreshold: 0, fxDiffuse: 0, fxFragment: 0,
     fxStreak: 0, fxStreakLen: 0.4, fxStreakAngle: 0, fxStreakColor: 0.5,
     fxBloom: 0, fxBloomSize: 0.5, fxGlow: 0, fxChroma: 0, fxSplit: 0, fxScan: 0, fxScanSize: 0.3, fxCurve: 0, fxMask: 0,
     fxVignette: 0, fxGrain: 0, fxNoise: 0, fxGlitch: 0, fxJitter: 0, fxPixel: 0, fxDots: 0, fxSharpen: 0, fxBlur: 0,
@@ -221,12 +231,17 @@ export const AREAS = [
   { value: 'subject', label: 'Subject', title: 'Only on what is nearest: a person, a pet, a thing (found by AI)' },
   { value: 'background', label: 'Background', title: 'Only behind the subject (found by AI)' },
   { value: 'select', label: 'Selection', title: 'Only on what you click on the picture (found by AI)' },
+  { value: 'paint', label: 'Brush', title: 'Only where you paint on the picture' },
   { value: 'side', label: 'One side' },
   { value: 'circle', label: 'Circle' },
   { value: 'band', label: 'Band' },
 ];
 /** True when the style shows only in part of the picture. */
-export const areaOn = (art) => !!art && ((art.area !== 'all' && AREAS.some((a) => a.value === art.area)) || art.lights > 0);
+export const areaOn = (art) => !!art && ((art.area !== 'all' && AREAS.some((a) => a.value === art.area)) || art.lights > 0 || art.markGlow > 0 || art.markSplit > 0 || art.areaFog > 0 || art.areaFall > 0);
+/** True when something needs to know how near each part of the picture is. */
+export const needsDepth = (art) => !!art && (art.area === 'subject' || art.area === 'background' || art.areaFog > 0 || art.areaFall > 0 || art.areaPara > 0);
+/** The lights placed on the picture, as [[x, y]]. */
+export const lightPts = (art) => (art?.areaLights ? art.areaLights.split(';').map((p) => p.split(',').map(Number)).filter((p) => p.length === 2 && p.every(Number.isFinite)).slice(0, 4) : []);
 /** True when the style shows only in part of the picture by its place (not only by its light). */
 export const areaPlaced = (art) => !!art && art.area !== 'all' && AREAS.some((a) => a.value === art.area);
 /** True when where the style shows comes from how near things are (Subject, Background). */
@@ -247,11 +262,11 @@ export function hydrateArt(raw) {
     const v = raw[k];
     if (Array.isArray(d[k])) {
       if (Array.isArray(v)) d[k] = v.filter((x) => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x)).slice(0, 32);
-    } else if (typeof v === typeof d[k] && (typeof v !== 'number' || Number.isFinite(v))) d[k] = typeof v === 'string' ? v.slice(0, 600) : v;
+    } else if (typeof v === typeof d[k] && (typeof v !== 'number' || Number.isFinite(v))) d[k] = typeof v === 'string' ? v.slice(0, k === 'areaPaint' ? 80000 : 600) : v;
   }
   // A color that isn't one would draw as nothing.
   const fresh = artDefaults();
-  for (const k of ['ink', 'ink2', 'paper', 'fxTintColor']) if (!/^#[0-9a-f]{6}$/i.test(d[k])) d[k] = fresh[k];
+  for (const k of ['ink', 'ink2', 'paper', 'fxTintColor', 'areaFogColor', 'areaLightColor']) if (!/^#[0-9a-f]{6}$/i.test(d[k])) d[k] = fresh[k];
   return d;
 }
 
@@ -272,6 +287,8 @@ export const CONTROLS = {
   cover: ['Hide shadows', 0, 0.9, 0.01, 'Leave the darkest parts empty'],
   spread: ['Dither strength', 0, 2, 0.01],
   bgAmount: ['Picture behind', 0, 1, 0.01],
+  markGlow: ['Mark glow', 0, 1, 0.01, 'A glow round the letters, dots or tiles only, not the picture behind'],
+  markSplit: ['Mark color fringe', 0, 1, 0.01, 'The colors of the marks pulled a little apart'],
   markOpacity: ['Mark opacity', 0, 1, 0.01, 'How see-through the letters, dots or tiles are'],
   coverage: ['Coverage', 0.05, 1, 0.01, 'How many of the cells get a mark: fewer leaves gaps, at random'],
   bgSoft: ['Softness behind', 0, 1, 0.01],
