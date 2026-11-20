@@ -4,7 +4,7 @@
 // this class's own canvas, so a video stays live; only error-diffusion dithering and the palette
 // taken from your picture are worked out in JavaScript, on a small copy.
 
-import { VS, COMMON, GRID, GLYPH, COPY, AREA, POST } from './shaders.js';
+import { VS, COMMON, GRID, GLYPH, COPY, AREA, PRE, POST } from './shaders.js';
 import { FRAGS } from './shaders2.js';
 import { bakeGradient, toSrgb } from '../../color.js';
 import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, areaOn, areaByDepth, DIFFUSION, DITHER_ALGOS } from './data.js';
@@ -16,7 +16,7 @@ import { diffuse, medianCut } from './cpu.js';
 const EDGE_GLYPHS = ['|', '/', '-', '\\'];
 const MAX_GLYPHS = 156;
 const TILE_STEPS = [20, 28, 40, 56, 80, 112, 144];
-const BG_IDS = { paper: 0, dim: 1, blur: 2, clear: 3 };
+const BG_IDS = { paper: 0, picture: 1, dim: 1, blur: 2, clear: 3 };
 const CMODE_IDS = { source: 0, mono: 1, palette: 2, map: 3 };
 const MIRROR_IDS = { none: 0, h: 1, v: 2, quad: 3 };
 
@@ -197,7 +197,7 @@ export class Stylize {
   _prog(name) {
     if (this.progs.has(name)) return this.progs.get(name);
     const gl = this.gl;
-    const srcs = { grid: COMMON + GRID, glyph: COMMON + GLYPH, copy: COMMON + COPY, area: COMMON + AREA, post: POST };
+    const srcs = { grid: COMMON + GRID, glyph: COMMON + GLYPH, copy: COMMON + COPY, area: COMMON + AREA, pre: PRE, post: POST };
     const fs = srcs[name] || (FRAGS[name] ? COMMON + FRAGS[name] : null);
     let p = null;
     if (fs) {
@@ -274,7 +274,7 @@ export class Stylize {
   /** The settings every style reads. */
   _common(art, style, { w, h, px, size, time }) {
     const d2r = Math.PI / 180;
-    this._t('u_src', this.srcTex);
+    this._t('u_src', this.srcNow || this.srcTex);
     this._f('u_res', w, h);
     this._f('u_px', px);
     this._f('u_size', size);
@@ -291,7 +291,9 @@ export class Stylize {
     this._i('u_palN', this.palN || 2);
     this._t('u_map', this.mapTex);
     this._f('u_time', time, Math.max(0, ANIM_IDS.indexOf(art.anim)), art.animSpeed, art.animAmount);
-    this._f('u_bg', BG_IDS[art.bg] ?? 0, art.bgAmount);
+    this._f('u_bg', BG_IDS[art.bg] ?? 0, art.bg === 'picture' ? 1 : art.bgAmount);
+    this._f('u_lift', art.lift || 0);
+    this._f('u_mark', { normal: 0, screen: 1, lighter: 2, dodge: 3, overlay: 4 }[art.blend] ?? 0, art.markOpacity ?? 1, art.coverage ?? 1, art.bgSoft ?? 0.86);
     this._i('u_kind', style.kind || 0);
   }
 
@@ -370,6 +372,25 @@ export class Stylize {
     return [lo, Math.min(1, hi)];
   }
 
+  /** The picture's dark and light ends (5% and 98% of its pixels), by how light each looks. */
+  _span(art, opts) {
+    const keep = this.srcNow;
+    const lv = this.lvNow;
+    this.srcNow = this.srcTex;
+    this.lvNow = [0, 1];
+    const sm = this._readSmall({ ...art, bright: 0, contrast: 0, invert: false, sat: 1 }, { kind: 0 }, 48, 48, opts);
+    this.srcNow = keep;
+    this.lvNow = lv;
+    if (!sm) return [0, 1];
+    const L = [];
+    // (A pure red or blue looks lighter than its share of the light says: half of each.)
+    for (let i = 0; i < sm.length; i += 4) L.push((0.5 * (0.2126 * sm[i] + 0.7152 * sm[i + 1] + 0.0722 * sm[i + 2]) + 0.5 * Math.max(sm[i], sm[i + 1], sm[i + 2])) / 255);
+    L.sort((a, b) => a - b);
+    const lo = L[Math.floor(L.length * 0.05)];
+    const hi = Math.max(L[Math.floor(L.length * 0.98)], lo + 0.15);
+    return [lo, Math.min(1, hi)];
+  }
+
   /**
    * Draw `source` in the style `art` asks for, width × height, on this canvas. `time` is seconds
    * (animations and signal trouble move with it); `scale` sets how big a unit is (the short side
@@ -395,11 +416,47 @@ export class Stylize {
       this.srcW = source.videoWidth || source.naturalWidth || source.width || w;
       this.srcH = source.videoHeight || source.naturalHeight || source.height || h;
       this.hasSrc = true;
+      this.srcSerial = (this.srcSerial || 0) + 1;
     } else if (!this.hasSrc) return this.canvas;
     const style = styleById(art.style);
     const px = scale > 0 ? scale : Math.min(w, h) / 1080;
     const size = Math.max(1, art.size * px);
     const opts = { w, h, px, size, time };
+    // How light "light" is in this picture: its dark and light ends, read once per picture, so
+    // Lights only and Light streaks pick out the lightest parts of a dark photo and of a bright one.
+    this.srcNow = this.srcTex;
+    if (art.lights > 0 || art.fxStreak > 0) {
+      const lk = `${id}:${this.srcW}x${this.srcH}`;
+      if (this.keys.span !== lk || !this.span) {
+        this.keys.span = lk;
+        this.span = this._span(art, opts);
+      }
+    }
+    // Light streaks: the picture with its lights smeared, made once for this picture and these
+    // settings, and read by everything after in place of the picture.
+    if (art.fxStreak > 0) {
+      const p = this._prog('pre');
+      if (p) {
+        const pw = Math.max(2, Math.min(4096, this.srcW));
+        const ph = Math.max(2, Math.min(4096, this.srcH));
+        const [lo, hi] = this.span || [0, 1];
+        const key = [this.srcSerial, pw, ph, art.fxStreak, art.fxStreakLen, art.fxStreakAngle, art.fxStreakColor, lo, hi].join();
+        if (this.keys.pre !== key) {
+          this.keys.pre = key;
+          this._size(this.b, pw, ph);
+          this._use(p);
+          this._t('u_src0', this.srcTex);
+          this._f('u_res', pw, ph);
+          this._f('u_streak', art.fxStreak, art.fxStreakLen, (art.fxStreakAngle * Math.PI) / 180, art.fxStreakColor);
+          // Only the lightest part of the picture's range sends out streaks.
+          this._f('u_from', lo + (hi - lo) * 0.74, lo + (hi - lo) * 1.04);
+          this._quad(this.b, pw, ph);
+          gl.bindTexture(gl.TEXTURE_2D, this.b.tex);
+          gl.generateMipmap(gl.TEXTURE_2D);
+        }
+        this.srcNow = this.b.tex;
+      }
+    }
     const finish = fxOn(art);
     const target = finish ? this.a : null;
     if (finish) this._size(this.a, w, h);
@@ -470,7 +527,11 @@ export class Stylize {
         this._t('u_depth', this.depthTex);
         this._f('u_area3', 2, 0.01, 1, 1);
       }
-      this._f('u_area', ids[art.area] || 1, art.areaX, art.areaY, (art.areaAngle * Math.PI) / 180);
+      this._f('u_area', ids[art.area] || 0, art.areaX, art.areaY, (art.areaAngle * Math.PI) / 180);
+      // (The threshold is a place in the picture's own range of light, from its dark end to its light end.)
+      this._f('u_rest', Math.min(1, Math.max(0, art.rest || 0)));
+      const [slo, shi] = this.span || [0, 1];
+      this._f('u_area4', art.lights > 0 ? Math.max(0.001, slo + (shi - slo) * art.lights) : 0, 0.01 + (art.lightsSoft ?? 0.12) * 0.5 * (shi - slo), art.lightsFlip ? 1 : 0, Math.max(0, Math.log2(Math.max(1, size * 0.45))));
       this._f('u_area2', art.areaSize, art.areaSoft, art.areaFlip ? 1 : 0, showMask && art.area === 'select' ? 1 : 0);
       this._quad(target, w, h);
     }

@@ -156,9 +156,17 @@ export const DIFFUSION = ['fs', 'atkinson', 'jjn', 'stucki', 'burkes', 'sierra',
 
 export const BG_MODES = [
   { value: 'paper', label: 'Paper' },
+  { value: 'picture', label: 'Picture' },
   { value: 'dim', label: 'Picture, dimmed' },
   { value: 'blur', label: 'Picture, blurred' },
   { value: 'clear', label: 'Nothing' },
+];
+export const BLENDS = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'screen', label: 'Screen' },
+  { value: 'lighter', label: 'Lighter (add)' },
+  { value: 'dodge', label: 'Color dodge' },
+  { value: 'overlay', label: 'Overlay' },
 ];
 export const COLOR_MODES = [
   { value: 'source', label: 'Picture' },
@@ -176,6 +184,13 @@ export function artDefaults() {
     colorMode: 'source', ink: '#ffffff', ink2: '#ff3b6b', paper: '#000000',
     palette: 'pico8', paletteColors: [], autoN: 8, map: 'ironbow', mapColors: [],
     bg: 'paper', bgAmount: 0.3,
+    // Only on the lights: the style shows where the picture is lighter than this (0: everywhere), with
+    // a soft edge; flipped, where it is darker. And marks in the picture's colors made brighter.
+    lights: 0, lightsSoft: 0.12, lightsFlip: false, lift: 0,
+    // Darken the rest: where the style doesn't show (outside its area, off the lights), the picture is this much darker.
+    rest: 0,
+    // Marks over what is behind them: how they are laid on, how see-through, how many of the cells get one, and how soft a blurred picture behind is.
+    blend: 'normal', markOpacity: 1, coverage: 1, bgSoft: 0.86,
     chars: 'standard', text: '', font: 'mono', aspect: 0.55, match: 0.5, edges: 0, scatter: 0, cover: 0,
     algo: 'bayer4', spread: 1,
     anim: 'none', animSpeed: 1, animAmount: 0.6,
@@ -189,6 +204,8 @@ export function artDefaults() {
     areaPts: '',
     // Motion on: a style that moves keeps moving. Off (Still): it is held at the moment `freeze` (seconds).
     play: true, freeze: 1.3,
+    // Light streaks: the lights of the picture smeared one way (drawn before the style, so the style reads them too).
+    fxStreak: 0, fxStreakLen: 0.4, fxStreakAngle: 0, fxStreakColor: 0.5,
     fxBloom: 0, fxBloomSize: 0.5, fxGlow: 0, fxChroma: 0, fxSplit: 0, fxScan: 0, fxScanSize: 0.3, fxCurve: 0, fxMask: 0,
     fxVignette: 0, fxGrain: 0, fxNoise: 0, fxGlitch: 0, fxJitter: 0, fxPixel: 0, fxDots: 0, fxSharpen: 0, fxBlur: 0,
     fxPoster: 0, fxFlicker: 0, fxRoll: 0, fxInterlace: 0, fxDust: 0, fxHalftone: 0, fxFrame: 0,
@@ -209,7 +226,9 @@ export const AREAS = [
   { value: 'band', label: 'Band' },
 ];
 /** True when the style shows only in part of the picture. */
-export const areaOn = (art) => !!art && art.area !== 'all' && AREAS.some((a) => a.value === art.area);
+export const areaOn = (art) => !!art && ((art.area !== 'all' && AREAS.some((a) => a.value === art.area)) || art.lights > 0);
+/** True when the style shows only in part of the picture by its place (not only by its light). */
+export const areaPlaced = (art) => !!art && art.area !== 'all' && AREAS.some((a) => a.value === art.area);
 /** True when where the style shows comes from how near things are (Subject, Background). */
 export const areaByDepth = (art) => !!art && (art.area === 'subject' || art.area === 'background');
 export const FX_KEYS = Object.keys(artDefaults()).filter((k) => k.startsWith('fx'));
@@ -217,7 +236,7 @@ export const FX_KEYS = Object.keys(artDefaults()).filter((k) => k.startsWith('fx
 /** True when any of the finish is on. */
 export function fxOn(art) {
   const d = artDefaults();
-  return FX_KEYS.some((k) => k !== 'fxBloomSize' && k !== 'fxScanSize' && k !== 'fxTintColor' && art[k] !== d[k]);
+  return FX_KEYS.some((k) => !['fxBloomSize', 'fxScanSize', 'fxTintColor', 'fxStreakLen', 'fxStreakAngle', 'fxStreakColor'].includes(k) && art[k] !== d[k]);
 }
 
 /** Saved Stylize settings made whole again (anything missing or of the wrong kind takes its default). */
@@ -253,6 +272,10 @@ export const CONTROLS = {
   cover: ['Hide shadows', 0, 0.9, 0.01, 'Leave the darkest parts empty'],
   spread: ['Dither strength', 0, 2, 0.01],
   bgAmount: ['Picture behind', 0, 1, 0.01],
+  markOpacity: ['Mark opacity', 0, 1, 0.01, 'How see-through the letters, dots or tiles are'],
+  coverage: ['Coverage', 0.05, 1, 0.01, 'How many of the cells get a mark: fewer leaves gaps, at random'],
+  bgSoft: ['Softness behind', 0, 1, 0.01],
+  lift: ['Brighten marks', 0, 1, 0.01, 'Marks in the picture’s colors, made brighter so they stand out over it'],
   autoN: ['Colors', 2, 16, 1, 'How many colors are taken from your picture'],
   animSpeed: ['Speed', 0.1, 4, 0.05],
   animAmount: ['Amount', 0, 1, 0.01],

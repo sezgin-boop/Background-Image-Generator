@@ -10,7 +10,7 @@ void main() {
 
 /** What the tile and shape styles share: grids of cells, each with the picture's color at its middle. */
 const CELLS = `
-vec2 g_id; vec2 g_f; vec2 g_ctr; float g_edge;
+vec2 g_f; vec2 g_ctr; float g_edge;
 vec2 turnIn(vec2 P) { return rot(u_q.z) * (P - u_res * 0.5) + u_res * 0.5; }
 vec2 turnOut(vec2 P) { return rot(-u_q.z) * (P - u_res * 0.5) + u_res * 0.5; }
 /** Square cells (w wide, h high), every other row pushed across by shift cells. */

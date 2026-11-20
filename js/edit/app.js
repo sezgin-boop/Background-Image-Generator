@@ -27,7 +27,9 @@ import { CAMERAS, STOCKS, PROFILES, lutList, addLut, removeLut, getLut, cachedLu
 import { FORMATS, TEXTURE_CHOICES, editDefaults, hydrateEdit, frameAspect, sizeFor } from './model.js';
 import { exportPhoto, exportClip, exportLoop, exportSize, clipSpan, openClip, EDIT_VIDEO_MAX, ART_MAX_SIDE } from './export.js';
 import { Stylize } from './art/stylize.js';
-import { styleById, artOn, artMoves, artIsPro } from './art/styles.js';
+import { styleById, artOn, artMoves, artIsPro, withStyle } from './art/styles.js';
+import { presetById, presetIsPro, withPreset } from './art/presets.js';
+import { createBeforeAfter } from '../ui/before-after.js';
 import { artDefaults } from './art/data.js';
 import { createArtView } from './art/panel.js';
 import { requestDepth, onDepth, depthFor } from './art/depth.js';
@@ -242,14 +244,18 @@ async function main() {
   // The photos to start from: on the opening screen, and later in the Samples menu of the top bar.
   const sampleTiles = (onPick) => SAMPLES.map((sm) => h('button', { type: 'button', class: 'ed-sample', title: `Start with ${sm.name}`, onclick: () => onPick(sm.id) },
     h('img', { src: sampleThumb(sm.id), alt: sm.name, width: 360, height: 450, loading: 'lazy', decoding: 'async' }), h('span', null, sm.name)));
+  // What a style does, before anything is open: a photo before and after, with a bar to drag.
+  const startShow = createBeforeAfter({ tryLabel: 'Try this look', onTry: (it) => openSample(it.sample, it.preset ? { preset: it.preset } : { style: it.style }) });
+  startShow.start();
   const empty = h('div', { class: 'ed-empty' },
     h('div', { class: 'ed-start' },
       h('div', { class: 'ed-start-head' },
         h('h1', null, 'Turn a photo into something else'),
-        h('p', null, 'ASCII, pixel art, halftone, glitch, paint and 180 more styles, plus film looks and color. It all happens on your device: nothing is uploaded.'),
+        h('p', null, 'ASCII, glowing letters and dots, light trails, pixel art, halftone, glitch, paint and 180 more styles, plus film looks and color. It all happens on your device: nothing is uploaded.'),
         h('div', { class: 'ed-empty-actions' },
           h('button', { type: 'button', class: 'btn primary ed-start-open', onclick: openPicker }, icon('upload', 16), 'Open a photo or video'),
           h('span', { class: 'ed-empty-note' }, 'or drop a file anywhere'))),
+      startShow.el,
       h('div', { class: 'ed-start-or' }, h('span', null, 'Or start with one of ours')),
       h('div', { class: 'ed-samples' }, sampleTiles((id) => openSample(id)))));
   const hintEl = h('div', { class: 'ed-hint' }, 'Drag to move · scroll or pinch to zoom · double-click to reset');
@@ -360,7 +366,8 @@ async function main() {
   }
 
   /** One of our photos (js/edit/samples.js), opened on the styles: that is what they are for. */
-  async function openSample(id) {
+  /** Open one of our photos; `look` ({ preset } or { style }) puts that look on it (free ones only). */
+  async function openSample(id, look = null) {
     const sm = sampleById(id);
     try {
       const res = await fetch(sampleUrl(sm.id));
@@ -368,6 +375,10 @@ async function main() {
       const blob = await res.blob();
       await openFile(new File([blob], `${sm.name}.webp`, { type: blob.type || 'image/webp' }));
       if (media) panels.setView('art');
+      const pr = look?.preset ? presetById(look.preset) : null;
+      const st = look?.style ? styleById(look.style) : null;
+      if (media && pr && (isPro() || !presetIsPro(pr))) store.update((s) => { s.art = withPreset(s.art, pr.id); }, { path: 'art.style' });
+      else if (media && st && (isPro() || !st.pro)) store.update((s) => { s.art = withStyle(s.art, st.id); }, { path: 'art.style' });
     } catch {
       toast('That photo could not be loaded', { error: true });
     }
@@ -817,7 +828,7 @@ async function main() {
   document.body.classList.add('ready');
   // ?sample opens one of our photos (the home page's "Try it" link); ?sample=<id> a certain one.
   const wanted = new URLSearchParams(location.search);
-  if (wanted.has('sample')) openSample(wanted.get('sample'));
+  if (wanted.has('sample')) openSample(wanted.get('sample'), wanted.has('preset') ? { preset: wanted.get('preset') } : wanted.has('style') ? { style: wanted.get('style') } : null);
 }
 
 // ================================================================ panels

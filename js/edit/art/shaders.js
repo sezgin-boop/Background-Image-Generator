@@ -31,6 +31,8 @@ uniform sampler2D u_pal;   // the palette, 64 x 1
 uniform int u_palN;
 uniform sampler2D u_map;   // the gradient map, 256 x 1
 uniform vec4 u_time;       // seconds, animation, speed, amount
+uniform vec4 u_mark;       // marks over what is behind: blend (0 normal, 1 screen, 2 lighter, 3 color dodge, 4 overlay), opacity, coverage, backdrop softness
+uniform float u_lift;      // marks in the picture's own colors made brighter (0..1)
 uniform vec2 u_bg;         // what lies behind: 0 paper, 1 the picture dimmed, 2 the picture blurred, 3 nothing; amount
 uniform int u_kind;
 #define PI 3.14159265359
@@ -101,20 +103,30 @@ vec3 inkOf(vec3 c, float v) {
   if (u_cmode == 1) return u_ink;
   if (u_cmode == 2) return nearestPal(c);
   if (u_cmode == 3) return texture(u_map, vec2(clamp(v, 0.002, 0.998), 0.5)).rgb;
-  return c;
+  return mix(c, c / max(max(c.r, max(c.g, c.b)), 0.2), clamp(u_lift, 0.0, 1.0));
 }
 /** What lies behind the marks. */
 vec4 backdrop(vec2 P) {
   int m = int(u_bg.x + 0.5);
   if (m == 1) return vec4(raw(P) * u_bg.y, 1.0);
-  if (m == 2) return vec4(rawLod(P, 4.0 + 3.0 * 1.0) * u_bg.y, 1.0);
+  if (m == 2) return vec4(rawLod(P, 1.0 + 7.0 * u_mark.w) * u_bg.y, 1.0);
   if (m == 3) return vec4(u_paper, 0.0);
   return vec4(u_paper, 1.0);
 }
 /** Marks (coverage a, color ink) over the backdrop. */
+vec2 g_id;
 vec4 over(vec4 bg, vec3 ink, float a) {
-  a = clamp(a, 0.0, 1.0);
-  return vec4(mix(bg.rgb, ink, a), max(bg.a, a));
+  a = clamp(a, 0.0, 1.0) * u_mark.y;
+  // Coverage: some of the cells left empty, at random (g_id is the cell).
+  if (u_mark.z < 0.999) a *= step(hash(g_id * 1.37 + u_q.w * 3.7 + 11.0), u_mark.z);
+  int bm = int(u_mark.x + 0.5);
+  vec3 c = ink;
+  // The mark laid on like light: it only ever makes what is behind lighter.
+  if (bm == 1) c = 1.0 - (1.0 - bg.rgb) * (1.0 - ink);
+  else if (bm == 2) c = bg.rgb + ink;
+  else if (bm == 3) c = min(bg.rgb / max(1.0 - ink * 0.92, vec3(0.06)), vec3(1.6));
+  else if (bm == 4) c = mix(2.0 * bg.rgb * ink, 1.0 - 2.0 * (1.0 - bg.rgb) * (1.0 - ink), step(0.5, bg.rgb));
+  return vec4(mix(bg.rgb, c, a), max(bg.a, a));
 }
 /**
  * Animation: how a cell's light (v) changes over time. cell and grid are in cells.
@@ -271,6 +283,7 @@ void main() {
   vec4 A = texture(u_atlas, (tile + clamp(g, 0.02, 0.98)) / vec2(cols, rows));
   float a = A.a * inside * D.a;
   if (u_textN > 0) a *= mix(1.0, smoothstep(0.02, 0.9, v), clamp(u_q.x, 0.0, 1.0));
+  g_id = cell;
   vec3 ink = inkOf(cc, v);
   // The picture's own colors, lifted so dark cells still read (u_p.y); one ink, shaded by the light (u_p.w).
   if (u_cmode == 0 || u_cmode == 2) ink = mix(ink, ink / max(max(ink.r, max(ink.g, ink.b)), 0.2), clamp(u_p.y, 0.0, 1.0));
@@ -311,16 +324,20 @@ uniform vec4 u_area;
 uniform vec4 u_area2;
 uniform sampler2D u_depth;  // how near each part is (Subject, Background): larger is nearer
 uniform vec4 u_area3;       // the cut, its softness, the depth map's width and height
+uniform float u_rest;       // the picture where the style doesn't show, this much darker
+uniform vec4 u_area4;       // only on the lights: threshold (0: everywhere), soft edge, flipped (shadows), how smooth (lod)
 float nearAt(vec2 uv) { return smoothstep(u_area3.x - u_area3.y, u_area3.x + u_area3.y, texture(u_depth, uv).r); }
 void main() {
   vec2 P = P0();
   float U = min(u_res.x, u_res.y);
+  vec3 c0 = raw(P);
+  float m = 1.0;
+  float picked = 0.0;
   if (u_area.x > 3.5) {
-    // Subject (4) or Background (5): the depth map, read around this pixel and weighted by how
-    // alike the picture's colors are, so the edge follows the picture's own edges (the depth map is
-    // smaller and softer than the picture).
+    // Subject (4), Background (5) or a selection (6): the mask, read around this pixel and weighted
+    // by how alike the picture's colors are, so the edge follows the picture's own edges (the mask
+    // is smaller and softer than the picture).
     vec2 uv = P / u_res;
-    vec3 c0 = raw(P);
     vec2 tx = 1.0 / max(u_area3.zw, vec2(1.0));
     float sum = 0.0, ws = 0.0;
     for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
@@ -330,37 +347,92 @@ void main() {
       sum += nearAt(uv + o2) * w;
       ws += w;
     }
-    float m = sum / max(ws, 1e-4);
-    float picked = m;
-    // Background (5), and a selection flipped (6, u_area2.z): the other side of the mask.
+    m = sum / max(ws, 1e-4);
+    picked = m;
+    // Background, and a selection flipped (u_area2.z): the other side of the mask.
     if (u_area.x > 4.5 && u_area.x < 5.5) m = 1.0 - m;
     if (u_area.x > 5.5 && u_area2.z > 0.5) m = 1.0 - m;
-    vec4 st0 = texture(u_m, gl_FragCoord.xy / u_res);
-    o = mix(vec4(c0, 1.0), st0, m);
-    // While selecting (u_area2.w): what is picked, tinted, with a light line round it.
-    if (u_area2.w > 0.5) {
-      float edge = 1.0 - smoothstep(0.0, 0.5, abs(picked - 0.5) * 2.0 + 0.02);
-      o.rgb = mix(o.rgb, vec3(0.62, 0.42, 1.0), 0.38 * picked);
-      o.rgb = mix(o.rgb, vec3(1.0), edge * 0.9);
-      o.a = 1.0;
+  } else if (u_area.x > 0.5) {
+    vec2 q = (P - vec2(u_area.y, u_area.z) * u_res) / U;
+    vec2 dir = vec2(cos(u_area.w), sin(u_area.w));
+    float soft = 0.004 + u_area2.y * 0.6;
+    if (u_area.x < 1.5) m = smoothstep(-soft * 0.5, soft * 0.5, dot(q, dir));
+    else if (u_area.x < 2.5) {
+      float R = 0.03 + u_area2.x * 1.1;
+      m = 1.0 - smoothstep(R - soft * 0.5, R + soft * 0.5, length(q));
+    } else {
+      float hw = 0.01 + u_area2.x * 0.7;
+      m = 1.0 - smoothstep(hw - soft * 0.5, hw + soft * 0.5, abs(dot(q, vec2(-dir.y, dir.x))));
     }
-    return;
+    if (u_area2.z > 0.5) m = 1.0 - m;
   }
-  vec2 q = (P - vec2(u_area.y, u_area.z) * u_res) / U;
-  vec2 dir = vec2(cos(u_area.w), sin(u_area.w));
-  float soft = 0.004 + u_area2.y * 0.6;
-  float m;
-  if (u_area.x < 1.5) m = smoothstep(-soft * 0.5, soft * 0.5, dot(q, dir));
-  else if (u_area.x < 2.5) {
-    float R = 0.03 + u_area2.x * 1.1;
-    m = 1.0 - smoothstep(R - soft * 0.5, R + soft * 0.5, length(q));
-  } else {
-    float hw = 0.01 + u_area2.x * 0.7;
-    m = 1.0 - smoothstep(hw - soft * 0.5, hw + soft * 0.5, abs(dot(q, vec2(-dir.y, dir.x))));
+  // Only on the lights (or the shadows): where the picture, read a little soft so marks aren't cut
+  // through, is lighter than the threshold.
+  if (u_area4.x > 0.0) {
+    vec3 lc = rawLod(P, u_area4.w);
+    float l = 0.5 * luma(lc) + 0.5 * max(lc.r, max(lc.g, lc.b));
+    float lm = smoothstep(u_area4.x - u_area4.y, u_area4.x + u_area4.y, l);
+    m *= u_area4.z > 0.5 ? 1.0 - lm : lm;
   }
-  if (u_area2.z > 0.5) m = 1.0 - m;
   vec4 st = texture(u_m, gl_FragCoord.xy / u_res);
-  o = mix(vec4(raw(P), 1.0), st, m);
+  o = mix(vec4(c0 * (1.0 - u_rest), 1.0), st, m);
+  // While selecting (u_area2.w): what is picked, tinted, with a light line round it.
+  if (u_area2.w > 0.5) {
+    float edge = 1.0 - smoothstep(0.0, 0.5, abs(picked - 0.5) * 2.0 + 0.02);
+    o.rgb = mix(o.rgb, vec3(0.62, 0.42, 1.0), 0.38 * picked);
+    o.rgb = mix(o.rgb, vec3(1.0), edge * 0.9);
+    o.a = 1.0;
+  }
+}`;
+
+/**
+ * Light streaks, drawn before the style (so the style reads them): the lights of the picture
+ * smeared one way, their colors pulled a little apart. Written the way round the picture is kept
+ * (row 0 at the top). u_streak: amount, length, angle (radians), color fringe.
+ */
+export const PRE = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D u_src0;
+uniform vec2 u_res;
+uniform vec4 u_streak;
+uniform vec2 u_from;       // how light a part must be to send out a streak: from, to (in the picture's own range)
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+float hash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+vec3 lights(vec2 uv, float lod) {
+  vec3 s = textureLod(u_src0, clamp(uv, vec2(0.001), vec2(0.999)), lod).rgb;
+  return s * smoothstep(u_from.x, u_from.y, 0.5 * luma(s) + 0.5 * max(s.r, max(s.g, s.b)));
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_res;
+  vec3 c = texture(u_src0, uv).rgb;
+  float U = min(u_res.x, u_res.y);
+  vec2 dir = vec2(cos(u_streak.z), sin(u_streak.z));
+  float len = (0.03 + 0.45 * u_streak.y) * U;
+  vec2 perp = vec2(-dir.y, dir.x) * (0.004 * U) * u_streak.w;
+  float lod = 1.0 + 2.0 * u_streak.y;
+  vec3 acc = vec3(0.0);
+  float ws = 0.0;
+  float jit = hash(gl_FragCoord.xy);
+  for (int i = 0; i < 28; i++) {
+    float f = (float(i) + jit) / 28.0;
+    // The light that reaches here left from behind (against the direction), fading as it goes.
+    vec2 q = (gl_FragCoord.xy - dir * len * f) / u_res;
+    float w = pow(1.0 - f, 1.6);
+    vec3 l = vec3(lights(q + perp / u_res, lod).r, lights(q, lod).g, lights(q - perp / u_res, lod).b);
+    acc += l * w;
+    ws += w;
+  }
+  acc /= ws;
+  // Laid over like light (screen), so it never burns out flat.
+  // Laid over like light: mostly where it is darker than the streak (so what is light already stays as it is).
+  vec3 sk = clamp(acc * (1.0 + 1.5 * u_streak.x) * u_streak.x * 1.7, 0.0, 1.0);
+  c = mix(max(c, sk), 1.0 - (1.0 - c) * (1.0 - sk), 0.3);
+  o = vec4(c, 1.0);
 }`;
 
 /**
