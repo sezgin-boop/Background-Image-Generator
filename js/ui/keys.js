@@ -367,14 +367,26 @@ export function createKeys({ store, ui }) {
     if (st === 'none') toast(m?.hint || 'Keyframe added. Move the playhead, then change the color to animate it.', { ms: 4200 });
   }
 
+  /** Whether any color of the design is animated with keyframes (then a recolor animates too). */
+  function colorsKeyed() {
+    return store.state.tracks.some((tr) => tr.on !== false && tr.mode === 'keys' && tr.keys.length && kindOf(tr.keys[0].v) === 'color');
+  }
+
   /**
-   * A change to many settings at once (a color variation, a palette, a harmony): the animated ones
-   * become keys at the current time, as if each were changed by hand; the others just change.
+   * A change to many settings at once (a palette, colors from one color, a harmony, random colors,
+   * a color variation). With no animation it just happens. Once any color is keyframed it is a
+   * change of the whole scene at the playhead: every color (and color-grading number) it changes
+   * becomes a key there, and those that weren't animated yet keep their old value at the times
+   * the other colors have keys, so all the colors move together from the old look to the new one.
+   * What it computes from is what shows at the playhead, not the values under the animation.
    */
   function applyMany(fn, opts = {}) {
     const s = store.state;
     if (!s.tracks.length) return store.update(fn, opts);
-    const next = structuredClone(s);
+    ui.hold?.();
+    const view = display();
+    const next = structuredClone(view);
+    next.tracks = s.tracks;
     fn(next);
     const changes = {};
     let same = true;
@@ -388,11 +400,48 @@ export function createKeys({ store, ui }) {
         for (const k of Object.keys(b)) walk(a[k], b[k], path ? `${path}.${k}` : k);
         return;
       }
-      if (path && (find(path) || JSON.stringify(a) !== JSON.stringify(b))) changes[path] = b;
+      if (path && JSON.stringify(a) !== JSON.stringify(b)) changes[path] = b;
     };
-    for (const k of Object.keys(next)) if (k !== 'tracks') walk(s[k], next[k], k);
-    // Stops added or taken away: the change is too big to key; it just happens.
-    if (!same) return store.update(fn, opts);
+    for (const k of Object.keys(next)) if (k !== 'tracks') walk(view[k], next[k], k);
+    // Stops (or other lists) added or taken away: the change happens to the design itself; then
+    // every animated setting it changed gets a key at the playhead with its new value, so the
+    // animation shows it (instead of hiding it under the keys).
+    if (!same) {
+      const before = structuredClone({ ...s, tracks: [] });
+      store.update((st) => fn(st), { ...opts, commit: false });
+      const t = now();
+      for (const tr of s.tracks) {
+        if (tr.mode !== 'keys' || tr.on === false) continue;
+        const v = getPath(s, tr.path);
+        const was = getPath(before, tr.path);
+        if (v === undefined || JSON.stringify(v) === JSON.stringify(was) || kindOf(v) !== kindOf(tr.keys[0]?.v)) continue;
+        const i = keyAt(tr, t);
+        if (i >= 0) tr.keys[i].v = clone(v);
+        else insertKey(tr, t, v);
+      }
+      changed(opts.commit !== false);
+      return;
+    }
+    if (colorsKeyed()) {
+      const t = now();
+      // The times the colors already have keys at (the old look is kept there).
+      const times = [...new Set(s.tracks.filter((tr) => tr.mode === 'keys' && tr.keys.length && kindOf(tr.keys[0].v) === 'color').flatMap((tr) => tr.keys.map((k) => k.t)))]
+        .filter((x) => Math.abs(x - t) > tol());
+      const fresh = Object.keys(changes).filter((p) => !find(p) && keyablePath(p) && (kindOf(changes[p]) === 'color' || kindOf(changes[p]) === 'num'));
+      if (times.length && fresh.length) {
+        if (s.tracks.length + fresh.length > MAX_TRACKS) {
+          toast(`Up to ${MAX_TRACKS} settings can be animated: only the colors that were already animated change here.`, { ms: 5000 });
+        } else {
+          for (const p of fresh) {
+            const tr = newTrack(p);
+            if (!tr) continue;
+            const old = getPath(view, p);
+            for (const x of times) insertKey(tr, x, old);
+          }
+        }
+      }
+    }
+    // Animated settings become keys at the playhead (store.keyHook); the rest just change.
     store.setMany(changes, opts);
   }
 
@@ -411,6 +460,7 @@ export function createKeys({ store, ui }) {
     statusMany,
     toggleMany,
     applyMany,
+    colorsKeyed,
     display,
     find,
     status,

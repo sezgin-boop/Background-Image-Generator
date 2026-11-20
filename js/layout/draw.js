@@ -6,6 +6,7 @@ import { resolveTokens } from './doc.js';
 import { isVideo, videoFrame, videosReady } from './media.js';
 import { HAS_FILTER, needsWork, adjustedPicture, drawSoftened } from './soft-filter.js';
 import { animAt } from './anim.js';
+import { propsAt } from './prop-keys.js';
 import { insidePts } from './collage-geo.js';
 import { hexToRgb, rgbToHex } from '../color.js';
 
@@ -1074,13 +1075,33 @@ function drawIcon(ctx, el) {
 
 // ---------------------------------------------------------------- elements and pages
 
+/** Settings that change how much room a text takes (it is laid out again when they animate). */
+const TEXT_ROOM = new Set(['size', 'spacing', 'lineHeight', 'pad', 'padX', 'padY', 'bgPad']);
+/**
+ * An element as its settings' keyframes have it at time t (seconds): a text keyframed bigger is
+ * laid out again and grows the way it does when you size it by hand (see fitText).
+ */
+export function lookAt(el, t, tokens) {
+  const over = propsAt(el, t);
+  if (!over) return el;
+  const v = { ...el, ...over };
+  if (el.type === 'text' && Object.keys(over).some((k) => TEXT_ROOM.has(k))) {
+    const hNew = Math.max(1, layoutText(v, tokens).height);
+    v.y = el.y + (el.anchor === 'bottom' ? el.h - hNew : el.anchor === 'middle' ? (el.h - hNew) / 2 : 0);
+    v.h = hNew;
+  }
+  return v;
+}
+
 /** Draw one element (the context is in page pixels). */
 /**
  * Draw one element. With `opts.time` (seconds on a timeline `opts.dur` long, page unit `opts.u`)
  * it is drawn as its animation has it then: moved, turned, sized, faded, blurred or partly shown.
  */
 export function drawElement(ctx, el, opts = {}) {
-  if (el.hidden || el.opacity <= 0) return;
+  if (el.hidden) return;
+  if (opts.time != null && el.anim?.props) el = lookAt(el, opts.time, opts.tokens);
+  if (el.opacity <= 0) return;
   const A = opts.time != null && el.anim ? animAt(el, opts.time, opts.dur, opts.u) : null;
   if (A && (A.o <= 0.002 || A.s <= 0.002 || A.wipe <= 0)) return;
   ctx.save();

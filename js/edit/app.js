@@ -4,6 +4,7 @@
 // with sound. Everything happens in the browser: nothing is uploaded.
 
 import { showBoot } from '../ui/boot.js';
+import { spacePlays } from '../ui/space-key.js';
 import '../ui/no-zoom.js';
 import '../theme.js';
 import { themeButton } from '../ui/theme-picker.js';
@@ -676,6 +677,10 @@ async function main() {
   sheetGrip($('panel-views'), { key: 'edit-panels', onClose: () => panels.setView('') });
 
   // ---- Keys
+  // Space plays a video even when a button was just clicked (it never presses that button again).
+  spacePlays(() => {
+    if (media?.kind === 'video' && document.querySelector('.ed-x-back')?.hidden !== false) setPlaying(!playing);
+  });
   window.addEventListener('keydown', (e) => {
     const t = e.target;
     // Typing in a text box keeps the box's own shortcuts; a slider, switch, color or menu you

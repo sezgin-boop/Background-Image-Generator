@@ -65,6 +65,18 @@ const MANY_TITLES = {
 };
 
 /**
+ * A title with one ◆ for every color of the design (the Colors section, the palettes): one click
+ * keyframes them all at the playhead. Once they are keyframed, a palette applied at another
+ * moment animates the whole scene from one look to the other.
+ */
+export function keyAllColors(store, text, { hint } = {}) {
+  const kb = keyButtonMany(store, () => store.keys?.colorPaths() || [], () => ({ label: 'All colors', hint: 'All the colors are keyframed here. Move the playhead and pick a palette (or change any color): the whole scene animates to it.' }));
+  kb.el.classList.add('key-all');
+  const el = h('div', { class: 'subhead subhead-key', title: hint || '' }, h('span', null, text), kb.el);
+  return { el, sync: () => kb.sync() };
+}
+
+/**
  * Keyframe diamond for several paths at once: all of a design's colors (Color variations), or a
  * color shown once for several paths. Click: key them all here, or remove their keys here.
  */
