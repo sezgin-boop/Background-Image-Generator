@@ -2,6 +2,7 @@
 
 import { showBoot } from './ui/boot.js';
 import { createUnlock } from './ui/pro-unlock.js';
+import { createCrumbs } from './ui/crumbs.js';
 import { spacePlays } from './ui/space-key.js';
 import './ui/no-zoom.js';
 import './theme.js';
@@ -1091,6 +1092,19 @@ async function main() {
   });
 
   const nameEl = $('doc-name');
+  // Where you are: Hueloop / the preset's group (a button: every preset of it) / the name.
+  const crumbs = createCrumbs({
+    nameEl,
+    presets: SCENE_PRESETS,
+    categories: PRESET_CATEGORIES,
+    thumb: (p) => staticThumb(p),
+    isPro: () => pro.isPro(),
+    onPick: (p) => pickPreset(p),
+    onSeeAll: (id) => {
+      setLeftView('presets', true);
+      presetBrowser.setFilter(id);
+    },
+  });
   nameEl.addEventListener('change', () => store.set('name', nameEl.value.trim() || 'Untitled'));
   nameEl.addEventListener('keydown', (e) => e.key === 'Enter' && nameEl.blur());
 
@@ -1134,6 +1148,7 @@ async function main() {
     renderScrubKeys(s);
     syncOutput(s);
     presetBrowser.sync(s);
+    crumbs.sync(s);
     curveOverlay.draw();
     undoBtn.disabled = !store.canUndo;
     redoBtn.disabled = !store.canRedo;
@@ -1570,6 +1585,7 @@ async function main() {
   presetBrowser.sync(store.state);
   stage.layout();
   nameEl.value = store.state.name;
+  crumbs.sync(store.state);
   undoBtn.disabled = true;
   redoBtn.disabled = true;
   requestAnimationFrame(frame);

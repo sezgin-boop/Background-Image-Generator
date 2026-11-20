@@ -7951,6 +7951,11 @@ const PRO_PICKS = new Set([
   'pumpkin-spice', 'cranberry', 'chestnut', 'lumen-noir-reeds', 'lumen-rose-reeds',
   'lumen-steel-reeds', 'promin', 'friday', 'aura-silver-edge', 'solar-rise', 'blue-signal',
   'aurora-night',
+  // 2026-11-20: picked from Dither dots, Holiday glow, Storm, Blooms, Line fields and Velvet flames.
+  'dither-sage-waves', 'dither-rose-orb', 'hol-dither-bauble', 'storm-strike', 'storm-glass',
+  'hol-mulled-wine', 'hol-ruby-glass', 'blooms-red-swirl', 'blooms-cosmos-blur', 'lines-mono-swirl',
+  'lines-violet-waves', 'flame-orchid', 'flame-solar-tongues', 'flame-blue-limb', 'flame-rose-wave',
+  'hol-silver-tinsel', 'flame-cobalt-tongues',
 ]);
 for (const p of SCENE_PRESETS) if (PRO_PICKS.has(p.id)) p.pro = true;
 

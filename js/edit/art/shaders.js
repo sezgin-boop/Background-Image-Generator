@@ -309,9 +309,33 @@ export const AREA = `
 uniform sampler2D u_m;
 uniform vec4 u_area;
 uniform vec4 u_area2;
+uniform sampler2D u_depth;  // how near each part is (Subject, Background): larger is nearer
+uniform vec4 u_area3;       // the cut, its softness, the depth map's width and height
+float nearAt(vec2 uv) { return smoothstep(u_area3.x - u_area3.y, u_area3.x + u_area3.y, texture(u_depth, uv).r); }
 void main() {
   vec2 P = P0();
   float U = min(u_res.x, u_res.y);
+  if (u_area.x > 3.5) {
+    // Subject (4) or Background (5): the depth map, read around this pixel and weighted by how
+    // alike the picture's colors are, so the edge follows the picture's own edges (the depth map is
+    // smaller and softer than the picture).
+    vec2 uv = P / u_res;
+    vec3 c0 = raw(P);
+    vec2 tx = 1.0 / max(u_area3.zw, vec2(1.0));
+    float sum = 0.0, ws = 0.0;
+    for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+      vec2 o2 = vec2(float(i), float(j)) * tx * 0.9;
+      vec3 c = texture(u_src, uv + o2).rgb - c0;
+      float w = exp(-dot(c, c) * 30.0 - float(i * i + j * j) * 0.22);
+      sum += nearAt(uv + o2) * w;
+      ws += w;
+    }
+    float m = sum / max(ws, 1e-4);
+    if (u_area.x > 4.5) m = 1.0 - m;
+    vec4 st0 = texture(u_m, gl_FragCoord.xy / u_res);
+    o = mix(vec4(c0, 1.0), st0, m);
+    return;
+  }
   vec2 q = (P - vec2(u_area.y, u_area.z) * u_res) / U;
   vec2 dir = vec2(cos(u_area.w), sin(u_area.w));
   float soft = 0.004 + u_area2.y * 0.6;

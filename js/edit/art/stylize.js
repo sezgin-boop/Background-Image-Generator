@@ -7,7 +7,8 @@
 import { VS, COMMON, GRID, GLYPH, COPY, AREA, POST } from './shaders.js';
 import { FRAGS } from './shaders2.js';
 import { bakeGradient, toSrgb } from '../../color.js';
-import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, areaOn, DIFFUSION, DITHER_ALGOS } from './data.js';
+import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, areaOn, areaByDepth, DIFFUSION, DITHER_ALGOS } from './data.js';
+import { depthState } from './depth.js';
 import { styleById } from './styles.js';
 import { diffuse, medianCut } from './cpu.js';
 
@@ -154,6 +155,8 @@ export class Stylize {
     this.a = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
     this.b = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
     this.m = this._target(gl.LINEAR, gl.LINEAR);
+    this.depthTex = this._tex(gl.LINEAR, gl.LINEAR);
+    this.depthVer = 0;
     this.small = this._target(gl.NEAREST, gl.NEAREST);
     this.keys = {};
     this.auto = null;
@@ -400,7 +403,9 @@ export class Stylize {
     const target = finish ? this.a : null;
     if (finish) this._size(this.a, w, h);
     // Only in part of the picture: the style is drawn aside first, then laid over the picture.
-    const areaProg = style && areaOn(art) ? this._prog('area') : null;
+    // (Subject and Background wait for the depth map: until it is ready the style shows all over.)
+    const dm = areaByDepth(art) && depthState().status === 'ready' ? depthState().map : null;
+    const areaProg = style && areaOn(art) && (!areaByDepth(art) || dm) ? this._prog('area') : null;
     const styled = areaProg ? this.m : target;
     if (areaProg) this._size(this.m, w, h);
     let ok = false;
@@ -435,10 +440,26 @@ export class Stylize {
         this._quad(target, w, h);
       }
     } else if (areaProg) {
-      const ids = { side: 1, circle: 2, band: 3 };
+      const ids = { side: 1, circle: 2, band: 3, subject: 4, background: 5 };
+      // (The depth map goes up before the textures are bound to their units, or it would take one's place.)
+      if (dm && this.depthVer !== dm.version) {
+        this.depthVer = dm.version;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.depthTex);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, dm.w, dm.h, 0, gl.RED, gl.UNSIGNED_BYTE, dm.data);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      }
       this._use(areaProg);
       this._common(art, style, opts);
       this._t('u_m', this.m.tex);
+      if (dm) {
+        this._t('u_depth', this.depthTex);
+        this._f('u_area3', Math.min(0.98, Math.max(0.02, dm.auto + (art.areaCut || 0))), 0.004 + art.areaSoft * 0.12, dm.w, dm.h);
+      } else {
+        this._t('u_depth', this.depthTex);
+        this._f('u_area3', 0.5, 0.1, 1, 1);
+      }
       this._f('u_area', ids[art.area] || 1, art.areaX, art.areaY, (art.areaAngle * Math.PI) / 180);
       this._f('u_area2', art.areaSize, art.areaSoft, art.areaFlip ? 1 : 0, 0);
       this._quad(target, w, h);

@@ -30,6 +30,8 @@ import { Stylize } from './art/stylize.js';
 import { styleById, artOn, artMoves, artIsPro } from './art/styles.js';
 import { artDefaults } from './art/data.js';
 import { createArtView } from './art/panel.js';
+import { requestDepth, onDepth } from './art/depth.js';
+import { areaByDepth } from './art/data.js';
 import { createUnlock } from '../ui/pro-unlock.js';
 import { SAMPLES, sampleUrl, sampleThumb, sampleById } from './samples.js';
 import { track } from '../track.js';
@@ -224,6 +226,10 @@ async function main() {
   let artDrawn = 0;
   let mediaSerial = 0;
   const artT0 = performance.now();
+  // The subject found (or lost): draw again.
+  onDepth(() => {
+    dirty = true;
+  });
 
   const frameBox = h('div', { class: 'ed-frame' }, canvas);
   const pick = h('input', { type: 'file', accept: 'image/*,video/mp4,video/quicktime,video/webm,.mov,.m4v,.heic,.heif', hidden: true });
@@ -485,6 +491,9 @@ async function main() {
       // A video's style keeps time with the clip; a photo's runs on the clock, if it moves at all.
       // Still: held on the moment it was stopped at.
       artTime = !artMoves(e.art) ? e.art.freeze ?? 1.3 : sp ? Math.max(0, (media.el.currentTime - sp.start) / sp.speed) : (performance.now() - artT0) / 1000;
+      // Subject or Background: how near each part is, worked out (once for this picture and framing)
+      // from the picture just drawn. Until it is ready the style shows all over.
+      if (fresh && !comparing && areaByDepth(e.art)) requestDepth(canvas, `${mediaSerial}:${JSON.stringify(e.frame)}`);
       try {
         // (What is read from the picture once, its levels and a palette taken from it, is read again when its light or color changes.)
         s.render(fresh ? canvas : null, e.art, { width: view.w, height: view.h, time: artTime, id: `${mediaSerial}:${JSON.stringify([e.light, e.color, e.film.stock, e.film.lut, e.looks.map, e.frame.fit])}` });

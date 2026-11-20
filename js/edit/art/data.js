@@ -183,6 +183,8 @@ export function artDefaults() {
     // in a round area or in a band; where (0..1 across and down), the line's angle (degrees), the
     // area's size, how soft its edge is, and flipped (the other side, or outside the area).
     area: 'all', areaX: 0.5, areaY: 0.5, areaAngle: 0, areaSize: 0.45, areaSoft: 0.3, areaFlip: false,
+    // Subject or Background (by depth, js/edit/art/depth.js): the cut moved nearer (-) or farther (+).
+    areaCut: 0,
     // Motion on: a style that moves keeps moving. Off (Still): it is held at the moment `freeze` (seconds).
     play: true, freeze: 1.3,
     fxBloom: 0, fxBloomSize: 0.5, fxGlow: 0, fxChroma: 0, fxSplit: 0, fxScan: 0, fxScanSize: 0.3, fxCurve: 0, fxMask: 0,
@@ -197,12 +199,16 @@ export const STYLE_KEYS = Object.keys(artDefaults()).filter((k) => !k.startsWith
 export const AREA_KEYS = Object.keys(artDefaults()).filter((k) => k.startsWith('area'));
 export const AREAS = [
   { value: 'all', label: 'All over' },
+  { value: 'subject', label: 'Subject', title: 'Only on what is nearest: a person, a pet, a thing (found by AI)' },
+  { value: 'background', label: 'Background', title: 'Only behind the subject (found by AI)' },
   { value: 'side', label: 'One side' },
   { value: 'circle', label: 'Circle' },
   { value: 'band', label: 'Band' },
 ];
 /** True when the style shows only in part of the picture. */
 export const areaOn = (art) => !!art && art.area !== 'all' && AREAS.some((a) => a.value === art.area);
+/** True when where the style shows comes from how near things are (Subject, Background). */
+export const areaByDepth = (art) => !!art && (art.area === 'subject' || art.area === 'background');
 export const FX_KEYS = Object.keys(artDefaults()).filter((k) => k.startsWith('fx'));
 
 /** True when any of the finish is on. */

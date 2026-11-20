@@ -7,11 +7,22 @@
 
 export const RELEASES = [
   {
-    id: '2026-11-20-edit-2',
+    id: '2026-11-20-edit-3',
     date: '2026-11-20',
     title: 'A new Edit: photos to start from, styles and settings side by side',
-    summary: 'Edit opens on photos to try, and its styles have many more settings: where Pixel stretch starts and which way it runs, where the Mirror folds, the band, edge and lights of Tilt-shift, and for every style a Where setting that shows it only in part of the picture. The studio opens on a new animated loading screen. Edit opens on photos to try, with bigger tiles and the settings beside the picture. Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
+    summary: 'In Edit, AI finds the subject of your photo, so a style can go on the subject or only behind it. The studio shows where you are at the top (Hueloop / Dither dots / Sage Waves), and the group opens all its presets. Edit opens on photos to try, and its styles have many more settings: where Pixel stretch starts and which way it runs, where the Mirror folds, the band, edge and lights of Tilt-shift, and for every style a Where setting that shows it only in part of the picture. The studio opens on a new animated loading screen. Edit opens on photos to try, with bigger tiles and the settings beside the picture. Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
     items: [
+      {
+        icon: 'sparkles', tone: 'pink', title: 'A style on the subject, or behind it',
+        short: 'AI finds what is near and what is far in your photo: put the style on the subject or the background.',
+        text: 'In Edit › Stylize, under any style, Where now has Subject and Background. An AI model works out how near each part of the photo is (people, pets, cars, flowers, anything) and the style goes only on the subject, or only behind it, with an edge that follows the photo’s own edges. Depth cut takes in more or less, Soft edge softens the edge. The AI runs in your browser: the model (about 27 MB) downloads once and your photo never leaves your device.',
+        try: { type: 'link', href: '/edit', label: 'Open Edit' },
+      },
+      {
+        icon: 'layers', tone: 'amber', title: 'Where you are, at the top of the studio',
+        short: 'Hueloop / the preset’s group / its name. Click the group to see all its presets.',
+        text: 'The top bar now shows the preset’s group next to its name: Hueloop / Dither dots / Sage Waves. Click the group to open every preset in it and switch with a click, or show them all in the Presets panel.',
+      },
       {
         icon: 'sliders', tone: 'pink', title: 'More settings for the styles in Edit',
         short: 'Pixel stretch, Mirror, Tilt-shift and the other glass and blur styles, and Where for every style.',
