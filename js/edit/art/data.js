@@ -1,0 +1,234 @@
+// Stylize: the data every style shares. Character sets and fonts for the text styles, palettes
+// for the pixel and print styles, the settings an edit keeps (`art`, all flat so they save and
+// undo like the rest of an edit), and how each setting is shown.
+
+import { PALETTES } from '../../palettes.js';
+
+/** Character sets, from light to dense where it matters (they are sorted by ink anyway). */
+export const CHARSETS = [
+  { id: 'standard', label: 'Standard', chars: ' .:-=+*#%@' },
+  { id: 'classic', label: 'Detailed', chars: ' .\'`^",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$' },
+  { id: 'minimal', label: 'Minimal', chars: ' .:oO@' },
+  { id: 'ink', label: 'Ink', chars: ' .,;!vlLFE$' },
+  { id: 'blocks', label: 'Blocks', chars: ' ░▒▓█' },
+  { id: 'quadrants', label: 'Quadrants', chars: ' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█' },
+  { id: 'bars', label: 'Bars', chars: ' ▁▂▃▄▅▆▇█' },
+  { id: 'binary', label: 'Binary', chars: '01' },
+  { id: 'numeric', label: 'Numbers', chars: ' 0123456789' },
+  { id: 'alpha', label: 'Letters', chars: ' ABCDEFGHIJKLMNOPQRSTUVWXYZ' },
+  { id: 'lower', label: 'Lowercase', chars: ' abcdefghijklmnopqrstuvwxyz' },
+  { id: 'hacker', label: 'Hacker', chars: ' .:;!|/<>{}[]()$#@%&*+=?^~' },
+  { id: 'matrix', label: 'Matrix', chars: ' ｦｱｳｴｵｶｷｹｺｻｼｽｾｿﾀﾂﾃﾅﾆﾇﾈﾊﾋﾎﾏﾐﾑﾒﾓﾔﾕﾗﾘﾜ0123456789Z:.=*+-<>|' },
+  { id: 'katakana', label: 'Katakana', chars: ' アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン' },
+  { id: 'greek', label: 'Greek', chars: ' αβγδεζηθικλμνξοπρστυφχψωΩΣΔΦ' },
+  { id: 'cyrillic', label: 'Cyrillic', chars: ' абвгдежзиклмнопрстуфхцчшщэюяЖШЩФЮ' },
+  { id: 'math', label: 'Math', chars: ' ·+−×÷=≠≈∞√∑∫∂∆π±≤≥' },
+  { id: 'box', label: 'Box drawing', chars: ' ─│┌┐└┘├┤┬┴┼═║╔╗╚╝╠╣╦╩╬' },
+  { id: 'arrows', label: 'Arrows', chars: ' ←↑→↓↖↗↘↙↔↕' },
+  { id: 'dots', label: 'Dots', chars: ' ·∙•●' },
+  { id: 'circles', label: 'Circles', chars: ' ·∘○◎◉●' },
+  { id: 'geometric', label: 'Shapes', chars: ' ·▪▫◦○◇◆□■▲△' },
+  { id: 'stars', label: 'Stars', chars: ' ·⋆✦✧★☆✶' },
+  { id: 'hearts', label: 'Hearts', chars: ' ♡♥' },
+  { id: 'cards', label: 'Cards', chars: ' ♤♧♡♢♠♣♥♦' },
+  { id: 'music', label: 'Music', chars: ' ♩♪♫♬' },
+  { id: 'moon', label: 'Moon phases', chars: '🌑🌒🌓🌔🌕', color: true },
+  { id: 'squares', label: 'Color squares', chars: '⬛🟫🟥🟧🟨🟩🟦🟪⬜', color: true, byColor: true },
+  { id: 'emojihearts', label: 'Color hearts', chars: '🖤🤎❤🧡💛💚💙💜🤍', color: true, byColor: true },
+  { id: 'custom', label: 'Your own', chars: '' },
+];
+export const charsetById = (id) => CHARSETS.find((c) => c.id === id) || CHARSETS[0];
+
+export const FONTS = [
+  { value: 'mono', label: 'Mono', css: '600 SIZEpx ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace' },
+  { value: 'bold', label: 'Heavy', css: '900 SIZEpx ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace' },
+  { value: 'type', label: 'Typewriter', css: '700 SIZEpx "Courier New", Courier, "Liberation Mono", monospace' },
+  { value: 'sans', label: 'Sans', css: '700 SIZEpx system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
+  { value: 'serif', label: 'Serif', css: '700 SIZEpx Georgia, "Times New Roman", "Liberation Serif", serif' },
+];
+
+/** Palettes to rebuild a picture from: old computers and consoles, print inks, and moods. */
+export const ART_PALETTES = [
+  { id: 'bw', name: 'Black & white', group: 'mono', colors: ['#000000', '#ffffff'] },
+  { id: 'grey4', name: 'Grey, 4 tones', group: 'mono', colors: ['#000000', '#555555', '#aaaaaa', '#ffffff'] },
+  { id: 'grey8', name: 'Grey, 8 tones', group: 'mono', colors: ['#000000', '#242424', '#494949', '#6d6d6d', '#929292', '#b6b6b6', '#dbdbdb', '#ffffff'] },
+  { id: 'mac', name: 'Old Mac', group: 'mono', colors: ['#1d1d1b', '#f2efe6'] },
+  { id: 'paperink', name: 'Ink & paper', group: 'mono', colors: ['#16130f', '#5c5346', '#b9ac93', '#f1e9d6'] },
+  { id: 'amber', name: 'Amber screen', group: 'mono', colors: ['#000000', '#3a1f00', '#7a4200', '#ffb000', '#ffd27a'] },
+  { id: 'phosphor', name: 'Green screen', group: 'mono', colors: ['#000000', '#003b00', '#008f11', '#00ff41', '#b6ffc8'] },
+  { id: 'sepia', name: 'Sepia', group: 'mono', colors: ['#1b120a', '#3a2616', '#6b4a2b', '#a47a4a', '#d8b98a', '#f4e6c8'] },
+  { id: 'cyano', name: 'Blueprint blues', group: 'mono', colors: ['#06163a', '#0f2f73', '#2f62b8', '#8fb8ea', '#eef5ff'] },
+  { id: 'gameboy', name: 'Game Boy', group: 'retro', colors: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
+  { id: 'cga0', name: 'CGA cyan', group: 'retro', colors: ['#000000', '#55ffff', '#ff55ff', '#ffffff'] },
+  { id: 'cga1', name: 'CGA red', group: 'retro', colors: ['#000000', '#55ff55', '#ff5555', '#ffff55'] },
+  { id: 'rgb3', name: 'Teletext', group: 'retro', colors: ['#000000', '#ff0000', '#00ff00', '#ffff00', '#0000ff', '#ff00ff', '#00ffff', '#ffffff'] },
+  { id: 'ega', name: 'EGA', group: 'retro', colors: ['#000000', '#0000aa', '#00aa00', '#00aaaa', '#aa0000', '#aa00aa', '#aa5500', '#aaaaaa', '#555555', '#5555ff', '#55ff55', '#55ffff', '#ff5555', '#ff55ff', '#ffff55', '#ffffff'] },
+  { id: 'pico8', name: 'PICO-8', group: 'retro', colors: ['#000000', '#1d2b53', '#7e2553', '#008751', '#ab5236', '#5f574f', '#c2c3c7', '#fff1e8', '#ff004d', '#ffa300', '#ffec27', '#00e436', '#29adff', '#83769c', '#ff77a8', '#ffccaa'] },
+  { id: 'c64', name: 'C64', group: 'retro', colors: ['#000000', '#ffffff', '#68372b', '#70a4b2', '#6f3d86', '#588d43', '#352879', '#b8c76f', '#6f4f25', '#433900', '#9a6759', '#444444', '#6c6c6c', '#9ad284', '#6c5eb5', '#959595'] },
+  { id: 'zx', name: 'ZX Spectrum', group: 'retro', colors: ['#000000', '#0000d7', '#d70000', '#d700d7', '#00d700', '#00d7d7', '#d7d700', '#d7d7d7', '#0000ff', '#ff0000', '#ff00ff', '#00ff00', '#00ffff', '#ffff00', '#ffffff'] },
+  { id: 'apple2', name: 'Apple II', group: 'retro', colors: ['#000000', '#6c2940', '#403578', '#d93cf0', '#135740', '#808080', '#2697f0', '#bfb4f8', '#404b07', '#d9680f', '#eca8bf', '#26c30f', '#bfca87', '#93d6bf', '#ffffff'] },
+  { id: 'msx', name: 'MSX', group: 'retro', colors: ['#000000', '#3eb849', '#74d07d', '#5955e0', '#8076f1', '#b95e51', '#65dbef', '#db6559', '#ff897d', '#ccc35e', '#ded087', '#3aa241', '#b766b5', '#cccccc', '#ffffff'] },
+  { id: 'nes', name: 'NES', group: 'retro', colors: ['#000000', '#fcfcfc', '#bcbcbc', '#7c7c7c', '#a4e4fc', '#3cbcfc', '#0078f8', '#0000fc', '#b8b8f8', '#6888fc', '#0058f8', '#f8b8f8', '#f878f8', '#d800cc', '#f8a4c0', '#f85898', '#e40058', '#f0d0b0', '#f87858', '#f83800', '#fce0a8', '#fca044', '#e45c10', '#f8d878', '#f8b800', '#ac7c00', '#d8f878', '#b8f818', '#00b800', '#b8f8b8', '#58d854', '#00a800', '#58f898', '#00a844', '#00fcfc', '#00e8d8', '#008888'] },
+  { id: 'sweetie', name: 'Sweetie 16', group: 'art', colors: ['#1a1c2c', '#5d275d', '#b13e53', '#ef7d57', '#ffcd75', '#a7f070', '#38b764', '#257179', '#29366f', '#3b5dc9', '#41a6f6', '#73eff7', '#f4f4f4', '#94b0c2', '#566c86', '#333c57'] },
+  { id: 'db16', name: 'DawnBringer 16', group: 'art', colors: ['#140c1c', '#442434', '#30346d', '#4e4a4e', '#854c30', '#346524', '#d04648', '#757161', '#597dce', '#d27d2c', '#8595a1', '#6daa2c', '#d2aa99', '#6dc2ca', '#dad45e', '#deeed6'] },
+  { id: 'endesga', name: 'Endesga 32', group: 'art', colors: ['#be4a2f', '#d77643', '#ead4aa', '#e4a672', '#b86f50', '#733e39', '#3e2731', '#a22633', '#e43b44', '#f77622', '#feae34', '#fee761', '#63c74d', '#3e8948', '#265c42', '#193c3e', '#124e89', '#0099db', '#2ce8f5', '#ffffff', '#c0cbdc', '#8b9bb4', '#5a6988', '#3a4466', '#262b44', '#181425', '#ff0044', '#68386c', '#b55088', '#f6757a', '#e8b796', '#c28569'] },
+  { id: 'nord', name: 'Nord', group: 'art', colors: ['#2e3440', '#3b4252', '#434c5e', '#4c566a', '#d8dee9', '#e5e9f0', '#eceff4', '#8fbcbb', '#88c0d0', '#81a1c1', '#5e81ac', '#bf616a', '#d08770', '#ebcb8b', '#a3be8c', '#b48ead'] },
+  { id: 'vapor', name: 'Vaporwave', group: 'art', colors: ['#1a1033', '#3d1f6b', '#7b2cbf', '#ff6ad5', '#c774e8', '#8795e8', '#94d0ff', '#f9f871'] },
+  { id: 'cyber', name: 'Cyberpunk', group: 'art', colors: ['#0d0221', '#261447', '#6a0dad', '#ff2a6d', '#05d9e8', '#d1f7ff', '#f9f002'] },
+  { id: 'sunset', name: 'Sunset', group: 'art', colors: ['#1b0a2a', '#4b1d52', '#932f6d', '#e0486b', '#ff8a5c', '#ffc46b', '#fff0b8'] },
+  { id: 'ocean', name: 'Ocean', group: 'art', colors: ['#03111f', '#0a2f4f', '#125e7d', '#1f9aa8', '#63d1c6', '#c8f3e3', '#fbfff4'] },
+  { id: 'forest', name: 'Forest', group: 'art', colors: ['#0d1a12', '#1f3a25', '#3d6b3a', '#7da453', '#c3cf7a', '#f2e9b6'] },
+  { id: 'candy', name: 'Candy', group: 'art', colors: ['#2b1a3d', '#ff5d8f', '#ff97b7', '#ffd166', '#8ce0c9', '#6ecbf5', '#fffaf0'] },
+  { id: 'pastel', name: 'Pastel', group: 'art', colors: ['#3d405b', '#f4a7b9', '#f6d6ad', '#fff3c7', '#c6e5c1', '#a7d8e8', '#cdb4f0', '#fffdf7'] },
+  { id: 'earth', name: 'Earth', group: 'art', colors: ['#1c120c', '#4a2c1a', '#8a4b2a', '#c97b3c', '#e0b070', '#8c9a5b', '#f2e4c4'] },
+  { id: 'noir', name: 'Noir', group: 'art', colors: ['#05060a', '#1b1f2b', '#3d4458', '#7a8296', '#c4c9d6', '#f5f6fa'] },
+  { id: 'riso', name: 'Riso inks', group: 'print', colors: ['#f2ede4', '#ff48b0', '#0078bf', '#ffe800', '#1a1a1a'] },
+  { id: 'cmyk', name: 'CMYK', group: 'print', colors: ['#ffffff', '#00aeef', '#ec008c', '#fff200', '#231f20', '#2e3192', '#ed1c24', '#00a651'] },
+  { id: 'popart', name: 'Pop art', group: 'print', colors: ['#0b0b0b', '#fffbe6', '#ffd400', '#ff2e63', '#08d9d6', '#3a47d5'] },
+  { id: 'newsprint', name: 'Newsprint', group: 'print', colors: ['#1c1a17', '#6f6a5f', '#c9c1ae', '#efe8d6'] },
+  { id: 'redblue', name: 'Red & blue', group: 'print', colors: ['#f4efe6', '#e63946', '#1d3557', '#111111'] },
+  { id: 'bricks', name: 'Toy bricks', group: 'print', colors: ['#1b1b1b', '#ffffff', '#c91a09', '#0055bf', '#f2cd37', '#237841', '#fe8a18', '#a0a5a9', '#582a12', '#e4cd9e', '#fc97ac', '#36aebf', '#81007b', '#bbe90b'] },
+];
+
+export const ART_PALETTE_GROUPS = [
+  { id: 'retro', label: 'Old computers' },
+  { id: 'mono', label: 'One color' },
+  { id: 'art', label: 'Pixel art' },
+  { id: 'print', label: 'Print' },
+  { id: 'auto', label: 'From your picture' },
+];
+
+/** The colors of a palette setting: one of the lists above, a Hueloop palette, or your own. */
+export function paletteColors(art, auto) {
+  if (art.palette === 'custom' && art.paletteColors?.length >= 2) return art.paletteColors;
+  if (art.palette === 'auto') return auto?.length >= 2 ? auto : ['#000000', '#ffffff'];
+  const own = ART_PALETTES.find((p) => p.id === art.palette);
+  if (own) return own.colors;
+  const hl = PALETTES.find((p) => `hl:${p.id}` === art.palette);
+  return hl ? hl.colors : ART_PALETTES[0].colors;
+}
+
+/** The colors a gradient map runs through, from shadows to highlights. */
+export function mapColors(art) {
+  if (art.mapColors?.length >= 2) return art.mapColors;
+  const p = PALETTES.find((x) => x.id === art.map);
+  return p ? p.colors : ['#000000', '#ffffff'];
+}
+
+export const ANIMS = [
+  { value: 'none', label: 'Still' },
+  { value: 'shimmer', label: 'Shimmer' },
+  { value: 'wave', label: 'Wave' },
+  { value: 'rain', label: 'Rain' },
+  { value: 'pulse', label: 'Pulse' },
+  { value: 'reveal', label: 'Type on' },
+  { value: 'sweep', label: 'Sweep' },
+  { value: 'breathe', label: 'Breathe' },
+];
+export const ANIM_IDS = ['none', 'shimmer', 'wave', 'rain', 'pulse', 'reveal', 'sweep', 'breathe'];
+
+export const DITHER_ALGOS = [
+  { value: 'bayer2', label: 'Bayer 2×2' },
+  { value: 'bayer4', label: 'Bayer 4×4' },
+  { value: 'bayer8', label: 'Bayer 8×8' },
+  { value: 'bayer16', label: 'Bayer 16×16' },
+  { value: 'cluster', label: 'Clustered dot' },
+  { value: 'hlines', label: 'Horizontal lines' },
+  { value: 'vlines', label: 'Vertical lines' },
+  { value: 'dlines', label: 'Diagonal lines' },
+  { value: 'cross', label: 'Crosshatch' },
+  { value: 'radial', label: 'Radial' },
+  { value: 'spiral', label: 'Spiral' },
+  { value: 'checker', label: 'Checker' },
+  { value: 'white', label: 'White noise' },
+  { value: 'blue', label: 'Blue noise' },
+  { value: 'fs', label: 'Floyd–Steinberg' },
+  { value: 'atkinson', label: 'Atkinson' },
+  { value: 'jjn', label: 'Jarvis–Judice–Ninke' },
+  { value: 'stucki', label: 'Stucki' },
+  { value: 'burkes', label: 'Burkes' },
+  { value: 'sierra', label: 'Sierra' },
+  { value: 'sierralite', label: 'Sierra Lite' },
+  { value: 'threshold', label: 'No dither' },
+];
+/** The ones that carry each pixel's error on to its neighbors: worked out pixel by pixel. */
+export const DIFFUSION = ['fs', 'atkinson', 'jjn', 'stucki', 'burkes', 'sierra', 'sierralite'];
+
+export const BG_MODES = [
+  { value: 'paper', label: 'Paper' },
+  { value: 'dim', label: 'Picture, dimmed' },
+  { value: 'blur', label: 'Picture, blurred' },
+  { value: 'clear', label: 'Nothing' },
+];
+export const COLOR_MODES = [
+  { value: 'source', label: 'Picture' },
+  { value: 'mono', label: 'One ink' },
+  { value: 'palette', label: 'Palette' },
+  { value: 'map', label: 'Gradient' },
+];
+
+/** Everything Stylize keeps in an edit. All flat: numbers, words, switches, and two color lists. */
+export function artDefaults() {
+  return {
+    style: '', preset: '',
+    size: 12, detail: 0.5, amount: 1, angle: 0, seed: 0, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5,
+    bright: 0, contrast: 0, invert: false, sat: 1,
+    colorMode: 'source', ink: '#ffffff', ink2: '#ff3b6b', paper: '#000000',
+    palette: 'pico8', paletteColors: [], autoN: 8, map: 'ironbow', mapColors: [],
+    bg: 'paper', bgAmount: 0.3,
+    chars: 'standard', text: '', font: 'mono', aspect: 0.55, match: 0.5, edges: 0, scatter: 0, cover: 0,
+    algo: 'bayer4', spread: 1,
+    anim: 'none', animSpeed: 1, animAmount: 0.6,
+    fxBloom: 0, fxBloomSize: 0.5, fxGlow: 0, fxChroma: 0, fxSplit: 0, fxScan: 0, fxScanSize: 0.3, fxCurve: 0, fxMask: 0,
+    fxVignette: 0, fxGrain: 0, fxNoise: 0, fxGlitch: 0, fxJitter: 0, fxPixel: 0, fxDots: 0, fxSharpen: 0, fxBlur: 0,
+    fxPoster: 0, fxFlicker: 0, fxRoll: 0, fxInterlace: 0, fxDust: 0, fxHalftone: 0, fxFrame: 0,
+    fxTint: 0, fxTintColor: '#ff8a3c', fxHue: 0, fxSat: 1, fxBright: 0, fxContrast: 0, fxInvert: false, fxMirror: 'none',
+  };
+}
+/** The settings a style owns (picking a style sets these afresh); the finish (fx…) is left alone. */
+export const STYLE_KEYS = Object.keys(artDefaults()).filter((k) => !k.startsWith('fx') && k !== 'style');
+export const FX_KEYS = Object.keys(artDefaults()).filter((k) => k.startsWith('fx'));
+
+/** True when any of the finish is on. */
+export function fxOn(art) {
+  const d = artDefaults();
+  return FX_KEYS.some((k) => k !== 'fxBloomSize' && k !== 'fxScanSize' && k !== 'fxTintColor' && art[k] !== d[k]);
+}
+
+/** Saved Stylize settings made whole again (anything missing or of the wrong kind takes its default). */
+export function hydrateArt(raw) {
+  const d = artDefaults();
+  if (!raw || typeof raw !== 'object') return d;
+  for (const k of Object.keys(d)) {
+    const v = raw[k];
+    if (Array.isArray(d[k])) {
+      if (Array.isArray(v)) d[k] = v.filter((x) => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x)).slice(0, 32);
+    } else if (typeof v === typeof d[k] && (typeof v !== 'number' || Number.isFinite(v))) d[k] = typeof v === 'string' ? v.slice(0, 600) : v;
+  }
+  // A color that isn't one would draw as nothing.
+  const fresh = artDefaults();
+  for (const k of ['ink', 'ink2', 'paper', 'fxTintColor']) if (!/^#[0-9a-f]{6}$/i.test(d[k])) d[k] = fresh[k];
+  return d;
+}
+
+/** How each shared setting is shown: [label, min, max, step, hint]. */
+export const CONTROLS = {
+  size: ['Size', 3, 80, 0.5, 'How big each letter, tile or dot is'],
+  detail: ['Detail', 0, 1, 0.01],
+  amount: ['Strength', 0, 1, 0.01, 'From your picture as it was to the full style'],
+  angle: ['Angle', -90, 90, 1],
+  seed: ['Shuffle', 0, 50, 1, 'Another arrangement of the same style'],
+  bright: ['Brightness', -1, 1, 0.01, 'Lighter or darker before the style reads the picture'],
+  contrast: ['Contrast', -1, 1, 0.01, 'Flatter or punchier before the style reads the picture'],
+  sat: ['Color', 0, 2, 0.01, 'From black and white to richer colors'],
+  aspect: ['Letter width', 0.35, 1, 0.01, 'Narrow like typed text, or square'],
+  match: ['Shape match', 0, 1, 0.01, 'Pick each letter by how dark it is, or by how its shape fits the picture there'],
+  edges: ['Edge lines', 0, 1, 0.01, 'Draw the outlines of things with strokes that follow them'],
+  scatter: ['Randomness', 0, 1, 0.01, 'Mix up the letters a little'],
+  cover: ['Hide shadows', 0, 0.9, 0.01, 'Leave the darkest parts empty'],
+  spread: ['Dither strength', 0, 2, 0.01],
+  bgAmount: ['Picture behind', 0, 1, 0.01],
+  autoN: ['Colors', 2, 16, 1, 'How many colors are taken from your picture'],
+  animSpeed: ['Speed', 0.1, 4, 0.05],
+  animAmount: ['Amount', 0, 1, 0.01],
+};

@@ -221,6 +221,23 @@ await test('edit: opens', async () => {
   return o;
 });
 
+await test('edit: Stylize draws a style and a preset on the sample photo', async () => {
+  const o = await open('edit stylize', '/edit?sample');
+  await o.page.waitForFunction(() => document.body.classList.contains('has-media'), null, { timeout: 30000 });
+  await o.page.click('.rail-btn[data-view="art"]');
+  await o.page.click('.ed-art-tile:has(.ed-art-label:text-is("ASCII")) .ed-art-pick');
+  await o.page.waitForSelector('.ed-frame.art-on', { timeout: 15000 });
+  await drawn(o.page, '.ed-art-canvas');
+  // A preset adds the finish (a second pass); Tune then shows the style's own settings.
+  await o.page.click('.ed-art-tabs .seg-btn[data-t="presets"]');
+  await o.page.click('.ed-art-tile:has(.ed-art-label:text-is("Arcade cabinet")) .ed-art-pick');
+  await o.page.waitForTimeout(500);
+  await drawn(o.page, '.ed-art-canvas');
+  await o.page.click('.ed-art-tabs .seg-btn[data-t="tune"]');
+  await o.page.locator('.ed-art-title:has-text("PICO-8")').waitFor({ timeout: 10000 });
+  return o;
+});
+
 await test('studio on a phone', async () => {
   const o = await open('studio phone', '/studio', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await o.page.waitForTimeout(4000);

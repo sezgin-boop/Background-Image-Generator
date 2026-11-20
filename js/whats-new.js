@@ -7,6 +7,44 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-20-stylize',
+    date: '2026-11-20',
+    title: 'Stylize: turn any photo or video into ASCII, pixels, print, paint or glitch art',
+    summary: 'A new tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
+    items: [
+      {
+        icon: 'brush', tone: 'violet', title: 'Stylize, in Edit',
+        short: '191 art styles for your photo or video, each previewed on your own picture.',
+        text: 'Open a photo or a video in Edit and pick the new Stylize tab. Every style is drawn on a small copy of your own picture, so you see what it does before you choose. Ten families: Text (ASCII in 32 kinds, from classic to color, edges, Matrix rain, katakana, emoji and your own words), Pixels (pixel art, Game Boy, PICO-8, mosaics, toy bricks, LED walls, cross-stitch, beads and ten kinds of dithering), Print (halftone, newsprint, CMYK, engraving, woodcut, risograph, stipple), Lines (ridge lines, spirals, contours, hatching), Drawing (pencil, ink, comic, blueprint, chalk, charcoal, neon, chrome), Color (duotone, gradient maps, thermal, night vision, pop art), Glitch (VHS, datamosh, pixel sort, hologram, bad TV), Glass (fluted glass, rain on glass, shatter, kaleidoscope, prism), Blur (tilt-shift, lens blur, dream glow) and Paint (oil, watercolor, pastel, paper cut). Search them, filter by family, save the ones you like, or press Surprise me.',
+        try: { type: 'link', href: '/edit?sample', label: 'Try it on a sample' },
+      },
+      {
+        icon: 'sparkles', tone: 'pink', title: '81 presets',
+        short: 'Whole looks in one click: Green terminal, Arcade cabinet, Newspaper, Rental tape, Cathedral window.',
+        text: 'A preset is a style with its settings tuned and a finish on top. Screens (Green terminal, Amber monitor, Digital rain, Arcade cabinet, LED billboard, Old TV), Text (Typewriter, Neon letters, Star map, Word poster), Print (Newspaper, Comic book, Riso zine, Banknote, Rubber stamp), Art (Oil on canvas, Pencil study, Cathedral window, Roman mosaic, Cut paper, Brick build), Retro (Pixel hero, Desktop 1984, Rental tape, Home movie, Instant photo, Thermal camera), Glitch (Signal lost, Moshed, Hologram, Cracked screen) and Dream (Rainy window, Underwater, Miniature world, Vaporwave, Mandala).',
+        try: { type: 'link', href: '/edit?sample', label: 'Open Edit' },
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'Tune every style',
+        short: 'Size, characters, fonts, colors, palettes, dither patterns, animation: all of it can change.',
+        text: 'The Tune tab shows the settings of the style you picked. For text: 30 character sets or your own, five fonts, how letters are matched to the shapes in the picture, edge lines, key caps. For color: the picture’s own colors, one ink, a palette (39 of them, from Game Boy and PICO-8 to riso inks, plus every Hueloop palette, colors taken from your own picture, or a palette you build yourself) or a gradient. For dithering: 22 patterns, from Bayer and blue noise to Floyd–Steinberg and Atkinson. What shows behind the marks: paper, your picture dimmed or blurred, or nothing at all (a see-through PNG). Text, pixel and dot styles can move: shimmer, wave, rain, pulse, type on, sweep and breathe. Shuffle gives another take on the same style.',
+        try: { type: 'link', href: '/edit?sample', label: 'Open Edit' },
+      },
+      {
+        icon: 'aperture', tone: 'amber', title: 'Finish',
+        short: '31 effects over any style, or on their own: bloom, scan lines, curved glass, grain, glitch.',
+        text: 'The Finish tab goes over the picture last. Light: bloom, soft glow, sharpen, blur, dark corners. Screen: scan lines, curved glass, a color mask, dot grid, interlace, print dots, pixelate. Signal: color fringe, RGB split, glitch, jitter, a rolling band, flicker. Texture: grain, static, dust and scratches, a white border. Color: brightness, contrast, saturation, hue, tint, posterize, invert and mirror. They work without a style too.',
+        try: { type: 'link', href: '/edit?sample', label: 'Open Edit' },
+      },
+      {
+        icon: 'video', tone: 'mint', title: 'Videos, loops and real text',
+        short: 'Style a whole video, export a photo as a moving loop, or copy ASCII art as text.',
+        text: 'Every style works on a video, frame by frame, and exports as an MP4 with its sound. A photo with a moving style (Matrix rain, a shimmer, VHS wobble, rain on glass) can be exported as a loop: an MP4 of 3 to 20 seconds. Pictures export as PNG or JPG up to 4096 pixels with a style on. And a text style can be copied as real characters, or saved as a .txt file or a web page with its colors, to paste into a message or a README. All free; 76 of the styles and 24 of the presets need Pro to export, and you can try them as much as you like first.',
+        try: { type: 'link', href: '/edit?sample', label: 'Open Edit' },
+      },
+    ],
+  },
+  {
     id: '2026-11-19-storm',
     date: '2026-11-19',
     title: 'Storm and Dune: weather and desert sand that move',

@@ -3,6 +3,7 @@
 
 import { defaultState } from '../state.js';
 import { Develop } from './develop.js';
+import { artDefaults, hydrateArt } from './art/data.js';
 
 export const EDIT_VERSION = 2;
 
@@ -51,6 +52,8 @@ export function editDefaults() {
       map: '', mapColors: [], mapAmount: 0.6,
     },
     video: { start: 0, end: 0, speed: 1, volume: 1, muted: false },
+    // Stylize: an art style over the finished picture, and its finish (js/edit/art).
+    art: artDefaults(),
   };
 }
 
@@ -59,6 +62,10 @@ export function hydrateEdit(raw) {
   const d = editDefaults();
   if (!raw || typeof raw !== 'object') return d;
   for (const sec of Object.keys(d)) {
+    if (sec === 'art') {
+      d.art = hydrateArt(raw.art);
+      continue;
+    }
     if (typeof d[sec] !== 'object') {
       if (typeof raw[sec] === typeof d[sec]) d[sec] = raw[sec];
       continue;
@@ -182,5 +189,5 @@ export function developSize(edit, srcW, srcH, long) {
 /** True when the settings change nothing about the picture's look (for "Edited" marks). */
 export function looksEdited(edit) {
   const d = editDefaults();
-  return ['light', 'color', 'detail', 'film', 'looks'].some((k) => JSON.stringify(edit[k]) !== JSON.stringify(d[k]));
+  return ['light', 'color', 'detail', 'film', 'looks', 'art'].some((k) => JSON.stringify(edit[k]) !== JSON.stringify(d[k]));
 }
