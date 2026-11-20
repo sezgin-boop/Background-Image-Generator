@@ -8,7 +8,7 @@ import { PALETTES, PALETTE_GROUPS, paletteCss } from '../../palettes.js';
 import { Stylize } from './stylize.js';
 import { STYLES, FAMILIES, styleById, withStyle, ANIM_PROGS, artCanMove } from './styles.js';
 import { ART_PRESETS, PRESET_GROUPS, presetById, withPreset, presetIsPro } from './presets.js';
-import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn, AREAS, areaOn, areaByDepth, BLENDS } from './data.js';
+import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn, AREAS, areaOn, areaByDepth, needsDepth, lightPts, BLENDS } from './data.js';
 import { depthState, onDepth, retryDepth } from './depth.js';
 import { selectState, onSelect, selectUi, parsePts } from './select.js';
 
@@ -474,6 +474,8 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
         select(store, { path: 'art.bg', label: 'Behind', options: BG_MODES, hint: 'What shows between the marks' }),
         S('bgAmount', CONTROLS.bgAmount[0], 0, 1, 0.01, { when: (s) => A(s).bg === 'dim' || A(s).bg === 'blur' }),
         S('bgSoft', CONTROLS.bgSoft[0], 0, 1, 0.01, { when: (s) => A(s).bg === 'blur' }),
+        S('markGlow', CONTROLS.markGlow[0], 0, 1, 0.01, { hint: CONTROLS.markGlow[4] }),
+        S('markSplit', CONTROLS.markSplit[0], 0, 1, 0.01, { hint: CONTROLS.markSplit[4] }),
         select(store, { path: 'art.blend', label: 'Blend', options: BLENDS, hint: 'How the marks are laid over what is behind: Screen, Lighter and Color dodge make them glow over a picture' }),
         S('markOpacity', CONTROLS.markOpacity[0], 0, 1, 0.01, { hint: CONTROLS.markOpacity[4] }),
         S('coverage', CONTROLS.coverage[0], 0.05, 1, 0.01, { hint: CONTROLS.coverage[4], when: () => ['glyph', 'cell', 'shape'].includes(st.prog) }),
@@ -655,7 +657,11 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
           const k = sl.subject;
           const traced = k.status === 'ready';
           status = d.status === 'error' ? 'error' : d.status === 'working' || k.status === 'working' ? 'working' : d.status === 'ready' ? 'ready' : 'none';
-          text = d.status === 'working' ? (d.progress > 0 && d.progress < 0.99 ? `Downloading the AI model, ${Math.round(d.progress * 100)}% (about 27 MB, once)…` : 'Finding what is near and what is far…')
+          if (!areaByDepth(a)) {
+            status = d.status === 'error' ? 'error' : d.status === 'working' ? 'working' : d.status === 'ready' ? 'ready' : 'none';
+            text = d.status === 'working' ? (d.progress > 0 && d.progress < 0.99 ? `Downloading the AI model, ${Math.round(d.progress * 100)}% (about 27 MB, once)…` : 'Finding what is near and what is far…')
+              : d.status === 'error' ? `The AI couldn’t run here: ${d.error}` : d.status === 'ready' ? 'Depth found.' : 'The AI works out the depth of your picture, in your browser.';
+          } else text = d.status === 'working' ? (d.progress > 0 && d.progress < 0.99 ? `Downloading the AI model, ${Math.round(d.progress * 100)}% (about 27 MB, once)…` : 'Finding what is near and what is far…')
             : d.status === 'error' ? `The AI couldn’t run here: ${d.error}`
               : k.status === 'working' ? (sl.progress > 0 && sl.progress < 0.99 ? `Tracing its edges: downloading, ${Math.round(sl.progress * 100)}% (about 14 MB, once)…` : 'Tracing its edges…')
                 : d.status === 'ready' ? (traced ? 'Found and traced. Depth cut takes in more or less. Not right? Use Selection and click what you want.' : 'Found by depth. Depth cut takes in more or less; for exact edges, use Selection and click what you want.')
@@ -669,8 +675,8 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
       };
       // Selecting on the picture: on or off, adding or taking away, and starting over.
       const pickLabel = h('span', null, 'Select on the picture');
-      const pickBtn = h('button', { type: 'button', class: 'btn ed-pick-btn', onclick: () => selectUi.set({ on: !selectUi.on }) }, icon('target', 15), pickLabel);
-      const modeBtns = [['add', 'Add'], ['remove', 'Remove']].map(([m, label]) => h('button', { type: 'button', class: 'seg-btn', 'data-sm': m, onclick: () => selectUi.set({ mode: m, on: true }) }, label));
+      const pickBtn = h('button', { type: 'button', class: 'btn ed-pick-btn', onclick: () => selectUi.set({ on: !(selectUi.on && selectUi.kind === 'select'), kind: 'select' }) }, icon('target', 15), pickLabel);
+      const modeBtns = [['add', 'Add'], ['remove', 'Remove']].map(([m, label]) => h('button', { type: 'button', class: 'seg-btn', 'data-sm': m, onclick: () => selectUi.set({ mode: m, on: true, kind: 'select' }) }, label));
       const modeSeg = h('div', { class: 'segmented ed-pick-mode' }, modeBtns);
       const undoPt = h('button', { type: 'button', class: 'btn small', title: 'Take back the last click', onclick: () => {
         const pts = parsePts(A(store.state).areaPts);
@@ -680,10 +686,47 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
       const clearPts = h('button', { type: 'button', class: 'btn small', onclick: () => store.set('art.areaPts', '') }, icon('close', 14), 'Clear');
       const pickBox = h('div', { class: 'ed-pick' }, pickBtn, modeSeg, h('div', { class: 'ed-pick-row' }, undoPt, clearPts),
         h('p', { class: 'note' }, 'Click the picture to pick a thing; click again to add more. Remove, or Alt-click, takes parts away.'));
+      // Brush: paint where the style shows.
+      const brushLabel = h('span', null, 'Paint on the picture');
+      const brushBtn = h('button', { type: 'button', class: 'btn ed-pick-btn', onclick: () => selectUi.set({ on: !(selectUi.on && selectUi.kind === 'paint'), kind: 'paint' }) }, icon('brush', 15), brushLabel);
+      const brushModes = [['add', 'Paint'], ['remove', 'Erase']].map(([m, label]) => h('button', { type: 'button', class: 'seg-btn', 'data-bm': m, onclick: () => selectUi.set({ mode: m, on: true, kind: 'paint' }) }, label));
+      const brushSize = h('input', { type: 'range', min: '0.02', max: '0.5', step: '0.01', value: String(selectUi.brush), class: 'ed-brush-size', 'aria-label': 'Brush size' });
+      brushSize.addEventListener('input', () => {
+        selectUi.brush = Number(brushSize.value);
+      });
+      const clearBrush = h('button', { type: 'button', class: 'btn small', onclick: () => {
+        store.set('art.areaPaint', '');
+        store.commit?.();
+      } }, icon('close', 14), 'Clear');
+      const brushBox = h('div', { class: 'ed-pick' }, brushBtn, h('div', { class: 'segmented ed-pick-mode' }, brushModes),
+        h('label', { class: 'ed-brush-row' }, h('span', null, 'Brush size'), brushSize), h('div', { class: 'ed-pick-row' }, clearBrush),
+        h('p', { class: 'note' }, 'Drag on the picture to paint where the style shows. Erase, or hold Alt, takes it away.'));
+      // Lights: placed on the picture, they brighten it there before the style reads it.
+      const lightLabel = h('span', null, 'Add a light');
+      const lightBtn = h('button', { type: 'button', class: 'btn ed-pick-btn', onclick: () => selectUi.set({ on: !(selectUi.on && selectUi.kind === 'light'), kind: 'light' }) }, icon('sun', 15), lightLabel);
+      const clearLights = h('button', { type: 'button', class: 'btn small', onclick: () => {
+        store.set('art.areaLights', '');
+        store.commit?.();
+      } }, icon('close', 14), 'Remove the lights');
+      const lightBox = h('div', { class: 'ed-pick' }, lightBtn, h('div', { class: 'ed-pick-row' }, clearLights),
+        h('p', { class: 'note' }, 'Click the picture to place a light, up to 4. The style reads the brighter picture, so letters and dots gather round each light.'));
       const showPick = () => {
-        pickBtn.classList.toggle('active', selectUi.on);
-        pickLabel.textContent = selectUi.on ? 'Done selecting' : 'Select on the picture';
+        const selecting = selectUi.on && selectUi.kind === 'select';
+        pickBtn.classList.toggle('active', selecting);
+        pickLabel.textContent = selecting ? 'Done selecting' : 'Select on the picture';
         modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.sm === selectUi.mode));
+        // The brush.
+        const painting = selectUi.on && selectUi.kind === 'paint';
+        brushBtn.classList.toggle('active', painting);
+        brushLabel.textContent = painting ? 'Done painting' : 'Paint on the picture';
+        brushModes.forEach((b) => b.classList.toggle('active', b.dataset.bm === selectUi.mode));
+        clearBrush.disabled = !A(store.state).areaPaint;
+        // The lights.
+        const lighting = selectUi.on && selectUi.kind === 'light';
+        lightBtn.classList.toggle('active', lighting);
+        const nl = lightPts(A(store.state)).length;
+        lightLabel.textContent = lighting ? 'Done placing lights' : nl ? `Add a light (${nl} of 4)` : 'Add a light';
+        clearLights.disabled = !nl;
         const n = parsePts(A(store.state).areaPts).length;
         undoPt.disabled = !n;
         clearPts.disabled = !n;
@@ -691,8 +734,8 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
       if (pickSub) selectUi.subs.delete(pickSub);
       pickSub = showPick;
       selectUi.subs.add(showPick);
-      const onSeg = segmented(store, { path: 'art.area', label: 'On', options: AREAS.slice(0, 4), hint: 'All over the picture, on the subject or behind it (found by AI), or on what you select' });
-      const shapeSeg = segmented(store, { path: 'art.area', label: 'In a shape', options: AREAS.slice(4), hint: 'Only on one side of a line, in a circle or in a band' });
+      const onSeg = segmented(store, { path: 'art.area', label: 'On', options: AREAS.slice(0, 5), hint: 'All over the picture, on the subject or behind it (found by AI), on what you select, or where you paint' });
+      const shapeSeg = segmented(store, { path: 'art.area', label: 'In a shape', options: AREAS.slice(5), hint: 'Only on one side of a line, in a circle or in a band' });
       onSeg.el.classList.add('ed-where-on');
       // By light: everywhere, or only where the picture is light (the look of light itself turning
       // into letters or dots while the rest of the photo stays), or only in its shadows.
@@ -717,8 +760,9 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
         lightSeg,
         S('lights', 'Brighter than', 0.05, 0.95, 0.01, { when: (x) => A(x).lights > 0, hint: 'How bright a part must be for the style to show there (darker than, for Shadows)' }),
         S('lightsSoft', 'Soft edge', 0, 1, 0.01, { when: (x) => A(x).lights > 0 }),
-        custom(aiBox, { when: (x) => areaByDepth(A(x)) || sel(x), sync: () => showAi?.() }),
+        custom(aiBox, { when: (x) => needsDepth(A(x)) || sel(x), sync: () => showAi?.() }),
         custom(pickBox, { when: sel, sync: showPick }),
+        custom(brushBox, { when: (x) => A(x).area === 'paint', sync: showPick }),
         AS('areaCut', 'Depth cut', -0.45, 0.45, 0.01, { when: (x) => areaByDepth(A(x)), hint: 'Move the cut nearer (less is the subject) or farther (more is the subject)' }),
         AS('areaX', 'Across', 0, 1, 0.01, { when: shaped, hint: 'Where it is, from left to right' }),
         AS('areaY', 'Down', 0, 1, 0.01, { when: shaped, hint: 'Where it is, from top to bottom' }),
@@ -728,9 +772,30 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
         toggle(store, { path: 'art.areaFlip', label: 'Flip', hint: 'The other side of the line, or outside the area', when: shaped }),
         S('rest', 'Darken the rest', 0, 1, 0.01, { when: (x) => on(x) || A(x).lights > 0, hint: 'Where the style doesn’t show, the picture goes darker, so the style stands out' }),
         toggle(store, { path: 'art.areaFlip', label: 'Outside the selection', hint: 'The style on everything but what you picked', when: sel }),
+        toggle(store, { path: 'art.areaFlip', label: 'Outside the painted part', hint: 'The style on everything but what you painted', when: (x) => A(x).area === 'paint' }),
       ] });
       list.push({ el: s.el });
       inside.push(...s.controls);
+      // Depth: fog, the style fading with distance, and a sway as if the picture had depth.
+      const ds = section({ id: 'art-depth', title: 'Depth', open: false, items: [
+        note('The AI works out how near each part of your picture is (in your browser), then:'),
+        AS('areaFall', 'Fade with distance', 0, 1, 0.01, { hint: 'The style is strongest on what is near, and fades on what is far' }),
+        AS('areaFog', 'Fog', 0, 1, 0.01, { hint: 'What is far fades into a color' }),
+        color(store, { path: 'art.areaFogColor', label: 'Fog color', when: (x) => A(x).areaFog > 0 }),
+        AS('areaPara', 'Parallax', 0, 1, 0.01, { hint: 'Near things sway more than far ones, as if the picture had depth. It moves: switch to Motion and export a loop' }),
+        note('Parallax moves: pick Motion at the top, and export “Loop (MP4)” to keep it.', { when: (x) => A(x).areaPara > 0 }),
+      ] });
+      list.push({ el: ds.el });
+      inside.push(...ds.controls);
+      // Lights.
+      const ls = section({ id: 'art-lights', title: 'Lights', open: false, items: [
+        custom(lightBox, { sync: showPick }),
+        AS('areaLightSize', 'Size', 0, 1, 0.01, { when: (x) => lightPts(A(x)).length > 0 }),
+        AS('areaLightAmount', 'Brightness', 0, 2, 0.01, { when: (x) => lightPts(A(x)).length > 0 }),
+        color(store, { path: 'art.areaLightColor', label: 'Color', when: (x) => lightPts(A(x)).length > 0 }),
+      ] });
+      list.push({ el: ls.el });
+      inside.push(...ls.controls);
     }
     for (const item of st.ui) list.push(...controlsFor(item, st));
     if (st.prog === 'glyph') {
@@ -797,6 +862,9 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
       F('fxGrain', 'Grain', 0, 1),
       F('fxNoise', 'Static', 0, 1),
       F('fxDust', 'Dust and scratches', 0, 1),
+      F('fxDiffuse', 'Diffuse', 0, 1, 0.01, { hint: 'Pixels scattered a little, like ground glass' }),
+      F('fxFragment', 'Fragment', 0, 1, 0.01, { hint: 'Four copies of the picture, a little apart' }),
+      F('fxThreshold', 'Threshold', 0, 0.95, 0.01, { hint: 'Black or white, nothing between (0: off)' }),
       F('fxFrame', 'White border', 0, 1),
     ]),
     fsec('color', 'Color', [

@@ -130,7 +130,11 @@ export const subjectMap = () => (kinds.subject.status === 'ready' ? kinds.subjec
 /** Selecting on the picture now (clicks add points), and whether a click adds or takes away. */
 export const selectUi = {
   on: false,
+  // What a click or a drag on the picture does while it is on: 'select' (points for the AI),
+  // 'light' (places a light), 'paint' (paints the brush mask).
+  kind: 'select',
   mode: 'add',
+  brush: 0.12,
   subs: new Set(),
   set(patch) {
     Object.assign(this, patch);

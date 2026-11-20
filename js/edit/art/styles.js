@@ -321,7 +321,7 @@ export function artCanMove(art) {
   const st = styleById(art.style);
   const anim = st && ANIM_PROGS.includes(st.prog) && art.anim !== 'none';
   const own = !!st?.moves && art.animSpeed > 0;
-  return anim || own || art.fxGlitch > 0 || art.fxJitter > 0 || art.fxRoll > 0 || art.fxFlicker > 0;
+  return anim || own || art.fxGlitch > 0 || art.fxJitter > 0 || art.fxRoll > 0 || art.fxFlicker > 0 || art.areaPara > 0;
 }
 
 /** True when the picture moves on its own with these settings (so the preview keeps drawing). */

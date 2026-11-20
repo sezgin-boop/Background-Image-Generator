@@ -36,7 +36,8 @@ import { artDefaults } from './art/data.js';
 import { createArtView } from './art/panel.js';
 import { requestDepth, onDepth, depthFor } from './art/depth.js';
 import { requestSelection, requestSubject, onSelect, selectUi, keepFor, parsePts, formatPts } from './art/select.js';
-import { areaByDepth } from './art/data.js';
+import { areaByDepth, needsDepth, lightPts } from './art/data.js';
+import { paint } from './art/paint.js';
 import { createUnlock } from '../ui/pro-unlock.js';
 import { SAMPLES, sampleUrl, sampleThumb, sampleById } from './samples.js';
 import { track } from '../track.js';
@@ -515,15 +516,16 @@ async function main() {
       if (fresh && !comparing) {
         const key = `${mediaSerial}:${JSON.stringify(e.frame)}`;
         keepFor(key);
+        if (needsDepth(e.art)) requestDepth(canvas, key);
         if (areaByDepth(e.art)) {
-          requestDepth(canvas, key);
           const dm = depthFor(key);
           if (dm) requestSubject(canvas, key, dm, dm.auto + (e.art.areaCut || 0));
         } else if (e.art.area === 'select') requestSelection(canvas, key, e.art.areaPts);
+        else if (e.art.area === 'paint') paint.load(e.art.areaPaint, view.w / Math.max(1, view.h));
       }
       try {
         // (What is read from the picture once, its levels and a palette taken from it, is read again when its light or color changes.)
-        s.render(fresh ? canvas : null, e.art, { width: view.w, height: view.h, time: artTime, showMask: selectUi.on && !comparing, id: `${mediaSerial}:${JSON.stringify([e.light, e.color, e.film.stock, e.film.lut, e.looks.map, e.frame.fit])}` });
+        s.render(fresh ? canvas : null, e.art, { width: view.w, height: view.h, time: artTime, showMask: selectUi.on && selectUi.kind !== 'light' && !comparing, id: `${mediaSerial}:${JSON.stringify([e.light, e.color, e.film.stock, e.film.lut, e.looks.map, e.frame.fit])}` });
       } catch (err) {
         console.error(err);
       }
@@ -610,32 +612,76 @@ async function main() {
   const ptsLayer = h('div', { class: 'ed-pts', 'aria-hidden': 'true' });
   frameBox.append(ptsLayer);
   let lastArea = store.state.art.area;
+  // (Selecting points for the AI, placing lights, or painting the brush mask: see selectUi.kind.)
+  const picking = (a) => selectUi.on && panels.view === 'art' && !!media && (selectUi.kind === 'light' || a.area === (selectUi.kind === 'paint' ? 'paint' : 'select'));
   const syncPick = () => {
     const a = store.state.art;
-    const on = selectUi.on && a.area === 'select' && panels.view === 'art' && !!media;
+    const on = picking(a);
     if (selectUi.on && !on) selectUi.set({ on: false });
     document.body.classList.toggle('ed-selecting', on);
-    ptsLayer.hidden = !on;
-    if (on) ptsLayer.replaceChildren(...parsePts(a.areaPts).map((p) => h('i', { class: p[2] ? 'add' : 'remove', style: `left:${p[0] * 100}%;top:${p[1] * 100}%` })));
+    document.body.classList.toggle('ed-painting', on && selectUi.kind === 'paint');
+    // The lights show as dots whenever Stylize is open (they can be seen and cleared); the AI's points only while selecting.
+    const dots = [];
+    if (on && selectUi.kind === 'select') dots.push(...parsePts(a.areaPts).map((p) => h('i', { class: p[2] ? 'add' : 'remove', style: `left:${p[0] * 100}%;top:${p[1] * 100}%` })));
+    if (on && selectUi.kind === 'light') dots.push(...lightPts(a).map((p) => h('i', { class: 'light', style: `left:${p[0] * 100}%;top:${p[1] * 100}%` })));
+    ptsLayer.hidden = !dots.length;
+    ptsLayer.replaceChildren(...dots);
     dirty = true;
   };
   selectUi.subs.add(syncPick);
+  paint.onChange(() => {
+    dirty = true;
+  });
+  const spot = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+  };
   canvas.addEventListener('click', (e) => {
     const a = store.state.art;
-    if (!media || !selectUi.on || a.area !== 'select' || panels.view !== 'art') return;
-    const r = canvas.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    const y = (e.clientY - r.top) / r.height;
+    if (!picking(a) || selectUi.kind === 'paint') return;
+    const [x, y] = spot(e);
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    if (selectUi.kind === 'light') {
+      // Up to four lights: a fifth takes the place of the first.
+      const pts = [...lightPts(a), [x, y]].slice(-4);
+      store.set('art.areaLights', pts.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(';'));
+      return;
+    }
     const take = selectUi.mode === 'remove' || e.altKey || e.shiftKey;
     store.set('art.areaPts', formatPts([...parsePts(a.areaPts), [x, y, take ? 0 : 1]]));
   });
+  // The brush: drag on the picture to paint where the style shows (Erase, or Alt, takes it away).
+  let brushAt = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!picking(store.state.art) || selectUi.kind !== 'paint') return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    paint.load(store.state.art.areaPaint, view.w / Math.max(1, view.h));
+    brushAt = spot(e);
+    paint.stroke(brushAt[0], brushAt[1], brushAt[0], brushAt[1], selectUi.brush, selectUi.mode === 'remove' || e.altKey);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!brushAt) return;
+    const p = spot(e);
+    paint.stroke(brushAt[0], brushAt[1], p[0], p[1], selectUi.brush, selectUi.mode === 'remove' || e.altKey);
+    brushAt = p;
+  });
+  const endBrush = () => {
+    if (!brushAt) return;
+    brushAt = null;
+    store.set('art.areaPaint', paint.url());
+    store.commit?.();
+  };
+  canvas.addEventListener('pointerup', endBrush);
+  canvas.addEventListener('pointercancel', endBrush);
   store.subscribe((s, info) => {
     dirty = true;
     if (s.art.area !== lastArea) {
-      if (s.art.area === 'select' && !parsePts(s.art.areaPts).length) selectUi.set({ on: true });
+      if (s.art.area === 'select' && !parsePts(s.art.areaPts).length) selectUi.set({ on: true, kind: 'select' });
+      if (s.art.area === 'paint') selectUi.set({ on: true, kind: 'paint', mode: 'add' });
       lastArea = s.art.area;
     }
+    if (s.art.area === 'paint') paint.load(s.art.areaPaint, view.w / Math.max(1, view.h));
     syncPick();
     if (info.path === '#history' || info.path === '*' || info.path === 'open') write(KEY, JSON.stringify(s));
     if (info.path === 'format' || info.path === '*' || info.path === 'frame.turn' || info.path === 'open') layout();
@@ -763,14 +809,14 @@ async function main() {
   // ---- Export
   // ---- Sharing what was made on the community's wall (functions/api/community, kind "made"): the
   // picture as it is shown, and the look that made it, so others can try the look on their photo.
-  const LOOK_SKIP = ['areaPts', 'play', 'freeze', 'preset'];
+  const LOOK_SKIP = ['areaPts', 'areaPaint', 'areaLights', 'play', 'freeze', 'preset'];
   const encodeLook = (art) => {
     const out = {};
     const d = hydrateArt(null);
     // (Only what differs from a fresh start: short, and it grows with new settings by itself.)
     for (const k of Object.keys(d)) if (!LOOK_SKIP.includes(k) && JSON.stringify(art[k]) !== JSON.stringify(d[k])) out[k] = art[k];
     // A selection made by clicking belongs to this picture: the look goes out all over.
-    if (out.area === 'select') delete out.area;
+    if (out.area === 'select' || out.area === 'paint') delete out.area;
     const bytes = new TextEncoder().encode(JSON.stringify(out));
     let bin = '';
     for (const b of bytes) bin += String.fromCharCode(b);

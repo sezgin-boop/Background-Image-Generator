@@ -325,6 +325,15 @@ uniform vec4 u_area2;
 uniform sampler2D u_depth;  // how near each part is (Subject, Background): larger is nearer
 uniform vec4 u_area3;       // the cut, its softness, the depth map's width and height
 uniform float u_rest;       // the picture where the style doesn't show, this much darker
+uniform sampler2D u_depth2; // how near each part is, for fog and falloff (larger is nearer)
+uniform vec4 u_dfx;         // fog, falloff, 1 when there is a depth map, _
+uniform vec3 u_fogc;
+uniform vec2 u_mk;          // glow on the marks alone, their colors pulled apart
+/** What lies behind the marks, read soft: the paper, or the picture as it is dimmed behind them. */
+vec3 baseAt(vec2 P, float lod) {
+  int bm = int(u_bg.x + 0.5);
+  return bm == 1 || bm == 2 ? rawLod(P, lod) * u_bg.y : u_paper;
+}
 uniform vec4 u_area4;       // only on the lights: threshold (0: everywhere), soft edge, flipped (shadows), how smooth (lod)
 float nearAt(vec2 uv) { return smoothstep(u_area3.x - u_area3.y, u_area3.x + u_area3.y, texture(u_depth, uv).r); }
 void main() {
@@ -366,6 +375,8 @@ void main() {
     }
     if (u_area2.z > 0.5) m = 1.0 - m;
   }
+  // Falloff: the style fades with distance.
+  if (u_dfx.z > 0.5 && u_dfx.y > 0.0) m *= mix(1.0, smoothstep(0.05, 0.85, texture(u_depth2, P / u_res).r), u_dfx.y);
   // Only on the lights (or the shadows): where the picture, read a little soft so marks aren't cut
   // through, is lighter than the threshold.
   if (u_area4.x > 0.0) {
@@ -374,8 +385,24 @@ void main() {
     float lm = smoothstep(u_area4.x - u_area4.y, u_area4.x + u_area4.y, l);
     m *= u_area4.z > 0.5 ? 1.0 - lm : lm;
   }
-  vec4 st = texture(u_m, gl_FragCoord.xy / u_res);
+  vec2 uvm = gl_FragCoord.xy / u_res;
+  vec4 st = texture(u_m, uvm);
+  // The marks' colors pulled apart sideways.
+  if (u_mk.y > 0.0) {
+    vec2 sd = vec2(u_mk.y * 0.005, 0.0);
+    st.r = texture(u_m, uvm + sd).r;
+    st.b = texture(u_m, uvm - sd).b;
+  }
+  // A glow round the marks alone: what they add over what is behind them, read soft, laid back on.
+  if (u_mk.x > 0.0) {
+    vec3 g = max(textureLod(u_m, uvm, 2.5).rgb - baseAt(P, 2.5), 0.0) * 0.5
+      + max(textureLod(u_m, uvm, 4.0).rgb - baseAt(P, 4.0), 0.0) * 0.32
+      + max(textureLod(u_m, uvm, 5.5).rgb - baseAt(P, 5.5), 0.0) * 0.18;
+    st.rgb += g * u_mk.x * 2.2;
+  }
   o = mix(vec4(c0 * (1.0 - u_rest), 1.0), st, m);
+  // Fog: what is far fades into a color.
+  if (u_dfx.z > 0.5 && u_dfx.x > 0.0) o.rgb = mix(o.rgb, u_fogc, clamp(u_dfx.x * 1.2 * pow(1.0 - texture(u_depth2, P / u_res).r, 1.4), 0.0, 1.0));
   // While selecting (u_area2.w): what is picked, tinted, with a light line round it.
   if (u_area2.w > 0.5) {
     float edge = 1.0 - smoothstep(0.0, 0.5, abs(picked - 0.5) * 2.0 + 0.02);
@@ -396,6 +423,11 @@ out vec4 o;
 uniform sampler2D u_src0;
 uniform vec2 u_res;
 uniform vec4 u_streak;
+uniform vec4 u_lights[4];  // lights placed on the picture: x, y (0..1, from the top left), 1 when on, _
+uniform vec2 u_lite;       // their size, their brightness
+uniform vec3 u_litec;
+uniform sampler2D u_depth2;
+uniform vec3 u_para;       // parallax: amount, seconds, 1 when there is a depth map
 uniform vec2 u_from;       // how light a part must be to send out a streak: from, to (in the picture's own range)
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash(vec2 p) {
@@ -409,29 +441,44 @@ vec3 lights(vec2 uv, float lod) {
 }
 void main() {
   vec2 uv = gl_FragCoord.xy / u_res;
-  vec3 c = texture(u_src0, uv).rgb;
   float U = min(u_res.x, u_res.y);
-  vec2 dir = vec2(cos(u_streak.z), sin(u_streak.z));
-  float len = (0.03 + 0.45 * u_streak.y) * U;
-  vec2 perp = vec2(-dir.y, dir.x) * (0.004 * U) * u_streak.w;
-  float lod = 1.0 + 2.0 * u_streak.y;
-  vec3 acc = vec3(0.0);
-  float ws = 0.0;
-  float jit = hash(gl_FragCoord.xy);
-  for (int i = 0; i < 28; i++) {
-    float f = (float(i) + jit) / 28.0;
-    // The light that reaches here left from behind (against the direction), fading as it goes.
-    vec2 q = (gl_FragCoord.xy - dir * len * f) / u_res;
-    float w = pow(1.0 - f, 1.6);
-    vec3 l = vec3(lights(q + perp / u_res, lod).r, lights(q, lod).g, lights(q - perp / u_res, lod).b);
-    acc += l * w;
-    ws += w;
+  // Parallax: near things sway more than far ones, as if the picture had depth.
+  if (u_para.x > 0.0 && u_para.z > 0.5) {
+    float dn = texture(u_depth2, uv).r - 0.45;
+    uv += dn * u_para.x * 0.035 * vec2(sin(u_para.y * 0.9), 0.6 * cos(u_para.y * 0.7));
   }
-  acc /= ws;
-  // Laid over like light (screen), so it never burns out flat.
-  // Laid over like light: mostly where it is darker than the streak (so what is light already stays as it is).
-  vec3 sk = clamp(acc * (1.0 + 1.5 * u_streak.x) * u_streak.x * 1.7, 0.0, 1.0);
-  c = mix(max(c, sk), 1.0 - (1.0 - c) * (1.0 - sk), 0.3);
+  vec3 c = texture(u_src0, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
+  vec2 px = uv * u_res;
+  if (u_streak.x > 0.0) {
+    vec2 dir = vec2(cos(u_streak.z), sin(u_streak.z));
+    float len = (0.03 + 0.45 * u_streak.y) * U;
+    vec2 perp = vec2(-dir.y, dir.x) * (0.004 * U) * u_streak.w;
+    float lod = 1.0 + 2.0 * u_streak.y;
+    vec3 acc = vec3(0.0);
+    float ws = 0.0;
+    float jit = hash(gl_FragCoord.xy);
+    for (int i = 0; i < 28; i++) {
+      float f = (float(i) + jit) / 28.0;
+      // The light that reaches here left from behind (against the direction), fading as it goes.
+      vec2 q = (px - dir * len * f) / u_res;
+      float w = pow(1.0 - f, 1.6);
+      vec3 l = vec3(lights(q + perp / u_res, lod).r, lights(q, lod).g, lights(q - perp / u_res, lod).b);
+      acc += l * w;
+      ws += w;
+    }
+    acc /= ws;
+    // Laid over like light: mostly where it is darker than the streak (so what is light already stays as it is).
+    vec3 sk = clamp(acc * (1.0 + 1.5 * u_streak.x) * u_streak.x * 1.7, 0.0, 1.0);
+    c = mix(max(c, sk), 1.0 - (1.0 - c) * (1.0 - sk), 0.3);
+  }
+  // Lights placed on the picture: each lifts what is round it, and adds a little of its own color.
+  for (int i = 0; i < 4; i++) {
+    if (u_lights[i].z < 0.5) continue;
+    float d = length(px - u_lights[i].xy * u_res) / U;
+    float r = 0.04 + u_lite.x * 0.7;
+    float f = exp(-d * d / (r * r * 0.5));
+    c += u_litec * f * u_lite.y * (0.22 + c * 1.5);
+  }
   o = vec4(c, 1.0);
 }`;
 
@@ -447,6 +494,7 @@ uniform vec2 u_res;
 uniform float u_px;
 uniform float u_t;
 uniform vec4 u_fx[9];
+uniform vec4 u_fx2;        // threshold, diffuse, fragment, _
 // [0] bloom, bloom size, chroma, rgb split   [1] scan lines, scan size, curve, mask
 // [2] vignette, grain, noise, glitch         [3] jitter, pixelate, dot grid, sharpen
 // [4] blur, posterize, flicker, roll         [5] interlace, dust, tint amount, hue
@@ -503,6 +551,8 @@ void main() {
     float n = max(2.0, floor(u_fx[3].y * 40.0 * u_px));
     uv = (floor(uv * u_res / n) + 0.5) * n / u_res;
   }
+  // Diffuse: every pixel takes a neighbor's place, at random (ground glass).
+  if (u_fx2.y > 0.0) uv += (vec2(hash(gl_FragCoord.xy), hash(gl_FragCoord.xy + 17.3)) - 0.5) * u_fx2.y * 0.03;
   float lod = u_fx[4].x > 0.0 ? u_fx[4].x * 6.0 : 0.0;
   // Color fringes (from the middle outward) and the three colors pulled apart sideways.
   vec2 dirC = (uv - 0.5) * u_fx[0].z * 0.03;
@@ -512,6 +562,11 @@ void main() {
   if (u_fx[0].z > 0.0 || u_fx[0].w > 0.0) {
     c.r = pick(uv + dirC + dirS, lod).r;
     c.b = pick(uv - dirC - dirS, lod).b;
+  }
+  // Fragment: four copies of the picture, a little apart, laid together.
+  if (u_fx2.z > 0.0) {
+    vec2 fd = vec2(u_fx2.z * 0.014) * vec2(1.0, u_res.x / u_res.y);
+    c = (pick(uv + fd, lod).rgb + pick(uv - fd, lod).rgb + pick(uv + vec2(fd.x, -fd.y), lod).rgb + pick(uv + vec2(-fd.x, fd.y), lod).rgb) * 0.25;
   }
   // Sharpen.
   if (u_fx[3].w > 0.0) c += (c - pick(uv, 1.6).rgb) * u_fx[3].w * 1.6;
@@ -523,6 +578,8 @@ void main() {
     c += bl * smoothstep(0.25, 0.9, luma(bl) * 1.6) * u_fx[0].x * 1.3;
     c += pick(uv, 2.2).rgb * u_fx[8].x * 0.7;
   }
+  // Threshold: black or white, nothing between.
+  if (u_fx2.x > 0.0) c = vec3(smoothstep(u_fx2.x - 0.012, u_fx2.x + 0.012, luma(c)));
   // Fewer steps of each color.
   if (u_fx[4].y > 0.0) {
     float n = mix(24.0, 2.0, u_fx[4].y);
