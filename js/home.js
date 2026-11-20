@@ -18,6 +18,7 @@ import { canInstall, install, onInstallChange, offerBanner } from './app-install
 import { icon } from './ui/dom.js';
 import { staticThumb } from './preset-thumbs.js';
 import { track } from './track.js';
+import { createBeforeAfter } from './ui/before-after.js';
 
 markPro(); // members don't see the PRO badges
 
@@ -1903,6 +1904,33 @@ async function setupShowcase() {
 // ---- From the community: presets people published (functions/api/community), once there are a
 // few. Asked for when the section comes near, so the top of the page loads as fast as before.
 
+// ---- Edit › Stylize: a photo before and after a style, with a bar to drag and a chip for each
+// look. Made when the section comes near (its pictures are not asked for before); "Try it" opens
+// Edit on that photo with that look.
+function setupEditShow() {
+  const host = $('#edit-show');
+  if (!host) return;
+  const go = () => {
+    const show = createBeforeAfter({
+      more: '191 styles · 92 looks',
+      tryLabel: 'Try it in Edit',
+      onTry: (it) => {
+        track('home_editshow_try');
+        location.href = `/edit?sample=${it.sample}&${it.preset ? `preset=${it.preset}` : `style=${it.style}`}`;
+      },
+    });
+    host.append(show.el);
+    show.start();
+  };
+  if (!('IntersectionObserver' in window)) return go();
+  const io = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    io.disconnect();
+    go();
+  }, { rootMargin: '600px' });
+  io.observe(host);
+}
+
 const COMMUNITY_MIN = 4;
 function setupCommunity() {
   const section = $('#community-home');
@@ -1970,6 +1998,7 @@ function start() {
   setupNewsDialog();
   setupGallery();
   setupShowcase();
+  setupEditShow();
   setupCommunity();
   setupSale();
   // The pop-up card once they've scrolled a while: the holiday drop, a Pro deal, or "there are more".

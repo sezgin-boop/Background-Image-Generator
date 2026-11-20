@@ -6,6 +6,7 @@ import { artDefaults, FX_KEYS } from './data.js';
 import { styleById, withStyle } from './styles.js';
 
 export const PRESET_GROUPS = [
+  { id: 'glow', label: 'Glow' },
   { id: 'screens', label: 'Screens' },
   { id: 'type', label: 'Text' },
   { id: 'print', label: 'Print' },
@@ -17,6 +18,24 @@ export const PRESET_GROUPS = [
 
 export const ART_PRESETS = [];
 const add = (group, id, name, style, set = {}, o = {}) => ART_PRESETS.push({ id, name, group, style, set, ...o });
+
+// ---------------------------------------------------------------------------------------- glow
+// The photo stays, darker and moodier; its lights turn into letters, dots or crosses that glow and
+// smear into streaks. `OVER`: bright marks over the picture, dimmed under them, only where it is
+// light; the rest of the picture a little darker.
+const OVER = { bg: 'dim', bgAmount: 0.4, lights: 0.5, lightsSoft: 0.16, lift: 1, rest: 0.3 };
+const GLOW_CHARS = { chars: 'custom', text: ' .:x+X0S8#@' };
+add('glow', 'light-letters', 'Light letters', 'ascii-color', { ...OVER, ...GLOW_CHARS, font: 'bold', size: 12, aspect: 0.72, match: 0.25, p2: 1, sat: 0.6, bright: 0.25, rest: 0.45, fxStreak: 0.8, fxStreakLen: 0.55, fxStreakAngle: 180, fxStreakColor: 0.7, fxBloom: 0.5, fxBloomSize: 0.6, fxDots: 0.2, fxGrain: 0.08, fxVignette: 0.35 });
+add('glow', 'light-trails', 'Light trails', 'dream', { p1: 0.2, p2: 0.35, fxStreak: 0.9, fxStreakLen: 0.7, fxStreakAngle: 0, fxStreakColor: 1, fxBloom: 0.3, fxBloomSize: 0.7, fxChroma: 0.15, fxBright: -0.12, fxContrast: 0.15, fxGrain: 0.1, fxVignette: 0.4 });
+add('glow', 'glow-crosses', 'Glow crosses', 'plus', { ...OVER, lights: 0.45, bgAmount: 0.55, colorMode: 'source', blend: 'lighter', size: 16, p1: 0.78, p2: 0.05, angle: 0, sat: 1.3, rest: 0.45, fxBloom: 0.6, fxBloomSize: 0.55, fxVignette: 0.3 });
+add('glow', 'light-dots', 'Light dots', 'halftone-color', { ...OVER, lights: 0.48, bgAmount: 0.5, size: 9, blend: 'screen', angle: 0, p1: 0.9, p2: 0.3, sat: 1.25, rest: 0.1, fxBloom: 0.3, fxBloomSize: 0.4 });
+add('glow', 'amber-leds', 'Amber LEDs', 'halftone', { invert: false, ink: '#ffb347', paper: '#030201', angle: 0, size: 15, p1: 0.95, p2: 0, detail: 0.25, bright: 0.1, contrast: 0.5, fxBloom: 0.85, fxBloomSize: 0.5, fxGlow: 0.35, fxVignette: 0.3 });
+add('glow', 'glow-ascii', 'Glow ASCII', 'ascii-color', { ...GLOW_CHARS, font: 'bold', size: 14, aspect: 0.72, match: 0.2, p1: 1.2, p2: 1, sat: 1.1, bright: 0.35, contrast: 0.2, cover: 0.06, paper: '#000000', fxBloom: 0.9, fxBloomSize: 0.55, fxGlow: 0.6, fxBright: 0.1, fxContrast: 0.15 });
+add('glow', 'sky-letters', 'Sky letters', 'ascii-color', { ...OVER, ...GLOW_CHARS, lights: 0.55, lightsSoft: 0.3, bgAmount: 0.7, rest: 0, size: 10, aspect: 0.8, match: 0.2, scatter: 0.35, coverage: 0.6, blend: 'screen', p2: 1, sat: 0.8, fxBloom: 0.25, fxGrain: 0.12 });
+add('glow', 'night-screen', 'Night screen', 'dream', { p1: 0.15, p2: 0.4, fxDots: 0.55, fxStreak: 0.4, fxStreakLen: 0.3, fxStreakAngle: 90, fxBloom: 0.35, fxChroma: 0.3, fxNoise: 0.1, fxSat: 1.3, fxBright: -0.1, fxVignette: 0.55 });
+add('glow', 'star-shower', 'Star shower', 'starfield', { ...OVER, lights: 0.5, colorMode: 'source', blend: 'lighter', coverage: 0.7, size: 13, p1: 1.2, rest: 0.45, fxStreak: 0.8, fxStreakLen: 0.5, fxStreakAngle: 115, fxStreakColor: 0.8, fxBloom: 0.5, fxBloomSize: 0.6 }, { pro: true });
+add('glow', 'neon-rain', 'Neon rain', 'lines-v', { ...OVER, lights: 0.4, colorMode: 'source', size: 7, p1: 0.9, rest: 0.4, fxStreak: 0.85, fxStreakLen: 0.8, fxStreakAngle: 90, fxStreakColor: 0.6, fxBloom: 0.45, fxChroma: 0.2 }, { pro: true });
+add('glow', 'long-exposure', 'Long exposure', 'softblur', { p1: 0.05, fxStreak: 1, fxStreakLen: 1, fxStreakAngle: -20, fxStreakColor: 0.9, fxBloom: 0.25, fxBloomSize: 0.8, fxBright: -0.1, fxGrain: 0.15, fxVignette: 0.4 });
 
 // ------------------------------------------------------------------------------------- screens
 add('screens', 'terminal', 'Green terminal', 'ascii', { ink: '#42ff7b', paper: '#020a04', p4: 0.4, bright: 0.2, size: 13, fxBloom: 0.55, fxBloomSize: 0.5, fxScan: 0.35, fxScanSize: 0.25, fxCurve: 0.25, fxVignette: 0.4 });

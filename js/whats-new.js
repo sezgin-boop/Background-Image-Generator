@@ -7,11 +7,17 @@
 
 export const RELEASES = [
   {
-    id: '2026-11-20-edit-4',
+    id: '2026-11-20-edit-5',
     date: '2026-11-20',
     title: 'A new Edit: photos to start from, styles and settings side by side',
-    summary: 'In Edit, click anything on your photo and the AI selects all of it, so a style goes exactly there, on the subject or only behind it. Motion keeps the style’s look, with its settings right under the switch. The studio shows where you are at the top (Hueloop / Dither dots / Sage Waves), and the group opens all its presets. Edit opens on photos to try, and its styles have many more settings: where Pixel stretch starts and which way it runs, where the Mirror folds, the band, edge and lights of Tilt-shift, and for every style a Where setting that shows it only in part of the picture. The studio opens on a new animated loading screen. Edit opens on photos to try, with bigger tiles and the settings beside the picture. Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
+    summary: 'New Glow looks in Edit keep your photo and turn only its light into glowing letters, dots, crosses and long light trails. In Edit, click anything on your photo and the AI selects all of it, so a style goes exactly there, on the subject or only behind it. Motion keeps the style’s look, with its settings right under the switch. The studio shows where you are at the top (Hueloop / Dither dots / Sage Waves), and the group opens all its presets. Edit opens on photos to try, and its styles have many more settings: where Pixel stretch starts and which way it runs, where the Mirror folds, the band, edge and lights of Tilt-shift, and for every style a Where setting that shows it only in part of the picture. The studio opens on a new animated loading screen. Edit opens on photos to try, with bigger tiles and the settings beside the picture. Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 92 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
     items: [
+      {
+        icon: 'sparkles', tone: 'amber', title: 'Glow: the light in your photo becomes the art',
+        short: 'Eleven new looks keep the photo and turn only its light into glowing letters, dots, crosses and trails.',
+        text: 'Presets › Glow, first in the list: Light letters, Light trails, Glow crosses, Light dots, Amber LEDs, Glow ASCII, Sky letters, Night screen, Long exposure and more. The photo stays, a little darker, and only its bright parts turn into the style, glowing. Behind them are new settings every style has: By light (Everything, Lights or Shadows, with how bright and how soft), Darken the rest, Picture behind the marks, Blend (Screen, Lighter, Color dodge, Overlay), Mark opacity, Coverage and Brighten marks. And in Finish › Light, Light streaks: the lights smear one way like a long exposure, with length, angle and color fringes.',
+        try: { type: 'link', href: '/edit?sample=car&preset=light-letters', label: 'Try Light letters' },
+      },
       {
         icon: 'target', tone: 'pink', title: 'Select on the picture, like in Photoshop',
         short: 'Click a thing on your photo: the AI selects all of it, and the style goes only there.',
@@ -80,7 +86,7 @@ export const RELEASES = [
         try: { type: 'link', href: '/edit?sample', label: 'Try it on a sample' },
       },
       {
-        icon: 'sparkles', tone: 'pink', title: '81 presets',
+        icon: 'sparkles', tone: 'pink', title: '92 presets',
         short: 'Whole looks in one click: Green terminal, Arcade cabinet, Newspaper, Rental tape, Cathedral window.',
         text: 'A preset is a style with its settings tuned and a finish on top. Screens (Green terminal, Amber monitor, Digital rain, Arcade cabinet, LED billboard, Old TV), Text (Typewriter, Neon letters, Star map, Word poster), Print (Newspaper, Comic book, Riso zine, Banknote, Rubber stamp), Art (Oil on canvas, Pencil study, Cathedral window, Roman mosaic, Cut paper, Brick build), Retro (Pixel hero, Desktop 1984, Rental tape, Home movie, Instant photo, Thermal camera), Glitch (Signal lost, Moshed, Hologram, Cracked screen) and Dream (Rainy window, Underwater, Miniature world, Vaporwave, Mandala).',
         try: { type: 'link', href: '/edit?sample', label: 'Open Edit' },

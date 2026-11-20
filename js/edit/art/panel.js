@@ -8,7 +8,7 @@ import { PALETTES, PALETTE_GROUPS, paletteCss } from '../../palettes.js';
 import { Stylize } from './stylize.js';
 import { STYLES, FAMILIES, styleById, withStyle, ANIM_PROGS, artCanMove } from './styles.js';
 import { ART_PRESETS, PRESET_GROUPS, presetById, withPreset, presetIsPro } from './presets.js';
-import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn, AREAS, areaOn, areaByDepth } from './data.js';
+import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn, AREAS, areaOn, areaByDepth, BLENDS } from './data.js';
 import { depthState, onDepth, retryDepth } from './depth.js';
 import { selectState, onSelect, selectUi, parsePts } from './select.js';
 
@@ -473,6 +473,10 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
       return [
         select(store, { path: 'art.bg', label: 'Behind', options: BG_MODES, hint: 'What shows between the marks' }),
         S('bgAmount', CONTROLS.bgAmount[0], 0, 1, 0.01, { when: (s) => A(s).bg === 'dim' || A(s).bg === 'blur' }),
+        S('bgSoft', CONTROLS.bgSoft[0], 0, 1, 0.01, { when: (s) => A(s).bg === 'blur' }),
+        select(store, { path: 'art.blend', label: 'Blend', options: BLENDS, hint: 'How the marks are laid over what is behind: Screen, Lighter and Color dodge make them glow over a picture' }),
+        S('markOpacity', CONTROLS.markOpacity[0], 0, 1, 0.01, { hint: CONTROLS.markOpacity[4] }),
+        S('coverage', CONTROLS.coverage[0], 0.05, 1, 0.01, { hint: CONTROLS.coverage[4], when: () => ['glyph', 'cell', 'shape'].includes(st.prog) }),
       ];
     }
     if (item === 'colors') {
@@ -482,6 +486,7 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
         color(store, { path: 'art.ink', label: 'Ink', when: (s) => A(s).colorMode === 'mono' }),
         paletteBlock((s) => A(s).colorMode === 'palette'),
         mapBlock((s) => A(s).colorMode === 'map'),
+        S('lift', CONTROLS.lift[0], 0, 1, 0.01, { hint: CONTROLS.lift[4], when: (s) => A(s).colorMode === 'source' && st.prog !== 'glyph' && hasBg }),
         color(store, { path: 'art.paper', label: 'Paper', when: (s) => !hasBg || A(s).bg === 'paper' }),
         toggle(store, { path: 'art.invert', label: 'Invert', hint: 'Swap light and dark: marks where the picture is dark' }),
       ];
@@ -689,9 +694,29 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
       const onSeg = segmented(store, { path: 'art.area', label: 'On', options: AREAS.slice(0, 4), hint: 'All over the picture, on the subject or behind it (found by AI), or on what you select' });
       const shapeSeg = segmented(store, { path: 'art.area', label: 'In a shape', options: AREAS.slice(4), hint: 'Only on one side of a line, in a circle or in a band' });
       onSeg.el.classList.add('ed-where-on');
+      // By light: everywhere, or only where the picture is light (the look of light itself turning
+      // into letters or dots while the rest of the photo stays), or only in its shadows.
+      const lightBtns = [['all', 'Everything'], ['lights', 'Lights'], ['shadows', 'Shadows']].map(([v, label]) => h('button', { type: 'button', class: 'seg-btn', 'data-lv': v, onclick: () => {
+        const a = A(store.state);
+        if (v === 'all') store.setMany({ 'art.lights': 0, 'art.lightsFlip': false }, { path: 'art.lights' });
+        else {
+          const out = { 'art.lights': a.lights > 0 ? a.lights : 0.45, 'art.lightsFlip': v === 'shadows' };
+          // Marks over the picture itself, not over paper: that is what makes this look.
+          if (st.ui.includes('bg') && a.bg === 'paper') out['art.bg'] = 'picture';
+          store.setMany(out, { path: 'art.lights' });
+        }
+        store.commit?.();
+      } }, label));
+      const lightSeg = { el: h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label', title: 'Show the style only on the bright parts of the picture, or only on the dark ones' }, 'By light'), h('div', { class: 'segmented' }, lightBtns)), sync: (x) => {
+        const cur2 = A(x).lights > 0 ? (A(x).lightsFlip ? 'shadows' : 'lights') : 'all';
+        lightBtns.forEach((b) => b.classList.toggle('active', b.dataset.lv === cur2));
+      } };
       const s = section({ id: 'art-where', title: 'Where it shows', open: true, items: [
         onSeg,
         shapeSeg,
+        lightSeg,
+        S('lights', 'Brighter than', 0.05, 0.95, 0.01, { when: (x) => A(x).lights > 0, hint: 'How bright a part must be for the style to show there (darker than, for Shadows)' }),
+        S('lightsSoft', 'Soft edge', 0, 1, 0.01, { when: (x) => A(x).lights > 0 }),
         custom(aiBox, { when: (x) => areaByDepth(A(x)) || sel(x), sync: () => showAi?.() }),
         custom(pickBox, { when: sel, sync: showPick }),
         AS('areaCut', 'Depth cut', -0.45, 0.45, 0.01, { when: (x) => areaByDepth(A(x)), hint: 'Move the cut nearer (less is the subject) or farther (more is the subject)' }),
@@ -701,6 +726,7 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
         AS('areaSize', 'Size', 0, 1, 0.01, { when: (x) => A(x).area === 'circle' || A(x).area === 'band' }),
         AS('areaSoft', 'Soft edge', 0, 1, 0.01, { when: on }),
         toggle(store, { path: 'art.areaFlip', label: 'Flip', hint: 'The other side of the line, or outside the area', when: shaped }),
+        S('rest', 'Darken the rest', 0, 1, 0.01, { when: (x) => on(x) || A(x).lights > 0, hint: 'Where the style doesn’t show, the picture goes darker, so the style stands out' }),
         toggle(store, { path: 'art.areaFlip', label: 'Outside the selection', hint: 'The style on everything but what you picked', when: sel }),
       ] });
       list.push({ el: s.el });
@@ -738,6 +764,10 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
   const fsec = (id, title, items, open = false) => section({ id: `art-fx-${id}`, title, items, open });
   const finishSecs = [
     fsec('light', 'Light', [
+      F('fxStreak', 'Light streaks', 0, 1, 0.01, { hint: 'The lights of the picture smear one way, like a long exposure' }),
+      F('fxStreakLen', 'Streak length', 0, 1, 0.01, { when: (s) => A(s).fxStreak > 0 }),
+      F('fxStreakAngle', 'Streak angle', -180, 180, 1, { when: (s) => A(s).fxStreak > 0 }),
+      F('fxStreakColor', 'Streak colors', 0, 1, 0.01, { when: (s) => A(s).fxStreak > 0, hint: 'The colors of the streaks pulled a little apart' }),
       F('fxBloom', 'Bloom', 0, 1, 0.01, { hint: 'Bright parts glow into the rest' }),
       F('fxBloomSize', 'Bloom size', 0, 1, 0.01, { when: (s) => A(s).fxBloom > 0 }),
       F('fxGlow', 'Soft glow', 0, 1, 0.01, { hint: 'A dreamy haze over everything' }),
