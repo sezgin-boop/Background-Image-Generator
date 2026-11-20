@@ -46,6 +46,16 @@ export const DROPS = {
     what: 'Light leaks, solar flares and glowing planet arcs under film grain',
     emoji: '✨', tags: '#lightleak #grainygradient #motionbackground #videoediting #hueloop',
   },
+  'flower-blur': {
+    label: 'Flower blur', count: 8, noun: 'flower blur backgrounds',
+    hook: ['Free backgrounds', 'in full'], accent: 'bloom.',
+    hero: 'blooms-magenta-night',
+    presets: ['blooms-cosmos-blur', 'blooms-peach-dahlia', 'blooms-red-swirl', 'blooms-lilac', 'blooms-golden-field'],
+    recolor: 'blooms-cosmos-blur',
+    keyword: 'FLOWER', words: ['FLOWER', 'FLOWERS', 'BLOOM', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/blooms',
+    what: 'Cosmos, dahlias and daisies through a soft, moving lens',
+    emoji: '🌸', tags: '#floweraesthetic #flowerwallpaper #motionbackground #videoediting #hueloop',
+  },
   'neon-coast': {
     label: 'GTA 6 style', count: 16, noun: 'GTA 6 style backgrounds',
     hook: ['GTA 6 is out.', 'Your edits need'], accent: 'sunsets.',
