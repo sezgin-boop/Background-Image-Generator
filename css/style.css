@@ -404,6 +404,30 @@ body.ready .boot-orb { transform: scale(1.3); }
 }
 .doc-name:hover { border-color: var(--line); }
 .doc-name:focus { border-color: var(--accent); color: var(--text); outline: none; background: var(--field); }
+/* Where you are (js/ui/crumbs.js): Hueloop / the preset's group, a button with its presets / the name. */
+.crumbs { display: flex; align-items: center; gap: 4px; flex: none; }
+.brand .doc-name { min-width: 72px; }
+.crumb-sep { color: var(--muted-2); font-size: 15px; opacity: 0.7; user-select: none; }
+.crumb-group { display: inline-flex; align-items: center; gap: 5px; max-width: 170px; height: 28px; padding: 0 9px 0 10px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, 0.04); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; }
+.crumb-group:hover, .crumb-group[aria-expanded="true"] { background: rgba(255, 255, 255, 0.09); border-color: var(--line-2); color: var(--text); }
+:root[data-theme="light"] .crumb-group { background: rgba(20, 20, 40, 0.04); }
+.crumb-group svg { flex: none; opacity: 0.7; transition: transform 0.15s; }
+.crumb-group[aria-expanded="true"] svg { transform: rotate(180deg); }
+.crumb-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumb-pop { position: fixed; z-index: 60; background: rgba(17, 17, 23, 0.97); -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3); border: 1px solid var(--line-2); max-height: min(560px, calc(100vh - 90px)); display: flex; flex-direction: column; padding: 12px; border-radius: 16px; box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.6); animation: crumb-in 0.16s ease-out; }
+.crumb-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 10px; }
+.crumb-head strong { font-size: 15px; margin-right: 8px; }
+.crumb-head span { color: var(--muted); font-size: 12.5px; }
+.crumb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; overflow-y: auto; padding: 2px; overscroll-behavior: contain; }
+.crumb-tile { display: flex; flex-direction: column; gap: 5px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.crumb-pic { position: relative; display: block; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); transition: transform 0.15s, box-shadow 0.15s; }
+.crumb-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.crumb-tile:hover .crumb-pic { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--line-2), 0 8px 18px -10px rgba(0, 0, 0, 0.7); }
+.crumb-tile.on .crumb-pic { box-shadow: 0 0 0 2px var(--accent); }
+.crumb-tile.on .crumb-name { color: var(--text); font-weight: 600; }
+.crumb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+:root[data-theme="light"] .crumb-pop { background: rgba(250, 250, 252, 0.98); }
+@keyframes crumb-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .top-actions { display: flex; align-items: center; gap: 6px; }
 .sep { width: 1px; height: 20px; background: var(--line-2); margin: 0 4px; }
 
@@ -1444,8 +1468,15 @@ kbd {
   #post .label { display: none; }
 }
 
+/* With a group in the bar, the shuffle buttons give up their words first. */
+@media (max-width: 1520px) {
+  body:has(.crumb-group:not([hidden])) #shuffle .label, body:has(.crumb-group:not([hidden])) #surprise .label { display: none; }
+}
+@media (max-width: 1100px) {
+  .crumb-group { max-width: 120px; }
+}
 @media (max-width: 680px) {
-  .doc-name, .sep { display: none; }
+  .doc-name, .sep, .crumbs { display: none; }
   /* The preset grid has its own "Surprise me" card. */
   #surprise { display: none; }
   .btn .label { display: none; }

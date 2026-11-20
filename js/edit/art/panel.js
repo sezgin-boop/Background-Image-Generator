@@ -8,7 +8,8 @@ import { PALETTES, PALETTE_GROUPS, paletteCss } from '../../palettes.js';
 import { Stylize } from './stylize.js';
 import { STYLES, FAMILIES, styleById, withStyle, ANIM_PROGS, artCanMove } from './styles.js';
 import { ART_PRESETS, PRESET_GROUPS, presetById, withPreset, presetIsPro } from './presets.js';
-import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn, AREAS, areaOn } from './data.js';
+import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn, AREAS, areaOn, areaByDepth } from './data.js';
+import { depthState, onDepth, retryDepth } from './depth.js';
 
 const TAB_KEY = 'hueloop:edit:art-tab';
 const FAV_KEY = 'hueloop:edit:art-favs';
@@ -601,16 +602,38 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
     // Where the style shows: all over, or only on one side of a line, in a circle or in a band.
     {
       const on = (x) => A(x).area !== 'all';
+      const shaped = (x) => on(x) && !areaByDepth(A(x));
       const lined = (x) => A(x).area === 'side' || A(x).area === 'band';
       const AS = (k, label, min, max, step, extra = {}) => slider(store, { path: `art.${k}`, label, min, max, step, def: artDefaults()[k], ...extra });
+      // What the AI is doing: downloading its model, finding the subject, done, or what went wrong.
+      const statusEl = h('p', { class: 'note ed-depth-note' });
+      const bar = h('i', { class: 'ed-depth-bar' });
+      const retry = h('button', { type: 'button', class: 'btn small', hidden: true, onclick: () => {
+        retryDepth();
+      } }, 'Try again');
+      const depthBox = h('div', { class: 'ed-depth' }, h('div', { class: 'ed-depth-track' }, bar), statusEl, retry);
+      const showDepth = (st) => {
+        depthBox.dataset.status = st.status;
+        retry.hidden = st.status !== 'error';
+        bar.style.transform = `scaleX(${st.status === 'ready' ? 1 : Math.max(0.04, st.progress || 0)})`;
+        statusEl.textContent = st.status === 'working'
+          ? (st.progress > 0 && st.progress < 0.99 ? `Downloading the AI model, ${Math.round(st.progress * 100)}% (about 27 MB, once)…` : 'Finding what is near and what is far…')
+          : st.status === 'ready' ? 'Found. Move the depth cut to take in more or less. The AI runs in your browser: your picture never leaves this device.'
+            : st.status === 'error' ? `The AI couldn’t run here: ${st.error}`
+              : 'The AI finds the subject on your picture, in your browser.';
+      };
+      showDepth(depthState());
+      onDepth(showDepth);
       const s = section({ id: 'art-area', title: 'Where', open: areaOn(store.state.art), items: [
-        segmented(store, { path: 'art.area', label: 'Show the style', options: AREAS, hint: 'All over the picture, or only in part of it: the rest stays as it was' }),
-        AS('areaX', 'Across', 0, 1, 0.01, { when: on, hint: 'Where it is, from left to right' }),
-        AS('areaY', 'Down', 0, 1, 0.01, { when: on, hint: 'Where it is, from top to bottom' }),
+        segmented(store, { path: 'art.area', label: 'Show the style', options: AREAS, hint: 'All over the picture, on the subject or behind it (found by AI), or in part of it: the rest stays as it was' }),
+        custom(depthBox, { when: (x) => areaByDepth(A(x)) }),
+        AS('areaCut', 'Depth cut', -0.45, 0.45, 0.01, { when: (x) => areaByDepth(A(x)), hint: 'Move the cut nearer (less is the subject) or farther (more is the subject)' }),
+        AS('areaX', 'Across', 0, 1, 0.01, { when: shaped, hint: 'Where it is, from left to right' }),
+        AS('areaY', 'Down', 0, 1, 0.01, { when: shaped, hint: 'Where it is, from top to bottom' }),
         AS('areaAngle', 'Angle', -180, 180, 1, { when: lined }),
         AS('areaSize', 'Size', 0, 1, 0.01, { when: (x) => A(x).area === 'circle' || A(x).area === 'band' }),
         AS('areaSoft', 'Soft edge', 0, 1, 0.01, { when: on }),
-        toggle(store, { path: 'art.areaFlip', label: 'Flip', hint: 'The other side of the line, or outside the area', when: on }),
+        toggle(store, { path: 'art.areaFlip', label: 'Flip', hint: 'The other side of the line, or outside the area', when: shaped }),
       ] });
       list.push({ el: s.el });
       inside.push(...s.controls);
