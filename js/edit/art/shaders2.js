@@ -1,0 +1,1383 @@
+// Stylize: the shaders of the style families that draw in one pass (each goes after COMMON in
+// shaders.js). u_kind picks the style inside a family; u_p holds its own four settings.
+
+/** A small copy of the picture after the tone settings (read back for dithering and palettes). */
+const SMALL = `
+void main() {
+  vec2 uv = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) / u_res;
+  o = vec4(tone(textureLod(u_src, uv, u_p.x).rgb), 1.0);
+}`;
+
+/** What the tile and shape styles share: grids of cells, each with the picture's color at its middle. */
+const CELLS = `
+vec2 g_id; vec2 g_f; vec2 g_ctr; float g_edge;
+vec2 turnIn(vec2 P) { return rot(u_q.z) * (P - u_res * 0.5) + u_res * 0.5; }
+vec2 turnOut(vec2 P) { return rot(-u_q.z) * (P - u_res * 0.5) + u_res * 0.5; }
+/** Square cells (w wide, h high), every other row pushed across by shift cells. */
+void cellSq(vec2 P, vec2 sz, float shift) {
+  vec2 q = turnIn(P) / sz;
+  float row = floor(q.y);
+  q.x += shift * mod(row, 2.0);
+  g_id = floor(q);
+  g_f = q - g_id - 0.5;
+  g_ctr = turnOut((g_id + 0.5 - vec2(shift * mod(row, 2.0), 0.0)) * sz);
+  g_edge = 0.5 - max(abs(g_f.x), abs(g_f.y));
+}
+/** Hexagons (flat sides left and right), s across. g_f is in hexagons: 0.5 at a side. */
+void cellHex(vec2 P, float s) {
+  vec2 q = turnIn(P) / s;
+  vec2 r = vec2(1.0, 1.7320508);
+  vec2 h = r * 0.5;
+  vec2 a = mod(q, r) - h;
+  vec2 b = mod(q - h, r) - h;
+  vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+  vec2 ctr = q - gv;
+  g_id = floor(ctr * 2.0 + 0.5);
+  g_f = gv;
+  g_ctr = turnOut(ctr * s);
+  vec2 ag = abs(gv);
+  g_edge = 0.5 - max(ag.x, dot(ag, normalize(r)));
+}
+/** Triangles, s a side. */
+void cellTri(vec2 P, float s) {
+  vec2 q = turnIn(P) / s;
+  q.y /= 0.8660254;
+  q.x -= q.y * 0.5;
+  vec2 id = floor(q);
+  vec2 f = q - id;
+  float up = step(f.x + f.y, 1.0);
+  vec2 c = up > 0.5 ? vec2(1.0 / 3.0) : vec2(2.0 / 3.0);
+  g_id = id * 2.0 + vec2(1.0 - up, 0.0);
+  vec2 cq = id + c;
+  cq.x += cq.y * 0.5;
+  cq.y *= 0.8660254;
+  g_ctr = turnOut(cq * s);
+  g_f = f - c;
+  float e = up > 0.5 ? min(min(f.x, f.y), 1.0 - f.x - f.y) : min(min(1.0 - f.x, 1.0 - f.y), f.x + f.y - 1.0);
+  g_edge = e * 0.75;
+}
+/** Uneven cells round scattered points (jit 0 a grid, 1 fully scattered), about s across. */
+void cellVor(vec2 P, float s, float jit) {
+  vec2 q = turnIn(P) / s;
+  vec2 n = floor(q);
+  float d1 = 1e9, d2 = 1e9;
+  vec2 best = n, bp = q;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    vec2 pt = c + 0.5 + (hash2(c + u_q.w * 3.7) - 0.5) * jit;
+    float d = distance(q, pt);
+    if (d < d1) { d2 = d1; d1 = d; best = c; bp = pt; }
+    else if (d < d2) d2 = d;
+  }
+  g_id = best;
+  g_f = q - bp;
+  g_ctr = turnOut(bp * s);
+  g_edge = (d2 - d1) * 0.5;
+}
+float sdBox(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
+float bayer4(vec2 c) {
+  ivec2 i = ivec2(mod(c, 4.0));
+  int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+  return (float(m[i.y * 4 + i.x]) + 0.5) / 16.0;
+}
+/** The cell's color (the picture averaged over about n pixels) and its light, moved by any animation. */
+vec3 cellColor(float n, vec2 grid, out float v) {
+  vec3 c = srcLod(clamp(g_ctr, vec2(0.5), u_res - 0.5), lodOf(n));
+  float l = luma(c);
+  v = animV(g_id, grid, l);
+  return l > 1e-4 ? c * (v / l) : c;
+}
+`;
+
+/**
+ * Tiles: the picture rebuilt from flat cells of its own (or a palette's) color.
+ * Kinds: 0 pixels, 1 mosaic tiles, 2 toy bricks, 3 hexagons, 4 triangles, 5 isometric cubes,
+ * 6 stained glass, 7 crystals, 8 LED dots, 9 LED RGB, 10 LCD, 11 cross-stitch, 12 knit, 13 beads,
+ * 14 balls, 15 mirror ball, 16 bubbles, 17 brick wall, 18 scales, 19 specimen, 20 forms, 21 weave.
+ */
+const CELL = CELLS + `
+void main() {
+  vec2 P = P0();
+  float s = max(u_size, 2.0);
+  int k = u_kind;
+  vec2 grid = ceil(u_res / s);
+  if (k == 3 || k == 5 || k == 13 && u_p.z > 0.5) cellHex(P, s);
+  else if (k == 4) cellTri(P, s * 1.5);
+  else if (k == 6 || k == 7) cellVor(P, s * 1.4, clamp(u_p.x, 0.0, 1.0));
+  else if (k == 12 || k == 17) cellSq(P, vec2(k == 17 ? s * 2.0 : s, s), 0.5);
+  else if (k == 18) cellSq(P, vec2(s, s * 0.5), 0.5);
+  else cellSq(P, vec2(s), 0.0);
+  float v;
+  vec3 cc = cellColor(k == 17 ? s * 1.4 : s, grid, v);
+  vec3 ink = inkOf(cc, v);
+  vec4 bg = backdrop(P);
+  float aa = 1.0 / s;
+  vec3 col = ink;
+  float a = 1.0;
+  vec2 f = g_f;
+  float rnd = hash(g_id + u_q.w * 9.1);
+  if (k == 0) {
+    // Pixels: flat squares; with a palette, neighbors are mixed by a fine checker (u_p.x).
+    if (u_cmode == 2 && u_p.x > 0.0) {
+      vec3 c1, c2; float t;
+      nearestTwo(cc, c1, c2, t);
+      col = t * 2.0 * u_p.x > bayer4(g_id) ? c2 : c1;
+    }
+    // A hairline between them (u_p.y).
+    a = 1.0 - smoothstep(u_p.y * 0.12, 0.0, g_edge) * step(0.001, u_p.y);
+  } else if (k == 1) {
+    // Mosaic: tiles with a gap (u_p.x), a bevel lit from the top-left (u_p.y), round corners (u_p.z).
+    float gap = u_p.x * 0.25;
+    float d = sdBox(f, vec2(0.5 - gap), u_p.z * 0.45);
+    a = smoothstep(aa, -aa, d);
+    float bev = smoothstep(0.0, 0.16, -d);
+    col = ink * (1.0 + u_p.y * ((1.0 - bev) * (-(f.x + f.y)) * 1.6 + 0.12 * (rnd - 0.5)));
+  } else if (k == 2) {
+    // Toy bricks: a square plate with a round stud, lit from the top-left.
+    float d = sdBox(f, vec2(0.485), 0.03);
+    a = smoothstep(aa, -aa, d);
+    float r = length(f);
+    float stud = smoothstep(0.31 + aa, 0.31 - aa, r);
+    vec2 n = normalize(f + 1e-5);
+    float rim = smoothstep(0.31 - 0.08, 0.31, r) * stud;
+    float lightS = dot(n, vec2(-0.7071, -0.7071));
+    col = ink * (0.94 + 0.1 * (-(f.x + f.y)));
+    col = mix(col, ink * (1.0 + u_p.x * 0.5 * lightS), rim);
+    col *= 1.0 - u_p.y * 0.35 * smoothstep(0.31 + 0.1, 0.31, r) * (1.0 - stud) * smoothstep(-0.3, 0.6, -lightS);
+    col = mix(col, ink * 1.12, stud * (1.0 - rim) * 0.5);
+  } else if (k == 3 || k == 4) {
+    // Hexagons or triangles: flat, with a gap (u_p.x) and a little light of their own (u_p.y).
+    a = smoothstep(u_p.x * 0.2 - aa, u_p.x * 0.2 + aa, g_edge);
+    col = ink * (1.0 + u_p.y * 0.5 * (rnd - 0.5) + u_p.y * 0.3 * (-(f.y)));
+  } else if (k == 5) {
+    // Cubes: each hexagon is a cube seen from a corner, its three faces lit differently.
+    float ang = atan(f.y, f.x);
+    float face = ang < -PI / 6.0 && ang > -5.0 * PI / 6.0 ? 0.0 : (ang >= -PI / 6.0 && ang < PI / 2.0 ? 1.0 : 2.0);
+    float sh = face < 0.5 ? 1.0 + 0.45 * u_p.x : face < 1.5 ? 1.0 - 0.45 * u_p.y : 1.0 - 0.15 * u_p.y;
+    col = ink * sh;
+    vec2 e1 = vec2(0.8660254, 0.5), e2 = vec2(-0.8660254, 0.5), e3 = vec2(0.0, -1.0);
+    float seam = min(min(abs(dot(f, vec2(-e1.y, e1.x))) + step(dot(f, e1), 0.0), abs(dot(f, vec2(-e2.y, e2.x))) + step(dot(f, e2), 0.0)), abs(f.x) + step(dot(f, e3), 0.0));
+    float line = smoothstep(u_p.z * 0.06 + aa, u_p.z * 0.06, min(seam, g_edge)) * step(0.001, u_p.z);
+    col = mix(col, ink * 0.25, line);
+  } else if (k == 6) {
+    // Stained glass: uneven panes, each a little lighter in the middle, held by dark lead.
+    float lead = smoothstep(u_p.y * 0.09 + aa, u_p.y * 0.09, g_edge);
+    col = ink * (0.85 + 0.45 * smoothstep(0.0, 0.35, g_edge) + 0.2 * (rnd - 0.5)) * (1.0 + u_p.z * 0.5 * fbm(P / s * 1.5));
+    col = mix(col, u_paper, lead);
+  } else if (k == 7) {
+    // Crystals: flat uneven facets, each lit a little differently.
+    col = ink * (1.0 + u_p.y * 0.6 * (rnd - 0.5) + u_p.y * 0.4 * dot(normalize(f + 1e-5), vec2(-0.7, -0.7)) * length(f));
+    a = 1.0 - smoothstep(u_p.z * 0.05 + aa, u_p.z * 0.05, g_edge) * step(0.001, u_p.z);
+  } else if (k == 8) {
+    // LED dots: a round light per cell with a halo.
+    float r = length(f);
+    float core = smoothstep(u_p.x * 0.5 + aa, u_p.x * 0.5 - aa, r);
+    float halo = exp(-r * r / 0.09) * u_p.y;
+    vec3 lit = ink * (0.25 + 1.2 * v);
+    col = lit * (core + halo * 0.6) + vec3(0.03) * core;
+    a = 1.0;
+    bg = vec4(u_paper, bg.a);
+    col = bg.rgb + col;
+  } else if (k == 9 || k == 10) {
+    // LED RGB / LCD: three sub-pixels per cell, each as bright as its color in the picture.
+    float sub = floor((f.x + 0.5) * 3.0);
+    float fx = fract((f.x + 0.5) * 3.0) - 0.5;
+    vec3 m = sub < 0.5 ? vec3(1.0, 0.0, 0.0) : sub < 1.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+    float gapx = k == 9 ? 0.34 : 0.42;
+    float bar = k == 9 ? smoothstep(gapx + 0.06, gapx - 0.06, abs(fx)) * smoothstep(0.44 + aa, 0.44 - aa, length(vec2(fx * 0.5, f.y)) * 1.05) : smoothstep(gapx + 0.05, gapx - 0.05, abs(fx)) * smoothstep(0.46 + aa * 2.0, 0.46 - aa * 2.0, abs(f.y));
+    vec3 lit = ink * m * (k == 9 ? 2.6 : 2.2);
+    col = u_paper + lit * bar + ink * u_p.y * 0.35 * exp(-dot(f, f) / 0.2);
+    col = mix(col, ink, 1.0 - clamp(u_p.x, 0.0, 1.0));
+  } else if (k == 11) {
+    // Cross-stitch: two threads crossed in each square of the cloth.
+    float w = 0.1 + 0.14 * u_p.x;
+    float d1 = abs(f.x - f.y) * 0.7071, d2 = abs(f.x + f.y) * 0.7071;
+    float inC = step(max(abs(f.x), abs(f.y)), 0.46);
+    float t1 = smoothstep(w + aa, w - aa, d1) * inC, t2 = smoothstep(w + aa, w - aa, d2) * inC;
+    vec3 th1 = ink * (0.78 + 0.3 * smoothstep(w, 0.0, d1)), th2 = ink * (0.95 + 0.3 * smoothstep(w, 0.0, d2));
+    vec3 cloth = u_paper * (0.92 + 0.08 * step(0.42, max(abs(f.x), abs(f.y))) ) * (1.0 - 0.25 * u_p.y * smoothstep(0.1, 0.0, length(abs(f) - 0.5)));
+    col = mix(mix(cloth, th1, t1), th2, t2);
+    bg = vec4(cloth, max(bg.a, 1.0));
+  } else if (k == 12) {
+    // Knit: a V of yarn in every stitch.
+    float w = 0.16 + 0.1 * u_p.x;
+    float d = abs(abs(f.x) * 1.1 - (f.y + 0.5) * 0.55 - 0.02);
+    float yarn = smoothstep(w + aa, w - aa, d);
+    col = ink * (0.72 + 0.4 * smoothstep(w, 0.0, d)) * (0.9 + 0.2 * fbm(P * 0.7));
+    a = mix(1.0, yarn, 0.0);
+    col = mix(ink * 0.55, col, yarn);
+  } else if (k == 13) {
+    // Beads: a ring with a hole, lit from the top-left.
+    float r = length(f);
+    float ring = smoothstep(0.47 + aa, 0.47 - aa, r) * smoothstep(u_p.x * 0.3 - aa, u_p.x * 0.3 + aa, r);
+    float lt = dot(normalize(f + 1e-5), vec2(-0.7071, -0.7071));
+    col = ink * (0.9 + 0.35 * u_p.y * lt * smoothstep(0.1, 0.45, r));
+    a = ring;
+  } else if (k == 14) {
+    // Balls: a shaded sphere per cell with a highlight.
+    float r = length(f) / 0.47;
+    float in_ = smoothstep(1.0 + aa * 2.0, 1.0 - aa * 2.0, r);
+    vec3 n = vec3(f / 0.47, sqrt(max(0.0, 1.0 - r * r)));
+    float dif = clamp(dot(n, normalize(vec3(-0.5, -0.6, 0.65))), 0.0, 1.0);
+    float spec = pow(clamp(dot(reflect(vec3(0.0, 0.0, -1.0), n), normalize(vec3(-0.5, -0.6, 0.65))), 0.0, 1.0), 24.0);
+    col = ink * (0.35 + 0.85 * dif) + vec3(1.0) * spec * u_p.x;
+    a = in_;
+  } else if (k == 15) {
+    // Mirror ball: small mirrors, each catching the light its own way, some of them flashing.
+    float d = sdBox(f, vec2(0.46), 0.04);
+    a = smoothstep(aa, -aa, d);
+    float tw = 0.5 + 0.5 * sin(u_time.x * (2.0 + 6.0 * rnd) + rnd * 40.0);
+    float flash = step(1.0 - 0.12 * u_p.x, hash(g_id * 1.7 + 3.0)) * mix(1.0, tw, step(0.5, u_time.y + step(0.001, u_time.x)));
+    col = ink * (1.0 - u_p.z * 0.8 + u_p.z * 1.6 * rnd) * (0.8 + 0.5 * (-(f.x + f.y))) + vec3(1.0) * flash * u_p.y * (0.4 + 0.6 * smoothstep(0.5, 0.0, length(f + 0.12)));
+  } else if (k == 16) {
+    // Bubbles: clear spheres that bend the picture behind them and catch a highlight.
+    float r = length(f) / 0.48;
+    float in_ = smoothstep(1.0 + aa * 2.0, 1.0 - aa * 2.0, r);
+    vec2 bend = f * (1.0 - sqrt(max(0.0, 1.0 - r * r))) * s * (0.5 + 2.0 * u_p.x);
+    vec3 thru = src(clamp(P - bend * 1.6, vec2(0.5), u_res - 0.5));
+    float rim = smoothstep(0.55, 1.0, r);
+    float spec = smoothstep(0.16, 0.05, length(f / 0.48 - vec2(-0.38, -0.42)));
+    col = thru * (1.0 - 0.35 * rim) + vec3(1.0) * (spec * 0.8 + rim * 0.18) * u_p.y;
+    a = in_;
+    bg = vec4(mix(u_paper, src(P), 1.0 - clamp(u_p.z, 0.0, 1.0)), 1.0);
+  } else if (k == 17) {
+    // Bricks: a wall of them, mortar between.
+    float d = sdBox(f * vec2(2.0, 1.0), vec2(1.0 - u_p.x * 0.12, 0.5 - u_p.x * 0.12), 0.03);
+    a = smoothstep(aa, -aa, d);
+    col = ink * (0.85 + 0.3 * rnd * u_p.y + 0.18 * u_p.y * (fbm(P / s * 6.0) - 0.5));
+  } else if (k == 18) {
+    // Scales: half circles lapping over the row below.
+    float r = length(vec2(f.x, f.y + 0.5) * vec2(1.0, 0.5) * 2.0);
+    float rim = smoothstep(0.86, 1.0, r);
+    col = ink * (0.78 + 0.35 * (1.0 - r)) * (1.0 - 0.45 * rim * u_p.x);
+  } else if (k == 19) {
+    // Specimen: a swatch in a boxed frame, like a sheet of color samples.
+    float d = sdBox(f, vec2(0.34), 0.02);
+    float box = smoothstep(aa, -aa, d);
+    float frame = smoothstep(aa * 1.5, 0.0, abs(sdBox(f, vec2(0.44), 0.0)) - 0.006);
+    col = mix(u_paper, ink, box);
+    col = mix(col, mix(u_paper, vec3(luma(u_paper) > 0.5 ? 0.0 : 1.0), 0.45), frame * u_p.x);
+    a = 1.0;
+  } else if (k == 20) {
+    // Forms: each cell one simple shape (circle, quarter, half, square, triangle), by chance.
+    float pick = floor(hash(g_id + u_q.w * 5.3) * 5.0);
+    float turn = floor(hash(g_id * 1.3 + 7.0) * 4.0) * PI * 0.5;
+    vec2 g = rot(turn) * f;
+    float d = pick < 0.5 ? length(g) - 0.42 : pick < 1.5 ? length(g - vec2(-0.5, -0.5)) - 0.92 : pick < 2.5 ? max(length(g) - 0.46, g.y) : pick < 3.5 ? sdBox(g, vec2(0.36), 0.0) : max(g.x + g.y - 0.1, max(-g.x - 0.45, -g.y - 0.45));
+    float sh = smoothstep(aa, -aa, d);
+    vec3 other = u_cmode == 0 ? cc * 0.55 : u_paper;
+    col = mix(other, ink, sh);
+    a = step(max(abs(f.x), abs(f.y)), 0.5 - u_p.x * 0.08);
+  } else {
+    // Weave: bands crossing over and under each other.
+    float over_ = mod(g_id.x + g_id.y, 2.0);
+    vec2 g = over_ > 0.5 ? f : f.yx;
+    float band = smoothstep(0.5 - u_p.x * 0.2, 0.5 - u_p.x * 0.2 - aa * 2.0, abs(g.y));
+    col = ink * (0.72 + 0.4 * (1.0 - abs(g.y) * 2.0)) * (0.82 + 0.3 * smoothstep(0.5, 0.2, abs(g.x)));
+    col = mix(ink * 0.4, col, band);
+  }
+  o = over(bg, clamp(col, 0.0, 1.5), a);
+  o = vec4(mix(raw(P), min(o.rgb, 1.0), u_q.y), mix(1.0, o.a, u_q.y));
+}`;
+
+/**
+ * Marks: one shape per cell, as big as the picture is light there (turn Invert on for dark ink
+ * on light paper). u_p: 1 the biggest a mark gets, 2 the smallest, 3 and 4 the kind's own.
+ * Kinds: 0 dots, 1 squares, 2 diamonds, 3 plus signs, 4 crosses, 5 rings, 6 stars, 7 hearts,
+ * 8 triangles, 9 upright lines, 10 slanted strokes, 11 level lines, 12 braille, 13 pointillism,
+ * 14 truchet, 15 target rings, 16 dots on a honeycomb, 17 strokes along the edges, 18 pills.
+ */
+const SHAPE = CELLS + `
+float sdStar(vec2 p, float r) {
+  const vec2 k1 = vec2(0.809016994, -0.587785252), k2 = vec2(-0.809016994, -0.587785252);
+  p.x = abs(p.x);
+  p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+  p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+  p.x = abs(p.x);
+  p.y -= r;
+  vec2 ba = vec2(-0.309016994, 0.951056516) * 0.45 * 2.2 - vec2(0.0, 1.0);
+  float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+}
+float sdHeart(vec2 p) {
+  p.x = abs(p.x);
+  if (p.y + p.x > 1.0) return sqrt(dot(p - vec2(0.25, 0.75), p - vec2(0.25, 0.75))) - 0.35355339;
+  return sqrt(min(dot(p - vec2(0.0, 1.0), p - vec2(0.0, 1.0)), dot(p - 0.5 * max(p.x + p.y, 0.0), p - 0.5 * max(p.x + p.y, 0.0)))) * sign(p.x - p.y);
+}
+float sdSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+vec3 pure(vec3 c) { return u_cmode == 0 ? mix(c, c / max(max(c.r, max(c.g, c.b)), 0.18), 0.85) : c; }
+void main() {
+  vec2 P = P0();
+  float s = max(u_size, 2.0);
+  int k = u_kind;
+  vec2 grid = ceil(u_res / s);
+  vec4 bg = backdrop(P);
+  float aa = 1.0 / s + u_q.x * 0.12;
+  if (k == 13) {
+    // Pointillism: overlapping dabs of paint, each the picture's color where it lands.
+    vec2 q = turnIn(P) / s;
+    vec2 n = floor(q);
+    float top = -1.0;
+    vec3 col = bg.rgb;
+    float a = 0.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 c = n + vec2(float(i), float(j));
+      vec2 pt = c + 0.5 + (hash2(c + u_q.w * 3.7) - 0.5) * 0.9;
+      float rr = (0.45 + 0.5 * hash(c + 5.0)) * u_p.x;
+      float d = length(q - pt) - rr;
+      float pr = hash(c + 11.0);
+      if (d < 0.0 && pr > top) {
+        top = pr;
+        vec2 pp = turnOut(pt * s);
+        vec3 pc = srcLod(clamp(pp, vec2(0.5), u_res - 0.5), lodOf(s * 0.7));
+        pc *= 1.0 + u_p.z * 0.5 * (hash(c + 21.0) - 0.5);
+        col = inkOf(pc, luma(pc)) * (1.0 + 0.12 * smoothstep(0.0, -rr, d));
+        a = smoothstep(0.0, -aa, d);
+      }
+    }
+    o = over(bg, col, a);
+    o = vec4(mix(raw(P), o.rgb, u_q.y), mix(1.0, o.a, u_q.y));
+    return;
+  }
+  if (k == 16) cellHex(P, s);
+  else cellSq(P, vec2(s), k == 18 ? 0.5 : 0.0);
+  float v;
+  vec3 cc = cellColor(s, grid, v);
+  vec3 ink = pure(inkOf(cc, v));
+  vec2 f = g_f;
+  float lo = clamp(u_p.y, 0.0, 1.0);
+  float t = mix(lo, 1.0, v);
+  float big = u_p.x;
+  float d = 1.0;
+  if (k == 0 || k == 16) d = length(f) - 0.5 * big * sqrt(t);
+  else if (k == 1) d = max(abs(f.x), abs(f.y)) - 0.5 * big * sqrt(t);
+  else if (k == 2) d = (abs(f.x) + abs(f.y)) * 0.7071 - 0.5 * big * sqrt(t) * 0.75;
+  else if (k == 3 || k == 4) {
+    vec2 g = k == 4 ? rot(PI * 0.25) * f : f;
+    float arm = 0.46 * big, w = (0.03 + 0.2 * t) * big;
+    d = min(max(abs(g.x) - arm, abs(g.y) - w), max(abs(g.y) - arm, abs(g.x) - w));
+  } else if (k == 5) d = abs(length(f) - 0.33 * big) - (0.02 + 0.15 * t) * big;
+  else if (k == 6) d = sdStar(f, 0.5 * big * sqrt(t));
+  else if (k == 7) { float sc = max(0.5 * big * sqrt(t) * 1.7, 1e-3); d = sdHeart(vec2(f.x, -f.y) / sc + vec2(0.0, 0.55)) * sc; }
+  else if (k == 8) { float r = 0.5 * big * sqrt(t); vec2 g = f; g.y += r * 0.25; d = max(abs(g.x) * 0.866 + g.y * 0.5, -g.y) - r * 0.5; }
+  else if (k == 9 || k == 11) {
+    // Lines: one per cell, as wide as the light, running on from cell to cell.
+    float across = k == 9 ? f.x : f.y;
+    d = abs(across) - 0.5 * big * t;
+  } else if (k == 10) d = abs(f.x + f.y) * 0.7071 - (0.03 + 0.3 * t) * big * 0.7;
+  else if (k == 12) {
+    // Braille: eight dots a cell, each raised where the picture is light enough there.
+    vec2 g = (f + 0.5) * vec2(1.0, 1.0);
+    vec2 pad = vec2(0.14, 0.08);
+    vec2 u = (g - pad) / (1.0 - 2.0 * pad);
+    vec2 sub = floor(u * vec2(2.0, 4.0));
+    vec2 sf = fract(u * vec2(2.0, 4.0)) - 0.5;
+    float inC = step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0);
+    vec2 dotP = turnOut((g_id + (pad + (sub + 0.5) / vec2(2.0, 4.0) * (1.0 - 2.0 * pad))) * s);
+    float lv = luma(srcLod(clamp(dotP, vec2(0.5), u_res - 0.5), lodOf(s * 0.3)));
+    lv = animV(g_id, grid, lv);
+    float on = step(bayer4(g_id * vec2(2.0, 4.0) + sub) * mix(1.0, 0.0, 0.0), lv * (1.0 + u_p.z) - u_p.z * 0.5 + (lo - 0.0) * 0.0);
+    float rr = 0.36 * big;
+    d = mix(1.0, (length(sf * vec2(1.0, 1.0)) - rr) * 0.25, on * inC);
+    ink = pure(inkOf(cc, lv));
+  } else if (k == 14) {
+    // Truchet: two quarter circles a cell, turned by chance, drawn as heavy as the light.
+    vec2 g = hash(g_id + u_q.w * 4.3) < 0.5 ? f : vec2(-f.x, f.y);
+    float w = (0.03 + 0.2 * t) * big;
+    d = min(abs(length(g - vec2(-0.5, -0.5)) - 0.5), abs(length(g - vec2(0.5, 0.5)) - 0.5)) - w;
+  } else if (k == 15) {
+    // Targets: rings round the middle of each cell, more of them filled where it is light.
+    float n = max(1.0, floor(u_p.z + 0.5));
+    float r = length(f) * 2.0;
+    float ring = abs(fract(r * n + 0.5) - 0.5) / n;
+    d = max(ring - 0.5 * t / n * big, r - 1.0) * 0.5;
+  } else if (k == 17) {
+    // Strokes: a short line in each cell, lying along the edges of things.
+    float e = s * 0.9, l2 = lodOf(s * 0.8);
+    float gx = luma(srcLod(g_ctr + vec2(e, 0.0), l2)) - luma(srcLod(g_ctr - vec2(e, 0.0), l2));
+    float gy = luma(srcLod(g_ctr + vec2(0.0, e), l2)) - luma(srcLod(g_ctr - vec2(0.0, e), l2));
+    float ang = length(vec2(gx, gy)) > 0.01 ? atan(gy, gx) + PI * 0.5 : PI * 0.25 + (hash(g_id) - 0.5) * u_p.z;
+    vec2 dir = vec2(cos(ang), sin(ang)) * 0.46 * big;
+    d = sdSeg(f, -dir, dir) - (0.025 + 0.16 * t);
+  } else {
+    // Pills: round-ended bars in staggered rows, as long as the light.
+    float half_ = 0.46 * big * t;
+    d = sdSeg(f, vec2(-half_, 0.0), vec2(half_, 0.0)) - 0.2 * big;
+  }
+  float a = smoothstep(aa, -aa, d);
+  // A dot gets a little shading of its own when asked (u_p.w): a bead of ink, not a flat disc.
+  vec3 col = ink * (1.0 + u_p.w * 0.6 * clamp(-d * 3.0, 0.0, 1.0) * (-(f.x + f.y)));
+  o = over(bg, col, a);
+  o = vec4(mix(raw(P), o.rgb, u_q.y), mix(1.0, o.a, u_q.y));
+}`;
+
+/**
+ * Screens: lines and dots that run across the whole picture (not cell by cell), as a printer or
+ * an engraver lays them down. u_q.z turns them. Kinds: 0 CMYK dots, 1 a line screen, 2 crosshatch,
+ * 3 engraving, 4 ridge lines, 5 a spiral, 6 rings, 7 a sunburst, 8 waves, 9 stipple, 10 mezzotint,
+ * 11 contour lines, 12 a two-ink print, 13 a woodcut.
+ */
+const LINE = `
+float screenDot(vec2 P, float ang, float s, int ch) {
+  vec2 q = rot(ang) * (P - u_res * 0.5) / s;
+  vec2 id = floor(q) + 0.5;
+  vec2 c = rot(-ang) * (id * s) + u_res * 0.5;
+  vec3 col = srcLod(clamp(c, vec2(0.5), u_res - 0.5), lodOf(s));
+  float kk = 1.0 - max(col.r, max(col.g, col.b));
+  float amt = ch == 3 ? kk : (1.0 - col[ch] - kk) / max(1.0 - kk, 1e-3);
+  float r = 0.5 * u_p.x * sqrt(clamp(amt, 0.0, 1.0)) * 1.25;
+  return smoothstep(1.0 / s + u_q.x * 0.1, -1.0 / s - u_q.x * 0.1, length(q - id) - r);
+}
+float lineT(vec2 P, vec2 n, float s, out float u, out vec3 col) {
+  u = dot(P - u_res * 0.5, n) / s;
+  vec2 Pc = P - (fract(u) - 0.5) * s * n;
+  col = srcLod(clamp(Pc, vec2(0.5), u_res - 0.5), lodOf(s * 0.6));
+  return luma(col);
+}
+void main() {
+  vec2 P = P0();
+  float s = max(u_size, 2.0);
+  int k = u_kind;
+  vec4 bg = backdrop(P);
+  float aa = 1.0 / s + u_q.x * 0.1;
+  float ang = u_q.z;
+  vec2 n = vec2(-sin(ang), cos(ang));
+  vec2 along = vec2(cos(ang), sin(ang));
+  vec3 here = src(P);
+  float a = 0.0;
+  vec3 ink = u_ink;
+  if (k == 0) {
+    // CMYK: four screens of dots at the printer's angles, cyan, magenta, yellow and black on paper.
+    vec3 c = u_paper;
+    c *= mix(vec3(1.0), vec3(0.0, 0.68, 0.94), screenDot(P, ang + 0.2618, s, 0));
+    c *= mix(vec3(1.0), vec3(0.93, 0.0, 0.55), screenDot(P, ang + 1.309, s, 1));
+    c *= mix(vec3(1.0), vec3(1.0, 0.95, 0.0), screenDot(P, ang, s, 2));
+    c *= mix(vec3(1.0), vec3(0.12), screenDot(P, ang + 0.7854, s, 3) * u_p.y);
+    o = vec4(mix(raw(P), c, u_q.y), 1.0);
+    return;
+  }
+  float u; vec3 lc;
+  if (k == 1) {
+    float t = lineT(P, n, s, u, lc);
+    a = smoothstep(aa, -aa, abs(fract(u) - 0.5) - 0.5 * u_p.x * t);
+    ink = inkOf(lc, t);
+  } else if (k == 2) {
+    // Crosshatch: a set of lines for each step of darkness, each at its own angle.
+    float t = luma(srcLod(P, lodOf(s * 0.5)));
+    float w = 0.06 + 0.16 * u_p.x;
+    int levels = int(clamp(u_p.y, 1.0, 4.0) + 0.5);
+    for (int i = 0; i < 4; i++) {
+      if (i >= levels) break;
+      float th = 1.0 - (float(i) + 1.0) / (float(levels) + 1.0);
+      float aL = ang + float(i) * (i == 1 ? PI * 0.5 : PI * 0.25) + (i == 3 ? PI * 0.5 : 0.0);
+      float uu = dot(P - u_res * 0.5, vec2(-sin(aL), cos(aL))) / s + float(i) * 0.37;
+      float ln = smoothstep(aa, -aa, abs(fract(uu) - 0.5) - w);
+      a = max(a, ln * smoothstep(th + 0.08, th - 0.08, 1.0 - t));
+    }
+    ink = inkOf(here, t);
+  } else if (k == 3) {
+    // Engraving: lines that swell with the light and wave a little, like a banknote.
+    float wob = u_p.y * 0.6 * sin(dot(P, along) / s * (0.4 + u_p.z) + fbm(P / s * 0.35) * 4.0 * u_p.w);
+    vec2 Pw = P + n * wob * s;
+    float t = lineT(Pw, n, s, u, lc);
+    a = smoothstep(aa, -aa, abs(fract(u) - 0.5) - 0.5 * u_p.x * t);
+    ink = inkOf(lc, t);
+  } else if (k == 4) {
+    // Ridge lines: each line is lifted where the picture is light, and hides the lines behind it.
+    vec2 Pr = rot(ang) * (P - u_res * 0.5) + u_res * 0.5;
+    float row = floor(Pr.y / s);
+    float lift = u_p.y * s * 4.0;
+    float w = max(0.7, u_p.x * s * 0.16);
+    // From the nearest line (lowest on the page) back: on a line it is drawn; below one, hidden.
+    for (int i = 5; i >= -1; i--) {
+      float y0 = (row + float(i) + 0.5) * s;
+      vec2 Ps = rot(-ang) * (vec2(Pr.x, y0) - u_res * 0.5) + u_res * 0.5;
+      float t = luma(srcLod(clamp(Ps, vec2(0.5), u_res - 0.5), lodOf(s * 0.5)));
+      float dd = Pr.y - (y0 - t * lift);
+      if (abs(dd) < w) { a = smoothstep(w, max(w - 1.2, 0.0), abs(dd)); break; }
+      if (dd > 0.0 && u_p.z > 0.5) break;
+    }
+    ink = inkOf(here, luma(here));
+  } else if (k == 5 || k == 6 || k == 7) {
+    vec2 c = (vec2(u_p.z, u_p.w) - 0.5) * u_res + u_res * 0.5;
+    vec2 d = P - c;
+    float r = length(d), th = atan(d.y, d.x);
+    // A spiral, rings, or rays: one long line, as wide as the light under it.
+    float uu = k == 5 ? r / s - th / TAU : k == 6 ? r / s : th / TAU * floor(TAU * 60.0 / s * (0.4 + u_p.y)) ;
+    float t = luma(srcLod(P, lodOf(s * 0.5)));
+    float thin = k == 7 ? clamp(r / (min(u_res.x, u_res.y) * 0.5), 0.15, 1.0) : 1.0;
+    a = smoothstep(aa / thin, -aa / thin, abs(fract(uu) - 0.5) - 0.5 * u_p.x * t);
+    ink = inkOf(here, t);
+  } else if (k == 8) {
+    // Waves: every line a wave that swings wider where the picture is light.
+    vec2 Pr = rot(ang) * (P - u_res * 0.5) + u_res * 0.5;
+    float row = floor(Pr.y / s);
+    float w = max(0.6, u_p.x * s * 0.14);
+    for (int i = -1; i <= 1; i++) {
+      float y0 = (row + float(i) + 0.5) * s;
+      vec2 Ps = rot(-ang) * (vec2(Pr.x, y0) - u_res * 0.5) + u_res * 0.5;
+      float t = luma(srcLod(clamp(Ps, vec2(0.5), u_res - 0.5), lodOf(s * 0.5)));
+      float amp = t * s * 0.5 * u_p.y;
+      float fr = TAU / (s * (0.25 + 1.5 * u_p.z));
+      float yl = y0 + amp * sin(Pr.x * fr);
+      // The line's distance, allowing for how steep the wave is there.
+      float slope = amp * fr * cos(Pr.x * fr);
+      float dd = abs(Pr.y - yl) / sqrt(1.0 + slope * slope);
+      a = max(a, smoothstep(w + 0.6, max(w - 0.6, 0.0), dd));
+    }
+    ink = inkOf(here, luma(here));
+  } else if (k == 9) {
+    // Stipple: fine dots scattered evenly, more of them where it is light.
+    vec2 q = rot(ang) * P / (s * 0.5);
+    vec2 id = floor(q);
+    float t = luma(srcLod(P, lodOf(s * 0.5)));
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 c = id + vec2(float(i), float(j));
+      float th = hash(c + u_q.w * 3.1);
+      vec2 pt = c + 0.5 + (hash2(c + 9.0) - 0.5) * 0.9;
+      vec2 pp = rot(-ang) * (pt * s * 0.5);
+      float tt = luma(srcLod(clamp(pp, vec2(0.5), u_res - 0.5), lodOf(s * 0.5)));
+      float on = step(th, tt * (0.25 + 0.9 * u_p.y));
+      a = max(a, on * smoothstep(aa * 2.0, -aa * 2.0, length(q - pt) - 0.5 * u_p.x * (0.6 + 0.5 * hash(c + 3.0))));
+    }
+    ink = inkOf(here, t);
+  } else if (k == 10) {
+    // Mezzotint: grain, kept where the picture is lighter than the grain.
+    float g = max(1.0, s * 0.25);
+    vec2 q = floor(P / g);
+    float nz = mix(hash(q + u_q.w), vnoise(P / g * 0.5 + 7.0), u_p.y * 0.6);
+    float t = luma(srcLod(P, lodOf(g)));
+    a = smoothstep(-0.02 - u_q.x * 0.3, 0.02 + u_q.x * 0.3, t * (0.5 + u_p.x) - nz);
+    ink = inkOf(here, t);
+  } else if (k == 11) {
+    // Contour lines: the picture's light as heights on a map.
+    float lod = lodOf(s * (0.3 + u_p.z));
+    float t = luma(srcLod(P, lod));
+    float levels = 4.0 + 20.0 * u_p.y;
+    float fz = t * levels;
+    float gx = luma(srcLod(P + vec2(1.5, 0.0), lod)) - luma(srcLod(P - vec2(1.5, 0.0), lod));
+    float gy = luma(srcLod(P + vec2(0.0, 1.5), lod)) - luma(srcLod(P - vec2(0.0, 1.5), lod));
+    float grad = max(length(vec2(gx, gy)) / 3.0 * levels, 1e-4);
+    float dist = abs(fract(fz + 0.5) - 0.5) / grad;
+    a = smoothstep(u_p.x * 2.4 * u_px + 1.0, u_p.x * 2.4 * u_px, dist);
+    ink = inkOf(here, t);
+    if (u_p.w > 0.0) bg = vec4(mix(bg.rgb, inkOf(here, floor(fz) / levels) , u_p.w), bg.a);
+  } else if (k == 12) {
+    // Two inks: the darks in one, the middles in the other, each a screen of its own, printed a hair apart.
+    vec2 sh = vec2(cos(u_q.w), sin(u_q.w)) * u_p.z * s * 0.6;
+    float t1; vec3 c1;
+    float u1; t1 = lineT(P, n, s, u1, c1);
+    vec2 q2 = rot(ang + 1.047) * (P + sh - u_res * 0.5) / s;
+    vec2 id2 = floor(q2) + 0.5;
+    vec2 cP = rot(-ang - 1.047) * (id2 * s) + u_res * 0.5 - sh;
+    float t2 = luma(srcLod(clamp(cP, vec2(0.5), u_res - 0.5), lodOf(s)));
+    float a1 = smoothstep(aa, -aa, abs(fract(u1) - 0.5) - 0.5 * u_p.x * smoothstep(0.75, 0.1, t1));
+    float a2 = smoothstep(aa, -aa, length(q2 - id2) - 0.62 * u_p.y * sqrt(clamp(1.0 - abs(t2 - 0.55) * 2.2, 0.0, 1.0)));
+    float gr = 1.0 - u_p.w * 0.5 * (hash(floor(P / max(1.0, u_px * 1.5))) );
+    vec3 c = u_paper;
+    c = mix(c, c * u_ink2, a2 * gr);
+    c = mix(c, c * u_ink, a1 * gr);
+    o = vec4(mix(raw(P), c, u_q.y), 1.0);
+    return;
+  } else {
+    // Woodcut: bold cut lines that swell into solid black, with a rough, hand-cut edge.
+    float rough = (fbm(P / s * 0.9) - 0.5) * u_p.y * 0.9;
+    float t = lineT(P + n * rough * s, n, s, u, lc);
+    float cut = smoothstep(0.62, 0.2, t + rough * 0.3);
+    float w = 0.5 * clamp(u_p.x * (1.0 - t) * 1.5, 0.0, 1.05);
+    a = max(smoothstep(aa, -aa, abs(fract(u) - 0.5) - w), cut * step(t, 0.28 + rough * 0.2));
+    ink = inkOf(lc, 1.0 - t);
+  }
+  o = over(bg, ink, a);
+  o = vec4(mix(raw(P), o.rgb, u_q.y), mix(1.0, o.a, u_q.y));
+}`;
+
+/** Edges and slopes of the picture's light, read about n pixels wide. */
+const EDGES = `
+vec2 slope(vec2 P, float n) {
+  float lod = lodOf(n);
+  float d = max(1.0, n);
+  float tl = luma(srcLod(P + vec2(-d, -d), lod)), tc = luma(srcLod(P + vec2(0.0, -d), lod)), tr = luma(srcLod(P + vec2(d, -d), lod));
+  float ml = luma(srcLod(P + vec2(-d, 0.0), lod)), mr = luma(srcLod(P + vec2(d, 0.0), lod));
+  float bl = luma(srcLod(P + vec2(-d, d), lod)), bc = luma(srcLod(P + vec2(0.0, d), lod)), br = luma(srcLod(P + vec2(d, d), lod));
+  return vec2((tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl), (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr));
+}
+`;
+
+/**
+ * Drawing: the picture as lines found along its edges, with shading.
+ * Kinds: 0 pencil, 1 ink, 2 comic, 3 neon lines, 4 blueprint, 5 emboss, 6 chrome, 7 linocut,
+ * 8 stamp, 9 photocopy, 10 chalk, 11 cartoon, 12 charcoal, 13 x-ray, 14 line drawing.
+ */
+const EDGE = EDGES + `
+void main() {
+  vec2 P = P0();
+  int k = u_kind;
+  float n = max(1.0, u_size * 0.25);
+  vec3 c = src(P);
+  float t = luma(c);
+  vec2 g = slope(P, n);
+  float e = length(g);
+  vec3 col = c;
+  float al = 1.0;
+  vec4 bg = backdrop(P);
+  float line = smoothstep(0.12, 0.5, e * (0.6 + 2.4 * u_p.x));
+  if (k == 0) {
+    // Pencil: grey lines along the edges, slanted hatching in the darks, the tooth of the paper.
+    float h1 = abs(fract(dot(P, vec2(0.7071, -0.7071)) / max(2.5 * u_px, 2.0) / 1.6) - 0.5);
+    float h2 = abs(fract(dot(P, vec2(0.7071, 0.7071)) / max(2.5 * u_px, 2.0) / 1.6) - 0.5);
+    float hatch = smoothstep(0.25, 0.0, h1) * smoothstep(0.62, 0.3, t) + smoothstep(0.25, 0.0, h2) * smoothstep(0.36, 0.12, t);
+    float tooth = 0.75 + 0.5 * fbm(P / max(u_px, 0.5) * 0.9);
+    float dark = clamp(line * 0.95 + hatch * u_p.y * 0.6, 0.0, 1.0) * mix(1.0, tooth, u_p.z);
+    col = mix(bg.rgb, inkOf(c, 1.0 - t), dark);
+    al = max(bg.a, dark);
+  } else if (k == 1 || k == 14) {
+    // Ink: black lines, and the darkest parts filled in. Line drawing: the lines alone.
+    float fill = k == 1 ? smoothstep(u_p.y * 0.6 + 0.03, u_p.y * 0.6 - 0.03, t) : 0.0;
+    float dark = max(smoothstep(0.35, 0.6, line), fill);
+    col = mix(bg.rgb, inkOf(c, 1.0 - t), dark);
+    al = max(bg.a, dark);
+  } else if (k == 2 || k == 11) {
+    // Comic: flat colors in a few steps, black outlines, dots in the shadows. Cartoon: no dots.
+    vec3 sm = srcLod(P, lodOf(u_size * 0.4));
+    float lv = max(2.0, floor(u_p.y + 0.5));
+    // Steps of light, with the color kept, so skin stays skin instead of breaking into odd hues.
+    float sl = luma(sm);
+    float ql = (floor(sl * lv) + 0.5) / lv;
+    vec3 flat_ = clamp(sm * (ql / max(sl, 0.04)), 0.0, 1.0);
+    flat_ = u_cmode == 0 ? flat_ : inkOf(flat_, ql);
+    if (k == 2) {
+      float ds = max(4.0, u_size * 0.55);
+      vec2 q = rot(0.7854) * P / ds;
+      float dots = smoothstep(0.0, 0.08, length(fract(q) - 0.5) - 0.42 * sqrt(clamp(1.0 - luma(sm) * 1.6, 0.0, 1.0)));
+      flat_ *= mix(1.0, 0.55 + 0.45 * dots, u_p.z);
+    }
+    col = mix(flat_, vec3(0.04), smoothstep(0.3, 0.6, line));
+  } else if (k == 3) {
+    // Neon: the edges as glowing tubes on the dark.
+    vec2 g2 = slope(P, n * 3.0);
+    float glow = smoothstep(0.05, 0.9, length(g2) * (0.6 + 2.4 * u_p.x));
+    vec3 hue = u_cmode == 0 ? c / max(max(c.r, max(c.g, c.b)), 0.2) : inkOf(c, clamp(e * 2.0, 0.0, 1.0));
+    col = bg.rgb + hue * (smoothstep(0.2, 0.7, line) * 1.3 + glow * u_p.y * 0.9) + vec3(1.0) * smoothstep(0.6, 1.0, line) * 0.5;
+    al = 1.0;
+  } else if (k == 4) {
+    // Blueprint: white lines on blue, over a drawing grid.
+    float gs = max(12.0, u_size * 3.0);
+    vec2 gq = abs(fract(P / gs) - 0.5);
+    vec2 gq5 = abs(fract(P / (gs * 5.0)) - 0.5);
+    float grid = smoothstep(0.5 - 0.6 / gs, 0.5, max(gq.x, gq.y)) * 0.35 + smoothstep(0.5 - 0.25 / gs, 0.5, max(gq5.x, gq5.y)) * 0.5;
+    col = u_paper * (0.9 + 0.2 * fbm(P / max(u_px, 0.5) * 0.02) ) + u_ink * (grid * u_p.y * 0.5 + smoothstep(0.25, 0.6, line) + u_p.z * 0.35 * t);
+  } else if (k == 5) {
+    // Emboss: pressed into the surface, lit from one side.
+    vec2 dir = vec2(cos(u_q.z), sin(u_q.z));
+    float d = dot(g, dir) * (0.5 + 2.5 * u_p.x);
+    vec3 base = mix(vec3(0.5), c, u_p.y);
+    col = clamp(base + d, 0.0, 1.0);
+  } else if (k == 6) {
+    // Chrome: the picture's light as the shape of polished metal, mirroring a sky and a floor.
+    float sm = luma(srcLod(P, lodOf(u_size * (0.3 + 1.5 * u_p.y))));
+    float y = 0.5 + 0.5 * sin((sm * (1.2 + 3.0 * u_p.x) + 0.1) * TAU);
+    vec3 sky = mix(vec3(0.97, 0.98, 1.0), vec3(0.2, 0.36, 0.72), smoothstep(0.5, 1.0, y));
+    vec3 floor_ = mix(vec3(0.74, 0.64, 0.54), vec3(0.04, 0.035, 0.05), smoothstep(0.5, 0.05, y));
+    col = mix(floor_, sky, smoothstep(0.46, 0.54, y));
+    vec2 gg = slope(P, n * 2.0);
+    col += smoothstep(0.25, 0.9, length(gg) * 2.0) * 0.25;
+    col = mix(col, col * (c / max(luma(c), 0.1)), u_p.z);
+  } else if (k == 7 || k == 8) {
+    // Linocut: two colors with a rough, hand-cut edge. Stamp: the same, clean.
+    float rough = k == 7 ? (fbm(P / max(u_size * 0.6, 2.0)) - 0.5) * u_p.z * 0.5 : 0.0;
+    float sm = luma(srcLod(P, lodOf(u_size * 0.15 * (1.0 + 3.0 * u_q.x))));
+    float on = smoothstep(u_p.y - 0.02, u_p.y + 0.02, sm + rough + line * (k == 7 ? -0.15 : 0.0) * u_p.x);
+    col = mix(u_ink, bg.rgb, on);
+    al = max(bg.a, 1.0 - on);
+  } else if (k == 9) {
+    // Photocopy: black and white, burnt out, with the toner's specks and streaks.
+    float sm = luma(srcLod(P, lodOf(u_size * 0.1)));
+    float v = smoothstep(u_p.y - 0.18, u_p.y + 0.18, sm - line * 0.25 * u_p.x);
+    float speck = step(1.0 - 0.02 * u_p.z, hash(floor(P / max(u_px * 1.5, 1.0)) + u_q.w));
+    float streak = 0.06 * u_p.z * (vnoise(vec2(P.x / max(u_px, 0.5) * 0.05, 3.0)) - 0.5);
+    v = clamp(v + streak - speck * 0.8 + (hash(P + 3.0) - 0.5) * 0.12 * u_p.z, 0.0, 1.0);
+    col = mix(u_ink, u_paper, v);
+  } else if (k == 10) {
+    // Chalk: dusty lines on a board.
+    float dust = fbm(P / max(u_px, 0.5) * 0.35);
+    float ch = smoothstep(0.2, 0.6, line) * (0.55 + 0.6 * dust) + u_p.y * 0.25 * t * dust;
+    col = u_paper * (0.9 + 0.2 * fbm(P / max(u_px, 0.5) * 0.02)) + u_ink * ch + u_ink * 0.04 * u_p.z * dust;
+  } else if (k == 12) {
+    // Charcoal: soft, smudged darks and rough lines on toothy paper.
+    float sm = luma(srcLod(P, lodOf(u_size * 0.5)));
+    float tooth = fbm(P / max(u_px, 0.5) * 0.8);
+    float dark = clamp((1.0 - sm) * (0.4 + u_p.y) * (0.55 + 0.9 * tooth) + line * 0.8, 0.0, 1.0);
+    dark = smoothstep(0.15, 0.95, dark);
+    col = mix(bg.rgb, u_ink, dark * (0.8 + 0.2 * u_p.z));
+    al = max(bg.a, dark);
+  } else {
+    // X-ray: the picture turned inside out, cold, its edges glowing.
+    float v = pow(1.0 - t, 1.0 + u_p.y) + line * 0.5;
+    col = mix(u_paper, u_ink, clamp(v, 0.0, 1.0));
+  }
+  o = vec4(mix(raw(P), clamp(col, 0.0, 1.0), u_q.y), mix(1.0, al, u_q.y));
+}`;
+
+/**
+ * Color: the picture's light and color read another way.
+ * Kinds: 0 posterize, 1 two tones, 2 three tones, 3 a gradient map, 4 night vision, 5 solarize,
+ * 6 infrared, 7 cyanotype, 8 old print, 9 pop art panels, 10 oil film, 11 heat tint,
+ * 12 cross process, 13 bleach bypass, 14 two-strip color, 15 a palette, 16 negative.
+ */
+const TONE = `
+vec3 hsv(float h, float s, float v) { vec3 k = abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0; return v * mix(vec3(1.0), clamp(k, 0.0, 1.0), s); }
+void main() {
+  vec2 P = P0();
+  int k = u_kind;
+  vec3 c = src(P);
+  float t = luma(c);
+  vec3 col = c;
+  if (k == 0) {
+    float n = max(2.0, floor(u_p.x + 0.5));
+    vec3 sm = mix(c, srcLod(P, lodOf(u_size * 0.3)), u_p.y);
+    col = floor(sm * (n - 1.0) + 0.5) / (n - 1.0);
+    col = u_cmode == 0 ? col : inkOf(col, floor(luma(sm) * (n - 1.0) + 0.5) / (n - 1.0));
+  } else if (k == 1) {
+    col = mix(u_paper, u_ink, smoothstep(0.0, 1.0, (t - 0.5) * (1.0 + u_p.x * 3.0) + 0.5));
+  } else if (k == 2) {
+    float v = clamp((t - 0.5) * (1.0 + u_p.x * 2.0) + 0.5, 0.0, 1.0);
+    col = v < 0.5 ? mix(u_paper, u_ink2, v * 2.0) : mix(u_ink2, u_ink, v * 2.0 - 1.0);
+  } else if (k == 3) {
+    float v = clamp((t - 0.5) * (1.0 + u_p.x * 2.0) + 0.5 + u_p.y, 0.0, 1.0);
+    if (u_p.z > 0.0) { float n = mix(24.0, 3.0, u_p.z); v = floor(v * n + 0.5) / n; }
+    col = texture(u_map, vec2(clamp(v, 0.002, 0.998), 0.5)).rgb;
+  } else if (k == 4) {
+    // Night vision: green phosphor, grain, scan lines and a round lens.
+    float fr = floor(u_time.x * 24.0);
+    float v = pow(t, 0.8) * (1.0 + u_p.x) + (hash(P + fr * 17.0) - 0.5) * 0.25 * u_p.y;
+    v *= 0.85 + 0.15 * sin(P.y / max(u_px * 1.5, 1.0) * PI);
+    vec2 q = (P - u_res * 0.5) / (min(u_res.x, u_res.y) * 0.5);
+    v *= smoothstep(1.25, 0.55, length(q)) * mix(1.0, smoothstep(1.02, 0.98, length(q)), u_p.z);
+    col = vec3(0.1, 1.0, 0.25) * v + vec3(0.6, 1.0, 0.7) * pow(clamp(v, 0.0, 1.0), 4.0) * 0.5;
+  } else if (k == 5) {
+    float th = u_p.x;
+    col = mix(c, 1.0 - c, step(vec3(th), c));
+    col = mix(vec3(luma(col)), col, 1.0 + u_p.y);
+  } else if (k == 6) {
+    // Infrared film: leaves turn white and pink, skies go dark.
+    vec3 ir = vec3(c.g * 1.4 + c.r * 0.2, c.r * 0.6 + c.b * 0.3, c.b * 0.9 + (1.0 - c.g) * 0.2);
+    ir.r += smoothstep(0.1, 0.5, c.g - max(c.r, c.b) * 0.8) * 0.6;
+    col = mix(c, ir, clamp(u_p.x, 0.0, 1.0));
+    col = mix(col, vec3(luma(col)) * vec3(1.05, 0.92, 0.98), u_p.y);
+  } else if (k == 7 || k == 8) {
+    // Cyanotype: Prussian blue on cream paper. Old print: a brown tone, faded, with dark corners.
+    float tooth = fbm(P / max(u_px, 0.5) * 0.5);
+    float v = clamp((t - 0.5) * (1.0 + u_p.x) + 0.5 + (tooth - 0.5) * 0.12 * u_p.y, 0.0, 1.0);
+    col = mix(u_ink, u_paper, smoothstep(0.0, 1.0, v));
+    col *= 0.94 + 0.12 * fbm(P / max(u_px, 0.5) * 0.03);
+    if (k == 8) { vec2 q = P / u_res - 0.5; col *= 1.0 - u_p.z * 1.4 * dot(q, q); col = mix(col, vec3(luma(col)) + (u_paper - 0.5) * 0.25, 0.25); }
+  } else if (k == 9) {
+    // Pop art: the picture repeated in panels, each in two loud colors of its own.
+    float n = max(1.0, floor(u_p.x + 0.5));
+    vec2 q = P / u_res * n;
+    vec2 id = floor(q);
+    vec3 cc = src(fract(q) * u_res);
+    float v = smoothstep(u_p.y - 0.06, u_p.y + 0.06, luma(cc));
+    float v2 = smoothstep(u_p.y + 0.18, u_p.y + 0.3, luma(cc));
+    float h = hash(id + u_q.w * 3.3);
+    vec3 a = hsv(h, 0.85, 0.95), b = hsv(h + 0.45 + 0.2 * hash(id + 5.0), 0.9, 0.22), d = hsv(h + 0.18, 0.5, 1.0);
+    col = mix(mix(b, a, v), d, v2 * u_p.z);
+  } else if (k == 10) {
+    // Oil film: rainbow bands that follow the light, like petrol on water.
+    float lodv = lodOf(u_size * 0.5);
+    float tv = luma(srcLod(P, lodv));
+    float ph = tv * (2.0 + 10.0 * u_p.x) + fbm(P / (u_size * 4.0 + 8.0)) * 2.0 * u_p.z + u_time.x * 0.05 * u_time.z * step(0.5, u_time.y);
+    vec3 film = hsv(ph, 0.75, 1.0);
+    col = mix(c, c * 0.35 + film * (0.35 + 0.65 * t), u_p.y);
+  } else if (k == 11) {
+    // Heat tint: straw, bronze, violet and blue, as on heated steel.
+    float v = clamp(t * (0.8 + u_p.x), 0.0, 1.0);
+    vec3 a = vec3(0.86, 0.72, 0.36), b = vec3(0.55, 0.25, 0.5), d = vec3(0.15, 0.3, 0.75), f = vec3(0.75, 0.85, 0.95);
+    col = v < 0.33 ? mix(d, b, v * 3.0) : v < 0.66 ? mix(b, a, v * 3.0 - 1.0) : mix(a, f, v * 3.0 - 2.0);
+    float brush = 0.92 + 0.16 * vnoise(vec2(P.x / max(u_px, 0.5) * 0.02, P.y / max(u_px, 0.5) * 1.2));
+    col *= mix(1.0, brush, u_p.y) * (0.55 + 0.6 * t);
+  } else if (k == 12) {
+    // Cross process: greens and yellows pushed, blues crushed, hard contrast.
+    col = vec3(smoothstep(0.0, 1.0, c.r) * 1.05, smoothstep(-0.05, 0.95, c.g) * 1.08, mix(c.b, 0.25 + c.b * 0.5, 0.75));
+    col = mix(c, col, clamp(u_p.x, 0.0, 1.0));
+    col = (col - 0.5) * (1.0 + u_p.y * 0.6) + 0.5;
+  } else if (k == 13) {
+    // Bleach bypass: silver left in the film. Muted color, deep blacks.
+    vec3 mixed = mix(c, vec3(t), 0.6 * u_p.x) ;
+    col = mix(mixed, mixed * mixed * (3.0 - 2.0 * mixed), u_p.y);
+    col = mix(col, col * vec3(0.96, 1.0, 1.04), 0.5);
+  } else if (k == 14) {
+    // Two-strip color: only red-orange and blue-green, as in the first color films.
+    float warm = c.r, cold = (c.g + c.b) * 0.5;
+    col = vec3(warm, mix(warm, cold, 0.6), cold);
+    col = mix(c, col, clamp(u_p.x, 0.0, 1.0));
+    col = mix(vec3(luma(col)), col, 1.0 + u_p.y * 0.6);
+  } else if (k == 15) {
+    col = nearestPal(mix(c, srcLod(P, lodOf(u_size * 0.3)), u_p.y));
+  } else {
+    col = 1.0 - c;
+    col = mix(col, col * vec3(0.9, 0.75, 0.6) + vec3(0.0, 0.05, 0.1), u_p.x);
+  }
+  o = vec4(mix(raw(P), clamp(col, 0.0, 1.0), u_q.y), 1.0);
+}`;
+
+/**
+ * Glitch: a signal going wrong. They move with time.
+ * Kinds: 0 colors pulled apart, 1 slices, 2 VHS, 3 a picture tube, 4 interlace, 5 datamosh,
+ * 6 pixel sort, 7 static, 8 hologram, 9 bit crush, 10 red and cyan 3D, 11 bad TV, 12 broken blocks,
+ * 13 wave bend, 14 echoes.
+ */
+const GLITCH = `
+vec3 at(vec2 P) { return src(clamp(P, vec2(0.5), u_res - 0.5)); }
+void main() {
+  vec2 P = P0();
+  int k = u_kind;
+  float tm = u_time.x * max(u_time.z, 0.0);
+  float tick = floor(tm * 10.0) + u_q.w * 7.0;
+  float U = min(u_res.x, u_res.y);
+  vec3 col;
+  if (k == 0) {
+    vec2 d = vec2(cos(u_q.z), sin(u_q.z)) * u_p.x * U * 0.04 * (1.0 + u_p.y * (hash1(tick) - 0.5) * 2.0);
+    col = vec3(at(P + d).r, at(P).g, at(P - d).b);
+  } else if (k == 1) {
+    float bands = 4.0 + 40.0 * u_p.y;
+    float band = floor(P.y / U * bands + hash1(tick) * 3.0);
+    float on = step(1.0 - (0.15 + 0.5 * u_p.z), hash(vec2(band, tick)));
+    float dx = on * (hash(vec2(band, tick + 3.0)) - 0.5) * U * 0.5 * u_p.x;
+    vec2 d = vec2(U * 0.01 * u_p.x * on, 0.0);
+    col = vec3(at(P + vec2(dx, 0.0) + d).r, at(P + vec2(dx, 0.0)).g, at(P + vec2(dx, 0.0) - d).b);
+  } else if (k == 2) {
+    // VHS: soft color that bleeds sideways, a wobble, a band of tracking noise, tape grain.
+    float y = P.y / u_res.y;
+    float wob = (vnoise(vec2(y * 40.0, tm * 6.0)) - 0.5) * U * 0.006 * u_p.x;
+    float trackY = fract(tm * 0.13 + 0.2);
+    float track = smoothstep(0.06, 0.0, abs(y - trackY)) * u_p.z;
+    wob += track * (hash(vec2(floor(P.y / 2.0), tick)) - 0.5) * U * 0.08;
+    vec2 Q = P + vec2(wob, 0.0);
+    float lod = 1.0 + 1.5 * u_p.y;
+    vec3 soft = srcLod(clamp(Q, vec2(0.5), u_res - 0.5), lod);
+    float lum = luma(srcLod(clamp(Q, vec2(0.5), u_res - 0.5), 0.6));
+    vec3 chroma = vec3(srcLod(clamp(Q + vec2(U * 0.006 * u_p.y, 0.0), vec2(0.5), u_res - 0.5), lod + 1.0).r, soft.g, srcLod(clamp(Q - vec2(U * 0.006 * u_p.y, 0.0), vec2(0.5), u_res - 0.5), lod + 1.0).b);
+    col = chroma - luma(chroma) + lum;
+    col = mix(vec3(luma(col)), col, 1.15);
+    col += (hash(P + tick * 13.0) - 0.5) * 0.09 + track * (hash(vec2(floor(P.x / 3.0), floor(P.y / 2.0)) + tick) - 0.3) * 0.6;
+    col *= 0.9 + 0.1 * sin(P.y / max(u_px * 1.6, 1.0) * PI);
+    col = col * 0.95 + 0.03;
+  } else if (k == 3) {
+    // A picture tube: curved glass, scan lines, the color mask and its glow.
+    vec2 uv = P / u_res * 2.0 - 1.0;
+    uv *= 1.0 + u_p.z * 0.2 * dot(uv.yx * uv.yx, vec2(1.0));
+    uv /= 1.0 + u_p.z * 0.1;
+    vec2 Q = (uv * 0.5 + 0.5) * u_res;
+    vec2 ed = smoothstep(vec2(1.0), vec2(0.985), abs(uv));
+    float pitch = max(2.0, u_size * 0.5);
+    vec3 c0 = srcLod(clamp(Q, vec2(0.5), u_res - 0.5), lodOf(pitch * 0.5));
+    float scan = 0.5 + 0.5 * cos(Q.y / pitch * TAU);
+    float m = mod(floor(Q.x / (pitch / 3.0 * 1.0)), 3.0);
+    vec3 mask = m < 0.5 ? vec3(1.0, 0.3, 0.3) : m < 1.5 ? vec3(0.3, 1.0, 0.3) : vec3(0.3, 0.3, 1.0);
+    col = c0 * mix(1.0, 0.3 + 0.95 * scan, u_p.x) * mix(vec3(1.0), mask * 1.75, u_p.y * 0.8);
+    col += srcLod(clamp(Q, vec2(0.5), u_res - 0.5), 4.0) * 0.18;
+    col *= ed.x * ed.y * (0.97 + 0.03 * sin(tm * 50.0));
+  } else if (k == 4) {
+    // Interlace: every other line arrives late.
+    float row = floor(P.y / max(1.0, u_size * 0.25));
+    float odd = mod(row, 2.0);
+    float dx = (odd - 0.5) * U * 0.03 * u_p.x * (0.6 + 0.4 * sin(tm * 3.0 + P.y * 0.01));
+    col = at(P + vec2(dx, 0.0)) * mix(1.0, 0.55 + 0.45 * odd, u_p.y);
+  } else if (k == 5) {
+    // Datamosh: blocks that kept moving after the picture cut, smearing the old frame along.
+    float bs = max(4.0, u_size * 2.0);
+    vec2 id = floor(P / bs);
+    vec3 here = srcLod((id + 0.5) * bs, lodOf(bs));
+    float on = step(1.0 - u_p.y, hash(id * 0.37 + floor(tm * 3.0) + u_q.w));
+    vec2 mv = (vec2(hash(id + tick * 0.0 + 1.0), hash(id + 2.0)) - 0.5) * 2.0;
+    mv = normalize(mv + vec2(0.001)) * (0.3 + luma(here)) * U * 0.12 * u_p.x * (0.5 + 0.5 * sin(tm * 1.7 + hash(id) * 6.0));
+    vec3 moved = at(P + mv * on);
+    col = mix(at(P), mix(moved, srcLod(clamp(P + mv, vec2(0.5), u_res - 0.5), lodOf(bs * 0.5)), 0.5 * u_p.z), on);
+  } else if (k == 6) {
+    // Pixel sort: runs of pixels within a band of light are dragged out into streaks.
+    vec2 dir = vec2(cos(u_q.z), sin(u_q.z));
+    float lo = u_p.y, hi = u_p.y + 0.25 + 0.5 * u_p.z;
+    vec3 c0 = at(P);
+    float l0 = luma(c0);
+    col = c0;
+    if (l0 > lo && l0 < hi) {
+      float len = u_p.x * U * 0.35 * (0.4 + 0.6 * hash(vec2(floor(dot(P, vec2(-dir.y, dir.x)) / 2.0), 7.0)));
+      vec3 best = c0;
+      float bl = l0;
+      for (int i = 1; i <= 16; i++) {
+        vec2 Q = P - dir * len * float(i) / 16.0;
+        vec3 s = at(Q);
+        float l = luma(s);
+        if (l < lo || l > hi) break;
+        if (l > bl) { bl = l; best = s; }
+      }
+      col = best;
+    }
+  } else if (k == 7) {
+    // Static: the picture lost in snow.
+    float n = hash(floor(P / max(1.0, u_px * 1.5)) + tick * 17.0);
+    float band = smoothstep(0.3, 0.0, abs(fract(P.y / u_res.y - tm * 0.3) - 0.5)) * u_p.y;
+    col = mix(at(P + vec2((hash(vec2(floor(P.y / 3.0), tick)) - 0.5) * U * 0.03 * u_p.z, 0.0)), vec3(n), clamp(u_p.x * (0.6 + band), 0.0, 1.0));
+  } else if (k == 8) {
+    // Hologram: one cold color, fine lines, a flicker, the image slipping sideways now and then.
+    float slip = step(0.93, hash(vec2(floor(P.y / (U * 0.03)), tick))) * (hash(vec2(tick, 5.0)) - 0.5) * U * 0.06 * u_p.z;
+    vec2 Q = P + vec2(slip, 0.0);
+    float l = luma(at(Q));
+    float lines = 0.6 + 0.4 * sin(P.y / max(u_px * 2.0, 1.0) * PI + tm * 8.0);
+    float e = length(vec2(luma(at(Q + vec2(2.0, 0.0))) - luma(at(Q - vec2(2.0, 0.0))), luma(at(Q + vec2(0.0, 2.0))) - luma(at(Q - vec2(0.0, 2.0)))));
+    col = u_ink * (l * 0.9 + e * 2.0 * u_p.y) * lines * (0.9 + 0.1 * sin(tm * 40.0));
+    col += vec3(at(Q + vec2(U * 0.004, 0.0)).r, 0.0, at(Q - vec2(U * 0.004, 0.0)).b) * 0.2 * u_p.x;
+    col = u_paper + col;
+  } else if (k == 9) {
+    // Bit crush: big pixels and a handful of steps per color.
+    float bs = max(2.0, u_size);
+    vec3 c0 = srcLod((floor(P / bs) + 0.5) * bs, lodOf(bs));
+    float n = max(2.0, floor(u_p.x + 0.5));
+    float th = (hash(floor(P / bs) + tick * step(0.5, u_p.z)) - 0.5) * u_p.y;
+    col = floor(c0 * (n - 1.0) + 0.5 + th) / (n - 1.0);
+  } else if (k == 10) {
+    // Red and cyan 3D: the two eyes' pictures a little apart, more so where it is light.
+    float depth = luma(srcLod(P, lodOf(u_size)));
+    float dx = U * 0.02 * u_p.x * (0.4 + u_p.y * (depth - 0.5) * 2.0);
+    vec3 L = at(P + vec2(dx, 0.0)), R = at(P - vec2(dx, 0.0));
+    col = vec3(luma(L) * 1.05, R.g, R.b);
+    col = mix(col, vec3(L.r, R.g, R.b), u_p.z);
+  } else if (k == 11) {
+    // Bad TV: the picture rolls, bends and ghosts.
+    float y = fract(P.y / u_res.y + tm * 0.07 * u_p.y);
+    float bend = sin(y * 14.0 + tm * 3.0) * U * 0.01 * u_p.x + (vnoise(vec2(y * 6.0, tm * 2.0)) - 0.5) * U * 0.04 * u_p.x;
+    vec2 Q = vec2(P.x + bend, y * u_res.y);
+    col = at(Q) * 0.8 + at(Q + vec2(U * 0.03 * u_p.z, 0.0)) * 0.22;
+    col *= 0.88 + 0.12 * sin(P.y / max(u_px * 1.6, 1.0) * PI);
+    col *= 1.0 - smoothstep(0.02, 0.0, abs(y - 0.999)) * 0.8;
+    col += (hash(P + tick) - 0.5) * 0.06;
+  } else if (k == 12) {
+    // Broken blocks: squares of the picture misplaced, washed to one color, or shifted in hue.
+    float bs = max(8.0, u_size * 3.0);
+    vec2 id = floor(P / bs);
+    float r = hash(id + floor(tm * 2.0) * 3.1 + u_q.w);
+    col = at(P);
+    if (r < u_p.x * 0.5) {
+      float kind = hash(id + 9.0);
+      if (kind < 0.4) col = at(P + (vec2(hash(id + 1.0), hash(id + 2.0)) - 0.5) * bs * 8.0 * u_p.y);
+      else if (kind < 0.7) col = srcLod((id + 0.5) * bs, lodOf(bs));
+      else col = col.gbr * mix(1.0, 1.4, u_p.z);
+    }
+  } else if (k == 13) {
+    // Wave bend: the lines of the picture slide along a wave.
+    float w = sin(P.y / (U * (0.02 + 0.2 * u_p.y)) + tm * 2.0) + 0.5 * sin(P.y / (U * 0.013) - tm * 3.0) * u_p.z;
+    vec2 Q = P + vec2(w * U * 0.04 * u_p.x, 0.0);
+    col = vec3(at(Q + vec2(2.0 * u_px, 0.0)).r, at(Q).g, at(Q - vec2(2.0 * u_px, 0.0)).b);
+  } else {
+    // Echoes: the picture again and again behind itself, each fainter.
+    vec2 d = vec2(cos(u_q.z), sin(u_q.z)) * U * 0.05 * u_p.x;
+    col = vec3(0.0);
+    float ws = 0.0;
+    for (int i = 0; i < 6; i++) {
+      float w = pow(1.0 - u_p.y * 0.5, float(i));
+      vec3 s = at(P - d * float(i) * (1.0 + 0.15 * sin(tm + float(i))));
+      col = max(col, s * w * (i == 0 ? vec3(1.0) : mix(vec3(1.0), vec3(1.0 - float(i) * 0.12, 0.9, 1.0 + float(i) * 0.1), u_p.z)));
+      ws += w;
+    }
+  }
+  o = vec4(mix(raw(P), clamp(col, 0.0, 1.0), u_q.y), 1.0);
+}`;
+
+/**
+ * Glass and bends: the picture seen through something, or pulled out of shape.
+ * Kinds: 0 fluted glass, 1 cross-reeded, 2 frosted, 3 glass blocks, 4 honeycomb glass, 5 ripples,
+ * 6 water, 7 twirl, 8 bulge and pinch, 9 fisheye, 10 wave, 11 zigzag, 12 polar, 13 shatter,
+ * 14 pixel stretch, 15 shifted tiles, 16 kaleidoscope, 17 mirror, 18 prism, 19 rain on glass,
+ * 20 heat haze, 21 tunnel.
+ */
+const WARP = CELLS + `
+vec3 at(vec2 P) { return src(clamp(P, vec2(0.5), u_res - 0.5)); }
+vec3 atSoft(vec2 P, float lod) { return srcLod(clamp(P, vec2(0.5), u_res - 0.5), lod); }
+void main() {
+  vec2 P = P0();
+  int k = u_kind;
+  float s = max(u_size, 2.0);
+  float U = min(u_res.x, u_res.y);
+  float tm = u_time.x * max(u_time.z, 0.0);
+  vec2 C = (vec2(u_p.z, u_p.w) - 0.5) * u_res + u_res * 0.5;
+  vec3 col;
+  float shine = 0.0;
+  if (k == 0 || k == 1) {
+    // Fluted glass: upright ribs, each a little lens. Cross-reeded: ribs both ways.
+    vec2 q = rot(u_q.z) * (P - u_res * 0.5);
+    float fx = fract(q.x / s) - 0.5;
+    float fy = k == 1 ? fract(q.y / s) - 0.5 : 0.0;
+    vec2 bend = vec2(sin(fx * PI) , k == 1 ? sin(fy * PI) : 0.0) * s * (0.12 + 1.3 * u_p.x);
+    vec2 Q = P - rot(-u_q.z) * bend;
+    float lod = u_p.y * 3.0;
+    col = vec3(atSoft(Q + rot(-u_q.z) * vec2(s * 0.06 * u_p.z, 0.0), lod).r, atSoft(Q, lod).g, atSoft(Q - rot(-u_q.z) * vec2(s * 0.06 * u_p.z, 0.0), lod).b);
+    shine = pow(max(0.0, 1.0 - abs(fx + 0.28) * 5.0), 3.0) * 0.22 + (k == 1 ? pow(max(0.0, 1.0 - abs(fy + 0.28) * 5.0), 3.0) * 0.18 : 0.0);
+    col *= 1.0 - 0.3 * smoothstep(0.38, 0.5, abs(fx)) - (k == 1 ? 0.25 * smoothstep(0.38, 0.5, abs(fy)) : 0.0);
+  } else if (k == 2) {
+    // Frosted glass: fine grain that scatters the picture.
+    vec2 n = vec2(hash(floor(P / max(u_px, 1.0)) + u_q.w), hash(floor(P / max(u_px, 1.0)) + 7.3 + u_q.w)) - 0.5;
+    vec2 n2 = vec2(vnoise(P / (s * 0.5)), vnoise(P / (s * 0.5) + 31.0)) - 0.5;
+    col = atSoft(P + (n * 0.7 + n2 * 0.6) * s * 1.6 * u_p.x, 0.5 + 2.5 * u_p.y);
+    col = mix(col, vec3(1.0), 0.08 * u_p.z);
+  } else if (k == 3 || k == 4 || k == 15) {
+    // Glass blocks: each block its own lens. Shifted tiles: each tile slides a little.
+    if (k == 4) cellHex(P, s * 2.0); else cellSq(P, vec2(s * 2.0), 0.0);
+    vec2 f = g_f;
+    if (k == 15) {
+      vec2 sh = (hash2(g_id + u_q.w * 3.1) - 0.5) * s * 2.0 * u_p.x;
+      col = at(P + sh) * (1.0 - smoothstep(u_p.y * 0.08 + 0.01, u_p.y * 0.08, g_edge) * 0.8);
+    } else {
+      vec2 Q = g_ctr + f * s * 2.0 * (1.0 - u_p.x * 1.2 * (1.0 - dot(f, f) * 2.0));
+      col = atSoft(Q, u_p.y * 2.5);
+      shine = smoothstep(0.1, 0.0, g_edge) * 0.25 * u_p.z + pow(max(0.0, 1.0 - length(f + 0.22) * 3.2), 2.0) * 0.18 * u_p.z;
+      col *= 1.0 - smoothstep(0.035, 0.0, g_edge) * 0.55;
+    }
+  } else if (k == 5) {
+    vec2 d = P - C;
+    float r = length(d);
+    float w = sin(r / s * TAU * 0.5 - tm * 3.0);
+    col = at(P + normalize(d + 1e-4) * w * s * 0.8 * u_p.x * exp(-r / U * (2.0 - 2.0 * u_p.y)));
+    shine = max(w, 0.0) * 0.08 * u_p.x;
+  } else if (k == 6 || k == 20) {
+    // Water: slow swells that bend the picture. Heat haze: fine, rising.
+    float sc = k == 6 ? s * 3.0 : s * 1.2;
+    vec2 q = P / sc + (k == 6 ? vec2(tm * 0.25, tm * 0.18) : vec2(0.0, tm * 1.4));
+    vec2 n = vec2(fbm(q), fbm(q + 19.0)) - 0.5;
+    float mask = k == 20 ? smoothstep(0.0, 1.0, mix(1.0, P.y / u_res.y, u_p.z)) : 1.0;
+    col = at(P + n * sc * 1.4 * u_p.x * mask);
+    shine = k == 6 ? smoothstep(0.18, 0.4, n.x + n.y) * 0.25 * u_p.y : 0.0;
+  } else if (k == 7 || k == 8 || k == 9) {
+    vec2 d = P - C;
+    float R = U * (0.2 + 0.8 * u_p.y);
+    float r = length(d) / R;
+    if (k == 7) {
+      float a = (u_p.x - 0.5) * 12.0 * pow(max(0.0, 1.0 - r), 2.0);
+      col = at(C + rot(a) * d);
+    } else if (k == 8) {
+      // Inside the reach the picture is pushed out from the center (bulge) or drawn in to it (pinch).
+      float e = u_p.x >= 0.5 ? 1.0 + (u_p.x - 0.5) * 3.0 : 1.0 / (1.0 + (0.5 - u_p.x) * 3.0);
+      float f = r < 1.0 ? mix(1.0, pow(max(r, 1e-4), e - 1.0), smoothstep(1.0, 0.0, r)) : 1.0;
+      col = at(C + d * f);
+    } else {
+      vec2 uv = d / (U * 0.5);
+      float rr = length(uv);
+      float th = atan(rr * (0.5 + 2.0 * u_p.x)) / max(rr * (0.5 + 2.0 * u_p.x), 1e-4);
+      vec2 Q = C + uv * th * (1.0 + u_p.x) * U * 0.5;
+      float inside = step(Q.x, u_res.x) * step(0.0, Q.x) * step(Q.y, u_res.y) * step(0.0, Q.y);
+      col = at(Q) * inside * mix(1.0, smoothstep(1.35, 1.0, rr), u_p.y);
+    }
+  } else if (k == 10 || k == 11) {
+    vec2 dir = vec2(cos(u_q.z), sin(u_q.z));
+    float ph = dot(P, vec2(-dir.y, dir.x)) / (s * 3.0) + tm * 2.0;
+    float w = k == 10 ? sin(ph * TAU * 0.5) : abs(fract(ph * 0.5) - 0.5) * 4.0 - 1.0;
+    col = at(P + dir * w * s * 2.0 * u_p.x);
+  } else if (k == 12) {
+    // Polar: the picture wrapped round a point, or unrolled from it.
+    vec2 d = (P - C) / (U * 0.5);
+    float r = length(d), th = atan(d.x, d.y);
+    vec2 Q = vec2((th / TAU + 0.5) * u_res.x, (1.0 - clamp(r / (1.0 + u_p.y), 0.0, 1.0)) * u_res.y);
+    col = mix(at(P), at(Q), clamp(u_p.x * 2.0, 0.0, 1.0));
+  } else if (k == 13) {
+    // Shatter: shards of glass, each knocked a little out of place, with bright cracks.
+    cellVor(P, s * 5.0, 1.0);
+    vec2 sh = (hash2(g_id + u_q.w * 5.7) - 0.5) * s * 4.0 * u_p.x;
+    float ang = (hash(g_id + 3.0) - 0.5) * 0.5 * u_p.y;
+    col = at(g_ctr + rot(ang) * (P - g_ctr) + sh);
+    col *= 0.8 + 0.4 * hash(g_id + 8.0);
+    float crack = smoothstep(0.006 + 0.7 / (s * 5.0), 0.0, g_edge);
+    col = mix(col, vec3(1.0), crack * u_p.z * 0.7);
+  } else if (k == 14) {
+    // Pixel stretch: from a line across the picture, one row of pixels is pulled out to the edge.
+    vec2 dir = vec2(cos(u_q.z), sin(u_q.z));
+    float along = dot(P - u_res * 0.5, dir);
+    float cut = (u_p.x - 0.5) * dot(abs(dir), u_res);
+    vec2 Q = along > cut ? P - dir * (along - cut) : P;
+    col = at(Q + (along > cut ? vec2(-dir.y, dir.x) * (hash(vec2(floor(dot(P, vec2(-dir.y, dir.x)) / 3.0), 1.0)) - 0.5) * s * u_p.y : vec2(0.0)));
+  } else if (k == 16) {
+    vec2 d = P - C;
+    float n = max(2.0, floor(u_p.x + 0.5));
+    float a = atan(d.y, d.x) + u_q.z + tm * 0.2 * step(0.5, u_time.y);
+    float seg = TAU / n;
+    a = abs(mod(a, seg) - seg * 0.5);
+    vec2 Q = C + vec2(cos(a), sin(a)) * length(d) * (0.6 + 0.8 * u_p.y);
+    col = at(Q);
+  } else if (k == 17) {
+    vec2 uv = P / u_res;
+    int m = int(u_p.x + 0.5);
+    if (m == 0 || m == 2) uv.x = uv.x > 0.5 ? 1.0 - uv.x : uv.x;
+    if (m == 1 || m == 2) uv.y = uv.y > 0.5 ? 1.0 - uv.y : uv.y;
+    if (m == 3) uv = uv.x + uv.y > 1.0 ? 1.0 - uv.yx : uv;
+    col = at(uv * u_res);
+  } else if (k == 18) {
+    // Prism: the colors of the picture spread apart from a point, like light through glass.
+    vec2 d = (P - C);
+    col = vec3(0.0);
+    vec3 wsum = vec3(0.0);
+    for (int i = 0; i < 9; i++) {
+      float f = float(i) / 8.0;
+      vec3 w = vec3(1.0 - smoothstep(0.0, 0.6, f), 1.0 - abs(f - 0.5) * 2.2, smoothstep(0.4, 1.0, f));
+      w = max(w, 0.0);
+      col += at(C + d * (1.0 + (f - 0.5) * 0.35 * u_p.x)) * w;
+      wsum += w;
+    }
+    col /= max(wsum, vec3(1e-3));
+    col += atSoft(P, 4.0) * 0.25 * u_p.y;
+  } else if (k == 19) {
+    // Rain on glass: drops that hold a small, upside-down picture of what is behind; the rest is misted.
+    vec3 mist = atSoft(P, 2.0 + 3.0 * u_p.y);
+    col = mist * (0.9 + 0.1 * u_p.y);
+    for (int L = 0; L < 2; L++) {
+      float sz = s * (L == 0 ? 3.2 : 1.6);
+      vec2 q = P / sz + float(L) * 13.7;
+      float colx = floor(q.x);
+      q.y -= tm * (0.15 + 0.5 * hash(vec2(colx, 5.0 + float(L)))) * float(1 - L) ;
+      vec2 id = floor(q);
+      if (hash(id + u_q.w + float(L) * 3.0) > u_p.x) continue;
+      vec2 ctr = id + 0.5 + (hash2(id + 4.0) - 0.5) * 0.45;
+      vec2 d = (q - ctr) * vec2(1.0, 0.8);
+      float rr = 0.2 + 0.2 * hash(id + 9.0);
+      float r = length(d) / rr;
+      if (r < 1.0) {
+        vec3 dropC = at(P - d * sz * 2.2 * sqrt(1.0 - r * r));
+        float spec = smoothstep(0.22, 0.08, length(d / rr - vec2(-0.35, -0.4)));
+        col = mix(col, dropC * (1.0 - 0.3 * r * r) + spec * 0.7, smoothstep(1.0, 0.85, r));
+      }
+    }
+  } else {
+    // Tunnel: the picture repeated inward, each copy smaller, like two mirrors facing.
+    vec2 d = (P - C) / (U * 0.5);
+    float r = max(abs(d.x) * (U / u_res.x), abs(d.y) * (U / u_res.y));
+    float ratio = 1.25 + 2.0 * u_p.x;
+    float lv = floor(log(max(r, 1e-4)) / log(ratio));
+    float sc = pow(ratio, lv + 1.0);
+    vec2 Q = C + rot(u_p.y * (lv + 1.0) * 0.5) * (P - C) / sc;
+    col = at(Q) * (1.0 - 0.06 * abs(lv + 1.0));
+  }
+  col += shine;
+  o = vec4(mix(raw(P), clamp(col, 0.0, 1.0), u_q.y), 1.0);
+}`;
+
+/**
+ * Blur. Kinds: 0 soft all over, 1 tilt-shift, 2 spin, 3 zoom, 4 motion, 5 lens (round lights),
+ * 6 dream glow, 7 soft outside a spot.
+ */
+const BLUR = `
+vec3 at(vec2 P, float lod) { return srcLod(clamp(P, vec2(0.5), u_res - 0.5), lod); }
+vec3 disc(vec2 P, float rad, bool lights) {
+  if (rad < 0.6) return at(P, 0.0);
+  vec3 sum = vec3(0.0);
+  float ws = 0.0;
+  float lod = max(0.0, log2(rad / 5.0));
+  for (int i = 0; i < 40; i++) {
+    float fi = float(i) + 0.5;
+    float r = sqrt(fi / 40.0) * rad;
+    float a = fi * 2.39996323;
+    vec3 c = at(P + vec2(cos(a), sin(a)) * r, lod);
+    float w = lights ? 1.0 + 6.0 * pow(luma(c), 4.0) : 1.0;
+    sum += c * w;
+    ws += w;
+  }
+  return sum / ws;
+}
+void main() {
+  vec2 P = P0();
+  int k = u_kind;
+  float U = min(u_res.x, u_res.y);
+  float rad = u_p.x * U * 0.06;
+  vec2 C = (vec2(u_p.z, u_p.w) - 0.5) * u_res + u_res * 0.5;
+  vec3 col;
+  if (k == 0) col = disc(P, rad, false);
+  else if (k == 1) {
+    vec2 dir = vec2(-sin(u_q.z), cos(u_q.z));
+    float d = abs(dot(P - C, dir)) / U;
+    col = disc(P, rad * smoothstep(u_p.y * 0.25, u_p.y * 0.25 + 0.3, d), false);
+    col = mix(vec3(luma(col)), col, 1.0 + 0.25 * u_q.x);
+  } else if (k == 2 || k == 3) {
+    vec2 d = P - C;
+    col = vec3(0.0);
+    for (int i = 0; i < 28; i++) {
+      float f = (float(i) + hash(P + float(i)) ) / 28.0 - 0.5;
+      vec2 Q = k == 2 ? C + rot(f * u_p.x * 0.5 * (0.3 + length(d) / U)) * d : C + d * (1.0 - f * u_p.x * 0.5 - u_p.x * 0.25);
+      col += at(Q, 1.0);
+    }
+    col /= 28.0;
+  } else if (k == 4) {
+    vec2 dir = vec2(cos(u_q.z), sin(u_q.z)) * rad * 3.0;
+    col = vec3(0.0);
+    for (int i = 0; i < 28; i++) col += at(P + dir * ((float(i) + hash(P + float(i))) / 28.0 - 0.5), 1.0);
+    col /= 28.0;
+  } else if (k == 5) col = disc(P, rad, true);
+  else if (k == 6) {
+    vec3 sharp = at(P, 0.0);
+    vec3 soft = disc(P, rad * 1.5, false);
+    vec3 scr = 1.0 - (1.0 - sharp) * (1.0 - soft * u_p.y);
+    col = mix(scr, soft, 0.25);
+  } else {
+    float d = length((P - C) / U);
+    col = disc(P, rad * smoothstep(u_p.y * 0.4, u_p.y * 0.4 + 0.35, d), false);
+  }
+  o = vec4(mix(raw(P), clamp(col, 0.0, 1.0), u_q.y), 1.0);
+}`;
+
+/**
+ * Paint. Kinds: 0 oil, 1 watercolor, 2 pastel, 3 paper cut, 4 gouache, 5 thick paint, 6 crayon.
+ */
+const PAINT = EDGES + `
+/** The picture with its small details painted away but its edges kept (Kuwahara's filter). */
+vec3 kuwa(vec2 P, float rad) {
+  vec3 m[4];
+  float sd[4];
+  float st = max(1.0, rad / 3.0);
+  float lod = max(0.0, log2(st) - 0.5);
+  for (int q = 0; q < 4; q++) {
+    vec2 sg = vec2(q == 0 || q == 2 ? -1.0 : 1.0, q < 2 ? -1.0 : 1.0);
+    vec3 sum = vec3(0.0), sq = vec3(0.0);
+    for (int j = 0; j <= 3; j++) for (int i = 0; i <= 3; i++) {
+      vec3 c = srcLod(clamp(P + sg * vec2(float(i), float(j)) * st, vec2(0.5), u_res - 0.5), lod);
+      sum += c;
+      sq += c * c;
+    }
+    m[q] = sum / 16.0;
+    vec3 var = sq / 16.0 - m[q] * m[q];
+    sd[q] = var.r + var.g + var.b;
+  }
+  vec3 best = m[0];
+  float mn = sd[0];
+  for (int q = 1; q < 4; q++) if (sd[q] < mn) { mn = sd[q]; best = m[q]; }
+  return best;
+}
+void main() {
+  vec2 P = P0();
+  int k = u_kind;
+  float s = max(u_size, 2.0);
+  float pp = max(u_px, 0.5);
+  vec3 col;
+  if (k == 0 || k == 5) {
+    // Oil: flat dabs with kept edges; thick paint also catches the light on its ridges.
+    vec2 wob = (vec2(fbm(P / (s * 1.5)), fbm(P / (s * 1.5) + 9.0)) - 0.5) * s * u_p.y;
+    col = kuwa(P + wob, s * 0.6);
+    col = mix(vec3(luma(col)), col, 1.0 + 0.4 * u_p.z);
+    float br = fbm(vec2(dot(P, vec2(0.9, 0.4)) / (s * 0.25), dot(P, vec2(-0.4, 0.9)) / (s * 1.6)));
+    col *= 1.0 + (br - 0.5) * 0.35 * u_p.x;
+    if (k == 5) {
+      float e = 1.5 * pp;
+      float h0 = luma(col) + br * 0.3;
+      float hx = luma(kuwa(P + wob + vec2(e, 0.0), s * 0.6)) + fbm(vec2(dot(P + vec2(e, 0.0), vec2(0.9, 0.4)) / (s * 0.25), dot(P + vec2(e, 0.0), vec2(-0.4, 0.9)) / (s * 1.6))) * 0.3;
+      col += (h0 - hx) * 1.3 * u_p.w;
+    }
+  } else if (k == 1 || k == 4) {
+    // Watercolor: soft washes that pool darker at their edges, on rough paper. Gouache: flat and opaque.
+    vec2 wob = (vec2(fbm(P / (s * 2.0)), fbm(P / (s * 2.0) + 9.0)) - 0.5) * s * 1.5 * u_p.y;
+    vec3 base = kuwa(P + wob, s * 0.8);
+    if (k == 4) {
+      float n = max(3.0, floor(4.0 + 6.0 * u_p.x));
+      float l = luma(base);
+      col = base * ((floor(l * n) + 0.5) / n / max(l, 0.04));
+      col = mix(vec3(luma(col)), col, 1.2) * (0.96 + 0.08 * fbm(P / pp * 0.25));
+    } else {
+      float e = length(slope(P + wob, s * 0.35));
+      float tooth = fbm(P / pp * 0.45);
+      vec3 wash = mix(vec3(1.0), base, 0.55 + 0.45 * u_p.x);
+      wash = mix(wash, wash * wash, smoothstep(0.05, 0.6, e) * u_p.z);
+      wash *= 0.9 + 0.2 * fbm(P / (s * 3.0) + 3.0);
+      col = mix(wash, wash * (0.86 + 0.28 * tooth), 0.8) ;
+      col = mix(u_paper * (0.93 + 0.14 * tooth), col, smoothstep(0.02, 0.2, 1.0 - luma(base) + 0.25 * u_p.x) );
+    }
+  } else if (k == 2 || k == 6) {
+    // Pastel: soft chalky strokes dragged across rough paper. Crayon: waxy, with gaps.
+    float ang = u_q.z + (fbm(P / (s * 4.0)) - 0.5) * 2.0 * u_p.z;
+    vec2 dir = vec2(cos(ang), sin(ang));
+    col = vec3(0.0);
+    for (int i = -4; i <= 4; i++) col += srcLod(clamp(P + dir * float(i) * s * 0.2, vec2(0.5), u_res - 0.5), lodOf(s * 0.25));
+    col /= 9.0;
+    float grain = fbm(vec2(dot(P, dir) / (s * 1.2), dot(P, vec2(-dir.y, dir.x)) / (pp * 2.6)));
+    float tooth = fbm(P / pp * 0.3);
+    float need = mix(0.12, 0.72, u_p.y);
+    float far = abs(luma(col) - luma(u_paper));
+    float hold = smoothstep(need - 0.16, need + 0.16, grain * 0.55 + tooth * 0.45 + (far - 0.35) * 0.45 + (k == 6 ? 0.0 : 0.1));
+    col = mix(vec3(luma(col)), col, 1.0 + 0.3 * u_p.x);
+    col = mix(u_paper * (0.95 + 0.1 * tooth), col, hold);
+  } else {
+    // Paper cut: the picture in a few flat layers of paper, each casting a shadow on the one below.
+    float n = max(2.0, floor(u_p.x + 0.5));
+    float lod = lodOf(s * 0.6);
+    float t = luma(srcLod(P, lod));
+    float lv = floor(t * n);
+    vec2 off = vec2(-0.6, -1.0) * s * 0.35 * u_p.y;
+    float lvS = floor(luma(srcLod(clamp(P + off, vec2(0.5), u_res - 0.5), lod)) * n);
+    vec3 c = srcLod(P, lodOf(s * 2.0));
+    vec3 flat_ = u_cmode == 0 ? mix(vec3((lv + 0.5) / n), c / max(luma(c), 0.08) * ((lv + 0.5) / n), 0.85) : inkOf(c, (lv + 0.5) / n);
+    float shadow = step(lv + 0.5, lvS) * 0.35 * u_p.y;
+    col = flat_ * (1.0 - shadow) * (0.95 + 0.1 * fbm(P / pp * 0.5) * u_p.z);
+  }
+  o = vec4(mix(raw(P), clamp(col, 0.0, 1.0), u_q.y), 1.0);
+}`;
+
+/**
+ * Dither: the picture in a handful of colors, the steps between them made of patterns.
+ * u_algo picks the pattern; the methods that carry errors from pixel to pixel are worked out in
+ * JavaScript and arrive as a finished picture (u_cpu).
+ */
+const DITHER = `
+uniform sampler2D u_cpu;
+uniform vec4 u_cpuInfo;    // the worked-out picture's width, height, pixel size, 1 when there is one
+uniform int u_algo;
+uniform float u_spread;
+float bayer(vec2 c, int levels) {
+  int bx = int(c.x), by = int(c.y), v = 0;
+  for (int i = 0; i < 4; i++) {
+    if (i >= levels) break;
+    int xb = (bx >> i) & 1, yb = (by >> i) & 1;
+    v = (v << 2) | (((xb ^ yb) << 1) | yb);
+  }
+  return (float(v) + 0.5) / pow(4.0, float(levels));
+}
+float thresholdAt(vec2 c) {
+  int a = u_algo;
+  if (a <= 3) return bayer(mod(c, 16.0), a + 1);
+  if (a == 4) { vec2 f = fract(c / 6.0) - 0.5; vec2 g = fract(c / 6.0 + 0.5) - 0.5; return clamp(0.5 + (dot(g, g) - dot(f, f)) * 2.0, 0.0, 1.0); }
+  if (a == 5) return fract(c.y / 4.0) + 0.125;
+  if (a == 6) return fract(c.x / 4.0) + 0.125;
+  if (a == 7) return fract((c.x + c.y) / 6.0) + 0.08;
+  if (a == 8) return min(fract((c.x + c.y) / 6.0), fract((c.x - c.y) / 6.0)) * 2.0 + 0.08;
+  if (a == 9) return fract(length(c - u_res * 0.5 / max(u_size, 1.0)) / 6.0) * 0.9 + 0.05;
+  if (a == 10) { vec2 d = c - u_res * 0.5 / max(u_size, 1.0); return fract(length(d) / 8.0 - atan(d.y, d.x) / TAU) * 0.9 + 0.05; }
+  if (a == 11) return mod(c.x + c.y, 2.0) * 0.5 + 0.25;
+  if (a == 12) return hash(c + u_q.w * 3.3);
+  if (a == 13) return fract(52.9829189 * fract(0.06711056 * c.x + 0.00583715 * c.y));
+  return 0.5;
+}
+void main() {
+  vec2 P = P0();
+  if (u_cpuInfo.w > 0.5) {
+    vec2 cell = floor(P / u_cpuInfo.z);
+    vec3 c = texelFetch(u_cpu, ivec2(int(cell.x), int(u_cpuInfo.y - 1.0 - cell.y)), 0).rgb;
+    o = vec4(mix(raw(P), c, u_q.y), 1.0);
+    return;
+  }
+  float s = max(1.0, floor(u_size + 0.5));
+  vec2 cell = floor(P / s);
+  vec3 c = srcLod((cell + 0.5) * s, lodOf(s));
+  float mv = int(u_time.y + 0.5) > 0 ? floor(u_time.x * u_time.z * 6.0) : 0.0;
+  float th = thresholdAt(cell + vec2(mv, mv * 2.0)) - 0.5;
+  vec3 col;
+  if (u_cmode == 1) col = luma(c) + th * u_spread > 0.5 ? u_ink : u_paper;
+  else if (u_cmode == 2) {
+    vec3 a, b; float t;
+    nearestTwo(c, a, b, t);
+    col = t * 2.0 > 0.5 + th * u_spread ? b : a;
+    if (u_spread <= 0.0) col = a;
+  } else if (u_cmode == 3) {
+    float n = max(2.0, floor(u_p.x + 0.5));
+    float v = floor(luma(c) * (n - 1.0) + 0.5 + th * u_spread) / (n - 1.0);
+    col = texture(u_map, vec2(clamp(v, 0.002, 0.998), 0.5)).rgb;
+  } else {
+    float n = max(2.0, floor(u_p.x + 0.5));
+    col = floor(c * (n - 1.0) + 0.5 + th * u_spread) / (n - 1.0);
+  }
+  o = vec4(mix(raw(P), clamp(col, 0.0, 1.0), u_q.y), 1.0);
+}`;
+
+export const FRAGS = { small: SMALL, cell: CELL, shape: SHAPE, line: LINE, edge: EDGE, tone: TONE, glitch: GLITCH, warp: WARP, blur: BLUR, paint: PAINT, dither: DITHER };
