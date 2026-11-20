@@ -115,11 +115,12 @@ function start() {
     if (!job || m.id !== job.id) return;
     if (m.type === 'done') {
       const data = m.data instanceof Uint8Array ? m.data : Uint8Array.from(m.data);
-      if (!queued) set({ status: 'ready', key: job.key, map: { data, w: m.w, h: m.h, auto: otsu(data), version: ++version }, progress: 1, error: '' });
+      if (!queued) set({ status: 'ready', key: job.key, map: { data, w: m.w, h: m.h, auto: otsu(data), version: ++version, id: `d${version}` }, progress: 1, error: '' });
     } else if (!queued) set({ status: 'error', key: job.key, map: null, error: m.message });
     if (queued?.blob) run();
   };
   worker.onerror = (e) => {
+    console.error('AI worker', e.message, e.filename, e.lineno);
     busy = null;
     queued = null;
     set({ status: 'error', map: null, error: e.message || 'The AI model could not start in this browser.' });

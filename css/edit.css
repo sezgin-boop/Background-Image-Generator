@@ -256,6 +256,27 @@ body.ed.left-collapsed .app.ed-app { grid-template-columns: var(--rail-w) minmax
 .ed-depth .note { margin: 0; }
 .ed-depth .btn { justify-self: start; }
 @keyframes ed-depth-pulse { from { opacity: 0.55; } to { opacity: 1; } }
-/* Where: All over, Subject, Background on the first row; One side, Circle, Band on the second. */
-.section[data-id="art-area"] .segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: auto; gap: 2px; }
-.section[data-id="art-area"] .segmented .seg-btn { min-width: 0; height: 30px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Where it shows: All over, Subject, Background, Selection; then One side, Circle, Band. Each a full row. */
+.section[data-id="art-where"] .ctl-seg { display: grid; gap: 6px; }
+.section[data-id="art-where"] .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: auto; }
+/* All over, Subject / Background, Selection: two by two, so every word fits. */
+.section[data-id="art-where"] .ed-where-on .segmented { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 2px; }
+.section[data-id="art-where"] .segmented .seg-btn { min-width: 0; height: 30px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+/* Where › Selection: picking on the picture (js/edit/art/select.js). */
+.ed-pick { display: grid; gap: 8px; margin: 2px 0 6px; }
+.ed-pick-btn { width: 100%; justify-content: center; gap: 8px; height: 38px; }
+.ed-pick-btn.active { background: linear-gradient(135deg, #8b5cff, #e0559c); border-color: transparent; color: #fff; box-shadow: 0 6px 18px -8px rgba(160, 90, 255, 0.8); }
+.ed-pick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ed-pick-row .btn { justify-content: center; }
+.ed-pick-mode { display: grid; grid-template-columns: 1fr 1fr; }
+.ed-pick .note { margin: 0; }
+body.ed-selecting .ed-frame canvas { cursor: crosshair; }
+.ed-pts { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.ed-pts i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+.ed-pts i.add { background: #2ee6a6; }
+.ed-pts i.remove { background: #ff4d6d; }
+.ed-pts i::after { position: absolute; inset: 0; display: grid; place-items: center; color: #0b0b10; font: 800 11px/1 system-ui, sans-serif; }
+.ed-pts i.add::after { content: '+'; }
+.ed-pts i.remove::after { content: '−'; color: #fff; }
+/* Motion's own section stands out a little, right under Still | Motion. */
+.ed-motion-sec { border-radius: 12px; background: rgba(164, 107, 255, 0.07); box-shadow: inset 0 0 0 1px rgba(164, 107, 255, 0.22); margin-bottom: 6px; }

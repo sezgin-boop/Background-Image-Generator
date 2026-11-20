@@ -10,6 +10,7 @@ import { STYLES, FAMILIES, styleById, withStyle, ANIM_PROGS, artCanMove } from '
 import { ART_PRESETS, PRESET_GROUPS, presetById, withPreset, presetIsPro } from './presets.js';
 import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn, AREAS, areaOn, areaByDepth } from './data.js';
 import { depthState, onDepth, retryDepth } from './depth.js';
+import { selectState, onSelect, selectUi, parsePts } from './select.js';
 
 const TAB_KEY = 'hueloop:edit:art-tab';
 const FAV_KEY = 'hueloop:edit:art-favs';
@@ -83,6 +84,12 @@ const PRO_PERKS = () => {
  */
 export function createArtView({ store, media, isPro, upgrade = null, snapshot, getText, onReset, rightHost = null, unlock = null, getTime = null }) {
   const A = (s) => s.art;
+  // What the AI is doing (finding depth, tracing the subject or a selection), shown in Where; the
+  // box shown is the current style's (Tune is made again for each style).
+  let showAi = null;
+  let pickSub = null;
+  onDepth(() => showAi?.());
+  onSelect(() => showAi?.());
   const cur = () => styleById(store.state.art.style);
   const styleDef = (k) => () => cur()?.set[k] ?? artDefaults()[k];
   const S = (k, label, min, max, step = 0.01, extra = {}) => slider(store, { path: `art.${k}`, label, min, max, step, def: styleDef(k), ...extra });
@@ -579,7 +586,9 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
         return;
       }
       if (artCanMove(a)) store.set('art.play', true);
-      else if (ANIM_PROGS.includes(st.prog)) store.setMany({ 'art.play': true, 'art.anim': 'wave' }, { path: 'art.play' });
+      // A style with no motion of its own gets a gentle shimmer, so it looks the same, just alive;
+      // Animation (right under this) changes the kind and how much.
+      else if (ANIM_PROGS.includes(st.prog)) store.setMany({ 'art.play': true, 'art.anim': 'shimmer', 'art.animAmount': 0.25, 'art.animSpeed': 1 }, { path: 'art.play' });
       else toast('This style has no motion of its own. In Finish, Glitch, Jitter, Rolling band or Flicker make it move.', { ms: 5200 });
     };
     const motionBtns = [['still', 'Still', 'still'], ['motion', 'Motion', 'motion']].map(([id, label, ic]) => h('button', { type: 'button', class: 'seg-btn', 'data-m': id, title: id === 'still' ? 'A picture: the style holds still' : 'The style moves: export it as a video loop', onclick: () => setMotion(id === 'motion') }, icon(ic, 13), label));
@@ -598,35 +607,93 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
     const list = [];
     const inside = [motionCtl];
     if (st.pro) list.push(note('A Pro style: saving with it needs Pro.', { when: () => !isPro() }));
-    for (const item of st.ui) list.push(...controlsFor(item, st));
-    // Where the style shows: all over, or only on one side of a line, in a circle or in a band.
+    const moving = (x) => A(x).play !== false && artCanMove(A(x));
+    // Motion: how it moves, right under Still | Motion, as soon as it moves.
+    if (ANIM_PROGS.includes(st.prog)) {
+      const s = section({ id: 'art-anim', title: 'Motion', open: true, items: [
+        select(store, { path: 'art.anim', label: 'Kind', options: ANIMS, hint: 'How the marks move: export it as a video' }),
+        S('animAmount', CONTROLS.animAmount[0], 0, 1, 0.01, { when: (x) => A(x).anim !== 'none', hint: 'A touch keeps the picture as it is; more makes the motion stronger' }),
+        S('animSpeed', CONTROLS.animSpeed[0], 0.1, 4, 0.05, { when: (x) => A(x).anim !== 'none' }),
+        note('On a photo, export “Loop (MP4)” to keep the motion.', { when: (x) => A(x).anim !== 'none' && media()?.kind !== 'video' }),
+      ] });
+      s.el.classList.add('ed-motion-sec');
+      list.push({ el: s.el, when: moving });
+      inside.push(...s.controls);
+    }
+    // Where the style shows: all over, on the subject or behind it, on what you select, or in a shape.
     {
       const on = (x) => A(x).area !== 'all';
-      const shaped = (x) => on(x) && !areaByDepth(A(x));
+      const shaped = (x) => ['side', 'circle', 'band'].includes(A(x).area);
       const lined = (x) => A(x).area === 'side' || A(x).area === 'band';
+      const sel = (x) => A(x).area === 'select';
       const AS = (k, label, min, max, step, extra = {}) => slider(store, { path: `art.${k}`, label, min, max, step, def: artDefaults()[k], ...extra });
-      // What the AI is doing: downloading its model, finding the subject, done, or what went wrong.
+      // What the AI is doing: downloading its model, working, done, or what went wrong.
       const statusEl = h('p', { class: 'note ed-depth-note' });
       const bar = h('i', { class: 'ed-depth-bar' });
-      const retry = h('button', { type: 'button', class: 'btn small', hidden: true, onclick: () => {
-        retryDepth();
-      } }, 'Try again');
-      const depthBox = h('div', { class: 'ed-depth' }, h('div', { class: 'ed-depth-track' }, bar), statusEl, retry);
-      const showDepth = (st) => {
-        depthBox.dataset.status = st.status;
-        retry.hidden = st.status !== 'error';
-        bar.style.transform = `scaleX(${st.status === 'ready' ? 1 : Math.max(0.04, st.progress || 0)})`;
-        statusEl.textContent = st.status === 'working'
-          ? (st.progress > 0 && st.progress < 0.99 ? `Downloading the AI model, ${Math.round(st.progress * 100)}% (about 27 MB, once)…` : 'Finding what is near and what is far…')
-          : st.status === 'ready' ? 'Found. Move the depth cut to take in more or less. The AI runs in your browser: your picture never leaves this device.'
-            : st.status === 'error' ? `The AI couldn’t run here: ${st.error}`
-              : 'The AI finds the subject on your picture, in your browser.';
+      const retry = h('button', { type: 'button', class: 'btn small', hidden: true, onclick: () => retryDepth() }, 'Try again');
+      const aiBox = h('div', { class: 'ed-depth' }, h('div', { class: 'ed-depth-track' }, bar), statusEl, retry);
+      showAi = () => {
+        const a = A(store.state);
+        const d = depthState();
+        const sl = selectState();
+        let status;
+        let text;
+        let prog = Math.max(d.status === 'working' ? d.progress : 0, sl.progress < 1 ? sl.progress : 0);
+        if (a.area === 'select') {
+          const k = sl.manual;
+          status = k.status === 'working' ? 'working' : k.status === 'error' ? 'error' : k.status === 'ready' ? 'ready' : 'none';
+          text = k.status === 'working' ? (sl.progress > 0 && sl.progress < 0.99 ? `Downloading the AI model, ${Math.round(sl.progress * 100)}% (about 14 MB, once)…` : 'Finding what you picked…')
+            : k.status === 'error' ? `The AI couldn’t run here: ${k.error}`
+              : k.status === 'ready' ? 'Selected. Click more to add, or Remove and click to take parts away.'
+                : 'Click what you want on the picture: the AI finds all of it, with its edges.';
+        } else {
+          const k = sl.subject;
+          const traced = k.status === 'ready';
+          status = d.status === 'error' ? 'error' : d.status === 'working' || k.status === 'working' ? 'working' : d.status === 'ready' ? 'ready' : 'none';
+          text = d.status === 'working' ? (d.progress > 0 && d.progress < 0.99 ? `Downloading the AI model, ${Math.round(d.progress * 100)}% (about 27 MB, once)…` : 'Finding what is near and what is far…')
+            : d.status === 'error' ? `The AI couldn’t run here: ${d.error}`
+              : k.status === 'working' ? (sl.progress > 0 && sl.progress < 0.99 ? `Tracing its edges: downloading, ${Math.round(sl.progress * 100)}% (about 14 MB, once)…` : 'Tracing its edges…')
+                : d.status === 'ready' ? (traced ? 'Found and traced. Depth cut takes in more or less. Not right? Use Selection and click what you want.' : 'Found by depth. Depth cut takes in more or less; for exact edges, use Selection and click what you want.')
+                  : 'The AI finds the subject on your picture, in your browser.';
+          if (k.status === 'working') prog = Math.max(prog, 0.6);
+        }
+        aiBox.dataset.status = status;
+        retry.hidden = status !== 'error' || a.area === 'select';
+        bar.style.transform = `scaleX(${status === 'ready' ? 1 : Math.max(0.05, prog || 0)})`;
+        statusEl.textContent = text;
       };
-      showDepth(depthState());
-      onDepth(showDepth);
-      const s = section({ id: 'art-area', title: 'Where', open: areaOn(store.state.art), items: [
-        segmented(store, { path: 'art.area', label: 'Show the style', options: AREAS, hint: 'All over the picture, on the subject or behind it (found by AI), or in part of it: the rest stays as it was' }),
-        custom(depthBox, { when: (x) => areaByDepth(A(x)) }),
+      // Selecting on the picture: on or off, adding or taking away, and starting over.
+      const pickLabel = h('span', null, 'Select on the picture');
+      const pickBtn = h('button', { type: 'button', class: 'btn ed-pick-btn', onclick: () => selectUi.set({ on: !selectUi.on }) }, icon('target', 15), pickLabel);
+      const modeBtns = [['add', 'Add'], ['remove', 'Remove']].map(([m, label]) => h('button', { type: 'button', class: 'seg-btn', 'data-sm': m, onclick: () => selectUi.set({ mode: m, on: true }) }, label));
+      const modeSeg = h('div', { class: 'segmented ed-pick-mode' }, modeBtns);
+      const undoPt = h('button', { type: 'button', class: 'btn small', title: 'Take back the last click', onclick: () => {
+        const pts = parsePts(A(store.state).areaPts);
+        pts.pop();
+        store.set('art.areaPts', pts.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)},${p[2]}`).join(';'));
+      } }, icon('undo', 14), 'Last click');
+      const clearPts = h('button', { type: 'button', class: 'btn small', onclick: () => store.set('art.areaPts', '') }, icon('close', 14), 'Clear');
+      const pickBox = h('div', { class: 'ed-pick' }, pickBtn, modeSeg, h('div', { class: 'ed-pick-row' }, undoPt, clearPts),
+        h('p', { class: 'note' }, 'Click the picture to pick a thing; click again to add more. Remove, or Alt-click, takes parts away.'));
+      const showPick = () => {
+        pickBtn.classList.toggle('active', selectUi.on);
+        pickLabel.textContent = selectUi.on ? 'Done selecting' : 'Select on the picture';
+        modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.sm === selectUi.mode));
+        const n = parsePts(A(store.state).areaPts).length;
+        undoPt.disabled = !n;
+        clearPts.disabled = !n;
+      };
+      if (pickSub) selectUi.subs.delete(pickSub);
+      pickSub = showPick;
+      selectUi.subs.add(showPick);
+      const onSeg = segmented(store, { path: 'art.area', label: 'On', options: AREAS.slice(0, 4), hint: 'All over the picture, on the subject or behind it (found by AI), or on what you select' });
+      const shapeSeg = segmented(store, { path: 'art.area', label: 'In a shape', options: AREAS.slice(4), hint: 'Only on one side of a line, in a circle or in a band' });
+      onSeg.el.classList.add('ed-where-on');
+      const s = section({ id: 'art-where', title: 'Where it shows', open: true, items: [
+        onSeg,
+        shapeSeg,
+        custom(aiBox, { when: (x) => areaByDepth(A(x)) || sel(x), sync: () => showAi?.() }),
+        custom(pickBox, { when: sel, sync: showPick }),
         AS('areaCut', 'Depth cut', -0.45, 0.45, 0.01, { when: (x) => areaByDepth(A(x)), hint: 'Move the cut nearer (less is the subject) or farther (more is the subject)' }),
         AS('areaX', 'Across', 0, 1, 0.01, { when: shaped, hint: 'Where it is, from left to right' }),
         AS('areaY', 'Down', 0, 1, 0.01, { when: shaped, hint: 'Where it is, from top to bottom' }),
@@ -634,20 +701,12 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
         AS('areaSize', 'Size', 0, 1, 0.01, { when: (x) => A(x).area === 'circle' || A(x).area === 'band' }),
         AS('areaSoft', 'Soft edge', 0, 1, 0.01, { when: on }),
         toggle(store, { path: 'art.areaFlip', label: 'Flip', hint: 'The other side of the line, or outside the area', when: shaped }),
+        toggle(store, { path: 'art.areaFlip', label: 'Outside the selection', hint: 'The style on everything but what you picked', when: sel }),
       ] });
       list.push({ el: s.el });
       inside.push(...s.controls);
     }
-    if (ANIM_PROGS.includes(st.prog)) {
-      const s = section({ id: 'art-anim', title: 'Animation', open: true, items: [
-        select(store, { path: 'art.anim', label: 'Motion', options: ANIMS, hint: 'Make the marks move: export it as a video' }),
-        S('animSpeed', CONTROLS.animSpeed[0], 0.1, 4, 0.05, { when: (x) => A(x).anim !== 'none' }),
-        S('animAmount', CONTROLS.animAmount[0], 0, 1, 0.01, { when: (x) => A(x).anim !== 'none' }),
-        note('On a photo, export “Loop (MP4)” to keep the motion.', { when: (x) => A(x).anim !== 'none' && media()?.kind !== 'video' }),
-      ] });
-      list.push({ el: s.el });
-      inside.push(...s.controls);
-    }
+    for (const item of st.ui) list.push(...controlsFor(item, st));
     if (st.prog === 'glyph') {
       list.push(custom(h('div', { class: 'ed-art-text' },
         h('div', { class: 'subhead' }, 'As real text'),

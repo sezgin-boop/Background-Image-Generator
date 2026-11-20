@@ -30,7 +30,8 @@ import { Stylize } from './art/stylize.js';
 import { styleById, artOn, artMoves, artIsPro } from './art/styles.js';
 import { artDefaults } from './art/data.js';
 import { createArtView } from './art/panel.js';
-import { requestDepth, onDepth } from './art/depth.js';
+import { requestDepth, onDepth, depthFor } from './art/depth.js';
+import { requestSelection, requestSubject, onSelect, selectUi, keepFor, parsePts, formatPts } from './art/select.js';
 import { areaByDepth } from './art/data.js';
 import { createUnlock } from '../ui/pro-unlock.js';
 import { SAMPLES, sampleUrl, sampleThumb, sampleById } from './samples.js';
@@ -228,6 +229,9 @@ async function main() {
   const artT0 = performance.now();
   // The subject found (or lost): draw again.
   onDepth(() => {
+    dirty = true;
+  });
+  onSelect(() => {
     dirty = true;
   });
 
@@ -493,10 +497,20 @@ async function main() {
       artTime = !artMoves(e.art) ? e.art.freeze ?? 1.3 : sp ? Math.max(0, (media.el.currentTime - sp.start) / sp.speed) : (performance.now() - artT0) / 1000;
       // Subject or Background: how near each part is, worked out (once for this picture and framing)
       // from the picture just drawn. Until it is ready the style shows all over.
-      if (fresh && !comparing && areaByDepth(e.art)) requestDepth(canvas, `${mediaSerial}:${JSON.stringify(e.frame)}`);
+      // Selection: what was clicked, found by the selection model. Subject and Background: the
+      // depth first, then the nearest thing traced exactly. (For this picture and framing only.)
+      if (fresh && !comparing) {
+        const key = `${mediaSerial}:${JSON.stringify(e.frame)}`;
+        keepFor(key);
+        if (areaByDepth(e.art)) {
+          requestDepth(canvas, key);
+          const dm = depthFor(key);
+          if (dm) requestSubject(canvas, key, dm, dm.auto + (e.art.areaCut || 0));
+        } else if (e.art.area === 'select') requestSelection(canvas, key, e.art.areaPts);
+      }
       try {
         // (What is read from the picture once, its levels and a palette taken from it, is read again when its light or color changes.)
-        s.render(fresh ? canvas : null, e.art, { width: view.w, height: view.h, time: artTime, id: `${mediaSerial}:${JSON.stringify([e.light, e.color, e.film.stock, e.film.lut, e.looks.map, e.frame.fit])}` });
+        s.render(fresh ? canvas : null, e.art, { width: view.w, height: view.h, time: artTime, showMask: selectUi.on && !comparing, id: `${mediaSerial}:${JSON.stringify([e.light, e.color, e.film.stock, e.film.lut, e.looks.map, e.frame.fit])}` });
       } catch (err) {
         console.error(err);
       }
@@ -527,6 +541,8 @@ async function main() {
   }
   function frame(now) {
     requestAnimationFrame(frame);
+    // Selecting ends when Stylize is left.
+    if (selectUi.on && panels.view !== 'art') selectUi.set({ on: false });
     if (media?.kind === 'video' && playing) {
       const sp = span();
       const v = media.el;
@@ -576,8 +592,38 @@ async function main() {
     transport.sync();
   }
 
+  // Selecting on the picture: picking Selection with nothing picked starts it; leaving Selection
+  // or Stylize ends it. The points show as dots over the picture while it is on.
+  const ptsLayer = h('div', { class: 'ed-pts', 'aria-hidden': 'true' });
+  frameBox.append(ptsLayer);
+  let lastArea = store.state.art.area;
+  const syncPick = () => {
+    const a = store.state.art;
+    const on = selectUi.on && a.area === 'select' && panels.view === 'art' && !!media;
+    if (selectUi.on && !on) selectUi.set({ on: false });
+    document.body.classList.toggle('ed-selecting', on);
+    ptsLayer.hidden = !on;
+    if (on) ptsLayer.replaceChildren(...parsePts(a.areaPts).map((p) => h('i', { class: p[2] ? 'add' : 'remove', style: `left:${p[0] * 100}%;top:${p[1] * 100}%` })));
+    dirty = true;
+  };
+  selectUi.subs.add(syncPick);
+  canvas.addEventListener('click', (e) => {
+    const a = store.state.art;
+    if (!media || !selectUi.on || a.area !== 'select' || panels.view !== 'art') return;
+    const r = canvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    const take = selectUi.mode === 'remove' || e.altKey || e.shiftKey;
+    store.set('art.areaPts', formatPts([...parsePts(a.areaPts), [x, y, take ? 0 : 1]]));
+  });
   store.subscribe((s, info) => {
     dirty = true;
+    if (s.art.area !== lastArea) {
+      if (s.art.area === 'select' && !parsePts(s.art.areaPts).length) selectUi.set({ on: true });
+      lastArea = s.art.area;
+    }
+    syncPick();
     if (info.path === '#history' || info.path === '*' || info.path === 'open') write(KEY, JSON.stringify(s));
     if (info.path === 'format' || info.path === '*' || info.path === 'frame.turn' || info.path === 'open') layout();
     if (media?.kind === 'video' && /^video\.|^\*$/.test(info.path)) {

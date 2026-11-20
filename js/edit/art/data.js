@@ -185,6 +185,8 @@ export function artDefaults() {
     area: 'all', areaX: 0.5, areaY: 0.5, areaAngle: 0, areaSize: 0.45, areaSoft: 0.3, areaFlip: false,
     // Subject or Background (by depth, js/edit/art/depth.js): the cut moved nearer (-) or farther (+).
     areaCut: 0,
+    // Selection (js/edit/art/select.js): the points clicked on the picture, "x,y,l;…" (l 1 add, 0 take away).
+    areaPts: '',
     // Motion on: a style that moves keeps moving. Off (Still): it is held at the moment `freeze` (seconds).
     play: true, freeze: 1.3,
     fxBloom: 0, fxBloomSize: 0.5, fxGlow: 0, fxChroma: 0, fxSplit: 0, fxScan: 0, fxScanSize: 0.3, fxCurve: 0, fxMask: 0,
@@ -201,6 +203,7 @@ export const AREAS = [
   { value: 'all', label: 'All over' },
   { value: 'subject', label: 'Subject', title: 'Only on what is nearest: a person, a pet, a thing (found by AI)' },
   { value: 'background', label: 'Background', title: 'Only behind the subject (found by AI)' },
+  { value: 'select', label: 'Selection', title: 'Only on what you click on the picture (found by AI)' },
   { value: 'side', label: 'One side' },
   { value: 'circle', label: 'Circle' },
   { value: 'band', label: 'Band' },
