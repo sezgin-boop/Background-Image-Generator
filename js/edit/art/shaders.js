@@ -21,6 +21,7 @@ uniform float u_size;      // the style's element size, in output pixels
 uniform vec4 u_p;          // the style's own four settings
 uniform vec4 u_q;          // detail, amount, angle (radians), seed
 uniform vec4 u_tone;       // brightness, contrast, invert, saturation (before the style reads the picture)
+uniform vec2 u_lv;         // the picture's darkest and lightest tones, stretched to black and white first (0, 1: as it is)
 uniform vec3 u_ink;
 uniform vec3 u_ink2;
 uniform vec3 u_paper;
@@ -53,6 +54,7 @@ float fbm(vec2 p) {
 }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 vec3 tone(vec3 c) {
+  c = clamp((c - u_lv.x) / max(u_lv.y - u_lv.x, 0.05), 0.0, 1.0);
   float k = u_tone.y >= 0.0 ? 1.0 + u_tone.y * 2.0 : 1.0 + u_tone.y * 0.85;
   c = clamp((c - 0.5) * k + 0.5 + u_tone.x * 0.5, 0.0, 1.0);
   c = mix(vec3(luma(c)), c, u_tone.w);

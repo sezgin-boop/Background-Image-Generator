@@ -7,11 +7,17 @@
 
 export const RELEASES = [
   {
-    id: '2026-11-20-keys',
+    id: '2026-11-20-edit',
     date: '2026-11-20',
-    title: 'Stylize in Edit, and keyframes that animate the whole scene',
-    summary: 'Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
+    title: 'A new Edit: photos to start from, styles and settings side by side',
+    summary: 'Edit opens on photos to try, with bigger tiles and the settings beside the picture. Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
     items: [
+      {
+        icon: 'brush', tone: 'pink', title: 'Edit, made easier',
+        short: 'Ten photos to start from, bigger style tiles, and the settings next to the picture.',
+        text: 'Edit opens on ten photos you can try the styles on, next to the button for your own. The style tiles are bigger. On a computer the styles are on the left of the picture and their settings (Tune and Finish) on its right, so you pick a style and adjust it without switching tabs. Still or Motion at the top of Tune holds a moving style on one moment or lets it play. Scrolling over the picture no longer zooms it: that happens only in Frame. And letter styles such as ASCII now read well on dark photos.',
+        try: { type: 'link', href: '/edit', label: 'Open Edit' },
+      },
       {
         icon: 'keys', tone: 'amber', title: 'Animate every color at once',
         short: 'One ◆ keys all the colors; then a palette picked later animates the whole scene to it.',

@@ -30,6 +30,8 @@ import { Stylize } from './art/stylize.js';
 import { styleById, artOn, artMoves, artIsPro } from './art/styles.js';
 import { artDefaults } from './art/data.js';
 import { createArtView } from './art/panel.js';
+import { createUnlock } from '../ui/pro-unlock.js';
+import { SAMPLES, sampleUrl, sampleThumb, sampleById } from './samples.js';
 import { track } from '../track.js';
 
 // Counted for the site's stats (js/track.js).
@@ -183,6 +185,7 @@ async function main() {
   proBtn.prepend(icon('sparkles', 16));
   proBtn.addEventListener('click', () => pro.upgrade());
   const isPro = () => !!pro.isPro();
+  const unlock = createUnlock({ pro });
   const syncPro = () => {
     proBtn.classList.toggle('active', isPro());
     proBtn.querySelector('.label').textContent = isPro() ? 'Pro' : 'Go Pro';
@@ -226,15 +229,19 @@ async function main() {
   const pick = h('input', { type: 'file', accept: 'image/*,video/mp4,video/quicktime,video/webm,.mov,.m4v,.heic,.heif', hidden: true });
   document.body.append(pick);
   const openPicker = () => pick.click();
+  // The photos to start from: on the opening screen, and later in the Samples menu of the top bar.
+  const sampleTiles = (onPick) => SAMPLES.map((sm) => h('button', { type: 'button', class: 'ed-sample', title: `Start with ${sm.name}`, onclick: () => onPick(sm.id) },
+    h('img', { src: sampleThumb(sm.id), alt: sm.name, width: 360, height: 450, loading: 'lazy', decoding: 'async' }), h('span', null, sm.name)));
   const empty = h('div', { class: 'ed-empty' },
-    h('div', { class: 'ed-empty-card' },
-      h('span', { class: 'ed-empty-icon' }, icon('image', 28), icon('film', 28)),
-      h('h1', null, 'Edit a photo or a video'),
-      h('p', null, 'Frame it for stories and posts, fix its light and color, and give it film grain, halation, light leaks, textures and a color grade. It stays on your device: nothing is uploaded.'),
-      h('div', { class: 'ed-empty-actions' },
-        h('button', { type: 'button', class: 'btn primary', onclick: openPicker }, icon('upload', 16), 'Open a photo or video'),
-        h('button', { type: 'button', class: 'btn', onclick: () => openSample() }, icon('sparkles', 15), 'Try a sample')),
-      h('p', { class: 'ed-empty-note' }, `Or drop a file here. Photos up to ${PHOTO_MAX_BYTES / 1024 / 1024} MB; videos up to ${VIDEO_MAX_SECONDS / 60} minutes (${EDIT_VIDEO_MAX} seconds of it in an export).`)));
+    h('div', { class: 'ed-start' },
+      h('div', { class: 'ed-start-head' },
+        h('h1', null, 'Turn a photo into something else'),
+        h('p', null, 'ASCII, pixel art, halftone, glitch, paint and 180 more styles, plus film looks and color. It all happens on your device: nothing is uploaded.'),
+        h('div', { class: 'ed-empty-actions' },
+          h('button', { type: 'button', class: 'btn primary ed-start-open', onclick: openPicker }, icon('upload', 16), 'Open a photo or video'),
+          h('span', { class: 'ed-empty-note' }, 'or drop a file anywhere'))),
+      h('div', { class: 'ed-start-or' }, h('span', null, 'Or start with one of ours')),
+      h('div', { class: 'ed-samples' }, sampleTiles((id) => openSample(id)))));
   const hintEl = h('div', { class: 'ed-hint' }, 'Drag to move · scroll or pinch to zoom · double-click to reset');
   $('stage').append(frameBox, empty, hintEl);
 
@@ -342,14 +349,41 @@ async function main() {
     media = null;
   }
 
-  async function openSample() {
+  /** One of our photos (js/edit/samples.js), opened on the styles: that is what they are for. */
+  async function openSample(id) {
+    const sm = sampleById(id);
     try {
-      const res = await fetch('/samples/city-dusk.webp');
+      const res = await fetch(sampleUrl(sm.id));
+      if (!res.ok) throw new Error('missing');
       const blob = await res.blob();
-      await openFile(new File([blob], 'Sample.webp', { type: blob.type || 'image/webp' }));
+      await openFile(new File([blob], `${sm.name}.webp`, { type: blob.type || 'image/webp' }));
+      if (media) panels.setView('art');
     } catch {
-      toast('The sample could not be loaded', { error: true });
+      toast('That photo could not be loaded', { error: true });
     }
+  }
+  // Samples, once something is open: a small window under its button in the top bar.
+  const samplesBtn = $('samples');
+  if (samplesBtn) {
+    samplesBtn.prepend(icon('image', 15));
+    const pop = h('div', { class: 'ed-samples-pop glass', hidden: true, role: 'dialog', 'aria-label': 'Photos to try' },
+      h('div', { class: 'ed-samples-pop-head' }, 'Photos to try'),
+      h('div', { class: 'ed-samples' }, sampleTiles((id) => {
+        pop.hidden = true;
+        openSample(id);
+      })));
+    document.body.append(pop);
+    samplesBtn.addEventListener('click', () => {
+      pop.hidden = !pop.hidden;
+      if (pop.hidden) return;
+      const r = samplesBtn.getBoundingClientRect();
+      pop.style.top = `${Math.round(r.bottom + 8)}px`;
+      pop.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.left)))}px`;
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!pop.hidden && !pop.contains(e.target) && !samplesBtn.contains(e.target)) pop.hidden = true;
+    });
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && (pop.hidden = true));
   }
 
   pick.addEventListener('change', () => {
@@ -449,9 +483,11 @@ async function main() {
     if (s) {
       const sp = span();
       // A video's style keeps time with the clip; a photo's runs on the clock, if it moves at all.
-      artTime = sp ? Math.max(0, (media.el.currentTime - sp.start) / sp.speed) : artMoves(e.art) ? (performance.now() - artT0) / 1000 : 1.3;
+      // Still: held on the moment it was stopped at.
+      artTime = !artMoves(e.art) ? e.art.freeze ?? 1.3 : sp ? Math.max(0, (media.el.currentTime - sp.start) / sp.speed) : (performance.now() - artT0) / 1000;
       try {
-        s.render(fresh ? canvas : null, e.art, { width: view.w, height: view.h, time: artTime, id: mediaSerial });
+        // (What is read from the picture once, its levels and a palette taken from it, is read again when its light or color changes.)
+        s.render(fresh ? canvas : null, e.art, { width: view.w, height: view.h, time: artTime, id: `${mediaSerial}:${JSON.stringify([e.light, e.color, e.film.stock, e.film.lut, e.looks.map, e.frame.fit])}` });
       } catch (err) {
         console.error(err);
       }
@@ -549,8 +585,11 @@ async function main() {
   // ---- Moving and zooming the picture in its frame
   const pointers = new Map();
   let gesture = null;
+  // The picture is moved and zoomed in its frame only with Frame open: anywhere else a drag or a
+  // scroll over it would change the crop by accident.
+  const framing = () => panels.view === 'frame';
   canvas.addEventListener('pointerdown', (e) => {
-    if (!media) return;
+    if (!media || !framing()) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const f = store.state.frame;
@@ -587,12 +626,12 @@ async function main() {
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
   canvas.addEventListener('wheel', (e) => {
-    if (!media) return;
+    if (!media || !framing()) return;
     e.preventDefault();
     const z = store.state.frame.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
     store.set('frame.zoom', Math.min(5, Math.max(0.2, z)));
   }, { passive: false });
-  canvas.addEventListener('dblclick', () => store.setMany({ 'frame.x': 0.5, 'frame.y': 0.5, 'frame.zoom': 1 }, { path: 'frame.x' }));
+  canvas.addEventListener('dblclick', () => framing() && store.setMany({ 'frame.x': 0.5, 'frame.y': 0.5, 'frame.zoom': 1 }, { path: 'frame.x' }));
 
   // ---- Before: hold to see the original
   const compareBtn = $('compare');
@@ -612,7 +651,7 @@ async function main() {
 
   // ================================================================ panels
 
-  const panels = createEditPanels({ store, host: $('panel-views'), rail: $('rail'), media: () => media, onOpen: openPicker, onReset: (sec) => resetSection(sec), redraw: () => (dirty = true), isPro, snapshot, artText });
+  const panels = createEditPanels({ store, host: $('panel-views'), rail: $('rail'), media: () => media, onOpen: openPicker, onReset: (sec) => resetSection(sec), redraw: () => (dirty = true), isPro, snapshot, artText, unlock, rightHost: $('panel-right'), artTime: () => artTime });
 
   function resetSection(sec) {
     const d = editDefaults();
@@ -721,8 +760,9 @@ async function main() {
   panels.sync();
   layout();
   document.body.classList.add('ready');
-  // ?sample opens the sample photo (the home page's "Try it" link).
-  if (new URLSearchParams(location.search).has('sample')) openSample();
+  // ?sample opens one of our photos (the home page's "Try it" link); ?sample=<id> a certain one.
+  const wanted = new URLSearchParams(location.search);
+  if (wanted.has('sample')) openSample(wanted.get('sample'));
 }
 
 // ================================================================ panels
@@ -737,10 +777,11 @@ const VIEWS = [
   { id: 'video', label: 'Video', icon: 'film' },
 ];
 
-function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw, isPro, snapshot, artText }) {
+function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw, isPro, snapshot, artText, unlock, rightHost, artTime }) {
   const views = new Map();
   const controls = [];
   let current = '';
+  let shown = '';
   const def = (path) => getPath(editDefaults(), path);
   const S = (path, label, min, max, step = 0.01, extra = {}) => slider(store, { path, label, min, max, step, def: def(path), ...extra });
 
@@ -913,7 +954,7 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw, i
   paintGrid();
 
   // ---- Stylize: ASCII, pixels, print, drawing, glitch, glass and paint, shown on your own picture
-  const art = createArtView({ store, media, isPro, snapshot, getText: artText });
+  const art = createArtView({ store, media, isPro, snapshot, getText: artText, unlock, rightHost, getTime: artTime });
   view('art', 'Stylize', art.items);
 
   // ---- Video
@@ -939,11 +980,15 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw, i
     const collapse = !id;
     document.body.classList.toggle('left-collapsed', collapse);
     railBtns.forEach((b) => b.classList.toggle('active', !collapse && b.dataset.view === id));
+    document.body.classList.toggle('art-open', !collapse && id === 'art');
+    document.body.classList.toggle('ed-framing', !collapse && id === 'frame');
     if (collapse) {
+      shown = '';
       art.shown(false);
       return;
     }
     current = id;
+    shown = id;
     for (const [k, el] of views) el.classList.toggle('active', k === id);
     write(VIEW_KEY, id);
     film.shown(id === 'film');
@@ -963,7 +1008,13 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw, i
     art.mediaChanged();
     sync();
   }
-  return { setView, sync, refresh };
+  return {
+    setView, sync, refresh,
+    /** The view that is open ('' when the panel is closed). */
+    get view() {
+      return shown;
+    },
+  };
 }
 
 /** Buttons for a few choices, wrapping onto more rows as needed (labels never squeeze together). */

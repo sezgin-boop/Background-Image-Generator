@@ -1,6 +1,7 @@
 // App bootstrap: store, preview renderer, panels, stage, timeline, shortcuts and autosave.
 
 import { showBoot } from './ui/boot.js';
+import { createUnlock } from './ui/pro-unlock.js';
 import { spacePlays } from './ui/space-key.js';
 import './ui/no-zoom.js';
 import './theme.js';
@@ -24,7 +25,7 @@ import { stageGrip } from './ui/stage-grip.js';
 import { buildPanels } from './ui/panels.js';
 import { createStage } from './ui/stage.js';
 import { createExportDialog } from './ui/export-dialog.js';
-import { createPro, proContent } from './pro.js';
+import { createPro, proContent, PRO_PRESETS } from './pro.js';
 import { createProDialog } from './ui/pro-dialog.js';
 import { createCurveOverlay } from './ui/curve-overlay.js';
 import { createKeys } from './ui/keys.js';
@@ -247,12 +248,45 @@ async function main() {
     favorites,
     designs,
     presetState: (p) => presetState(p),
-    onApply: (p) => applyPreset(p),
+    onApply: (p) => pickPreset(p),
     onSurprise: () => surprise(),
     onShowSaved: () => setLeftView('saved'),
     headExtra: aiCreate().el,
   });
   ui.presets = presetBrowser;
+
+  // Someone on the free plan picking a Pro background sees it big, and what Pro is, once for each;
+  // "Try it first" (and every pick after that) opens it as before.
+  const unlock = createUnlock({ pro });
+  const unlockAsked = new Set();
+  function pickPreset(p) {
+    if (!p.pro || pro.isPro() || unlockAsked.has(p.id)) return applyPreset(p);
+    unlockAsked.add(p.id);
+    const picture = h('img', { src: staticThumb(p) || '', alt: p.name });
+    renderThumbnailAsync(presetState(p), 640, 800).then((url) => {
+      if (url) picture.src = url;
+    }).catch(() => {});
+    const group = PRESET_CATEGORIES.find((c) => c.id !== 'all' && c.id !== 'new' && p.tags?.includes(c.id));
+    unlock.open({
+      kind: 'preset',
+      name: p.name,
+      tags: [group?.label, 'animated background', 'Pro'].filter(Boolean),
+      title: `Unlock ${p.name} and ${PRO_PRESETS.size - 1} other Pro backgrounds`,
+      text: 'A Pro background. Like every background here it loops seamlessly, and its colors, motion and every other setting are yours to change.',
+      picture,
+      perks: [
+        `All ${PRO_PRESETS.size} Pro backgrounds, with no watermark`,
+        'Unlimited exports: no daily limit',
+        'Videos in 1440p and 4K, at 60 frames a second, in Best quality',
+        'Animated website backgrounds and the wallpaper pack',
+        'Every Pro style in Edit, and everything we add',
+      ],
+      reason: `“${p.name}” is a Pro background.`,
+      tryLabel: 'Try it first',
+      tryNote: 'You can open and change every Pro background. Without Pro, what you export from one carries a watermark.',
+      onTry: () => applyPreset(p),
+    });
+  }
 
   function applyPreset(p, { quiet = false } = {}) {
     // Trying a Pro look is a reason to mention a Pro deal (the pop-up card, js/ui/nudge.js).

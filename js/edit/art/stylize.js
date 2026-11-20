@@ -276,6 +276,7 @@ export class Stylize {
     this._f('u_p', art.p1, art.p2, art.p3, art.p4);
     this._f('u_q', art.detail, art.amount, art.angle * d2r, art.seed);
     this._f('u_tone', art.bright, art.contrast, art.invert ? 1 : 0, art.sat);
+    this._f('u_lv', ...(this.lvNow || [0, 1]));
     this._f('u_ink', ...hexRgb(art.ink));
     this._f('u_ink2', ...hexRgb(art.ink2));
     this._f('u_paper', ...hexRgb(art.paper));
@@ -347,6 +348,23 @@ export class Stylize {
   }
 
   /**
+   * The picture's darkest and lightest tones, for the text styles: letters on black only read
+   * when the picture uses the whole range of light, and a dark photo doesn't. Its tones are
+   * stretched (up to three times) so its lightest parts get the densest letters.
+   */
+  _levels(art, style, opts) {
+    this.lvNow = [0, 1];
+    const sm = this._readSmall({ ...art, bright: 0, contrast: 0, invert: false, sat: 1 }, style, 48, 48, opts);
+    if (!sm) return [0, 1];
+    const L = [];
+    for (let i = 0; i < sm.length; i += 4) L.push((0.2126 * sm[i] + 0.7152 * sm[i + 1] + 0.0722 * sm[i + 2]) / 255);
+    L.sort((a, b) => a - b);
+    const lo = Math.min(L[Math.floor(L.length * 0.03)], 0.25) * 0.6;
+    const hi = Math.max(L[Math.floor(L.length * 0.97)], 0.34, lo + 0.3);
+    return [lo, Math.min(1, hi)];
+  }
+
+  /**
    * Draw `source` in the style `art` asks for, width × height, on this canvas. `time` is seconds
    * (animations and signal trouble move with it); `scale` sets how big a unit is (the short side
    * / 1080 when left out; thumbnails pass their own so a small picture still shows the style);
@@ -380,8 +398,16 @@ export class Stylize {
     const target = finish ? this.a : null;
     if (finish) this._size(this.a, w, h);
     let ok = false;
+    this.lvNow = [0, 1];
     if (style && !this.broken.has(style.prog)) {
       try {
+        if (style.prog === 'glyph') {
+          if (this.keys.lv !== String(id)) {
+            this.keys.lv = String(id);
+            this.lv = this._levels(art, style, opts);
+          }
+          this.lvNow = this.lv || [0, 1];
+        }
         if (art.palette === 'auto' && (art.colorMode === 'palette' || style.palette) && this.keys.auto !== `${id}:${art.autoN}`) {
           this.keys.auto = `${id}:${art.autoN}`;
           const sm = this._readSmall({ ...art, bright: 0, contrast: 0, invert: false, sat: 1 }, style, 64, 64, opts);
@@ -578,6 +604,7 @@ export class Stylize {
         this._t('u_src', this.srcTex);
         this._f('u_res', gx, gy);
         this._f('u_tone', 0, 0, 0, 1);
+        this._f('u_lv', 0, 1);
         this._f('u_p', Math.max(0, Math.log2(Math.max(this.srcW / gx, this.srcH / gy, 1))), 0, 0, 0);
         this._quad(this.small, gx, gy);
         const px = new Uint8Array(gx * gy * 4);

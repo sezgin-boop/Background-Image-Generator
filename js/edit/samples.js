@@ -1,0 +1,21 @@
+// Edit: photos to start from, so the styles can be tried without one of your own. Made for
+// Hueloop with an image model (free to use here and in what people make with them): each has one
+// clear subject, strong light and plain surroundings, which is what the styles show best on.
+// The files are in /samples/edit: <id>.webp, and <id>-thumb.webp (360 × 450) for the tiles.
+
+export const SAMPLES = [
+  { id: 'statue', name: 'Marble bust' },
+  { id: 'portrait', name: 'Portrait' },
+  { id: 'peony', name: 'Peony' },
+  { id: 'car', name: 'Night drive' },
+  { id: 'neon', name: 'Neon portrait' },
+  { id: 'cat', name: 'Cat' },
+  { id: 'skater', name: 'Skater' },
+  { id: 'cafe', name: 'Café' },
+  { id: 'mountain', name: 'Mountain lake' },
+  { id: 'wave', name: 'Wave' },
+];
+
+export const sampleUrl = (id) => `/samples/edit/${id}.webp`;
+export const sampleThumb = (id) => `/samples/edit/${id}-thumb.webp`;
+export const sampleById = (id) => SAMPLES.find((s) => s.id === id) || SAMPLES[0];

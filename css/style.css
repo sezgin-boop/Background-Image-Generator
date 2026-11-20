@@ -3245,7 +3245,7 @@ body.layout-edit .toast { bottom: 96px; }
 
 /* Windows that stay dark in both themes (Pro, sign-in, the little messages): the dark theme's
    colors inside them. */
-:root[data-theme="light"] :is(.pro-modal, .acct-modal, .toast) {
+:root[data-theme="light"] :is(.pro-modal, .acct-modal, .toast, .unlock-back) {
   --bg: #07070a;
   --panel: #121218;
   --panel-2: #17171f;
@@ -3555,4 +3555,121 @@ body.job-on .toast { bottom: calc(var(--job-bottom) + 60px + env(safe-area-inset
   .pub-side { display: none; }
   .pub-links { grid-template-columns: minmax(0, 1fr); }
   .pub-actions { flex-direction: column-reverse; align-items: stretch; }
+}
+
+/* ------------------------------------------------------------------ the unlock window */
+/* What someone on the free plan sees on picking something that is part of Pro (js/ui/pro-unlock.js):
+   the thing itself on the left (a style: their own picture, with a bar to drag between before and
+   after), what Pro gives and costs on the right. Dark in both themes, and lit: a light that travels
+   round its border, streaks of light across the corners, soft glows behind the words. */
+@property --unlock-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes unlock-spin { to { --unlock-a: 360deg; } }
+@keyframes unlock-glint { 0% { background-position: 130% 0; } 55%, 100% { background-position: -130% 0; } }
+@keyframes unlock-sheen { 0%, 55% { transform: translateX(-180%) skewX(-20deg); } 100% { transform: translateX(420%) skewX(-20deg); } }
+@keyframes unlock-sweep { 0% { transform: translateX(-130%) skewX(-18deg); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateX(330%) skewX(-18deg); opacity: 0; } }
+@keyframes unlock-twinkle { 0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.25; } 50% { transform: scale(1) rotate(20deg); opacity: 1; } }
+@keyframes unlock-drift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-14px, 12px) scale(1.08); } }
+@keyframes unlock-knob { 0%, 100% { box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.16), 0 6px 22px rgba(0, 0, 0, 0.5), 0 0 26px rgba(190, 150, 255, 0.55); } 50% { box-shadow: 0 0 0 9px rgba(255, 255, 255, 0.07), 0 6px 22px rgba(0, 0, 0, 0.5), 0 0 40px rgba(255, 130, 200, 0.7); } }
+
+.unlock-back { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px; overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, rgba(22, 14, 40, 0.72), rgba(3, 3, 7, 0.86)); -webkit-backdrop-filter: blur(16px) saturate(120%); backdrop-filter: blur(16px) saturate(120%); opacity: 0; transition: opacity 0.22s ease; }
+.unlock-back.show { opacity: 1; }
+.unlock { position: relative; display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); width: min(980px, 100%); height: min(640px, calc(100dvh - 32px)); border-radius: 26px; overflow: hidden; background: #0b0a11; color: #f6f4f1; box-shadow: 0 50px 140px rgba(0, 0, 0, 0.7), 0 0 110px -18px rgba(140, 92, 255, 0.5), 0 0 160px -30px rgba(255, 92, 170, 0.32); transform: translateY(16px) scale(0.97); transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.22, 1.12); }
+.unlock-back.show .unlock { transform: none; }
+/* The border: a hairline all round, and a light that keeps travelling along it. */
+.unlock-edge { position: absolute; inset: 0; z-index: 6; padding: 1.5px; border-radius: inherit; pointer-events: none; background: conic-gradient(from var(--unlock-a), rgba(255, 255, 255, 0.1) 0 58%, rgba(150, 120, 255, 0.9) 70%, #ff8fd0 78%, #ffe1b0 82%, rgba(255, 255, 255, 0.1) 92%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: unlock-spin 7s linear infinite; }
+
+/* Light: glows, wide soft beams and thin streaks with a glint that runs along them, stars. */
+.unlock-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.unlock-fx i { position: absolute; display: block; }
+.unlock-glow { border-radius: 50%; filter: blur(46px); animation: unlock-drift 9s ease-in-out infinite; }
+.unlock-fx.info .g1 { top: -110px; right: -90px; width: 320px; height: 300px; background: rgba(124, 92, 255, 0.5); }
+.unlock-fx.info .g2 { bottom: -130px; left: -70px; width: 300px; height: 280px; background: rgba(255, 84, 160, 0.32); animation-delay: -4.5s; }
+.unlock-beam { width: 135%; height: 74px; filter: blur(22px); transform: rotate(-33deg); opacity: 0.5; }
+.unlock-fx .b1 { top: -8%; right: -62%; background: linear-gradient(90deg, transparent, rgba(160, 130, 255, 0.55), transparent); }
+.unlock-fx .b2 { bottom: -6%; left: -66%; background: linear-gradient(90deg, transparent, rgba(255, 110, 180, 0.42), transparent); }
+.unlock-streak { width: 150%; height: 1.5px; transform: rotate(-33deg); background: linear-gradient(90deg, transparent 40%, #fff 50%, transparent 60%) 130% 0 / 220% 100% no-repeat, linear-gradient(90deg, transparent, rgba(190, 165, 255, 0.55) 35%, rgba(255, 150, 210, 0.55) 65%, transparent); animation: unlock-glint 4.6s ease-in-out infinite; }
+.unlock-fx .s1 { top: 5%; right: -70%; }
+.unlock-fx .s2 { top: 13%; right: -76%; height: 1px; opacity: 0.55; animation-delay: -1.5s; }
+.unlock-fx .s3 { bottom: 6%; left: -72%; animation-delay: -2.4s; }
+.unlock-fx .s4 { bottom: 14%; left: -78%; height: 1px; opacity: 0.55; animation-delay: -3.4s; }
+.unlock-star { position: absolute; width: 16px; height: 16px; fill: #fff; filter: drop-shadow(0 0 6px rgba(200, 170, 255, 0.9)); animation: unlock-twinkle 3.4s ease-in-out infinite; }
+.unlock-star.t1 { top: 62px; right: 74px; }
+.unlock-star.t2 { top: 26px; right: 132px; width: 9px; height: 9px; animation-delay: -1.2s; }
+.unlock-star.t3 { bottom: 104px; left: 14px; width: 11px; height: 11px; animation-delay: -2.2s; }
+/* The room behind the window: the same light, larger and fainter. */
+.unlock-fx.room .unlock-beam { height: 150px; filter: blur(46px); opacity: 0.4; }
+.unlock-fx.room .unlock-streak { opacity: 0.4; }
+.unlock-fx.room .s1 { top: 12%; right: -60%; }
+.unlock-fx.room .s2 { top: 20%; right: -64%; }
+.unlock-fx.room .s3 { bottom: 12%; left: -60%; }
+.unlock-fx.room .s4 { bottom: 20%; left: -64%; }
+
+/* The picture, and the bar that compares. */
+.unlock-view { position: relative; min-height: 0; background: #000; overflow: hidden; }
+.unlock-split, .unlock-single { position: absolute; inset: 0; overflow: hidden; }
+.unlock-split { cursor: ew-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+.unlock-split > canvas, .unlock-split > img, .unlock-before > *, .unlock-single > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.unlock-before { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--x, 50%)) 0 0); }
+.unlock-bar { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 3px; margin-left: -1.5px; background: linear-gradient(180deg, rgba(255, 255, 255, 0), #fff 12%, #d9c8ff 50%, #fff 88%, rgba(255, 255, 255, 0)); box-shadow: 0 0 14px rgba(190, 150, 255, 0.9), 0 0 34px rgba(255, 120, 200, 0.5); outline: none; }
+.unlock-knob { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 42px; height: 42px; margin: -21px; border-radius: 50%; background: linear-gradient(145deg, #fff, #e6dcff); color: #2a1d55; animation: unlock-knob 2.6s ease-in-out infinite; }
+.unlock-bar:focus-visible .unlock-knob { outline: 2px solid #fff; outline-offset: 3px; }
+.unlock-split.glide .unlock-before { transition: clip-path 1s cubic-bezier(0.3, 0.8, 0.2, 1); }
+.unlock-split.glide .unlock-bar { transition: left 1s cubic-bezier(0.3, 0.8, 0.2, 1); }
+.unlock-tag { position: absolute; top: 16px; z-index: 2; padding: 4px 11px; border-radius: 999px; background: rgba(10, 8, 18, 0.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; pointer-events: none; }
+.unlock-tag.before { left: 16px; }
+.unlock-tag.after { right: 16px; }
+/* One sweep of light over the picture as the window opens. */
+.unlock-sheen { position: absolute; top: -10%; bottom: -10%; left: 0; z-index: 3; width: 34%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent); pointer-events: none; opacity: 0; }
+.unlock-back.show .unlock-sheen { animation: unlock-sweep 1.5s 0.25s ease-out 1 both; }
+.unlock-cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 3px; padding: 60px 22px 18px; background: linear-gradient(transparent, rgba(4, 3, 10, 0.88)); pointer-events: none; }
+.unlock-cap b { font-size: 22px; font-weight: 750; letter-spacing: -0.02em; }
+.unlock-cap span { color: rgba(255, 255, 255, 0.7); font-size: 12px; letter-spacing: 0.02em; text-transform: lowercase; }
+
+/* What Pro is, and the two ways on. */
+.unlock-info { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 32px 32px 24px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; background: linear-gradient(160deg, #14101f 0%, #0b0a11 55%, #120b16 100%); }
+.unlock-info > :not(.unlock-fx) { position: relative; z-index: 1; }
+.unlock-info > .unlock-x { position: absolute; top: 14px; right: 14px; z-index: 3; color: rgba(255, 255, 255, 0.72); background: rgba(255, 255, 255, 0.06); border-radius: 50%; }
+.unlock-x:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+.unlock-chip { position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; overflow: hidden; background: linear-gradient(100deg, #7b5cff, #c056f0 50%, #ff5f9e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 20px -6px rgba(170, 90, 255, 0.8); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.unlock-title { margin: 0; padding-right: 30px; font-size: 28px; font-weight: 750; line-height: 1.12; letter-spacing: -0.03em; }
+.unlock-title em { font-style: normal; background: linear-gradient(100deg, #cdbbff, #ff9fd3 60%, #ffd9a8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.unlock-text { margin: 0; color: rgba(255, 255, 255, 0.7); font-size: 14px; line-height: 1.5; }
+.unlock-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.unlock-plan { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background 0.15s, box-shadow 0.15s, transform 0.15s; }
+.unlock-plan:hover { background: rgba(255, 255, 255, 0.09); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); transform: translateY(-1px); }
+.unlock-plan.lifetime { background: linear-gradient(140deg, rgba(124, 92, 255, 0.24), rgba(255, 95, 158, 0.16)); box-shadow: inset 0 0 0 1px rgba(200, 170, 255, 0.45), 0 10px 30px -14px rgba(160, 90, 255, 0.8); }
+.unlock-plan-label { display: flex; align-items: center; gap: 7px; color: rgba(255, 255, 255, 0.66); font-size: 11.5px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+.unlock-plan-label em { padding: 2px 7px; border-radius: 999px; background: #ffe39a; color: #2a1c00; font-size: 9.5px; font-style: normal; font-weight: 800; letter-spacing: 0.04em; }
+.unlock-plan-price { display: flex; align-items: baseline; gap: 6px; }
+.unlock-plan-price b { font-size: 27px; font-weight: 750; letter-spacing: -0.03em; }
+.unlock-plan-price small { color: rgba(255, 255, 255, 0.6); font-size: 12.5px; }
+.unlock-deal { margin: -4px 0 0; color: #ffd66b; font-size: 12.5px; font-weight: 600; }
+.unlock-perks { display: grid; gap: 9px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.4; }
+.unlock-perks li { display: flex; align-items: flex-start; gap: 10px; }
+.unlock-perks li > i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: linear-gradient(140deg, #8f72ff, #ff6fb0); color: #fff; box-shadow: 0 0 12px rgba(170, 110, 255, 0.55); }
+.unlock-actions { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; margin-top: auto; padding-top: 8px; }
+.unlock-actions.one { grid-template-columns: 1fr; }
+.unlock-go, .unlock-try { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 54px; padding: 0 18px; border: 0; border-radius: 16px; overflow: hidden; color: #fff; font: inherit; font-size: 16px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.15s; }
+.unlock-go { background: linear-gradient(100deg, #7b5cff, #c056f0 48%, #ff5f9e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -10px 20px rgba(60, 10, 90, 0.25), 0 14px 38px -10px rgba(160, 80, 255, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.14); font-weight: 750; letter-spacing: -0.01em; text-shadow: 0 1px 2px rgba(60, 10, 90, 0.4); }
+.unlock-go:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -10px 20px rgba(60, 10, 90, 0.2), 0 20px 46px -10px rgba(190, 90, 255, 1), 0 0 0 1px rgba(255, 255, 255, 0.3); }
+.unlock-go:active, .unlock-try:active { transform: translateY(0) scale(0.985); }
+.unlock-go:focus-visible, .unlock-try:focus-visible, .unlock-plan:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.unlock-go-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent); animation: unlock-sheen 3.4s ease-in-out infinite; pointer-events: none; }
+.unlock-try { background: rgba(255, 255, 255, 0.045); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font-weight: 650; }
+.unlock-try:hover { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42), 0 10px 26px -14px rgba(255, 255, 255, 0.5); transform: translateY(-2px); }
+.unlock-note { margin: 0; color: rgba(255, 255, 255, 0.48); font-size: 12px; line-height: 1.4; }
+@media (max-width: 760px) {
+  .unlock { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: auto; max-height: calc(100dvh - 24px); overflow-y: auto; border-radius: 20px; }
+  .unlock-view { aspect-ratio: 5 / 4; }
+  .unlock-info { padding: 20px 20px 18px; overflow: hidden; }
+  .unlock-title { font-size: 22px; }
+  .unlock-cap { padding: 36px 16px 12px; }
+  .unlock-cap b { font-size: 18px; }
+  .unlock-plan-price b { font-size: 22px; }
+  .unlock-go, .unlock-try { height: 50px; font-size: 15px; }
+  .unlock-fx.room { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unlock, .unlock-back, .unlock-split.glide .unlock-before, .unlock-split.glide .unlock-bar { transition: none; }
+  .unlock-edge, .unlock-streak, .unlock-glow, .unlock-star, .unlock-knob, .unlock-go-sheen, .unlock-back.show .unlock-sheen { animation: none; }
 }
