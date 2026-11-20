@@ -205,6 +205,8 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset 
     const input = h('input', { type: 'search', class: 'ed-art-search', placeholder, 'aria-label': placeholder, spellcheck: 'false' });
     input.addEventListener('input', () => {
       f.q = input.value.trim().toLowerCase();
+      // A search looks through every family, not only the one that was open.
+      if (f.q && f.fam !== 'saved') f.fam = 'all';
       filter();
     });
     const chip = (id, label, ic) => h('button', { type: 'button', class: `filter-chip${ic ? ' fav-chip' : ''}`, 'data-f': id, onclick: () => {

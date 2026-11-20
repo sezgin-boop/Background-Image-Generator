@@ -34,7 +34,7 @@ const G_UI = ['size', 'chars', 'font', 'aspect', 'match', 'edges', 'scatter', 'c
 const G = { size: 14, aspect: 0.55, match: 0.5, p1: 1, p2: 0.6, p3: 0, p4: 0, colorMode: 'mono', ink: '#ffffff', paper: '#000000', bg: 'paper', contrast: 0.15 };
 const text = (id, name, set, o) => add('text', 'glyph', 0, id, name, { ...G, ...set }, G_UI, o);
 text('ascii', 'ASCII', { chars: 'standard' });
-text('ascii-color', 'Color ASCII', { chars: 'standard', colorMode: 'source', p2: 0.8 });
+text('ascii-color', 'Color ASCII', { chars: 'standard', colorMode: 'source', p2: 1, bright: 0.15, contrast: 0.25, sat: 1.2 });
 text('ascii-detail', 'Fine ASCII', { chars: 'classic', size: 10, match: 0.75 });
 text('ascii-edges', 'Edge ASCII', { chars: 'standard', edges: 0.7, size: 12 });
 text('ascii-paper', 'Typed page', { chars: 'classic', font: 'type', ink: '#1c1a17', paper: '#f1ead9', invert: true, size: 12, match: 0.6 });
