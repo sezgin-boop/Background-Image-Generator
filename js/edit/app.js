@@ -30,6 +30,8 @@ import { Stylize } from './art/stylize.js';
 import { styleById, artOn, artMoves, artIsPro, withStyle } from './art/styles.js';
 import { presetById, presetIsPro, withPreset } from './art/presets.js';
 import { createBeforeAfter } from '../ui/before-after.js';
+import { createPublishDialog } from '../ui/publish-dialog.js';
+import { hydrateArt } from './art/data.js';
 import { artDefaults } from './art/data.js';
 import { createArtView } from './art/panel.js';
 import { requestDepth, onDepth, depthFor } from './art/depth.js';
@@ -177,7 +179,7 @@ async function main() {
   pro.refresh().catch(() => {});
   const favorites = createFavorites();
   const account = createAccount({ pro, favorites });
-  accountDialog = createAccountDialog({ account, pro, button: $('account'), app: 'edit', onProfile: () => { location.href = '/studio?community=profile'; } });
+  accountDialog = createAccountDialog({ account, pro, button: $('account'), app: 'edit', onProfile: () => shareUi.editProfile() });
   account.onChange(() => {
     pro.linkToAccount = account.signedIn ? (key) => account.linkLicense(key) : null;
     pro.unlinkFromAccount = account.signedIn ? () => account.unlinkLicense() : null;
@@ -759,7 +761,113 @@ async function main() {
   $('export').prepend(icon('download', 16));
 
   // ---- Export
-  const exportUi = createEditExport({ store, media: () => media, isPro, pro, account, pause: () => setPlaying(false), artTime: () => artTime });
+  // ---- Sharing what was made on the community's wall (functions/api/community, kind "made"): the
+  // picture as it is shown, and the look that made it, so others can try the look on their photo.
+  const LOOK_SKIP = ['areaPts', 'play', 'freeze', 'preset'];
+  const encodeLook = (art) => {
+    const out = {};
+    const d = hydrateArt(null);
+    // (Only what differs from a fresh start: short, and it grows with new settings by itself.)
+    for (const k of Object.keys(d)) if (!LOOK_SKIP.includes(k) && JSON.stringify(art[k]) !== JSON.stringify(d[k])) out[k] = art[k];
+    // A selection made by clicking belongs to this picture: the look goes out all over.
+    if (out.area === 'select') delete out.area;
+    const bytes = new TextEncoder().encode(JSON.stringify(out));
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return `e=${btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+  };
+  const decodeLook = (data) => {
+    const m = /^e=([A-Za-z0-9_-]+)$/.exec(data || '');
+    if (!m) return null;
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    return hydrateArt(JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))));
+  };
+  /** The picture as it is shown now, small enough to share: at most 1280 px, about 300 KB. */
+  async function sharePicture() {
+    if (!media) return null;
+    draw();
+    const src = artOn(store.state.art) && sty && !sty.gl.isContextLost() ? sty.canvas : canvas;
+    const k = Math.min(1, 1280 / Math.max(src.width, src.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(64, Math.round(src.width * k));
+    c.height = Math.max(64, Math.round(src.height * k));
+    const g = c.getContext('2d');
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(src, 0, 0, c.width, c.height);
+    for (const q of [0.86, 0.78, 0.68, 0.56, 0.44]) {
+      const url = c.toDataURL('image/webp', q);
+      const jpeg = url.startsWith('data:image/webp') ? url : c.toDataURL('image/jpeg', q);
+      if (jpeg.length < 400 * 1024) return { url: jpeg, w: c.width, h: c.height };
+    }
+    return null;
+  }
+  const shareUi = createPublishDialog({
+    account,
+    made: {
+      picture: sharePicture,
+      data: () => encodeLook(store.state.art),
+      name: () => presetById(store.state.art.preset)?.name || styleById(store.state.art.style)?.name || '',
+      base: () => store.state.art.style || '',
+      pro: () => artIsPro(store.state.art),
+    },
+  });
+  function shareMade(from) {
+    if (!media) return toast('Open a photo first, make something, then share it.');
+    if (media.kind === 'video') setPlaying(false);
+    track(`edit_share_${from}`);
+    shareUi.open();
+  }
+  $('share-made')?.prepend(icon('upload', 15));
+  $('share-made')?.addEventListener('click', () => shareMade('top'));
+  // After a save: a small card offering to share it (at most once every few saves, never twice in a row dismissed).
+  const shareCard = h('div', { class: 'ed-share-card glass', hidden: true });
+  document.body.append(shareCard);
+  let shareTimer = 0;
+  function offerShare() {
+    let off = 0;
+    try {
+      off = Number(localStorage.getItem('hueloop:edit:share-off') || 0);
+    } catch { /* storage unavailable */ }
+    if (Date.now() < off || !account.enabled || !artOn(store.state.art)) return;
+    const closeCard = (later) => {
+      shareCard.classList.remove('show');
+      clearTimeout(shareTimer);
+      setTimeout(() => (shareCard.hidden = true), 250);
+      if (later) try { localStorage.setItem('hueloop:edit:share-off', String(Date.now() + 3 * 864e5)); } catch { /* storage unavailable */ }
+    };
+    const pic = h('span', { class: 'ed-share-pic' });
+    sharePicture().then((t) => t && pic.append(h('img', { src: t.url, alt: '' }))).catch(() => {});
+    shareCard.replaceChildren(pic,
+      h('div', { class: 'ed-share-text' }, h('b', null, 'That looks great. Share it?'), h('span', null, 'Put it on the community wall with your name on it. Others can try your look.')),
+      h('div', { class: 'ed-share-btns' },
+        h('button', { type: 'button', class: 'btn primary small', onclick: () => { closeCard(false); shareMade('card'); } }, icon('upload', 14), 'Share to the community'),
+        h('button', { type: 'button', class: 'btn small', onclick: () => closeCard(true) }, 'Not now')),
+      h('button', { type: 'button', class: 'icon-btn ed-share-x', 'aria-label': 'Close', onclick: () => closeCard(false) }, icon('close', 14)));
+    shareCard.hidden = false;
+    requestAnimationFrame(() => shareCard.classList.add('show'));
+    clearTimeout(shareTimer);
+    shareTimer = setTimeout(() => closeCard(false), 16000);
+  }
+  /** A look from the wall (?look=<id>): put on the photo that is open, or on one of ours. */
+  async function openLook(id) {
+    try {
+      const r = await fetch(`/api/community/p/${encodeURIComponent(id)}`);
+      const d = await r.json();
+      const art = r.ok && d.preset?.tag === 'made' ? decodeLook(d.data) : null;
+      if (!art) throw new Error('none');
+      const st = styleById(art.style);
+      if (st?.pro && !isPro()) art.style = '';
+      if (!media) await openSample('portrait');
+      store.update((s) => { s.art = { ...art, areaPts: '', play: true }; }, { path: 'art.style' });
+      panels.setView('art');
+      toast(`“${d.preset.name}” by @${d.preset.creator?.handle || 'someone'}: its look is on. Open your own photo to use it.`, { ms: 6000 });
+      fetch(`/api/community/p/${encodeURIComponent(id)}/use`, { method: 'POST' }).catch(() => {});
+    } catch {
+      toast('That look could not be opened', { error: true });
+    }
+  }
+  const exportUi = createEditExport({ store, media: () => media, isPro, pro, account, pause: () => setPlaying(false), artTime: () => artTime, onSaved: () => offerShare(), onShare: () => shareMade('export') });
   $('export').addEventListener('click', () => {
     if (!media) {
       toast('Open a photo or a video first');
@@ -828,7 +936,8 @@ async function main() {
   document.body.classList.add('ready');
   // ?sample opens one of our photos (the home page's "Try it" link); ?sample=<id> a certain one.
   const wanted = new URLSearchParams(location.search);
-  if (wanted.has('sample')) openSample(wanted.get('sample'), wanted.has('preset') ? { preset: wanted.get('preset') } : wanted.has('style') ? { style: wanted.get('style') } : null);
+  if (wanted.has('look')) openLook(wanted.get('look'));
+  else if (wanted.has('sample')) openSample(wanted.get('sample'), wanted.has('preset') ? { preset: wanted.get('preset') } : wanted.has('style') ? { style: wanted.get('style') } : null);
 }
 
 // ================================================================ panels
@@ -1339,7 +1448,7 @@ function createTransport({ host, store, media, isPlaying, setPlaying, redraw }) 
 
 // ================================================================ export window
 
-function createEditExport({ store, media, isPro, pro, account, pause, artTime }) {
+function createEditExport({ store, media, isPro, pro, account, pause, artTime, onSaved, onShare }) {
   const prefs = { kind: 'png', long: 0, short: 1080, fps: 30, seconds: 5 };
   let busy = false;
   let abort = null;
@@ -1354,11 +1463,16 @@ function createEditExport({ store, media, isPro, pro, account, pause, artTime })
   const quota = h('p', { class: 'note quota-note' });
   const bar = h('div', { class: 'progress', hidden: true }, h('div', { class: 'progress-track' }, h('div', { class: 'progress-bar' })), h('span', { class: 'progress-text' }, '0%'));
   const goBtn = h('button', { type: 'button', class: 'btn primary wide' });
+  // Or show it to everyone: the community's wall (it needn't be exported first).
+  const shareRow = h('button', { type: 'button', class: 'btn wide ed-ex-share', onclick: () => {
+    close();
+    onShare?.();
+  } }, icon('upload', 15), 'Share to the community');
   const cancelBtn = h('button', { type: 'button', class: 'btn wide', hidden: true, onclick: () => abort?.abort() }, 'Cancel');
   const closeBtn = h('button', { type: 'button', class: 'icon-btn ed-x-close', 'aria-label': 'Close', onclick: () => close() }, icon('close', 16));
   const dlg = h('div', { class: 'ed-x glass', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Export' },
     closeBtn, h('h2', { class: 'ed-x-title' }, 'Export'),
-    h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'As'), kindSeg), sizeRow, fpsRow, lenRow, how, quota, bar, goBtn, cancelBtn);
+    h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'As'), kindSeg), sizeRow, fpsRow, lenRow, how, quota, bar, goBtn, cancelBtn, shareRow);
   const back = h('div', { class: 'ed-x-back', hidden: true, onclick: (e) => e.target === back && !busy && close() }, dlg);
   document.body.append(back);
   goBtn.addEventListener('click', () => run());
@@ -1507,6 +1621,7 @@ function createEditExport({ store, media, isPro, pro, account, pause, artTime })
       saved = await downloadBlob(out.blob, `${name}-hueloop.${out.ext}`);
       if (saved) toast(video ? `Video saved: ${out.width} × ${out.height}${out.sound ? ', with sound' : ''}` : `Picture saved: ${out.width} × ${out.height}`);
       if (saved) close();
+      if (saved) setTimeout(() => onSaved?.(), 900);
     } catch (err) {
       if (err.name !== 'AbortError') {
         console.error(err);

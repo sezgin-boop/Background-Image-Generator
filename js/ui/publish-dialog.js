@@ -48,7 +48,11 @@ async function shrink(url, max) {
   throw new Error('The picture of it is too big.');
 }
 
-export function createPublishDialog({ store, account, onPublished, onProfile }) {
+/**
+ * `made` (Edit): what is shared is a picture, with the look that made it, on the community's wall:
+ * { picture: async () => ({ url, w, h }), data: () => 'e=…', name: () => '', base: () => styleId, pro: () => bool }.
+ */
+export function createPublishDialog({ store, account, onPublished, onProfile, made = null }) {
   let el = null;
   let card = null;
   let me = null; // { creator, items }
@@ -208,11 +212,11 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
 
   async function publishStep() {
     step = 'publish';
-    const s = store.state;
-    const ownPicture = !!(s.image?.on && s.image.asset && !/^img-pic-/.test(s.image.asset));
+    const s = made ? { name: made.name?.() || '' } : store.state;
+    const ownPicture = !made && !!(s.image?.on && s.image.asset && !/^img-pic-/.test(s.image.asset));
     P.name = h('input', { type: 'text', maxlength: 40, value: (s.name && s.name !== 'Untitled' ? s.name : '').slice(0, 40), placeholder: 'Give it a name' });
     P.desc = h('textarea', { rows: 2, maxlength: 240, placeholder: 'What makes it special? (optional)' });
-    let tag = '';
+    let tag = made ? 'made' : '';
     const tagBtns = COMMUNITY_TAGS.map((t) => h('button', { type: 'button', class: 'cm-chip', 'data-tag': t.id, onclick: () => {
       tag = t.id;
       tagBtns.forEach((b) => b.classList.toggle('active', b.dataset.tag === tag));
@@ -227,8 +231,9 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
       afterProfile = () => publishStep();
       profileStep(false);
     } }, 'Edit profile'));
-    const pro = proContent(s).length > 0 || (ownPicture && proContent({ ...s, image: { on: false } }).length > 0);
+    const pro = made ? !!made.pro?.() : proContent(s).length > 0 || (ownPicture && proContent({ ...s, image: { on: false } }).length > 0);
     const notes = [];
+    if (made) notes.push('Your picture goes on the wall as you see it here, with the look that made it, so anyone can try that look on their own photo.');
     if (ownPicture) notes.push('Your own picture isn’t published: the preset goes out without the image layer.');
     if (pro) notes.push('It uses Pro looks, so it’s marked PRO: free users can try it and export it with a small watermark.');
     const go = h('button', { type: 'submit', class: 'btn primary pub-go' }, icon('upload', 15), h('span', null, 'Publish'));
@@ -238,22 +243,31 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
         h('div', { class: 'pub-col' },
           field('Name', P.name),
           field('Description', P.desc, h('span', { class: 'pub-hint' }, 'optional')),
-          h('div', { class: 'pub-field' }, h('span', { class: 'pub-label' }, 'Collection'), h('div', { class: 'cm-chips pub-tags' }, ...tagBtns)),
+          made ? null : h('div', { class: 'pub-field' }, h('span', { class: 'pub-label' }, 'Collection'), h('div', { class: 'cm-chips pub-tags' }, ...tagBtns)),
           notes.length ? h('ul', { class: 'pub-notes' }, ...notes.map((n) => h('li', null, n))) : null,
-          h('label', { class: 'pub-check' }, P.mine, h('span', null, 'I made this design, and I’m happy for anyone to use it, change it and export it.')))),
+          h('label', { class: 'pub-check' }, P.mine, h('span', null, made ? 'This is my picture (or I may share it), and I’m happy for it to be shown here and for anyone to use its look.' : 'I made this design, and I’m happy for anyone to use it, change it and export it.')))),
       P.error,
       h('div', { class: 'pub-actions' }, h('span', { class: 'pub-note' }, 'It goes live at once, with your name on it. You can delete it any time.'), go));
-    card.replaceChildren(head('Publish to the community', 'Share this design as a preset anyone can open in the studio.'), form);
+    card.replaceChildren(made ? head('Share to the community', 'Put what you made on the Hueloop wall, with your name on it.') : head('Publish to the community', 'Share this design as a preset anyone can open in the studio.'), form);
+    if (made) go.lastChild.textContent = 'Share';
     setTimeout(() => P.name.focus(), 60);
 
     // Its picture: the canvas's own shape, at most 960 px on the long side.
     thumb = null;
-    const ratio = Math.max(0.5, Math.min(2, s.canvas.width / s.canvas.height));
+    if (made) {
+      Promise.resolve().then(() => made.picture()).then((t) => {
+        if (!t) throw new Error('none');
+        thumb = t;
+        pic.replaceChildren(h('img', { src: t.url, alt: '' }));
+        pic.style.aspectRatio = `${t.w} / ${t.h}`;
+      }).catch(() => pic.replaceChildren(h('span', { class: 'pub-shot-wait' }, 'Its picture couldn’t be made.')));
+    }
+    const ratio = made ? 1 : Math.max(0.5, Math.min(2, s.canvas.width / s.canvas.height));
     const w = ratio >= 1 ? 960 : Math.round(960 * ratio);
     const hgt = ratio >= 1 ? Math.round(960 / ratio) : 960;
-    const shown = clone(s);
+    const shown = made ? null : clone(s);
     if (ownPicture) shown.image.on = false;
-    renderThumbnailAsync(shown, w, hgt, 0.12)
+    if (!made) renderThumbnailAsync(shown, w, hgt, 0.12)
       .then((url) => shrink(url, MAX_THUMB))
       .then((url) => {
         thumb = { url, w, h: hgt };
@@ -273,16 +287,18 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
       if (!thumb) return fail('Its picture is still being made. One moment…');
       busy = true;
       go.disabled = true;
-      go.lastChild.textContent = 'Publishing…';
+      go.lastChild.textContent = made ? 'Sharing…' : 'Publishing…';
       try {
-        const out = clone(store.state);
+        const out = made ? null : clone(store.state);
         if (ownPicture) out.image.on = false;
-        out.name = name;
+        if (out) out.name = name;
         const r = await account.community('', {
           method: 'POST',
-          body: { name, description: P.desc.value.trim(), tag, data: await encodeShare(out), thumb: thumb.url, w: thumb.w, h: thumb.h, pro, motion: out.output !== 'still', base: out.preset || '' },
+          body: made
+            ? { kind: 'made', name, description: P.desc.value.trim(), data: made.data(), thumb: thumb.url, w: thumb.w, h: thumb.h, pro, motion: false, base: made.base?.() || '' }
+            : { name, description: P.desc.value.trim(), tag, data: await encodeShare(out), thumb: thumb.url, w: thumb.w, h: thumb.h, pro, motion: out.output !== 'still', base: out.preset || '' },
         });
-        track('community_publish');
+        track(made ? 'community_share_made' : 'community_publish');
         done(r.id, name);
         onPublished?.(r.id);
       } catch (err) {
@@ -295,7 +311,7 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
       } finally {
         busy = false;
         go.disabled = false;
-        if (go.isConnected) go.lastChild.textContent = 'Publish';
+        if (go.isConnected) go.lastChild.textContent = made ? 'Share' : 'Publish';
       }
     });
   }
@@ -312,11 +328,11 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
       }
     } }, icon('copy', 14), 'Copy link');
     card.replaceChildren(
-      head('Published!'),
+      head(made ? 'Shared!' : 'Published!'),
       h('div', { class: 'pub-body pub-done' },
         thumb ? h('img', { class: 'pub-done-img', src: thumb.url, alt: '' }) : null,
         h('h3', null, `“${name}” is in the community`),
-        h('p', null, 'Anyone can find it now, open it in the studio and make it their own, with your name and links on it.'),
+        h('p', null, made ? 'It’s on the community wall now, with your name and links on it. Anyone can try its look on their own photo.' : 'Anyone can find it now, open it in the studio and make it their own, with your name and links on it.'),
         h('div', { class: 'pub-done-btns' },
           copy,
           h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener' }, icon('external', 14), 'See its page'),
@@ -333,7 +349,7 @@ export function createPublishDialog({ store, account, onPublished, onProfile }) 
       toast('Publishing needs Hueloop accounts, which aren’t on here.', { error: true });
       return;
     }
-    if (!account.signedIn && !(await account.requestSignIn(mode === 'profile' ? 'Sign in to set up your creator profile.' : 'Sign in to publish your preset. It’s free.'))) return;
+    if (!account.signedIn && !(await account.requestSignIn(mode === 'profile' ? 'Sign in to set up your creator profile.' : made ? 'Sign in to share what you made. It’s free.' : 'Sign in to publish your preset. It’s free.'))) return;
     if (!el) build();
     // Signed in with a shared access link (Share access: an editor, a teammate, or the owner opening
     // their own link): publishing would put the owner's name on it, so it asks for the owner's own
