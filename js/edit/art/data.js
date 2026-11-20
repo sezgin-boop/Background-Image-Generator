@@ -179,6 +179,8 @@ export function artDefaults() {
     chars: 'standard', text: '', font: 'mono', aspect: 0.55, match: 0.5, edges: 0, scatter: 0, cover: 0,
     algo: 'bayer4', spread: 1,
     anim: 'none', animSpeed: 1, animAmount: 0.6,
+    // Motion on: a style that moves keeps moving. Off (Still): it is held at the moment `freeze` (seconds).
+    play: true, freeze: 1.3,
     fxBloom: 0, fxBloomSize: 0.5, fxGlow: 0, fxChroma: 0, fxSplit: 0, fxScan: 0, fxScanSize: 0.3, fxCurve: 0, fxMask: 0,
     fxVignette: 0, fxGrain: 0, fxNoise: 0, fxGlitch: 0, fxJitter: 0, fxPixel: 0, fxDots: 0, fxSharpen: 0, fxBlur: 0,
     fxPoster: 0, fxFlicker: 0, fxRoll: 0, fxInterlace: 0, fxDust: 0, fxHalftone: 0, fxFrame: 0,

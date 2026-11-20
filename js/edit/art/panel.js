@@ -6,7 +6,7 @@ import { h, icon, toast, downloadBlob, slug } from '../../ui/dom.js';
 import { slider, select, segmented, toggle, color, textField, note, button, custom, section } from '../../ui/controls.js';
 import { PALETTES, PALETTE_GROUPS, paletteCss } from '../../palettes.js';
 import { Stylize } from './stylize.js';
-import { STYLES, FAMILIES, styleById, withStyle, ANIM_PROGS } from './styles.js';
+import { STYLES, FAMILIES, styleById, withStyle, ANIM_PROGS, artCanMove } from './styles.js';
 import { ART_PRESETS, PRESET_GROUPS, presetById, withPreset, presetIsPro } from './presets.js';
 import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn } from './data.js';
 
@@ -49,12 +49,38 @@ function group(controls, cls = 'ed-art-group') {
   };
 }
 
+/** What each family does, in a line (the unlock window says it). */
+const FAMILY_BLURB = {
+  text: 'Rebuilds your picture from letters and symbols, picked one by one to match its light and its shapes.',
+  pixel: 'Rebuilds your picture from pixels, tiles, bricks or beads, in its own colors or a palette.',
+  print: 'Prints your picture the way a press does: dots, lines and inks that build its tones.',
+  lines: 'Draws your picture with lines and marks that swell where it is light.',
+  sketch: 'Redraws your picture by hand: its edges as lines, its darks as shading.',
+  color: 'Reads the light of your picture through new colors.',
+  glitch: 'Breaks your picture up like a bad signal: shifted colors, torn lines, moving noise.',
+  glass: 'Shows your picture through glass, water or mirrors that bend it.',
+  blur: 'Puts part of your picture out of focus, the way a lens does.',
+  paint: 'Paints your picture: brush marks, washes and paper.',
+};
+const PRO_PERKS = () => {
+  const n = STYLES.filter((x) => x.pro).length;
+  return [
+    `All ${STYLES.length} styles and ${ART_PRESETS.length} presets: the ${n} Pro styles unlocked`,
+    'Videos in 1440p and 4K, at 60 frames a second, and longer loops',
+    'Unlimited exports: no daily limit',
+    'Every Pro background in the studio, with no watermark',
+    'Every style we add, included',
+  ];
+};
+
 /**
  * The Stylize view. `snapshot(side)` gives a small square copy of the picture as it is before
- * any style (for the thumbnails); `getText(opts)` the page of a text style as characters.
- * Returns { items, shown(on), mediaChanged() } for the Edit panels.
+ * any style (thumbnails and the unlock window are drawn from it), `getText(opts)` the page of a
+ * text style as characters, `rightHost` the panel on the right that holds Tune and Finish on a
+ * wide screen (on a narrow one they are tabs next to Styles and Presets), `unlock` the window
+ * that offers Pro when someone on the free plan picks a Pro style.
  */
-export function createArtView({ store, media, isPro, snapshot, getText, onReset }) {
+export function createArtView({ store, media, isPro, snapshot, getText, onReset, rightHost = null, unlock = null, getTime = null }) {
   const A = (s) => s.art;
   const cur = () => styleById(store.state.art.style);
   const styleDef = (k) => () => cur()?.set[k] ?? artDefaults()[k];
@@ -79,8 +105,15 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset 
       if (!t) continue;
       t.seen = e.isIntersecting;
       if (t.seen) enqueue(t);
+      else if (t.painted) {
+        // Out of view: its picture is let go (hundreds of big tiles would hold a lot of memory).
+        t.cv.width = 2;
+        t.cv.height = 2;
+        t.painted = '';
+        t.el.classList.remove('has-pic');
+      }
     }
-  }, { rootMargin: '240px' }) : null;
+  }, { rootMargin: '500px' }) : null;
 
   function enqueue(t) {
     if (!thumbs.snap || t.painted === thumbs.key || t.queued) return;
@@ -117,7 +150,7 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset 
     const side = snap.width;
     try {
       // Drawn with bigger marks than the full picture would have, so a small tile still shows the style.
-      sty.render(snap, t.art, { width: side, height: side, time: 1.3, scale: side / 250, id: thumbs.key });
+      sty.render(snap, t.art, { width: side, height: side, time: 1.3, scale: side / 300, id: thumbs.key });
       if (t.cv.width !== side) {
         t.cv.width = side;
         t.cv.height = side;
@@ -135,7 +168,7 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset 
   function refreshSnap() {
     clearTimeout(thumbs.timer);
     if (!visible || !media()) return;
-    const side = Math.round(96 * Math.min(2, window.devicePixelRatio || 1));
+    const side = Math.round(150 * Math.min(2, window.devicePixelRatio || 1));
     const snap = snapshot(side);
     if (!snap) return;
     thumbs.snap = snap;
@@ -179,19 +212,68 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset 
     s.art = withPreset(s.art, id);
   }, { path: 'art.style' });
 
+  /** The picture before and after a style, side × side (for the unlock window). */
+  function pair(art, side) {
+    const before = snapshot(side);
+    const sty = engine();
+    if (!before || !sty) return null;
+    const after = document.createElement('canvas');
+    after.width = side;
+    after.height = side;
+    try {
+      sty.render(before, art, { width: side, height: side, time: 1.3, scale: side / 620, id: `u${++thumbs.serial}` });
+      after.getContext('2d').drawImage(sty.canvas, 0, 0, side, side);
+    } catch {
+      return null;
+    }
+    return { before, after };
+  }
+  // Someone on the free plan picking a Pro style sees what it does to their picture and what Pro
+  // is, once for each; "Try it first" (and every pick after that) just puts it on.
+  const asked = new Set();
+  function choose(kind, id) {
+    const preset = kind === 'preset' ? presetById(id) : null;
+    const st = styleById(preset ? preset.style : id);
+    const apply = () => (kind === 'preset' ? pickPreset : pickStyle)(id);
+    const locked = !!st && (preset ? presetIsPro(preset) : !!st.pro) && !isPro();
+    if (!locked || !unlock || asked.has(`${kind}:${id}`)) return apply();
+    asked.add(`${kind}:${id}`);
+    const art = kind === 'preset' ? withPreset(artDefaults(), id) : withStyle(artDefaults(), id);
+    const side = Math.round(Math.min(720, 520 * Math.min(2, window.devicePixelRatio || 1)));
+    const pics = media() ? pair(art, side) : null;
+    if (!pics) return apply();
+    const fam = FAMILIES.find((f) => f.id === st.fam);
+    const name = preset ? preset.name : st.name;
+    const others = STYLES.filter((x) => x.pro).length - 1;
+    unlock.open({
+      kind: 'style',
+      name,
+      tags: [fam?.label, preset ? st.name : null, 'Pro'].filter(Boolean),
+      title: `Unlock ${name} and ${others} other Pro styles`,
+      text: `${FAMILY_BLURB[st.fam] || ''} This is your own picture: drag the bar to compare.`,
+      before: pics.before,
+      after: pics.after,
+      perks: PRO_PERKS(),
+      reason: `“${name}” is a Pro style.`,
+      tryLabel: 'Try it first',
+      tryNote: 'You can try every Pro style on your pictures. Saving one needs Pro.',
+      onTry: apply,
+    });
+  }
+
   const noneTile = tile({ key: '', name: 'None', art: artDefaults(), title: 'Your picture without a style', onPick: () => store.update((s) => {
     s.art = { ...withStyle(s.art, ''), ...Object.fromEntries(FX_KEYS.map((k) => [k, artDefaults()[k]])) };
   }, { path: 'art.style' }) });
   noneTile.fam = '*';
   const styleTiles = STYLES.map((st) => {
-    const t = tile({ key: `s:${st.id}`, name: st.name, pro: !!st.pro, art: withStyle(artDefaults(), st.id), onPick: () => pickStyle(st.id) });
+    const t = tile({ key: `s:${st.id}`, name: st.name, pro: !!st.pro, art: withStyle(artDefaults(), st.id), onPick: () => choose('style', st.id) });
     t.id = st.id;
     t.fam = st.fam;
     t.search = `${st.name} ${FAMILIES.find((f) => f.id === st.fam)?.label || ''}`.toLowerCase();
     return t;
   });
   const presetTiles = ART_PRESETS.map((p) => {
-    const t = tile({ key: `p:${p.id}`, name: p.name, pro: presetIsPro(p), art: withPreset(artDefaults(), p.id), onPick: () => pickPreset(p.id) });
+    const t = tile({ key: `p:${p.id}`, name: p.name, pro: presetIsPro(p), art: withPreset(artDefaults(), p.id), onPick: () => choose('preset', p.id) });
     t.id = p.id;
     t.fam = p.group;
     t.search = `${p.name} ${styleById(p.style)?.name || ''} ${PRESET_GROUPS.find((g) => g.id === p.group)?.label || ''}`.toLowerCase();
@@ -220,7 +302,7 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset 
       const shown = tiles.filter((t) => !t.el.hidden);
       const t = shown[Math.floor(Math.random() * shown.length)];
       if (!t) return;
-      (kind === 'styles' ? pickStyle : pickPreset)(t.id);
+      choose(kind === 'styles' ? 'style' : 'preset', t.id);
       t.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } }, icon('dice', 15), 'Surprise me');
     const el = h('div', { class: 'ed-art-browser' }, h('div', { class: 'ed-art-find' }, input, lucky), h('div', { class: 'ed-chips ed-art-chips' }, chips), empty, grid);
@@ -483,19 +565,39 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset 
   let tune = null;
   function buildTune(st) {
     if (!st) {
-      const go = h('button', { type: 'button', class: 'btn small', onclick: () => setTab('styles') }, icon('grid', 15), 'Choose a style');
-      tuneHost.replaceChildren(h('p', { class: 'note' }, 'Pick a style or a preset first: its settings show here.'), go);
+      const go = h('button', { type: 'button', class: 'btn small ed-art-choose', onclick: () => setTab('styles') }, icon('grid', 15), 'Choose a style');
+      tuneHost.replaceChildren(h('div', { class: 'ed-art-none' }, h('span', { class: 'ed-art-none-ic' }, icon('brush', 22)), h('strong', null, 'No style yet'), h('p', { class: 'note' }, 'Pick a style or a preset on the left: its settings show here, and change the picture as you move them.')), go);
       tune = null;
       return;
     }
     const fam = FAMILIES.find((f) => f.id === st.fam)?.label || '';
+    // Still or Motion: a style that moves can be held on one moment (a picture), or left moving
+    // (a loop). Motion on a style that has none of its own gives its marks a gentle wave.
+    const setMotion = (on) => {
+      const a = store.state.art;
+      if (!on) {
+        store.setMany({ 'art.play': false, 'art.freeze': Math.round((getTime?.() ?? 1.3) * 100) / 100 }, { path: 'art.play' });
+        return;
+      }
+      if (artCanMove(a)) store.set('art.play', true);
+      else if (ANIM_PROGS.includes(st.prog)) store.setMany({ 'art.play': true, 'art.anim': 'wave' }, { path: 'art.play' });
+      else toast('This style has no motion of its own. In Finish, Glitch, Jitter, Rolling band or Flicker make it move.', { ms: 5200 });
+    };
+    const motionBtns = [['still', 'Still', 'still'], ['motion', 'Motion', 'motion']].map(([id, label, ic]) => h('button', { type: 'button', class: 'seg-btn', 'data-m': id, title: id === 'still' ? 'A picture: the style holds still' : 'The style moves: export it as a video loop', onclick: () => setMotion(id === 'motion') }, icon(ic, 13), label));
+    const motionSeg = h('div', { class: 'segmented ed-art-motion', role: 'group', 'aria-label': 'Still or motion' }, motionBtns);
+    const motionCtl = { el: motionSeg, sync: (s) => {
+      const moving = A(s).play !== false && artCanMove(A(s));
+      motionBtns[0].classList.toggle('active', !moving);
+      motionBtns[1].classList.toggle('active', moving);
+    } };
     const head = h('div', { class: 'ed-art-head' },
       h('div', { class: 'ed-art-title' }, h('strong', null, st.name), h('span', { class: 'ed-art-fam' }, fam), st.pro ? h('span', { class: 'ed-pro-tag' }, 'Pro') : null),
+      motionSeg,
       h('div', { class: 'ed-tools' },
         h('button', { type: 'button', class: 'btn small', title: 'Another take on this style', onclick: shuffle }, icon('dice', 15), 'Shuffle'),
         h('button', { type: 'button', class: 'btn small', title: 'This style as it started', onclick: () => pickStyle(st.id) }, icon('reset', 15), 'Reset')));
     const list = [];
-    const inside = [];
+    const inside = [motionCtl];
     if (st.pro) list.push(note('A Pro style: try it as much as you like. Exporting with it needs Pro.', { when: () => !isPro() }));
     for (const item of st.ui) list.push(...controlsFor(item, st));
     if (ANIM_PROGS.includes(st.prog)) {
@@ -589,17 +691,55 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset 
     finishSecs.map((s) => s.el), finishReset.el);
 
   // --------------------------------------------------------------------------------------- tabs
+  // Wide screens: Styles and Presets on the left, Tune and Finish in the panel on the right, so
+  // a style and its settings are in view together. Narrow ones: four tabs in one sheet.
   const TABS = [{ id: 'styles', label: 'Styles' }, { id: 'presets', label: 'Presets' }, { id: 'tune', label: 'Tune' }, { id: 'finish', label: 'Finish' }];
   let tab = TABS.some((t) => t.id === read(TAB_KEY)) ? read(TAB_KEY) : 'styles';
+  let rtab = 'tune';
+  let two = false;
   const tabBtns = TABS.map((t) => h('button', { type: 'button', class: 'seg-btn', 'data-t': t.id, onclick: () => setTab(t.id) }, t.label));
-  const panes = { styles: stylesPane.el, presets: presetsPane.el, tune: tuneHost, finish: finishPane };
   const empty = h('p', { class: 'note ed-art-nomedia' }, 'Open a photo or a video to see every style on it.');
-  const root = h('div', { class: 'ed-art' }, h('div', { class: 'segmented ed-art-tabs' }, tabBtns), empty, Object.values(panes));
+  const root = h('div', { class: 'ed-art' }, h('div', { class: 'segmented ed-art-tabs' }, tabBtns), empty, stylesPane.el, presetsPane.el, tuneHost, finishPane);
+  const rBtns = [['tune', 'Tune'], ['finish', 'Finish']].map(([id, label]) => h('button', { type: 'button', class: 'seg-btn', 'data-t': id, onclick: () => setRight(id) }, label));
+  const rBody = h('div', { class: 'ed-art-rbody' });
+  const rightEl = h('div', { class: 'ed-art ed-art-right' }, h('div', { class: 'segmented ed-art-tabs' }, rBtns), rBody);
+  rightHost?.append(rightEl);
+  const wide = window.matchMedia('(min-width: 1181px)');
+  function show() {
+    tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.t === tab));
+    rBtns.forEach((b) => b.classList.toggle('active', b.dataset.t === rtab));
+    stylesPane.el.hidden = tab !== 'styles';
+    presetsPane.el.hidden = tab !== 'presets';
+    tuneHost.hidden = two ? rtab !== 'tune' : tab !== 'tune';
+    finishPane.hidden = two ? rtab !== 'finish' : tab !== 'finish';
+  }
+  function place() {
+    two = !!rightHost && wide.matches;
+    if (two) {
+      rBody.append(tuneHost, finishPane);
+      if (tab === 'tune' || tab === 'finish') {
+        rtab = tab;
+        tab = 'styles';
+      }
+    } else root.append(tuneHost, finishPane);
+    tabBtns[2].hidden = two;
+    tabBtns[3].hidden = two;
+    document.body.classList.toggle('art-two', two);
+    show();
+    sync(store.state);
+  }
+  wide.addEventListener('change', place);
   function setTab(id) {
+    // "Choose a style" (from Tune) with both panels up: the styles are already there.
+    if (two && (id === 'tune' || id === 'finish')) return setRight(id);
     tab = id;
     write(TAB_KEY, id);
-    tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.t === id));
-    for (const [k, el] of Object.entries(panes)) el.hidden = k !== id;
+    show();
+    sync(store.state);
+  }
+  function setRight(id) {
+    rtab = id;
+    show();
     sync(store.state);
   }
 
@@ -608,14 +748,15 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset 
     empty.hidden = !!media();
     tabBtns[2].classList.toggle('dot', !!a.style);
     tabBtns[3].classList.toggle('dot', fxOn(a));
+    rBtns[1].classList.toggle('dot', fxOn(a));
     markTiles(s);
     const st = styleById(a.style);
     if (tuneFor !== (st ? st.id : '')) {
       tuneFor = st ? st.id : '';
       buildTune(st);
     }
-    if (tab === 'tune') tune?.sync(s);
-    if (tab === 'finish') {
+    if (two ? rtab === 'tune' : tab === 'tune') tune?.sync(s);
+    if (two ? rtab === 'finish' : tab === 'finish') {
       for (const c of finishCtl) {
         const show = !c.when || c.when(s);
         c.el.hidden = !show;
@@ -626,7 +767,7 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset 
   }
 
   filter();
-  setTab(tab);
+  place();
 
   return {
     items: [custom(root, { sync })],

@@ -285,14 +285,17 @@ export function withStyle(art, id) {
 /** True when Stylize changes the picture at all: a style, or some of the finish on its own. */
 export const artOn = (art) => !!art && (!!styleById(art.style) || fxOn(art));
 
-/** True when the picture moves on its own with these settings (so the preview keeps drawing). */
-export function artMoves(art) {
+/** True when these settings have something that moves (whether or not it is held still). */
+export function artCanMove(art) {
   if (!artOn(art)) return false;
   const st = styleById(art.style);
   const anim = st && ANIM_PROGS.includes(st.prog) && art.anim !== 'none';
   const own = !!st?.moves && art.animSpeed > 0;
   return anim || own || art.fxGlitch > 0 || art.fxJitter > 0 || art.fxRoll > 0 || art.fxFlicker > 0;
 }
+
+/** True when the picture moves on its own with these settings (so the preview keeps drawing). */
+export const artMoves = (art) => art?.play !== false && artCanMove(art);
 
 /** The families of style whose cells can shimmer, wave, rain… (the Animation settings). */
 export const ANIM_PROGS = ['glyph', 'cell', 'shape'];
