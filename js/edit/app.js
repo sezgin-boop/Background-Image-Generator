@@ -243,7 +243,21 @@ async function main() {
   const frameBox = h('div', { class: 'ed-frame' }, canvas);
   const pick = h('input', { type: 'file', accept: 'image/*,video/mp4,video/quicktime,video/webm,.mov,.m4v,.heic,.heif', hidden: true });
   document.body.append(pick);
-  const openPicker = () => pick.click();
+  // Edit is for accounts: anyone can look round, and the sign-in window opens when they pick a
+  // photo (theirs or ours) or open a panel. Resolves true once signed in (at once if they are, or
+  // when accounts aren't set up on this server).
+  const SIGN_IN_WHY = 'Edit is free with a Hueloop account. Sign in with your email to edit your photos and videos.';
+  async function needAccount() {
+    await account.ready;
+    if (account.enabled === false || account.signedIn) return true;
+    return accountDialog.open(SIGN_IN_WHY);
+  }
+  async function openPicker() {
+    if (account.signedIn || account.enabled === false) return pick.click();
+    if (!(await needAccount())) return;
+    // The file window opens only from a click: signing in took longer than a click lasts.
+    toast('Signed in. Now choose your photo or video', { ms: 8000, action: { label: 'Choose', run: () => pick.click() } });
+  }
   // The photos to start from: on the opening screen, and later in the Samples menu of the top bar.
   const sampleTiles = (onPick) => SAMPLES.map((sm) => h('button', { type: 'button', class: 'ed-sample', title: `Start with ${sm.name}`, onclick: () => onPick(sm.id) },
     h('img', { src: sampleThumb(sm.id), alt: sm.name, width: 360, height: 450, loading: 'lazy', decoding: 'async' }), h('span', null, sm.name)));
@@ -315,6 +329,7 @@ async function main() {
 
   async function openFile(file) {
     if (!file) return;
+    if (!(await needAccount())) return;
     const name = file.name || 'Untitled';
     const isVid = VIDEO_TYPES.test(file.type) || VIDEO_TYPES.test(name);
     const isImg = !isVid && (IMAGE_TYPES.test(file.type) || IMAGE_TYPES.test(name));
@@ -765,7 +780,7 @@ async function main() {
 
   // ================================================================ panels
 
-  const panels = createEditPanels({ store, host: $('panel-views'), rail: $('rail'), media: () => media, onOpen: openPicker, onReset: (sec) => resetSection(sec), redraw: () => (dirty = true), isPro, snapshot, artText, unlock, rightHost: $('panel-right'), artTime: () => artTime });
+  const panels = createEditPanels({ store, host: $('panel-views'), rail: $('rail'), media: () => media, onOpen: openPicker, guard: needAccount, onReset: (sec) => resetSection(sec), redraw: () => (dirty = true), isPro, snapshot, artText, unlock, rightHost: $('panel-right'), artTime: () => artTime });
 
   function resetSection(sec) {
     const d = editDefaults();
@@ -905,6 +920,7 @@ async function main() {
       const st = styleById(art.style);
       if (st?.pro && !isPro()) art.style = '';
       if (!media) await openSample('portrait');
+      if (!media) return;
       store.update((s) => { s.art = { ...art, areaPts: '', play: true }; }, { path: 'art.style' });
       panels.setView('art');
       toast(`“${d.preset.name}” by @${d.preset.creator?.handle || 'someone'}: its look is on. Open your own photo to use it.`, { ms: 6000 });
@@ -984,18 +1000,6 @@ async function main() {
   const wanted = new URLSearchParams(location.search);
   if (wanted.has('look')) openLook(wanted.get('look'));
   else if (wanted.has('sample')) openSample(wanted.get('sample'), wanted.has('preset') ? { preset: wanted.get('preset') } : wanted.has('style') ? { style: wanted.get('style') } : null);
-
-  // Edit is for accounts: signed out, the sign-in window is the way in (it can't be closed). The
-  // editor is ready behind it, with whatever the link opened, the moment the code is in.
-  let gateOn = false;
-  const gate = () => {
-    if (account.enabled && !account.signedIn) accountDialog.open('Edit is free with a Hueloop account. Sign in with your email to edit your photos and videos.', { required: true });
-  };
-  account.ready.then(() => {
-    gateOn = true;
-    gate();
-  });
-  account.onChange(() => gateOn && gate());
 }
 
 // ================================================================ panels
@@ -1010,7 +1014,7 @@ const VIEWS = [
   { id: 'video', label: 'Video', icon: 'film' },
 ];
 
-function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw, isPro, snapshot, artText, unlock, rightHost, artTime }) {
+function createEditPanels({ store, host, rail, media, onOpen, guard = null, onReset, redraw, isPro, snapshot, artText, unlock, rightHost, artTime }) {
   const views = new Map();
   const controls = [];
   let current = '';
@@ -1020,7 +1024,12 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw, i
 
   const railBtns = VIEWS.map((v) => h('button', {
     type: 'button', class: 'rail-btn', 'data-view': v.id, title: v.label,
-    onclick: () => setView(current === v.id && !document.body.classList.contains('left-collapsed') ? '' : v.id),
+    onclick: async () => {
+      const closing = current === v.id && !document.body.classList.contains('left-collapsed');
+      // Opening a panel is starting to edit: signed out, sign in first.
+      if (!closing && guard && !(await guard())) return;
+      setView(closing ? '' : v.id);
+    },
   }, icon(v.icon, 20), h('span', { class: 'rail-label' }, v.label)));
   rail.prepend(...railBtns);
 
