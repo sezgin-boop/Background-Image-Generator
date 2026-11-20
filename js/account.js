@@ -200,9 +200,13 @@ export function createAccount({ pro, favorites }) {
     return pro.isPro();
   }
 
-  /** Email a sign-in code. Resolves with the server's answer ({ ok, error, dev }). */
-  async function start(email) {
-    const data = await call('start', { method: 'POST', body: { email } });
+  /**
+   * Email a sign-in code. `news` and `terms` are the boxes ticked next to the email (kept with the
+   * account once the code is used); `app` is where the email's link opens. Resolves with the
+   * server's answer ({ ok, error, dev }).
+   */
+  async function start(email, { news, terms, app } = {}) {
+    const data = await call('start', { method: 'POST', body: { email, ...(typeof news === 'boolean' ? { news } : {}), ...(terms ? { terms: true } : {}), ...(app ? { app } : {}) } });
     if (!data.ok) throw new Error(data.error || 'Couldn’t send the code.');
     track('signin_code');
     return data;
@@ -413,6 +417,16 @@ export function createAccount({ pro, favorites }) {
     return { picks, ticket };
   };
 
+  /** News emails on or off for this account. `source`: 'menu' (the account menu) or 'prompt' (the card that asks). */
+  async function setNews(on, source = 'menu') {
+    const data = await call('news', { method: 'PUT', body: { on: !!on, source } });
+    if (!data.ok) throw new Error(data.error || 'Couldn’t save that. Try again.');
+    me = { ...me, news: data.news };
+    track(on ? 'news_on' : 'news_off');
+    changed();
+    return data.news;
+  }
+
   /** Free exports left: { day, month } (null when unlimited or unknown); for Layouts, { day }. */
   function remaining(app = '') {
     if (pro.isPro()) return null;
@@ -457,6 +471,11 @@ export function createAccount({ pro, favorites }) {
     deleteAccessLink,
     aiVariation,
     aiPick,
+    setNews,
+    /** News emails: true, false, or null when never asked (undefined when signed out). */
+    get news() {
+      return me.signedIn ? (me.news ?? null) : undefined;
+    },
     /** AI variations: { on } and, once signed in, { pro, left, limit } for today. */
     get ai() {
       return ai;

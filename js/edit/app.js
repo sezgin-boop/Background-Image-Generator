@@ -984,6 +984,18 @@ async function main() {
   const wanted = new URLSearchParams(location.search);
   if (wanted.has('look')) openLook(wanted.get('look'));
   else if (wanted.has('sample')) openSample(wanted.get('sample'), wanted.has('preset') ? { preset: wanted.get('preset') } : wanted.has('style') ? { style: wanted.get('style') } : null);
+
+  // Edit is for accounts: signed out, the sign-in window is the way in (it can't be closed). The
+  // editor is ready behind it, with whatever the link opened, the moment the code is in.
+  let gateOn = false;
+  const gate = () => {
+    if (account.enabled && !account.signedIn) accountDialog.open('Edit is free with a Hueloop account. Sign in with your email to edit your photos and videos.', { required: true });
+  };
+  account.ready.then(() => {
+    gateOn = true;
+    gate();
+  });
+  account.onChange(() => gateOn && gate());
 }
 
 // ================================================================ panels

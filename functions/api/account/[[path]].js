@@ -14,7 +14,8 @@
 // Plus the license settings described in functions/api/license.js. Accounts switch on once DB and
 // RESEND_API_KEY are both set; until then the app runs without accounts.
 //
-// Endpoints (JSON): GET me · POST start {email} · POST verify {email, code} or {token} · POST logout
+// Endpoints (JSON): GET me · POST start {email, app, news, terms} · POST verify {email, code} or {token} · POST logout
+// · PUT news {on, source} (news emails: yes or no, see functions/api/mail.js)
 // · PUT favorites {ids} · POST export {kind, app} · POST export-release {app} · POST license {key} · DELETE license
 // (app 'layouts' counts against Layouts' own daily allowance)
 // · GET designs · PUT designs/<id> {name, data} · DELETE designs/<id>
@@ -36,6 +37,7 @@
 import { json, sha256Hex, fromOwnSite, isKey, signToken, checkKey, lsApi, notOurs } from '../license.js';
 import { recordForEmail, isActive, lsClosed, syncIfDue } from '../purchases.js';
 import { aiOn, aiLimits, cleanSpec, createVariation, cleanBrief, pickPresets } from '../ai.js';
+import { newsOf, setNews, savePending, applyPending } from '../mail.js';
 
 const FREE_DAY = 3;
 const FREE_MONTH = 15;
@@ -220,6 +222,8 @@ async function publicAccount(env, db, user) {
     favorites: safeList(user.favorites),
     usage: await usageOf(db, user),
     ai,
+    // News emails: true, false, or null when never asked (the owner's choice; not shown to a link's user).
+    ...(user.via_link ? {} : { news: await newsOf(db, user.id) }),
     // Signed in with someone's access link: the app hides what only the owner should do.
     ...(user.via_link ? { viaLink: true } : {}),
   };
@@ -279,9 +283,13 @@ async function start(env, db, request, body) {
   const dev = devMode(env, request);
   const code = randomCode();
   const token = randomToken();
-  const link = `${new URL(request.url).origin}/studio?signin=${token}`;
+  // The email's link opens the app the code was asked for in.
+  const app = ['studio', 'edit', 'layouts'].includes(body.app) ? body.app : 'studio';
+  const link = `${new URL(request.url).origin}/${app}?signin=${token}`;
   await db.prepare(`INSERT OR REPLACE INTO login_codes (email, code_hash, link_hash, expires, attempts, sent, sends, window)
     VALUES (?, ?, ?, ?, 0, ?, ?, ?)`).bind(email, await sha256Hex(`${email}:${code}`), await sha256Hex(token), t + CODE_TTL, t, inWindow ? prev.sends + 1 : 1, inWindow ? prev.window : t).run();
+  // The boxes ticked next to the email (news, the Terms): kept until the code is used.
+  await savePending(db, email, { news: body.news, terms: body.terms });
   if (dev) return json({ ok: true, dev: { code, token } });
   try {
     await sendEmail(env, request, email, code, link);
@@ -317,6 +325,7 @@ async function verify(env, db, request, body) {
     await db.prepare('INSERT INTO users (id, email, created) VALUES (?, ?, ?)').bind(id, email, now()).run();
     user = await db.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
   }
+  await applyPending(db, user);
   const sid = randomToken();
   await db.prepare('INSERT INTO sessions (id_hash, user_id, expires) VALUES (?, ?, ?)').bind(await sha256Hex(sid), user.id, now() + SESSION_TTL).run();
   await db.prepare('DELETE FROM sessions WHERE expires < ?').bind(now()).run();
@@ -713,7 +722,12 @@ export async function onRequest({ request, env, params, waitUntil }) {
   if (route === 'export-release' && method === 'POST') return releaseExport(db, user, body);
   // Only the owner, signed in with their email, manages access links and the license.
   const owner = !user.via_link;
-  if (!owner && (route === 'license' || route.startsWith('access-links'))) return json({ ok: false, error: 'Only the account’s owner can do this.' }, 403);
+  if (!owner && (route === 'license' || route === 'news' || route.startsWith('access-links'))) return json({ ok: false, error: 'Only the account’s owner can do this.' }, 403);
+  if (route === 'news' && method === 'PUT') {
+    if (typeof body.on !== 'boolean') return json({ ok: false, error: 'Bad request.' }, 400);
+    const source = body.source === 'prompt' ? 'prompt' : 'menu';
+    return json({ ok: true, news: await setNews(db, user.id, body.on, source, source === 'prompt' ? 'news-prompt-v1' : 'news-v1') });
+  }
   if (route === 'access-links' && method === 'GET') return listLinks(db, user);
   if (route === 'access-links' && method === 'POST') return createLink(request, db, user, body);
   if (route.startsWith('access-links/') && method === 'DELETE') return deleteLink(db, user, route.slice(13));
