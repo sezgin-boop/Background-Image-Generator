@@ -78,7 +78,7 @@ export function createBeforeAfter({ items = SHOWCASE, onTry = null, tryLabel = '
     after.src = it.after;
     name.textContent = it.name;
     chips.forEach((c, k) => c.classList.toggle('on', k === cur));
-    chips[cur].scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    revealChip(chips[cur]);
     // The picture as it was, then the style sweeps over it.
     set(0.9);
     setTimeout(() => set(0.36, true), 380);
@@ -86,6 +86,16 @@ export function createBeforeAfter({ items = SHOWCASE, onTry = null, tryLabel = '
     const nx = items[(cur + 1) % items.length];
     new Image().src = nx.after;
     new Image().src = nx.before;
+  }
+  // The chosen chip, brought into view by scrolling the row of chips sideways only. (scrollIntoView
+  // would scroll the page too, pulling it down to the showcase every few seconds while it plays.)
+  function revealChip(c) {
+    const row = c.parentElement;
+    if (!row || row.scrollWidth <= row.clientWidth + 1) return;
+    const rr = row.getBoundingClientRect();
+    const cr = c.getBoundingClientRect();
+    if (cr.left >= rr.left && cr.right <= rr.right) return;
+    row.scrollTo({ left: row.scrollLeft + (cr.left - rr.left) - (rr.width - cr.width) / 2, behavior: 'smooth' });
   }
   const at = (e) => {
     const r = frame.getBoundingClientRect();

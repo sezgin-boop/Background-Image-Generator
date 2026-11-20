@@ -4,6 +4,11 @@
 // The files are in /samples/edit: <id>.webp, and <id>-thumb.webp (360 × 450) for the tiles.
 
 export const SAMPLES = [
+  { id: 'dancer', name: 'Dancer' },
+  { id: 'astronaut', name: 'Astronaut' },
+  { id: 'tokyo', name: 'Tokyo rain' },
+  { id: 'jellyfish', name: 'Jellyfish' },
+  { id: 'concert', name: 'Concert' },
   { id: 'statue', name: 'Marble bust' },
   { id: 'portrait', name: 'Portrait' },
   { id: 'peony', name: 'Peony' },
