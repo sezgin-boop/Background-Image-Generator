@@ -7,11 +7,16 @@
 
 export const RELEASES = [
   {
-    id: '2026-11-20-edit-7',
+    id: '2026-11-20-edit-8',
     date: '2026-11-20',
     title: 'A new Edit: photos to start from, styles and settings side by side',
     summary: 'Share what you make in Edit on the community wall, and try anyone’s look on your own photo. New Glow looks in Edit keep your photo and turn only its light into glowing letters, dots, crosses and long light trails. In Edit, click anything on your photo and the AI selects all of it, so a style goes exactly there, on the subject or only behind it. Motion keeps the style’s look, with its settings right under the switch. The studio shows where you are at the top (Hueloop / Dither dots / Sage Waves), and the group opens all its presets. Edit opens on photos to try, and its styles have many more settings: where Pixel stretch starts and which way it runs, where the Mirror folds, the band, edge and lights of Tilt-shift, and for every style a Where setting that shows it only in part of the picture. The studio opens on a new animated loading screen. Edit opens on photos to try, with bigger tiles and the settings beside the picture. Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 92 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
     items: [
+      {
+        icon: 'mail', tone: 'violet', title: 'New presets in your inbox, if you want them',
+        short: 'Tick a box when you sign in, or turn on Email me news in the account menu. Unsubscribe in one click.',
+        text: 'When you sign in there is a new box, unticked to start: Email me when there are new presets and big updates. You can also turn it on or off at any time in the account menu (Email me news), and every email has an Unsubscribe link that works in one click. Edit now needs a free account: sign in with your email (no password) to edit photos and videos.',
+      },
       {
         icon: 'brush', tone: 'pink', title: 'Paint where the style goes, place lights, add depth',
         short: 'A brush for the style, up to four lights you place on the photo, and fog, falloff and parallax from depth.',

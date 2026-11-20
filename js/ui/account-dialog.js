@@ -12,6 +12,32 @@ import { padlock } from './padlock.js';
 const HERO_PRESETS = ['aurora-night', 'aura-galactic-bloom', 'aura-aurora-mesh', 'sparko', 'aura-phantom-arc'];
 const SPARK = 'M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z';
 const RESEND_S = 30;
+// The Terms box stays ticked on this device once ticked (it is agreeing to the Terms, not to email).
+const TERMS_OK = 'hueloop:terms-ok';
+// "Not now" on the card asking about news: it asks again after a while.
+const NEWS_LATER = 'hueloop:news-later';
+const NEWS_LATER_MS = 21 * 24 * 3600e3;
+const readLocal = (k) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const writeLocal = (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* private mode */
+  }
+};
+
+/** A checkbox with its words: { el, input }. */
+function checkRow(cls, ...words) {
+  const input = h('input', { type: 'checkbox', class: 'acct-check-input' });
+  const el = h('label', { class: `acct-check ${cls}` }, input, h('span', { class: 'acct-check-box', 'aria-hidden': 'true' }, icon('check', 13)), h('span', { class: 'acct-check-text' }, ...words));
+  return { el, input };
+}
 
 function wordmark() {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -33,6 +59,13 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   const emailInput = h('input', { type: 'email', class: 'acct-email', placeholder: 'you@example.com', autocomplete: 'email', 'aria-label': 'Email', spellcheck: 'false' });
   const sendBtn = h('button', { type: 'submit', class: 'btn primary wide acct-go' }, h('span', null, 'Continue with email'), icon('chevron', 15));
   const perk = (ic, text) => h('li', null, h('span', { class: 'acct-perk-icon' }, icon(ic, 14)), text);
+  // Two boxes: agreeing to the Terms (needed to make an account), and news by email (optional, so it
+  // starts unticked: nobody is signed up for email without saying so).
+  const termsLink = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+  const termsRow = checkRow('acct-terms', 'I agree to the ', termsLink('/terms', 'Terms'), ' and the ', termsLink('/privacy', 'Privacy policy'), '.');
+  termsRow.input.checked = readLocal(TERMS_OK) === '1';
+  termsRow.input.addEventListener('change', () => termsRow.el.classList.remove('want'));
+  const newsRow = checkRow('acct-news', 'Email me when there are new presets and big updates. Unsubscribe at any time.');
   const emailStep = h('form', { class: 'acct-step' },
     h('h3', { class: 'acct-h' }, 'Sign in or create your account'),
     h('p', { class: 'acct-sub' }, 'Just your email. No password: we send you a 6-digit code.'),
@@ -41,6 +74,7 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
       perk('sparkles', 'Pro follows you when you sign in'),
       perk('download', layouts ? `Everything in Layouts free, ${LAYOUT_EXPORTS_DAY} exports a day` : `${FREE_EXPORTS_DAY} free exports a day, ${FREE_EXPORTS_MONTH} a month`)),
     h('label', { class: 'acct-field' }, icon('mail', 16), emailInput),
+    h('div', { class: 'acct-checks' }, termsRow.el, newsRow.el),
     sendBtn,
     h('p', { class: 'acct-alt' }, 'Got an access link from the account’s owner? ', h('button', { type: 'button', class: 'link-btn', onclick: () => showStep('link') }, 'Use it')));
 
@@ -92,6 +126,10 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   }
   ['focus', 'blur', 'keyup', 'select'].forEach((ev) => codeInput.addEventListener(ev, syncBoxes));
 
+  // With the access link the Terms are agreed to by signing in (the box is on the email step).
+  const legalEl = h('p', { class: 'acct-legal', hidden: true }, 'By signing in you agree to the ', h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, 'Terms'), ' and ', h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, 'Privacy policy'), '.');
+  // When signing in is the way in (Edit): no close button, a way back home instead.
+  const leaveEl = h('p', { class: 'acct-leave', hidden: true }, h('a', { href: '/' }, 'Back to Hueloop'), ' · ', h('a', { href: '/studio' }, 'Open the Studio'));
   const heroCanvas = h('canvas', { class: 'acct-hero-canvas', 'aria-hidden': 'true' });
   const closeBtn = h('button', { type: 'button', class: 'icon-btn acct-close', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => close(false) }, icon('close', 16));
   const hero = h('header', { class: 'acct-hero' },
@@ -104,7 +142,7 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
     h('div', { class: 'modal-pin' }, closeBtn),
     hero,
     h('div', { class: 'acct-body' }, reasonEl, emailStep, codeStep, linkStep, errorEl,
-      h('p', { class: 'acct-legal' }, 'By signing in you agree to the ', h('a', { href: 'terms.html', target: '_blank' }, 'Terms'), ' and ', h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy policy'), '.')));
+      legalEl, leaveEl));
   const backdrop = h('div', { class: 'modal-backdrop acct-backdrop', hidden: true }, dialog);
   backdrop.addEventListener('pointerdown', (e) => e.target === backdrop && close(false));
   document.body.append(backdrop);
@@ -126,6 +164,7 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
     emailStep.hidden = which !== 'email';
     codeStep.hidden = which !== 'code';
     linkStep.hidden = which !== 'link';
+    legalEl.hidden = which !== 'link';
     dialog.classList.toggle('on-code', which === 'code');
     if (which === 'code') lock.reset();
     showError('');
@@ -151,11 +190,20 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
       emailInput.focus();
       return;
     }
+    if (!again && !termsRow.input.checked) {
+      showError('Tick the box to agree to the Terms and the Privacy policy.');
+      termsRow.el.classList.remove('want');
+      void termsRow.el.offsetWidth;
+      termsRow.el.classList.add('want');
+      termsRow.input.focus();
+      return;
+    }
+    if (!again) writeLocal(TERMS_OK, '1');
     sendBtn.disabled = true;
     sendBtn.classList.add('busy');
     showError('');
     try {
-      const res = await account.start(value);
+      const res = await account.start(value, again ? {} : { news: newsRow.input.checked, terms: true, app: ['edit', 'layouts'].includes(app) ? app : 'studio' });
       email = value;
       sentTo.textContent = value;
       codeInput.value = '';
@@ -246,9 +294,16 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   });
 
   let lastFocus = null;
-  function open(reason) {
+  let required = false;
+  /** Open the window; `required`: signing in is the way in (no closing it, a way back home instead). */
+  function open(reason, opts = {}) {
     if (account.signedIn) return Promise.resolve(true);
     resolveOpen?.(false);
+    required = !!opts.required;
+    dialog.classList.toggle('required', required);
+    backdrop.classList.toggle('required', required);
+    closeBtn.hidden = required;
+    leaveEl.hidden = !required;
     reasonEl.textContent = reason || '';
     reasonEl.hidden = !reason;
     lastFocus = document.activeElement;
@@ -267,6 +322,8 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   }
   function close(ok) {
     if (backdrop.hidden) return;
+    if (required && !ok && !account.signedIn) return;
+    required = false;
     backdrop.classList.remove('show');
     backdrop.hidden = true;
     liveHero.stop();
@@ -317,6 +374,21 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
         ? h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); pro.upgrade(); } }, icon('sparkles', 14), 'Manage membership')
         : h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); pro.upgrade('Unlimited exports, 4K video, code export and every preset.'); } }, icon('sparkles', 14), 'Upgrade to Pro'),
       account.viaLink ? null : h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); openAccess(); } }, icon('key', 14), 'Share access (editor, team)'),
+      // News by email: on or off, at any time.
+      account.viaLink || account.news === undefined ? null : h('button', {
+        type: 'button', class: `menu-item acct-news-item${account.news ? ' on' : ''}`, role: 'menuitemcheckbox', 'aria-checked': account.news ? 'true' : 'false',
+        title: 'An email when there are new presets and big updates',
+        onclick: async () => {
+          closeMenu();
+          const on = !account.news;
+          try {
+            await account.setNews(on);
+            toast(on ? 'You’ll get an email when there are new presets and big updates' : 'No more news emails');
+          } catch (e) {
+            toast(e.message, { error: true });
+          }
+        },
+      }, icon('mail', 14), h('span', { class: 'acct-news-label' }, 'Email me news'), h('span', { class: 'acct-switch', 'aria-hidden': 'true' })),
       h('button', {
         type: 'button', class: 'menu-item', role: 'menuitem',
         onclick: async () => {
@@ -480,6 +552,52 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
   account.onChange(sync);
   pro.onChange(() => menuEl && closeMenu());
   sync();
+
+  // ---- Someone signed in who was never asked about news (accounts from before the box): a small
+  // card asks once. "Yes" and "No thanks" are kept with the account; closing it asks again later.
+  let askEl = null;
+  let askTimer = 0;
+  let asked = false;
+  function hideAsk() {
+    if (!askEl) return;
+    const el = askEl;
+    askEl = null;
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 300);
+  }
+  function showAsk() {
+    if (askEl || asked || !account.signedIn || account.viaLink || account.news !== null || !backdrop.hidden) return;
+    asked = true;
+    const answer = async (on) => {
+      hideAsk();
+      try {
+        await account.setNews(on, 'prompt');
+        if (on) toast('Done. You’ll get an email when there are new presets and big updates');
+      } catch (e) {
+        toast(e.message, { error: true });
+      }
+    };
+    askEl = h('aside', { class: 'news-ask', role: 'dialog', 'aria-label': 'News by email' },
+      h('button', { type: 'button', class: 'icon-btn news-ask-x', title: 'Not now', 'aria-label': 'Not now', onclick: () => { writeLocal(NEWS_LATER, String(Date.now())); hideAsk(); } }, icon('close', 14)),
+      h('span', { class: 'news-ask-icon' }, icon('mail', 18)),
+      h('div', { class: 'news-ask-text' },
+        h('b', null, 'New presets in your inbox?'),
+        h('span', null, 'An email when we add new presets or ship something big. No spam, and you can unsubscribe at any time.')),
+      h('div', { class: 'news-ask-row' },
+        h('button', { type: 'button', class: 'btn primary', onclick: () => answer(true) }, 'Yes, email me'),
+        h('button', { type: 'button', class: 'btn', onclick: () => answer(false) }, 'No thanks')));
+    document.body.append(askEl);
+    requestAnimationFrame(() => askEl?.classList.add('show'));
+  }
+  function maybeAsk() {
+    clearTimeout(askTimer);
+    if (!account.signedIn) return hideAsk();
+    if (codeOnly || asked || account.viaLink || account.news !== null) return;
+    if (Date.now() - Number(readLocal(NEWS_LATER) || 0) < NEWS_LATER_MS) return;
+    askTimer = setTimeout(showAsk, 6000);
+  }
+  account.onChange(maybeAsk);
+  maybeAsk();
 
   // ---- "You", for phones (no room for the account button): who is signed in and their plan, and
   // Sign in or Sign out. The Pro window shows it with the theme at the top; Layouts in its Theme tab.

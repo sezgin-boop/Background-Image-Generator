@@ -3766,3 +3766,41 @@ body.job-on .toast { bottom: calc(var(--job-bottom) + 60px + env(safe-area-inset
   .unlock, .unlock-back, .unlock-split.glide .unlock-before, .unlock-split.glide .unlock-bar { transition: none; }
   .unlock-edge, .unlock-streak, .unlock-glow, .unlock-star, .unlock-knob, .unlock-go-sheen, .unlock-back.show .unlock-sheen { animation: none; }
 }
+
+/* ---- Sign in: the Terms box (needed) and news by email (optional, unticked to start). */
+.acct-checks { display: grid; gap: 9px; margin: 2px 0 2px; }
+.acct-check { position: relative; display: flex; align-items: flex-start; gap: 10px; color: var(--text-2); font-size: 12.5px; line-height: 1.45; cursor: pointer; }
+.acct-check-input { position: absolute; width: 18px; height: 18px; margin: 0; opacity: 0; cursor: pointer; }
+.acct-check-box { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 0.5px; border-radius: 5px; background: #16161d; box-shadow: inset 0 0 0 1.5px var(--line-2); color: #fff; transition: background 0.15s, box-shadow 0.15s; }
+.acct-check-box .icon { opacity: 0; transform: scale(0.6); transition: opacity 0.15s, transform 0.15s; }
+.acct-check-input:checked + .acct-check-box { background: var(--grad); box-shadow: none; }
+.acct-check-input:checked + .acct-check-box .icon { opacity: 1; transform: none; }
+.acct-check-input:focus-visible + .acct-check-box { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 4px rgba(139, 108, 255, 0.25); }
+.acct-check:hover .acct-check-input:not(:checked) + .acct-check-box { box-shadow: inset 0 0 0 1.5px rgba(167, 139, 250, 0.6); }
+.acct-check-text a { color: var(--text); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.3); text-underline-offset: 2px; }
+.acct-check-text a:hover { text-decoration-color: currentColor; }
+.acct-check.want { animation: pro-shake 0.38s ease; }
+.acct-check.want .acct-check-input:not(:checked) + .acct-check-box { box-shadow: inset 0 0 0 1.5px var(--pink), 0 0 0 4px rgba(255, 94, 138, 0.22); }
+.acct-leave { margin: 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+.acct-leave a { color: var(--text-2); }
+.acct-leave[hidden], .acct-legal[hidden] { display: none; }
+/* Signing in is the way in (Edit): the page behind is dimmed further. */
+.acct-backdrop.required { background: rgba(4, 4, 7, 0.82); }
+
+/* Account menu: news by email, a switch. */
+.acct-news-item .acct-news-label { flex: 1; }
+.acct-switch { position: relative; flex: none; width: 28px; height: 16px; border-radius: 99px; background: rgba(var(--ink-rgb), 0.18); transition: background 0.2s; }
+.acct-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: transform 0.2s; }
+.acct-news-item.on .acct-switch { background: var(--accent); }
+.acct-news-item.on .acct-switch::after { transform: translateX(12px); }
+
+/* The card that asks once about news (accounts made before the box). */
+.news-ask { position: fixed; right: 18px; bottom: 18px; z-index: 900; display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; width: min(340px, calc(100vw - 32px)); padding: 16px 16px 14px; border-radius: 16px; background: var(--glass-sheen), var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset 0 1px 0 var(--glass-hi), 0 24px 60px var(--sh-35), 0 0 0 1px var(--glass-edge); color: var(--text); opacity: 0; transform: translateY(14px); transition: opacity 0.3s, transform 0.35s cubic-bezier(0.2, 0.9, 0.25, 1); }
+.news-ask.show { opacity: 1; transform: none; }
+.news-ask-x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; }
+.news-ask-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--grad); color: #fff; }
+.news-ask-text { display: grid; gap: 3px; padding-right: 22px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.news-ask-text b { color: var(--text); font-size: 14px; }
+.news-ask-row { grid-column: 1 / -1; display: flex; gap: 8px; }
+.news-ask-row .btn { flex: 1; height: 36px; justify-content: center; }
+@media (max-width: 680px) { .news-ask { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); } }

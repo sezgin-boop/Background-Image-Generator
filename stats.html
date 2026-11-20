@@ -18,6 +18,7 @@
     .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
     button, select, input { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--text); font: inherit; }
     button { cursor: pointer; }
+    button:disabled { opacity: 0.45; cursor: default; }
     input { width: min(360px, 100%); }
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
     .card { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
@@ -70,6 +71,17 @@
     .cmr-why { max-width: 240px; white-space: normal !important; color: var(--muted); font-size: 12px; text-align: left !important; }
     .cmr-acts { display: flex; gap: 6px; justify-content: flex-end; }
     .cmr-acts button { height: 28px; padding: 0 9px; font-size: 12px; }
+    .nw { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .nw-form { display: grid; gap: 10px; }
+    .nw-form label { display: grid; gap: 4px; color: var(--muted); font-size: 12.5px; }
+    .nw-form input { width: 100%; }
+    .nw-form textarea { width: 100%; min-height: 180px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--text); font: inherit; resize: vertical; }
+    .nw-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .nw-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .nw-row input { flex: 1; min-width: 180px; }
+    .nw-send { border-color: rgba(255, 94, 138, 0.5); color: #fff; background: linear-gradient(90deg, #8b5cf6, #f43f8e); font-weight: 600; }
+    .nw-preview { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 14px; background: #0b0b10; }
+    @media (max-width: 860px) { .nw { grid-template-columns: 1fr; } .nw-preview { height: 520px; } }
     @media (max-width: 560px) { .step { grid-template-columns: 110px 1fr 90px; } }
   </style>
 </head>
@@ -91,6 +103,7 @@
   <div id="purchases"></div>
   <div id="community"></div>
   <div id="showcase"></div>
+  <div id="news"></div>
 </main>
 <script type="module">
   const $ = (id) => document.getElementById(id);
@@ -112,7 +125,7 @@
     studio_from_wallpapers: 'Studio opened from the wallpapers page', studio_from_bgphone: 'Studio opened from a background page (phone)', studio_from_homepick: 'Studio opened from the home grid (phone)',
     export_studio: 'Exports · studio', export_layouts: 'Exports · Layouts', export_edit: 'Exports · Edit', export_plugin: 'Exports · plugin', export_ae: 'Exports · After Effects',
     blocked_signin: 'Export asked to sign in', blocked_day: 'Hit the daily limit', blocked_month: 'Hit the monthly limit', blocked_layout_day: 'Hit the Layouts daily limit',
-    signin_code: 'Sign-in code sent', signin_done: 'Signed in',
+    signin_code: 'Sign-in code sent', signin_done: 'Signed in', news_on: 'Turned news emails on', news_off: 'Turned news emails off',
     checkout_monthly: 'Checkout · Monthly', checkout_lifetime: 'Checkout · Lifetime', pro_on: 'Pro turned on',
     ai_create: 'Created with AI',
     nudge_show_trend: 'Pop-up shown · GTA 6', nudge_open_trend: 'Pop-up opened · GTA 6', nudge_close_trend: 'Pop-up closed · GTA 6',
@@ -144,6 +157,7 @@
     renderPurchases(data.purchases);
     loadCommunity();
     loadShowcase();
+    loadNews();
   }
 
   // ---- Pro purchases kept in our own records (Lemon Squeezy closes on March 31, 2027): how many, how
@@ -272,6 +286,99 @@
     $('sc-shown').append(...shown.map(card));
     if (!waiting.length) $('sc-wait').innerHTML = '<p class="note">Nothing waiting.</p>';
     if (!shown.length) $('sc-shown').innerHTML = '<p class="note">Nothing shown yet.</p>';
+  }
+
+  // ---- News by email: to the people who ticked the box (or said yes later). Write it, look at the
+  // preview, send yourself a test, then send it to everyone. A send that stops (a network hiccup)
+  // carries on from where it was with "Carry on".
+  const NEWS_DRAFT = 'hueloop:news-draft';
+  const TEMPLATES = {
+    presets: { subject: 'New in Hueloop: fresh presets to try', heading: 'New presets just landed', body: 'We just added new presets to Hueloop.\n\nOpen the studio and find them at the top of the list. They are ready for your next wallpaper, video or post.', button: 'See the new presets', url: 'https://hueloop.app/studio', image: '' },
+    update: { subject: 'Something big in Hueloop', heading: 'What’s new in Hueloop', body: 'We just shipped a big update.\n\nHere is what changed, and how to try it.', button: 'Open Hueloop', url: 'https://hueloop.app/', image: '' },
+  };
+  async function newsCall(body) {
+    const res = await fetch('/api/news/admin', body ? { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { Authorization: `Bearer ${key}` }, cache: 'no-store' });
+    const d = await res.json().catch(() => null);
+    return d || { ok: false, error: `Error ${res.status}` };
+  }
+  async function loadNews() {
+    const box = $('news');
+    const d = await newsCall().catch(() => null);
+    if (!d?.ok) return box.replaceChildren();
+    let draft = {};
+    try { draft = JSON.parse(localStorage.getItem(NEWS_DRAFT) || '{}'); } catch { /* none */ }
+    const when = (t) => new Date(t).toLocaleString('en', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const past = d.sends.length ? `<div class="wrap"><table><thead><tr><th>Subject</th><th>Started</th><th>Sent to</th><th></th></tr></thead><tbody>${d.sends.map((x) => `<tr><td>${esc(x.subject)}</td><td>${when(x.created)}</td><td>${fmt(x.sent)}</td><td>${x.done ? 'done' : `<span class="err">stopped${x.error ? `: ${esc(x.error)}` : ''}</span> <button type="button" data-carry="${esc(x.id)}">Carry on</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Nothing sent yet.</p>';
+    box.innerHTML = `<h2>News by email</h2>
+      <p class="note">People who ticked “Email me when there are new presets and big updates” when signing in, or said yes later. Every email has its own unsubscribe link and the one-click unsubscribe Gmail and Yahoo ask for. Sent from <b>${esc(d.from)}</b>.${d.address ? '' : ' <span class="err">No postal address is set (MAIL_ADDRESS): the law asks for one at the bottom of news emails. Add it in Cloudflare before sending.</span>'}${d.canSend ? '' : ' <span class="err">RESEND_API_KEY isn’t set, so nothing can be sent.</span>'}</p>
+      <div class="cards" style="margin:10px 0 14px"><div class="card"><b>${fmt(d.subscribers)}</b><span>Get news</span></div></div>
+      <div class="nw">
+        <form class="nw-form" id="nw-form">
+          <div class="nw-row"><span class="note">Start from:</span><button type="button" data-tpl="presets">New presets</button><button type="button" data-tpl="update">Big update</button></div>
+          <label>Subject<input name="subject" maxlength="150" required></label>
+          <label>Heading<input name="heading" maxlength="150"></label>
+          <label>Picture (an https:// address, optional)<input name="image" placeholder="https://hueloop.app/og.jpg"></label>
+          <label>Message (a blank line starts a new paragraph)<textarea name="body" maxlength="8000" required></textarea></label>
+          <div class="nw-two"><label>Button<input name="button" maxlength="60" placeholder="See the new presets"></label><label>It opens<input name="url" placeholder="https://hueloop.app/studio"></label></div>
+          <div class="nw-row"><input name="to" type="email" placeholder="Your email, for a test"><button type="button" id="nw-test">Send me a test</button></div>
+          <div class="nw-row"><button type="button" class="nw-send" id="nw-send" ${d.subscribers && d.canSend ? '' : 'disabled'}>Send to ${fmt(d.subscribers)} ${d.subscribers === 1 ? 'person' : 'people'}</button><span class="note" id="nw-note"></span></div>
+        </form>
+        <iframe class="nw-preview" id="nw-preview" title="Preview" sandbox=""></iframe>
+      </div>
+      <h2>News sent</h2>${past}`;
+    const form = $('nw-form');
+    const fields = ['subject', 'heading', 'image', 'body', 'button', 'url'];
+    const fill = (m) => fields.forEach((f) => (form.elements[f].value = m[f] || ''));
+    const mail = () => Object.fromEntries(fields.map((f) => [f, form.elements[f].value]));
+    fill(draft.subject || draft.body ? draft : TEMPLATES.presets);
+    if (draft.to) form.elements.to.value = draft.to;
+    const note = (html) => ($('nw-note').innerHTML = html);
+    const preview = () => {
+      const m = mail();
+      try { localStorage.setItem(NEWS_DRAFT, JSON.stringify({ ...m, to: form.elements.to.value })); } catch { /* no storage */ }
+      const para = (t) => t.split(/\n{2,}/).filter(Boolean).map((p) => `<p style="margin:0 0 16px;color:#d6d6e0;font-size:15.5px;line-height:1.65">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+      $('nw-preview').srcdoc = `<body style="margin:0;background:#0b0b10;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#e6e6ee"><div style="max-width:560px;margin:0 auto;padding:30px 22px"><p style="color:#8a8a99;font-size:12px;margin:0 0 18px">Subject: <b style="color:#fff">${esc(m.subject)}</b></p><div style="font-size:26px;font-weight:900;color:#fff;text-align:center">hueloop</div>${m.heading ? `<h1 style="margin:28px 0 18px;color:#fff;font-size:26px;line-height:1.25">${esc(m.heading)}</h1>` : ''}${/^https:/.test(m.image) ? `<img src="${esc(m.image)}" style="display:block;width:100%;border-radius:14px;margin:0 0 20px">` : ''}${para(m.body)}${m.button ? `<p style="text-align:center;margin:26px 0 8px"><span style="display:inline-block;padding:13px 24px;border-radius:10px;background:linear-gradient(90deg,#8b5cf6,#f43f8e);color:#fff;font-weight:600">${esc(m.button)}</span></p>` : ''}<hr style="border:0;border-top:1px solid #23232e;margin:32px 0 18px"><p style="color:#8a8a99;font-size:12px;text-align:center">You get this because you asked for news from Hueloop when you signed in.<br><u>Unsubscribe</u></p></div></body>`;
+    };
+    form.addEventListener('input', preview);
+    preview();
+    form.querySelectorAll('[data-tpl]').forEach((b) => b.addEventListener('click', () => { fill(TEMPLATES[b.dataset.tpl]); preview(); }));
+    $('nw-test').addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      note('Sending a test…');
+      const r = await newsCall({ action: 'test', to: form.elements.to.value, mail: mail() }).catch(() => null);
+      note(r?.ok ? `Test sent to ${esc(r.tested)}. Look at it in your inbox.` : `<span class="err">${esc(r?.error || 'Couldn’t reach the server.')}</span>`);
+      e.target.disabled = false;
+    });
+    async function carryOn(id, sent, total) {
+      for (;;) {
+        note(`Sending… ${fmt(sent)}${total ? ` of ${fmt(total)}` : ''}`);
+        const r = await newsCall({ action: 'continue', id }).catch(() => null);
+        if (!r?.ok) return note(`<span class="err">Stopped after ${fmt(r?.sent ?? sent)}: ${esc(r?.error || 'couldn’t reach the server')}.</span> Use “Carry on” below to send the rest.`);
+        sent = r.sent;
+        if (r.done) return note(`Sent to ${fmt(sent)} people.`);
+      }
+    }
+    $('nw-send').addEventListener('click', async (e) => {
+      const m = mail();
+      if (!confirm(`Send “${m.subject}” to ${d.subscribers} ${d.subscribers === 1 ? 'person' : 'people'}? This can’t be taken back.`)) return;
+      e.target.disabled = true;
+      note('Sending…');
+      const r = await newsCall({ action: 'send', mail: m, expect: d.subscribers }).catch(() => null);
+      if (!r?.ok && !r?.id) {
+        note(`<span class="err">${esc(r?.error || 'Couldn’t reach the server.')}</span>`);
+        e.target.disabled = false;
+        return;
+      }
+      if (r.error) note(`<span class="err">Stopped after ${fmt(r.sent)}: ${esc(r.error)}.</span> Use “Carry on” below to send the rest.`);
+      else if (r.done) note(`Sent to ${fmt(r.sent)} people.`);
+      else await carryOn(r.id, r.sent, r.total);
+      setTimeout(loadNews, 1500);
+    });
+    box.querySelectorAll('[data-carry]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      await carryOn(b.dataset.carry, 0, 0);
+      loadNews();
+    }));
   }
 
   function render(data) {

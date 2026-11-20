@@ -38,7 +38,7 @@ text('ascii-color', 'Color ASCII', { chars: 'standard', colorMode: 'source', p2:
 text('ascii-detail', 'Fine ASCII', { chars: 'classic', size: 10, match: 0.75 });
 text('ascii-edges', 'Edge ASCII', { chars: 'standard', edges: 0.7, size: 12 });
 text('ascii-paper', 'Typed page', { chars: 'classic', font: 'type', ink: '#1c1a17', paper: '#f1ead9', invert: true, size: 12, match: 0.6 });
-text('blocks', 'Blocks', { chars: 'blocks', colorMode: 'source', p2: 0.5, aspect: 0.6 });
+text('blocks', 'Blocks', { chars: 'blocks', colorMode: 'source', p2: 0.5, aspect: 0.6 }, { pro: true });
 text('quadrants', 'Quadrants', { chars: 'quadrants', match: 1, size: 12, colorMode: 'source', p2: 0.9, aspect: 0.6 });
 text('bars', 'Bars', { chars: 'bars', match: 0.2, colorMode: 'source', p2: 0.8 }, { pro: true });
 text('binary', 'Binary', { chars: 'binary', p4: 0.9, ink: '#e8f0ff', size: 13 });
@@ -62,7 +62,7 @@ text('music', 'Music', { chars: 'music', match: 0.3, aspect: 0.8, size: 16 }, { 
 text('moon', 'Moon phases', { chars: 'moon', aspect: 1, size: 20, match: 0, p1: 1.15 }, { pro: true });
 text('emoji-squares', 'Emoji squares', { chars: 'squares', aspect: 1, size: 18, p1: 1.2, sat: 1.3 });
 text('emoji-hearts', 'Emoji hearts', { chars: 'emojihearts', aspect: 1, size: 20, p1: 1.15, sat: 1.3 }, { pro: true });
-text('words', 'Your words', { text: 'HUELOOP', detail: 0.8, font: 'sans', aspect: 0.75, size: 16, colorMode: 'source', p2: 0.9 }, { words: true, ui: ['size', 'text', 'font', 'aspect', { k: 'detail', label: 'Grow with light', min: 0, max: 1, step: 0.01, hint: 'Letters are bigger and bolder where the picture is light' }, P(1, 'Letter size', 0.5, 1.6), P(2, 'Lift colors', 0, 1), 'colors', 'bg', 'bright', 'contrast', 'sat', 'amount'] });
+text('words', 'Your words', { text: 'HUELOOP', detail: 0.8, font: 'sans', aspect: 0.75, size: 16, colorMode: 'source', p2: 0.9 }, { words: true, pro: true, ui: ['size', 'text', 'font', 'aspect', { k: 'detail', label: 'Grow with light', min: 0, max: 1, step: 0.01, hint: 'Letters are bigger and bolder where the picture is light' }, P(1, 'Letter size', 0.5, 1.6), P(2, 'Lift colors', 0, 1), 'colors', 'bg', 'bright', 'contrast', 'sat', 'amount'] });
 text('custom', 'Your letters', { chars: 'custom', text: ' .oO0@', match: 0.5 });
 text('keycaps', 'Key caps', { chars: 'alpha', aspect: 1, size: 30, p3: 1, p1: 0.62, font: 'sans', colorMode: 'source', match: 0.2, bg: 'paper', paper: '#0c0c0f' }, { pro: true });
 
@@ -70,7 +70,7 @@ text('keycaps', 'Key caps', { chars: 'alpha', aspect: 1, size: 30, p3: 1, p1: 0.
 const T_TAIL = ['colors', 'bg', 'bright', 'contrast', 'sat', 'angle', 'amount'];
 const TL = { size: 16, colorMode: 'source', paper: '#0b0b0e', bg: 'paper', p1: 0, p2: 0, p3: 0, p4: 0 };
 const tile = (kind, id, name, set, ui, o) => add('pixel', 'cell', kind, id, name, { ...TL, ...set }, [...ui, ...T_TAIL], o);
-tile(0, 'pixel', 'Pixel art', { size: 10, colorMode: 'palette', palette: 'auto', autoN: 12, p1: 0.6 }, ['size', P(1, 'Dither', 0, 1, 'Mix neighboring palette colors with a fine checker'), P(2, 'Grid lines', 0, 1)], { palette: true });
+tile(0, 'pixel', 'Pixel art', { size: 10, colorMode: 'palette', palette: 'auto', autoN: 12, p1: 0.6 }, ['size', P(1, 'Dither', 0, 1, 'Mix neighboring palette colors with a fine checker'), P(2, 'Grid lines', 0, 1)], { palette: true, pro: true });
 tile(0, 'pixel-photo', 'Pixelate', { size: 14 }, ['size', P(2, 'Grid lines', 0, 1)]);
 tile(0, 'gameboy', 'Game Boy', { size: 8, colorMode: 'palette', palette: 'gameboy', p1: 0.9, p2: 0.1, contrast: 0.1 }, ['size', P(1, 'Dither', 0, 1), P(2, 'Grid lines', 0, 1)], { palette: true });
 tile(0, 'pico', 'PICO-8', { size: 9, colorMode: 'palette', palette: 'pico8', p1: 0.7, sat: 1.2 }, ['size', P(1, 'Dither', 0, 1), P(2, 'Grid lines', 0, 1)], { palette: true });
@@ -79,9 +79,9 @@ tile(1, 'mosaic', 'Mosaic', { size: 18, p1: 0.25, p2: 0.6, p3: 0.15, paper: '#1a
 tile(1, 'tiles-round', 'Round tiles', { size: 20, p1: 0.3, p2: 0.3, p3: 1, paper: '#f2eee6' }, ['size', P(1, 'Gap', 0, 1), P(2, 'Bevel', 0, 1), P(3, 'Round corners', 0, 1)]);
 tile(1, 'diamonds', 'Diamond tiles', { size: 20, p1: 0.2, p2: 0.5, p3: 0, angle: 45 }, ['size', P(1, 'Gap', 0, 1), P(2, 'Bevel', 0, 1)], { pro: true });
 tile(2, 'bricks-toy', 'Toy bricks', { size: 24, colorMode: 'palette', palette: 'bricks', p1: 0.8, p2: 0.8, sat: 1.25 }, ['size', P(1, 'Stud light', 0, 1), P(2, 'Stud shadow', 0, 1)], { palette: true });
-tile(3, 'hex', 'Hexagons', { size: 20, p1: 0.2, p2: 0.4 }, ['size', P(1, 'Gap', 0, 1), P(2, 'Light', 0, 1)]);
+tile(3, 'hex', 'Hexagons', { size: 20, p1: 0.2, p2: 0.4 }, ['size', P(1, 'Gap', 0, 1), P(2, 'Light', 0, 1)], { pro: true });
 tile(4, 'triangles', 'Triangles', { size: 22, p1: 0.0, p2: 0.6 }, ['size', P(1, 'Gap', 0, 1), P(2, 'Light', 0, 1)]);
-tile(5, 'cubes', 'Cubes', { size: 22, p1: 0.7, p2: 0.8, p3: 0.4 }, ['size', P(1, 'Top light', 0, 1), P(2, 'Side shade', 0, 1), P(3, 'Outline', 0, 1)]);
+tile(5, 'cubes', 'Cubes', { size: 22, p1: 0.7, p2: 0.8, p3: 0.4 }, ['size', P(1, 'Top light', 0, 1), P(2, 'Side shade', 0, 1), P(3, 'Outline', 0, 1)], { pro: true });
 tile(6, 'stained', 'Stained glass', { size: 34, p1: 0.9, p2: 0.6, p3: 0.5, paper: '#0a0908', sat: 1.4 }, ['size', P(1, 'Uneven', 0, 1), P(2, 'Lead', 0, 1), P(3, 'Glass texture', 0, 1), 'seed'], { pro: true });
 tile(7, 'crystals', 'Crystals', { size: 30, p1: 1, p2: 0.6, p3: 0 }, ['size', P(1, 'Uneven', 0, 1), P(2, 'Facet light', 0, 1), P(3, 'Edges', 0, 1), 'seed'], { pro: true });
 tile(8, 'led', 'LED dots', { size: 14, p1: 0.62, p2: 0.7, paper: '#050506', sat: 1.3 }, ['size', P(1, 'Dot size', 0.2, 1), P(2, 'Glow', 0, 1.5)]);
@@ -123,7 +123,7 @@ line('print', 13, 'woodcut', 'Woodcut', { size: 12, p1: 0.9, p2: 0.6, angle: -30
 line('print', 9, 'stipple', 'Stipple', { size: 6, p1: 1.1, p2: 1, contrast: 0.15, angle: 0 }, ['size', P(1, 'Dot size', 0.3, 1.4), P(2, 'Density', 0, 1), 'seed']);
 line('print', 10, 'mezzotint', 'Mezzotint', { size: 8, p1: 0.5, p2: 0.3, invert: false, ink: '#f0e9da', paper: '#141210', angle: 0 }, ['size', P(1, 'Light', 0, 1), P(2, 'Clumps', 0, 1), 'seed'], { pro: true });
 add('print', 'line', 12, 'riso', 'Risograph', { ...LN, size: 9, p1: 1, p2: 1, p3: 0.4, p4: 0.6, ink: '#1f3fbf', ink2: '#ff5a8a', paper: '#f4efe4', invert: false, angle: 15 }, ['size', P(1, 'Dark ink', 0.2, 1.4), P(2, 'Second ink', 0, 1.4), P(3, 'Misprint', 0, 1, 'How far the two inks sit apart'), P(4, 'Grain', 0, 1), { k: 'ink', label: 'Dark ink' }, { k: 'ink2', label: 'Second ink' }, { k: 'paper', label: 'Paper' }, 'bright', 'contrast', 'angle', 'seed', 'amount'], { pro: true });
-mark('print', 12, 'braille', 'Braille', { size: 16, p1: 1, p3: 0.3, invert: false, ink: '#f4f4f0', paper: '#0b0b0d' }, [P(3, 'Contrast', 0, 1)]);
+mark('print', 12, 'braille', 'Braille', { size: 16, p1: 1, p3: 0.3, invert: false, ink: '#f4f4f0', paper: '#0b0b0d' }, [P(3, 'Contrast', 0, 1)], { pro: true });
 
 // --------------------------------------------------------------------------------------- lines
 mark('lines', 9, 'lines-v', 'Lines', { size: 8, p1: 1, invert: false, ink: '#ffffff', paper: '#000000' });
@@ -162,10 +162,10 @@ dr(5, 'emboss', 'Emboss', { size: 8, p1: 0.5, p2: 0, angle: 45 }, ['size', P(1, 
 dr(6, 'chrome', 'Chrome', { size: 14, p1: 0.3, p2: 0.5, p3: 0 }, ['size', P(1, 'Bands', 0, 1), P(2, 'Smooth', 0, 1), P(3, 'Tint from picture', 0, 1)], { pro: true });
 dr(7, 'linocut', 'Linocut', { size: 12, p1: 0.5, p2: 0.32, p3: 0.7, ink: '#16223a', paper: '#efe6d2' }, ['size', P(2, 'Threshold', 0.05, 0.95), P(3, 'Roughness', 0, 1), P(1, 'Edge bite', 0, 1), ...INKS], { pro: true });
 dr(8, 'stamp', 'Stamp', { size: 10, p2: 0.34, detail: 0.2, ink: '#b3261e', paper: '#f5efe2' }, ['size', P(2, 'Threshold', 0.05, 0.95), { k: 'detail', label: 'Smooth', min: 0, max: 1, step: 0.01 }, ...INKS]);
-dr(9, 'photocopy', 'Photocopy', { size: 10, p1: 0.6, p2: 0.5, p3: 0.6, ink: '#101010', paper: '#f4f2ec' }, ['size', P(2, 'Threshold', 0.05, 0.95), P(1, 'Edges', 0, 1), P(3, 'Toner dirt', 0, 1), ...INKS, 'seed']);
+dr(9, 'photocopy', 'Photocopy', { size: 10, p1: 0.6, p2: 0.5, p3: 0.6, ink: '#101010', paper: '#f4f2ec' }, ['size', P(2, 'Threshold', 0.05, 0.95), P(1, 'Edges', 0, 1), P(3, 'Toner dirt', 0, 1), ...INKS, 'seed'], { pro: true });
 dr(10, 'chalk', 'Chalk', { size: 10, p1: 0.6, p2: 0.6, p3: 0.5, ink: '#f4f1e6', paper: '#22382c' }, ['size', P(1, 'Lines', 0, 1), P(2, 'Smudge', 0, 1), P(3, 'Dust', 0, 1), { k: 'ink', label: 'Chalk' }, { k: 'paper', label: 'Board' }], { pro: true });
 dr(12, 'charcoal', 'Charcoal', { size: 12, p1: 0.5, p2: 0.6, p3: 1, ink: '#191817', paper: '#ebe5d8' }, ['size', P(1, 'Lines', 0, 1), P(2, 'Darkness', 0, 1), P(3, 'Weight', 0, 1), ...INKS], { pro: true });
-dr(13, 'xray', 'X-ray', { size: 8, p1: 0.4, p2: 0.4, ink: '#cfeaff', paper: '#020810' }, ['size', P(1, 'Edges', 0, 1), P(2, 'Depth', 0, 1.5), { k: 'ink', label: 'Light' }, { k: 'paper', label: 'Dark' }]);
+dr(13, 'xray', 'X-ray', { size: 8, p1: 0.4, p2: 0.4, ink: '#cfeaff', paper: '#020810' }, ['size', P(1, 'Edges', 0, 1), P(2, 'Depth', 0, 1.5), { k: 'ink', label: 'Light' }, { k: 'paper', label: 'Dark' }], { pro: true });
 
 // --------------------------------------------------------------------------------------- color
 const tn = (kind, id, name, set, ui, o) => add('color', 'tone', kind, id, name, { size: 12, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0, p5: 0.5, ...set }, [...ui, ...TONE_UI], o);
@@ -187,7 +187,7 @@ tn(12, 'crossprocess', 'Cross process', { p1: 1, p2: 0.5 }, [P(1, 'Amount', 0, 1
 tn(13, 'bleach', 'Bleach bypass', { p1: 0.8, p2: 0.8 }, [P(1, 'Silver', 0, 1), P(2, 'Contrast', 0, 1)]);
 tn(14, 'twostrip', 'Two-strip color', { p1: 1, p2: 0.4 }, [P(1, 'Amount', 0, 1), P(2, 'Color', 0, 1)], { pro: true });
 tn(15, 'palettize', 'Palette', { p2: 0.2, colorMode: 'palette', palette: 'sweetie' }, ['palette', P(2, 'Smooth', 0, 1), 'size'], { palette: true });
-tn(16, 'negative', 'Negative', { p1: 0 }, [P(1, 'Film base', 0, 1, 'The orange cast of a real color negative')]);
+tn(16, 'negative', 'Negative', { p1: 0 }, [P(1, 'Film base', 0, 1, 'The orange cast of a real color negative')], { pro: true });
 
 // -------------------------------------------------------------------------------------- glitch
 const gl = (kind, id, name, set, ui, o) => add('glitch', 'glitch', kind, id, name, { size: 12, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0, animSpeed: 1, ...set }, [...ui, { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }, 'seed', ...TONE_UI], { moves: true, ...o });
@@ -195,7 +195,7 @@ gl(0, 'rgbsplit', 'RGB split', { p1: 0.4, p2: 0.3, angle: 0 }, [P(1, 'Amount', 0
 gl(1, 'slices', 'Slices', { p1: 0.4, p2: 0.4, p3: 0.4 }, [P(1, 'Shift', 0, 1), P(2, 'Thin slices', 0, 1), P(3, 'How many', 0, 1)]);
 gl(2, 'vhs', 'VHS', { p1: 0.6, p2: 0.6, p3: 0.8 }, [P(1, 'Wobble', 0, 1.5), P(2, 'Color bleed', 0, 1), P(3, 'Tracking', 0, 1)]);
 gl(3, 'tube', 'Picture tube', { size: 8, p1: 0.7, p2: 0.6, p3: 0.5 }, ['size', P(1, 'Scan lines', 0, 1), P(2, 'Color mask', 0, 1), P(3, 'Curve', 0, 1)]);
-gl(4, 'interlace', 'Interlace', { size: 8, p1: 0.4, p2: 0.4 }, ['size', P(1, 'Slip', 0, 1), P(2, 'Dark lines', 0, 1)]);
+gl(4, 'interlace', 'Interlace', { size: 8, p1: 0.4, p2: 0.4 }, ['size', P(1, 'Slip', 0, 1), P(2, 'Dark lines', 0, 1)], { pro: true });
 gl(5, 'datamosh', 'Datamosh', { size: 12, p1: 0.6, p2: 0.5, p3: 0.5 }, ['size', P(1, 'Drift', 0, 1.5), P(2, 'How much', 0, 1), P(3, 'Smear', 0, 1)], { pro: true });
 gl(6, 'pixelsort', 'Pixel sort', { p1: 0.6, p2: 0.35, p3: 0.4, angle: 90 }, [P(1, 'Streak length', 0, 1.5), P(2, 'From this dark', 0, 0.9), P(3, 'Range', 0, 1), 'angle'], { pro: true, moves: false });
 gl(7, 'static', 'Static', { p1: 0.35, p2: 0.5, p3: 0.4 }, [P(1, 'Snow', 0, 1), P(2, 'Rolling band', 0, 1), P(3, 'Tearing', 0, 1)]);
@@ -220,7 +220,7 @@ wp(3, 'glassblocks', 'Glass blocks', { size: 34, p1: 0.35, p2: 0.2, p3: 0.8, ang
 wp(4, 'hexglass', 'Honeycomb glass', { size: 30, p1: 0.3, p2: 0.2, p3: 0.8, angle: 0 }, ['size', P(1, 'Lens', 0, 1), P(2, 'Soften', 0, 1), P(3, 'Shine', 0, 1), ...BLOCKS, 'angle'], { pro: true });
 wp(19, 'rain', 'Rain on glass', { size: 22, p1: 0.45, p2: 0.6 }, ['size', P(1, 'Drops', 0, 1), P(5, 'Drop size', 0, 1), P(2, 'Mist', 0, 1), { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }, 'seed'], { pro: true, moves: true });
 wp(13, 'shatter', 'Shatter', { size: 30, p1: 0.4, p2: 0.5, p3: 0.6 }, ['size', P(1, 'Knocked apart', 0, 1), P(2, 'Turned', 0, 1), P(3, 'Cracks', 0, 1), P(5, 'Light on the shards', 0, 1), 'seed'], { pro: true });
-wp(15, 'tileshift', 'Shifted tiles', { size: 40, p1: 0.25, p2: 0.4, angle: 0 }, ['size', P(1, 'Shift', 0, 1), P(2, 'Gaps', 0, 1), P(7, 'Turn', 0, 1, 'Each tile turned a little'), P(8, 'Light', 0, 1, 'Each tile a little lighter or darker'), 'angle', 'seed']);
+wp(15, 'tileshift', 'Shifted tiles', { size: 40, p1: 0.25, p2: 0.4, angle: 0 }, ['size', P(1, 'Shift', 0, 1), P(2, 'Gaps', 0, 1), P(7, 'Turn', 0, 1, 'Each tile turned a little'), P(8, 'Light', 0, 1, 'Each tile a little lighter or darker'), 'angle', 'seed'], { pro: true });
 wp(5, 'ripple', 'Ripples', { size: 30, p1: 0.5, p2: 0.5 }, ['size', P(1, 'Height', 0, 1.5), P(2, 'Reach', 0, 1), P(6, 'Shine', 0, 1), ...CTR, { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true });
 wp(6, 'water', 'Water', { size: 30, p1: 0.5, p2: 0.5 }, ['size', P(1, 'Swell', 0, 1.5), P(2, 'Glints', 0, 1), 'angle', { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true });
 wp(20, 'haze', 'Heat haze', { size: 16, p1: 0.4, p3: 0.5 }, ['size', P(1, 'Shimmer', 0, 1.5), P(3, 'Stronger lower down', 0, 1), { k: 'angle', label: 'Rising toward', min: -90, max: 90, step: 1 }, { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true, pro: true });
