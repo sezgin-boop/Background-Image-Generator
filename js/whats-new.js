@@ -7,21 +7,32 @@
 
 export const RELEASES = [
   {
-    id: '2026-11-20-edit-3',
+    id: '2026-11-20-edit-4',
     date: '2026-11-20',
     title: 'A new Edit: photos to start from, styles and settings side by side',
-    summary: 'In Edit, AI finds the subject of your photo, so a style can go on the subject or only behind it. The studio shows where you are at the top (Hueloop / Dither dots / Sage Waves), and the group opens all its presets. Edit opens on photos to try, and its styles have many more settings: where Pixel stretch starts and which way it runs, where the Mirror folds, the band, edge and lights of Tilt-shift, and for every style a Where setting that shows it only in part of the picture. The studio opens on a new animated loading screen. Edit opens on photos to try, with bigger tiles and the settings beside the picture. Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
+    summary: 'In Edit, click anything on your photo and the AI selects all of it, so a style goes exactly there, on the subject or only behind it. Motion keeps the style’s look, with its settings right under the switch. The studio shows where you are at the top (Hueloop / Dither dots / Sage Waves), and the group opens all its presets. Edit opens on photos to try, and its styles have many more settings: where Pixel stretch starts and which way it runs, where the Mirror folds, the band, edge and lights of Tilt-shift, and for every style a Where setting that shows it only in part of the picture. The studio opens on a new animated loading screen. Edit opens on photos to try, with bigger tiles and the settings beside the picture. Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
     items: [
       {
+        icon: 'target', tone: 'pink', title: 'Select on the picture, like in Photoshop',
+        short: 'Click a thing on your photo: the AI selects all of it, and the style goes only there.',
+        text: 'In Edit › Stylize, Where it shows › Selection: click anything on your photo (a face, a car, the sky) and an AI model selects all of it with its edges, shown in purple while you pick. Click more to add, Remove or Alt-click to take parts away, Last click to undo, and Outside the selection to put the style on everything else.',
+        try: { type: 'link', href: '/edit', label: 'Open Edit' },
+      },
+      {
         icon: 'sparkles', tone: 'pink', title: 'A style on the subject, or behind it',
-        short: 'AI finds what is near and what is far in your photo: put the style on the subject or the background.',
-        text: 'In Edit › Stylize, under any style, Where now has Subject and Background. An AI model works out how near each part of the photo is (people, pets, cars, flowers, anything) and the style goes only on the subject, or only behind it, with an edge that follows the photo’s own edges. Depth cut takes in more or less, Soft edge softens the edge. The AI runs in your browser: the model (about 27 MB) downloads once and your photo never leaves your device.',
+        short: 'AI finds the subject of your photo and traces its edges: put the style on it, or only behind it.',
+        text: 'Where it shows › Subject or Background: an AI model works out how near each part of the photo is, and a second one traces the nearest thing exactly (people, pets, cars, flowers, anything). Depth cut takes in more or less, Soft edge softens the edge. The AI runs in your browser: the models (about 27 and 14 MB) download once and your photo never leaves your device.',
         try: { type: 'link', href: '/edit', label: 'Open Edit' },
       },
       {
         icon: 'layers', tone: 'amber', title: 'Where you are, at the top of the studio',
         short: 'Hueloop / the preset’s group / its name. Click the group to see all its presets.',
         text: 'The top bar now shows the preset’s group next to its name: Hueloop / Dither dots / Sage Waves. Click the group to open every preset in it and switch with a click, or show them all in the Presets panel.',
+      },
+      {
+        icon: 'play', tone: 'mint', title: 'Motion keeps the style’s look',
+        short: 'Motion adds a gentle shimmer instead of changing the picture, with its settings right under the switch.',
+        text: 'Switching a style from Still to Motion used to lay a strong wave over it. Now it keeps the look and adds a light shimmer, and Motion’s settings (the kind of motion, how much, how fast) open right under Still | Motion, at the top of Tune, with Where it shows after them.',
       },
       {
         icon: 'sliders', tone: 'pink', title: 'More settings for the styles in Edit',

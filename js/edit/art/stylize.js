@@ -9,6 +9,7 @@ import { FRAGS } from './shaders2.js';
 import { bakeGradient, toSrgb } from '../../color.js';
 import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, areaOn, areaByDepth, DIFFUSION, DITHER_ALGOS } from './data.js';
 import { depthState } from './depth.js';
+import { selectionMap, subjectMap } from './select.js';
 import { styleById } from './styles.js';
 import { diffuse, medianCut } from './cpu.js';
 
@@ -375,7 +376,7 @@ export class Stylize {
    * / 1080 when left out; thumbnails pass their own so a small picture still shows the style);
    * `id` names what is open, so the palette taken from a picture is taken once per picture.
    */
-  render(source, art, { width, height, time = 0, scale = 0, id = 0 } = {}) {
+  render(source, art, { width, height, time = 0, scale = 0, id = 0, showMask = false } = {}) {
     const gl = this.gl;
     if (gl.isContextLost()) return this.canvas;
     const w = Math.max(2, Math.round(width));
@@ -403,9 +404,15 @@ export class Stylize {
     const target = finish ? this.a : null;
     if (finish) this._size(this.a, w, h);
     // Only in part of the picture: the style is drawn aside first, then laid over the picture.
-    // (Subject and Background wait for the depth map: until it is ready the style shows all over.)
-    const dm = areaByDepth(art) && depthState().status === 'ready' ? depthState().map : null;
-    const areaProg = style && areaOn(art) && (!areaByDepth(art) || dm) ? this._prog('area') : null;
+    // The mask of Subject and Background: traced exactly (select.js) when it could be, else the
+    // depth map cut where it parts near from far; of Selection, what was clicked. Until one is
+    // ready, the style shows all over (Selection: nowhere, as nothing is picked yet).
+    const sharp = areaByDepth(art) ? subjectMap() : null;
+    const depthMap = areaByDepth(art) && !sharp && depthState().status === 'ready' ? depthState().map : null;
+    const picked = art.area === 'select' ? selectionMap() : null;
+    const dm = sharp || depthMap || picked;
+    const masked = areaByDepth(art) || art.area === 'select';
+    const areaProg = style && areaOn(art) && (!masked || dm || art.area === 'select') ? this._prog('area') : null;
     const styled = areaProg ? this.m : target;
     if (areaProg) this._size(this.m, w, h);
     let ok = false;
@@ -440,10 +447,10 @@ export class Stylize {
         this._quad(target, w, h);
       }
     } else if (areaProg) {
-      const ids = { side: 1, circle: 2, band: 3, subject: 4, background: 5 };
+      const ids = { side: 1, circle: 2, band: 3, subject: 4, background: 5, select: 6 };
       // (The depth map goes up before the textures are bound to their units, or it would take one's place.)
-      if (dm && this.depthVer !== dm.version) {
-        this.depthVer = dm.version;
+      if (dm && this.depthVer !== dm.id) {
+        this.depthVer = dm.id;
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.depthTex);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -455,13 +462,16 @@ export class Stylize {
       this._t('u_m', this.m.tex);
       if (dm) {
         this._t('u_depth', this.depthTex);
-        this._f('u_area3', Math.min(0.98, Math.max(0.02, dm.auto + (art.areaCut || 0))), 0.004 + art.areaSoft * 0.12, dm.w, dm.h);
+        // A traced mask is cut in its middle; the depth map where near and far part, moved by Depth cut.
+        const cut = dm === depthMap ? Math.min(0.98, Math.max(0.02, dm.auto + (art.areaCut || 0))) : 0.5;
+        this._f('u_area3', cut, dm === depthMap ? 0.004 + art.areaSoft * 0.12 : 0.02 + art.areaSoft * 0.3, dm.w, dm.h);
       } else {
+        // Nothing picked yet: an empty mask (cut above everything).
         this._t('u_depth', this.depthTex);
-        this._f('u_area3', 0.5, 0.1, 1, 1);
+        this._f('u_area3', 2, 0.01, 1, 1);
       }
       this._f('u_area', ids[art.area] || 1, art.areaX, art.areaY, (art.areaAngle * Math.PI) / 180);
-      this._f('u_area2', art.areaSize, art.areaSoft, art.areaFlip ? 1 : 0, 0);
+      this._f('u_area2', art.areaSize, art.areaSoft, art.areaFlip ? 1 : 0, showMask && art.area === 'select' ? 1 : 0);
       this._quad(target, w, h);
     }
     if (finish) {

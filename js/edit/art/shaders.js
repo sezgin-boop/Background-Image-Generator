@@ -331,9 +331,19 @@ void main() {
       ws += w;
     }
     float m = sum / max(ws, 1e-4);
-    if (u_area.x > 4.5) m = 1.0 - m;
+    float picked = m;
+    // Background (5), and a selection flipped (6, u_area2.z): the other side of the mask.
+    if (u_area.x > 4.5 && u_area.x < 5.5) m = 1.0 - m;
+    if (u_area.x > 5.5 && u_area2.z > 0.5) m = 1.0 - m;
     vec4 st0 = texture(u_m, gl_FragCoord.xy / u_res);
     o = mix(vec4(c0, 1.0), st0, m);
+    // While selecting (u_area2.w): what is picked, tinted, with a light line round it.
+    if (u_area2.w > 0.5) {
+      float edge = 1.0 - smoothstep(0.0, 0.5, abs(picked - 0.5) * 2.0 + 0.02);
+      o.rgb = mix(o.rgb, vec3(0.62, 0.42, 1.0), 0.38 * picked);
+      o.rgb = mix(o.rgb, vec3(1.0), edge * 0.9);
+      o.a = 1.0;
+    }
     return;
   }
   vec2 q = (P - vec2(u_area.y, u_area.z) * u_res) / U;

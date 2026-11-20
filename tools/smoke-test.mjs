@@ -241,8 +241,7 @@ await test('edit: Stylize draws a style and a preset on the sample photo', async
   await o.page.click('.ed-art-tabs .seg-btn[data-t="styles"]:visible');
   await o.page.click('.ed-art-tile:has(.ed-art-label:text-is("Pixel stretch")) .ed-art-pick');
   await o.page.locator('.ed-art-title:has-text("Pixel stretch")').waitFor({ timeout: 10000 });
-  await o.page.click('.section[data-id="art-area"] .section-head');
-  await o.page.click('.section[data-id="art-area"] .seg-btn[data-v="circle"]');
+  await o.page.click('.section[data-id="art-where"] .seg-btn[data-v="circle"]');
   await o.page.waitForTimeout(400);
   await drawn(o.page, '.ed-art-canvas');
   // A Pro style shows the unlock window, with Go Pro only: the style isn't put on.
