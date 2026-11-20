@@ -739,9 +739,10 @@ void main() {
     col = floor(sm * (n - 1.0) + 0.5) / (n - 1.0);
     col = u_cmode == 0 ? col : inkOf(col, floor(luma(sm) * (n - 1.0) + 0.5) / (n - 1.0));
   } else if (k == 1) {
-    col = mix(u_paper, u_ink, smoothstep(0.0, 1.0, (t - 0.5) * (1.0 + u_p.x * 3.0) + 0.5));
+    // Duotone and tritone: where the change from shadow to light falls (u_r.x).
+    col = mix(u_paper, u_ink, smoothstep(0.0, 1.0, (t - u_r.x) * (1.0 + u_p.x * 3.0) + 0.5));
   } else if (k == 2) {
-    float v = clamp((t - 0.5) * (1.0 + u_p.x * 2.0) + 0.5, 0.0, 1.0);
+    float v = clamp((t - u_r.x) * (1.0 + u_p.x * 2.0) + 0.5, 0.0, 1.0);
     col = v < 0.5 ? mix(u_paper, u_ink2, v * 2.0) : mix(u_ink2, u_ink, v * 2.0 - 1.0);
   } else if (k == 3) {
     float v = clamp((t - 0.5) * (1.0 + u_p.x * 2.0) + 0.5 + u_p.y, 0.0, 1.0);
@@ -754,7 +755,7 @@ void main() {
     v *= 0.85 + 0.15 * sin(P.y / max(u_px * 1.5, 1.0) * PI);
     vec2 q = (P - u_res * 0.5) / (min(u_res.x, u_res.y) * 0.5);
     v *= smoothstep(1.25, 0.55, length(q)) * mix(1.0, smoothstep(1.02, 0.98, length(q)), u_p.z);
-    col = vec3(0.1, 1.0, 0.25) * v + vec3(0.6, 1.0, 0.7) * pow(clamp(v, 0.0, 1.0), 4.0) * 0.5;
+    col = u_ink * v + mix(u_ink, vec3(1.0), 0.6) * pow(clamp(v, 0.0, 1.0), 4.0) * 0.5;
   } else if (k == 5) {
     float th = u_p.x;
     col = mix(c, 1.0 - c, step(vec3(th), c));
@@ -768,7 +769,7 @@ void main() {
   } else if (k == 7 || k == 8) {
     // Cyanotype: Prussian blue on cream paper. Old print: a brown tone, faded, with dark corners.
     float tooth = fbm(P / max(u_px, 0.5) * 0.5);
-    float v = clamp((t - 0.5) * (1.0 + u_p.x) + 0.5 + (tooth - 0.5) * 0.12 * u_p.y, 0.0, 1.0);
+    float v = clamp((t - u_r.x) * (1.0 + u_p.x) + 0.5 + (tooth - 0.5) * 0.12 * u_p.y, 0.0, 1.0);
     col = mix(u_ink, u_paper, smoothstep(0.0, 1.0, v));
     col *= 0.94 + 0.12 * fbm(P / max(u_px, 0.5) * 0.03);
     if (k == 8) { vec2 q = P / u_res - 0.5; col *= 1.0 - u_p.z * 1.4 * dot(q, q); col = mix(col, vec3(luma(col)) + (u_paper - 0.5) * 0.25, 0.25); }
@@ -1007,14 +1008,17 @@ void main() {
   if (k == 0 || k == 1) {
     // Fluted glass: upright ribs, each a little lens. Cross-reeded: ribs both ways.
     vec2 q = rot(u_q.z) * (P - u_res * 0.5);
+    // Wavy ribs (u_r.z): each rib swings from side to side as it runs.
+    q.x += sin(q.y / (s * 4.0)) * s * 1.6 * u_r.z;
     float fx = fract(q.x / s) - 0.5;
     float fy = k == 1 ? fract(q.y / s) - 0.5 : 0.0;
-    vec2 bend = vec2(sin(fx * PI) , k == 1 ? sin(fy * PI) : 0.0) * s * (0.12 + 1.3 * u_p.x);
+    // Round ribs, or sharp ones like a prism (u_r.w).
+    vec2 bend = vec2(mix(sin(fx * PI), fx * 2.0, u_r.w), k == 1 ? mix(sin(fy * PI), fy * 2.0, u_r.w) : 0.0) * s * (0.12 + 1.3 * u_p.x);
     vec2 Q = P - rot(-u_q.z) * bend;
     float lod = u_p.y * 3.0;
     col = vec3(atSoft(Q + rot(-u_q.z) * vec2(s * 0.06 * u_p.z, 0.0), lod).r, atSoft(Q, lod).g, atSoft(Q - rot(-u_q.z) * vec2(s * 0.06 * u_p.z, 0.0), lod).b);
-    shine = pow(max(0.0, 1.0 - abs(fx + 0.28) * 5.0), 3.0) * 0.22 + (k == 1 ? pow(max(0.0, 1.0 - abs(fy + 0.28) * 5.0), 3.0) * 0.18 : 0.0);
-    col *= 1.0 - 0.3 * smoothstep(0.38, 0.5, abs(fx)) - (k == 1 ? 0.25 * smoothstep(0.38, 0.5, abs(fy)) : 0.0);
+    shine = (pow(max(0.0, 1.0 - abs(fx + 0.28) * 5.0), 3.0) * 0.22 + (k == 1 ? pow(max(0.0, 1.0 - abs(fy + 0.28) * 5.0), 3.0) * 0.18 : 0.0)) * 2.0 * u_r.x;
+    col *= max(0.0, 1.0 - (0.3 * smoothstep(0.38, 0.5, abs(fx)) + (k == 1 ? 0.25 * smoothstep(0.38, 0.5, abs(fy)) : 0.0)) * 2.0 * u_r.y);
   } else if (k == 2) {
     // Frosted glass: fine grain that scatters the picture.
     vec2 n = vec2(hash(floor(P / max(u_px, 1.0)) + u_q.w), hash(floor(P / max(u_px, 1.0)) + 7.3 + u_q.w)) - 0.5;
@@ -1027,23 +1031,28 @@ void main() {
     vec2 f = g_f;
     if (k == 15) {
       vec2 sh = (hash2(g_id + u_q.w * 3.1) - 0.5) * s * 2.0 * u_p.x;
-      col = at(P + sh) * (1.0 - smoothstep(u_p.y * 0.08 + 0.01, u_p.y * 0.08, g_edge) * 0.8);
+      // Each tile turned a little (u_r.z), and lit a little differently (u_r.w).
+      vec2 tq = g_ctr + rot((hash(g_id + u_q.w + 11.0) - 0.5) * 1.2 * u_r.z) * (P - g_ctr);
+      col = at(tq + sh) * (1.0 - smoothstep(u_p.y * 0.08 + 0.01, u_p.y * 0.08, g_edge) * 0.8);
+      col *= 1.0 + (hash(g_id + u_q.w + 23.0) - 0.5) * 0.7 * u_r.w;
     } else {
-      vec2 Q = g_ctr + f * s * 2.0 * (1.0 - u_p.x * 1.2 * (1.0 - dot(f, f) * 2.0));
+      // Each block's lens a little stronger or weaker than the next (u_r.z).
+      float lens = u_p.x * (1.0 + (hash(g_id + u_q.w + 5.0) - 0.5) * 1.6 * u_r.z);
+      vec2 Q = g_ctr + f * s * 2.0 * (1.0 - lens * 1.2 * (1.0 - dot(f, f) * 2.0));
       col = atSoft(Q, u_p.y * 2.5);
       shine = smoothstep(0.1, 0.0, g_edge) * 0.25 * u_p.z + pow(max(0.0, 1.0 - length(f + 0.22) * 3.2), 2.0) * 0.18 * u_p.z;
-      col *= 1.0 - smoothstep(0.035, 0.0, g_edge) * 0.55;
+      col *= max(0.0, 1.0 - smoothstep(0.035, 0.0, g_edge) * 1.1 * u_r.x);
     }
   } else if (k == 5) {
     vec2 d = P - C;
     float r = length(d);
     float w = sin(r / s * TAU * 0.5 - tm * 3.0);
     col = at(P + normalize(d + 1e-4) * w * s * 0.8 * u_p.x * exp(-r / U * (2.0 - 2.0 * u_p.y)));
-    shine = max(w, 0.0) * 0.08 * u_p.x;
+    shine = max(w, 0.0) * 0.16 * u_p.x * u_r.y;
   } else if (k == 6 || k == 20) {
     // Water: slow swells that bend the picture. Heat haze: fine, rising.
     float sc = k == 6 ? s * 3.0 : s * 1.2;
-    vec2 q = P / sc + (k == 6 ? vec2(tm * 0.25, tm * 0.18) : vec2(0.0, tm * 1.4));
+    vec2 q = rot(u_q.z) * P / sc + (k == 6 ? vec2(tm * 0.25, tm * 0.18) : vec2(0.0, tm * 1.4));
     vec2 n = vec2(fbm(q), fbm(q + 19.0)) - 0.5;
     float mask = k == 20 ? smoothstep(0.0, 1.0, mix(1.0, P.y / u_res.y, u_p.z)) : 1.0;
     col = at(P + n * sc * 1.4 * u_p.x * mask);
@@ -1051,9 +1060,12 @@ void main() {
   } else if (k == 7 || k == 8 || k == 9) {
     vec2 d = P - C;
     float R = U * (0.2 + 0.8 * u_p.y);
-    float r = length(d) / R;
+    // Bulge: a round area, or squashed wide or tall (u_r.x).
+    vec2 sq = k == 8 ? vec2(pow(2.0, (u_r.x - 0.5) * 2.4), pow(2.0, (0.5 - u_r.x) * 2.4)) : vec2(1.0);
+    float r = length(d * sq) / R;
     if (k == 7) {
-      float a = (u_p.x - 0.5) * 12.0 * pow(max(0.0, 1.0 - r), 2.0);
+      // How the turn falls off toward the edge of its reach (u_r.x).
+      float a = (u_p.x - 0.5) * 12.0 * pow(max(0.0, 1.0 - r), 0.5 + 3.0 * u_r.x);
       col = at(C + rot(a) * d);
     } else if (k == 8) {
       // Inside the reach the picture is pushed out from the center (bulge) or drawn in to it (pinch).
@@ -1064,7 +1076,7 @@ void main() {
       vec2 uv = d / (U * 0.5);
       float rr = length(uv);
       float th = atan(rr * (0.5 + 2.0 * u_p.x)) / max(rr * (0.5 + 2.0 * u_p.x), 1e-4);
-      vec2 Q = C + uv * th * (1.0 + u_p.x) * U * 0.5;
+      vec2 Q = C + uv * th * (1.0 + u_p.x) * U * 0.5 * pow(2.0, (0.5 - u_r.x) * 2.0);
       float inside = step(Q.x, u_res.x) * step(0.0, Q.x) * step(Q.y, u_res.y) * step(0.0, Q.y);
       col = at(Q) * inside * mix(1.0, smoothstep(1.35, 1.0, rr), u_p.y);
     }
@@ -1072,12 +1084,20 @@ void main() {
     vec2 dir = vec2(cos(u_q.z), sin(u_q.z));
     float ph = dot(P, vec2(-dir.y, dir.x)) / (s * 3.0) + tm * 2.0;
     float w = k == 10 ? sin(ph * TAU * 0.5) : abs(fract(ph * 0.5) - 0.5) * 4.0 - 1.0;
-    col = at(P + dir * w * s * 2.0 * u_p.x);
+    // A second wave across the first (u_r.z): a ripple both ways.
+    float ph2 = dot(P, dir) / (s * 3.0) + tm * 1.4;
+    float w2 = k == 10 ? sin(ph2 * TAU * 0.5) : abs(fract(ph2 * 0.5) - 0.5) * 4.0 - 1.0;
+    vec2 off = (dir * w + vec2(-dir.y, dir.x) * w2 * u_r.z) * s * 2.0 * u_p.x;
+    // The colors pulled apart along the wave (u_r.w).
+    col = vec3(at(P + off * (1.0 + 0.6 * u_r.w)).r, at(P + off).g, at(P + off * (1.0 - 0.6 * u_r.w)).b);
   } else if (k == 12) {
     // Polar: the picture wrapped round a point, or unrolled from it.
     vec2 d = (P - C) / (U * 0.5);
-    float r = length(d), th = atan(d.x, d.y);
-    vec2 Q = vec2((th / TAU + 0.5) * u_res.x, (1.0 - clamp(r / (1.0 + u_p.y), 0.0, 1.0)) * u_res.y);
+    float r = length(d), th = atan(d.x, d.y) + u_q.z;
+    th = mod(th + PI, TAU) - PI;
+    float rr = clamp(r / (1.0 + u_p.y), 0.0, 1.0);
+    // Inside out (u_r.z): the picture's top at the middle instead of round the edge.
+    vec2 Q = vec2((th / TAU + 0.5) * u_res.x, mix(1.0 - rr, rr, step(0.5, u_r.z)) * u_res.y);
     col = mix(at(P), at(Q), clamp(u_p.x * 2.0, 0.0, 1.0));
   } else if (k == 13) {
     // Shatter: shards of glass, each knocked a little out of place, with bright cracks.
@@ -1085,31 +1105,56 @@ void main() {
     vec2 sh = (hash2(g_id + u_q.w * 5.7) - 0.5) * s * 4.0 * u_p.x;
     float ang = (hash(g_id + 3.0) - 0.5) * 0.5 * u_p.y;
     col = at(g_ctr + rot(ang) * (P - g_ctr) + sh);
-    col *= 0.8 + 0.4 * hash(g_id + 8.0);
+    col *= 1.0 + (hash(g_id + 8.0) - 0.5) * 0.8 * u_r.x;
     float crack = smoothstep(0.006 + 0.7 / (s * 5.0), 0.0, g_edge);
     col = mix(col, vec3(1.0), crack * u_p.z * 0.7);
   } else if (k == 14) {
     // Pixel stretch: from a line across the picture, one row of pixels is pulled out to the edge.
+    // Settings: where the line is (u_p.x), fray (u_p.y), how far the streaks run (u_r.x), which
+    // way (u_r.y: on, back, both ways), fading back into the picture (u_r.z), a wavy line (u_r.w).
     vec2 dir = vec2(cos(u_q.z), sin(u_q.z));
+    vec2 nrm = vec2(-dir.y, dir.x);
+    float side = dot(P, nrm);
     float along = dot(P - u_res * 0.5, dir);
-    float cut = (u_p.x - 0.5) * dot(abs(dir), u_res);
-    vec2 Q = along > cut ? P - dir * (along - cut) : P;
-    col = at(Q + (along > cut ? vec2(-dir.y, dir.x) * (hash(vec2(floor(dot(P, vec2(-dir.y, dir.x)) / 3.0), 1.0)) - 0.5) * s * u_p.y : vec2(0.0)));
+    float span = dot(abs(dir), u_res);
+    float cut = (u_p.x - 0.5) * span + sin(side / (span * 0.05) + u_q.w * 1.7) * u_r.w * span * 0.14;
+    float len = (0.02 + u_r.x) * span;
+    int way = int(u_r.y + 0.5);
+    float dist = way == 1 ? cut - along : way == 2 ? abs(along - cut) : along - cut;
+    bool streak = dist > 0.0 && dist < len;
+    vec2 Q = streak ? P - dir * (along - cut) : P;
+    col = at(Q + (streak ? nrm * (hash(vec2(floor(side / 3.0), 1.0 + u_q.w)) - 0.5) * s * u_p.y : vec2(0.0)));
+    if (streak) col = mix(col, at(P), smoothstep(0.0, len, dist) * u_r.z);
   } else if (k == 16) {
     vec2 d = P - C;
     float n = max(2.0, floor(u_p.x + 0.5));
-    float a = atan(d.y, d.x) + u_q.z + tm * 0.2 * step(0.5, u_time.y);
+    float a = atan(d.y, d.x) + u_q.z + tm * 0.2 * step(0.5, u_time.y) + length(d) / U * 6.0 * u_r.z;
     float seg = TAU / n;
     a = abs(mod(a, seg) - seg * 0.5);
     vec2 Q = C + vec2(cos(a), sin(a)) * length(d) * (0.6 + 0.8 * u_p.y);
     col = at(Q);
   } else if (k == 17) {
-    vec2 uv = P / u_res;
+    // Mirror: a fold (u_p.x: left to right, top to bottom, both, corner to corner) through a point
+    // (C), turned (angle); the side kept (u_p.y), repeated (u_r.x times), the picture slid along
+    // the fold's normal (u_r.y).
     int m = int(u_p.x + 0.5);
-    if (m == 0 || m == 2) uv.x = uv.x > 0.5 ? 1.0 - uv.x : uv.x;
-    if (m == 1 || m == 2) uv.y = uv.y > 0.5 ? 1.0 - uv.y : uv.y;
-    if (m == 3) uv = uv.x + uv.y > 1.0 ? 1.0 - uv.yx : uv;
-    col = at(uv * u_res);
+    float keep = u_p.y > 0.5 ? 1.0 : -1.0;
+    int reps = int(max(1.0, u_r.x + 0.5));
+    vec2 Q = P;
+    for (int ax = 0; ax < 2; ax++) {
+      bool use = ax == 0 ? (m == 0 || m == 2 || m == 3) : (m == 1 || m == 2);
+      if (!use) continue;
+      vec2 n = m == 3 ? normalize(vec2(u_res.y, u_res.x)) : ax == 0 ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+      n = rot(u_q.z) * n;
+      float d = dot(Q - C, n);
+      float ext = abs(n.x) * u_res.x + abs(n.y) * u_res.y;
+      float w = ext / float(2 * reps);
+      float dn = reps == 1 ? keep * abs(d) : keep * (w - abs(mod(abs(d), 2.0 * w) - w));
+      Q += n * (dn - d) + n * (u_r.y - 0.5) * U * 0.6 * keep;
+    }
+    // Past the picture's edge it folds back on itself, rather than smearing the last pixels.
+    Q = u_res - abs(mod(Q, 2.0 * u_res) - u_res);
+    col = at(Q);
   } else if (k == 18) {
     // Prism: the colors of the picture spread apart from a point, like light through glass.
     vec2 d = (P - C);
@@ -1119,7 +1164,10 @@ void main() {
       float f = float(i) / 8.0;
       vec3 w = vec3(1.0 - smoothstep(0.0, 0.6, f), 1.0 - abs(f - 0.5) * 2.2, smoothstep(0.4, 1.0, f));
       w = max(w, 0.0);
-      col += at(C + d * (1.0 + (f - 0.5) * 0.35 * u_p.x)) * w;
+      // Spread out from the point, or all one way (u_r.z, along the angle).
+      vec2 rad = d * (1.0 + (f - 0.5) * 0.35 * u_p.x);
+      vec2 lin = d + vec2(cos(u_q.z), sin(u_q.z)) * (f - 0.5) * U * 0.08 * u_p.x;
+      col += at(C + mix(rad, lin, u_r.z)) * w;
       wsum += w;
     }
     col /= max(wsum, vec3(1e-3));
@@ -1137,7 +1185,7 @@ void main() {
       if (hash(id + u_q.w + float(L) * 3.0) > u_p.x) continue;
       vec2 ctr = id + 0.5 + (hash2(id + 4.0) - 0.5) * 0.45;
       vec2 d = (q - ctr) * vec2(1.0, 0.8);
-      float rr = 0.2 + 0.2 * hash(id + 9.0);
+      float rr = (0.2 + 0.2 * hash(id + 9.0)) * (0.3 + 1.4 * u_r.x);
       float r = length(d) / rr;
       if (r < 1.0) {
         vec3 dropC = at(P - d * sz * 2.2 * sqrt(1.0 - r * r));
@@ -1153,7 +1201,7 @@ void main() {
     float lv = floor(log(max(r, 1e-4)) / log(ratio));
     float sc = pow(ratio, lv + 1.0);
     vec2 Q = C + rot(u_p.y * (lv + 1.0) * 0.5) * (P - C) / sc;
-    col = at(Q) * (1.0 - 0.06 * abs(lv + 1.0));
+    col = at(Q) * max(0.0, 1.0 - 0.12 * u_r.x * abs(lv + 1.0));
   }
   col += shine;
   o = vec4(mix(raw(P), clamp(col, 0.0, 1.0), u_q.y), 1.0);
@@ -1165,7 +1213,7 @@ void main() {
  */
 const BLUR = `
 vec3 at(vec2 P, float lod) { return srcLod(clamp(P, vec2(0.5), u_res - 0.5), lod); }
-vec3 disc(vec2 P, float rad, bool lights) {
+vec3 disc(vec2 P, float rad, float lights) {
   if (rad < 0.6) return at(P, 0.0);
   vec3 sum = vec3(0.0);
   float ws = 0.0;
@@ -1175,7 +1223,7 @@ vec3 disc(vec2 P, float rad, bool lights) {
     float r = sqrt(fi / 40.0) * rad;
     float a = fi * 2.39996323;
     vec3 c = at(P + vec2(cos(a), sin(a)) * r, lod);
-    float w = lights ? 1.0 + 6.0 * pow(luma(c), 4.0) : 1.0;
+    float w = 1.0 + 6.0 * lights * pow(luma(c), 4.0);
     sum += c * w;
     ws += w;
   }
@@ -1187,37 +1235,63 @@ void main() {
   float U = min(u_res.x, u_res.y);
   float rad = u_p.x * U * 0.06;
   vec2 C = (vec2(u_p.z, u_p.w) - 0.5) * u_res + u_res * 0.5;
+  // Shared: round lights in the blur (u_r.y), dark corners (u_r.z).
+  float lights = u_r.y;
   vec3 col;
-  if (k == 0) col = disc(P, rad, false);
+  if (k == 0) col = disc(P, rad, lights);
   else if (k == 1) {
+    // Tilt-shift: a sharp band (u_p.y wide) through C at the angle, the blur growing over a soft
+    // edge (u_r.x), more on one side than the other (u_r.w).
     vec2 dir = vec2(-sin(u_q.z), cos(u_q.z));
-    float d = abs(dot(P - C, dir)) / U;
-    col = disc(P, rad * smoothstep(u_p.y * 0.25, u_p.y * 0.25 + 0.3, d), false);
+    float sd = dot(P - C, dir) / U;
+    sd *= sd > 0.0 ? 1.0 + max(0.0, u_r.w - 0.5) * 4.0 : 1.0 + max(0.0, 0.5 - u_r.w) * 4.0;
+    float d = abs(sd);
+    col = disc(P, rad * smoothstep(u_p.y * 0.25, u_p.y * 0.25 + 0.02 + u_r.x * 0.6, d), lights);
     col = mix(vec3(luma(col)), col, 1.0 + 0.25 * u_q.x);
   } else if (k == 2 || k == 3) {
+    // Spin and zoom: from C, with the middle kept sharp (u_r.x), bright parts streaking (lights).
     vec2 d = P - C;
+    float keepMid = u_r.x > 0.001 ? smoothstep(u_r.x * 0.5, u_r.x * 0.5 + 0.25, length(d) / U) : 1.0;
+    float amt = u_p.x * keepMid;
     col = vec3(0.0);
+    float ws = 0.0;
     for (int i = 0; i < 28; i++) {
       float f = (float(i) + hash(P + float(i)) ) / 28.0 - 0.5;
-      vec2 Q = k == 2 ? C + rot(f * u_p.x * 0.5 * (0.3 + length(d) / U)) * d : C + d * (1.0 - f * u_p.x * 0.5 - u_p.x * 0.25);
-      col += at(Q, 1.0);
+      vec2 Q = k == 2 ? C + rot(f * amt * 0.5 * (0.3 + length(d) / U)) * d : C + d * (1.0 - f * amt * 0.5 - amt * 0.25);
+      vec3 c = at(Q, 1.0);
+      float w = 1.0 + 6.0 * lights * pow(luma(c), 4.0);
+      col += c * w;
+      ws += w;
     }
-    col /= 28.0;
+    col /= ws;
   } else if (k == 4) {
+    // Motion: both ways, or trailing behind (u_p.y).
     vec2 dir = vec2(cos(u_q.z), sin(u_q.z)) * rad * 3.0;
     col = vec3(0.0);
-    for (int i = 0; i < 28; i++) col += at(P + dir * ((float(i) + hash(P + float(i))) / 28.0 - 0.5), 1.0);
-    col /= 28.0;
-  } else if (k == 5) col = disc(P, rad, true);
-  else if (k == 6) {
+    float ws = 0.0;
+    for (int i = 0; i < 28; i++) {
+      vec3 c = at(P + dir * ((float(i) + hash(P + float(i))) / 28.0 - 0.5 * (1.0 - u_p.y)), 1.0);
+      float w = 1.0 + 6.0 * lights * pow(luma(c), 4.0);
+      col += c * w;
+      ws += w;
+    }
+    col /= ws;
+  } else if (k == 5) {
+    // Lens blur: sharp in a spot (u_p.y, 0: nowhere) round C.
+    float d = length((P - C) / U);
+    col = disc(P, rad * (u_p.y > 0.001 ? smoothstep(u_p.y * 0.4, u_p.y * 0.4 + 0.02 + u_r.x * 0.55, d) : 1.0), lights);
+  } else if (k == 6) {
     vec3 sharp = at(P, 0.0);
-    vec3 soft = disc(P, rad * 1.5, false);
+    vec3 soft = disc(P, rad * 1.5, lights);
     vec3 scr = 1.0 - (1.0 - sharp) * (1.0 - soft * u_p.y);
     col = mix(scr, soft, 0.25);
   } else {
-    float d = length((P - C) / U);
-    col = disc(P, rad * smoothstep(u_p.y * 0.4, u_p.y * 0.4 + 0.35, d), false);
+    // Spot focus: sharp in a round or oval spot (u_r.w: wide to tall) round C, soft edge (u_r.x).
+    vec2 ov = vec2(pow(2.0, (u_r.w - 0.5) * 2.0), pow(2.0, (0.5 - u_r.w) * 2.0));
+    float d = length((P - C) / U * ov);
+    col = disc(P, rad * smoothstep(u_p.y * 0.4, u_p.y * 0.4 + 0.02 + u_r.x * 0.55, d), lights);
   }
+  col *= 1.0 - u_r.z * smoothstep(0.25, 0.95, length((P - u_res * 0.5) / u_res) * 1.3);
   o = vec4(mix(raw(P), clamp(col, 0.0, 1.0), u_q.y), 1.0);
 }`;
 

@@ -258,39 +258,104 @@ button:disabled { cursor: default; opacity: 0.4; }
 body.left-collapsed .app { grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--panel-w); }
 body.ready .app { opacity: 1; }
 
-/* While the app starts: the name and a moving line in the middle, so a slow phone or connection
-   shows that something is coming and not a black page. It waits a moment before it appears (a fast
-   start never shows it) and leaves when the app is ready. */
+/* While the app starts: an orb of light that turns and sends out ripples, color drifting behind it,
+   the name, and a line saying what is being made ready (each letter rising in, a slow shine running
+   along them). It waits a moment before it appears (a fast start never shows it) and leaves when the
+   app is ready: in the studio, once the first frame of the design is drawn and the page has settled.
+   Everything in it moves by transform and opacity alone, which the browser keeps running while the
+   page is busy building the renderer's shaders, so it never freezes. */
 .boot {
+  --slot: 1.7s;
   position: fixed;
   inset: 0;
   z-index: 5;
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 20px;
+  gap: 18px;
+  overflow: hidden;
+  background: var(--bg);
   pointer-events: none;
-  transition: opacity 0.25s ease, visibility 0s 0.25s;
+  transition: opacity 0.5s ease, visibility 0s 0.5s;
 }
-.boot > * { opacity: 0; animation: boot-in 0.35s ease 0.25s forwards; }
+.boot > * { opacity: 0; animation: boot-in 0.4s ease 0.25s forwards; }
 /* The scripts are in and the heavy start is next (showBoot in js/ui/boot.js): it's up at once. */
-.boot-now .boot > * { animation-delay: 0s; animation-duration: 0.12s; }
-.boot .wordmark { font-size: 36px; }
-.boot i { position: relative; width: 104px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
-.boot i::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 42%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #ff3d77, #ffb300, #2ee6a6, #3d7dff);
-  animation: boot-run 1.15s ease-in-out infinite alternate;
-}
+.boot-now .boot > * { animation-delay: 0s; animation-duration: 0.15s; }
 body.ready .boot { opacity: 0; visibility: hidden; }
-:root[data-theme="light"] .boot i { background: rgba(20, 20, 32, 0.1); }
+.boot .wordmark { position: relative; font-size: 34px; margin-top: 6px; }
+
+/* Color drifting slowly behind everything. */
+.boot-sky { position: absolute; inset: 0; z-index: -1; }
+.boot-sky i { position: absolute; width: 70vmax; height: 70vmax; left: 50%; top: 50%; margin: -35vmax 0 0 -35vmax; border-radius: 50%; opacity: 0.22; will-change: transform; }
+.boot-sky i:nth-child(1) { background: radial-gradient(closest-side, #ff3d77, transparent); animation: boot-drift-a 9s ease-in-out infinite alternate; }
+.boot-sky i:nth-child(2) { background: radial-gradient(closest-side, #3d7dff, transparent); animation: boot-drift-b 11s ease-in-out infinite alternate; }
+.boot-sky i:nth-child(3) { background: radial-gradient(closest-side, #ffb300, transparent); opacity: 0.13; animation: boot-drift-c 13s ease-in-out infinite alternate; }
+:root[data-theme="light"] .boot-sky i { opacity: 0.16; }
+
+/* The orb: ripples going out, a turning ring of every color, a blurred glow turning the other way
+   inside a glass sphere, and the Hueloop star in the middle. */
+.boot-orb { position: relative; width: 132px; height: 132px; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+body.ready .boot-orb { transform: scale(1.3); }
+.boot-orb > * { position: absolute; inset: 0; border-radius: 50%; will-change: transform; }
+.bo-wave { border: 1.5px solid rgba(255, 255, 255, 0.5); opacity: 0; animation: boot-wave 2.7s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
+.bo-wave:nth-child(2) { animation-delay: 0.9s; border-color: rgba(255, 120, 170, 0.55); }
+.bo-wave:nth-child(3) { animation-delay: 1.8s; border-color: rgba(110, 160, 255, 0.55); }
+:root[data-theme="light"] .bo-wave:nth-child(1) { border-color: rgba(20, 20, 40, 0.35); }
+.bo-ring {
+  background: conic-gradient(from 0deg, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #b45cff, #ff3d77);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+  animation: boot-spin 2.2s linear infinite;
+}
+.bo-core { inset: 16px; background: conic-gradient(from 90deg, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #b45cff, #ff3d77); filter: blur(15px); opacity: 0.9; animation: boot-spin 4.5s linear infinite reverse, boot-breathe 2.2s ease-in-out infinite alternate; }
+.bo-glint {
+  inset: 22px;
+  background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.1) 36%, rgba(8, 8, 20, 0.28) 72%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 -10px 22px rgba(255, 255, 255, 0.08), 0 10px 40px -8px rgba(160, 120, 255, 0.55);
+  animation: boot-breathe 2.2s ease-in-out infinite alternate;
+}
+.boot-orb .bo-star { inset: auto; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 0; fill: #fff; filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.9)); animation: boot-star 2.2s ease-in-out infinite; }
+
+/* What is being made ready: one line at a time, the last stays. Each letter rises in, then a soft
+   shine runs along them; three dots after it. */
+.boot-msg { position: relative; display: grid; height: 22px; min-width: 260px; justify-items: center; color: var(--text); font-size: 14.5px; font-weight: 550; letter-spacing: 0.01em; }
+.boot-msg > span { grid-area: 1 / 1; display: inline-flex; white-space: nowrap; animation: boot-msg-out 0.4s ease calc((var(--m) + 1) * var(--slot)) both; }
+.boot-msg > span:last-child { animation: none; }
+.boot-msg > span > i { display: inline-block; font-style: normal; opacity: 0; animation: boot-letter-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--m) * var(--slot) + var(--l) * 24ms) both, boot-shine 2.6s ease-in-out calc(var(--m) * var(--slot) + 0.7s + var(--l) * 50ms) infinite; }
+.boot-msg b { display: inline-flex; margin-left: 1px; font-weight: inherit; }
+.boot-msg b i { font-style: normal; opacity: 0.2; animation: boot-dot 1.2s ease-in-out infinite; }
+.boot-msg b i:nth-child(2) { animation-delay: 0.2s; }
+.boot-msg b i:nth-child(3) { animation-delay: 0.4s; }
+
+/* A thin line of moving color under it all. */
+.boot-line { position: relative; width: 132px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
+.boot-line::after { content: ''; position: absolute; inset: 0; width: 42%; border-radius: inherit; background: linear-gradient(90deg, #ff3d77, #ffb300, #2ee6a6, #3d7dff); animation: boot-run 1.15s ease-in-out infinite alternate; }
+:root[data-theme="light"] .boot-line { background: rgba(20, 20, 32, 0.1); }
+
 @keyframes boot-in { to { opacity: 1; } }
 @keyframes boot-run { from { transform: translateX(-20%); } to { transform: translateX(160%); } }
-@media (prefers-reduced-motion: reduce) { .boot i::after { animation: none; width: 100%; opacity: 0.6; } }
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+@keyframes boot-breathe { from { transform: scale(0.94); } to { transform: scale(1.05); } }
+@keyframes boot-wave { 0% { transform: scale(0.6); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: scale(1.75); opacity: 0; } }
+@keyframes boot-star { 0%, 100% { transform: scale(0.82) rotate(0deg); } 50% { transform: scale(1.12) rotate(45deg); } }
+@keyframes boot-letter-in { from { opacity: 0; transform: translateY(9px) scale(0.9); } to { opacity: 0.72; transform: none; } }
+@keyframes boot-shine { 0%, 26%, 100% { opacity: 0.72; transform: none; } 13% { opacity: 1; transform: translateY(-2.5px); } }
+@keyframes boot-msg-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-10px); } }
+@keyframes boot-dot { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+@keyframes boot-drift-a { from { transform: translate(-22vmax, -14vmax) scale(0.9); } to { transform: translate(8vmax, 6vmax) scale(1.1); } }
+@keyframes boot-drift-b { from { transform: translate(20vmax, 12vmax) scale(1.05); } to { transform: translate(-6vmax, -10vmax) scale(0.9); } }
+@keyframes boot-drift-c { from { transform: translate(4vmax, 22vmax); } to { transform: translate(-14vmax, 2vmax); } }
+@media (max-width: 760px) {
+  .boot-orb { width: 112px; height: 112px; }
+  .boot .wordmark { font-size: 30px; }
+  .boot-msg { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-sky i, .bo-ring, .bo-core, .bo-glint, .boot-orb .bo-star { animation: none; }
+  .boot-msg > span > i { animation: none; opacity: 0.8; }
+  .boot-msg > span:not(:last-child), .bo-wave { display: none; }
+  .boot-line::after { animation: none; width: 100%; opacity: 0.6; }
+}
 
 .topbar {
   grid-area: top;
@@ -3647,16 +3712,13 @@ body.job-on .toast { bottom: calc(var(--job-bottom) + 60px + env(safe-area-inset
 .unlock-perks { display: grid; gap: 9px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.4; }
 .unlock-perks li { display: flex; align-items: flex-start; gap: 10px; }
 .unlock-perks li > i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: linear-gradient(140deg, #8f72ff, #ff6fb0); color: #fff; box-shadow: 0 0 12px rgba(170, 110, 255, 0.55); }
-.unlock-actions { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; margin-top: auto; padding-top: 8px; }
-.unlock-actions.one { grid-template-columns: 1fr; }
-.unlock-go, .unlock-try { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 54px; padding: 0 18px; border: 0; border-radius: 16px; overflow: hidden; color: #fff; font: inherit; font-size: 16px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.15s; }
+.unlock-actions { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: auto; padding-top: 8px; }
+.unlock-go { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 54px; padding: 0 18px; border: 0; border-radius: 16px; overflow: hidden; color: #fff; font: inherit; font-size: 16px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.15s; }
 .unlock-go { background: linear-gradient(100deg, #7b5cff, #c056f0 48%, #ff5f9e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -10px 20px rgba(60, 10, 90, 0.25), 0 14px 38px -10px rgba(160, 80, 255, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.14); font-weight: 750; letter-spacing: -0.01em; text-shadow: 0 1px 2px rgba(60, 10, 90, 0.4); }
 .unlock-go:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -10px 20px rgba(60, 10, 90, 0.2), 0 20px 46px -10px rgba(190, 90, 255, 1), 0 0 0 1px rgba(255, 255, 255, 0.3); }
-.unlock-go:active, .unlock-try:active { transform: translateY(0) scale(0.985); }
-.unlock-go:focus-visible, .unlock-try:focus-visible, .unlock-plan:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.unlock-go:active { transform: translateY(0) scale(0.985); }
+.unlock-go:focus-visible, .unlock-plan:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .unlock-go-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent); animation: unlock-sheen 3.4s ease-in-out infinite; pointer-events: none; }
-.unlock-try { background: rgba(255, 255, 255, 0.045); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font-weight: 650; }
-.unlock-try:hover { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42), 0 10px 26px -14px rgba(255, 255, 255, 0.5); transform: translateY(-2px); }
 .unlock-note { margin: 0; color: rgba(255, 255, 255, 0.48); font-size: 12px; line-height: 1.4; }
 @media (max-width: 760px) {
   .unlock { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: auto; max-height: calc(100dvh - 24px); overflow-y: auto; border-radius: 20px; }
@@ -3666,7 +3728,7 @@ body.job-on .toast { bottom: calc(var(--job-bottom) + 60px + env(safe-area-inset
   .unlock-cap { padding: 36px 16px 12px; }
   .unlock-cap b { font-size: 18px; }
   .unlock-plan-price b { font-size: 22px; }
-  .unlock-go, .unlock-try { height: 50px; font-size: 15px; }
+  .unlock-go { height: 50px; font-size: 15px; }
   .unlock-fx.room { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

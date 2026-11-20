@@ -7,11 +7,22 @@
 
 export const RELEASES = [
   {
-    id: '2026-11-20-edit',
+    id: '2026-11-20-edit-2',
     date: '2026-11-20',
     title: 'A new Edit: photos to start from, styles and settings side by side',
-    summary: 'Edit opens on photos to try, with bigger tiles and the settings beside the picture. Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
+    summary: 'Edit opens on photos to try, and its styles have many more settings: where Pixel stretch starts and which way it runs, where the Mirror folds, the band, edge and lights of Tilt-shift, and for every style a Where setting that shows it only in part of the picture. The studio opens on a new animated loading screen. Edit opens on photos to try, with bigger tiles and the settings beside the picture. Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
     items: [
+      {
+        icon: 'sliders', tone: 'pink', title: 'More settings for the styles in Edit',
+        short: 'Pixel stretch, Mirror, Tilt-shift and the other glass and blur styles, and Where for every style.',
+        text: 'Pixel stretch: where it starts, Forward, Back or Both ways, any angle, how far the streaks run, fading out and a wavy line. Mirror: Left | right, Top | bottom, Both or Corner, which half is kept, where the mirror line is, turned, slid, and repeated like a row of mirrors. Tilt-shift: the band’s position and turn, a soft or sudden edge, more blur above or below, round bright lights and dark corners. Spot focus, Lens blur, Motion, Zoom and Spin blur, Fluted glass, Glass blocks, Wave, Twirl, Bulge, Fisheye, Polar, Prism, Kaleidoscope, Tunnel, Rain, Duotone and more have new settings too. And a new Where section under any style shows it only on one side of a line, in a circle or in a band, with a soft edge; the rest stays as it was.',
+        try: { type: 'link', href: '/edit', label: 'Open Edit' },
+      },
+      {
+        icon: 'sparkles', tone: 'mint', title: 'A new loading screen',
+        short: 'The studio opens on a moving orb of light and says what it is getting ready.',
+        text: 'While the studio gets your design ready, an orb of light turns and sends out ripples, color drifts behind it, and a line says what is happening, letter by letter. It stays until the first frame is drawn, so the studio appears ready to use instead of catching up.',
+      },
       {
         icon: 'brush', tone: 'pink', title: 'Edit, made easier',
         short: 'Ten photos to start from, bigger style tiles, and the settings next to the picture.',

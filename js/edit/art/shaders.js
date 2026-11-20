@@ -18,7 +18,8 @@ uniform sampler2D u_src;   // the finished frame, mipmapped, row 0 at the top
 uniform vec2 u_res;        // the output's size in pixels
 uniform float u_px;        // output pixels per unit (the short side / 1080)
 uniform float u_size;      // the style's element size, in output pixels
-uniform vec4 u_p;          // the style's own four settings
+uniform vec4 u_p;          // the style's own settings, 1 to 4
+uniform vec4 u_r;          // and 5 to 8
 uniform vec4 u_q;          // detail, amount, angle (radians), seed
 uniform vec4 u_tone;       // brightness, contrast, invert, saturation (before the style reads the picture)
 uniform vec2 u_lv;         // the picture's darkest and lightest tones, stretched to black and white first (0, 1: as it is)
@@ -297,6 +298,35 @@ void main() {
 export const COPY = `
 void main() {
   o = vec4(raw(P0()), 1.0);
+}`;
+
+/**
+ * Where the style shows: the styled picture (u_m, drawn the way round this pass draws) over the
+ * picture as it was, through a mask. u_area: kind (1 one side of a line, 2 a circle, 3 a band),
+ * where across and down (0..1), the line's angle; u_area2: size, soft edge, flipped.
+ */
+export const AREA = `
+uniform sampler2D u_m;
+uniform vec4 u_area;
+uniform vec4 u_area2;
+void main() {
+  vec2 P = P0();
+  float U = min(u_res.x, u_res.y);
+  vec2 q = (P - vec2(u_area.y, u_area.z) * u_res) / U;
+  vec2 dir = vec2(cos(u_area.w), sin(u_area.w));
+  float soft = 0.004 + u_area2.y * 0.6;
+  float m;
+  if (u_area.x < 1.5) m = smoothstep(-soft * 0.5, soft * 0.5, dot(q, dir));
+  else if (u_area.x < 2.5) {
+    float R = 0.03 + u_area2.x * 1.1;
+    m = 1.0 - smoothstep(R - soft * 0.5, R + soft * 0.5, length(q));
+  } else {
+    float hw = 0.01 + u_area2.x * 0.7;
+    m = 1.0 - smoothstep(hw - soft * 0.5, hw + soft * 0.5, abs(dot(q, vec2(-dir.y, dir.x))));
+  }
+  if (u_area2.z > 0.5) m = 1.0 - m;
+  vec4 st = texture(u_m, gl_FragCoord.xy / u_res);
+  o = mix(vec4(raw(P), 1.0), st, m);
 }`;
 
 /**

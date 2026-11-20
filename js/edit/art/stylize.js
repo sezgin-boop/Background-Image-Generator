@@ -4,10 +4,10 @@
 // this class's own canvas, so a video stays live; only error-diffusion dithering and the palette
 // taken from your picture are worked out in JavaScript, on a small copy.
 
-import { VS, COMMON, GRID, GLYPH, COPY, POST } from './shaders.js';
+import { VS, COMMON, GRID, GLYPH, COPY, AREA, POST } from './shaders.js';
 import { FRAGS } from './shaders2.js';
 import { bakeGradient, toSrgb } from '../../color.js';
-import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, DIFFUSION, DITHER_ALGOS } from './data.js';
+import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, areaOn, DIFFUSION, DITHER_ALGOS } from './data.js';
 import { styleById } from './styles.js';
 import { diffuse, medianCut } from './cpu.js';
 
@@ -153,6 +153,7 @@ export class Stylize {
     this.grid = this._target(gl.NEAREST, gl.NEAREST);
     this.a = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
     this.b = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
+    this.m = this._target(gl.LINEAR, gl.LINEAR);
     this.small = this._target(gl.NEAREST, gl.NEAREST);
     this.keys = {};
     this.auto = null;
@@ -192,7 +193,7 @@ export class Stylize {
   _prog(name) {
     if (this.progs.has(name)) return this.progs.get(name);
     const gl = this.gl;
-    const srcs = { grid: COMMON + GRID, glyph: COMMON + GLYPH, copy: COMMON + COPY, post: POST };
+    const srcs = { grid: COMMON + GRID, glyph: COMMON + GLYPH, copy: COMMON + COPY, area: COMMON + AREA, post: POST };
     const fs = srcs[name] || (FRAGS[name] ? COMMON + FRAGS[name] : null);
     let p = null;
     if (fs) {
@@ -274,6 +275,7 @@ export class Stylize {
     this._f('u_px', px);
     this._f('u_size', size);
     this._f('u_p', art.p1, art.p2, art.p3, art.p4);
+    this._f('u_r', art.p5 ?? 0.5, art.p6 ?? 0.5, art.p7 ?? 0.5, art.p8 ?? 0.5);
     this._f('u_q', art.detail, art.amount, art.angle * d2r, art.seed);
     this._f('u_tone', art.bright, art.contrast, art.invert ? 1 : 0, art.sat);
     this._f('u_lv', ...(this.lvNow || [0, 1]));
@@ -397,6 +399,10 @@ export class Stylize {
     const finish = fxOn(art);
     const target = finish ? this.a : null;
     if (finish) this._size(this.a, w, h);
+    // Only in part of the picture: the style is drawn aside first, then laid over the picture.
+    const areaProg = style && areaOn(art) ? this._prog('area') : null;
+    const styled = areaProg ? this.m : target;
+    if (areaProg) this._size(this.m, w, h);
     let ok = false;
     this.lvNow = [0, 1];
     if (style && !this.broken.has(style.prog)) {
@@ -414,7 +420,7 @@ export class Stylize {
           this.auto = sm ? medianCut(sm, art.autoN) : null;
         }
         this._colors(art);
-        ok = style.prog === 'glyph' ? this._glyphs(art, style, target, opts) : this._plain(art, style, target, opts);
+        ok = style.prog === 'glyph' ? this._glyphs(art, style, styled, opts) : this._plain(art, style, styled, opts);
       } catch (e) {
         console.error(e);
         ok = false;
@@ -428,6 +434,14 @@ export class Stylize {
         this._common(art, { kind: 0 }, opts);
         this._quad(target, w, h);
       }
+    } else if (areaProg) {
+      const ids = { side: 1, circle: 2, band: 3 };
+      this._use(areaProg);
+      this._common(art, style, opts);
+      this._t('u_m', this.m.tex);
+      this._f('u_area', ids[art.area] || 1, art.areaX, art.areaY, (art.areaAngle * Math.PI) / 180);
+      this._f('u_area2', art.areaSize, art.areaSoft, art.areaFlip ? 1 : 0, 0);
+      this._quad(target, w, h);
     }
     if (finish) {
       const p = this._prog('post');
