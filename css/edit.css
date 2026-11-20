@@ -133,6 +133,55 @@ body.ed.left-collapsed .app.ed-app { grid-template-columns: var(--rail-w) minmax
 .ed-x .progress-bar { width: 0; height: 100%; border-radius: 3px; background: var(--grad); }
 .ed-x .progress-text { min-width: 40px; color: var(--text-2); font: 500 11.5px var(--mono); text-align: right; }
 
+/* ----------------------------------------------------------------- Stylize */
+/* The style is drawn on a canvas of its own, over the picture (which still takes the dragging). */
+.ed-art-canvas { position: absolute; inset: 0; display: none; width: 100%; height: 100%; pointer-events: none; }
+.ed-frame.art-on .ed-art-canvas { display: block; }
+.ed-frame.art-on .ed-canvas { opacity: 0; }
+.ed-frame.art-on { background: repeating-conic-gradient(rgba(var(--ink-rgb), 0.07) 0 25%, transparent 0 50%) 0 0 / 18px 18px, var(--d-000000); }
+.comparing .ed-frame.art-on .ed-canvas { opacity: 1; }
+.ed-art-tabs { margin: 2px 0 12px; }
+.ed-art-tabs .seg-btn { position: relative; flex: 1; justify-content: center; }
+.ed-art-tabs .seg-btn.dot::after { content: ""; position: absolute; top: 5px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent-2); }
+.ed-art [hidden] { display: none !important; }
+.ed-art-find { display: flex; gap: 6px; margin-bottom: 8px; }
+.ed-art-search { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); color: var(--text); font: inherit; font-size: 12.5px; }
+.ed-art-search:focus { border-color: var(--accent-2); outline: none; }
+.ed-art-lucky { flex: none; gap: 5px; }
+.ed-art-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+.ed-art-tile { position: relative; min-width: 0; }
+.ed-art-pick { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; padding: 4px; border: 1px solid var(--line); border-radius: 11px; background: var(--field); color: var(--text-2); text-align: left; cursor: pointer; }
+.ed-art-pick:hover { border-color: var(--line-2); color: var(--text); }
+.ed-art-tile.active .ed-art-pick { border-color: transparent; box-shadow: inset 0 0 0 2px var(--accent-2); color: var(--text); }
+.ed-art-pic { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 7px; background: rgba(var(--ink-rgb), 0.08); }
+.ed-art-name { display: flex; align-items: center; gap: 3px; min-width: 0; font-size: 11px; font-weight: 600; }
+.ed-art-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ed-art-name .ed-pro-tag { flex: none; margin-left: auto; }
+.is-pro .ed-art .ed-pro-tag { display: none; }
+.ed-art-fav { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: rgba(0, 0, 0, 0.5); color: #fff; opacity: 0; cursor: pointer; transition: opacity 0.12s; }
+.ed-art-tile:hover .ed-art-fav, .ed-art-fav:focus-visible, .ed-art-fav.on { opacity: 1; }
+.ed-art-fav.on { color: #ffcf5c; }
+.ed-art-fav.on svg path { fill: currentColor; }
+@media (hover: none) { .ed-art-fav { opacity: 0.8; } }
+.ed-art-head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.ed-art-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
+.ed-art-fam { color: var(--muted); font-size: 11.5px; }
+.ed-art-head .ed-tools, .ed-art-text .ed-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.ed-art-text .ed-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 6px; }
+.ed-art-text { margin: 12px 0 8px; }
+.ed-art-palette { margin-bottom: 10px; }
+.ed-art-palette .ed-grade-grid { max-height: 252px; padding: 2px; overflow-y: auto; scrollbar-width: thin; }
+.ed-art-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.ed-art-swatch { position: relative; width: 30px; height: 30px; }
+.ed-art-swatch input { width: 100%; height: 100%; padding: 0; border: 1px solid var(--line-2); border-radius: 8px; background: none; cursor: pointer; }
+.ed-art-swatch input::-webkit-color-swatch-wrapper { padding: 0; }
+.ed-art-swatch input::-webkit-color-swatch { border: 0; border-radius: 7px; }
+.ed-art-swatch input::-moz-color-swatch { border: 0; border-radius: 7px; }
+.ed-art-swatch-x { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--d-000000); cursor: pointer; }
+.ed-art-swatch-add { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px dashed var(--line-2); border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
+.ed-art-swatch-add:disabled { opacity: 0.4; cursor: default; }
+.ed-art-finish .section { margin-bottom: 4px; }
+
 /* ------------------------------------------------------------------ phones */
 @media (max-width: 1240px) {
   .ed-layouts-link .label, .ed-compare .label { display: none; }

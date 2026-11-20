@@ -1,0 +1,648 @@
+// Stylize: the panel. Four parts under one tab: Styles (every style, shown on your own picture),
+// Presets (whole looks), Tune (the settings of the style you picked) and Finish (what goes over
+// any style: glow, scan lines, grain, signal trouble…).
+
+import { h, icon, toast, downloadBlob, slug } from '../../ui/dom.js';
+import { slider, select, segmented, toggle, color, textField, note, button, custom, section } from '../../ui/controls.js';
+import { PALETTES, PALETTE_GROUPS, paletteCss } from '../../palettes.js';
+import { Stylize } from './stylize.js';
+import { STYLES, FAMILIES, styleById, withStyle, ANIM_PROGS } from './styles.js';
+import { ART_PRESETS, PRESET_GROUPS, presetById, withPreset, presetIsPro } from './presets.js';
+import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn } from './data.js';
+
+const TAB_KEY = 'hueloop:edit:art-tab';
+const FAV_KEY = 'hueloop:edit:art-favs';
+const read = (k) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const write = (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+/** A palette as a strip: its colors side by side, each as wide as the next. */
+const stripCss = (colors) => {
+  const n = colors.length;
+  return `linear-gradient(90deg, ${colors.map((c, i) => `${c} ${((i / n) * 100).toFixed(2)}% ${(((i + 1) / n) * 100).toFixed(2)}%`).join(', ')})`;
+};
+
+/** Controls kept in step with the edit together: each is shown or hidden, then told the settings. */
+function group(controls, cls = 'ed-art-group') {
+  const el = h('div', { class: cls }, controls.map((c) => c.el));
+  return {
+    el,
+    controls,
+    sync(s) {
+      for (const c of controls) {
+        const show = !c.when || c.when(s);
+        c.el.hidden = !show;
+        if (show) c.sync?.(s);
+      }
+    },
+  };
+}
+
+/**
+ * The Stylize view. `snapshot(side)` gives a small square copy of the picture as it is before
+ * any style (for the thumbnails); `getText(opts)` the page of a text style as characters.
+ * Returns { items, shown(on), mediaChanged() } for the Edit panels.
+ */
+export function createArtView({ store, media, isPro, snapshot, getText, onReset }) {
+  const A = (s) => s.art;
+  const cur = () => styleById(store.state.art.style);
+  const styleDef = (k) => () => cur()?.set[k] ?? artDefaults()[k];
+  const S = (k, label, min, max, step = 0.01, extra = {}) => slider(store, { path: `art.${k}`, label, min, max, step, def: styleDef(k), ...extra });
+
+  // ------------------------------------------------------------------ saved styles and presets
+  let favs = new Set();
+  try {
+    favs = new Set(JSON.parse(read(FAV_KEY) || '[]').filter((x) => typeof x === 'string'));
+  } catch {
+    favs = new Set();
+  }
+  const saveFavs = () => write(FAV_KEY, JSON.stringify([...favs]));
+
+  // --------------------------------------------------------------------------------- thumbnails
+  const thumbs = { sty: null, failed: false, snap: null, key: '', queue: [], raf: 0, serial: 0, base: '', timer: 0 };
+  let visible = false;
+  const byEl = new Map();
+  const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const t = byEl.get(e.target);
+      if (!t) continue;
+      t.seen = e.isIntersecting;
+      if (t.seen) enqueue(t);
+    }
+  }, { rootMargin: '240px' }) : null;
+
+  function enqueue(t) {
+    if (!thumbs.snap || t.painted === thumbs.key || t.queued) return;
+    t.queued = true;
+    thumbs.queue.push(t);
+    if (!thumbs.raf) thumbs.raf = requestAnimationFrame(pump);
+  }
+  function pump() {
+    thumbs.raf = 0;
+    const t0 = performance.now();
+    while (thumbs.queue.length && performance.now() - t0 < 12) {
+      const t = thumbs.queue.shift();
+      t.queued = false;
+      if (!visible || (io && !t.seen) || t.painted === thumbs.key) continue;
+      paint(t);
+    }
+    if (thumbs.queue.length) thumbs.raf = requestAnimationFrame(pump);
+  }
+  function engine() {
+    if (thumbs.failed) return null;
+    if (thumbs.sty && !thumbs.sty.gl.isContextLost()) return thumbs.sty;
+    try {
+      thumbs.sty = new Stylize();
+    } catch {
+      thumbs.failed = true;
+      thumbs.sty = null;
+    }
+    return thumbs.sty;
+  }
+  function paint(t) {
+    const snap = thumbs.snap;
+    const sty = engine();
+    if (!snap || !sty) return;
+    const side = snap.width;
+    try {
+      // Drawn with bigger marks than the full picture would have, so a small tile still shows the style.
+      sty.render(snap, t.art, { width: side, height: side, time: 1.3, scale: side / 250, id: thumbs.key });
+      if (t.cv.width !== side) {
+        t.cv.width = side;
+        t.cv.height = side;
+      }
+      const ctx = t.cv.getContext('2d');
+      ctx.clearRect(0, 0, side, side);
+      ctx.drawImage(sty.canvas, 0, 0, side, side);
+      t.painted = thumbs.key;
+      t.el.classList.add('has-pic');
+    } catch (e) {
+      console.error(e);
+    }
+  }
+  /** A new small copy of the picture, and every thumbnail in view drawn again from it. */
+  function refreshSnap() {
+    clearTimeout(thumbs.timer);
+    if (!visible || !media()) return;
+    const side = Math.round(96 * Math.min(2, window.devicePixelRatio || 1));
+    const snap = snapshot(side);
+    if (!snap) return;
+    thumbs.snap = snap;
+    thumbs.key = `t${++thumbs.serial}`;
+    thumbs.base = baseKey(store.state);
+    for (const t of byEl.values()) if (!io || t.seen) enqueue(t);
+  }
+  // What the thumbnails are drawn from: everything about the picture but Stylize itself.
+  const baseKey = (s) => JSON.stringify({ ...s, art: 0, video: 0 });
+  function snapLater(s) {
+    if (!visible || !media()) return;
+    if (thumbs.snap && baseKey(s) === thumbs.base) return;
+    clearTimeout(thumbs.timer);
+    thumbs.timer = setTimeout(refreshSnap, thumbs.snap ? 500 : 0);
+  }
+
+  // -------------------------------------------------------------------------------------- tiles
+  function tile({ key, name, pro, art, title, onPick }) {
+    const cv = h('canvas', { class: 'ed-art-pic', width: 2, height: 2 });
+    const pickBtn = h('button', { type: 'button', class: 'ed-art-pick', title: title || name, onclick: onPick },
+      cv, h('span', { class: 'ed-art-name' }, h('span', { class: 'ed-art-label' }, name), pro ? h('span', { class: 'ed-pro-tag' }, 'Pro') : null));
+    const favBtn = key ? h('button', { type: 'button', class: 'ed-art-fav', title: 'Save to your list', 'aria-label': `Save ${name}`, onclick: () => {
+      if (favs.has(key)) favs.delete(key);
+      else favs.add(key);
+      saveFavs();
+      favBtn.classList.toggle('on', favs.has(key));
+      filter();
+    } }, icon('bookmark', 13)) : null;
+    favBtn?.classList.toggle('on', favs.has(key));
+    const el = h('div', { class: 'ed-art-tile' }, pickBtn, favBtn);
+    const t = { el, cv, art, key, name: name.toLowerCase(), seen: false, queued: false, painted: '' };
+    byEl.set(el, t);
+    io?.observe(el);
+    return t;
+  }
+
+  const pickStyle = (id) => store.update((s) => {
+    s.art = withStyle(s.art, id);
+  }, { path: 'art.style' });
+  const pickPreset = (id) => store.update((s) => {
+    s.art = withPreset(s.art, id);
+  }, { path: 'art.style' });
+
+  const noneTile = tile({ key: '', name: 'None', art: artDefaults(), title: 'Your picture without a style', onPick: () => store.update((s) => {
+    s.art = { ...withStyle(s.art, ''), ...Object.fromEntries(FX_KEYS.map((k) => [k, artDefaults()[k]])) };
+  }, { path: 'art.style' }) });
+  noneTile.fam = '*';
+  const styleTiles = STYLES.map((st) => {
+    const t = tile({ key: `s:${st.id}`, name: st.name, pro: !!st.pro, art: withStyle(artDefaults(), st.id), onPick: () => pickStyle(st.id) });
+    t.id = st.id;
+    t.fam = st.fam;
+    t.search = `${st.name} ${FAMILIES.find((f) => f.id === st.fam)?.label || ''}`.toLowerCase();
+    return t;
+  });
+  const presetTiles = ART_PRESETS.map((p) => {
+    const t = tile({ key: `p:${p.id}`, name: p.name, pro: presetIsPro(p), art: withPreset(artDefaults(), p.id), onPick: () => pickPreset(p.id) });
+    t.id = p.id;
+    t.fam = p.group;
+    t.search = `${p.name} ${styleById(p.style)?.name || ''} ${PRESET_GROUPS.find((g) => g.id === p.group)?.label || ''}`.toLowerCase();
+    return t;
+  });
+
+  // ----------------------------------------------------------------------- styles and presets
+  const filters = { styles: { fam: 'all', q: '' }, presets: { fam: 'all', q: '' } };
+  function browser(kind, tiles, families, placeholder) {
+    const f = filters[kind];
+    const input = h('input', { type: 'search', class: 'ed-art-search', placeholder, 'aria-label': placeholder, spellcheck: 'false' });
+    input.addEventListener('input', () => {
+      f.q = input.value.trim().toLowerCase();
+      filter();
+    });
+    const chip = (id, label, ic) => h('button', { type: 'button', class: `filter-chip${ic ? ' fav-chip' : ''}`, 'data-f': id, onclick: () => {
+      f.fam = id;
+      filter();
+    } }, ic ? icon(ic, 12) : null, label);
+    const chips = [chip('all', 'All'), chip('saved', 'Saved', 'bookmark'), ...families.map((x) => chip(x.id, x.label))];
+    const empty = h('p', { class: 'note ed-art-empty', hidden: true });
+    const grid = h('div', { class: 'ed-art-grid' }, kind === 'styles' ? noneTile.el : null, tiles.map((t) => t.el));
+    const lucky = h('button', { type: 'button', class: 'btn small ed-art-lucky', title: 'Pick one at random', onclick: () => {
+      const shown = tiles.filter((t) => !t.el.hidden);
+      const t = shown[Math.floor(Math.random() * shown.length)];
+      if (!t) return;
+      (kind === 'styles' ? pickStyle : pickPreset)(t.id);
+      t.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } }, icon('dice', 15), 'Surprise me');
+    const el = h('div', { class: 'ed-art-browser' }, h('div', { class: 'ed-art-find' }, input, lucky), h('div', { class: 'ed-chips ed-art-chips' }, chips), empty, grid);
+    return { el, chips, empty, tiles, f };
+  }
+  const stylesPane = browser('styles', styleTiles, FAMILIES, `Search ${STYLES.length} styles`);
+  const presetsPane = browser('presets', presetTiles, PRESET_GROUPS, `Search ${ART_PRESETS.length} presets`);
+
+  function filter() {
+    for (const pane of [stylesPane, presetsPane]) {
+      const { f } = pane;
+      let n = 0;
+      for (const t of pane.tiles) {
+        const ok = (f.fam === 'all' || (f.fam === 'saved' ? favs.has(t.key) : t.fam === f.fam)) && (!f.q || t.search.includes(f.q));
+        t.el.hidden = !ok;
+        if (ok) n++;
+      }
+      if (pane === stylesPane) noneTile.el.hidden = f.fam !== 'all' || !!f.q;
+      pane.chips.forEach((c) => c.classList.toggle('active', c.dataset.f === f.fam));
+      pane.empty.hidden = n > 0;
+      pane.empty.textContent = f.fam === 'saved' && !f.q ? 'Nothing saved yet: tap the bookmark on any tile to keep it here.' : 'Nothing matches that search.';
+    }
+  }
+  function markTiles(s) {
+    const a = A(s);
+    noneTile.el.classList.toggle('active', !a.style && !fxOn(a));
+    for (const t of styleTiles) t.el.classList.toggle('active', t.id === a.style);
+    for (const t of presetTiles) t.el.classList.toggle('active', t.id === a.preset);
+  }
+
+  // ---------------------------------------------------------------------- palettes and gradients
+  function paletteBlock(when) {
+    const groups = [...ART_PALETTE_GROUPS, { id: 'hl', label: 'Hueloop' }, { id: 'custom', label: 'Your own' }];
+    let grp = '';
+    const groupOf = (id) => (id === 'auto' ? 'auto' : id === 'custom' ? 'custom' : id.startsWith('hl:') ? 'hl' : ART_PALETTES.find((p) => p.id === id)?.group || 'retro');
+    const chips = groups.map((g) => h('button', { type: 'button', class: 'filter-chip', 'data-g': g.id, onclick: () => {
+      grp = g.id;
+      if (g.id === 'auto') store.set('art.palette', 'auto');
+      if (g.id === 'custom') makeOwn();
+      paintGrid();
+    } }, g.label));
+    const grid = h('div', { class: 'ed-grade-grid' });
+    const swatches = h('div', { class: 'ed-art-swatches' });
+    const makeOwn = () => {
+      const a = store.state.art;
+      if (a.palette === 'custom' && a.paletteColors.length >= 2) return;
+      const from = paletteColors(a, thumbs.sty?.auto).slice(0, 12);
+      store.setMany({ 'art.palette': 'custom', 'art.paletteColors': from.length >= 2 ? [...from] : ['#000000', '#ffffff'] }, { path: 'art.palette' });
+    };
+    function paintGrid() {
+      chips.forEach((c) => c.classList.toggle('active', c.dataset.g === grp));
+      const list = grp === 'hl' ? PALETTES.map((p) => ({ id: `hl:${p.id}`, name: p.name, colors: p.colors }))
+        : grp === 'auto' || grp === 'custom' ? [] : ART_PALETTES.filter((p) => p.group === grp);
+      grid.replaceChildren(...list.map((p) => h('button', { type: 'button', class: 'ed-grade', 'data-id': p.id, title: `${p.name}: ${p.colors.length} colors`, onclick: () => store.set('art.palette', p.id) },
+        h('span', { class: 'ed-grade-strip', style: { background: stripCss(p.colors) } }), h('span', { class: 'ed-grade-name' }, p.name))));
+      grid.hidden = !list.length;
+      mark(store.state);
+    }
+    function mark(s) {
+      for (const b of grid.children) b.classList.toggle('active', b.dataset.id === A(s).palette);
+    }
+    function paintSwatches(s) {
+      const cols = A(s).paletteColors;
+      const own = A(s).palette === 'custom';
+      swatches.hidden = !own;
+      if (!own) return;
+      const setAt = (i, v, commit) => {
+        const next = [...store.state.art.paletteColors];
+        next[i] = v;
+        store.set('art.paletteColors', next, { commit });
+      };
+      // Rebuilt only when a color is added or removed, so an open color picker stays open.
+      if (swatches.children.length !== cols.length + 1) {
+        swatches.replaceChildren(...cols.map((c, i) => {
+          const inp = h('input', { type: 'color', value: c, 'aria-label': `Color ${i + 1}` });
+          inp.addEventListener('input', () => setAt(i, inp.value, false));
+          inp.addEventListener('change', () => store.commit());
+          const x = cols.length > 2 ? h('button', { type: 'button', class: 'ed-art-swatch-x', title: 'Remove this color', 'aria-label': `Remove color ${i + 1}`, onclick: () => store.set('art.paletteColors', store.state.art.paletteColors.filter((_, k) => k !== i)) }, icon('close', 9)) : null;
+          return h('span', { class: 'ed-art-swatch' }, inp, x);
+        }), h('button', { type: 'button', class: 'ed-art-swatch-add', title: 'Add a color', 'aria-label': 'Add a color', disabled: cols.length >= 16, onclick: () => store.set('art.paletteColors', [...store.state.art.paletteColors, '#808080']) }, icon('plus', 13)));
+      } else {
+        cols.forEach((c, i) => {
+          const inp = swatches.children[i].querySelector('input');
+          if (inp && document.activeElement !== inp && inp.value !== c) inp.value = c;
+        });
+      }
+    }
+    const count = S('autoN', CONTROLS.autoN[0], 2, 16, 1, { hint: CONTROLS.autoN[4], when: (s) => A(s).palette === 'auto' });
+    const autoNote = note('The colors are taken from your own picture.', { when: (s) => A(s).palette === 'auto' });
+    const edit = button('Change these colors', { iconName: 'pencil', onClick: () => {
+      grp = 'custom';
+      makeOwn();
+      paintGrid();
+    }, when: (s) => A(s).palette !== 'custom' && A(s).palette !== 'auto' });
+    const inner = group([custom(h('div', { class: 'ed-chips' }, chips)), custom(grid), autoNote, count, custom(swatches), edit], 'ed-art-palette');
+    return {
+      el: inner.el,
+      when,
+      sync(s) {
+        const g = groupOf(A(s).palette);
+        if (!grp || (g !== grp && (g === 'custom' || g === 'auto' || grp === 'custom' || grp === 'auto'))) {
+          grp = g;
+          paintGrid();
+        }
+        inner.sync(s);
+        grid.hidden = grp === 'auto' || grp === 'custom';
+        mark(s);
+        paintSwatches(s);
+      },
+    };
+  }
+
+  function mapBlock(when) {
+    let grp = '';
+    const chips = PALETTE_GROUPS.map((g) => h('button', { type: 'button', class: 'filter-chip', 'data-g': g.id, onclick: () => {
+      grp = g.id;
+      paintGrid();
+    } }, g.label));
+    const grid = h('div', { class: 'ed-grade-grid' });
+    function paintGrid() {
+      chips.forEach((c) => c.classList.toggle('active', c.dataset.g === grp));
+      grid.replaceChildren(...PALETTES.filter((p) => p.group === grp).map((p) => h('button', { type: 'button', class: 'ed-grade', 'data-id': p.id, title: p.name, onclick: () => store.setMany({ 'art.map': p.id, 'art.mapColors': [] }, { path: 'art.map' }) },
+        h('span', { class: 'ed-grade-strip', style: { background: paletteCss(p) } }), h('span', { class: 'ed-grade-name' }, p.name))));
+      for (const b of grid.children) b.classList.toggle('active', b.dataset.id === store.state.art.map);
+    }
+    return {
+      el: h('div', { class: 'ed-art-palette' }, h('div', { class: 'ed-chips' }, chips), grid),
+      when,
+      sync(s) {
+        if (!grp) {
+          grp = PALETTES.find((p) => p.id === A(s).map)?.group || PALETTE_GROUPS[0].id;
+          paintGrid();
+        }
+        for (const b of grid.children) b.classList.toggle('active', b.dataset.id === A(s).map);
+      },
+    };
+  }
+
+  // --------------------------------------------------------------------------------------- tune
+  /** The controls one entry of a style's `ui` list stands for. */
+  function controlsFor(item, st) {
+    if (typeof item === 'object') {
+      if (item.min === undefined) return [color(store, { path: `art.${item.k}`, label: item.label })];
+      return [S(item.k, item.label, item.min, item.max, item.step ?? 0.01, { hint: item.hint })];
+    }
+    if (CONTROLS[item]) {
+      const [label, min, max, step, hint] = CONTROLS[item];
+      return [S(item, label, min, max, step, { hint })];
+    }
+    if (item === 'chars') {
+      return [
+        select(store, { path: 'art.chars', label: 'Characters', options: CHARSETS.map((c) => ({ value: c.id, label: c.label })) }),
+        textField(store, { path: 'art.text', label: 'Your characters, from light to dark', max: 200, when: (s) => A(s).chars === 'custom' }),
+      ];
+    }
+    if (item === 'text') return [textField(store, { path: 'art.text', label: 'Your words', rows: 2, max: 600 })];
+    if (item === 'font') return [select(store, { path: 'art.font', label: 'Font', options: FONTS })];
+    if (item === 'algo') return [select(store, { path: 'art.algo', label: 'Pattern', options: DITHER_ALGOS, hint: 'How the steps between colors are made' })];
+    if (item === 'palette') return [paletteBlock()];
+    if (item === 'map') return [mapBlock()];
+    if (item === 'bg') {
+      return [
+        select(store, { path: 'art.bg', label: 'Behind', options: BG_MODES, hint: 'What shows between the marks' }),
+        S('bgAmount', CONTROLS.bgAmount[0], 0, 1, 0.01, { when: (s) => A(s).bg === 'dim' || A(s).bg === 'blur' }),
+      ];
+    }
+    if (item === 'colors') {
+      const hasBg = st.ui.includes('bg');
+      return [
+        segmented(store, { path: 'art.colorMode', label: 'Colors', options: COLOR_MODES }),
+        color(store, { path: 'art.ink', label: 'Ink', when: (s) => A(s).colorMode === 'mono' }),
+        paletteBlock((s) => A(s).colorMode === 'palette'),
+        mapBlock((s) => A(s).colorMode === 'map'),
+        color(store, { path: 'art.paper', label: 'Paper', when: (s) => !hasBg || A(s).bg === 'paper' }),
+        toggle(store, { path: 'art.invert', label: 'Invert', hint: 'Swap light and dark: marks where the picture is dark' }),
+      ];
+    }
+    return [];
+  }
+
+  function shuffle() {
+    const st = cur();
+    if (!st) return;
+    const skip = ['size', 'amount', 'bright', 'contrast', 'sat', 'bgAmount', 'aspect', 'cover', 'autoN', 'animSpeed', 'animAmount'];
+    const out = {};
+    for (const item of st.ui) {
+      const m = typeof item === 'object' ? (item.min === undefined ? null : item) : CONTROLS[item] ? { k: item, min: CONTROLS[item][1], max: CONTROLS[item][2], step: CONTROLS[item][3] } : null;
+      if (!m || skip.includes(m.k) || m.k === 'seed') continue;
+      const base = st.set[m.k] ?? artDefaults()[m.k];
+      const span = m.max - m.min;
+      const step = m.step || 0.01;
+      const v = Math.min(m.max, Math.max(m.min, base + (Math.random() - 0.5) * span * 0.7));
+      out[`art.${m.k}`] = +(Math.round(v / step) * step).toFixed(4);
+    }
+    out['art.seed'] = Math.floor(Math.random() * 50);
+    store.setMany(out, { path: 'art.shuffle' });
+    store.commit();
+  }
+
+  // The page of a text style as real characters: copied, or saved as a .txt or an .html file.
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const fileName = () => slug((media()?.name || 'picture').replace(/\.\w+$/, '')) || 'picture';
+  function page(colors) {
+    const t = getText({ colors });
+    if (!t || !t.lines.some((l) => l.trim())) {
+      toast('There is no text to copy from this style', { error: true });
+      return null;
+    }
+    return t;
+  }
+  async function copyText() {
+    const t = page(false);
+    if (!t) return;
+    try {
+      await navigator.clipboard.writeText(t.lines.join('\n'));
+      toast(`Copied: ${t.cols} × ${t.rows} characters`);
+    } catch {
+      toast('The browser did not allow copying: save it as a file instead', { error: true });
+    }
+  }
+  async function saveText() {
+    const t = page(false);
+    if (t && (await downloadBlob(new Blob([`${t.lines.join('\n')}\n`], { type: 'text/plain;charset=utf-8' }), `${fileName()}-hueloop.txt`))) toast('Text saved');
+  }
+  async function saveHtml() {
+    const a = store.state.art;
+    const own = a.colorMode === 'source' || a.colorMode === 'palette';
+    const t = page(own);
+    if (!t) return;
+    const rows = t.lines.map((line, y) => {
+      if (!t.rgb) return esc(line);
+      const chars = Array.from(line);
+      let out = '';
+      let run = '';
+      let last = '';
+      const flush = () => {
+        if (run) out += last ? `<span style="color:${last}">${esc(run)}</span>` : esc(run);
+        run = '';
+      };
+      chars.forEach((ch, x) => {
+        const k = (y * t.cols + x) * 3;
+        // Colors in steps of 16 keep the file small: neighbors of nearly one color share a span.
+        const q = (v) => Math.min(255, Math.round(v / 17) * 17).toString(16).padStart(2, '0');
+        const c = ch === ' ' || x >= t.cols ? last : `#${q(t.rgb[k])}${q(t.rgb[k + 1])}${q(t.rgb[k + 2])}`;
+        if (c !== last) flush();
+        last = c;
+        run += ch;
+      });
+      flush();
+      return out;
+    });
+    const font = (FONTS.find((f) => f.value === a.font) || FONTS[0]).css.replace('SIZEpx', '10px');
+    const paper = a.bg === 'paper' ? a.paper : '#000000';
+    const html = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(fileName())}</title>\n<style>\n  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: ${paper}; }\n  pre { margin: 0; padding: 16px; font: ${font}; line-height: ${(0.6 / Math.max(0.35, a.aspect)).toFixed(3)}; color: ${a.ink}; white-space: pre; }\n</style>\n</head>\n<body>\n<pre>${rows.join('\n')}</pre>\n</body>\n</html>\n`;
+    if (await downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${fileName()}-hueloop.html`)) toast('Web page saved');
+  }
+
+  const tuneHost = h('div', { class: 'ed-art-tune' });
+  let tuneFor = null;
+  let tune = null;
+  function buildTune(st) {
+    if (!st) {
+      const go = h('button', { type: 'button', class: 'btn small', onclick: () => setTab('styles') }, icon('grid', 15), 'Choose a style');
+      tuneHost.replaceChildren(h('p', { class: 'note' }, 'Pick a style or a preset first: its settings show here.'), go);
+      tune = null;
+      return;
+    }
+    const fam = FAMILIES.find((f) => f.id === st.fam)?.label || '';
+    const head = h('div', { class: 'ed-art-head' },
+      h('div', { class: 'ed-art-title' }, h('strong', null, st.name), h('span', { class: 'ed-art-fam' }, fam), st.pro ? h('span', { class: 'ed-pro-tag' }, 'Pro') : null),
+      h('div', { class: 'ed-tools' },
+        h('button', { type: 'button', class: 'btn small', title: 'Another take on this style', onclick: shuffle }, icon('dice', 15), 'Shuffle'),
+        h('button', { type: 'button', class: 'btn small', title: 'This style as it started', onclick: () => pickStyle(st.id) }, icon('reset', 15), 'Reset')));
+    const list = [];
+    const inside = [];
+    if (st.pro) list.push(note('A Pro style: try it as much as you like. Exporting with it needs Pro.', { when: () => !isPro() }));
+    for (const item of st.ui) list.push(...controlsFor(item, st));
+    if (ANIM_PROGS.includes(st.prog)) {
+      const s = section({ id: 'art-anim', title: 'Animation', open: true, items: [
+        select(store, { path: 'art.anim', label: 'Motion', options: ANIMS, hint: 'Make the marks move: export it as a video' }),
+        S('animSpeed', CONTROLS.animSpeed[0], 0.1, 4, 0.05, { when: (x) => A(x).anim !== 'none' }),
+        S('animAmount', CONTROLS.animAmount[0], 0, 1, 0.01, { when: (x) => A(x).anim !== 'none' }),
+        note('On a photo, export “Loop (MP4)” to keep the motion.', { when: (x) => A(x).anim !== 'none' && media()?.kind !== 'video' }),
+      ] });
+      list.push({ el: s.el });
+      inside.push(...s.controls);
+    }
+    if (st.prog === 'glyph') {
+      list.push(custom(h('div', { class: 'ed-art-text' },
+        h('div', { class: 'subhead' }, 'As real text'),
+        h('div', { class: 'ed-tools' },
+          h('button', { type: 'button', class: 'btn small', title: 'Copy the characters, to paste anywhere', onclick: copyText }, icon('text', 15), 'Copy'),
+          h('button', { type: 'button', class: 'btn small', title: 'Save a plain text file', onclick: saveText }, icon('save', 15), '.txt'),
+          h('button', { type: 'button', class: 'btn small', title: 'Save a web page, with its colors', onclick: saveHtml }, icon('globe', 15), '.html')),
+        h('p', { class: 'note' }, 'The same picture as characters you can paste into a message, a README or a web page.'))));
+    }
+    list.push(button('Remove the style', { iconName: 'close', onClick: () => store.update((s) => {
+      s.art = withStyle(s.art, '');
+    }, { path: 'art.style' }) }));
+    // The controls inside a section are kept in step like the rest.
+    const all = [...list, ...inside];
+    tune = {
+      sync(s) {
+        for (const c of all) {
+          const show = !c.when || c.when(s);
+          c.el.hidden = !show;
+          if (show) c.sync?.(s);
+        }
+      },
+    };
+    tuneHost.replaceChildren(head, ...list.map((c) => c.el));
+  }
+
+  // ------------------------------------------------------------------------------------- finish
+  const F = (k, label, min, max, step = 0.01, extra = {}) => slider(store, { path: `art.${k}`, label, min, max, step, def: artDefaults()[k], ...extra });
+  const fsec = (id, title, items, open = false) => section({ id: `art-fx-${id}`, title, items, open });
+  const finishSecs = [
+    fsec('light', 'Light', [
+      F('fxBloom', 'Bloom', 0, 1, 0.01, { hint: 'Bright parts glow into the rest' }),
+      F('fxBloomSize', 'Bloom size', 0, 1, 0.01, { when: (s) => A(s).fxBloom > 0 }),
+      F('fxGlow', 'Soft glow', 0, 1, 0.01, { hint: 'A dreamy haze over everything' }),
+      F('fxSharpen', 'Sharpen', 0, 1),
+      F('fxBlur', 'Blur', 0, 1),
+      F('fxVignette', 'Dark corners', 0, 1),
+    ], true),
+    fsec('screen', 'Screen', [
+      F('fxScan', 'Scan lines', 0, 1, 0.01, { hint: 'The lines of an old picture tube' }),
+      F('fxScanSize', 'Line size', 0, 1, 0.01, { when: (s) => A(s).fxScan > 0 }),
+      F('fxCurve', 'Curved glass', 0, 1, 0.01, { hint: 'Bend the picture like the front of an old TV' }),
+      F('fxMask', 'Color mask', 0, 1, 0.01, { hint: 'The red, green and blue stripes of a tube' }),
+      F('fxDots', 'Dot grid', 0, 1),
+      F('fxInterlace', 'Interlace', 0, 1),
+      F('fxHalftone', 'Print dots', 0, 1),
+      F('fxPixel', 'Pixelate', 0, 1),
+    ]),
+    fsec('signal', 'Signal', [
+      F('fxChroma', 'Color fringe', 0, 1, 0.01, { hint: 'Red and blue edges, stronger toward the corners' }),
+      F('fxSplit', 'RGB split', 0, 1),
+      F('fxGlitch', 'Glitch', 0, 1, 0.01, { hint: 'Bands that jump sideways (it moves in a video)' }),
+      F('fxJitter', 'Jitter', 0, 1),
+      F('fxRoll', 'Rolling band', 0, 1),
+      F('fxFlicker', 'Flicker', 0, 1),
+    ]),
+    fsec('texture', 'Texture', [
+      F('fxGrain', 'Grain', 0, 1),
+      F('fxNoise', 'Static', 0, 1),
+      F('fxDust', 'Dust and scratches', 0, 1),
+      F('fxFrame', 'White border', 0, 1),
+    ]),
+    fsec('color', 'Color', [
+      F('fxBright', 'Brightness', -1, 1),
+      F('fxContrast', 'Contrast', -1, 1),
+      F('fxSat', 'Saturation', 0, 2),
+      F('fxHue', 'Hue', -180, 180, 1, { unit: '°' }),
+      F('fxTint', 'Tint', 0, 1),
+      color(store, { path: 'art.fxTintColor', label: 'Tint color', when: (s) => A(s).fxTint > 0 }),
+      F('fxPoster', 'Posterize', 0, 1),
+      toggle(store, { path: 'art.fxInvert', label: 'Invert' }),
+      segmented(store, { path: 'art.fxMirror', label: 'Mirror', options: [{ value: 'none', label: 'Off' }, { value: 'h', label: 'Across' }, { value: 'v', label: 'Down' }, { value: 'quad', label: 'Both' }] }),
+    ]),
+  ];
+  const finishCtl = finishSecs.flatMap((s) => s.controls);
+  const finishReset = button('Reset the finish', { iconName: 'reset', onClick: () => store.setMany(Object.fromEntries(FX_KEYS.map((k) => [`art.${k}`, artDefaults()[k]])), { path: 'art.fx' }) });
+  const finishPane = h('div', { class: 'ed-art-finish' },
+    h('p', { class: 'note' }, 'What goes over the picture last: on top of any style, or on its own.'),
+    finishSecs.map((s) => s.el), finishReset.el);
+
+  // --------------------------------------------------------------------------------------- tabs
+  const TABS = [{ id: 'styles', label: 'Styles' }, { id: 'presets', label: 'Presets' }, { id: 'tune', label: 'Tune' }, { id: 'finish', label: 'Finish' }];
+  let tab = TABS.some((t) => t.id === read(TAB_KEY)) ? read(TAB_KEY) : 'styles';
+  const tabBtns = TABS.map((t) => h('button', { type: 'button', class: 'seg-btn', 'data-t': t.id, onclick: () => setTab(t.id) }, t.label));
+  const panes = { styles: stylesPane.el, presets: presetsPane.el, tune: tuneHost, finish: finishPane };
+  const empty = h('p', { class: 'note ed-art-nomedia' }, 'Open a photo or a video to see every style on it.');
+  const root = h('div', { class: 'ed-art' }, h('div', { class: 'segmented ed-art-tabs' }, tabBtns), empty, Object.values(panes));
+  function setTab(id) {
+    tab = id;
+    write(TAB_KEY, id);
+    tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.t === id));
+    for (const [k, el] of Object.entries(panes)) el.hidden = k !== id;
+    sync(store.state);
+  }
+
+  function sync(s) {
+    const a = A(s);
+    empty.hidden = !!media();
+    tabBtns[2].classList.toggle('dot', !!a.style);
+    tabBtns[3].classList.toggle('dot', fxOn(a));
+    markTiles(s);
+    const st = styleById(a.style);
+    if (tuneFor !== (st ? st.id : '')) {
+      tuneFor = st ? st.id : '';
+      buildTune(st);
+    }
+    if (tab === 'tune') tune?.sync(s);
+    if (tab === 'finish') {
+      for (const c of finishCtl) {
+        const show = !c.when || c.when(s);
+        c.el.hidden = !show;
+        if (show) c.sync?.(s);
+      }
+    }
+    snapLater(s);
+  }
+
+  filter();
+  setTab(tab);
+
+  return {
+    items: [custom(root, { sync })],
+    shown(on) {
+      visible = on;
+      if (on) {
+        if (!thumbs.snap || baseKey(store.state) !== thumbs.base) refreshSnap();
+        else for (const t of byEl.values()) if (!io || t.seen) enqueue(t);
+      }
+    },
+    mediaChanged() {
+      thumbs.snap = null;
+      thumbs.base = '';
+      for (const t of byEl.values()) t.painted = '';
+      if (visible) refreshSnap();
+      sync(store.state);
+    },
+    reset: onReset,
+    presetName: () => presetById(store.state.art.preset)?.name || '',
+  };
+}

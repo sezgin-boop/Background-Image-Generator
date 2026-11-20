@@ -170,7 +170,7 @@ export const COLOR_MODES = [
 /** Everything Stylize keeps in an edit. All flat: numbers, words, switches, and two color lists. */
 export function artDefaults() {
   return {
-    style: '',
+    style: '', preset: '',
     size: 12, detail: 0.5, amount: 1, angle: 0, seed: 0, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5,
     bright: 0, contrast: 0, invert: false, sat: 1,
     colorMode: 'source', ink: '#ffffff', ink2: '#ff3b6b', paper: '#000000',
@@ -205,6 +205,9 @@ export function hydrateArt(raw) {
       if (Array.isArray(v)) d[k] = v.filter((x) => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x)).slice(0, 32);
     } else if (typeof v === typeof d[k] && (typeof v !== 'number' || Number.isFinite(v))) d[k] = typeof v === 'string' ? v.slice(0, 600) : v;
   }
+  // A color that isn't one would draw as nothing.
+  const fresh = artDefaults();
+  for (const k of ['ink', 'ink2', 'paper', 'fxTintColor']) if (!/^#[0-9a-f]{6}$/i.test(d[k])) d[k] = fresh[k];
   return d;
 }
 

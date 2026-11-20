@@ -1,6 +1,7 @@
 // Edit: the page. Open one photo or one video, frame it for where it will be posted, fix its
-// light and color, give it film looks (grain, halation, light leaks, textures, a color grade) and
-// export a picture or an MP4 with sound. Everything happens in the browser: nothing is uploaded.
+// light and color, give it film looks (grain, halation, light leaks, textures, a color grade),
+// turn it into ASCII, pixels, print, paint or glitch art (Stylize) and export a picture or an MP4
+// with sound. Everything happens in the browser: nothing is uploaded.
 
 import { showBoot } from '../ui/boot.js';
 import '../ui/no-zoom.js';
@@ -23,7 +24,11 @@ import { seek } from '../layout/media.js';
 import { Develop, drawEdit } from './engine.js';
 import { CAMERAS, STOCKS, PROFILES, lutList, addLut, removeLut, getLut, cachedLut } from './film.js';
 import { FORMATS, TEXTURE_CHOICES, editDefaults, hydrateEdit, frameAspect, sizeFor } from './model.js';
-import { exportPhoto, exportClip, exportSize, clipSpan, openClip, EDIT_VIDEO_MAX } from './export.js';
+import { exportPhoto, exportClip, exportLoop, exportSize, clipSpan, openClip, EDIT_VIDEO_MAX, ART_MAX_SIDE } from './export.js';
+import { Stylize } from './art/stylize.js';
+import { styleById, artOn, artMoves, artIsPro } from './art/styles.js';
+import { artDefaults } from './art/data.js';
+import { createArtView } from './art/panel.js';
 import { track } from '../track.js';
 
 // Counted for the site's stats (js/track.js).
@@ -208,6 +213,13 @@ async function main() {
   let comparing = false;
   let dirty = true;
   let playing = false;
+  // Stylize draws over the finished picture on a canvas of its own, laid over the first.
+  let sty = null;
+  let styFailed = false;
+  let artTime = 0;
+  let artDrawn = 0;
+  let mediaSerial = 0;
+  const artT0 = performance.now();
 
   const frameBox = h('div', { class: 'ed-frame' }, canvas);
   const pick = h('input', { type: 'file', accept: 'image/*,video/mp4,video/quicktime,video/webm,.mov,.m4v,.heic,.heif', hidden: true });
@@ -293,6 +305,7 @@ async function main() {
     }
     closeMedia();
     media = next;
+    mediaSerial++;
     // A new file starts framed afresh (and a new clip plays whole); the look you made stays.
     store.update((s) => {
       const d = editDefaults();
@@ -391,18 +404,82 @@ async function main() {
   function span() {
     return media?.kind === 'video' ? clipSpan(store.state, media.duration) : null;
   }
-  function draw() {
-    if (!media) return;
+  /** The picture as it is before any style, on the main canvas. Returns false when it couldn't be drawn. */
+  function drawBase(e) {
     const sp = span();
-    const e = comparing ? plain(store.state) : store.state;
     const t = sp ? Math.max(0, (media.el.currentTime - sp.start) / sp.speed) : 0;
     try {
       drawEdit(renderer, develop, media.el, e, { width: view.w, height: view.h, time: t, seconds: sp ? sp.length : 8, still: !sp });
+      return true;
     } catch (err) {
       console.error(err);
+      return false;
     }
   }
-  function frame() {
+  /** The Stylize engine of the preview, made when first needed (and again after a lost graphics context). */
+  function stylizer() {
+    if (styFailed) return null;
+    if (sty && !sty.gl.isContextLost()) return sty;
+    try {
+      const next = new Stylize();
+      next.canvas.className = 'ed-art-canvas';
+      next.canvas.setAttribute('aria-hidden', 'true');
+      next.canvas.addEventListener('webglcontextlost', (ev) => {
+        ev.preventDefault();
+        dirty = true;
+      });
+      sty?.canvas.remove();
+      frameBox.append(next.canvas);
+      sty = next;
+    } catch (err) {
+      console.error(err);
+      styFailed = true;
+      sty = null;
+      toast('Stylize can’t start in this browser: the picture is shown without it.', { error: true, ms: 6000 });
+    }
+    return sty;
+  }
+  /**
+   * The style over the picture. `fresh` hands the engine the picture just drawn; without it the
+   * one it already has is drawn again, a moment later (a photo whose style moves).
+   */
+  function drawArt(e, fresh) {
+    const s = artOn(e.art) ? stylizer() : null;
+    if (s) {
+      const sp = span();
+      // A video's style keeps time with the clip; a photo's runs on the clock, if it moves at all.
+      artTime = sp ? Math.max(0, (media.el.currentTime - sp.start) / sp.speed) : artMoves(e.art) ? (performance.now() - artT0) / 1000 : 1.3;
+      try {
+        s.render(fresh ? canvas : null, e.art, { width: view.w, height: view.h, time: artTime, id: mediaSerial });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    frameBox.classList.toggle('art-on', !!s);
+  }
+  function draw() {
+    if (!media) return;
+    const e = comparing ? plain(store.state) : store.state;
+    if (drawBase(e)) drawArt(e, true);
+  }
+  /** A small square copy of the picture before any style: what the style thumbnails are drawn from. */
+  function snapshot(side) {
+    if (!media || !drawBase(store.state)) return null;
+    const c = document.createElement('canvas');
+    c.width = side;
+    c.height = side;
+    const k = side / Math.min(view.w, view.h);
+    c.getContext('2d').drawImage(canvas, (side - view.w * k) / 2, (side - view.h * k) / 2, view.w * k, view.h * k);
+    dirty = true;
+    return c;
+  }
+  /** The page of a text style as characters (see Stylize.text), from the picture as it is shown. */
+  function artText(opts) {
+    if (!media || !artOn(store.state.art)) return null;
+    draw();
+    return sty && !sty.gl.isContextLost() ? sty.text(opts) : null;
+  }
+  function frame(now) {
     requestAnimationFrame(frame);
     if (media?.kind === 'video' && playing) {
       const sp = span();
@@ -415,8 +492,18 @@ async function main() {
       dirty = true;
       transport.tick();
     }
-    if (!dirty) return;
+    if (!dirty) {
+      // A photo whose style moves (rain, shimmer, signal trouble): only the style is drawn again,
+      // about thirty times a second.
+      const a = store.state.art;
+      if (media && media.kind !== 'video' && !comparing && !document.hidden && now - artDrawn > 30 && artMoves(a)) {
+        artDrawn = now;
+        drawArt(store.state, false);
+      }
+      return;
+    }
     dirty = false;
+    artDrawn = now;
     draw();
   }
   requestAnimationFrame(frame);
@@ -524,7 +611,7 @@ async function main() {
 
   // ================================================================ panels
 
-  const panels = createEditPanels({ store, host: $('panel-views'), rail: $('rail'), media: () => media, onOpen: openPicker, onReset: (sec) => resetSection(sec), redraw: () => (dirty = true) });
+  const panels = createEditPanels({ store, host: $('panel-views'), rail: $('rail'), media: () => media, onOpen: openPicker, onReset: (sec) => resetSection(sec), redraw: () => (dirty = true), isPro, snapshot, artText });
 
   function resetSection(sec) {
     const d = editDefaults();
@@ -537,6 +624,7 @@ async function main() {
       }
       if (sec === 'looks') s.looks = { ...d.looks, map: s.looks.map, mapColors: s.looks.mapColors, mapAmount: s.looks.mapAmount };
       if (sec === 'film') s.film = { ...d.film, camera: s.film.camera };
+      if (sec === 'art') s.art = artDefaults();
       if (sec === 'video') {
         s.video = d.video;
         if (media?.kind === 'video') s.video.end = Math.min(media.duration, EDIT_VIDEO_MAX);
@@ -565,7 +653,7 @@ async function main() {
   $('export').prepend(icon('download', 16));
 
   // ---- Export
-  const exportUi = createEditExport({ store, media: () => media, isPro, pro, account, pause: () => setPlaying(false) });
+  const exportUi = createEditExport({ store, media: () => media, isPro, pro, account, pause: () => setPlaying(false), artTime: () => artTime });
   $('export').addEventListener('click', () => {
     if (!media) {
       toast('Open a photo or a video first');
@@ -640,10 +728,11 @@ const VIEWS = [
   { id: 'film', label: 'Film', icon: 'aperture' },
   { id: 'looks', label: 'Looks', icon: 'sparkles' },
   { id: 'grade', label: 'Grade', icon: 'palette' },
+  { id: 'art', label: 'Stylize', icon: 'brush' },
   { id: 'video', label: 'Video', icon: 'film' },
 ];
 
-function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw }) {
+function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw, isPro, snapshot, artText }) {
   const views = new Map();
   const controls = [];
   let current = '';
@@ -818,6 +907,10 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw })
   ]);
   paintGrid();
 
+  // ---- Stylize: ASCII, pixels, print, drawing, glitch, glass and paint, shown on your own picture
+  const art = createArtView({ store, media, isPro, snapshot, getText: artText });
+  view('art', 'Stylize', art.items);
+
   // ---- Video
   const span = custom(h('p', { class: 'note ed-span' }), {
     sync: (s) => {
@@ -841,11 +934,15 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw })
     const collapse = !id;
     document.body.classList.toggle('left-collapsed', collapse);
     railBtns.forEach((b) => b.classList.toggle('active', !collapse && b.dataset.view === id));
-    if (collapse) return;
+    if (collapse) {
+      art.shown(false);
+      return;
+    }
     current = id;
     for (const [k, el] of views) el.classList.toggle('active', k === id);
     write(VIEW_KEY, id);
     film.shown(id === 'film');
+    art.shown(id === 'art');
   }
   function sync() {
     const s = store.state;
@@ -858,6 +955,7 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw })
   function refresh() {
     railBtns.forEach((b) => b.classList.toggle('dim', b.dataset.view === 'video' && !isVideo()));
     film.mediaChanged();
+    art.mediaChanged();
     sync();
   }
   return { setView, sync, refresh };
@@ -1119,13 +1217,15 @@ function createTransport({ host, store, media, isPlaying, setPlaying, redraw }) 
 
 // ================================================================ export window
 
-function createEditExport({ store, media, isPro, pro, account, pause }) {
-  const prefs = { kind: 'png', long: 0, short: 1080, fps: 30 };
+function createEditExport({ store, media, isPro, pro, account, pause, artTime }) {
+  const prefs = { kind: 'png', long: 0, short: 1080, fps: 30, seconds: 5 };
   let busy = false;
   let abort = null;
   const kindSeg = h('div', { class: 'segmented' });
   const sizeSeg = h('div', { class: 'segmented wrap' });
   const fpsSeg = h('div', { class: 'segmented' });
+  const lenSeg = h('div', { class: 'segmented' });
+  const lenRow = h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Length'), lenSeg);
   const sizeRow = h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Size'), sizeSeg);
   const fpsRow = h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'Frames a second'), fpsSeg);
   const how = h('p', { class: 'note' });
@@ -1136,7 +1236,7 @@ function createEditExport({ store, media, isPro, pro, account, pause }) {
   const closeBtn = h('button', { type: 'button', class: 'icon-btn ed-x-close', 'aria-label': 'Close', onclick: () => close() }, icon('close', 16));
   const dlg = h('div', { class: 'ed-x glass', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Export' },
     closeBtn, h('h2', { class: 'ed-x-title' }, 'Export'),
-    h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'As'), kindSeg), sizeRow, fpsRow, how, quota, bar, goBtn, cancelBtn);
+    h('div', { class: 'ctl ctl-seg' }, h('label', { class: 'ctl-label' }, 'As'), kindSeg), sizeRow, fpsRow, lenRow, how, quota, bar, goBtn, cancelBtn);
   const back = h('div', { class: 'ed-x-back', hidden: true, onclick: (e) => e.target === back && !busy && close() }, dlg);
   document.body.append(back);
   goBtn.addEventListener('click', () => run());
@@ -1152,10 +1252,16 @@ function createEditExport({ store, media, isPro, pro, account, pause }) {
     const m = media();
     if (!m || back.hidden) return;
     const video = m.kind === 'video';
+    const e = store.state;
+    const styled = artOn(e.art);
+    // A photo whose style moves can be kept moving: a short MP4 that loops.
+    const moving = !video && styled && artMoves(e.art);
     if (video && prefs.kind !== 'mp4' && !prefs.kindChosen) prefs.kind = 'mp4';
     if (!video && prefs.kind === 'mp4') prefs.kind = 'png';
+    if (prefs.kind === 'loop' && !moving) prefs.kind = 'png';
     seg(kindSeg, [
       ...(video ? [{ value: 'mp4', label: 'Video (MP4)' }] : []),
+      ...(moving ? [{ value: 'loop', label: 'Loop (MP4)', title: 'A short video of the style moving' }] : []),
       { value: 'png', label: video ? 'Picture (PNG)' : 'PNG' },
       { value: 'jpg', label: video ? 'Picture (JPG)' : 'JPG' },
     ], prefs.kind, (v) => {
@@ -1163,8 +1269,9 @@ function createEditExport({ store, media, isPro, pro, account, pause }) {
       prefs.kindChosen = true;
       render();
     });
-    const e = store.state;
-    if (prefs.kind === 'mp4') {
+    lenRow.hidden = prefs.kind !== 'loop';
+    if (prefs.kind === 'mp4' || prefs.kind === 'loop') {
+      const loop = prefs.kind === 'loop';
       const opts = [720, 1080, 1440, 2160].map((s) => ({ value: s, label: s === 2160 ? '4K' : `${s}p`, locked: s > 1080 && !isPro(), why: 'Pro exports videos at 1440p and 4K.' }));
       // At most the clip's own size unless you pick bigger (a 720p phone clip isn't blown up).
       if (!prefs.shortChosen) prefs.short = [720, 1080, 1440, 2160].filter((s) => s <= Math.max(720, Math.min(m.w, m.h)) && (isPro() || s <= 1080)).pop();
@@ -1173,20 +1280,28 @@ function createEditExport({ store, media, isPro, pro, account, pause }) {
       seg(fpsSeg, [24, 30, 60].map((f) => ({ value: f, label: String(f), locked: f > 30 && !isPro(), why: 'Pro exports videos at 60 frames a second.' })), prefs.fps, (v) => { prefs.fps = v; render(); });
       fpsRow.hidden = false;
       const s = exportSize(e, m.w, m.h, { short: prefs.short });
-      const sp = clipSpan(e, m.duration);
-      const sound = !e.video.muted && e.video.volume > 0;
-      how.textContent = `An MP4, ${s.width} × ${s.height}, ${sp.length.toFixed(1)} seconds at ${prefs.fps} frames a second${sound ? ', with its sound' : ', without sound'}. It is made frame by frame, so it can take a little while.`;
+      if (loop) {
+        if (!isPro() && prefs.seconds > 8) prefs.seconds = 8;
+        seg(lenSeg, [3, 5, 8, 12, 20].map((n) => ({ value: n, label: `${n} s`, locked: n > 8 && !isPro(), why: 'Pro exports loops of 12 and 20 seconds.' })), prefs.seconds, (v) => { prefs.seconds = v; render(); });
+        how.textContent = `An MP4 of your photo with the style moving, ${s.width} × ${s.height}, ${prefs.seconds} seconds at ${prefs.fps} frames a second. It is made frame by frame, so it can take a little while.`;
+      } else {
+        const sp = clipSpan(e, m.duration);
+        const sound = !e.video.muted && e.video.volume > 0;
+        how.textContent = `An MP4, ${s.width} × ${s.height}, ${sp.length.toFixed(1)} seconds at ${prefs.fps} frames a second${sound ? ', with its sound' : ', without sound'}. It is made frame by frame, so it can take a little while.`;
+      }
     } else {
       const own = Math.max(m.w, m.h);
-      const cap = isPro() ? 8192 : FREE_IMAGE_SIDE;
+      // With a style on, pictures go up to 4096 pixels a side: more asks too much of a phone's graphics chip.
+      const cap = Math.min(isPro() ? 8192 : FREE_IMAGE_SIDE, styled ? ART_MAX_SIDE : 8192);
       const full = Math.min(cap, Math.max(1080, own));
       const sizes = [...new Set([1080, 2160, full].filter((x) => x <= full))].sort((a, b) => a - b);
       if (!prefs.long || !sizes.includes(prefs.long)) prefs.long = full;
       seg(sizeSeg, sizes.map((v) => ({ value: v, label: v === full ? `Full (${v})` : `${v}` })), prefs.long, (v) => { prefs.long = v; render(); });
       fpsRow.hidden = true;
       const s = exportSize(e, m.w, m.h, { long: prefs.long });
-      how.textContent = `A ${prefs.kind.toUpperCase()} picture, ${s.width} × ${s.height}${video ? ', of the frame you are on' : ''}.`;
+      how.textContent = `A ${prefs.kind.toUpperCase()} picture, ${s.width} × ${s.height}${video ? ', of the frame you are on' : ''}${styled && e.art.bg === 'clear' && prefs.kind === 'png' ? ', see-through where the style leaves it empty' : ''}.`;
     }
+    if (styled && artIsPro(e.art) && !isPro()) how.textContent += ` “${styleById(e.art.style).name}” is a Pro style: exporting with it needs Pro.`;
     let q = '';
     if (!isPro() && account) {
       if (account.enabled && !account.signedIn) q = `Sign in to export: ${FREE_EXPORTS_DAY} free exports a day, no watermark.`;
@@ -1241,7 +1356,11 @@ function createEditExport({ store, media, isPro, pro, account, pause }) {
     const m = media();
     if (!m || busy) return;
     const e = JSON.parse(JSON.stringify(store.state));
-    const video = prefs.kind === 'mp4';
+    const video = prefs.kind === 'mp4' || prefs.kind === 'loop';
+    if (artOn(e.art) && artIsPro(e.art) && !isPro()) {
+      pro?.upgrade(`“${styleById(e.art.style).name}” is a Pro style. Go Pro to export with it, or pick another style.`);
+      return;
+    }
     const ticket = await reserve(video ? 'video' : 'image');
     if (!ticket) return;
     busy = true;
@@ -1252,12 +1371,15 @@ function createEditExport({ store, media, isPro, pro, account, pause }) {
     let saved = false;
     try {
       let out;
-      if (video) {
+      if (prefs.kind === 'loop') {
+        const s = exportSize(e, m.w, m.h, { short: prefs.short });
+        out = await exportLoop(m.el, e, { ...s, fps: prefs.fps, seconds: prefs.seconds, onProgress: setProgress, signal: abort.signal });
+      } else if (video) {
         const s = exportSize(e, m.w, m.h, { short: prefs.short });
         out = await exportClip(m.url, m.file, e, { ...s, fps: prefs.fps, onProgress: setProgress, signal: abort.signal });
       } else {
         const s = exportSize(e, m.w, m.h, { long: prefs.long });
-        out = await exportPhoto(m.el, e, { ...s, format: prefs.kind });
+        out = await exportPhoto(m.el, e, { ...s, format: prefs.kind, artTime: artTime() });
         setProgress(1);
       }
       saved = await downloadBlob(out.blob, `${name}-hueloop.${out.ext}`);

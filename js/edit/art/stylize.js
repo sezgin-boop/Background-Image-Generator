@@ -363,11 +363,15 @@ export class Stylize {
     }
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.bindTexture(gl.TEXTURE_2D, this.srcTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    this.srcW = source.videoWidth || source.naturalWidth || source.width || w;
-    this.srcH = source.videoHeight || source.naturalHeight || source.height || h;
+    // No source: the picture handed over last time is drawn again (only the time has moved on).
+    if (source) {
+      gl.bindTexture(gl.TEXTURE_2D, this.srcTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      this.srcW = source.videoWidth || source.naturalWidth || source.width || w;
+      this.srcH = source.videoHeight || source.naturalHeight || source.height || h;
+      this.hasSrc = true;
+    } else if (!this.hasSrc) return this.canvas;
     const style = styleById(art.style);
     const px = scale > 0 ? scale : Math.min(w, h) / 1080;
     const size = Math.max(1, art.size * px);
@@ -403,7 +407,13 @@ export class Stylize {
       const p = this._prog('post');
       gl.bindTexture(gl.TEXTURE_2D, this.a.tex);
       gl.generateMipmap(gl.TEXTURE_2D);
-      if (p) {
+      if (!p) {
+        // The finish can't be drawn here: the style is shown without it rather than not at all.
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.a.fbo);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      } else {
         this._use(p);
         this._t('u_a', this.a.tex);
         this._f('u_res', w, h);

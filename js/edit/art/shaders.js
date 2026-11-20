@@ -351,14 +351,14 @@ void main() {
   if (u_fx[4].w > 0.0) uv.y = fract(uv.y + t * 0.12 * u_fx[4].w + 0.015 * u_fx[4].w * sin(t * 3.0));
   float row = floor(uv.y * u_res.y / max(2.0 * u_px, 1.0));
   if (u_fx[3].x > 0.0) uv.x += (hash(vec2(row, floor(t * 24.0))) - 0.5) * 0.008 * u_fx[3].x;
-  float gl_ = u_fx[2].w;
-  if (gl_ > 0.0) {
+  float glt = u_fx[2].w;
+  if (glt > 0.0) {
     float tick = floor(t * 9.0);
     float band = floor(uv.y * (6.0 + 22.0 * hash1(tick)));
-    float on = step(1.0 - 0.3 * gl_, hash(vec2(band, tick)));
-    uv.x += on * (hash(vec2(band, tick + 3.0)) - 0.5) * 0.16 * gl_;
-    float blk = step(1.0 - 0.06 * gl_, hash(floor(uv * vec2(9.0, 14.0)) + tick));
-    uv += blk * (vec2(hash(vec2(tick, 1.0)), hash(vec2(tick, 2.0))) - 0.5) * 0.08 * gl_;
+    float on = step(1.0 - 0.3 * glt, hash(vec2(band, tick)));
+    uv.x += on * (hash(vec2(band, tick + 3.0)) - 0.5) * 0.16 * glt;
+    float blk = step(1.0 - 0.06 * glt, hash(floor(uv * vec2(9.0, 14.0)) + tick));
+    uv += blk * (vec2(hash(vec2(tick, 1.0)), hash(vec2(tick, 2.0))) - 0.5) * 0.08 * glt;
   }
   // Big square pixels.
   if (u_fx[3].y > 0.0) {
@@ -368,7 +368,7 @@ void main() {
   float lod = u_fx[4].x > 0.0 ? u_fx[4].x * 6.0 : 0.0;
   // Color fringes (from the middle outward) and the three colors pulled apart sideways.
   vec2 dirC = (uv - 0.5) * u_fx[0].z * 0.03;
-  vec2 dirS = vec2(u_fx[0].w * 0.012 * (1.0 + 0.6 * gl_ * hash1(floor(t * 9.0))), 0.0);
+  vec2 dirS = vec2(u_fx[0].w * 0.012 * (1.0 + 0.6 * glt * hash1(floor(t * 9.0))), 0.0);
   vec4 A = pick(uv, lod);
   vec3 c = A.rgb;
   if (u_fx[0].z > 0.0 || u_fx[0].w > 0.0) {

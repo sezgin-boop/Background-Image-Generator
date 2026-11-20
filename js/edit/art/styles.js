@@ -3,7 +3,7 @@
 // 'edges': see CONTROLS in data.js), one of the panel's own parts ('chars', 'font', 'colors',
 // 'bg', 'algo', 'text'), or one of the style's four own settings: P(1, 'Label', min, max, hint).
 
-import { artDefaults, STYLE_KEYS } from './data.js';
+import { artDefaults, STYLE_KEYS, fxOn } from './data.js';
 
 export const FAMILIES = [
   { id: 'text', label: 'Text' },
@@ -282,9 +282,20 @@ export function withStyle(art, id) {
   return next;
 }
 
+/** True when Stylize changes the picture at all: a style, or some of the finish on its own. */
+export const artOn = (art) => !!art && (!!styleById(art.style) || fxOn(art));
+
 /** True when the picture moves on its own with these settings (so the preview keeps drawing). */
 export function artMoves(art) {
+  if (!artOn(art)) return false;
   const st = styleById(art.style);
-  if (!st) return false;
-  return art.anim !== 'none' || !!st.moves || art.fxGlitch > 0 || art.fxJitter > 0 || art.fxRoll > 0 || art.fxFlicker > 0 || art.fxInterlace > 0 || art.fxGrain > 0 || art.fxNoise > 0 || art.fxDust > 0;
+  const anim = st && ANIM_PROGS.includes(st.prog) && art.anim !== 'none';
+  const own = !!st?.moves && art.animSpeed > 0;
+  return anim || own || art.fxGlitch > 0 || art.fxJitter > 0 || art.fxRoll > 0 || art.fxFlicker > 0;
 }
+
+/** The families of style whose cells can shimmer, wave, rain… (the Animation settings). */
+export const ANIM_PROGS = ['glyph', 'cell', 'shape'];
+
+/** True when exporting these settings needs Pro (the style is a Pro one). */
+export const artIsPro = (art) => !!styleById(art.style)?.pro;
