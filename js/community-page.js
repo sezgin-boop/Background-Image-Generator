@@ -27,7 +27,22 @@ function setMeta(title, description, image) {
 }
 
 /** A preset's card: its picture (opening its page), its name, its creator and its numbers. */
+/** A picture made in Edit and shared: the wall's own card, at the picture's own shape. */
+function madeCard(p, { creator = true } = {}) {
+  return `<article class="cmp-made" style="--ar:${p.w} / ${p.h}">
+    <a class="cmp-made-pic" href="${presetUrl(p.id)}" aria-label="${esc(p.name)}">
+      <img src="${imgUrl(p.id)}?v=${p.updated || p.created}" alt="" loading="lazy" decoding="async">
+      <span class="cmp-made-try"><span>Try this look</span></span>
+    </a>
+    <div class="cmp-made-row">
+      ${creator && p.creator ? `<a class="cmp-card-by" href="${creatorUrl(p.creator.handle)}">${avatarHtml(p.creator, 20)}<span>by @${esc(p.creator.handle)}</span></a>` : `<span class="cmp-card-by muted">${esc(p.name)}</span>`}
+      <span class="cmp-likes">${heart(13)}${count(p.likes)}</span>
+    </div>
+  </article>`;
+}
+
 function card(p, { creator = true } = {}) {
+  if (p.tag === 'made') return madeCard(p, { creator });
   const tall = p.h > p.w;
   return `<article class="cmp-card${tall ? ' tall' : ''}">
     <a class="cmp-thumb" href="${presetUrl(p.id)}" aria-label="${esc(p.name)}">
@@ -85,6 +100,23 @@ async function home() {
       <h2 id="cmp-creators-h">Creators to follow</h2>
       <div class="cmp-creator-row" id="cmp-creator-row"></div>
     </section>
+    <section class="cmp-wall" id="wall" aria-labelledby="cmp-wall-h">
+      <div class="cmp-wall-head">
+        <div>
+          <p class="eyebrow">Made with Hueloop</p>
+          <h2 id="cmp-wall-h">The wall</h2>
+          <p>Photos and videos people turned into something else in Edit, and shared. Tap one to see it, and try its look on your own photo.</p>
+        </div>
+        <a class="btn btn-light" href="/edit" data-track="community_wall_make">Make your own ${arrow}</a>
+      </div>
+      <div class="cmp-wall-grid" id="cmp-wall-grid"></div>
+      <div class="cmp-wall-empty" id="cmp-wall-empty" hidden>
+        <b>Be the first on the wall.</b>
+        <span>Open a photo in Edit, pick a look, and press <b>Share</b>. It appears here with your name and your links.</span>
+        <a class="btn btn-glass" href="/edit?sample=car&preset=light-letters">Try it on a photo ${arrow}</a>
+      </div>
+      <button class="btn btn-glass cmp-more" id="cmp-wall-more" type="button" hidden>Show more</button>
+    </section>
     <section id="browse" class="cmp-browse" aria-label="Browse community presets">
       <div class="cmp-controls">
         <div class="cmp-tabs" role="tablist" aria-label="Sort">
@@ -104,6 +136,22 @@ async function home() {
       </div>
       <a class="btn btn-light" href="/studio?community=publish" data-track="community_cta_publish">Start creating ${arrow}</a>
     </section>`;
+  // The wall: pictures made in Edit, newest first.
+  const wallGrid = $('#cmp-wall-grid');
+  let wallCount = 0;
+  const loadWall = async () => {
+    try {
+      const d = await communityGet('', { kind: 'made', sort: 'new', offset: wallCount || '' });
+      wallGrid.insertAdjacentHTML('beforeend', d.items.map((p) => madeCard(p)).join(''));
+      wallCount += d.items.length;
+      $('#cmp-wall-empty').hidden = wallCount > 0;
+      $('#cmp-wall-more').hidden = !d.more;
+    } catch {
+      $('#cmp-wall-empty').hidden = wallCount > 0;
+    }
+  };
+  $('#cmp-wall-more').addEventListener('click', loadWall);
+  loadWall();
   const grid = $('#cmp-grid');
   const sync = () => {
     view.querySelectorAll('[data-sort]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sort === sort)));
@@ -233,7 +281,11 @@ async function creator(handle) {
     <section aria-label="${esc(c.name)}’s presets">
       <h2 class="cmp-h2">Presets <span>${data.items.length}</span></h2>
       ${data.items.length ? `<div class="cmp-grid">${data.items.map((p) => card(p, { creator: false })).join('')}</div>` : '<p class="cmp-empty">Nothing published yet.</p>'}
-    </section>`;
+    </section>
+    ${data.made?.length ? `<section aria-label="Made in Edit by ${esc(c.name)}">
+      <h2 class="cmp-h2">Made in Edit <span>${data.made.length}</span></h2>
+      <div class="cmp-wall-grid">${data.made.map((p) => madeCard(p, { creator: false })).join('')}</div>
+    </section>` : ''}`;
   $('#cmp-share').addEventListener('click', () => share(location.href, `${c.name} on Hueloop`));
   track('view_community_creator');
 }
@@ -249,7 +301,9 @@ async function preset(id) {
   }
   const p = data.preset;
   const c = p.creator;
-  setMeta(`${p.name} by ${c.name} · Hueloop community`, p.description || `${p.name}, an animated background preset by ${c.name} (@${c.handle}). Open it in the Hueloop studio and make it yours.`, imgUrl(p.id));
+  const made = p.tag === 'made';
+  if (made) setMeta(`${p.name} by ${c.name} · Made with Hueloop`, p.description || `${p.name}, made in Hueloop Edit by ${c.name} (@${c.handle}). Try its look on your own photo.`, imgUrl(p.id));
+  else setMeta(`${p.name} by ${c.name} · Hueloop community`, p.description || `${p.name}, an animated background preset by ${c.name} (@${c.handle}). Open it in the Hueloop studio and make it yours.`, imgUrl(p.id));
   view.innerHTML = `
     <nav class="cmp-crumbs" aria-label="Breadcrumb"><a href="/community">Community</a><span>›</span><a href="${creatorUrl(c.handle)}">@${esc(c.handle)}</a><span>›</span><span>${esc(p.name)}</span></nav>
     <article class="cmp-detail">
@@ -258,15 +312,15 @@ async function preset(id) {
         ${p.pro ? '<span class="cm-pro">PRO</span>' : ''}
       </figure>
       <div class="cmp-info">
-        <p class="eyebrow">${esc(tagLabel(p.tag))}${p.motion ? ' · Animated' : ' · Still'}</p>
+        <p class="eyebrow">${made ? 'Made in Edit' : `${esc(tagLabel(p.tag))}${p.motion ? ' · Animated' : ' · Still'}`}</p>
         <h1>${esc(p.name)}</h1>
         ${p.description ? `<p class="cmp-desc">${esc(p.description)}</p>` : ''}
         <div class="cmp-actions">
-          <a class="btn btn-light" href="${studioUrl(p.id)}" data-track="community_open_studio">${play} Open in the studio</a>
+          ${made ? `<a class="btn btn-light" href="/edit?look=${encodeURIComponent(p.id)}" data-track="community_try_look">${play} Try this look on your photo</a>` : `<a class="btn btn-light" href="${studioUrl(p.id)}" data-track="community_open_studio">${play} Open in the studio</a>`}
           <button type="button" class="btn btn-glass cmp-like" id="cmp-like" aria-pressed="false">${heart(16)}<span>${count(p.likes)}</span></button>
           <button type="button" class="btn btn-glass" id="cmp-share" aria-label="Share">Share</button>
         </div>
-        <p class="cmp-meta"><span>${count(p.uses)} uses</span><span>${esc(ago(p.created))}</span>${p.pro ? '<span>Uses Pro looks: free exports carry a small watermark</span>' : '<span>Free to use</span>'}</p>
+        <p class="cmp-meta"><span>${count(p.uses)} uses</span><span>${esc(ago(p.created))}</span>${made ? (p.pro ? '<span>Its look uses a Pro style</span>' : '<span>Its look is free to use</span>') : p.pro ? '<span>Uses Pro looks: free exports carry a small watermark</span>' : '<span>Free to use</span>'}</p>
         <a class="cmp-maker" href="${creatorUrl(c.handle)}">
           ${avatarHtml(c, 56)}
           <span class="cmp-maker-text"><span class="cmp-maker-label">Made by</span><b>${esc(c.name)}</b><span class="cmp-handle">@${esc(c.handle)}</span></span>
@@ -331,7 +385,7 @@ async function preset(id) {
   });
   // More from the same creator.
   communityGet(`creator/${encodeURIComponent(c.handle)}`).then((d) => {
-    const others = d.items.filter((x) => x.id !== p.id).slice(0, 8);
+    const others = [...(made ? d.made || [] : []), ...d.items, ...(made ? [] : d.made || [])].filter((x) => x.id !== p.id).slice(0, 8);
     if (!others.length) return;
     $('#cmp-more-from').hidden = false;
     $('#cmp-more-grid').innerHTML = others.map((x) => card(x, { creator: false })).join('');

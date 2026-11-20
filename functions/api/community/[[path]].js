@@ -6,6 +6,7 @@
 //
 // Endpoints:
 //   GET    /api/community?sort=trending|new|top&tag=&q=&offset=   presets (public)
+//   GET    /api/community?kind=made&sort=…   pictures people made in Edit and shared, with their look (public)
 //   GET    /api/community/p/<id>             one preset with its design and creator (public)
 //   GET    /api/community/img/<id>           its picture (public)
 //   GET    /api/community/avatar/<handle>    a creator's picture (public)
@@ -14,6 +15,8 @@
 //   GET    /api/community/me                 your profile, your presets and the ones you liked (signed in)
 //   PUT    /api/community/me                 {handle, name, bio, links, avatar?} (signed in)
 //   POST   /api/community                    {name, description, tag, data, thumb, w, h, pro, base} (signed in)
+//                                            with kind: 'made', a picture made in Edit: thumb is the picture itself,
+//                                            data its look ("e=" + the Stylize settings), base the style's id
 //   PATCH  /api/community/p/<id>             {name, description, tag} (yours)
 //   DELETE /api/community/p/<id>             (yours)
 //   POST   /api/community/p/<id>/like        {on} (signed in)
@@ -60,6 +63,9 @@ const PUBLISH_PER_DAY = 10;
 const MAX_PER_CREATOR = 300;
 const REPORTS_TO_HIDE = 3;
 const PAGE = 30;
+// Pictures made in Edit and shared (the wall) are kept in the same table under this tag: they are
+// never listed with the studio's presets, which open as designs.
+export const MADE = 'made';
 export const TAGS = ['gradient', 'glow', 'glass', 'grain', 'flowers', 'cosmic', 'texture', 'pattern', 'minimal', 'dark', 'pastel', 'vivid', 'other'];
 // Names a creator can't take: they'd look like the site's own.
 const RESERVED = new Set(['hueloop', 'admin', 'official', 'support', 'team', 'staff', 'mod', 'moderator', 'community', 'help', 'studio', 'layouts', 'stats', 'api', 'about', 'new', 'top', 'trending', 'me']);
@@ -153,9 +159,10 @@ async function list(db, url) {
   const tag = TAGS.includes(url.searchParams.get('tag')) ? url.searchParams.get('tag') : '';
   const q = clean(url.searchParams.get('q') || '', 40).toLowerCase();
   const offset = Math.max(0, Math.min(3000, parseInt(url.searchParams.get('offset'), 10) || 0));
-  const where = [LIVE];
+  const made = url.searchParams.get('kind') === MADE;
+  const where = [LIVE, made ? `p.tag = '${MADE}'` : `p.tag != '${MADE}'`];
   const args = [];
-  if (tag) {
+  if (tag && !made) {
     where.push('p.tag = ?');
     args.push(tag);
   }
@@ -172,7 +179,7 @@ async function list(db, url) {
   const { results } = await db.prepare(`SELECT ${LIST_FIELDS} FROM community p JOIN creators c ON c.user_id = p.user_id WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ? OFFSET ?`)
     .bind(...args, PAGE + 1, offset).all();
   const rows = results || [];
-  const total = offset ? null : (await db.prepare(`SELECT COUNT(*) AS n FROM community p JOIN creators c ON c.user_id = p.user_id WHERE ${LIVE}`).first())?.n || 0;
+  const total = offset ? null : (await db.prepare(`SELECT COUNT(*) AS n FROM community p JOIN creators c ON c.user_id = p.user_id WHERE ${LIVE} AND p.tag ${made ? '=' : '!='} '${MADE}'`).first())?.n || 0;
   return json({ ok: true, items: rows.slice(0, PAGE).map(rowOut), more: rows.length > PAGE, total }, 200, { 'Cache-Control': 'public, max-age=60' });
 }
 
@@ -211,9 +218,11 @@ async function creatorPage(db, handle) {
   const c = await db.prepare('SELECT * FROM creators WHERE handle = ?').bind(handle).first();
   if (!c || c.hidden) return json({ ok: false, error: 'There’s no creator called @' + handle + '.' }, 404);
   const { results } = await db.prepare(`SELECT ${LIST_FIELDS} FROM community p JOIN creators c ON c.user_id = p.user_id WHERE ${LIVE} AND p.user_id = ? ORDER BY p.created DESC LIMIT 300`).bind(c.user_id).all();
-  const items = (results || []).map(rowOut);
-  const totals = items.reduce((t, p) => ({ likes: t.likes + p.likes, uses: t.uses + p.uses }), { likes: 0, uses: 0 });
-  return json({ ok: true, creator: { ...creatorOut(c), presets: items.length, ...totals }, items }, 200, { 'Cache-Control': 'public, max-age=60' });
+  const all = (results || []).map(rowOut);
+  const items = all.filter((p) => p.tag !== MADE);
+  const made = all.filter((p) => p.tag === MADE);
+  const totals = all.reduce((t, p) => ({ likes: t.likes + p.likes, uses: t.uses + p.uses }), { likes: 0, uses: 0 });
+  return json({ ok: true, creator: { ...creatorOut(c), presets: items.length, ...totals }, items, made }, 200, { 'Cache-Control': 'public, max-age=60' });
 }
 
 // Uses: counted per connection at most once a minute per preset, kept in this worker's memory only.
@@ -235,8 +244,10 @@ async function me(db, user) {
   const c = await db.prepare('SELECT * FROM creators WHERE user_id = ?').bind(user.id).first();
   const { results } = await db.prepare('SELECT id, name, description, tag, base, pro, motion, w, h, likes, uses, created, updated, status FROM community WHERE user_id = ? ORDER BY created DESC LIMIT 300').bind(user.id).all();
   const liked = await db.prepare('SELECT preset_id FROM community_likes WHERE user_id = ? ORDER BY created DESC LIMIT 500').bind(user.id).all();
-  const items = (results || []).map((p) => ({ ...presetOut(p, c), status: p.status }));
-  return json({ ok: true, creator: c ? { ...creatorOut(c), hidden: !!c.hidden } : null, items, liked: (liked.results || []).map((r) => r.preset_id) });
+  const all = (results || []).map((p) => ({ ...presetOut(p, c), status: p.status }));
+  const items = all.filter((p) => p.tag !== MADE);
+  const made = all.filter((p) => p.tag === MADE);
+  return json({ ok: true, creator: c ? { ...creatorOut(c), hidden: !!c.hidden } : null, items, made, liked: (liked.results || []).map((r) => r.preset_id) });
 }
 
 async function saveProfile(db, user, body) {
@@ -283,9 +294,10 @@ async function publish(db, user, body) {
   const name = clean(body.name, 40);
   if (name.length < 2) return json({ ok: false, field: 'name', error: 'Please give it a name.' }, 400);
   const description = clean(body.description, 240);
-  const tag = TAGS.includes(body.tag) ? body.tag : 'other';
-  const data = typeof body.data === 'string' && body.data.length <= MAX_DATA && /^[sj]=[A-Za-z0-9_-]+$/.test(body.data) ? body.data : '';
-  if (!data) return json({ ok: false, error: 'This design can’t be published (it may be too big).' }, 400);
+  const made = body.kind === MADE;
+  const tag = made ? MADE : TAGS.includes(body.tag) ? body.tag : 'other';
+  const data = typeof body.data === 'string' && body.data.length <= MAX_DATA && (made ? /^e=[A-Za-z0-9_-]+$/ : /^[sj]=[A-Za-z0-9_-]+$/).test(body.data) ? body.data : '';
+  if (!data) return json({ ok: false, error: made ? 'This picture can’t be shared (its settings may be too big).' : 'This design can’t be published (it may be too big).' }, 400);
   const thumb = picture(body.thumb, MAX_THUMB);
   const w = Math.round(Number(body.w));
   const h = Math.round(Number(body.h));
@@ -293,21 +305,22 @@ async function publish(db, user, body) {
   const base = typeof body.base === 'string' && /^[a-z0-9][a-z0-9-]{1,59}$/.test(body.base) ? body.base : '';
   if (await throttled(db, `community:${user.id}`, PUBLISH_PER_DAY, 864e5)) return json({ ok: false, error: `You can publish ${PUBLISH_PER_DAY} a day. Try again tomorrow.` }, 429);
   const count = await db.prepare("SELECT COUNT(*) AS n FROM community WHERE user_id = ? AND status != 'removed'").bind(user.id).first();
-  if ((count?.n || 0) >= MAX_PER_CREATOR) return json({ ok: false, error: `You have ${MAX_PER_CREATOR} presets published. Delete one to publish another.` }, 429);
+  if ((count?.n || 0) >= MAX_PER_CREATOR) return json({ ok: false, error: `You have ${MAX_PER_CREATOR} things published. Delete one to publish another.` }, 429);
   const id = newId();
   const t = Date.now();
   await db.prepare('INSERT INTO community (id, user_id, created, updated, name, description, tag, base, pro, motion, data, thumb, thumb_mime, w, h) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, user.id, t, t, name, description, tag, base, body.pro ? 1 : 0, body.motion === false ? 0 : 1, data, thumb.b64, thumb.mime, w, h).run();
+    .bind(id, user.id, t, t, name, description, tag, base, body.pro ? 1 : 0, made || body.motion === false ? 0 : 1, data, thumb.b64, thumb.mime, w, h).run();
   return json({ ok: true, id, url: `/community/p/${id}` });
 }
 
 async function edit(db, user, id, body) {
-  const p = await db.prepare('SELECT user_id FROM community WHERE id = ?').bind(id).first();
+  const p = await db.prepare('SELECT user_id, tag FROM community WHERE id = ?').bind(id).first();
   if (!p || p.user_id !== user.id) return json({ ok: false, error: 'Not found.' }, 404);
   const name = clean(body.name, 40);
   if (name.length < 2) return json({ ok: false, field: 'name', error: 'Please give it a name.' }, 400);
+  // (A shared picture stays a shared picture.)
   await db.prepare('UPDATE community SET name = ?, description = ?, tag = ?, updated = ? WHERE id = ?')
-    .bind(name, clean(body.description, 240), TAGS.includes(body.tag) ? body.tag : 'other', Date.now(), id).run();
+    .bind(name, clean(body.description, 240), p.tag === MADE ? MADE : TAGS.includes(body.tag) ? body.tag : 'other', Date.now(), id).run();
   return json({ ok: true });
 }
 

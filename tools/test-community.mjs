@@ -122,6 +122,31 @@ r = await call(`img/${violet}`);
 check(r.status === 200 && r.headers.get('Content-Type') === 'image/jpeg', 'its picture is served');
 r = await call('avatar/ana.makes');
 check(r.status === 200 && r.headers.get('Content-Type') === 'image/webp', 'the creator’s picture is served');
+
+// ---- The wall: pictures made in Edit and shared (kind "made")
+r = await call('', { method: 'POST', body: { kind: 'made', name: 'Neon rider', data: 's=abc', thumb: THUMB, w: 900, h: 1100 }, sid: ana });
+check(r.status === 400, 'a shared picture needs a look (e=…), not a design');
+r = await call('', { method: 'POST', body: { kind: 'made', name: 'Neon rider', description: 'Light letters on my car', tag: 'glow', data: 'e=eyJzdHlsZSI6ImFzY2lpIn0', thumb: THUMB, w: 900, h: 1100, base: 'ascii-color' }, sid: ana });
+check(r.data.ok && /^[a-f0-9]{12}$/.test(r.data.id), 'a picture made in Edit is shared');
+const madeId = r.data.id;
+r = await call('?sort=new');
+check(r.data.items.length === 2 && r.data.total === 2 && !r.data.items.some((p) => p.id === madeId), 'it is not listed with the studio’s presets');
+r = await call('?kind=made&sort=new');
+check(r.data.items.length === 1 && r.data.items[0].id === madeId && r.data.items[0].tag === 'made' && r.data.total === 1 && r.data.items[0].motion === false, 'the wall lists it, with its maker');
+r = await call('?kind=made&tag=glass');
+check(r.data.items.length === 1, 'a collection filter doesn’t apply to the wall');
+r = await call(`p/${madeId}`);
+check(r.data.preset.tag === 'made' && r.data.preset.data === 'e=eyJzdHlsZSI6ImFzY2lpIn0', 'one shared picture comes with its look');
+r = await call('creator/ana.makes');
+check(r.data.items.every((p) => p.tag !== 'made') && r.data.made.length === 1 && r.data.made[0].id === madeId, 'a creator’s page keeps presets and shared pictures apart');
+r = await call('me', { sid: ana });
+check(r.data.items.every((p) => p.tag !== 'made') && r.data.made.length === 1, 'and so does your own list');
+r = await call(`p/${madeId}`, { method: 'PATCH', body: { name: 'Neon rider II', tag: 'glass' }, sid: ana });
+r = await call(`p/${madeId}`);
+check(r.data.preset.name === 'Neon rider II' && r.data.preset.tag === 'made', 'renaming one keeps it on the wall');
+r = await call(`p/${madeId}`, { method: 'DELETE', sid: ana });
+r = await call('?kind=made');
+check(r.data.items.length === 0, 'and it can be taken down');
 r = await call('creator/ana.makes');
 check(r.data.creator.name === 'Ana Lima' && r.data.items.length === 1, 'a creator’s page lists their presets');
 
