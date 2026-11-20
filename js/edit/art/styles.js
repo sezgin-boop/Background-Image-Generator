@@ -168,17 +168,18 @@ dr(12, 'charcoal', 'Charcoal', { size: 12, p1: 0.5, p2: 0.6, p3: 1, ink: '#19181
 dr(13, 'xray', 'X-ray', { size: 8, p1: 0.4, p2: 0.4, ink: '#cfeaff', paper: '#020810' }, ['size', P(1, 'Edges', 0, 1), P(2, 'Depth', 0, 1.5), { k: 'ink', label: 'Light' }, { k: 'paper', label: 'Dark' }]);
 
 // --------------------------------------------------------------------------------------- color
-const tn = (kind, id, name, set, ui, o) => add('color', 'tone', kind, id, name, { size: 12, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0, ...set }, [...ui, ...TONE_UI], o);
+const tn = (kind, id, name, set, ui, o) => add('color', 'tone', kind, id, name, { size: 12, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0, p5: 0.5, ...set }, [...ui, ...TONE_UI], o);
+const MID = P(5, 'Midpoint', 0.15, 0.85, 'Where shadow turns to light: lower for more light color, higher for more shadow');
 tn(0, 'posterize', 'Posterize', { p1: 4, p2: 0.3 }, [P(1, 'Steps', 2, 10, 'How many steps of each color are left', 1), P(2, 'Smooth', 0, 1), 'size', 'colors']);
-tn(1, 'duotone', 'Duotone', { p1: 0.2, ink: '#ffe45c', paper: '#2a1f6b' }, [P(1, 'Contrast', 0, 1), { k: 'paper', label: 'Shadows' }, { k: 'ink', label: 'Lights' }]);
-tn(2, 'tritone', 'Tritone', { p1: 0.2, ink: '#ffe9c7', ink2: '#e2466b', paper: '#191a4d' }, [P(1, 'Contrast', 0, 1), { k: 'paper', label: 'Shadows' }, { k: 'ink2', label: 'Middle' }, { k: 'ink', label: 'Lights' }]);
+tn(1, 'duotone', 'Duotone', { p1: 0.2, ink: '#ffe45c', paper: '#2a1f6b' }, [P(1, 'Contrast', 0, 1), MID, { k: 'paper', label: 'Shadows' }, { k: 'ink', label: 'Lights' }]);
+tn(2, 'tritone', 'Tritone', { p1: 0.2, ink: '#ffe9c7', ink2: '#e2466b', paper: '#191a4d' }, [P(1, 'Contrast', 0, 1), MID, { k: 'paper', label: 'Shadows' }, { k: 'ink2', label: 'Middle' }, { k: 'ink', label: 'Lights' }]);
 tn(3, 'gradmap', 'Gradient map', { p1: 0.1, p2: 0, p3: 0, colorMode: 'map', map: 'synth-sunset' }, ['map', P(1, 'Contrast', 0, 1), P(2, 'Shift', -0.5, 0.5), P(3, 'Steps', 0, 1, 'Smooth, or in bands')]);
 tn(3, 'thermal', 'Thermal', { p1: 0.3, p2: 0, p3: 0, colorMode: 'map', map: 'ironbow' }, ['map', P(1, 'Contrast', 0, 1), P(2, 'Shift', -0.5, 0.5), P(3, 'Steps', 0, 1)]);
-tn(4, 'nightvision', 'Night vision', { p1: 0.4, p2: 0.6, p3: 1 }, [P(1, 'Gain', 0, 1.5), P(2, 'Grain', 0, 1), P(3, 'Round lens', 0, 1)], { moves: true });
+tn(4, 'nightvision', 'Night vision', { p1: 0.4, p2: 0.6, p3: 1, ink: '#1aff40' }, [P(1, 'Gain', 0, 1.5), P(2, 'Grain', 0, 1), P(3, 'Round lens', 0, 1), { k: 'ink', label: 'Screen color' }], { moves: true });
 tn(5, 'solarize', 'Solarize', { p1: 0.5, p2: 0 }, [P(1, 'Turning point', 0.1, 0.9), P(2, 'Color', -1, 1)]);
 tn(6, 'infrared', 'Infrared', { p1: 1, p2: 0 }, [P(1, 'Amount', 0, 1), P(2, 'Black and white', 0, 1)], { pro: true });
-tn(7, 'cyanotype', 'Cyanotype', { p1: 0.4, p2: 0.6, ink: '#0b2a5c', paper: '#efe9d8' }, [P(1, 'Contrast', 0, 1.5), P(2, 'Paper', 0, 1), { k: 'ink', label: 'Blue' }, { k: 'paper', label: 'Paper' }]);
-tn(8, 'oldprint', 'Old print', { p1: 0.2, p2: 0.6, p3: 0.6, ink: '#2a1a0e', paper: '#e9d7b2' }, [P(1, 'Contrast', 0, 1.5), P(2, 'Paper', 0, 1), P(3, 'Dark corners', 0, 1), { k: 'ink', label: 'Tone' }, { k: 'paper', label: 'Paper' }]);
+tn(7, 'cyanotype', 'Cyanotype', { p1: 0.4, p2: 0.6, ink: '#0b2a5c', paper: '#efe9d8' }, [P(1, 'Contrast', 0, 1.5), MID, P(2, 'Paper', 0, 1), { k: 'ink', label: 'Blue' }, { k: 'paper', label: 'Paper' }]);
+tn(8, 'oldprint', 'Old print', { p1: 0.2, p2: 0.6, p3: 0.6, ink: '#2a1a0e', paper: '#e9d7b2' }, [P(1, 'Contrast', 0, 1.5), MID, P(2, 'Paper', 0, 1), P(3, 'Dark corners', 0, 1), { k: 'ink', label: 'Tone' }, { k: 'paper', label: 'Paper' }]);
 tn(9, 'popart', 'Pop art', { p1: 2, p2: 0.42, p3: 0.8, contrast: 0.2 }, [P(1, 'Panels', 1, 4, 'How many times the picture repeats across', 1), P(2, 'Threshold', 0.1, 0.8), P(3, 'Third color', 0, 1), 'seed'], { pro: true });
 tn(10, 'oilfilm', 'Oil film', { p1: 0.4, p2: 0.8, p3: 0.5 }, [P(1, 'Bands', 0, 1), P(2, 'Amount', 0, 1), P(3, 'Swirl', 0, 1), 'size'], { pro: true });
 tn(11, 'heattint', 'Heat tint', { p1: 0.3, p2: 0.7 }, [P(1, 'Heat', 0, 1), P(2, 'Brushed metal', 0, 1)], { pro: true });
@@ -207,41 +208,70 @@ gl(13, 'wavebend', 'Wave bend', { p1: 0.4, p2: 0.3, p3: 0.4 }, [P(1, 'Bend', 0, 
 gl(14, 'echo', 'Echoes', { p1: 0.5, p2: 0.5, p3: 0.5, angle: 0 }, [P(1, 'Distance', 0, 1.5), P(2, 'Fade', 0, 1), P(3, 'Color', 0, 1), 'angle'], { pro: true });
 
 // --------------------------------------------------------------------------------------- glass
+// Settings 5 to 8 start where the style looked before they were added (0.5, 0.5, 0, 0).
 const CTR = [P(3, 'Center across', 0, 1), P(4, 'Center down', 0, 1)];
-const wp = (kind, id, name, set, ui, o) => add('glass', 'warp', kind, id, name, { size: 24, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5, animSpeed: 1, ...set }, [...ui, ...TONE_UI], o);
-wp(0, 'fluted', 'Fluted glass', { size: 26, p1: 0.4, p2: 0.2, p3: 0.4, angle: 0 }, ['size', P(1, 'Bend', 0, 1), P(2, 'Soften', 0, 1), P(3, 'Color fringe', 0, 1), 'angle']);
-wp(1, 'reeded', 'Cross-reeded', { size: 26, p1: 0.3, p2: 0.2, p3: 0.4, angle: 0 }, ['size', P(1, 'Bend', 0, 1), P(2, 'Soften', 0, 1), P(3, 'Color fringe', 0, 1), 'angle'], { pro: true });
+const wp = (kind, id, name, set, ui, o) => add('glass', 'warp', kind, id, name, { size: 24, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5, p5: 0.5, p6: 0.5, p7: 0, p8: 0, animSpeed: 1, ...set }, [...ui, ...TONE_UI], o);
+const RIBS = [P(5, 'Shine', 0, 1), P(6, 'Shadow between ribs', 0, 1), P(7, 'Wavy ribs', 0, 1, 'Each rib swings from side to side as it runs'), P(8, 'Rib shape', 0, 1, 'Round like a lens, or sharp like a prism')];
+const BLOCKS = [P(5, 'Lines between', 0, 1), P(7, 'Uneven', 0, 1, 'Some blocks bend more than others'), 'seed'];
+wp(0, 'fluted', 'Fluted glass', { size: 26, p1: 0.4, p2: 0.2, p3: 0.4, angle: 0 }, ['size', P(1, 'Bend', 0, 1), P(2, 'Soften', 0, 1), P(3, 'Color fringe', 0, 1), ...RIBS, 'angle']);
+wp(1, 'reeded', 'Cross-reeded', { size: 26, p1: 0.3, p2: 0.2, p3: 0.4, angle: 0 }, ['size', P(1, 'Bend', 0, 1), P(2, 'Soften', 0, 1), P(3, 'Color fringe', 0, 1), ...RIBS, 'angle'], { pro: true });
 wp(2, 'frosted', 'Frosted glass', { size: 10, p1: 0.5, p2: 0.4, p3: 0.5 }, ['size', P(1, 'Scatter', 0, 1.5), P(2, 'Soften', 0, 1), P(3, 'Haze', 0, 1), 'seed']);
-wp(3, 'glassblocks', 'Glass blocks', { size: 34, p1: 0.35, p2: 0.2, p3: 0.8, angle: 0 }, ['size', P(1, 'Lens', 0, 1), P(2, 'Soften', 0, 1), P(3, 'Shine', 0, 1), 'angle']);
-wp(4, 'hexglass', 'Honeycomb glass', { size: 30, p1: 0.3, p2: 0.2, p3: 0.8, angle: 0 }, ['size', P(1, 'Lens', 0, 1), P(2, 'Soften', 0, 1), P(3, 'Shine', 0, 1), 'angle'], { pro: true });
-wp(19, 'rain', 'Rain on glass', { size: 22, p1: 0.45, p2: 0.6 }, ['size', P(1, 'Drops', 0, 1), P(2, 'Mist', 0, 1), { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }, 'seed'], { pro: true, moves: true });
-wp(13, 'shatter', 'Shatter', { size: 30, p1: 0.4, p2: 0.5, p3: 0.6 }, ['size', P(1, 'Knocked apart', 0, 1), P(2, 'Turned', 0, 1), P(3, 'Cracks', 0, 1), 'seed'], { pro: true });
-wp(15, 'tileshift', 'Shifted tiles', { size: 40, p1: 0.25, p2: 0.4, angle: 0 }, ['size', P(1, 'Shift', 0, 1), P(2, 'Gaps', 0, 1), 'angle', 'seed']);
-wp(5, 'ripple', 'Ripples', { size: 30, p1: 0.5, p2: 0.5 }, ['size', P(1, 'Height', 0, 1.5), P(2, 'Reach', 0, 1), ...CTR, { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true });
-wp(6, 'water', 'Water', { size: 30, p1: 0.5, p2: 0.5 }, ['size', P(1, 'Swell', 0, 1.5), P(2, 'Glints', 0, 1), { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true });
-wp(20, 'haze', 'Heat haze', { size: 16, p1: 0.4, p3: 0.5 }, ['size', P(1, 'Shimmer', 0, 1.5), P(3, 'Stronger lower down', 0, 1), { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true, pro: true });
-wp(7, 'twirl', 'Twirl', { p1: 0.75, p2: 0.6 }, [P(1, 'Turn', 0, 1, 'Left of the middle turns one way, right the other'), P(2, 'Reach', 0, 1), ...CTR]);
-wp(8, 'bulge', 'Bulge & pinch', { p1: 0.68, p2: 0.7 }, [P(1, 'Pinch · bulge', 0, 1), P(2, 'Reach', 0, 1), ...CTR]);
-wp(9, 'fisheye', 'Fisheye', { p1: 0.5, p2: 0.6 }, [P(1, 'Curve', 0, 1), P(2, 'Dark rim', 0, 1), ...CTR], { pro: true });
-wp(10, 'wave', 'Wave', { size: 30, p1: 0.4, angle: 0, animSpeed: 0 }, ['size', P(1, 'Height', 0, 1.5), 'angle', { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }]);
-wp(11, 'zigzag', 'Zigzag', { size: 30, p1: 0.4, angle: 0, animSpeed: 0 }, ['size', P(1, 'Height', 0, 1.5), 'angle', { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { pro: true });
-wp(12, 'polar', 'Polar', { p1: 1, p2: 0.2 }, [P(1, 'Amount', 0, 1), P(2, 'Reach', 0, 1), ...CTR], { pro: true });
-wp(14, 'stretch', 'Pixel stretch', { size: 10, p1: 0.55, p2: 0, angle: 0 }, [P(1, 'Starts at', 0, 1), P(2, 'Fray', 0, 1), 'size', 'angle']);
-wp(16, 'kaleido', 'Kaleidoscope', { p1: 6, p2: 0.5, angle: 0 }, [P(1, 'Mirrors', 2, 16, undefined, 1), P(2, 'Zoom', 0, 1), ...CTR, 'angle']);
-wp(17, 'mirror', 'Mirror', { p1: 0 }, [{ k: 'p1', label: 'Fold', min: 0, max: 3, step: 1, hint: 'Left to right, top to bottom, both, or corner to corner' }]);
-wp(18, 'prism', 'Prism', { p1: 0.5, p2: 0.3 }, [P(1, 'Spread', 0, 1.5), P(2, 'Glow', 0, 1), ...CTR], { pro: true });
-wp(21, 'tunnel', 'Tunnel', { p1: 0.3, p2: 0 }, [P(1, 'Step', 0, 1), P(2, 'Twist', -1, 1), ...CTR], { pro: true });
+wp(3, 'glassblocks', 'Glass blocks', { size: 34, p1: 0.35, p2: 0.2, p3: 0.8, angle: 0 }, ['size', P(1, 'Lens', 0, 1), P(2, 'Soften', 0, 1), P(3, 'Shine', 0, 1), ...BLOCKS, 'angle']);
+wp(4, 'hexglass', 'Honeycomb glass', { size: 30, p1: 0.3, p2: 0.2, p3: 0.8, angle: 0 }, ['size', P(1, 'Lens', 0, 1), P(2, 'Soften', 0, 1), P(3, 'Shine', 0, 1), ...BLOCKS, 'angle'], { pro: true });
+wp(19, 'rain', 'Rain on glass', { size: 22, p1: 0.45, p2: 0.6 }, ['size', P(1, 'Drops', 0, 1), P(5, 'Drop size', 0, 1), P(2, 'Mist', 0, 1), { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }, 'seed'], { pro: true, moves: true });
+wp(13, 'shatter', 'Shatter', { size: 30, p1: 0.4, p2: 0.5, p3: 0.6 }, ['size', P(1, 'Knocked apart', 0, 1), P(2, 'Turned', 0, 1), P(3, 'Cracks', 0, 1), P(5, 'Light on the shards', 0, 1), 'seed'], { pro: true });
+wp(15, 'tileshift', 'Shifted tiles', { size: 40, p1: 0.25, p2: 0.4, angle: 0 }, ['size', P(1, 'Shift', 0, 1), P(2, 'Gaps', 0, 1), P(7, 'Turn', 0, 1, 'Each tile turned a little'), P(8, 'Light', 0, 1, 'Each tile a little lighter or darker'), 'angle', 'seed']);
+wp(5, 'ripple', 'Ripples', { size: 30, p1: 0.5, p2: 0.5 }, ['size', P(1, 'Height', 0, 1.5), P(2, 'Reach', 0, 1), P(6, 'Shine', 0, 1), ...CTR, { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true });
+wp(6, 'water', 'Water', { size: 30, p1: 0.5, p2: 0.5 }, ['size', P(1, 'Swell', 0, 1.5), P(2, 'Glints', 0, 1), 'angle', { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true });
+wp(20, 'haze', 'Heat haze', { size: 16, p1: 0.4, p3: 0.5 }, ['size', P(1, 'Shimmer', 0, 1.5), P(3, 'Stronger lower down', 0, 1), { k: 'angle', label: 'Rising toward', min: -90, max: 90, step: 1 }, { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true, pro: true });
+wp(7, 'twirl', 'Twirl', { p1: 0.75, p2: 0.6 }, [P(1, 'Turn', 0, 1, 'Left of the middle turns one way, right the other'), P(2, 'Reach', 0, 1), P(5, 'Falloff', 0, 1, 'Turned evenly, or mostly in the middle'), ...CTR]);
+wp(8, 'bulge', 'Bulge & pinch', { p1: 0.68, p2: 0.7 }, [P(1, 'Pinch · bulge', 0, 1), P(2, 'Reach', 0, 1), P(5, 'Shape', 0, 1, 'Tall, round or wide'), ...CTR]);
+wp(9, 'fisheye', 'Fisheye', { p1: 0.5, p2: 0.6 }, [P(1, 'Curve', 0, 1), P(5, 'Zoom', 0, 1), P(2, 'Dark rim', 0, 1), ...CTR], { pro: true });
+const WAVES = [P(7, 'Both ways', 0, 1, 'A second wave across the first'), P(8, 'Color split', 0, 1, 'The colors pulled apart along the wave')];
+wp(10, 'wave', 'Wave', { size: 30, p1: 0.4, angle: 0, animSpeed: 0 }, [{ k: 'size', label: 'Wave length', min: 3, max: 80, step: 0.5 }, P(1, 'Height', 0, 1.5), ...WAVES, 'angle', { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }]);
+wp(11, 'zigzag', 'Zigzag', { size: 30, p1: 0.4, angle: 0, animSpeed: 0 }, [{ k: 'size', label: 'Wave length', min: 3, max: 80, step: 0.5 }, P(1, 'Height', 0, 1.5), ...WAVES, 'angle', { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { pro: true });
+wp(12, 'polar', 'Polar', { p1: 1, p2: 0.2 }, [P(1, 'Amount', 0, 1), P(2, 'Reach', 0, 1), { k: 'p7', label: 'Inside out', min: 0, max: 1, step: 1, hint: 'The top of the picture round the edge, or in the middle' }, ...CTR, { k: 'angle', label: 'Turn', min: -180, max: 180, step: 1 }], { pro: true });
+wp(14, 'stretch', 'Pixel stretch', { size: 10, p1: 0.55, p2: 0, p5: 1, p6: 0, angle: 0 }, [
+  P(1, 'Starts at', 0, 1, 'Where the line the pixels are pulled from is'),
+  { k: 'p6', label: 'Direction', min: 0, max: 2, step: 1, options: ['Forward', 'Back', 'Both ways'], hint: 'Which way the pixels are pulled from the line' },
+  { k: 'angle', label: 'Angle', min: -180, max: 180, step: 1 },
+  P(5, 'Length', 0, 1, 'How far the streaks run before the picture shows again'),
+  P(7, 'Fade out', 0, 1, 'The streaks melt back into the picture as they run'),
+  P(8, 'Wavy line', 0, 1, 'The line bends, so the streaks start at different places'),
+  P(2, 'Fray', 0, 1, 'Streaks shifted a little, like a broken signal'),
+  { k: 'size', label: 'Fray size', min: 3, max: 80, step: 0.5 }, 'seed']);
+wp(16, 'kaleido', 'Kaleidoscope', { p1: 6, p2: 0.5, angle: 0 }, [P(1, 'Mirrors', 2, 16, undefined, 1), P(2, 'Zoom', 0, 1), P(7, 'Twist', 0, 1, 'The pattern turns more toward its edge'), ...CTR, 'angle']);
+wp(17, 'mirror', 'Mirror', { p1: 0, p2: 0, p5: 1 }, [
+  { k: 'p1', label: 'Fold', min: 0, max: 3, step: 1, options: ['Left | right', 'Top | bottom', 'Both', 'Corner'], hint: 'Which way the picture is folded' },
+  { k: 'p2', label: 'Keep', min: 0, max: 1, step: 1, options: ['Left / top', 'Right / bottom'], hint: 'Which half is kept and mirrored onto the other' },
+  P(3, 'Mirror line across', 0, 1, 'Where the fold is, from left to right'),
+  P(4, 'Mirror line down', 0, 1, 'Where the fold is, from top to bottom'),
+  { k: 'angle', label: 'Turn the line', min: -90, max: 90, step: 1 },
+  P(6, 'Slide', 0, 1, 'Slide the picture toward or away from the fold'),
+  P(5, 'Repeat', 1, 8, 'Fold it again and again, like a row of mirrors', 1)]);
+wp(18, 'prism', 'Prism', { p1: 0.5, p2: 0.3 }, [P(1, 'Spread', 0, 1.5), P(2, 'Glow', 0, 1), P(7, 'All one way', 0, 1, 'Spread out from the center, or all along the angle'), 'angle', ...CTR], { pro: true });
+wp(21, 'tunnel', 'Tunnel', { p1: 0.3, p2: 0 }, [P(1, 'Step', 0, 1), P(2, 'Twist', -1, 1), P(5, 'Darker inside', 0, 1), ...CTR], { pro: true });
 
 // ---------------------------------------------------------------------------------------- blur
-const bl = (kind, id, name, set, ui, o) => add('blur', 'blur', kind, id, name, { p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5, detail: 0, ...set }, [...ui, ...TONE_UI], o);
-bl(0, 'softblur', 'Soft blur', { p1: 0.4 }, [P(1, 'Blur', 0, 2)]);
-bl(1, 'tiltshift', 'Tilt-shift', { p1: 0.6, p2: 0.4, angle: 0, detail: 0.6 }, [P(1, 'Blur', 0, 2), P(2, 'Sharp band', 0, 1), { k: 'detail', label: 'Toy colors', min: 0, max: 1, step: 0.01 }, ...CTR, 'angle']);
-bl(7, 'spotfocus', 'Spot focus', { p1: 0.6, p2: 0.4 }, [P(1, 'Blur', 0, 2), P(2, 'Sharp spot', 0, 1), ...CTR]);
-bl(4, 'motionblur', 'Motion blur', { p1: 0.5, angle: 0 }, [P(1, 'Blur', 0, 2), 'angle']);
-bl(3, 'zoomblur', 'Zoom blur', { p1: 0.5 }, [P(1, 'Blur', 0, 1.5), ...CTR]);
-bl(2, 'spinblur', 'Spin blur', { p1: 0.5 }, [P(1, 'Blur', 0, 1.5), ...CTR], { pro: true });
-bl(5, 'bokeh', 'Lens blur', { p1: 0.5 }, [P(1, 'Blur', 0, 2, 'Out of focus, with round lights')], { pro: true });
-bl(6, 'dream', 'Dream glow', { p1: 0.5, p2: 0.8 }, [P(1, 'Glow size', 0, 2), P(2, 'Glow', 0, 1.5)]);
+// Shared: 6 round lights where it is bright, 7 dark corners.
+const bl = (kind, id, name, set, ui, o) => add('blur', 'blur', kind, id, name, { p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5, p5: 0.47, p6: 0, p7: 0, p8: 0.5, detail: 0, ...set }, [...ui, ...TONE_UI], o);
+const LIGHTS = P(6, 'Bright lights', 0, 1, 'Bright parts open into round lights, like a camera lens');
+const CORNERS = P(7, 'Dark corners', 0, 1);
+const STREAKS = P(6, 'Light streaks', 0, 1, 'Bright parts leave brighter trails');
+bl(0, 'softblur', 'Soft blur', { p1: 0.4 }, [P(1, 'Blur', 0, 2), LIGHTS, CORNERS]);
+bl(1, 'tiltshift', 'Tilt-shift', { p1: 0.6, p2: 0.4, angle: 0, detail: 0.6 }, [
+  P(1, 'Blur', 0, 2), P(2, 'Sharp band', 0, 1, 'How wide the part in focus is'),
+  P(5, 'Soft edge', 0, 1, 'A sudden or a slow change from sharp to blurred'),
+  P(8, 'Blur above · below', 0, 1, 'More blur on one side of the band than the other'),
+  P(4, 'Band position', 0, 1, 'Where the sharp band is, from top to bottom'), P(3, 'Band across', 0, 1, 'Moves the band sideways when it is turned'),
+  { k: 'angle', label: 'Turn the band', min: -90, max: 90, step: 1 },
+  { k: 'detail', label: 'Toy colors', min: 0, max: 1, step: 0.01 }, LIGHTS, CORNERS]);
+bl(7, 'spotfocus', 'Spot focus', { p1: 0.6, p2: 0.4, p5: 0.6 }, [P(1, 'Blur', 0, 2), P(2, 'Sharp spot', 0, 1), P(5, 'Soft edge', 0, 1), P(8, 'Spot shape', 0, 1, 'Tall, round or wide'), ...CTR, LIGHTS, CORNERS]);
+bl(4, 'motionblur', 'Motion blur', { p1: 0.5, p2: 0, angle: 0 }, [P(1, 'Blur', 0, 2), 'angle', P(2, 'Trail', 0, 1, 'Blurred both ways, or trailing behind'), STREAKS, CORNERS]);
+bl(3, 'zoomblur', 'Zoom blur', { p1: 0.5, p5: 0 }, [P(1, 'Blur', 0, 1.5), P(5, 'Sharp middle', 0, 1, 'Keep the middle sharp'), ...CTR, STREAKS, CORNERS]);
+bl(2, 'spinblur', 'Spin blur', { p1: 0.5, p5: 0 }, [P(1, 'Blur', 0, 1.5), P(5, 'Sharp middle', 0, 1, 'Keep the middle sharp'), ...CTR, STREAKS, CORNERS], { pro: true });
+bl(5, 'bokeh', 'Lens blur', { p1: 0.5, p2: 0, p5: 0.6, p6: 1 }, [P(1, 'Blur', 0, 2, 'Out of focus, with round lights'), P(6, 'Bright lights', 0, 1), P(2, 'Sharp spot', 0, 1, 'Keep a spot in focus'), P(5, 'Soft edge', 0, 1), ...CTR, CORNERS], { pro: true });
+bl(6, 'dream', 'Dream glow', { p1: 0.5, p2: 0.8 }, [P(1, 'Glow size', 0, 2), P(2, 'Glow', 0, 1.5), LIGHTS, CORNERS]);
 
 // --------------------------------------------------------------------------------------- paint
 const pt = (kind, id, name, set, ui, o) => add('paint', 'paint', kind, id, name, { size: 14, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5, paper: '#f4efe3', ...set }, [...ui, ...TONE_UI], o);

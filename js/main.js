@@ -124,6 +124,25 @@ async function showPoster(state) {
   return img;
 }
 
+/**
+ * The studio is shown (its start screen leaves) once the first frame of the design is drawn and the
+ * page has settled: a few frames in a row that come quickly, so what's revealed already moves
+ * smoothly and isn't still catching up on building its shaders. At most 2.5 s after the first frame.
+ */
+function readyWhenSettled() {
+  if (document.body.classList.contains('ready')) return;
+  const t0 = performance.now();
+  let last = t0;
+  let quick = 0;
+  const step = (now) => {
+    quick = now - last < 40 ? quick + 1 : 0;
+    last = now;
+    if (quick >= 4 || now - t0 > 2500) document.body.classList.add('ready');
+    else requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function showFatal(message) {
   // (The app is hidden until it's ready: show it, or the message would never be seen.)
   document.body.classList.add('ready');
@@ -255,13 +274,11 @@ async function main() {
   });
   ui.presets = presetBrowser;
 
-  // Someone on the free plan picking a Pro background sees it big, and what Pro is, once for each;
-  // "Try it first" (and every pick after that) opens it as before.
+  // Someone on the free plan picking a Pro background sees it big, and what Pro is, with one way
+  // on: Go Pro. The background isn't opened for them.
   const unlock = createUnlock({ pro });
-  const unlockAsked = new Set();
   function pickPreset(p) {
-    if (!p.pro || pro.isPro() || unlockAsked.has(p.id)) return applyPreset(p);
-    unlockAsked.add(p.id);
+    if (!p.pro || pro.isPro()) return applyPreset(p);
     const picture = h('img', { src: staticThumb(p) || '', alt: p.name });
     renderThumbnailAsync(presetState(p), 640, 800).then((url) => {
       if (url) picture.src = url;
@@ -282,9 +299,6 @@ async function main() {
         'Every Pro style in Edit, and everything we add',
       ],
       reason: `“${p.name}” is a Pro background.`,
-      tryLabel: 'Try it first',
-      tryNote: 'You can open and change every Pro background. Without Pro, what you export from one carries a watermark.',
-      onTry: () => applyPreset(p),
     });
   }
 
@@ -1512,6 +1526,7 @@ async function main() {
       // once the page has a quiet moment.
       firstFrame = true;
       releaseThumbnailsAfter(renderer);
+      readyWhenSettled();
     }
     if (!prewarmed) {
       // Build, in the background, the shaders with every feature, so switching to any preset shows
@@ -1558,7 +1573,9 @@ async function main() {
   undoBtn.disabled = true;
   redoBtn.disabled = true;
   requestAnimationFrame(frame);
-  document.body.classList.add('ready');
+  // The start screen stays until the design's first frame is drawn (readyWhenSettled); never longer
+  // than this, whatever happens.
+  setTimeout(() => document.body.classList.add('ready'), 12000);
   if (from === 'layout') toast('Change anything, then press “Use in layout” to take it back', { ms: 5000 });
   else if (from === 'link') toast('Loaded shared design');
   else if (from === 'autosave') toast('Restored your last session');

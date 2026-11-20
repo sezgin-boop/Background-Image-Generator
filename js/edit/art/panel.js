@@ -8,7 +8,7 @@ import { PALETTES, PALETTE_GROUPS, paletteCss } from '../../palettes.js';
 import { Stylize } from './stylize.js';
 import { STYLES, FAMILIES, styleById, withStyle, ANIM_PROGS, artCanMove } from './styles.js';
 import { ART_PRESETS, PRESET_GROUPS, presetById, withPreset, presetIsPro } from './presets.js';
-import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn } from './data.js';
+import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn, AREAS, areaOn } from './data.js';
 
 const TAB_KEY = 'hueloop:edit:art-tab';
 const FAV_KEY = 'hueloop:edit:art-favs';
@@ -80,7 +80,7 @@ const PRO_PERKS = () => {
  * wide screen (on a narrow one they are tabs next to Styles and Presets), `unlock` the window
  * that offers Pro when someone on the free plan picks a Pro style.
  */
-export function createArtView({ store, media, isPro, snapshot, getText, onReset, rightHost = null, unlock = null, getTime = null }) {
+export function createArtView({ store, media, isPro, upgrade = null, snapshot, getText, onReset, rightHost = null, unlock = null, getTime = null }) {
   const A = (s) => s.art;
   const cur = () => styleById(store.state.art.style);
   const styleDef = (k) => () => cur()?.set[k] ?? artDefaults()[k];
@@ -229,19 +229,18 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset,
     return { before, after };
   }
   // Someone on the free plan picking a Pro style sees what it does to their picture and what Pro
-  // is, once for each; "Try it first" (and every pick after that) just puts it on.
-  const asked = new Set();
+  // is, with one way on: Go Pro. The style isn't put on for them.
   function choose(kind, id) {
     const preset = kind === 'preset' ? presetById(id) : null;
     const st = styleById(preset ? preset.style : id);
     const apply = () => (kind === 'preset' ? pickPreset : pickStyle)(id);
     const locked = !!st && (preset ? presetIsPro(preset) : !!st.pro) && !isPro();
-    if (!locked || !unlock || asked.has(`${kind}:${id}`)) return apply();
-    asked.add(`${kind}:${id}`);
+    if (!locked) return apply();
     const art = kind === 'preset' ? withPreset(artDefaults(), id) : withStyle(artDefaults(), id);
     const side = Math.round(Math.min(720, 520 * Math.min(2, window.devicePixelRatio || 1)));
     const pics = media() ? pair(art, side) : null;
-    if (!pics) return apply();
+    const name0 = preset ? preset.name : st.name;
+    if (!pics || !unlock) return upgrade?.(`“${name0}” is a Pro style.`);
     const fam = FAMILIES.find((f) => f.id === st.fam);
     const name = preset ? preset.name : st.name;
     const others = STYLES.filter((x) => x.pro).length - 1;
@@ -255,9 +254,6 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset,
       after: pics.after,
       perks: PRO_PERKS(),
       reason: `“${name}” is a Pro style.`,
-      tryLabel: 'Try it first',
-      tryNote: 'You can try every Pro style on your pictures. Saving one needs Pro.',
-      onTry: apply,
     });
   }
 
@@ -446,6 +442,8 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset,
   function controlsFor(item, st) {
     if (typeof item === 'object') {
       if (item.min === undefined) return [color(store, { path: `art.${item.k}`, label: item.label })];
+      // A few named choices (Forward, Back, Both ways) stored as the numbers 0, 1, 2…
+      if (item.options) return [segmented(store, { path: `art.${item.k}`, label: item.label, hint: item.hint, options: item.options.map((label, i) => ({ value: item.min + i * (item.step || 1), label })) })];
       return [S(item.k, item.label, item.min, item.max, item.step ?? 0.01, { hint: item.hint })];
     }
     if (CONTROLS[item]) {
@@ -598,8 +596,25 @@ export function createArtView({ store, media, isPro, snapshot, getText, onReset,
         h('button', { type: 'button', class: 'btn small', title: 'This style as it started', onclick: () => pickStyle(st.id) }, icon('reset', 15), 'Reset')));
     const list = [];
     const inside = [motionCtl];
-    if (st.pro) list.push(note('A Pro style: try it as much as you like. Exporting with it needs Pro.', { when: () => !isPro() }));
+    if (st.pro) list.push(note('A Pro style: saving with it needs Pro.', { when: () => !isPro() }));
     for (const item of st.ui) list.push(...controlsFor(item, st));
+    // Where the style shows: all over, or only on one side of a line, in a circle or in a band.
+    {
+      const on = (x) => A(x).area !== 'all';
+      const lined = (x) => A(x).area === 'side' || A(x).area === 'band';
+      const AS = (k, label, min, max, step, extra = {}) => slider(store, { path: `art.${k}`, label, min, max, step, def: artDefaults()[k], ...extra });
+      const s = section({ id: 'art-area', title: 'Where', open: areaOn(store.state.art), items: [
+        segmented(store, { path: 'art.area', label: 'Show the style', options: AREAS, hint: 'All over the picture, or only in part of it: the rest stays as it was' }),
+        AS('areaX', 'Across', 0, 1, 0.01, { when: on, hint: 'Where it is, from left to right' }),
+        AS('areaY', 'Down', 0, 1, 0.01, { when: on, hint: 'Where it is, from top to bottom' }),
+        AS('areaAngle', 'Angle', -180, 180, 1, { when: lined }),
+        AS('areaSize', 'Size', 0, 1, 0.01, { when: (x) => A(x).area === 'circle' || A(x).area === 'band' }),
+        AS('areaSoft', 'Soft edge', 0, 1, 0.01, { when: on }),
+        toggle(store, { path: 'art.areaFlip', label: 'Flip', hint: 'The other side of the line, or outside the area', when: on }),
+      ] });
+      list.push({ el: s.el });
+      inside.push(...s.controls);
+    }
     if (ANIM_PROGS.includes(st.prog)) {
       const s = section({ id: 'art-anim', title: 'Animation', open: true, items: [
         select(store, { path: 'art.anim', label: 'Motion', options: ANIMS, hint: 'Make the marks move: export it as a video' }),

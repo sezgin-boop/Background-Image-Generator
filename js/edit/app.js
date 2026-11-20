@@ -954,7 +954,7 @@ function createEditPanels({ store, host, rail, media, onOpen, onReset, redraw, i
   paintGrid();
 
   // ---- Stylize: ASCII, pixels, print, drawing, glitch, glass and paint, shown on your own picture
-  const art = createArtView({ store, media, isPro, snapshot, getText: artText, unlock, rightHost, getTime: artTime });
+  const art = createArtView({ store, media, isPro, upgrade: (r) => pro.upgrade(r), snapshot, getText: artText, unlock, rightHost, getTime: artTime });
   view('art', 'Stylize', art.items);
 
   // ---- Video

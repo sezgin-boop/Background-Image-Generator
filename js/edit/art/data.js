@@ -171,7 +171,7 @@ export const COLOR_MODES = [
 export function artDefaults() {
   return {
     style: '', preset: '',
-    size: 12, detail: 0.5, amount: 1, angle: 0, seed: 0, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5,
+    size: 12, detail: 0.5, amount: 1, angle: 0, seed: 0, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5, p5: 0.5, p6: 0.5, p7: 0.5, p8: 0.5,
     bright: 0, contrast: 0, invert: false, sat: 1,
     colorMode: 'source', ink: '#ffffff', ink2: '#ff3b6b', paper: '#000000',
     palette: 'pico8', paletteColors: [], autoN: 8, map: 'ironbow', mapColors: [],
@@ -179,6 +179,10 @@ export function artDefaults() {
     chars: 'standard', text: '', font: 'mono', aspect: 0.55, match: 0.5, edges: 0, scatter: 0, cover: 0,
     algo: 'bayer4', spread: 1,
     anim: 'none', animSpeed: 1, animAmount: 0.6,
+    // Where the style shows (the rest is the picture as it was): everywhere, on one side of a line,
+    // in a round area or in a band; where (0..1 across and down), the line's angle (degrees), the
+    // area's size, how soft its edge is, and flipped (the other side, or outside the area).
+    area: 'all', areaX: 0.5, areaY: 0.5, areaAngle: 0, areaSize: 0.45, areaSoft: 0.3, areaFlip: false,
     // Motion on: a style that moves keeps moving. Off (Still): it is held at the moment `freeze` (seconds).
     play: true, freeze: 1.3,
     fxBloom: 0, fxBloomSize: 0.5, fxGlow: 0, fxChroma: 0, fxSplit: 0, fxScan: 0, fxScanSize: 0.3, fxCurve: 0, fxMask: 0,
@@ -187,8 +191,18 @@ export function artDefaults() {
     fxTint: 0, fxTintColor: '#ff8a3c', fxHue: 0, fxSat: 1, fxBright: 0, fxContrast: 0, fxInvert: false, fxMirror: 'none',
   };
 }
-/** The settings a style owns (picking a style sets these afresh); the finish (fx…) is left alone. */
-export const STYLE_KEYS = Object.keys(artDefaults()).filter((k) => !k.startsWith('fx') && k !== 'style');
+/** The settings a style owns (picking a style sets these afresh); the finish (fx…) and where the
+ *  style shows (area…) are left alone. */
+export const STYLE_KEYS = Object.keys(artDefaults()).filter((k) => !k.startsWith('fx') && !k.startsWith('area') && k !== 'style');
+export const AREA_KEYS = Object.keys(artDefaults()).filter((k) => k.startsWith('area'));
+export const AREAS = [
+  { value: 'all', label: 'All over' },
+  { value: 'side', label: 'One side' },
+  { value: 'circle', label: 'Circle' },
+  { value: 'band', label: 'Band' },
+];
+/** True when the style shows only in part of the picture. */
+export const areaOn = (art) => !!art && art.area !== 'all' && AREAS.some((a) => a.value === art.area);
 export const FX_KEYS = Object.keys(artDefaults()).filter((k) => k.startsWith('fx'));
 
 /** True when any of the finish is on. */

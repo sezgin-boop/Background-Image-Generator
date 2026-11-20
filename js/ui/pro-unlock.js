@@ -1,11 +1,12 @@
 // The unlock window: what someone on the free plan sees when they pick something that is part
 // of Pro (a Stylize style in Edit, a background in the studio). It shows the thing itself, big:
 // for a style, their own picture with a bar to drag between before and after. Then what Pro
-// gives and what it costs, and two ways on: Go Pro, or try it first. It is made to look like
+// gives and what it costs, and one way on: Go Pro. Without Pro the thing isn't put on (closing the
+// window leaves the design as it was). It is made to look like
 // something worth having: a light that travels its border, streaks of light in its corners.
 //
 //   const unlock = createUnlock({ pro });
-//   unlock.open({ name, tags, text, title, before, after, picture, perks, reason, tryLabel, onTry });
+//   unlock.open({ name, tags, text, title, before, after, picture, perks, reason, note });
 
 import { h, icon } from './dom.js';
 import { PRO } from '../config.js';
@@ -80,7 +81,7 @@ export function createUnlock({ pro }) {
     return el;
   }
 
-  function open({ name, tags = [], text = '', title = '', before = null, after = null, picture = null, perks = [], reason = '', tryLabel = 'Try it first', tryNote = '', onTry = null, kind = 'style' }) {
+  function open({ name, tags = [], text = '', title = '', before = null, after = null, picture = null, perks = [], reason = '', note = '', kind = 'style' }) {
     close();
     lastFocus = document.activeElement;
     const goPro = (from) => {
@@ -101,11 +102,6 @@ export function createUnlock({ pro }) {
       plan('Monthly', PRO.priceMonthly, '/ month', '', 'monthly'),
       plan('Lifetime', PRO.priceLifetime, 'once', 'Pay once', 'lifetime'));
     const go = h('button', { type: 'button', class: 'unlock-go', onclick: () => goPro('') }, icon('sparkles', 17), h('span', null, 'Go Pro'), h('i', { class: 'unlock-go-sheen', 'aria-hidden': 'true' }));
-    const tryBtn = onTry ? h('button', { type: 'button', class: 'unlock-try', onclick: () => {
-      track(`unlock_try_${kind}`);
-      close();
-      onTry();
-    } }, h('span', null, tryLabel)) : null;
     // The name stands out in the title.
     const heading = title || `Unlock ${name}`;
     const at = heading.indexOf(name);
@@ -119,8 +115,8 @@ export function createUnlock({ pro }) {
       plans,
       deal ? h('p', { class: 'unlock-deal' }, `${deal.name}: ${deal.percent}% off with the code ${deal.code}`) : null,
       h('ul', { class: 'unlock-perks' }, perks.map((p) => h('li', null, h('i', null, icon('check', 11)), h('span', null, p)))),
-      h('div', { class: `unlock-actions${tryBtn ? '' : ' one'}` }, go, tryBtn),
-      tryNote ? h('p', { class: 'unlock-note' }, tryNote) : null);
+      h('div', { class: 'unlock-actions' }, go),
+      note ? h('p', { class: 'unlock-note' }, note) : null);
     const dlg = h('div', { class: 'unlock', role: 'dialog', 'aria-modal': 'true', 'aria-label': heading }, view, info, h('i', { class: 'unlock-edge', 'aria-hidden': 'true' }));
     back = h('div', { class: 'unlock-back', onclick: (e) => e.target === back && close() }, lights('room', ['b1', 'b2', 's1', 's2', 's3', 's4']), dlg);
     document.body.append(back);

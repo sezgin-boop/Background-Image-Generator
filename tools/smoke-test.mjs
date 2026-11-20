@@ -237,12 +237,21 @@ await test('edit: Stylize draws a style and a preset on the sample photo', async
   // (On a wide screen Tune has its own panel on the right; on a narrow one it is a tab.)
   await o.page.click('.ed-art-tabs .seg-btn[data-t="tune"]:visible');
   await o.page.locator('.ed-art-title:has-text("PICO-8")').waitFor({ timeout: 10000 });
-  // Still holds a moving style; a Pro style shows the unlock window, and Try it first puts it on.
+  // Only in part of the picture: Where › Circle draws the style through a mask (one more pass).
   await o.page.click('.ed-art-tabs .seg-btn[data-t="styles"]:visible');
+  await o.page.click('.ed-art-tile:has(.ed-art-label:text-is("Pixel stretch")) .ed-art-pick');
+  await o.page.locator('.ed-art-title:has-text("Pixel stretch")').waitFor({ timeout: 10000 });
+  await o.page.click('.section[data-id="art-area"] .section-head');
+  await o.page.click('.section[data-id="art-area"] .seg-btn[data-v="circle"]');
+  await o.page.waitForTimeout(400);
+  await drawn(o.page, '.ed-art-canvas');
+  // A Pro style shows the unlock window, with Go Pro only: the style isn't put on.
   await o.page.click('.ed-art-tile:has(.ed-art-label:text-is("Bars")) .ed-art-pick');
   await o.page.locator('.unlock-back.show .unlock-title:has-text("Bars")').waitFor({ timeout: 10000 });
-  await o.page.click('.unlock-try');
-  await o.page.locator('.ed-art-title:has-text("Bars")').waitFor({ timeout: 10000 });
+  if (await o.page.locator('.unlock-try').count()) throw new Error('the unlock window still offers to try');
+  await o.page.keyboard.press('Escape');
+  await o.page.waitForTimeout(300);
+  if (await o.page.locator('.ed-art-title:has-text("Bars")').count()) throw new Error('a Pro style was put on without Pro');
   return o;
 });
 
