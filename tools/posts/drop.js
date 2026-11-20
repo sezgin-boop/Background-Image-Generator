@@ -113,6 +113,14 @@ function draw(state, w, h, t, c) {
   c.height = h;
   c.getContext('2d').drawImage(gl, 0, 0, w, h);
 }
+// The recolor strip's pictures are drawn at the shape they are shown in (twice the size, for
+// sharpness), so the preset is framed for that shape and never stretched to fill it: the strip
+// is narrower on a TikTok slide than on a post.
+function drawFit(state, t, c, w0, h0) {
+  const w = c.offsetWidth, h = c.offsetHeight;
+  if (w > 0 && h > 0) draw(state, Math.round(w * 2), Math.round(h * 2), t, c);
+  else draw(state, w0, h0, t, c);
+}
 for (const slide of document.querySelectorAll('.slide[data-preset]')) draw(P(slide.dataset.preset).state, 1080, H, Number(slide.dataset.t || 0.3), slide.querySelector('canvas.bg'));
 // The recolor strip: the preset itself, then four of its color variations.
 const vars = presetVariations(hydrate(clone(P(d.recolor).state)));
@@ -121,7 +129,7 @@ for (const c of document.querySelectorAll('canvas[data-var]')) {
   const s = hydrate(clone(P(d.recolor).state));
   const v = k === 0 ? null : vars[Math.min(vars.length - 1, Math.round((k * (vars.length - 1)) / 4))];
   if (v) v.apply(s);
-  draw(s, 360, 720, 0.3, c);
+  drawFit(s, 0.3, c, 360, 720);
   if (v) c.parentElement.insertAdjacentHTML('beforeend', `<span>${v.name}</span>`);
 }
 for (const c of document.querySelectorAll('canvas[data-tile]')) draw(P(c.dataset.tile).state, 300, 420, 0.4, c);
