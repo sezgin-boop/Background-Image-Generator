@@ -2,7 +2,7 @@
 // defined per preset in presets.js (falls back to general controls for custom designs).
 
 import { h } from './dom.js';
-import { slider, segmented, toggle, color, colorInput, subhead, note, custom, speedSlider, keyButtonMany } from './controls.js';
+import { slider, segmented, toggle, color, colorInput, subhead, note, custom, speedSlider, keyButtonMany, keyAllColors } from './controls.js';
 import { getPath, hydrate, clone } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { presetVariations } from '../variations.js';
@@ -217,7 +217,7 @@ export function customizeControls(store, ui) {
   return [
     variationRow(store),
     variationMaker(store, ui),
-    subhead('From your color', { hint: 'Pick one color: cinematic looks built around it, fitted to this background' }),
+    keyAllColors(store, 'From your color', { hint: 'Pick one color: cinematic looks built around it, fitted to this background. ◆ keyframes every color first, so a look picked at another moment animates in.' }),
     oneColorPalettes(store, { compact: true }),
     custom(h('div', { class: 'ctl' }, title, body), {
       sync(state) {

@@ -7,11 +7,33 @@
 
 export const RELEASES = [
   {
-    id: '2026-11-20-stylize',
+    id: '2026-11-20-keys',
     date: '2026-11-20',
-    title: 'Stylize: turn any photo or video into ASCII, pixels, print, paint or glitch art',
-    summary: 'A new tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
+    title: 'Stylize in Edit, and keyframes that animate the whole scene',
+    summary: 'Keyframes: one ◆ keys every color, and a palette picked later animates the whole scene to it; groups, box selection and a location bar in the keyframe editor; keyframes for text in Layouts; and Space always plays. Also new today: a tab in Edit with 191 art styles and 81 ready-made looks, each shown on your own picture before you pick it: text and ASCII, pixel art and dithering, halftone and print, line art, drawing, color, glitch, glass, blur and paint. Everything can be tuned, it works on videos too, and a photo can be exported as a moving loop.',
     items: [
+      {
+        icon: 'keys', tone: 'amber', title: 'Animate every color at once',
+        short: 'One ◆ keys all the colors; then a palette picked later animates the whole scene to it.',
+        text: 'The ◆ next to All colors (in Design › Colors), Cinematic palettes, Colors from one color, Color variations and From your color keyframes every color of the design in one click. Move the playhead and pick a cinematic palette, a look from one color, a color variation, a harmony or random colors: every color changes there together, so the whole scene fades from one look to the next (before, only the color you had keyed changed).',
+        try: { type: 'section', id: 'colors', label: 'Show Colors' },
+      },
+      {
+        icon: 'sliders', tone: 'amber', title: 'A better keyframe editor',
+        short: 'Groups, a location bar, box selection, moving many keys, and a size you choose.',
+        text: 'All the colors sit in one Colors row with a diamond for each moment (it shows the colors then); click it to see every color. Drag a box over the keys to select many and move them together, ease them alike, move them to the playhead or delete them. The bar at the top says where you are (your design / Colors / the color), and the bar under the editor makes it taller or shorter, with the rows scrolling inside.',
+      },
+      {
+        icon: 'text', tone: 'pink', title: 'Keyframes for text in Layouts',
+        short: 'Size, color, letter spacing, line height, slant and more, each with its own ◆.',
+        text: 'In Layouts, a text’s settings (and a shape’s colors) now have a ◆ like in the studio: key the size at the start, move the timeline’s playhead, make it bigger, and it grows. Each keyed setting gets its own row under its layer in the timeline.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+      {
+        icon: 'play', tone: 'mint', title: 'Space always plays',
+        short: 'Space plays and pauses, even right after you clicked a button.',
+        text: 'Before, Space pressed the last button you clicked again: apply a palette, press Space to watch it, and the palette was applied a second time. Now Space plays and pauses in the studio, Layouts and Edit whatever you clicked last (in a dialog it still presses the button).',
+      },
       {
         icon: 'brush', tone: 'violet', title: 'Stylize, in Edit',
         short: '191 art styles for your photo or video, each previewed on your own picture.',

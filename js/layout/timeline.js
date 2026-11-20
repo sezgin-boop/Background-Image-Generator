@@ -5,7 +5,9 @@
 
 import { h, icon } from '../ui/dom.js';
 import { timelineLength } from './doc.js';
-import { IN_EFFECTS, OUT_EFFECTS, LOOP_EFFECTS, PAGE_STYLES, animOf } from './anim.js';
+import { IN_EFFECTS, OUT_EFFECTS, LOOP_EFFECTS, PAGE_STYLES, animOf, isAnimated } from './anim.js';
+import { propLabel, propAt } from './prop-keys.js';
+import { kindOf } from '../keyframes.js';
 
 const NAMES = { ...Object.fromEntries(IN_EFFECTS), ...Object.fromEntries(OUT_EFFECTS.map(([k, v]) => [`out-${k}`, v])), ...Object.fromEntries(LOOP_EFFECTS.map(([k, v]) => [`loop-${k}`, v])) };
 const TYPE_ICON = { text: 'text', photo: 'image', shape: 'shapes', icon: 'sparkles', solid: 'cube' };
@@ -196,6 +198,62 @@ export function createTimeline({ store, actions, board, clock, onClose, onSettin
     return track;
   }
 
+  /**
+   * A row for one keyframed setting of an element (its size, its color…), under the element's
+   * own row: its keys as diamonds you drag, and double-click to take away.
+   */
+  function propRow(elm, path) {
+    const D = dur();
+    const track = h('div', { class: 'lp-tl-track sub', 'data-id': elm.id });
+    track.addEventListener('pointerdown', (e) => {
+      if (e.target !== track) return;
+      store.select([elm.id]);
+      scrub(e);
+    });
+    (elm.anim.props[path] || []).forEach((k, idx) => {
+      const isColor = kindOf(k.v) === 'color';
+      const dia = h('button', { type: 'button', class: `lp-tl-key prop${isColor ? ' color' : ''}`, title: `${propLabel(path)} at ${k.t.toFixed(2)} s: ${isColor ? k.v : Number(k.v.toFixed(3))}. Drag to move it, double-click to remove it.`, style: { left: pct(k.t), ...(isColor ? { '--kc': k.v } : {}) } });
+      dia.addEventListener('pointerdown', (e) => {
+        store.select([elm.id]);
+        if (clock.playing) clock.toggle();
+        clock.time = k.t;
+        const x0 = e.clientX;
+        const t0 = k.t;
+        const w = rows.getBoundingClientRect().width || 1;
+        dragFrom(e, (ev) => {
+          const list = store.find(elm.id)?.el?.anim?.props?.[path];
+          const key = list?.[idx];
+          if (!key) return;
+          key.t = Math.max(0, Math.min(D, snap(t0 + ((ev.clientX - x0) / w) * D)));
+          list.sort((p, q) => p.t - q.t);
+          dia.style.left = pct(key.t);
+          clock.time = key.t;
+        });
+      });
+      dia.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        store.update(() => {
+          const cur = store.find(elm.id)?.el;
+          const list = cur?.anim?.props?.[path];
+          if (!list) return;
+          if (list.length > 1) {
+            list.splice(idx, 1);
+            return;
+          }
+          // The last key: the setting keeps that value, with no animation.
+          cur[path] = propAt(list, 0);
+          delete cur.anim.props[path];
+          if (!Object.keys(cur.anim.props).length) delete cur.anim.props;
+          if (!isAnimated(cur)) delete cur.anim;
+        }, { commit: false });
+        store.commit();
+      });
+      takesTaps(dia);
+      track.append(dia);
+    });
+    return track;
+  }
+
   let key = '';
   function sync() {
     if (el.hidden) return;
@@ -218,9 +276,21 @@ export function createTimeline({ store, actions, board, clock, onClose, onSettin
     // The ruler: a tick a second, a label every few.
     const every = D > 20 ? 5 : D > 10 ? 2 : 1;
     ruler.replaceChildren(...Array.from({ length: Math.floor(D) + 1 }, (_, s) => h('span', { class: `lp-tl-tick${s % every ? '' : ' big'}`, style: { left: pct(s) } }, s % every ? null : h('em', null, `${s}s`))));
-    names.replaceChildren(...els.map((e) => h('button', { type: 'button', class: 'lp-tl-name', 'data-id': e.id, title: elementName(e), onclick: () => store.select([e.id]) },
-      icon(TYPE_ICON[e.type] || 'layers', 13), h('span', null, elementName(e)))));
-    rows.replaceChildren(...els.map((e) => row(e)));
+    // Each layer, then a row under it for each of its settings that has keyframes.
+    const nameEls = [];
+    const rowEls = [];
+    for (const e of els) {
+      nameEls.push(h('button', { type: 'button', class: 'lp-tl-name', 'data-id': e.id, title: elementName(e), onclick: () => store.select([e.id]) },
+        icon(TYPE_ICON[e.type] || 'layers', 13), h('span', null, elementName(e))));
+      rowEls.push(row(e));
+      for (const p of Object.keys(e.anim?.props || {})) {
+        nameEls.push(h('button', { type: 'button', class: 'lp-tl-name sub', 'data-id': e.id, title: `${elementName(e)} · ${propLabel(p)}`, onclick: () => store.select([e.id]) },
+          h('span', { class: 'lp-diamond small' }), h('span', null, propLabel(p))));
+        rowEls.push(propRow(e, p));
+      }
+    }
+    names.replaceChildren(...nameEls);
+    rows.replaceChildren(...rowEls);
     markSel();
     const any = els.some((e) => e.anim);
     hint.textContent = any

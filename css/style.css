@@ -717,6 +717,10 @@ body[data-output="still"] .key-nav { display: none; }
   color: var(--muted-2);
 }
 .subhead::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+/* A title with a ◆ for all the colors: the line runs between the words and the ◆. */
+.subhead-key { text-transform: uppercase; }
+.subhead-key .key-btn { order: 2; margin-left: 0; opacity: 0.85; }
+.subhead-key .key-btn:hover { opacity: 1; }
 .note { margin: 0; color: var(--muted-2); font-size: 11.5px; line-height: 1.45; }
 
 /* ------------------------------------------------------------------ controls */
@@ -1948,6 +1952,39 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 .pic-apply { text-transform: capitalize; }
 
 .kfi-modes { flex: none; }
+/* Where you are: the design / a group / a setting. */
+.keys-crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; max-width: 46%; overflow: hidden; margin-right: 6px; }
+.keys-crumb { flex: 0 1 auto; min-width: 0; max-width: 220px; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.keys-crumb:hover { background: rgba(var(--ink-rgb), 0.07); color: var(--text); }
+.keys-crumb.cur { color: var(--t-ffe39a); }
+.keys-sep { flex: none; color: var(--muted-2); font-size: 12px; }
+/* Groups: one row for all the colors (or one object's settings), opening to show each. */
+.keys-row.keys-group { background: rgba(255, 214, 107, 0.035); }
+.keys-rows .keys-row.keys-group:hover { background: rgba(255, 214, 107, 0.07); }
+.keys-row.keys-group.has-sel { box-shadow: inset 3px 0 0 rgba(255, 214, 107, 0.45); }
+.keys-group-label .keys-name b { font-weight: 700; }
+.keys-chev .icon { transform: rotate(-90deg); transition: transform 0.15s; }
+.keys-chev.open .icon { transform: none; }
+.keys-swatch { flex: none; align-self: center; width: 26px; height: 10px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.keys-row.child .keys-label { padding-left: 34px; }
+.keys-row.child .keys-label::before { content: ""; position: absolute; }
+.keys-row.child { min-height: 32px; }
+.keys-row.child .keys-lane { min-height: 32px; }
+.kf.group { width: 15px; height: 15px; border-radius: 3px; }
+.kf.sel { box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0, 0, 0, 0.4); }
+.kf-span.group { background: linear-gradient(90deg, rgba(255, 214, 107, 0.35), rgba(255, 214, 107, 0.18)); height: 5px; margin-top: -2.5px; }
+.keys-wave-note { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--accent-2); pointer-events: none; }
+/* The box that selects many keys, drawn over the lanes. */
+.keys-box { position: absolute; z-index: 5; border: 1px solid rgba(255, 214, 107, 0.9); border-radius: 3px; background: rgba(255, 214, 107, 0.12); pointer-events: none; }
+/* The bar under the panel: drag to make it taller or shorter. */
+.keys-panel { position: relative; }
+.keys-grip { flex: none; display: grid; place-items: center; height: 10px; margin-top: -1px; cursor: ns-resize; touch-action: none; border-top: 1px solid var(--line); }
+.keys-grip span { width: 44px; height: 4px; border-radius: 3px; background: rgba(var(--ink-rgb), 0.18); transition: background 0.15s, width 0.15s; }
+.keys-grip:hover span, .keys-grip.on span { width: 64px; background: var(--amber); }
+@media (max-width: 680px) {
+  .keys-crumbs { max-width: 100%; order: 10; flex-basis: 100%; }
+  .keys-row.child .keys-label { padding-left: 18px; }
+}
 .kfi-modes .seg-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0 9px; }
 
 /* Hueloop Pro */

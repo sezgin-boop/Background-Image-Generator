@@ -4,6 +4,8 @@
 // of the page loops seamlessly. An element's own place is where it rests: keyframes are offsets
 // from it (dx, dy in page pixels, r in degrees, s a scale, o an opacity).
 
+import { cleanProps, scaleProps } from './prop-keys.js';
+
 export const IN_EFFECTS = [
   ['none', 'None'], ['fade', 'Fade in'], ['rise', 'Rise'], ['drop', 'Drop in'], ['left', 'From the left'], ['right', 'From the right'],
   ['zoom', 'Zoom in'], ['pop', 'Pop'], ['blur', 'Blur in'], ['wipe', 'Wipe'], ['type', 'Typewriter'], ['words', 'Word by word'],
@@ -19,7 +21,7 @@ const KEY = { dx: 0, dy: 0, r: 0, s: 1, o: 1 };
 export const animOf = (el) => ({ ...ANIM_DEFAULTS, ...(el?.anim || {}) });
 export function isAnimated(el) {
   const a = el?.anim;
-  return !!a && ((a.in && a.in !== 'none') || (a.out && a.out !== 'none') || (a.loop && a.loop !== 'none') || a.keys?.length > 0);
+  return !!a && ((a.in && a.in !== 'none') || (a.out && a.out !== 'none') || (a.loop && a.loop !== 'none') || a.keys?.length > 0 || (a.props && Object.keys(a.props).length > 0));
 }
 export const pageAnimated = (p) => !!p?.elements.some(isAnimated);
 export const docAnimated = (d) => !!d?.pages.some(pageAnimated);
@@ -106,8 +108,9 @@ export function animAt(el, t, dur, u = 1) {
 
 /** Keyframe distances follow a page that changes size (by the factor s). */
 export function scaleAnim(anim, s) {
-  if (!anim?.keys?.length || s === 1) return anim;
-  return { ...anim, keys: anim.keys.map((k) => ({ ...k, dx: (k.dx || 0) * s, dy: (k.dy || 0) * s })) };
+  if (!anim || s === 1) return anim;
+  const out = anim.keys?.length ? { ...anim, keys: anim.keys.map((k) => ({ ...k, dx: (k.dx || 0) * s, dy: (k.dy || 0) * s })) } : anim;
+  return anim.props ? { ...out, props: scaleProps(anim.props, s) } : out;
 }
 
 /** An animation read from a saved layout: known effects, sensible times, finite keyframes. */
@@ -124,6 +127,8 @@ export function cleanAnim(raw) {
       ...(k.ease === 'linear' ? { ease: 'linear' } : {}),
     })).sort((x, y) => x.t - y.t),
   };
+  const props = cleanProps(raw.props);
+  if (props) a.props = props;
   return a;
 }
 

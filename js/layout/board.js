@@ -6,7 +6,7 @@ import { h, icon } from '../ui/dom.js';
 import { renderFrame } from '../frame.js';
 import { formatById, timelineLength, PHOTO_MEDIA } from './doc.js';
 import { animAt, keysAt, setKey } from './anim.js';
-import { drawPage, hitTest, toLocal, bounds, fitText, layoutText, fontCss, textPad, photoImage, uploadPill } from './draw.js';
+import { drawPage, hitTest, toLocal, bounds, fitText, layoutText, fontCss, textPad, photoImage, uploadPill, lookAt } from './draw.js';
 import { bgState, bgKey, pageStill } from './bg.js';
 import { isVideo, clipOf } from './media.js';
 
@@ -245,6 +245,7 @@ export function createBoard({ store, host, renderer, getBrand, onChange, onConte
   /** An element as it shows at the playhead: moved, turned and sized by its animation. */
   function shown(el, pageI = store.page) {
     if (animTime == null || !el.anim) return el;
+    if (el.anim.props) el = lookAt(el, animTime);
     const d = store.doc;
     const A = animAt(el, animTime, timelineLength(d, pageI), Math.min(d.w, d.h) / 1080);
     const w = el.w * A.s;

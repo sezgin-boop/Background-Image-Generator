@@ -2,7 +2,7 @@
 
 import { h, icon, newBadge, fillOnChange } from './dom.js';
 import { isNew } from '../whats-new.js';
-import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices, speedSlider } from './controls.js';
+import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices, speedSlider, keyAllColors } from './controls.js';
 import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
 import { remapTracks, copyTracks, trackJumps } from '../keyframes.js';
 import { gradientEditor } from './gradient-editor.js';
@@ -196,6 +196,7 @@ export function buildPanels({ store, ui, getLut, left, right }) {
   const ge = gradientEditor(store, ui, getLut);
   add(left, section({
     id: 'colors', title: 'Colors', items: [
+      keyAllColors(store, 'All colors', { hint: 'One keyframe for every color of the design' }),
       custom(ge.el, { sync: ge.sync }),
       select(store, {
         path: 'gradient.space', label: 'Blend space', hint: 'Color space used to mix between stops', options: [
@@ -213,9 +214,9 @@ export function buildPanels({ store, ui, getLut, left, right }) {
           { value: 'ease', label: 'Ease out' },
         ],
       }),
-      subhead('Cinematic palettes', { hint: 'Film-style color looks mapped onto your design by lightness' }),
+      keyAllColors(store, 'Cinematic palettes', { hint: 'Film-style color looks mapped onto your design by lightness. ◆ keyframes every color: then a palette picked at another moment animates the whole scene to it.' }),
       palettePicker(store, ui),
-      subhead('Colors from one color', { hint: 'Pick one color and get cinematic looks built around it, fitted to this design' }),
+      keyAllColors(store, 'Colors from one color', { hint: 'Pick one color and get cinematic looks built around it, fitted to this design. ◆ keyframes every color first, so a look animates in.' }),
       oneColorPalettes(store),
       subhead('Colors from a picture', { hint: 'Take a palette from a photo, a screenshot or the image layer' }),
       picturePalettes(store),

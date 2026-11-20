@@ -1,6 +1,7 @@
 // App bootstrap: store, preview renderer, panels, stage, timeline, shortcuts and autosave.
 
 import { showBoot } from './ui/boot.js';
+import { spacePlays } from './ui/space-key.js';
 import './ui/no-zoom.js';
 import './theme.js';
 import { themeButton, themePicker } from './ui/theme-picker.js';
@@ -1104,6 +1105,12 @@ async function main() {
   lastBakeKey = JSON.stringify([store.view().gradient, store.view().shape.curveX, store.view().shape.curveY, store.view().shape.tone, store.view().shape.curveSmooth]);
 
   // ---- Keyboard
+  // Space plays even when a button was just clicked (it never presses that button again).
+  spacePlays(() => {
+    if (exportDialog.isOpen || document.querySelector('.modal-backdrop:not([hidden])')) return;
+    if (store.state.output === 'still') setOutput('motion');
+    else setPlaying(!playing);
+  });
   document.addEventListener('keydown', (e) => {
     const t = e.target;
     const typing = t instanceof HTMLInputElement && !['range', 'checkbox', 'button', 'color'].includes(t.type) || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
@@ -1138,7 +1145,6 @@ async function main() {
     if (!helpEl.hidden && e.key !== '?' && e.key !== 'Escape') return;
     switch (e.key) {
       case ' ':
-        if (t instanceof HTMLButtonElement) return;
         e.preventDefault();
         if (store.state.output === 'still') setOutput('motion');
         else setPlaying(!playing);

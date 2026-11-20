@@ -15,6 +15,7 @@ import { layoutCells, cellCount, cellSizing, makeCut, shapeRing } from './collag
 import { clipOf, clipRange, clock, showAt, isVideo, VIDEO_LIMITS } from './media.js';
 import { formatById, pageBg, plainColor, plainThumb, SOLID_SHAPES } from './doc.js';
 import { IN_EFFECTS, OUT_EFFECTS, LOOP_EFFECTS, TEXT_ONLY, animOf } from './anim.js';
+import { createPropKeys, propsAt } from './prop-keys.js';
 
 const TEXT_FIT = new Set(['text', 'font', 'weight', 'italic', 'size', 'spacing', 'lineHeight', 'upper', 'bgMode', 'bgPad', 'hug']);
 const WEIGHTS = [[300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']];
@@ -35,7 +36,9 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       // Its animation filled in with the defaults, so the animation controls read it too.
       const el = store.selected()[0];
       if (!el) return {};
-      const v = { ...el, anim: animOf(el) };
+      // With the timeline open, keyframed settings show what they are at its playhead.
+      const over = animation?.isOpen?.() && el.anim?.props ? propsAt(el, animation.time()) : null;
+      const v = { ...el, ...(over || {}), anim: animOf(el) };
       // 3D letters' sides follow the text color until they get their own.
       if (el.type === 'text' && !el.depthColor) v.depthColor = sideColor(el.color);
       return v;
@@ -49,6 +52,8 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
       store.update(() => {
         for (const el of els) {
           if (getPath(el, path) === undefined) continue;
+          // A setting with keyframes: the change is a keyframe at the playhead.
+          if (elStore.keys.keyEdit(el, path, value)) continue;
           setPath(el, path, value);
           if (path === 'color' || path === 'fill') el.auto = '';
           if (path === 'bg') el.autoBg = '';
@@ -72,6 +77,14 @@ export function createInspector({ host, store, actions, board, getBrand, onForma
     },
     keys: null,
   };
+  // The ◆ next to a setting: keyframes for it at the timeline's playhead.
+  elStore.keys = createPropKeys({
+    selected: () => store.selected(),
+    time: () => animation?.time() ?? 0,
+    update: (fn) => store.update(() => store.selected().forEach(fn), { commit: false }),
+    commit: () => store.commit(),
+    openTimeline: () => animation?.open(),
+  });
 
   // ---------------------------------------------------------------- small parts
 

@@ -2,6 +2,7 @@
 // template, add your photos and text, change anything, and export pictures, videos or a PDF.
 
 import { showBoot } from '../ui/boot.js';
+import { spacePlays } from '../ui/space-key.js';
 import '../ui/no-zoom.js';
 import '../theme.js';
 import { themeButton } from '../ui/theme-picker.js';
@@ -312,7 +313,18 @@ async function main() {
     },
     onCollages: () => panels.showCollages(),
     onAddPhotos: () => panels.pickPhotos(),
-    animation: { time: () => clock.time, open: () => setTimelineOpen(true) },
+    animation: {
+      time: () => clock.time,
+      open: () => !timeline.open && setTimelineOpen(true),
+      // (Asked for while the page is still starting, before the timeline exists.)
+      isOpen: () => {
+        try {
+          return timeline.open;
+        } catch {
+          return false;
+        }
+      },
+    },
   });
   // On phones both are sheets from the bottom with a grab bar: drag them taller or shorter, or away.
   sheetGrip($('panel-views'), { key: 'panels', onClose: () => panels.setView('') });
@@ -714,6 +726,13 @@ async function main() {
   });
 
   // ---- Keyboard
+  const playKey = () => {
+    if (store.doc.motion || hasVideos(store.doc) || timeline.open || docAnimated(store.doc)) setPlaying(!playing);
+  };
+  // Space plays even when a button was just clicked (it never presses that button again).
+  spacePlays(() => {
+    if (!document.querySelector('.modal-backdrop:not([hidden])')) playKey();
+  });
   document.addEventListener('keydown', (e) => {
     const t = e.target;
     const typing = (t instanceof HTMLInputElement && !['range', 'checkbox', 'button', 'color'].includes(t.type)) || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t?.isContentEditable;
@@ -794,9 +813,8 @@ async function main() {
         actions.arrange(1);
         break;
       case ' ':
-        if (t instanceof HTMLButtonElement) return;
         e.preventDefault();
-        if (store.doc.motion || hasVideos(store.doc) || timeline.open || docAnimated(store.doc)) setPlaying(!playing);
+        playKey();
         break;
       case '+':
       case '=':
