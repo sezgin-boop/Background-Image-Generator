@@ -379,6 +379,11 @@ export function createKeys({ store, ui }) {
    * becomes a key there, and those that weren't animated yet keep their old value at the times
    * the other colors have keys, so all the colors move together from the old look to the new one.
    * What it computes from is what shows at the playhead, not the values under the animation.
+   *
+   * `fn` gets a copy of the tracks, never the real ones: a palette recolors every key it finds
+   * (that is right for a design with no keys at the playhead to add), and given the real tracks it
+   * repainted every keyframe of the timeline, the first look included. Only a wave's two colors
+   * are taken from what `fn` did (a wave has no keys: it is recolored whole).
    */
   function applyMany(fn, opts = {}) {
     const s = store.state;
@@ -386,8 +391,12 @@ export function createKeys({ store, ui }) {
     ui.hold?.();
     const view = display();
     const next = structuredClone(view);
-    next.tracks = s.tracks;
+    next.tracks = structuredClone(s.tracks);
     fn(next);
+    const takeWaves = (from) => s.tracks.forEach((tr, i) => {
+      const w = from[i]?.wave;
+      if (tr.mode === 'wave' && tr.wave && w && from[i].path === tr.path) tr.wave = structuredClone(w);
+    });
     const changes = {};
     let same = true;
     const walk = (a, b, path) => {
@@ -408,7 +417,15 @@ export function createKeys({ store, ui }) {
     // animation shows it (instead of hiding it under the keys).
     if (!same) {
       const before = structuredClone({ ...s, tracks: [] });
-      store.update((st) => fn(st), { ...opts, commit: false });
+      // Here too the change happens on a copy of the tracks (see above), not on the keys.
+      store.update((st) => {
+        const real = st.tracks;
+        st.tracks = structuredClone(real);
+        fn(st);
+        const done = st.tracks;
+        st.tracks = real;
+        takeWaves(done);
+      }, { ...opts, commit: false });
       const t = now();
       for (const tr of s.tracks) {
         if (tr.mode !== 'keys' || tr.on === false) continue;
@@ -441,6 +458,9 @@ export function createKeys({ store, ui }) {
         }
       }
     }
+    takeWaves(next.tracks);
+    // A wave was recolored whole just now: it isn't shifted again through store.keyHook.
+    for (const tr of s.tracks) if (tr.mode === 'wave' && tr.on !== false) delete changes[tr.path];
     // Animated settings become keys at the playhead (store.keyHook); the rest just change.
     store.setMany(changes, opts);
   }
