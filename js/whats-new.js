@@ -7,6 +7,19 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-21-keys',
+    date: '2026-11-21',
+    title: 'Palettes on animated colors change only the moment you are on',
+    summary: 'With your colors keyframed, picking a cinematic palette (or a look from your color, or a color variation) now changes the colors only where the playhead is. Before, it repainted every keyframe, your first look included.',
+    items: [
+      {
+        icon: 'palette', tone: 'violet', title: 'Your first look stays',
+        short: 'A palette picked on keyframed colors becomes keyframes at the playhead only, so the scene fades from your look to the new one.',
+        text: 'Key your colors, move the playhead, then pick a cinematic palette, a look from your color or a color variation: the colors change there, as keyframes, and every other keyframe keeps the colors you gave it, so the scene fades from one look to the next. Before, the palette also repainted every keyframe on the timeline. A color that waves back and forth is still recolored whole.',
+      },
+    ],
+  },
+  {
     id: '2026-11-20-edit-9',
     date: '2026-11-20',
     title: 'A new Edit: photos to start from, styles and settings side by side',

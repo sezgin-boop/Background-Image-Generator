@@ -193,6 +193,32 @@ await test('studio: draws and downloads an image, and the For Claude still', asy
   return o;
 });
 
+await test('studio: a palette on keyframed colors keys only the playhead', async () => {
+  // Colors keyed at 0, a different look at 0.5 by hand, then a cinematic palette picked at 0.5:
+  // the look at 0 must stay (a palette used to repaint every keyframe), the one at 0.5 changes.
+  const { page } = await open('keys', '/terms.html');
+  const r = await page.evaluate(async () => {
+    const { Store, defaultState } = await import('/js/state.js');
+    const { createKeys } = await import('/js/ui/keys.js');
+    const { PALETTES, applyPalette } = await import('/js/palettes.js');
+    const { animate } = await import('/js/keyframes.js');
+    const ui = { loopT: 0 };
+    const store = new Store(defaultState());
+    store.keys = createKeys({ store, ui });
+    const paths = store.keys.colorPaths();
+    store.keys.toggleMany(paths, { label: 'All colors' });
+    ui.loopT = 0.5;
+    store.setMany(Object.fromEntries(paths.slice(0, 2).map((p) => [p, '#00ff88'])));
+    const at = (t) => JSON.stringify(paths.map((p) => p.split('.').reduce((o, k) => o?.[k], animate(store.state, t))));
+    const a0 = at(0);
+    const a5 = at(0.5);
+    store.keys.applyMany((s) => applyPalette(s, PALETTES.find((p) => p.group === 'film')), { path: 'gradient.stops' });
+    return { first: at(0) === a0, playhead: at(0.5) !== a5 };
+  });
+  if (!r.first) throw new Error('the palette changed the keyframe at 0 too');
+  if (!r.playhead) throw new Error('the palette didn’t change the colors at the playhead');
+});
+
 await test('layouts: a post on a background from a link', async () => {
   const o = await open('layouts', '/layouts?bg=cloud-dancer');
   await o.page.getByText('Square post').first().click({ timeout: 30000 });
