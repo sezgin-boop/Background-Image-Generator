@@ -77,7 +77,8 @@ export function sizeForShortSide(state, short, { even = true, max = 4096 } = {})
   return { width: ow, height: oh };
 }
 
-// ---- Watermark for free exports: "Made with Hueloop" in the bottom-right corner.
+// ---- Watermark: "Made with hueloop.app" in the bottom-right corner (a guest's exports, and Pro
+// content exported on the free plan).
 
 export function drawWatermark(ctx, w, h) {
   const px = Math.max(11, Math.round(Math.min(w, h) * 0.024));
@@ -86,7 +87,8 @@ export function drawWatermark(ctx, w, h) {
   ctx.font = `600 ${px}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
-  const text = 'Made with Hueloop';
+  // The address, so anyone who sees the picture can find the site.
+  const text = 'Made with hueloop.app';
   const tw = ctx.measureText(text).width;
   const r = px * 0.55;
   const cx = w - pad - tw - r - px * 0.45;

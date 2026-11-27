@@ -1639,7 +1639,8 @@ function createEditExport({ store, media, isPro, pro, account, pause, artTime, o
     if (!account || isPro()) return { ok: true, pro: true };
     let r;
     try {
-      r = await account.reserveExport(kind);
+      // Edit is for signed-in people (the Studio and Layouts let guests export with a mark).
+      r = account.guest ? { ok: false, reason: 'signin' } : await account.reserveExport(kind);
       if (r.reason === 'signin') {
         const ok = await account.requestSignIn(`Sign in to export. ${FREE_EXPORTS_DAY} free exports a day, no watermark.`);
         if (!ok) return null;

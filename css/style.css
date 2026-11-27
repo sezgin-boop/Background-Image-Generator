@@ -2827,6 +2827,14 @@ body.ai-working #frame { animation: ai-glow 1.6s ease-in-out infinite; }
 .export-modal .tab-pane > .lead:first-child { display: none; }
 .export-modal .post-pick > .lead:first-child { display: none; }
 .export-modal .quota-note { display: none; }
+/* At the export buttons: exports left (a guest's carry the mark) and what Pro adds. */
+.export-modal .export-foot .quota-note { display: flex; flex-direction: column; gap: 3px; }
+.export-modal .export-foot .quota-note[hidden] { display: none; }
+.export-foot .quota-note .note { margin: 0; font-size: 11.5px; line-height: 1.45; }
+.export-foot .quota-note .note[hidden] { display: none; }
+.export-foot .pro-adds { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; color: var(--muted); }
+.export-foot .pro-adds svg { color: #b79bff; flex: none; }
+.export-foot .quota-note .link-btn { font-size: 11.5px; }
 .export-feet { flex: none; }
 .export-foot { display: flex; flex-direction: column; gap: 10px; padding: 14px 20px 16px 26px; border-top: 1px solid var(--line); background: rgba(var(--shade-rgb), 0.16); }
 .foot-row { display: flex; align-items: center; gap: 14px; }
