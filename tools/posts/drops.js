@@ -10,7 +10,8 @@
 //   accent (the hook's last word, set large in italic), hero (the hook's preset), presets (the best
 //   ones, in order), recolor (the preset shown in other colors on the features slide), keyword,
 //   link (the page the DM sends), what (for the caption), emoji, tags (5 hashtags),
-//   someFree (some of the group is Pro: the post says "free to try", not "free"),
+//   someFree (some of the group is Pro: the post says "free to try", not "free"), or free (how
+//   many of them are free, when the rest are Pro: the post says "7 of them free"),
 //   art (pictures that aren't Hueloop's and aren't kept in this repo, shown only when
 //   make-drops.mjs is given --art=<folder> with them: key, the hook's picture, with `at`, the part
 //   of it to keep in view; cover, a wide picture for the slide that sets it next to the presets) }.
@@ -70,11 +71,36 @@ export const DROPS = {
     // this repo): node tools/make-drops.mjs --only=neon-coast --art=<folder with these two files>.
     art: { key: 'key-art.jpg', at: '60% 16%', cover: 'cover-wide.jpg', name: 'GTA 6', credit: 'GTA 6 artwork © Rockstar Games. Hueloop is not affiliated with Rockstar Games.' },
   },
+  dune: {
+    label: 'Dune', count: 12, noun: 'desert dune backgrounds',
+    hook: ['Backgrounds from', 'another'], accent: 'planet.',
+    hero: 'dune-red',
+    presets: ['dune-sun', 'dune-moon', 'dune-ember-crest', 'dune-gold-ripples', 'dune-pass'],
+    recolor: 'dune-sun',
+    keyword: 'DUNE', words: ['DUNE', 'DUNES', 'DESERT', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/dune',
+    what: 'Sand dunes under a low sun, moonlit ridges and wind-blown ripples',
+    emoji: '🏜️', tags: '#desertaesthetic #sanddunes #motionbackground #videoediting #hueloop',
+    free: 7,
+  },
+  storm: {
+    label: 'Storm', count: 14, noun: 'storm backgrounds',
+    hook: ['Backgrounds that', 'bring the'], accent: 'storm.',
+    hero: 'storm-violet',
+    presets: ['storm-gilded-strike', 'storm-eye', 'storm-crimson-sky', 'storm-anvil-crawler', 'storm-twister'],
+    recolor: 'storm-anvil-crawler',
+    keyword: 'STORM', words: ['STORM', 'STORMS', 'LIGHTNING', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/storm',
+    what: 'Lightning strikes, a supercell, a twister and the eye of the storm',
+    emoji: '⛈️', tags: '#stormaesthetic #lightning #motionbackground #videoediting #hueloop',
+    free: 6,
+  },
 };
+
+/** How free the group is, in words: "they're free", "free to try" or "7 of them free". */
+const freeWords = (d) => (d.free ? `${d.free} of them free` : d.someFree ? 'free to try' : "they're free");
 
 /** The post's caption. */
 export function dropCaption(d) {
-  return `${d.count} ${d.noun} that look expensive (${d.someFree ? 'free to try' : "they're free"}) ${d.emoji}
+  return `${d.count} ${d.noun} that look expensive (${freeWords(d)}) ${d.emoji}
 
 Comment "${d.keyword}" and I'll send you all ${d.count} 📩
 
@@ -100,7 +126,7 @@ First message:   Hey! Tap the button and I'll send you the link 👇
 Button:          Send me the link
 Not following:   Almost there! Follow @hueloop_app, then tap the button and the link is yours.
 After follow:    I followed
-Link message:    Here you go ✨ All ${d.count} ${d.noun}, ${d.someFree ? 'free to try' : 'free'}: ${d.link}
+Link message:    Here you go ✨ All ${d.count} ${d.noun}, ${d.free ? `${d.free} of them free` : d.someFree ? 'free to try' : 'free'}: ${d.link}
                  Open one, change its colors, and download it as a video loop.
   (a variant:)   {username}, here it is ✨ all ${d.count} ${d.noun}: ${d.link}
 Link button:     Open Hueloop

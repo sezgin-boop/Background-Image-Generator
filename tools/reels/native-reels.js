@@ -221,6 +221,56 @@ Which number would you use? 👇
 #gta6 #gtavi #gta6edit #sunsetaesthetic #hueloop`,
 };
 
+// Dune and Storm (the `dune` and `storm` collections, 19 November): their best backgrounds cut on
+// the beat, each with its own title over one of them. Some of each are Pro, so the words say how
+// many are free.
+NATIVE['drop-dune'] = {
+  kind: 'drop',
+  hook: ['12 desert backgrounds', 'from another planet', 'that loop forever'],
+  mark: 'loop forever',
+  sticker: 'NEW',
+  presets: ['dune-red', 'dune-sun', 'dune-moon', 'dune-ember-crest', 'dune-gold-ripples', 'dune-pass', 'dune-copper', 'dune-desert-dusk', 'dune-sand-sea', 'dune-bone'],
+  featured: 'dune-sun',
+  palettes: ['Ocean Deep', 'Synth Sunset', 'Aurora Night'],
+  title: ['SAND & SUN', 'A DESERT EDIT'],
+  date: 'Monday 23 November',
+  ask: 'Which number? 👇',
+  cta: 'comment DUNE and I’ll send the link 📩',
+  comment: { keyword: 'DUNE', words: ['DUNE', 'DUNES', 'DESERT', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/dune', what: 'all 12 desert dune backgrounds', price: '7 of them free' },
+  caption: `12 desert backgrounds from another planet 🏜️
+
+Comment "DUNE" and I'll send you all 12 📩
+
+Sand dunes under a low sun, moonlit ridges and wind-blown ripples, all animated and looping forever. Change them to any colors and download them as video loops for your edits, posts and wallpapers. 7 of them are free.
+
+Which number would you use? 👇
+
+#desertaesthetic #sanddunes #motionbackground #videoediting #hueloop`,
+};
+NATIVE['drop-storm'] = {
+  kind: 'drop',
+  hook: ['14 storm backgrounds', 'with real lightning', 'that loop forever'],
+  mark: 'loop forever',
+  sticker: 'NEW',
+  presets: ['storm-violet', 'storm-gilded-strike', 'storm-eye', 'storm-crimson-sky', 'storm-anvil-crawler', 'storm-twister', 'storm-strike', 'storm-sunset-front', 'storm-supercell', 'storm-silver-lining'],
+  featured: 'storm-anvil-crawler',
+  palettes: ['Neon Tokyo', 'Synth Sunset', 'Golden Hour'],
+  title: ['THE STORM', 'A FILM BY YOU'],
+  date: 'Monday 23 November',
+  ask: 'Which number? 👇',
+  cta: 'comment STORM and I’ll send the link 📩',
+  comment: { keyword: 'STORM', words: ['STORM', 'STORMS', 'LIGHTNING', 'LINK'], link: 'https://hueloop.app/backgrounds/collection/storm', what: 'all 14 storm backgrounds', price: '6 of them free' },
+  caption: `14 storm backgrounds with real lightning ⛈️
+
+Comment "STORM" and I'll send you all 14 📩
+
+Lightning strikes, a supercell, a twister and the eye of the storm, all animated and looping forever. Change them to any colors and download them as video loops for your edits, posts and wallpapers. 6 of them are free.
+
+Which number would you use? 👇
+
+#stormaesthetic #lightning #motionbackground #videoediting #hueloop`,
+};
+
 // GTA 6 live wallpapers: what people search for the week the game came out ("gta 6 live
 // wallpaper", "gta 6 animated wallpaper", "gta 6 wallpaper 4k"). Hueloop's own backgrounds.
 const GTA_TAGS = '#gta6 #gta6wallpaper #livewallpaper #vicecity #hueloop';

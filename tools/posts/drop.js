@@ -36,7 +36,8 @@ const I = {
 };
 const page = (i) => `<span class="mono page">${two(i)} / ${two(total)}</span>`;
 
-const FREE = d.someFree ? 'Free to try' : 'Free';
+// A group where some are Pro says how many are free (`free`), or "Free to try" (`someFree`).
+const FREE = d.free ? `${d.free} free` : d.someFree ? 'Free to try' : 'Free';
 const CREDIT = ART?.credit ? `<p class="credit">${ART.credit}</p>` : '';
 // The hook: the best preset full screen, or (with art) the picture across the top, fading into a
 // blurred copy of itself under the words.
@@ -79,7 +80,7 @@ html += `
     </div>
   </section>
   <section class="slide ask"><div class="wall">${[d.hero, ...d.presets, d.hero, ...d.presets, d.hero, ...d.presets, d.hero, ...d.presets].slice(0, TT ? 20 : 16).map((id) => `<canvas data-tile="${id}"></canvas>`).join('')}</div><div class="shade"></div>
-    <div class="top">${page(total)}<span class="chip glass"><span class="dot"></span>Free to try</span></div>
+    <div class="top">${page(total)}<span class="chip glass"><span class="dot"></span>${d.free ? `${d.free} of ${d.count} free` : 'Free to try'}</span></div>
     <div class="card glass">
       ${WM}
       <h2>Want all <span class="serif">${d.count}?</span></h2>
