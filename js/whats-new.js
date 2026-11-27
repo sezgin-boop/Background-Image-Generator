@@ -7,6 +7,19 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-27-guest',
+    date: '2026-11-27',
+    title: 'Export right away, no account needed',
+    summary: 'Make a design and download it at once: no sign-in first. Exports without an account carry a small “Made with hueloop.app” mark; sign in free, with just your email, and they come out clean.',
+    items: [
+      {
+        icon: 'download', tone: 'green', title: 'No sign-in before your first export',
+        short: 'Pictures, videos, GIFs, posts and Layouts download straight away, with a small mark.',
+        text: 'In the Studio and in Layouts, Export now works without an account: the same free allowance (3 exports a day, 2 in Layouts), with a small “Made with hueloop.app” mark in the corner. Sign in free with your email (no password) and the mark goes. Under the Export button you can see how many are left today and what Pro adds: 4K and 60 fps video, 8K pictures, unlimited exports and every preset.',
+      },
+    ],
+  },
+  {
     id: '2026-11-21-keys',
     date: '2026-11-21',
     title: 'Palettes on animated colors change only the moment you are on',

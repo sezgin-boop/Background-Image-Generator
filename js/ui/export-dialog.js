@@ -13,6 +13,7 @@ import { hydrate, clone } from '../state.js';
 import { shareUrl } from '../share-link.js';
 import { startJob } from './background-job.js';
 import { offerShowcase } from '../showcase.js';
+import { offerSignIn, PRO_ADDS } from './guest-export.js';
 import { claudeBrief, lookFromPrompt, CLAUDE_TARGETS } from '../claude-brief.js';
 import { proContent, FREE_IMAGE_SCALE, FREE_IMAGE_SIDE, FREE_VIDEO_SHORT, FREE_MAX_FPS, FREE_VIDEO_QUALITY, FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
@@ -167,24 +168,37 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
 
   // ---- Free exports: 3 a day and 15 a month (FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH), counted with the account (Pro is unlimited).
   const quotaNotes = [];
+  // Under each export button: how many free exports are left (a guest's carry a small mark, with a
+  // link to sign in free and lose it), and what Pro adds, shown while it is being decided.
   function quotaNote() {
-    const el = h('p', { class: 'note quota-note', hidden: true });
-    quotaNotes.push(el);
+    const text = h('span');
+    const signIn = h('button', { type: 'button', class: 'link-btn', hidden: true, onclick: () => account?.requestSignIn?.('Sign in free and your exports have no mark.') }, 'Sign in free');
+    const line = h('p', { class: 'note quota-line' }, text, ' ', signIn);
+    const adds = h('p', { class: 'note pro-adds' }, icon('sparkles', 12), h('span', null, PRO_ADDS), ' ',
+      h('button', { type: 'button', class: 'link-btn', onclick: () => pro?.upgrade('Unlimited exports, 4K and 60 fps video, 8K pictures and every Pro preset.') }, 'See Pro'));
+    const el = h('div', { class: 'quota-note', hidden: true }, line, adds);
+    quotaNotes.push({ el, line, text, signIn, adds });
     return el;
   }
   function syncQuota() {
     const free = !isPro() && account;
-    let text = '';
-    if (free && account.enabled && !account.signedIn) text = `Sign in to export. Free accounts get ${FREE_EXPORTS_DAY} exports a day and ${FREE_EXPORTS_MONTH} a month.`;
-    else if (free) {
-      const left = account.remaining();
-      if (left) text = `${left.day} of ${FREE_EXPORTS_DAY} free exports left today (${left.month} of ${FREE_EXPORTS_MONTH} this month). Pro exports are unlimited.`;
-    }
-    for (const el of quotaNotes) {
-      el.textContent = text;
-      el.hidden = !text;
+    let words = '';
+    const asGuest = free && account.guest;
+    const left = free ? account.remaining() : null;
+    if (asGuest) words = `No account needed: export now${left ? ` (${left.day} of ${FREE_EXPORTS_DAY} left today)` : ''}. Your files carry a small “Made with hueloop.app” mark.`;
+    else if (free && left) words = `${left.day} of ${FREE_EXPORTS_DAY} free exports left today (${left.month} of ${FREE_EXPORTS_MONTH} this month).`;
+    for (const q of quotaNotes) {
+      q.text.textContent = words;
+      q.line.hidden = !words;
+      q.signIn.hidden = !asGuest;
+      q.adds.hidden = !free;
+      q.el.hidden = !free || (!words && !free);
     }
     syncPlan();
+  }
+  /** Whether this export carries the mark: a guest's, or Pro content on the free plan. */
+  function markFor(st) {
+    return !isPro() && (!!account?.guest || proContent(st).length > 0);
   }
   /** Count a free export before it starts. Resolves with a ticket, or null when it can't go ahead. */
   async function beginExport(kind) {
@@ -399,7 +413,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     postPreview, fPostKind, fPostLen, postStill, postNote, postPro, quotaNote(),
     h('p', { class: 'note' }, 'Your design is fitted to this shape. ', postEdit, ' to move things around first.'));
   const postTab = h('div', { class: 'tab-pane' }, postGrid, postDetail);
-  const postFoot = h('div', { class: 'export-foot' }, postProgress.el,
+  const postFoot = h('div', { class: 'export-foot' }, postProgress.el, quotaNote(),
     h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, postInfo), h('div', { class: 'foot-actions' }, postCancel, postBtn)));
   let postThumbKey = '';
 
@@ -474,7 +488,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     let saved = false;
     setWorking(true);
     const free = !isPro();
-    const watermark = free && proContent(store.state).length > 0;
+    const watermark = markFor(store.state);
     const name = `${slug(store.state.name)}-${p.id}`;
     try {
       if (video) {
@@ -505,6 +519,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
         saved = await downloadBlob(res.blob, `${name}.${res.ext}`);
         if (saved) toast(`Ready for ${p.name} · ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
       }
+      if (saved && ticket.guest) offerSignIn({ account, app: 'studio' });
     } catch (e) {
       if (e.name === 'AbortError') toast('Export cancelled');
       else {
@@ -602,7 +617,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       h('div', { class: 'field-label' }, 'Palette card', h('span', { class: 'field-hint' }, 'the design and its colors with names, codes and contrast, to share')),
       cardTheme.el),
     cardBtn);
-  const imageFoot = h('div', { class: 'export-foot' },
+  const imageFoot = h('div', { class: 'export-foot' }, quotaNote(),
     h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, imgSize), h('div', { class: 'foot-actions' }, copyBtn, imgBtn)));
 
   // ---- Video tab
@@ -651,7 +666,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     vShape.box, field('Format', vFormat.el), vShape.field, fShort, fGifW, fFps, fGifFps, field('Loops', vLoops.el, 'repeats in one file'), fQuality,
     vNote, vPro, quotaNote());
   const videoTab = h('div', { class: 'tab-pane' }, stillNotice, videoControls);
-  const videoFoot = h('div', { class: 'export-foot' }, vProgress.el,
+  const videoFoot = h('div', { class: 'export-foot' }, vProgress.el, quotaNote(),
     h('div', { class: 'foot-row' }, h('div', { class: 'foot-info' }, vInfo), h('div', { class: 'foot-actions' }, cancelBtn, vBtn)));
 
   // ---- Live wallpaper tab
@@ -915,7 +930,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       const f = claudeFiles();
       const free = !isPro();
       // Exactly the loop's first frame, at the loop's size.
-      const res = await exportImage(st, 0, { format: 'png', size: { width: f.still.w, height: f.still.h }, watermark: free && proContent(st).length > 0 });
+      const res = await exportImage(st, 0, { format: 'png', size: { width: f.still.w, height: f.still.h }, watermark: markFor(st) });
       saved = await downloadBlob(res.blob, `${f.base}-still.png`);
       if (saved) toast(`Saved ${f.base}-still.png · ${res.width} × ${res.height}`);
     } catch (e) {
@@ -1006,14 +1021,14 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     if (pro_) {
       planTitle.textContent = 'Hueloop Pro';
       planText.textContent = 'Unlimited exports, 4K 60 fps video and 8K images.';
-    } else if (account?.enabled && !account.signedIn) {
-      planTitle.textContent = 'Free plan';
-      planText.textContent = `Sign in to export: ${FREE_EXPORTS_DAY} free exports a day, ${FREE_EXPORTS_MONTH} a month.`;
-      planBtn.textContent = 'Sign in';
+    } else if (account?.guest) {
+      planTitle.textContent = 'No account needed';
+      planText.textContent = `Export now, with a small “Made with hueloop.app” mark. Sign in free to export without it: ${FREE_EXPORTS_DAY} a day.`;
+      planBtn.textContent = 'Sign in free';
     } else {
       const left = account?.remaining?.();
       planTitle.textContent = 'Free plan';
-      planText.textContent = left ? `${left.day} of ${FREE_EXPORTS_DAY} exports left today · ${left.month} this month` : `${FREE_EXPORTS_DAY} exports a day, up to 1080p video.`;
+      planText.textContent = `${left ? `${left.day} of ${FREE_EXPORTS_DAY} exports left today · ${left.month} this month` : `${FREE_EXPORTS_DAY} exports a day, up to 1080p video.`} Pro: 4K, 60 fps, unlimited.`;
       planBtn.textContent = 'Upgrade to Pro';
     }
   }
@@ -1102,7 +1117,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     imgPro.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free images carry a small watermark.` : '';
     imgBtn.lastChild.textContent = prefs.format === 'svg' ? 'Download SVG' : 'Download image';
     vPro.hidden = pro_ || !uses.length;
-    vProText.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free videos and GIFs carry a small “Made with Hueloop” mark.` : '';
+    vProText.textContent = uses.length ? `This design uses ${uses.join(' and ')}, so free videos and GIFs carry a small “Made with hueloop.app” mark.` : '';
     frameNote.textContent = s.output === 'still'
       ? 'Exports the still frame shown in the preview, with every effect, at full resolution.'
       : `Exports the frame at ${(getLoopT() * s.anim.duration).toFixed(1)} s, with every effect, at full resolution. Pause and scrub the timeline to pick another moment.`;
@@ -1161,7 +1176,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     setWorking(true);
     try {
       const free = !isPro();
-      const opts = { scale: effScale(), maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0 };
+      const opts = { scale: effScale(), maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: markFor(store.state) };
       const res = prefs.format === 'svg'
         ? { ...(await exportFigmaSVG(shaped(store.state), getLoopT(), { ...opts, model: free ? null : codeModel() })), ext: 'svg' }
         : await exportImage(shaped(store.state), getLoopT(), { ...opts, format: prefs.format, quality: prefs.quality });
@@ -1169,6 +1184,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       if (saved) {
         toast(`Saved ${res.width} × ${res.height} ${res.ext.toUpperCase()}`);
         if (res.ext !== 'svg') offerShowcase({ account, app: 'studio', preset: store.state.preset, name: store.state.name, picture: () => res.blob });
+        if (ticket.guest) offerSignIn({ account, app: 'studio' });
       }
     } catch (e) {
       console.error(e);
@@ -1206,7 +1222,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
       if (!ticket) throw new Error('cancelled');
       const free = !isPro();
       const res = await exportImage(shaped(store.state), getLoopT(), {
-        format: 'png', scale: effScale(), maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: free && proContent(store.state).length > 0,
+        format: 'png', scale: effScale(), maxSide: free ? FREE_IMAGE_SIDE : undefined, watermark: markFor(store.state),
       });
       size = res;
       return res.blob;
@@ -1228,7 +1244,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     setWorking(true);
     try {
       const free = !isPro();
-      const res = await exportPaletteCard(store.state, getLoopT(), { theme: prefs.cardTheme, watermark: free && proContent(store.state).length > 0 });
+      const res = await exportPaletteCard(store.state, getLoopT(), { theme: prefs.cardTheme, watermark: markFor(store.state) });
       if (await downloadBlob(res.blob, `${slug(store.state.name)}-palette.png`)) toast('Saved palette card');
     } catch (e) {
       console.error(e);
@@ -1292,7 +1308,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
     startRender(isGif ? 'Rendering GIF' : 'Rendering video');
     try {
       const opts = {
-        loops: effLoops(), watermark: !isPro() && proContent(st).length > 0, signal: abort.signal,
+        loops: effLoops(), watermark: markFor(st), signal: abort.signal,
         onProgress: (p) => {
           progress.set(p);
           job?.set(p);
@@ -1313,6 +1329,7 @@ export function createExportDialog({ store, getLoopT, setBusy, onSwitchToMotion,
         toast(`Saved ${res.ext.toUpperCase()} · ${res.width}×${res.height} · ${mb} MB`);
       }
       if (saved) offerShowcase({ account, app: 'studio', preset: st.preset, name: st.name, picture: () => stillOf(st) });
+      if (saved && ticket?.guest) offerSignIn({ account, app: 'studio' });
     } catch (e) {
       if (e.name === 'AbortError') toast('Export cancelled');
       else {

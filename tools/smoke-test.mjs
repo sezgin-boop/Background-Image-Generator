@@ -62,9 +62,10 @@ const passed = [];
 let current = null; // the window the running check opened
 
 /** Open `url` in a fresh window; every error and missing file in it is a failure of `name`. */
-async function open(name, url, opts = {}) {
+async function open(name, url, { before, ...opts } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, acceptDownloads: true, ...opts });
   const page = await ctx.newPage();
+  if (before) await before(page);
   const problems = [];
   page.on('pageerror', (e) => problems.push(`error: ${e.message}`));
   page.on('console', (m) => {
@@ -190,6 +191,27 @@ await test('studio: draws and downloads an image, and the For Claude still', asy
   if (!/-loop\.mp4/.test(brief) || !/-still\.png/.test(brief)) throw new Error('the For Claude brief doesn’t name the loop and the still');
   const [still] = await Promise.all([o.page.waitForEvent('download', { timeout: 60000 }), o.page.getByRole('button', { name: /Download still/ }).click()]);
   if (!/-still\.png$/.test(still.suggestedFilename())) throw new Error(`the still downloaded as ${still.suggestedFilename()}`);
+  return o;
+});
+
+// Accounts set up but nobody signed in (a guest): the export goes ahead at once, with the mark, and
+// right after the download a card offers a free sign-in to lose it.
+await test('studio: a guest exports at once, with the mark, then is asked to sign in', async () => {
+  const o = await open('studio guest', '/studio', {
+    before: (page) => page.route('**/api/account/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ signedIn: false, accounts: true }) })),
+  });
+  await drawn(o.page, '#view');
+  await o.page.click('#export');
+  const button = o.page.getByRole('button', { name: /Download image/ });
+  await button.waitFor({ timeout: 15000 });
+  const line = await o.page.locator('.export-foot .quota-line').first().textContent();
+  if (!/No account needed/.test(line || '')) throw new Error(`the line under Export says “${line}”`);
+  const [download] = await Promise.all([o.page.waitForEvent('download', { timeout: 60000 }), button.click()]);
+  const file = await download.path();
+  if (!file || fs.statSync(file).size < 10000) throw new Error('no image downloaded');
+  await o.page.locator('.guest-ask').waitFor({ timeout: 10000 });
+  const used = await o.page.evaluate(() => JSON.parse(localStorage.getItem('hueloop:usage') || '{}').day);
+  if (used !== 1) throw new Error(`the guest’s export was counted as ${used}`);
   return o;
 });
 

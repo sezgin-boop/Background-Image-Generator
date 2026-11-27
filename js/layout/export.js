@@ -6,7 +6,7 @@
 // LAYOUT_EXPORTS_DAY exports a day (a whole carousel is one), Pro unlimited.
 
 import { h, icon, toast, downloadBlob, slug, saveSheet, photosFiles } from '../ui/dom.js';
-import { exportRenderer, pickEncoderConfig, videoSupport, videoBitrate } from '../export.js';
+import { exportRenderer, pickEncoderConfig, videoSupport, videoBitrate, drawWatermark } from '../export.js';
 import { renderFrame } from '../frame.js';
 import { fontsReady } from '../layers.js';
 import { LAYOUT_EXPORTS_DAY } from '../pro.js';
@@ -14,6 +14,7 @@ import { rgbaToI420, I420_COLOR_SPACE } from '../yuv.js';
 import { nextTask, encoderRoom } from '../yield.js';
 import { startJob } from '../ui/background-job.js';
 import { offerShowcase } from '../showcase.js';
+import { offerSignIn, PRO_ADDS } from '../ui/guest-export.js';
 import { trackPreset } from '../track.js';
 import { zipStore } from '../zip.js';
 import { formatById, pageBg, timelineLength } from './doc.js';
@@ -105,7 +106,7 @@ async function ready(doc) {
 }
 
 /** Pictures of pages. `clear`: no background, so a PNG is see-through around what is on the page. */
-async function pagePictures(doc, idx, { scale = 1, format = 'png', clear = false, brand, onProgress, signal }) {
+async function pagePictures(doc, idx, { scale = 1, format = 'png', clear = false, brand, mark = false, onProgress, signal }) {
   await ready(doc);
   const W = Math.round(doc.w * scale);
   const H = Math.round(doc.h * scale);
@@ -123,6 +124,8 @@ async function pagePictures(doc, idx, { scale = 1, format = 'png', clear = false
       const ctx = c.getContext('2d');
       bg?.draw(ctx, i, doc.bgTime);
       drawPage(ctx, doc, i, { scale: W / doc.w, brand });
+      // Exported without an account: the small "Made with hueloop.app" mark.
+      if (mark) drawWatermark(ctx, W, H);
       const blob = await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this picture.'))), MIME[format], 0.94));
       out.push({ blob, i, W, H });
       onProgress?.((k + 1) / idx.length);
@@ -377,7 +380,7 @@ function alphaI420(px, W, H, out) {
  * their sound (each page's own, mixed) goes into its file. `clear`: no background, see-through
  * around everything: a WebM, or (`frames`) every frame as a PNG.
  */
-async function pageVideos(doc, idx, { fps = 30, loops = 1, brand, onProgress, signal, clear = false, frames = false }) {
+async function pageVideos(doc, idx, { fps = 30, loops = 1, brand, mark = false, onProgress, signal, clear = false, frames = false }) {
   const support = videoSupport();
   if (!support.webcodecs && !(clear && frames)) throw new Error('Video export needs a browser with WebCodecs: Chrome, Edge or Safari 17+.');
   await ready(doc);
@@ -446,6 +449,7 @@ async function pageVideos(doc, idx, { fps = 30, loops = 1, brand, onProgress, si
         }
         if (moving[k]) drawPage(ctx, doc, idx[k], { scale: W / doc.w, brand, time: (f / fps) % lens[k], dur: lens[k] });
         else ctx.drawImage(ovs[k], 0, 0);
+        if (mark) drawWatermark(ctx, W, H);
         await outs[k].add(ctx.getImageData(0, 0, W, H).data, f, f % keyEvery === 0);
       }
       if (f % 2 === 0) {
@@ -598,12 +602,10 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     checks.hidden = !list.length;
     const free = !isPro() && account;
     let q = '';
-    if (free && account.enabled && !account.signedIn) q = `Sign in to export. Everything in Layouts is free, with ${LAYOUT_EXPORTS_DAY} exports a day; a whole carousel counts as one.`;
-    else if (free) {
-      const left = account.remaining?.('layouts');
-      if (left) q = `${left.day} of ${LAYOUT_EXPORTS_DAY} free exports left today. A whole carousel counts as one.`;
-    }
-    quotaNote.textContent = q;
+    const left = free ? account.remaining?.('layouts') : null;
+    if (free && account.guest) q = `No account needed: export now${left ? ` (${left.day} of ${LAYOUT_EXPORTS_DAY} left today)` : ''}, with a small “Made with hueloop.app” mark. Sign in free to export without it.`;
+    else if (free && left) q = `${left.day} of ${LAYOUT_EXPORTS_DAY} free exports left today. A whole carousel counts as one.`;
+    quotaNote.textContent = q ? `${q} ${PRO_ADDS}` : '';
     quotaNote.hidden = !q;
     paintStrip();
   }
@@ -693,7 +695,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
     const brand = getBrand();
     let saved = false;
     try {
-      const opts = { brand, onProgress: setProgress, signal: abort.signal };
+      const opts = { brand, mark: !!ticket.guest, onProgress: setProgress, signal: abort.signal };
       let files;
       if (kind === 'mp4') {
         const clear = !!prefs.clear;
@@ -739,6 +741,7 @@ export function createLayoutExport({ store, pro, account, getBrand, setBusy }) {
           account, app: 'layouts', name: d.name || '',
           picture: async () => (files[0].blob.type.startsWith('image/') ? files[0].blob : (await pagePictures(d, [page], { brand, scale: 1, format: 'jpg' }))[0].blob),
         });
+        if (ticket.guest) offerSignIn({ account, app: 'layouts' });
       }
     } catch (e) {
       if (e.name === 'AbortError') toast('Export cancelled');

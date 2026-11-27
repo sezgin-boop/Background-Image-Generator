@@ -256,7 +256,10 @@ export function createAccount({ pro, favorites }) {
   /**
    * Before a free export: count it. Resolves { ok } or { ok: false, reason: 'signin' | 'day' |
    * 'month' | 'layout-day' }. `app: 'layouts'` counts it against Layouts' own daily allowance.
-   * Pro exports are unlimited and need no account.
+   * Pro exports are unlimited and need no account. Signed out, the export goes ahead at once as a
+   * guest's ({ ok, guest: true }, counted in this browser): the file carries a small "Made with
+   * hueloop.app" mark, which signing in (free) takes away. ('signin' only comes back when a session
+   * ran out on the server.)
    */
   async function reserveExport(kind, opts = {}) {
     const res = await reserve(kind, opts);
@@ -286,7 +289,19 @@ export function createAccount({ pro, favorites }) {
       saveLocalUsage(u);
       return { ok: true, local: true };
     }
-    if (!me.signedIn) return { ok: false, reason: 'signin' };
+    if (!me.signedIn) {
+      // A guest: no account needed to try it; the same allowance, counted in this browser.
+      const key = layouts ? LOCAL_LAYOUT_USAGE : LOCAL_USAGE;
+      const u = localUsage(key);
+      if (layouts && u.day >= LAYOUT_EXPORTS_DAY) return { ok: false, reason: 'layout-day', guest: true };
+      if (!layouts && u.day >= FREE_EXPORTS_DAY) return { ok: false, reason: 'day', guest: true };
+      if (!layouts && u.month >= FREE_EXPORTS_MONTH) return { ok: false, reason: 'month', guest: true };
+      u.day++;
+      if (!layouts) u.month++;
+      saveLocalUsage(u, key);
+      track('export_guest');
+      return { ok: true, local: true, guest: true, app: layouts ? 'layouts' : '' };
+    }
     const data = await call('export', { method: 'POST', body: layouts ? { kind, app } : { kind } });
     if (data.status === 401) {
       me = { signedIn: false };
@@ -431,11 +446,11 @@ export function createAccount({ pro, favorites }) {
   function remaining(app = '') {
     if (pro.isPro()) return null;
     if (app === 'layouts') {
-      if (enabled === false) return { day: Math.max(0, LAYOUT_EXPORTS_DAY - localUsage(LOCAL_LAYOUT_USAGE).day) };
+      if (enabled === false || (enabled && !me.signedIn)) return { day: Math.max(0, LAYOUT_EXPORTS_DAY - localUsage(LOCAL_LAYOUT_USAGE).day) };
       if (!me.signedIn || !me.usage) return null;
       return { day: Math.max(0, (me.usage.layoutDayLimit ?? LAYOUT_EXPORTS_DAY) - (me.usage.layoutDay || 0)) };
     }
-    if (enabled === false) {
+    if (enabled === false || (enabled && !me.signedIn)) {
       const u = localUsage();
       return { day: Math.max(0, FREE_EXPORTS_DAY - u.day), month: Math.max(0, FREE_EXPORTS_MONTH - u.month) };
     }
@@ -485,6 +500,10 @@ export function createAccount({ pro, favorites }) {
     },
     get signedIn() {
       return !!me.signedIn;
+    },
+    /** Exporting as a guest: accounts are on and nobody is signed in (exports carry the mark). */
+    get guest() {
+      return enabled === true && !me.signedIn;
     },
     get email() {
       return me.email || '';
