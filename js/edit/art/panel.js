@@ -456,7 +456,7 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
     }
     if (CONTROLS[item]) {
       const [label, min, max, step, hint] = CONTROLS[item];
-      return [S(item, label, min, max, step, { hint })];
+      return [S(item, label, min, max, step, { hint, center: item === 'sat' ? 1 : undefined })];
     }
     if (item === 'chars') {
       return [
@@ -833,17 +833,17 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
       F('fxStreakLen', 'Streak length', 0, 1, 0.01, { when: (s) => A(s).fxStreak > 0 }),
       F('fxStreakAngle', 'Streak angle', -180, 180, 1, { when: (s) => A(s).fxStreak > 0 }),
       F('fxStreakColor', 'Streak colors', 0, 1, 0.01, { when: (s) => A(s).fxStreak > 0, hint: 'The colors of the streaks pulled a little apart' }),
-      F('fxBloom', 'Bloom', 0, 1, 0.01, { hint: 'Bright parts glow into the rest' }),
+      F('fxBloom', 'Bloom', -1, 1, 0.01, { hint: 'Right: bright parts glow into the rest. Left: bright parts toned down' }),
       F('fxBloomSize', 'Bloom size', 0, 1, 0.01, { when: (s) => A(s).fxBloom > 0 }),
-      F('fxGlow', 'Soft glow', 0, 1, 0.01, { hint: 'A dreamy haze over everything' }),
-      F('fxSharpen', 'Sharpen', 0, 1),
-      F('fxBlur', 'Blur', 0, 1),
-      F('fxVignette', 'Dark corners', 0, 1),
+      F('fxGlow', 'Soft glow', -1, 1, 0.01, { hint: 'Right: a dreamy haze over everything. Left: crisper, with more punch in the details' }),
+      F('fxSharpen', 'Sharpen', -1, 1, 0.01, { hint: 'Right: sharper. Left: softer' }),
+      F('fxBlur', 'Blur', -1, 1, 0.01, { hint: 'Right: blurred. Left: sharper' }),
+      F('fxVignette', 'Corners', -1, 1, 0.01, { hint: 'Right: dark corners. Left: light corners' }),
     ], true),
     fsec('screen', 'Screen', [
       F('fxScan', 'Scan lines', 0, 1, 0.01, { hint: 'The lines of an old picture tube' }),
       F('fxScanSize', 'Line size', 0, 1, 0.01, { when: (s) => A(s).fxScan > 0 }),
-      F('fxCurve', 'Curved glass', 0, 1, 0.01, { hint: 'Bend the picture like the front of an old TV' }),
+      F('fxCurve', 'Curved glass', -1, 1, 0.01, { hint: 'Right: bent like the front of an old TV. Left: bulging out, like a fisheye' }),
       F('fxMask', 'Color mask', 0, 1, 0.01, { hint: 'The red, green and blue stripes of a tube' }),
       F('fxDots', 'Dot grid', 0, 1),
       F('fxInterlace', 'Interlace', 0, 1),
@@ -851,8 +851,8 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
       F('fxPixel', 'Pixelate', 0, 1),
     ]),
     fsec('signal', 'Signal', [
-      F('fxChroma', 'Color fringe', 0, 1, 0.01, { hint: 'Red and blue edges, stronger toward the corners' }),
-      F('fxSplit', 'RGB split', 0, 1),
+      F('fxChroma', 'Color fringe', -1, 1, 0.01, { hint: 'Red and blue edges, stronger toward the corners (left: the other way round)' }),
+      F('fxSplit', 'RGB split', -1, 1, 0.01, { hint: 'The colors pulled apart sideways (left: the other way)' }),
       F('fxGlitch', 'Glitch', 0, 1, 0.01, { hint: 'Bands that jump sideways (it moves in a video)' }),
       F('fxJitter', 'Jitter', 0, 1),
       F('fxRoll', 'Rolling band', 0, 1),
@@ -870,7 +870,7 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
     fsec('color', 'Color', [
       F('fxBright', 'Brightness', -1, 1),
       F('fxContrast', 'Contrast', -1, 1),
-      F('fxSat', 'Saturation', 0, 2),
+      F('fxSat', 'Saturation', 0, 2, 0.01, { center: 1 }),
       F('fxHue', 'Hue', -180, 180, 1, { unit: '°' }),
       F('fxTint', 'Tint', 0, 1),
       color(store, { path: 'art.fxTintColor', label: 'Tint color', when: (s) => A(s).fxTint > 0 }),

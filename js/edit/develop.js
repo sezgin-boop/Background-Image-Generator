@@ -169,12 +169,13 @@ void main() {
   else if (u_cam > 0) c = fromCamera(raw);
 
   // Sharpen: the picture minus a little blur of itself, on lightness only (no color fringes).
-  if (u_light2.w > 0.0) {
+  if (u_light2.w != 0.0) {
     vec2 d = u_texel * 1.25;
     vec3 b = (texture(u_src, suv + vec2(d.x, 0.0)).rgb + texture(u_src, suv - vec2(d.x, 0.0)).rgb
       + texture(u_src, suv + vec2(0.0, d.y)).rgb + texture(u_src, suv - vec2(0.0, d.y)).rgb) * 0.25;
     float detail = luma(raw) - luma(b);
-    c += clamp(detail * u_light2.w * 2.2, -0.25, 0.25);
+    // Below 0 it takes the detail away instead: softer.
+    c += clamp(detail * u_light2.w * (u_light2.w > 0.0 ? 2.2 : 1.0), -0.25, 0.25);
   }
 
   // Exposure, warmth and tint in linear light, as a camera would; film breath flickers it.

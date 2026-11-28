@@ -20,7 +20,7 @@ import { renderThumbnailAsync, thumbnailsFree } from '../export.js';
 import { trackPreset } from '../track.js';
 import { isVideo, clipOf, clock, VIDEO_LIMITS } from './media.js';
 import { fontsFor } from './actions.js';
-import { NICHES, nicheById } from './niches.js';
+import { NICHES, nicheById, kitCover } from './niches.js';
 import { createBrandPanel } from './brand-panel.js';
 
 const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 250 }) : setTimeout(fn, 16));
@@ -170,7 +170,10 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     const kitMenu = h('div', { class: 'lp-kit-menu', hidden: true, role: 'menu' }, NICHES.map((n) => h('button', { type: 'button', class: 'lp-kit', role: 'menuitem', 'data-niche': n.id, onclick: () => {
       toggleKits(false);
       setNiche(n.id);
-    } }, h('span', { class: 'lp-kit-ic' }, icon(n.icon, 16)), h('span', { class: 'lp-kit-t' }, h('b', null, n.name), h('small', null, `${kitCount(n.id)} templates`)))));
+    } }, h('img', { class: 'lp-kit-img', src: kitCover(n.id), alt: '', loading: 'lazy', decoding: 'async' }),
+    h('span', { class: 'lp-kit-ic' }, icon(n.icon, 13)),
+    h('span', { class: 'lp-kit-check', 'aria-hidden': 'true' }, icon('check', 11)),
+    h('span', { class: 'lp-kit-t' }, h('b', null, n.name), h('small', null, `${kitCount(n.id)} designs`)))));
     function toggleKits(v = kitMenu.hidden) {
       kitMenu.hidden = !v;
       kitBtn.setAttribute('aria-expanded', String(v));
@@ -192,6 +195,12 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     const ownRow = h('label', { class: 'ctl ctl-inline ctl-toggle lp-own-bg', title: 'Off: see and use these templates on your own background' },
       h('span', { class: 'ctl-label' }, 'With their backgrounds'), h('span', { class: 'switch' }, ownIn, h('span', { class: 'switch-knob' })));
     const nicheBgs = h('div', { class: 'lp-niche-bgs' });
+    // The kit picked: its picture as a header, with what it's for and how much is in it.
+    const heroImg = h('img', { class: 'lp-kit-hero-img', alt: '' });
+    const heroName = h('b');
+    const heroText = h('span');
+    const heroCount = h('small');
+    const hero = h('div', { class: 'lp-kit-hero', hidden: true }, heroImg, h('div', { class: 'lp-kit-hero-t' }, heroCount, heroName, heroText));
     const nicheBox = h('div', { class: 'lp-niche-box' }, h('div', { class: 'subhead' }, 'Backgrounds for this kit'), nicheBgs, ownRow);
     const tabs = h('div', { class: 'segmented lp-tabs' },
       ...[['single', 'Single page'], ['collage', 'Collages'], ['carousel', 'Carousels']].map(([v, l]) => h('button', { type: 'button', class: 'seg-btn', 'data-v': v, onclick: () => setTab(v) }, l)));
@@ -223,7 +232,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
     const collActs = h('div', { class: 'lp-coll-acts' }, editBtn, fillBtn);
     const hint = h('p', { class: 'note lp-hint' });
     const grid = h('div', { class: 'lp-tpl-grid' });
-    const body = h('div', { class: 'view-body lp-pad' }, hint, nicheBox, collActs, grid);
+    const body = h('div', { class: 'view-body lp-pad' }, hero, hint, nicheBox, collActs, grid);
     const { el: viewEl, head } = view('templates', 'Templates', body);
     function syncEdit() {
       editBtn.hidden = tab !== 'collage' || !!niche || !actions.collageOf(store.doc, store.page);
@@ -296,6 +305,19 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
       chips.hidden = tab !== 'single' || !!n;
       tagChips.hidden = !n;
       nicheBox.hidden = !n;
+      hero.hidden = !n;
+      hint.hidden = !!n;
+      if (n) {
+        if (heroImg.dataset.kit !== n.id) {
+          heroImg.src = kitCover(n.id);
+          heroImg.dataset.kit = n.id;
+        }
+        heroName.textContent = n.name;
+        heroText.textContent = n.blurb;
+        const t = TEMPLATES.filter((x) => x.niche === n.id).length;
+        const c = CAROUSELS.filter((x) => x.niche === n.id).length;
+        heroCount.textContent = `${t} templates${c ? ` · ${c} carousels` : ''}`;
+      }
       counts.hidden = tab !== 'collage';
       fillBtn.hidden = tab !== 'collage';
       collActs.hidden = tab !== 'collage' || !!n;

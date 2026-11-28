@@ -136,11 +136,15 @@ function holdWatch(range, release) {
   return () => held;
 }
 
-export function slider(store, { path: rawPath, label, min, max, step = 0.01, unit = '', format, hint, when, integer, def: defValue }) {
+export function slider(store, { path: rawPath, label, min, max, step = 0.01, unit = '', format, hint, when, integer, def: defValue, center }) {
   const path = () => resolve(rawPath);
   const dec = decimals(step);
   const fmt = format || ((v) => Number(v).toFixed(dec));
   const range = h('input', { type: 'range', min, max, step, 'aria-label': label });
+  // A slider that goes both ways (-1 to 1, -180° to 180°) fills from its middle, where nothing
+  // changes, toward the thumb; `center` sets that point for others (Saturation's 1).
+  const mid = center ?? (min < 0 && max > 0 && min === -max ? 0 : undefined);
+  if (mid !== undefined) range.classList.add('from-mid');
   const num = h('input', { type: 'text', class: 'ctl-num', inputmode: 'decimal', spellcheck: 'false', 'aria-label': `${label} value` });
   const lab = h('label', { class: 'ctl-label', title: hint ? `${hint}\nDouble-click to reset` : 'Double-click to reset' }, label);
   const limits = sliderLimits(min, max);
@@ -202,6 +206,7 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
     if (document.activeElement !== num) num.value = fmt(v);
     const pct = ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * 100;
     range.style.setProperty('--p', `${pct}%`);
+    if (mid !== undefined) range.style.setProperty('--z', `${((Math.min(hi, Math.max(lo, mid)) - lo) / (hi - lo || 1)) * 100}%`);
   }
   return { el: row, sync, when };
 }

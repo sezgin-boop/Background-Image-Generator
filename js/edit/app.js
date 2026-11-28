@@ -1094,7 +1094,7 @@ function createEditPanels({ store, host, rail, media, onOpen, guard = null, onRe
       S('color.hue', 'Hue', -180, 180, 1, { unit: '°' }),
     ]),
     sec('detail', 'Detail', [
-      S('detail.sharpen', 'Sharpen', 0, 1),
+      S('detail.sharpen', 'Sharpen', -1, 1, 0.01, { hint: 'Right: sharper. Left: softer' }),
       S('detail.blur', 'Soft focus', 0, 1, 0.005, { hint: 'Blur the whole picture' }),
     ]),
     button('Reset adjustments', { iconName: 'reset', onClick: () => onReset('adjust') }),
