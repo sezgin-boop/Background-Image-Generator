@@ -7,6 +7,26 @@
 
 export const RELEASES = [
   {
+    id: '2026-11-28-looks',
+    date: '2026-11-28',
+    title: 'Finish sliders that go both ways, and a fresher Layouts',
+    summary: 'In Edit, Finish effects with an opposite now start in the middle: Sharpen goes softer to the left, Corners go light, Curved glass bulges like a fisheye. In Layouts, every kit has its own picture.',
+    items: [
+      {
+        icon: 'sliders', tone: 'violet', title: 'Below zero in Finish',
+        short: 'Sharpen, Blur, Corners, Curved glass, Bloom, Soft glow, Color fringe and RGB split go both ways.',
+        text: 'These sliders now start in the middle, at 0, and fill toward where you drag. Left of the middle does the opposite: Sharpen softens, Blur sharpens, Corners turn light instead of dark, Curved glass bulges out like a fisheye, Bloom tones bright parts down, Soft glow makes details crisper, and Color fringe and RGB split swap sides. Adjust › Sharpen goes softer below 0 too.',
+        try: { type: 'link', href: '/edit?sample=tokyo', label: 'Try it in Edit' },
+      },
+      {
+        icon: 'layout', tone: 'pink', title: 'Kits with their own pictures',
+        short: 'The kit list in Layouts shows a picture for each kit, and a picked kit gets a header.',
+        text: 'Pick a kit (Beauty, Fitness, Travel…) and each one now shows its own picture, with its name in full. The kit you pick opens with a header saying what it is for and how many templates and carousels it has. The formats when you start show pictures too, and the upload boxes are lighter.',
+        try: { type: 'link', href: '/layouts', label: 'Open Layouts' },
+      },
+    ],
+  },
+  {
     id: '2026-11-27-guest',
     date: '2026-11-27',
     title: 'Export right away, no account needed',

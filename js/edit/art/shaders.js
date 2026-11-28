@@ -525,10 +525,11 @@ void main() {
   // A curved picture tube.
   float curve = u_fx[1].z;
   float edge = 1.0;
-  if (curve > 0.0) {
+  // Below 0 it bulges out instead, like a fisheye (and stays inside the picture).
+  if (curve != 0.0) {
     vec2 c = uv * 2.0 - 1.0;
     c *= 1.0 + curve * 0.22 * dot(c.yx * c.yx, vec2(1.0)) * vec2(1.0, 1.0);
-    c /= 1.0 + curve * 0.1;
+    c /= 1.0 + max(curve, 0.0) * 0.1;
     uv = c * 0.5 + 0.5;
     vec2 e = smoothstep(vec2(0.0), vec2(0.012), uv) * smoothstep(vec2(0.0), vec2(0.012), 1.0 - uv);
     edge = e.x * e.y;
@@ -559,7 +560,7 @@ void main() {
   vec2 dirS = vec2(u_fx[0].w * 0.012 * (1.0 + 0.6 * glt * hash1(floor(t * 9.0))), 0.0);
   vec4 A = pick(uv, lod);
   vec3 c = A.rgb;
-  if (u_fx[0].z > 0.0 || u_fx[0].w > 0.0) {
+  if (u_fx[0].z != 0.0 || u_fx[0].w != 0.0) {
     c.r = pick(uv + dirC + dirS, lod).r;
     c.b = pick(uv - dirC - dirS, lod).b;
   }
@@ -571,13 +572,17 @@ void main() {
   // Sharpen.
   if (u_fx[3].w > 0.0) c += (c - pick(uv, 1.6).rgb) * u_fx[3].w * 1.6;
   // Bloom: the bright parts glowing into the rest. Glow: everything glows a little.
-  if (u_fx[0].x > 0.0 || u_fx[8].x > 0.0) {
+  // Below 0: bright parts toned down, and crisper details (more contrast in the small things).
+  float bloom = u_fx[0].x, glow = u_fx[8].x;
+  if (bloom > 0.0 || glow > 0.0) {
     float sz = 2.0 + 4.5 * u_fx[0].y;
     vec3 b1 = pick(uv, sz).rgb, b2 = pick(uv, sz + 1.3).rgb, b3 = pick(uv, sz + 2.6).rgb;
     vec3 bl = (b1 * 0.5 + b2 * 0.3 + b3 * 0.2);
-    c += bl * smoothstep(0.25, 0.9, luma(bl) * 1.6) * u_fx[0].x * 1.3;
-    c += pick(uv, 2.2).rgb * u_fx[8].x * 0.7;
+    c += bl * smoothstep(0.25, 0.9, luma(bl) * 1.6) * max(bloom, 0.0) * 1.3;
+    c += pick(uv, 2.2).rgb * max(glow, 0.0) * 0.7;
   }
+  if (bloom < 0.0) c *= 1.0 - smoothstep(0.45, 1.0, luma(c)) * -bloom * 0.45;
+  if (glow < 0.0) c += clamp((c - pick(uv, 3.5).rgb) * -glow * 0.9, -0.3, 0.3);
   // Threshold: black or white, nothing between.
   if (u_fx2.x > 0.0) c = vec3(smoothstep(u_fx2.x - 0.012, u_fx2.x + 0.012, luma(c)));
   // Fewer steps of each color.
@@ -624,9 +629,12 @@ void main() {
   }
   c *= edge;
   // Dark corners.
-  if (u_fx[2].x > 0.0) {
+  // Corners: dark, or (below 0) light.
+  if (u_fx[2].x != 0.0) {
     vec2 q = uv - 0.5;
-    c *= mix(1.0, smoothstep(0.85, 0.2, length(q * vec2(1.0, 1.0)) ), u_fx[2].x);
+    float v = smoothstep(0.85, 0.2, length(q * vec2(1.0, 1.0)));
+    if (u_fx[2].x > 0.0) c *= mix(1.0, v, u_fx[2].x);
+    else c = mix(c, vec3(1.0), (1.0 - v) * -u_fx[2].x * 0.85);
   }
   // Grain, sharp noise, dust and a flicker.
   float fr = floor(t * 24.0);

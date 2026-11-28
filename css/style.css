@@ -863,6 +863,19 @@ input[type="range"]:focus-visible { outline: none; }
 input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(var(--ink-rgb), 0.1); }
 input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent-2); }
 input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+/* Both ways: the fill runs from the middle (--z) to the thumb (--p), with a mark at the middle. */
+input[type="range"].from-mid { --z: 50%; }
+input[type="range"].from-mid::-webkit-slider-runnable-track {
+  background:
+    linear-gradient(to right, transparent calc(var(--z) - 1px), rgba(var(--ink-rgb), 0.55) calc(var(--z) - 1px), rgba(var(--ink-rgb), 0.55) calc(var(--z) + 1px), transparent calc(var(--z) + 1px)),
+    linear-gradient(to right, rgba(var(--ink-rgb), 0.1) min(var(--z), var(--p)), var(--accent-2) min(var(--z), var(--p)), var(--accent-2) max(var(--z), var(--p)), rgba(var(--ink-rgb), 0.1) max(var(--z), var(--p)));
+}
+input[type="range"].from-mid::-moz-range-progress { background: transparent; }
+input[type="range"].from-mid::-moz-range-track {
+  background:
+    linear-gradient(to right, transparent calc(var(--z) - 1px), rgba(var(--ink-rgb), 0.55) calc(var(--z) - 1px), rgba(var(--ink-rgb), 0.55) calc(var(--z) + 1px), transparent calc(var(--z) + 1px)),
+    linear-gradient(to right, rgba(var(--ink-rgb), 0.1) min(var(--z), var(--p)), var(--accent-2) min(var(--z), var(--p)), var(--accent-2) max(var(--z), var(--p)), rgba(var(--ink-rgb), 0.1) max(var(--z), var(--p)));
+}
 
 .ctl-inline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ctl-inline > .ctl-label { flex: none; }

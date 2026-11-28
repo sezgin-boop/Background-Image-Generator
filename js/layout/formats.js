@@ -4,7 +4,7 @@
 import { h, icon } from '../ui/dom.js';
 import { brandMark, BRAND_BG, ratioLabel } from '../social.js';
 import { FORMATS } from './doc.js';
-import { NICHES } from './niches.js';
+import { NICHES, kitCover } from './niches.js';
 
 export function createFormatDialog({ onPick }) {
   const titleEl = h('h2', { id: 'lp-fmt-title' });
@@ -33,7 +33,7 @@ export function createFormatDialog({ onPick }) {
     h('button', { type: 'button', class: 'lp-fmt-niche', 'data-v': v, onclick: () => {
       niche = v;
       syncModes();
-    } }, icon(ic, 14), l)));
+    } }, v ? h('img', { class: 'lp-fmt-niche-pic', src: kitCover(v), alt: '', loading: 'lazy' }) : icon(ic, 14), l)));
   const nicheRow = h('div', { class: 'lp-fmt-mode' }, h('span', { class: 'lp-fmt-mode-label' }, 'Made for'), niches);
   const syncModes = () => {
     modes.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === mode));
@@ -52,6 +52,9 @@ export function createFormatDialog({ onPick }) {
 
   let start = false;
   const groups = [...new Set(FORMATS.filter((f) => f.id !== 'custom').map((f) => f.app))];
+  // Each format's shape shows a picture (our sample photos, one after another), not a plain block.
+  const PICS = ['sunset-glow', 'beauty-pearls', 'fit-ring', 'city-dusk', 'blue-sky', 'food-berry', 'travel-globe', 'wedding-rings', 'fashion-noir', 'garden-wash', 'home-house', 'salon-drops', 'biz-sphere', 'misty-mountains', 'olive-grove', 'clay-pair'];
+  let pic = 0;
   for (const app of groups) {
     const list = FORMATS.filter((f) => f.app === app);
     grid.append(h('div', { class: 'lp-fmt-group' },
@@ -60,7 +63,7 @@ export function createFormatDialog({ onPick }) {
         const r = f.w / f.h;
         const bw = r >= 1 ? 40 : Math.round(40 * r);
         const bh = r >= 1 ? Math.round(40 / r) : 40;
-        const shape = h('span', { class: 'lp-fmt-shape', style: { width: `${bw}px`, height: `${bh}px` } });
+        const shape = h('span', { class: 'lp-fmt-shape', style: { width: `${bw}px`, height: `${bh}px`, backgroundImage: `url(/samples/${PICS[pic++ % PICS.length]}.webp)` } });
         if (f.pages) {
           shape.classList.add('multi');
         }

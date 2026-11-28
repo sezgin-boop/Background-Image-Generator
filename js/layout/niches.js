@@ -45,3 +45,13 @@ export const KIT_TEMPLATES = [...BEAUTY_TEMPLATES, ...SALON_TEMPLATES, ...FOOD_T
 export const KIT_CAROUSELS = [...BEAUTY_CAROUSELS, ...SALON_CAROUSELS, ...FOOD_CAROUSELS, ...FITNESS_CAROUSELS, ...REALESTATE_CAROUSELS, ...FASHION_CAROUSELS, ...WEDDING_CAROUSELS, ...BUSINESS_CAROUSELS, ...TRAVEL_CAROUSELS, ...CREATOR_CAROUSELS, ...WELLNESS_CAROUSELS, ...FINANCE_CAROUSELS, ...PHOTO_CAROUSELS, ...UGC_CAROUSELS, ...MARKETING_CAROUSELS, ...LIFESTYLE_CAROUSELS, ...DAILY_CAROUSELS, ...TRENDS_CAROUSELS];
 
 export const nicheById = (id) => NICHES.find((n) => n.id === id) || null;
+
+// Each kit's picture in the kit list (one of its own sample photos, samples/<id>.webp), so the
+// kits look like what they make, and no two look alike.
+export const KIT_COVERS = {
+  beauty: 'beauty-pearls', creator: 'clay-pair', trends: 'garden-wash', ugc: 'soft-pastel', lifestyle: 'blue-sky',
+  daily: 'sunset-glow', salon: 'salon-drops', food: 'food-berry', fitness: 'fit-ring', realestate: 'home-house',
+  fashion: 'fashion-noir', wedding: 'wedding-rings', photo: 'misty-mountains', business: 'biz-desk',
+  marketing: 'city-dusk', wellness: 'olive-grove', finance: 'biz-sphere', travel: 'travel-globe',
+};
+export const kitCover = (id) => `/samples/${KIT_COVERS[id] || nicheById(id)?.samples?.[0] || 'soft-pastel'}.webp`;
