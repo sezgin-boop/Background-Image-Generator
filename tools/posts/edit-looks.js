@@ -18,7 +18,8 @@ async function image(id) {
   if (!pics.has(id)) {
     pics.set(id, (async () => {
       const im = new Image();
-      im.src = `/samples/edit/${id}.webp`;
+      // A sample's id, or an address (a frame of a video, for the reels).
+      im.src = id.startsWith('/') ? id : `/samples/edit/${id}.webp`;
       await im.decode();
       return im;
     })());
