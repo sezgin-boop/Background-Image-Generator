@@ -7,7 +7,7 @@
 
 export const RELEASES = [
   {
-    id: '2026-12-04-halftone',
+    id: '2026-12-04-halftone-loops',
     date: '2026-12-04',
     title: 'Halftone: color printed in dots, lines and triangles',
     summary: 'Twelve new backgrounds: soft pools of color printed through a halftone screen on paper. Round dots, line screens, squares, diamonds, rings, plus signs and triangles swell where the color deepens, and the color drifts slowly under the screen.',
@@ -24,6 +24,12 @@ export const RELEASES = [
         short: 'Dots has two new shapes, Line and Triangle, and an On paper switch.',
         text: 'In Design, open Dots: with On paper, the space between the dots becomes a paper color and your background shows only through the dots. Turn Halftone up and set Color to From background, and your own gradient is printed in dots, lines (a new shape: rows of them make a line screen whose lines swell and thin), triangles (new too), squares, diamonds, rings or plus signs.',
         try: { type: 'preset', id: 'ht-ember-dots', label: 'Open Ember Dots' },
+      },
+      {
+        icon: 'reset', tone: 'violet', title: 'Loops from Edit now loop without a jump',
+        short: 'A photo with a moving style, saved as Loop (MP4), ends exactly where it began.',
+        text: 'In Edit, a photo whose style moves (Water, Ripples, Heat haze, Rain on glass, Wave bend, Bad TV, the Wave, Pulse, Breathe and Rain animations of the letter and dot styles, the Rolling band finish, Parallax) can be saved as a Loop (MP4). Before, the last frame did not lead into the first, so the video jumped each time it started over. Now every motion makes a whole number of turns in the loop, at the length you pick (3 to 20 seconds), so it plays round and round with no seam. What you see while editing is that same loop.',
+        try: { type: 'link', href: '/edit?sample=tokyo&style=water', label: 'Try Water in Edit' },
       },
     ],
   },

@@ -75,7 +75,7 @@ export function clipSpan(edit, duration) {
 }
 
 /** A picture: the photo developed and finished at width × height. */
-export async function exportPhoto(img, edit, { width, height, format = 'png', quality = 0.94, artTime = 0 }) {
+export async function exportPhoto(img, edit, { width, height, format = 'png', quality = 0.94, artTime = 0, artLoop = 0 }) {
   await getLut(edit.film.lut);
   const r = exportRenderer();
   const styled = artOn(edit.art);
@@ -88,7 +88,7 @@ export async function exportPhoto(img, edit, { width, height, format = 'png', qu
   }
   drawEdit(r, exportDevelop(), img, edit, { width, height, still: true });
   // The style is drawn from the finished picture, on its own canvas.
-  const canvas = styled ? sty.render(r.canvas, edit.art, { width, height, time: artTime, id: `x${++artSerial}` }) : r.canvas;
+  const canvas = styled ? sty.render(r.canvas, edit.art, { width, height, time: artTime, loop: artLoop, id: `x${++artSerial}` }) : r.canvas;
   const type = format === 'jpg' ? 'image/jpeg' : 'image/png';
   const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser could not encode this picture.'))), type, quality));
   return { blob, ext: format === 'jpg' ? 'jpg' : 'png', width, height };
@@ -238,7 +238,8 @@ export async function exportLoop(img, edit, { width, height, fps = 30, seconds =
     for (let f = 0; f < total; f++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
       if (error) throw error;
-      sty.render(f === 0 ? base : null, edit.art, { width: W, height: H, time: f / fps, id: artId });
+      // The loop is as long as the video: its last frame leads into its first.
+      sty.render(f === 0 ? base : null, edit.art, { width: W, height: H, time: f / fps, loop: total / fps, id: artId });
       sgl.bindFramebuffer(sgl.FRAMEBUFFER, null);
       sgl.readPixels(0, 0, W, H, sgl.RGBA, sgl.UNSIGNED_BYTE, raw);
       yuv = rgbaToI420(raw, W, H, { flipY: true, out: yuv });

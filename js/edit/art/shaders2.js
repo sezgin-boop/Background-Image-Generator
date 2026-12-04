@@ -226,7 +226,7 @@ void main() {
     // Mirror ball: small mirrors, each catching the light its own way, some of them flashing.
     float d = sdBox(f, vec2(0.46), 0.04);
     a = smoothstep(aa, -aa, d);
-    float tw = 0.5 + 0.5 * sin(u_time.x * (2.0 + 6.0 * rnd) + rnd * 40.0);
+    float tw = 0.5 + 0.5 * sin(lang(2.0 + 6.0 * rnd) + rnd * 40.0);
     float flash = step(1.0 - 0.12 * u_p.x, hash(g_id * 1.7 + 3.0)) * mix(1.0, tw, step(0.5, u_time.y + step(0.001, u_time.x)));
     col = ink * (1.0 - u_p.z * 0.8 + u_p.z * 1.6 * rnd) * (0.8 + 0.5 * (-(f.x + f.y))) + vec3(1.0) * flash * u_p.y * (0.4 + 0.6 * smoothstep(0.5, 0.0, length(f + 0.12)));
   } else if (k == 16) {
@@ -750,7 +750,7 @@ void main() {
     col = texture(u_map, vec2(clamp(v, 0.002, 0.998), 0.5)).rgb;
   } else if (k == 4) {
     // Night vision: green phosphor, grain, scan lines and a round lens.
-    float fr = floor(u_time.x * 24.0);
+    float fr = lticks(24.0);
     float v = pow(t, 0.8) * (1.0 + u_p.x) + (hash(P + fr * 17.0) - 0.5) * 0.25 * u_p.y;
     v *= 0.85 + 0.15 * sin(P.y / max(u_px * 1.5, 1.0) * PI);
     vec2 q = (P - u_res * 0.5) / (min(u_res.x, u_res.y) * 0.5);
@@ -788,7 +788,7 @@ void main() {
     // Oil film: rainbow bands that follow the light, like petrol on water.
     float lodv = lodOf(u_size * 0.5);
     float tv = luma(srcLod(P, lodv));
-    float ph = tv * (2.0 + 10.0 * u_p.x) + fbm(P / (u_size * 4.0 + 8.0)) * 2.0 * u_p.z + u_time.x * 0.05 * u_time.z * step(0.5, u_time.y);
+    float ph = tv * (2.0 + 10.0 * u_p.x) + fbm(P / (u_size * 4.0 + 8.0)) * 2.0 * u_p.z + lturns(0.05 * u_time.z) * step(0.5, u_time.y);
     vec3 film = hsv(ph, 0.75, 1.0);
     col = mix(c, c * 0.35 + film * (0.35 + 0.65 * t), u_p.y);
   } else if (k == 11) {
@@ -834,8 +834,8 @@ vec3 at(vec2 P) { return src(clamp(P, vec2(0.5), u_res - 0.5)); }
 void main() {
   vec2 P = P0();
   int k = u_kind;
-  float tm = u_time.x * max(u_time.z, 0.0);
-  float tick = floor(tm * 10.0) + u_q.w * 7.0;
+  float sp = max(u_time.z, 0.0);
+  float tick = lticks(10.0 * sp) + u_q.w * 7.0;
   float U = min(u_res.x, u_res.y);
   vec3 col;
   if (k == 0) {
@@ -851,8 +851,8 @@ void main() {
   } else if (k == 2) {
     // VHS: soft color that bleeds sideways, a wobble, a band of tracking noise, tape grain.
     float y = P.y / u_res.y;
-    float wob = (vnoise(vec2(y * 40.0, tm * 6.0)) - 0.5) * U * 0.006 * u_p.x;
-    float trackY = fract(tm * 0.13 + 0.2);
+    float wob = (lnoise(y * 40.0, 6.0 * sp) - 0.5) * U * 0.006 * u_p.x;
+    float trackY = fract(lturns(0.13 * sp) + 0.2);
     float track = smoothstep(0.06, 0.0, abs(y - trackY)) * u_p.z;
     wob += track * (hash(vec2(floor(P.y / 2.0), tick)) - 0.5) * U * 0.08;
     vec2 Q = P + vec2(wob, 0.0);
@@ -879,21 +879,21 @@ void main() {
     vec3 mask = m < 0.5 ? vec3(1.0, 0.3, 0.3) : m < 1.5 ? vec3(0.3, 1.0, 0.3) : vec3(0.3, 0.3, 1.0);
     col = c0 * mix(1.0, 0.3 + 0.95 * scan, u_p.x) * mix(vec3(1.0), mask * 1.75, u_p.y * 0.8);
     col += srcLod(clamp(Q, vec2(0.5), u_res - 0.5), 4.0) * 0.18;
-    col *= ed.x * ed.y * (0.97 + 0.03 * sin(tm * 50.0));
+    col *= ed.x * ed.y * (0.97 + 0.03 * sin(lang(50.0 * sp)));
   } else if (k == 4) {
     // Interlace: every other line arrives late.
     float row = floor(P.y / max(1.0, u_size * 0.25));
     float odd = mod(row, 2.0);
-    float dx = (odd - 0.5) * U * 0.03 * u_p.x * (0.6 + 0.4 * sin(tm * 3.0 + P.y * 0.01));
+    float dx = (odd - 0.5) * U * 0.03 * u_p.x * (0.6 + 0.4 * sin(lang(3.0 * sp) + P.y * 0.01));
     col = at(P + vec2(dx, 0.0)) * mix(1.0, 0.55 + 0.45 * odd, u_p.y);
   } else if (k == 5) {
     // Datamosh: blocks that kept moving after the picture cut, smearing the old frame along.
     float bs = max(4.0, u_size * 2.0);
     vec2 id = floor(P / bs);
     vec3 here = srcLod((id + 0.5) * bs, lodOf(bs));
-    float on = step(1.0 - u_p.y, hash(id * 0.37 + floor(tm * 3.0) + u_q.w));
+    float on = step(1.0 - u_p.y, hash(id * 0.37 + lticks(3.0 * sp) + u_q.w));
     vec2 mv = (vec2(hash(id + tick * 0.0 + 1.0), hash(id + 2.0)) - 0.5) * 2.0;
-    mv = normalize(mv + vec2(0.001)) * (0.3 + luma(here)) * U * 0.12 * u_p.x * (0.5 + 0.5 * sin(tm * 1.7 + hash(id) * 6.0));
+    mv = normalize(mv + vec2(0.001)) * (0.3 + luma(here)) * U * 0.12 * u_p.x * (0.5 + 0.5 * sin(lang(1.7 * sp) + hash(id) * 6.0));
     vec3 moved = at(P + mv * on);
     col = mix(at(P), mix(moved, srcLod(clamp(P + mv, vec2(0.5), u_res - 0.5), lodOf(bs * 0.5)), 0.5 * u_p.z), on);
   } else if (k == 6) {
@@ -919,16 +919,16 @@ void main() {
   } else if (k == 7) {
     // Static: the picture lost in snow.
     float n = hash(floor(P / max(1.0, u_px * 1.5)) + tick * 17.0);
-    float band = smoothstep(0.3, 0.0, abs(fract(P.y / u_res.y - tm * 0.3) - 0.5)) * u_p.y;
+    float band = smoothstep(0.3, 0.0, abs(fract(P.y / u_res.y - lturns(0.3 * sp)) - 0.5)) * u_p.y;
     col = mix(at(P + vec2((hash(vec2(floor(P.y / 3.0), tick)) - 0.5) * U * 0.03 * u_p.z, 0.0)), vec3(n), clamp(u_p.x * (0.6 + band), 0.0, 1.0));
   } else if (k == 8) {
     // Hologram: one cold color, fine lines, a flicker, the image slipping sideways now and then.
     float slip = step(0.93, hash(vec2(floor(P.y / (U * 0.03)), tick))) * (hash(vec2(tick, 5.0)) - 0.5) * U * 0.06 * u_p.z;
     vec2 Q = P + vec2(slip, 0.0);
     float l = luma(at(Q));
-    float lines = 0.6 + 0.4 * sin(P.y / max(u_px * 2.0, 1.0) * PI + tm * 8.0);
+    float lines = 0.6 + 0.4 * sin(P.y / max(u_px * 2.0, 1.0) * PI + lang(8.0 * sp));
     float e = length(vec2(luma(at(Q + vec2(2.0, 0.0))) - luma(at(Q - vec2(2.0, 0.0))), luma(at(Q + vec2(0.0, 2.0))) - luma(at(Q - vec2(0.0, 2.0)))));
-    col = u_ink * (l * 0.9 + e * 2.0 * u_p.y) * lines * (0.9 + 0.1 * sin(tm * 40.0));
+    col = u_ink * (l * 0.9 + e * 2.0 * u_p.y) * lines * (0.9 + 0.1 * sin(lang(40.0 * sp)));
     col += vec3(at(Q + vec2(U * 0.004, 0.0)).r, 0.0, at(Q - vec2(U * 0.004, 0.0)).b) * 0.2 * u_p.x;
     col = u_paper + col;
   } else if (k == 9) {
@@ -947,8 +947,8 @@ void main() {
     col = mix(col, vec3(L.r, R.g, R.b), u_p.z);
   } else if (k == 11) {
     // Bad TV: the picture rolls, bends and ghosts.
-    float y = fract(P.y / u_res.y + tm * 0.07 * u_p.y);
-    float bend = sin(y * 14.0 + tm * 3.0) * U * 0.01 * u_p.x + (vnoise(vec2(y * 6.0, tm * 2.0)) - 0.5) * U * 0.04 * u_p.x;
+    float y = fract(P.y / u_res.y + lturns(0.07 * u_p.y * sp));
+    float bend = sin(y * 14.0 + lang(3.0 * sp)) * U * 0.01 * u_p.x + (lnoise(y * 6.0, 2.0 * sp) - 0.5) * U * 0.04 * u_p.x;
     vec2 Q = vec2(P.x + bend, y * u_res.y);
     col = at(Q) * 0.8 + at(Q + vec2(U * 0.03 * u_p.z, 0.0)) * 0.22;
     col *= 0.88 + 0.12 * sin(P.y / max(u_px * 1.6, 1.0) * PI);
@@ -958,7 +958,7 @@ void main() {
     // Broken blocks: squares of the picture misplaced, washed to one color, or shifted in hue.
     float bs = max(8.0, u_size * 3.0);
     vec2 id = floor(P / bs);
-    float r = hash(id + floor(tm * 2.0) * 3.1 + u_q.w);
+    float r = hash(id + lticks(2.0 * sp) * 3.1 + u_q.w);
     col = at(P);
     if (r < u_p.x * 0.5) {
       float kind = hash(id + 9.0);
@@ -968,7 +968,7 @@ void main() {
     }
   } else if (k == 13) {
     // Wave bend: the lines of the picture slide along a wave.
-    float w = sin(P.y / (U * (0.02 + 0.2 * u_p.y)) + tm * 2.0) + 0.5 * sin(P.y / (U * 0.013) - tm * 3.0) * u_p.z;
+    float w = sin(P.y / (U * (0.02 + 0.2 * u_p.y)) + lang(2.0 * sp)) + 0.5 * sin(P.y / (U * 0.013) - lang(3.0 * sp)) * u_p.z;
     vec2 Q = P + vec2(w * U * 0.04 * u_p.x, 0.0);
     col = vec3(at(Q + vec2(2.0 * u_px, 0.0)).r, at(Q).g, at(Q - vec2(2.0 * u_px, 0.0)).b);
   } else {
@@ -978,7 +978,7 @@ void main() {
     float ws = 0.0;
     for (int i = 0; i < 6; i++) {
       float w = pow(1.0 - u_p.y * 0.5, float(i));
-      vec3 s = at(P - d * float(i) * (1.0 + 0.15 * sin(tm + float(i))));
+      vec3 s = at(P - d * float(i) * (1.0 + 0.15 * sin(lang(sp) + float(i))));
       col = max(col, s * w * (i == 0 ? vec3(1.0) : mix(vec3(1.0), vec3(1.0 - float(i) * 0.12, 0.9, 1.0 + float(i) * 0.1), u_p.z)));
       ws += w;
     }
@@ -1001,7 +1001,7 @@ void main() {
   int k = u_kind;
   float s = max(u_size, 2.0);
   float U = min(u_res.x, u_res.y);
-  float tm = u_time.x * max(u_time.z, 0.0);
+  float sp = max(u_time.z, 0.0);
   vec2 C = (vec2(u_p.z, u_p.w) - 0.5) * u_res + u_res * 0.5;
   vec3 col;
   float shine = 0.0;
@@ -1046,14 +1046,23 @@ void main() {
   } else if (k == 5) {
     vec2 d = P - C;
     float r = length(d);
-    float w = sin(r / s * TAU * 0.5 - tm * 3.0);
+    float w = sin(r / s * TAU * 0.5 - lang(3.0 * sp));
     col = at(P + normalize(d + 1e-4) * w * s * 0.8 * u_p.x * exp(-r / U * (2.0 - 2.0 * u_p.y)));
     shine = max(w, 0.0) * 0.16 * u_p.x * u_r.y;
   } else if (k == 6 || k == 20) {
     // Water: slow swells that bend the picture. Heat haze: fine, rising.
     float sc = k == 6 ? s * 3.0 : s * 1.2;
-    vec2 q = rot(u_q.z) * P / sc + (k == 6 ? vec2(tm * 0.25, tm * 0.18) : vec2(0.0, tm * 1.4));
-    vec2 n = vec2(fbm(q), fbm(q + 19.0)) - 0.5;
+    // The field drifts. In a loop it is two copies a loop apart, one fading into the other, so it
+    // flows on and still ends where it began.
+    vec2 q0 = rot(u_q.z) * P / sc;
+    vec2 vel = (k == 6 ? vec2(0.25, 0.18) : vec2(0.0, 1.4)) * sp;
+    vec2 q = q0 + vel * u_time.x;
+    vec2 n = vec2(fbm(q), fbm(q + 19.0));
+    if (u_loop > 0.0) {
+      vec2 qb = q0 + vel * (u_time.x - u_loop);
+      n = mix(n, vec2(fbm(qb), fbm(qb + 19.0)), clamp(u_time.x / u_loop, 0.0, 1.0));
+    }
+    n -= 0.5;
     float mask = k == 20 ? smoothstep(0.0, 1.0, mix(1.0, P.y / u_res.y, u_p.z)) : 1.0;
     col = at(P + n * sc * 1.4 * u_p.x * mask);
     shine = k == 6 ? smoothstep(0.18, 0.4, n.x + n.y) * 0.25 * u_p.y : 0.0;
@@ -1082,10 +1091,10 @@ void main() {
     }
   } else if (k == 10 || k == 11) {
     vec2 dir = vec2(cos(u_q.z), sin(u_q.z));
-    float ph = dot(P, vec2(-dir.y, dir.x)) / (s * 3.0) + tm * 2.0;
+    float ph = dot(P, vec2(-dir.y, dir.x)) / (s * 3.0) + 2.0 * lturns(sp);
     float w = k == 10 ? sin(ph * TAU * 0.5) : abs(fract(ph * 0.5) - 0.5) * 4.0 - 1.0;
     // A second wave across the first (u_r.z): a ripple both ways.
-    float ph2 = dot(P, dir) / (s * 3.0) + tm * 1.4;
+    float ph2 = dot(P, dir) / (s * 3.0) + 2.0 * lturns(0.7 * sp);
     float w2 = k == 10 ? sin(ph2 * TAU * 0.5) : abs(fract(ph2 * 0.5) - 0.5) * 4.0 - 1.0;
     vec2 off = (dir * w + vec2(-dir.y, dir.x) * w2 * u_r.z) * s * 2.0 * u_p.x;
     // The colors pulled apart along the wave (u_r.w).
@@ -1128,7 +1137,8 @@ void main() {
   } else if (k == 16) {
     vec2 d = P - C;
     float n = max(2.0, floor(u_p.x + 0.5));
-    float a = atan(d.y, d.x) + u_q.z + tm * 0.2 * step(0.5, u_time.y) + length(d) / U * 6.0 * u_r.z;
+    // (It turns by whole wedges in a loop: a wedge on is the same picture.)
+    float a = atan(d.y, d.x) + u_q.z + (TAU / n) * lturns(0.2 * sp * n / TAU) * step(0.5, u_time.y) + length(d) / U * 6.0 * u_r.z;
     float seg = TAU / n;
     a = abs(mod(a, seg) - seg * 0.5);
     vec2 Q = C + vec2(cos(a), sin(a)) * length(d) * (0.6 + 0.8 * u_p.y);
@@ -1175,24 +1185,35 @@ void main() {
   } else if (k == 19) {
     // Rain on glass: drops that hold a small, upside-down picture of what is behind; the rest is misted.
     vec3 mist = atSoft(P, 2.0 + 3.0 * u_p.y);
-    col = mist * (0.9 + 0.1 * u_p.y);
-    for (int L = 0; L < 2; L++) {
-      float sz = s * (L == 0 ? 3.2 : 1.6);
-      vec2 q = P / sz + float(L) * 13.7;
-      float colx = floor(q.x);
-      q.y -= tm * (0.15 + 0.5 * hash(vec2(colx, 5.0 + float(L)))) * float(1 - L) ;
-      vec2 id = floor(q);
-      if (hash(id + u_q.w + float(L) * 3.0) > u_p.x) continue;
-      vec2 ctr = id + 0.5 + (hash2(id + 4.0) - 0.5) * 0.45;
-      vec2 d = (q - ctr) * vec2(1.0, 0.8);
-      float rr = (0.2 + 0.2 * hash(id + 9.0)) * (0.3 + 1.4 * u_r.x);
-      float r = length(d) / rr;
-      if (r < 1.0) {
-        vec3 dropC = at(P - d * sz * 2.2 * sqrt(1.0 - r * r));
-        float spec = smoothstep(0.22, 0.08, length(d / rr - vec2(-0.35, -0.4)));
-        col = mix(col, dropC * (1.0 - 0.3 * r * r) + spec * 0.7, smoothstep(1.0, 0.85, r));
+    // (In a loop the running drops are drawn twice, a loop apart, one set fading into the other:
+    // they run on and the loop still ends where it began.)
+    vec3 both[2];
+    int passes = u_loop > 0.0 ? 2 : 1;
+    for (int pass = 0; pass < 2; pass++) {
+      vec3 cp = mist * (0.9 + 0.1 * u_p.y);
+      if (pass < passes) {
+        float tm = (u_time.x - float(pass) * u_loop) * sp;
+        for (int L = 0; L < 2; L++) {
+          float sz = s * (L == 0 ? 3.2 : 1.6);
+          vec2 q = P / sz + float(L) * 13.7;
+          float colx = floor(q.x);
+          q.y -= tm * (0.15 + 0.5 * hash(vec2(colx, 5.0 + float(L)))) * float(1 - L) ;
+          vec2 id = floor(q);
+          if (hash(id + u_q.w + float(L) * 3.0) > u_p.x) continue;
+          vec2 ctr = id + 0.5 + (hash2(id + 4.0) - 0.5) * 0.45;
+          vec2 d = (q - ctr) * vec2(1.0, 0.8);
+          float rr = (0.2 + 0.2 * hash(id + 9.0)) * (0.3 + 1.4 * u_r.x);
+          float r = length(d) / rr;
+          if (r < 1.0) {
+            vec3 dropC = at(P - d * sz * 2.2 * sqrt(1.0 - r * r));
+            float spec = smoothstep(0.22, 0.08, length(d / rr - vec2(-0.35, -0.4)));
+            cp = mix(cp, dropC * (1.0 - 0.3 * r * r) + spec * 0.7, smoothstep(1.0, 0.85, r));
+          }
+        }
       }
+      both[pass] = cp;
     }
+    col = passes == 2 ? mix(both[0], both[1], clamp(u_time.x / u_loop, 0.0, 1.0)) : both[0];
   } else {
     // Tunnel: the picture repeated inward, each copy smaller, like two mirrors facing.
     vec2 d = (P - C) / (U * 0.5);
@@ -1434,7 +1455,7 @@ void main() {
   float s = max(1.0, floor(u_size + 0.5));
   vec2 cell = floor(P / s);
   vec3 c = srcLod((cell + 0.5) * s, lodOf(s));
-  float mv = int(u_time.y + 0.5) > 0 ? floor(u_time.x * u_time.z * 6.0) : 0.0;
+  float mv = int(u_time.y + 0.5) > 0 ? lticks(6.0 * u_time.z) : 0.0;
   float th = thresholdAt(cell + vec2(mv, mv * 2.0)) - 0.5;
   vec3 col;
   if (u_cmode == 1) col = luma(c) + th * u_spread > 0.5 ? u_ink : u_paper;
