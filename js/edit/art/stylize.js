@@ -275,7 +275,7 @@ export class Stylize {
   }
 
   /** The settings every style reads. */
-  _common(art, style, { w, h, px, size, time }) {
+  _common(art, style, { w, h, px, size, time, loop = 0 }) {
     const d2r = Math.PI / 180;
     this._t('u_src', this.srcNow || this.srcTex);
     this._f('u_res', w, h);
@@ -294,6 +294,7 @@ export class Stylize {
     this._i('u_palN', this.palN || 2);
     this._t('u_map', this.mapTex);
     this._f('u_time', time, Math.max(0, ANIM_IDS.indexOf(art.anim)), art.animSpeed, art.animAmount);
+    this._f('u_loop', loop);
     this._f('u_bg', BG_IDS[art.bg] ?? 0, art.bg === 'picture' ? 1 : art.bgAmount);
     this._f('u_lift', art.lift || 0);
     this._f('u_mark', { normal: 0, screen: 1, lighter: 2, dodge: 3, overlay: 4 }[art.blend] ?? 0, art.markOpacity ?? 1, art.coverage ?? 1, art.bgSoft ?? 0.86);
@@ -396,11 +397,16 @@ export class Stylize {
 
   /**
    * Draw `source` in the style `art` asks for, width × height, on this canvas. `time` is seconds
-   * (animations and signal trouble move with it); `scale` sets how big a unit is (the short side
+   * (animations and signal trouble move with it); `loop` is the length of the loop in seconds, when
+   * the picture is to loop: every motion then makes a whole number of turns in it, so its last
+   * frame leads into its first (0: time just runs on, as over a video); `scale` sets how big a unit is (the short side
    * / 1080 when left out; thumbnails pass their own so a small picture still shows the style);
    * `id` names what is open, so the palette taken from a picture is taken once per picture.
    */
-  render(source, art, { width, height, time = 0, scale = 0, id = 0, showMask = false } = {}) {
+  render(source, art, { width, height, time = 0, loop = 0, scale = 0, id = 0, showMask = false } = {}) {
+    loop = loop > 0 ? loop : 0;
+    // Inside a loop, time starts again with it (and stays small, which keeps the motion exact).
+    if (loop) time = ((time % loop) + loop) % loop;
     const gl = this.gl;
     if (gl.isContextLost()) return this.canvas;
     const w = Math.max(2, Math.round(width));
@@ -424,7 +430,7 @@ export class Stylize {
     const style = styleById(art.style);
     const px = scale > 0 ? scale : Math.min(w, h) / 1080;
     const size = Math.max(1, art.size * px);
-    const opts = { w, h, px, size, time };
+    const opts = { w, h, px, size, time, loop };
     // How light "light" is in this picture: its dark and light ends, read once per picture, so
     // Lights only and Light streaks pick out the lightest parts of a dark photo and of a bright one.
     this.srcNow = this.srcTex;
@@ -456,7 +462,7 @@ export class Stylize {
         const pw = Math.max(2, Math.min(4096, this.srcW));
         const ph = Math.max(2, Math.min(4096, this.srcH));
         const [lo, hi] = this.span || [0, 1];
-        const key = [this.srcSerial, pw, ph, art.fxStreak, art.fxStreakLen, art.fxStreakAngle, art.fxStreakColor, lo, hi, art.areaLights, art.areaLightSize, art.areaLightAmount, art.areaLightColor, sway, sway > 0 ? time : 0, depth2?.id].join();
+        const key = [this.srcSerial, pw, ph, art.fxStreak, art.fxStreakLen, art.fxStreakAngle, art.fxStreakColor, lo, hi, art.areaLights, art.areaLightSize, art.areaLightAmount, art.areaLightColor, sway, sway > 0 ? time : 0, sway > 0 ? loop : 0, depth2?.id].join();
         if (this.keys.pre !== key) {
           this.keys.pre = key;
           this._size(this.b, pw, ph);
@@ -467,7 +473,9 @@ export class Stylize {
           this._f('u_streak', art.fxStreak, art.fxStreakLen, (art.fxStreakAngle * Math.PI) / 180, art.fxStreakColor);
           // Only the lightest part of the picture's range sends out streaks.
           this._f('u_from', lo + (hi - lo) * 0.74, lo + (hi - lo) * 1.04);
-          this._f('u_para', sway, time, depth2 ? 1 : 0);
+          // The sway, in whole turns per loop.
+          const turn = (w) => (loop ? (Math.max(1, Math.round((w * loop) / (2 * Math.PI))) * 2 * Math.PI) / loop : w) * time;
+          this._f('u_para', sway, turn(0.9), depth2 ? 1 : 0, turn(0.7));
           const ll = new Float32Array(16);
           lit.forEach((q, i) => ll.set([q[0], q[1], 1, 0], i * 4));
           const loc = this._loc('u_lights');
@@ -583,6 +591,7 @@ export class Stylize {
         this._f('u_res', w, h);
         this._f('u_px', px);
         this._f('u_t', time);
+        this._f('u_loop', loop);
         const tint = hexRgb(art.fxTintColor);
         const fx = [
           art.fxBloom, art.fxBloomSize, art.fxChroma, art.fxSplit,

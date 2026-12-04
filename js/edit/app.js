@@ -48,6 +48,9 @@ track('view_edit');
 rememberTool('edit');
 
 const KEY = 'hueloop:edit:v1';
+// A photo's moving style loops: every motion makes whole turns in this many seconds, on screen as
+// in the Loop (MP4) export, whose length it is (the export window sets it).
+const artLoop = { seconds: 5 };
 const VIEW_KEY = 'hueloop:edit:view';
 const PHOTO_MAX_BYTES = 60 * 1024 * 1024;
 const PHOTO_MAX_SIDE = 4096;
@@ -540,7 +543,7 @@ async function main() {
       }
       try {
         // (What is read from the picture once, its levels and a palette taken from it, is read again when its light or color changes.)
-        s.render(fresh ? canvas : null, e.art, { width: view.w, height: view.h, time: artTime, showMask: selectUi.on && selectUi.kind !== 'light' && !comparing, id: `${mediaSerial}:${JSON.stringify([e.light, e.color, e.film.stock, e.film.lut, e.looks.map, e.frame.fit])}` });
+        s.render(fresh ? canvas : null, e.art, { width: view.w, height: view.h, time: artTime, loop: sp ? 0 : artLoop.seconds, showMask: selectUi.on && selectUi.kind !== 'light' && !comparing, id: `${mediaSerial}:${JSON.stringify([e.light, e.color, e.film.stock, e.film.lut, e.looks.map, e.frame.fit])}` });
       } catch (err) {
         console.error(err);
       }
@@ -1585,7 +1588,8 @@ function createEditExport({ store, media, isPro, pro, account, pause, artTime, o
       const s = exportSize(e, m.w, m.h, { short: prefs.short });
       if (loop) {
         if (!isPro() && prefs.seconds > 8) prefs.seconds = 8;
-        seg(lenSeg, [3, 5, 8, 12, 20].map((n) => ({ value: n, label: `${n} s`, locked: n > 8 && !isPro(), why: 'Pro exports loops of 12 and 20 seconds.' })), prefs.seconds, (v) => { prefs.seconds = v; render(); });
+        artLoop.seconds = prefs.seconds;
+        seg(lenSeg, [3, 5, 8, 12, 20].map((n) => ({ value: n, label: `${n} s`, locked: n > 8 && !isPro(), why: 'Pro exports loops of 12 and 20 seconds.' })), prefs.seconds, (v) => { prefs.seconds = v; artLoop.seconds = v; render(); });
         how.textContent = `An MP4 of your photo with the style moving, ${s.width} × ${s.height}, ${prefs.seconds} seconds at ${prefs.fps} frames a second. It is made frame by frame, so it can take a little while.`;
       } else {
         const sp = clipSpan(e, m.duration);
@@ -1683,7 +1687,7 @@ function createEditExport({ store, media, isPro, pro, account, pause, artTime, o
         out = await exportClip(m.url, m.file, e, { ...s, fps: prefs.fps, onProgress: setProgress, signal: abort.signal });
       } else {
         const s = exportSize(e, m.w, m.h, { long: prefs.long });
-        out = await exportPhoto(m.el, e, { ...s, format: prefs.kind, artTime: artTime() });
+        out = await exportPhoto(m.el, e, { ...s, format: prefs.kind, artTime: artTime(), artLoop: m.kind === 'video' ? 0 : artLoop.seconds });
         setProgress(1);
       }
       saved = await downloadBlob(out.blob, `${name}-hueloop.${out.ext}`);

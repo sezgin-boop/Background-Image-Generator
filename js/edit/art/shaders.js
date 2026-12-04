@@ -31,6 +31,7 @@ uniform sampler2D u_pal;   // the palette, 64 x 1
 uniform int u_palN;
 uniform sampler2D u_map;   // the gradient map, 256 x 1
 uniform vec4 u_time;       // seconds, animation, speed, amount
+uniform float u_loop;      // the loop's length in seconds: every motion then closes on itself (0: time just runs on)
 uniform vec4 u_mark;       // marks over what is behind: blend (0 normal, 1 screen, 2 lighter, 3 color dodge, 4 overlay), opacity, coverage, backdrop softness
 uniform float u_lift;      // marks in the picture's own colors made brighter (0..1)
 uniform vec2 u_bg;         // what lies behind: 0 paper, 1 the picture dimmed, 2 the picture blurred, 3 nothing; amount
@@ -56,6 +57,31 @@ float fbm(vec2 p) {
   return s;
 }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+// Motion that loops. In a loop every motion makes a whole number of turns, so the last frame
+// leads into the first: a rate (turns a second) is rounded to turns per loop, at least one.
+// Outside a loop (u_loop 0) these are just time * rate.
+float lrate(float r) {
+  if (u_loop <= 0.0 || r == 0.0) return r;
+  return sign(r) * max(floor(abs(r) * u_loop + 0.5), 1.0) / u_loop;
+}
+float lturns(float r) { return u_time.x * lrate(r); }             // turns so far: for fract()
+float lang(float w) { return TAU * u_time.x * lrate(w / TAU); }    // radians so far (w: radians a second): for sin()
+// A counter that ticks r times a second and starts again with the loop: for hash(…tick).
+float lticks(float r) {
+  if (u_loop <= 0.0) return floor(u_time.x * r);
+  float n = max(floor(abs(r) * u_loop + 0.5), 1.0);
+  return mod(floor(u_time.x * n / u_loop), n);
+}
+// vnoise(vec2(x, time * r)) with its time axis closed into a ring.
+float lnoise(float x, float r) {
+  if (u_loop <= 0.0) return vnoise(vec2(x, u_time.x * r));
+  float n = max(floor(abs(r) * u_loop + 0.5), 1.0);
+  vec2 p = vec2(x, u_time.x * n / u_loop);
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float y0 = mod(i.y, n), y1 = mod(i.y + 1.0, n);
+  return mix(mix(hash(vec2(i.x, y0)), hash(vec2(i.x + 1.0, y0)), f.x), mix(hash(vec2(i.x, y1)), hash(vec2(i.x + 1.0, y1)), f.x), f.y);
+}
 vec3 tone(vec3 c) {
   c = clamp((c - u_lv.x) / max(u_lv.y - u_lv.x, 0.05), 0.0, 1.0);
   float k = u_tone.y >= 0.0 ? 1.0 + u_tone.y * 2.0 : 1.0 + u_tone.y * 0.85;
@@ -135,35 +161,35 @@ vec4 over(vec4 bg, vec3 ink, float a) {
 float animV(vec2 cell, vec2 grid, float v) {
   int a = int(u_time.y + 0.5);
   if (a == 0) return v;
-  float t = u_time.x * u_time.z;
+  float sp = u_time.z;
   float k = u_time.w;
   if (a == 1) {
-    float tick = floor(t * 8.0);
+    float tick = lticks(8.0 * sp);
     float r = hash(cell + tick * 13.7 + 5.0);
     return clamp(v + (r - 0.5) * 0.7 * k * step(hash(cell * 1.7 + tick), 0.35 + 0.5 * k), 0.0, 1.0);
   }
-  if (a == 2) return clamp(v + 0.3 * k * sin(cell.x * 0.35 + cell.y * 0.22 - t * 3.0), 0.0, 1.0);
+  if (a == 2) return clamp(v + 0.3 * k * sin(cell.x * 0.35 + cell.y * 0.22 - lang(3.0 * sp)), 0.0, 1.0);
   if (a == 3) {
     float h = hash(vec2(cell.x, 3.0));
     float spd = 0.25 + 0.6 * h;
     float trail = grid.y * (0.25 + 0.5 * hash(vec2(cell.x, 9.0)));
-    float head = fract(h * 7.0 + t * spd * 0.35) * (grid.y + trail);
+    float head = fract(h * 7.0 + lturns(spd * 0.35 * sp)) * (grid.y + trail);
     float d = head - cell.y;
     float b = d < 0.0 ? 0.0 : exp(-d / max(trail * 0.4, 1.0));
     float lead = smoothstep(1.5, 0.0, abs(d));
     return clamp(mix(v, v * (0.12 + 1.5 * b) + 0.9 * lead, k), 0.0, 1.0);
   }
-  if (a == 4) return clamp(v * (1.0 + 0.5 * k * sin(t * 4.0 - length(cell - grid * 0.5) * 0.3)), 0.0, 1.0);
+  if (a == 4) return clamp(v * (1.0 + 0.5 * k * sin(lang(4.0 * sp) - length(cell - grid * 0.5) * 0.3)), 0.0, 1.0);
   if (a == 5) {
-    float prog = fract(t * 0.18) * 1.25;
+    float prog = fract(lturns(0.18 * sp)) * 1.25;
     float idx = (cell.y * grid.x + cell.x) / max(grid.x * grid.y, 1.0);
     return v * smoothstep(0.0, 0.02, prog - idx);
   }
   if (a == 6) {
-    float y = fract(t * 0.2) * (grid.y + 12.0) - 6.0;
+    float y = fract(lturns(0.2 * sp)) * (grid.y + 12.0) - 6.0;
     return clamp(v + k * 0.8 * exp(-pow((cell.y - y) / 3.0, 2.0)), 0.0, 1.0);
   }
-  return clamp(v * (1.0 + 0.25 * k * sin(t * 2.0)), 0.0, 1.0);
+  return clamp(v * (1.0 + 0.25 * k * sin(lang(2.0 * sp))), 0.0, 1.0);
 }
 `;
 
@@ -198,7 +224,7 @@ void main() {
   }
   m /= 6.0;
   float m2 = animV(cell, u_grid, m);
-  float tick = int(u_time.y + 0.5) == 1 || int(u_time.y + 0.5) == 3 ? floor(u_time.x * u_time.z * 8.0) : 0.0;
+  float tick = int(u_time.y + 0.5) == 1 || int(u_time.y + 0.5) == 3 ? lticks(8.0 * u_time.z) : 0.0;
   float rnd = hash(cell + u_q.w * 7.31 + tick * 3.1);
   float mm = clamp(m2 + (rnd - 0.5) * u_g.z, 0.0, 1.0);
   float shift = mm - m;
@@ -427,7 +453,7 @@ uniform vec4 u_lights[4];  // lights placed on the picture: x, y (0..1, from the
 uniform vec2 u_lite;       // their size, their brightness
 uniform vec3 u_litec;
 uniform sampler2D u_depth2;
-uniform vec3 u_para;       // parallax: amount, seconds, 1 when there is a depth map
+uniform vec4 u_para;       // parallax: amount, the sway across (radians), 1 when there is a depth map, the sway down (radians)
 uniform vec2 u_from;       // how light a part must be to send out a streak: from, to (in the picture's own range)
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash(vec2 p) {
@@ -445,7 +471,7 @@ void main() {
   // Parallax: near things sway more than far ones, as if the picture had depth.
   if (u_para.x > 0.0 && u_para.z > 0.5) {
     float dn = texture(u_depth2, uv).r - 0.45;
-    uv += dn * u_para.x * 0.035 * vec2(sin(u_para.y * 0.9), 0.6 * cos(u_para.y * 0.7));
+    uv += dn * u_para.x * 0.035 * vec2(sin(u_para.y), 0.6 * cos(u_para.w));
   }
   vec3 c = texture(u_src0, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
   vec2 px = uv * u_res;
@@ -493,6 +519,7 @@ uniform sampler2D u_a;
 uniform vec2 u_res;
 uniform float u_px;
 uniform float u_t;
+uniform float u_loop;      // the loop's length in seconds (0: time just runs on)
 uniform vec4 u_fx[9];
 uniform vec4 u_fx2;        // threshold, diffuse, fragment, _
 // [0] bloom, bloom size, chroma, rgb split   [1] scan lines, scan size, curve, mask
@@ -515,6 +542,10 @@ vec3 hueTurn(vec3 c, float a) {
   float ca = cos(a), sa = sin(a);
   return c * ca + cross(k, c) * sa + k * dot(k, c) * (1.0 - ca);
 }
+float lrate(float r) {
+  if (u_loop <= 0.0 || r == 0.0) return r;
+  return sign(r) * max(floor(abs(r) * u_loop + 0.5), 1.0) / u_loop;
+}
 void main() {
   vec2 uv = gl_FragCoord.xy / u_res;
   float t = u_t;
@@ -535,7 +566,8 @@ void main() {
     edge = e.x * e.y;
   }
   // The picture rolling, jittering and tearing.
-  if (u_fx[4].w > 0.0) uv.y = fract(uv.y + t * 0.12 * u_fx[4].w + 0.015 * u_fx[4].w * sin(t * 3.0));
+  // (In a loop the band rolls a whole number of times, so the last frame leads into the first.)
+  if (u_fx[4].w > 0.0) uv.y = fract(uv.y + t * lrate(0.12 * u_fx[4].w) + 0.015 * u_fx[4].w * sin(6.28318530718 * t * lrate(3.0 / 6.28318530718)));
   float row = floor(uv.y * u_res.y / max(2.0 * u_px, 1.0));
   if (u_fx[3].x > 0.0) uv.x += (hash(vec2(row, floor(t * 24.0))) - 0.5) * 0.008 * u_fx[3].x;
   float glt = u_fx[2].w;

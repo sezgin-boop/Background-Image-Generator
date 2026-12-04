@@ -1,2 +1,0 @@
-/*g2*/
-import{CODE_FORMATS,aiPrompt,buildModel,colorName,generate,gridFor,sampleGrid,svgParts,toCSS,toEmbed,toFlutter,toReact,toSVG,toSwiftUI,toTailwind,toTokens}from"./chunk-BU2QAZPA.js";import"./chunk-45FPJNVT.js";import"./chunk-OD7DAANF.js";import"./chunk-E2KFFBTD.js";export{CODE_FORMATS,aiPrompt,buildModel,colorName,generate,gridFor,sampleGrid,svgParts,toCSS,toEmbed,toFlutter,toReact,toSVG,toSwiftUI,toTailwind,toTokens};
