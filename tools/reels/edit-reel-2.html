@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hueloop · Edit reel 2 (before and after)</title>
+<!-- The second reel for Edit, 1080 × 1920, about 23 seconds, drawn moment by moment: window.__seek(t)
+     shows the reel at t seconds and tools/make-edit-posts.mjs (--only=reel2 --video=<clip>) saves it
+     frame by frame. A video clip opens it (its frames in tools/reels/out/night/f001.jpg…, made from
+     --video), turns into art behind a glowing wipe, then flips through looks on the beat; then five
+     photos before and after, a wall of looks on one photo, and the end. Every look is drawn by Edit's
+     own engine. Without a clip, the Night drive sample photo stands in for it. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+  :root { --ink: #f6f4f0; --muted: rgba(246, 244, 240, 0.74); --line: rgba(255, 255, 255, 0.18); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #050508; overflow: hidden; }
+  body { font-family: Inter, system-ui, sans-serif; color: var(--ink); }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #050508; isolation: isolate; }
+  .scene { position: absolute; inset: 0; opacity: 0; overflow: hidden; }
+  canvas { display: block; }
+  .full { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+  .grain { position: absolute; inset: -60px; z-index: 60; pointer-events: none; opacity: 0.09; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .flash { position: absolute; inset: 0; z-index: 55; background: #fff; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+  .wm { font: 900 46px/1 Outfit, sans-serif; letter-spacing: -0.045em; }
+  .wm .o { background: conic-gradient(from 200deg, #ff3d77, #ffb300, #2ee6a6, #3d7dff, #a45cff, #ff3d77); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .chip { display: inline-flex; align-items: center; gap: 12px; height: 56px; padding: 0 24px; border-radius: 999px; font: 600 23px/1 Inter, sans-serif; white-space: nowrap; background: rgba(12, 11, 18, 0.5); box-shadow: inset 0 0 0 1.5px var(--line); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  .chip .dot { width: 11px; height: 11px; border-radius: 50%; background: #2ee6a6; box-shadow: 0 0 16px #2ee6a6; }
+  .mono { font: 500 24px/1 'JetBrains Mono', monospace; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
+  h1, h2 { margin: 0; font-family: Outfit, sans-serif; font-weight: 800; letter-spacing: -0.045em; line-height: 0.92; }
+  .serif { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; letter-spacing: -0.02em; }
+  .grad { background: linear-gradient(100deg, #fff 0%, #ffd9ea 35%, #cdbdff 70%, #9fe9ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .top { position: absolute; top: 200px; left: 72px; right: 72px; display: flex; align-items: center; justify-content: space-between; z-index: 8; }
+  .shade { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  /* The wipe's edge: a line of light with a soft bloom round it. */
+  .edge { position: absolute; z-index: 6; pointer-events: none; width: 6px; margin-left: -3px; top: -200px; height: 2400px; background: #fff; transform-origin: 50% 50%;
+    box-shadow: 0 0 22px 4px rgba(255, 255, 255, 0.95), 0 0 90px 30px rgba(190, 160, 255, 0.75), 0 0 200px 70px rgba(255, 90, 160, 0.35); }
+
+  /* A: the clip, then the look */
+  #a .zoom { position: absolute; inset: 0; transform-origin: 50% 40%; }
+  #a .shade { background: linear-gradient(180deg, rgba(4, 4, 8, 0.6) 0%, rgba(4, 4, 8, 0) 22%, rgba(4, 4, 8, 0) 50%, rgba(4, 4, 8, 0.85) 100%); }
+  #a .words { position: absolute; left: 72px; right: 72px; bottom: 470px; z-index: 8; }
+  #a .w { display: block; white-space: nowrap; will-change: transform, filter, opacity; }
+  #a .l1 { font-size: 150px; }
+  #a .l2 { font-size: 250px; line-height: 0.86; padding-right: 20px; }
+  #a .l2b { font-size: 250px; line-height: 0.86; padding-right: 20px; position: absolute; left: 0; top: 138px; }
+
+  /* B: one look after another, on the beat */
+  #b .zoom { position: absolute; inset: 0; transform-origin: 50% 45%; }
+  #b .shade { background: radial-gradient(90% 40% at 50% 52%, rgba(4, 4, 8, 0.5), rgba(4, 4, 8, 0) 70%), linear-gradient(180deg, rgba(4, 4, 8, 0.5) 0%, rgba(4, 4, 8, 0) 25%, rgba(4, 4, 8, 0) 70%, rgba(4, 4, 8, 0.6) 100%); }
+  #b .mid { position: absolute; left: 0; right: 0; top: 760px; z-index: 8; text-align: center; }
+  #b .mid .mono { display: block; margin-bottom: 26px; color: #fff; }
+  #b .name { display: inline-block; font: 900 150px/0.9 Outfit, sans-serif; letter-spacing: -0.05em; text-transform: uppercase; text-shadow: 0 10px 60px rgba(0, 0, 0, 0.55); }
+  #b .count { position: absolute; left: 72px; right: 72px; bottom: 430px; z-index: 8; display: flex; justify-content: space-between; align-items: center; }
+  #b .bar { flex: 1; height: 4px; margin: 0 24px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+  #b .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff3d77, #a45cff, #3d7dff); }
+
+  /* C: before and after, full bleed */
+  #c .pic { position: absolute; inset: 0; will-change: transform, filter; }
+  #c .pic canvas { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+  #c .shade { background: linear-gradient(180deg, rgba(4, 4, 8, 0.55) 0%, rgba(4, 4, 8, 0) 20%, rgba(4, 4, 8, 0) 58%, rgba(4, 4, 8, 0.8) 100%); }
+  #c .label { position: absolute; left: 72px; right: 72px; bottom: 430px; z-index: 8; }
+  #c .label .mono { display: block; margin-bottom: 20px; }
+  #c .label h2 { font-size: 136px; }
+  #c .label h2 .serif { font-size: 152px; }
+  #c .tag { position: absolute; z-index: 8; top: 340px; height: 50px; font-size: 20px; letter-spacing: 0.12em; padding: 0 20px; }
+  #c .t-before { left: 72px; }
+  #c .t-after { right: 72px; }
+  #c .num { position: absolute; right: 72px; bottom: 430px; z-index: 8; font: 700 30px/1 'JetBrains Mono', monospace; color: var(--muted); }
+
+  /* D: one photo, every look */
+  #d .cols { position: absolute; left: -40px; right: -40px; top: -200px; bottom: -200px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; transform: rotate(-8deg) scale(1.12); transform-origin: 50% 50%; }
+  #d .col { display: flex; flex-direction: column; gap: 22px; will-change: transform; }
+  #d .tile { position: relative; flex: none; height: 520px; overflow: hidden; border-radius: 34px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.12), 0 30px 70px rgba(0, 0, 0, 0.55); }
+  #d .tile canvas { width: 100%; height: 100%; }
+  #d .tile span { position: absolute; left: 16px; bottom: 16px; padding: 9px 14px; border-radius: 13px; background: rgba(8, 8, 12, 0.62); font: 600 21px/1 Inter, sans-serif; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  #d .veil { position: absolute; inset: 0; z-index: 4; background: radial-gradient(75% 38% at 50% 46%, rgba(5, 5, 9, 0.88), rgba(5, 5, 9, 0.35) 70%, rgba(5, 5, 9, 0.15)); }
+  #d .head { position: absolute; left: 60px; right: 60px; top: 640px; z-index: 8; text-align: center; }
+  #d .head .one { display: block; font-size: 120px; }
+  #d .head .big { display: block; font: 900 300px/0.85 Outfit, sans-serif; letter-spacing: -0.06em; }
+  #d .head .serif { display: block; font-size: 150px; margin-top: 6px; }
+
+  /* E: the end */
+  #e .bg { filter: blur(34px) brightness(0.5) saturate(1.3); transform: scale(1.15); }
+  #e .card { position: absolute; left: 100px; right: 100px; top: 470px; display: flex; flex-direction: column; align-items: center; gap: 34px; padding: 88px 50px 84px; border-radius: 58px; text-align: center; background: rgba(14, 12, 22, 0.5); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.16), 0 40px 110px rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3); }
+  #e .card .wm { font-size: 84px; }
+  #e h2 { font-size: 116px; }
+  #e h2 .serif { display: block; font-size: 140px; }
+  #e .url { position: relative; height: 92px; padding: 0 44px; font: 700 40px/1 Inter, sans-serif; color: #fff; background: linear-gradient(135deg, #7c5cff, #ff5e8a); box-shadow: 0 20px 50px -14px rgba(255, 94, 138, 0.8); }
+  #e .small { font: 500 27px/1.4 Inter, sans-serif; color: var(--muted); }
+  #e .cursor { position: absolute; z-index: 9; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5); opacity: 0; }
+  #e .ring { position: absolute; z-index: 9; width: 64px; height: 64px; border-radius: 50%; border: 4px solid #fff; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <section class="scene" id="a">
+    <div class="zoom"><canvas class="full plain"></canvas><canvas class="full styled"></canvas></div>
+    <div class="edge"></div>
+    <div class="shade"></div>
+    <div class="top"><div class="wm">huelo<span class="o">o</span>p</div><span class="chip"><span class="dot"></span>Edit · photos &amp; videos</span></div>
+    <div class="words"><h1><span class="w l1">Your video.</span><span class="w l2 serif grad">Any photo.</span><span class="w l2b serif grad">Now it’s art.</span></h1></div>
+  </section>
+  <section class="scene" id="b">
+    <div class="zoom"><canvas class="full styled"></canvas></div>
+    <div class="shade"></div>
+    <div class="mid"><span class="mono">one tap ·</span><span class="name"></span></div>
+    <div class="count"><span class="mono n1"></span><span class="bar"><i></i></span><span class="mono">190+</span></div>
+  </section>
+  <section class="scene" id="c">
+    <div class="pic"><canvas class="before"></canvas><canvas class="after"></canvas></div>
+    <div class="edge"></div>
+    <div class="shade"></div>
+    <span class="chip mono tag t-before">Before</span><span class="chip mono tag t-after">After</span>
+    <div class="label"><span class="mono">Style</span><h2></h2></div>
+    <div class="num"></div>
+  </section>
+  <section class="scene" id="d">
+    <div class="cols"><div class="col"></div><div class="col"></div><div class="col"></div></div>
+    <div class="veil"></div>
+    <div class="head"><h2><span class="one">One photo.</span><span class="big grad">190+</span><span class="serif">looks.</span></h2></div>
+  </section>
+  <section class="scene" id="e">
+    <canvas class="full bg"></canvas>
+    <div class="card"><div class="wm">huelo<span class="o">o</span>p</div><h2>Try every style <span class="serif">on your photo.</span></h2>
+      <span class="chip url">hueloop.app/edit</span><span class="small">Free · photos &amp; videos<br>Right in your browser</span></div>
+    <div class="ring"></div><div class="cursor"></div>
+  </section>
+  <div class="flash"></div>
+  <div class="grain"></div>
+</div>
+<script type="module">
+import { Stylize } from '../../js/edit/art/stylize.js';
+import { withStyle } from '../../js/edit/art/styles.js';
+import { artDefaults } from '../../js/edit/art/data.js';
+import { withPreset } from '../../js/edit/art/presets.js';
+
+const W = 1080;
+const H = 1920;
+const FPS = 30;
+// The clip: its frames, made by tools/make-edit-posts.mjs from --video (none: a sample photo).
+const CLIP = { dir: '/tools/reels/out/night/', frames: 0, fallback: '/samples/edit/car.webp' };
+const HOOK = 'preset:duo-poster';
+const FLIPS = [
+  ['preset:the-matrix', 'Matrix'], ['preset:amber-leds', 'LEDs'], ['preset:thermal-cam', 'Thermal'], ['preset:neon-halftone', 'Halftone'],
+  ['preset:holo', 'Hologram'], ['preset:led-billboard', 'Billboard'], ['preset:pixel-hero', 'Pixel'], ['preset:liquid-metal', 'Chrome'],
+];
+const PAIRS = [
+  { photo: 'skater', look: 'preset:comic-book', name: ['Comic', 'book.'], dir: 1, focus: [0.5, 0.4] },
+  { photo: 'portrait', look: 'preset:thermal-cam', name: ['Thermal', 'camera.'], dir: -1, focus: [0.42, 0.4] },
+  { photo: 'cat', look: 'preset:pop-warhol', name: ['Pop', 'art.'], dir: 1, focus: [0.5, 0.5] },
+  { photo: 'astronaut', look: 'preset:glow-ascii', name: ['Glow', 'ASCII.'], dir: -1, focus: [0.5, 0.42] },
+  { photo: 'concert', look: 'preset:amber-leds', name: ['Amber', 'LEDs.'], dir: 1, focus: [0.5, 0.4] },
+];
+const WALL = [
+  ['preset:glow-crosses', 'Glow crosses'], ['preset:comic-book', 'Comic book'], ['preset:thermal-cam', 'Thermal'], ['preset:pop-warhol', 'Pop art'],
+  ['preset:duo-poster', 'Duo poster'], ['preset:light-letters', 'Light letters'], ['preset:the-matrix', 'Matrix'], ['preset:neon-halftone', 'Halftone'],
+  ['preset:amber-leds', 'Amber LEDs'], ['preset:liquid-metal', 'Liquid metal'], ['preset:pixel-hero', 'Pixel art'], ['preset:holo', 'Hologram'],
+  ['preset:led-billboard', 'Billboard'], ['preset:glow-ascii', 'Glow ASCII'], ['preset:long-exposure', 'Long exposure'],
+];
+// Scenes (seconds): A the clip turning into art, B looks on the beat, C before and after, D the wall, E the end.
+const FLIP = 0.3;
+const PAIR = 2.1;
+const T = { a: 0, b: 3.4, c: 3.4 + FLIPS.length * FLIP, d: 0, e: 0, end: 0 };
+T.d = T.c + PAIRS.length * PAIR;
+T.e = T.d + 3.9;
+T.end = T.e + 3.9;
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const ease = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2; };
+const eout = (x) => 1 - (1 - clamp(x)) ** 3;
+const eback = (x) => { x = clamp(x); const c = 1.6; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+const put = (cv, src) => { cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0); };
+
+// ---- Pictures and looks (no cache of the clip's frames: there are many).
+async function img(url) {
+  const im = new Image();
+  im.src = url;
+  await im.decode();
+  return im;
+}
+function cover(im, w, h, focus = [0.5, 0.45]) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const k = Math.max(w / im.naturalWidth, h / im.naturalHeight);
+  const dw = im.naturalWidth * k;
+  const dh = im.naturalHeight * k;
+  const x = Math.min(0, Math.max(w - dw, w / 2 - dw * focus[0]));
+  const y = Math.min(0, Math.max(h - dh, h / 2 - dh * focus[1]));
+  c.getContext('2d').drawImage(im, x, y, dw, dh);
+  return c;
+}
+let sty = null;
+function stylize(src, lookId, id, time = 0) {
+  sty ||= new Stylize();
+  const art = lookId.startsWith('preset:') ? withPreset(artDefaults(), lookId.slice(7)) : withStyle(artDefaults(), lookId);
+  const out = sty.render(src, art, { width: src.width, height: src.height, time, scale: 0, id });
+  const c = document.createElement('canvas');
+  c.width = src.width;
+  c.height = src.height;
+  const g = c.getContext('2d');
+  g.fillStyle = '#050508';
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(out, 0, 0);
+  return c;
+}
+/** The clip's frame at t seconds (it loops), at w × h. */
+async function clipFrame(t, w = W, h = H) {
+  if (!CLIP.frames) return cover(await img(CLIP.fallback), w, h, [0.55, 0.5]);
+  const i = (Math.floor(t * FPS) % CLIP.frames) + 1;
+  return cover(await img(`${CLIP.dir}f${String(i).padStart(3, '0')}.jpg`), w, h);
+}
+
+const pairs = [];
+async function prepare() {
+  // How many frames the clip has (they are numbered from 1).
+  let n = 0;
+  for (let step = 512; step >= 1; step = Math.floor(step / 2)) {
+    while ((await fetch(`${CLIP.dir}f${String(n + step).padStart(3, '0')}.jpg`, { method: 'HEAD' })).ok) n += step;
+  }
+  CLIP.frames = n;
+  for (const p of PAIRS) {
+    const im = await img(`/samples/edit/${p.photo}.webp`);
+    const before = cover(im, W, H, p.focus);
+    pairs.push({ ...p, before, after: stylize(before, p.look, `${p.photo}|pair`) });
+  }
+  // The wall: the Night drive photo in fifteen looks, in three columns.
+  const car = cover(await img('/samples/edit/car.webp'), 400, 520, [0.5, 0.5]);
+  const cols = $$('#d .col');
+  const tiles = [];
+  for (const [lk, name] of WALL) {
+    const el = document.createElement('div');
+    el.className = 'tile';
+    const cv = document.createElement('canvas');
+    put(cv, stylize(car, lk, 'wall'));
+    el.append(cv, Object.assign(document.createElement('span'), { textContent: name }));
+    tiles.push(el);
+  }
+  // Each column twice over, so it can scroll on without an end showing.
+  cols.forEach((col, k) => {
+    const mine = tiles.filter((_, i) => i % 3 === k);
+    for (const el of [...mine, ...mine.map((e) => e.cloneNode(true))]) col.append(el);
+  });
+  // The clones' canvases are blank: draw them again.
+  cols.forEach((col) => {
+    const cvs = $$('canvas', col);
+    const half = cvs.length / 2;
+    for (let i = 0; i < half; i++) put(cvs[i + half], cvs[i]);
+  });
+}
+
+let shownPair = -1;
+function showPair(i) {
+  if (i === shownPair) return;
+  shownPair = i;
+  const p = pairs[i];
+  put($('#c .before'), p.before);
+  put($('#c .after'), p.after);
+  $('#c .label h2').innerHTML = `${p.name[0]} <span class="serif grad">${p.name[1]}</span>`;
+  $('#c .num').textContent = `0${i + 1} / 0${PAIRS.length}`;
+}
+
+/** Words that come in from a blur, one after another. */
+function wordIn(el, v) {
+  el.style.opacity = v;
+  el.style.filter = `blur(${(1 - v) * 18}px)`;
+  el.style.transform = `translateY(${(1 - v) * 60}px)`;
+}
+
+async function seek(t) {
+  const show = (id, on) => ($(`#${id}`).style.opacity = on);
+  let flash = 0;
+
+  // A: the clip plays; at 1.1 s a line of light sweeps up over it and leaves it as a poster.
+  if (t < T.b) {
+    show('a', 1);
+    const frame = await clipFrame(t);
+    put($('#a .plain'), frame);
+    const w = ease((t - 1.15) / 1.0);
+    if (t > 1.1) put($('#a .styled'), stylize(frame, HOOK, `clip|${Math.floor(t * FPS)}`, t));
+    const y = H * (1 - w);
+    $('#a .styled').style.clipPath = `inset(${y}px 0 0 0)`;
+    $('#a .styled').style.opacity = t > 1.1 ? 1 : 0;
+    const e = $('#a .edge');
+    e.style.left = '540px';
+    e.style.top = `${y - 1200}px`;
+    e.style.transform = 'rotate(90deg)';
+    e.style.opacity = t > 1.15 && t < 2.15 ? 1 : 0;
+    $('#a .zoom').style.transform = `scale(${1.02 + 0.07 * (t / T.b)})`;
+    $('#a .top').style.opacity = eout((t - 0.1) / 0.4);
+    wordIn($('#a .l1'), eout((t - 0.15) / 0.45));
+    // "Any photo." first, then (as the look comes) "Now it's art."
+    const s1 = eout((t - 0.4) / 0.45) * (1 - eout((t - 1.5) / 0.3));
+    wordIn($('#a .l2'), s1);
+    wordIn($('#a .l2b'), eout((t - 1.75) / 0.45));
+    if (t > 2.1 && t < 2.2) flash = 0.12;
+    // Out: a punch in, to the beat.
+    if (t > T.b - 0.2) $('#a .zoom').style.transform = `scale(${1.09 + 0.25 * ease((t - (T.b - 0.2)) / 0.2)})`;
+  } else show('a', 0);
+
+  // B: the clip in one look after another, a cut on each beat.
+  if (t >= T.b && t < T.c) {
+    show('b', 1);
+    const b = t - T.b;
+    const i = Math.min(FLIPS.length - 1, Math.floor(b / FLIP));
+    const lt = b - i * FLIP;
+    const frame = await clipFrame(t);
+    put($('#b .styled'), stylize(frame, FLIPS[i][0], `clip|${Math.floor(t * FPS)}`, t));
+    $('#b .zoom').style.transform = `scale(${1.1 - 0.08 * eout(lt / FLIP)})`;
+    $('#b .name').textContent = FLIPS[i][1];
+    const p = eback(lt / 0.16);
+    $('#b .name').style.transform = `scale(${0.7 + 0.3 * p})`;
+    $('#b .name').style.opacity = clamp(lt / 0.06);
+    $('#b .mid .mono').style.opacity = eout(b / 0.3);
+    $('#b .n1').textContent = `${String(i + 1).padStart(2, '0')} / 190+`;
+    $('#b .bar i').style.width = `${((i + lt / FLIP) / FLIPS.length) * 100}%`;
+    $('#b .count').style.opacity = eout(b / 0.3);
+    if (lt < 2 / FPS) flash = 0.35;
+  } else show('b', 0);
+
+  // C: five photos, each swept from before to after (it stops halfway, as if held), then a whip to the next.
+  if (t >= T.c && t < T.d) {
+    show('c', 1);
+    const c = t - T.c;
+    const i = Math.min(PAIRS.length - 1, Math.floor(c / PAIR));
+    const lt = c - i * PAIR;
+    showPair(i);
+    const p = pairs[i];
+    // In: a whip from below with motion blur; out: the same, upward.
+    const inn = eout(lt / 0.32);
+    const out = ease((lt - (PAIR - 0.22)) / 0.22);
+    const pic = $('#c .pic');
+    const dy = (1 - inn) * 520 - out * 620;
+    pic.style.transform = `translateY(${dy}px) scale(${1.04 + 0.05 * (lt / PAIR)})`;
+    pic.style.filter = `blur(${Math.abs(dy) / 26}px)`;
+    // The wipe, slanted: to the middle, a pause, then all the way.
+    const half = ease((lt - 0.3) / 0.45) * 0.5;
+    const rest = ease((lt - 1.0) / 0.5) * 0.5;
+    const f = half + rest;
+    const x = p.dir > 0 ? W * f : W * (1 - f);
+    const tilt = 210; // px the line leans across the height
+    const poly = p.dir > 0
+      ? `polygon(0 0, ${x + tilt}px 0, ${x - tilt}px ${H}px, 0 ${H}px)`
+      : `polygon(${x + tilt}px 0, ${W}px 0, ${W}px ${H}px, ${x - tilt}px ${H}px)`;
+    const after = $('#c .after');
+    after.style.clipPath = f >= 0.999 ? 'none' : f <= 0.001 ? 'inset(0 0 0 100%)' : poly;
+    const e = $('#c .edge');
+    e.style.left = `${x}px`;
+    e.style.top = '-240px';
+    e.style.transform = `rotate(${Math.atan2(2 * tilt, H) * (180 / Math.PI)}deg)`;
+    e.style.opacity = f > 0.01 && f < 0.99 ? 1 : 0;
+    e.style.marginTop = `${dy}px`;
+    // Before sits on the side the line goes toward, After on the side it comes from.
+    const tb = $('#c .t-before');
+    const ta = $('#c .t-after');
+    tb.style.left = p.dir > 0 ? 'auto' : '72px';
+    tb.style.right = p.dir > 0 ? '72px' : 'auto';
+    ta.style.left = p.dir > 0 ? '72px' : 'auto';
+    ta.style.right = p.dir > 0 ? 'auto' : '72px';
+    tb.style.opacity = clamp((0.72 - f) * 4) * inn * (1 - out);
+    ta.style.opacity = clamp((f - 0.12) * 4) * (1 - out);
+    const nm = eout((lt - 0.55) / 0.45) * (1 - out);
+    wordIn($('#c .label'), nm);
+    $('#c .num').style.opacity = nm;
+    if (lt < 1 / FPS && i > 0) flash = 0.18;
+  } else show('c', 0);
+
+  // D: the wall of looks on one photo, columns gliding opposite ways, and the count.
+  if (t >= T.d && t < T.e) {
+    const d = t - T.d;
+    show('d', eout(d / 0.25) * (1 - ease((d - 3.6) / 0.3)));
+    $$('#d .col').forEach((col, k) => {
+      const run = (k % 2 ? -1 : 1) * (120 + d * 95) - (k % 2 ? 1500 : 300);
+      col.style.transform = `translateY(${run}px)`;
+    });
+    $('#d .cols').style.transform = `rotate(-8deg) scale(${1.3 - 0.18 * eout(d / 1.2)})`;
+    wordIn($('#d .one'), eout((d - 0.3) / 0.4));
+    const big = $('#d .big');
+    const v = eout((d - 0.65) / 0.5);
+    big.style.opacity = v;
+    big.style.transform = `scale(${0.6 + 0.4 * eback((d - 0.65) / 0.5)})`;
+    big.textContent = `${Math.round(190 * ease((d - 0.65) / 1.1))}+`;
+    wordIn($('#d .head .serif'), eout((d - 1.4) / 0.45));
+    if (d > 1.75 && d < 1.75 + 2 / FPS) flash = 0.22;
+  } else show('d', 0);
+
+  // E: the end, over the clip in its poster look, a tap on the address.
+  if (t >= T.e) {
+    const e = t - T.e;
+    show('e', eout(e / 0.35));
+    const frame = await clipFrame(t, 540, 960);
+    put($('#e .bg'), stylize(frame, HOOK, `end|${Math.floor(t * FPS)}`, t));
+    const card = $('#e .card');
+    const v = eout((e - 0.1) / 0.55);
+    card.style.opacity = v;
+    card.style.transform = `translateY(${(1 - v) * 70}px) scale(${0.96 + 0.04 * v})`;
+    $$(':scope > *', card).forEach((el, k) => wordIn(el, eout((e - 0.3 - k * 0.15) / 0.45)));
+    // A finger tap on the address, then the address pulses.
+    const url = $('#e .url');
+    const r = url.getBoundingClientRect();
+    const cx = r.left + r.width * 0.86;
+    const cy = r.top + r.height * 0.55;
+    const cur = $('#e .cursor');
+    const m = ease((e - 1.0) / 0.55);
+    cur.style.left = `${cx - 32 + (1 - m) * 260}px`;
+    cur.style.top = `${cy - 32 + (1 - m) * 380}px`;
+    cur.style.opacity = clamp((e - 0.95) / 0.2) * (1 - clamp((e - 2.05) / 0.25));
+    const tap = clamp((e - 1.6) / 0.12) * (1 - clamp((e - 1.8) / 0.15));
+    cur.style.transform = `scale(${1 - 0.22 * tap})`;
+    url.style.transform = `scale(${1 - 0.05 * tap + 0.03 * Math.sin(Math.max(0, e - 1.85) * 6) * clamp((e - 1.85) / 0.2)})`;
+    const ring = $('#e .ring');
+    const rg = clamp((e - 1.7) / 0.6);
+    ring.style.left = `${cx - 32}px`;
+    ring.style.top = `${cy - 32}px`;
+    ring.style.opacity = rg > 0 && rg < 1 ? 1 - rg : 0;
+    ring.style.transform = `scale(${1 + rg * 2.4})`;
+  } else show('e', 0);
+
+  $('.flash').style.opacity = flash;
+  // Film grain that moves, as it does on film.
+  const g = $('.grain');
+  const n = Math.floor(t * 24);
+  g.style.transform = `translate(${((n * 37) % 60) - 30}px, ${((n * 53) % 60) - 30}px)`;
+}
+
+await document.fonts.ready;
+await prepare();
+await seek(0);
+window.__seek = seek;
+window.__duration = T.end;
+window.__ready = true;
+</script>
+</body>
+</html>

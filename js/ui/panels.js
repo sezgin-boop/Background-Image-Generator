@@ -565,6 +565,8 @@ export function buildPanels({ store, ui, getLut, left, right }) {
       slider(store, { path: 'dots.softness', label: 'Softness', min: 0, max: 1, step: 0.01, when: dotsOn, hint: 'Blurry, glowing edges' }),
       slider(store, { path: 'dots.halftone', label: 'Halftone', min: 0, max: 1, step: 0.01, when: dotsOn, hint: 'Dot size follows the brightness of the background' }),
       toggle(store, { path: 'dots.invert', label: 'Bigger dots in light areas', when: (s) => dotsOn(s) && s.dots.halftone > 0 }),
+      toggle(store, { path: 'dots.paper', label: 'On paper', when: dotsOn, hint: 'The space between the dots is a paper color, so the background shows only through the dots: a print. With Halftone and “From background” it prints your gradient in dots' }),
+      color(store, { path: 'dots.paperColor', label: 'Paper', when: (s) => dotsOn(s) && s.dots.paper }),
       slider(store, { path: 'dots.matte', label: 'Background dim', min: 0, max: 1, step: 0.01, when: dotsOn, hint: 'Darkens the space between dots. With “From background” it makes an LED-screen look' }),
       slider(store, { path: 'dots.fade', label: 'Edge fade', min: 0, max: 1, step: 0.01, when: dotsOn }),
       subhead('Wave edge', { when: dotsOn }),
@@ -812,6 +814,8 @@ const DOT_SHAPES = [
   { value: 'ring', label: 'Ring', char: '○' },
   { value: 'sparkle', label: 'Sparkle', char: '✦' },
   { value: 'plus', label: 'Plus', char: '✚' },
+  { value: 'line', label: 'Line', char: '━' },
+  { value: 'triangle', label: 'Triangle', char: '▲' },
 ];
 
 const CRT_MASKS = [

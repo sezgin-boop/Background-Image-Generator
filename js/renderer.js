@@ -95,7 +95,7 @@ export class Renderer {
   static STAMP_PICS = 4; // layers after the stamps, for your own pictures as shadows
   static SHADOW_SHAPES = { hash: 0, plus: 1, circle: 2, ring: 3, star: 4, bar: 5, asterisk: 6, triangle: 7, pill: 8, arch: 9 };
   static MAX_SHADOWS = 6;
-  static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5 };
+  static DOT_SHAPES = { circle: 0, square: 1, diamond: 2, ring: 3, sparkle: 4, plus: 5, line: 6, triangle: 7 };
   static GLITTER_SHAPES = { star: 0, star6: 1, cross: 2, dot: 3, diamond: 4, bokeh: 5 };
   static TEXTURES = { paper: 1, crumpled: 2, scratched: 3, dusty: 4, film: 5, canvas: 6, plaster: 7, folded: 8, frost: 9 };
   static MARKS = { light: 0, dark: 1, both: 2 };
@@ -6160,6 +6160,7 @@ uniform vec4 u_dotsW;     // warp amount, warp size, warp phase, _
 uniform vec4 u_dotsF;     // wave edge: side (0 off, 1 dots below, 2 above), level, height, detail
 uniform vec2 u_dotsG;     // wave edge: phase (whole turns per loop), softness
 uniform vec3 u_dotsColor;
+uniform vec4 u_dotsPaper; // the color between the dots (a print's paper), on
 uniform vec4 u_vignette;  // amount, softness, shape (0 round, 1 frame), frame roundness
 uniform vec2 u_dither;    // levels, scale
 uniform vec3 u_stipple;   // amount, dot size, contrast
@@ -6717,6 +6718,15 @@ float dotSD(vec2 d, float r, int shape) {
   if (shape == 3) return abs(length(d) - r * 0.78) - r * 0.22;
   if (shape == 4) { vec2 s = sqrt(a / max(r, 1e-4)); return (s.x + s.y - 1.0) * r * 0.5; }
   if (shape == 5) return min(max(a.x - r * 0.28, a.y - r), max(a.y - r * 0.28, a.x - r));
+  // A line right across its cell (rows of them make a line screen), and a triangle, point up.
+  if (shape == 6) return a.y - r * 0.82;
+  if (shape == 7) {
+    float k = 1.7320508, t = r * 1.05;
+    vec2 p = vec2(a.x - t, -d.y + t / k);
+    if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) * 0.5;
+    p.x -= clamp(p.x, -2.0 * t, 0.0);
+    return -length(p) * sign(p.y);
+  }
   return length(d) - r;
 }
 
@@ -7037,6 +7047,9 @@ float shadowAt(vec2 p) {
 #endif
 
 vec4 dotEval(vec2 dd, vec2 cpp, vec4 h, float baseR, vec2 focus) {
+  // A line reads the background under each point along it, not at its cell's middle, so its
+  // width swells and thins smoothly.
+  if (u_dotsShape == 6) cpp += rot(-u_dotsB.y) * vec2(dd.x, 0.0);
   vec2 tc = vec2(cpp.x * u_unit / u_res.x, 1.0 - cpp.y * u_unit / u_res.y);
   vec3 scol = linToSrgb(clamp(textureLod(u_scene, clamp(tc, 0.0, 1.0), 0.0).rgb, 0.0, 1.0));
   float r = baseR * (1.0 + u_dotsA.w * (h.z * 2.0 - 1.0));
@@ -7060,7 +7073,8 @@ vec4 dotEval(vec2 dd, vec2 cpp, vec4 h, float baseR, vec2 focus) {
   float sd = dotSD(dd, r, u_dotsShape);
   float aa = 0.75 / u_unit + u_dotsC.y * r;
   float a = (1.0 - smoothstep(-aa, aa, sd)) * bright;
-  vec3 c = u_dotsColorMode == 1 ? clamp(scol * 1.2 + 0.02, 0.0, 1.0) : u_dotsColor;
+  // From the background: a little brighter (LEDs), or on paper exactly its color (ink).
+  vec3 c = u_dotsColorMode == 1 ? (u_dotsPaper.a > 0.5 ? scol : clamp(scol * 1.2 + 0.02, 0.0, 1.0)) : u_dotsColor;
   return vec4(c, a);
 }
 
@@ -7311,6 +7325,7 @@ void main() {
       }
     }
     cov *= edgeFade(pp, u_dotsC.w);
+    if (u_dotsPaper.a > 0.5) g = u_dotsPaper.rgb;
     if (u_dotsE.y > 0.0) g *= 1.0 - u_dotsE.y * (1.0 - cov);
     g = mix(g, blendMode(g, dcol, u_dotsBlend), clamp(cov, 0.0, 1.0) * u_dotsC.x);
   }
@@ -9877,6 +9892,7 @@ void main() {
       this._set(pp, 'u_dotsE', dt.density, dt.matte, dt.waveFreq, dt.invert ? 1 : 0);
       this._set(pp, 'u_dotsScroll', (dt.scrollX || 0) * loopT, (dt.scrollY || 0) * loopT * (dt.layout === 'hex' ? 2 : 1));
       this._set(pp, 'u_dotsColor', ...R.hex(dt.color));
+      this._set(pp, 'u_dotsPaper', ...R.hex(dt.paperColor || '#f6f1e7'), dt.paper ? 1 : 0);
       this._set(pp, 'u_dotsW', dt.warp || 0, dt.warpScale || 1, Math.round(dt.warpSpeed || 0) * phase, 0);
       this._set(pp, 'u_dotsF', dt.edge === 'below' ? 1 : dt.edge === 'above' ? 2 : 0, dt.edgeLevel ?? 0.5, dt.edgeHeight ?? 0.08, dt.edgeDetail ?? 3);
       this._set(pp, 'u_dotsG', Math.round(dt.edgeSpeed || 0) * phase, dt.edgeSoft ?? 0.2);

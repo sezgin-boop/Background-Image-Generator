@@ -2,11 +2,14 @@
 //   the carousel for Instagram (1080 × 1350) and the same for TikTok's photo mode (1080 × 1920:
 //   a 4:5 picture there shows black bars above and below), from tools/posts/edit.html, and
 //   the reel for Instagram and TikTok (1080 × 1920, 30 fps, silent: add music in the app), from
-//   tools/reels/edit-reel.html (needs ffmpeg). Each with its caption.
+//   tools/reels/edit-reel.html (needs ffmpeg). Each with its caption. And a second reel, before and
+//   after (tools/reels/edit-reel-2.html, about 23 s), which opens on a video clip of your own.
 //
 //   node tools/make-edit-posts.mjs                 all three, into tools/posts/out/edit/
 //   node tools/make-edit-posts.mjs --only=reel     just one: carousel, tiktok or reel
 //   --out=<folder>                                 somewhere else
+//   node tools/make-edit-posts.mjs --only=reel2 --video=clip.mp4   the before-and-after reel, opening
+//                                                  on that clip (9:16 is best; without one, a photo)
 
 import { chromium } from 'playwright';
 import http from 'http';
@@ -53,33 +56,43 @@ async function carousel(tiktok) {
   console.log(`  ${tiktok ? 'TikTok' : 'Instagram'} carousel: ${n} slides (1080 × ${H}) → ${path.relative(root, dir)}`);
 }
 
-async function reel() {
-  const dir = path.join(OUT, 'reel');
+async function reel(name = 'reel', page_ = 'edit-reel.html', file = 'hueloop-edit-reel', coverAt = 1.9) {
+  const dir = path.join(OUT, name);
   const frames = path.join(dir, 'frames');
   fs.rmSync(frames, { recursive: true, force: true });
   fs.mkdirSync(frames, { recursive: true });
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
   page.on('pageerror', (e) => console.error(`  ${e.message}`));
-  await page.goto(`${BASE}/tools/reels/edit-reel.html`);
-  await page.waitForFunction(() => window.__ready, null, { timeout: 180000 });
+  await page.goto(`${BASE}/tools/reels/${page_}`);
+  await page.waitForFunction(() => window.__ready, null, { timeout: 300000 });
   const { duration, fps } = await page.evaluate(() => ({ duration: window.__duration, fps: 30 }));
   const count = Math.round(duration * fps);
   for (let i = 0; i < count; i++) {
     await page.evaluate((t) => window.__seek(t), i / fps);
     await page.screenshot({ path: path.join(frames, `f${String(i).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 92 });
-    if (i % 60 === 0) process.stdout.write(`  reel: ${Math.round((i / count) * 100)}%\r`);
+    if (i % 60 === 0) process.stdout.write(`  ${name}: ${Math.round((i / count) * 100)}%\r`);
   }
   await page.close();
-  const mp4 = path.join(dir, 'hueloop-edit-reel.mp4');
+  const mp4 = path.join(dir, `${file}.mp4`);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(frames, 'f%04d.jpg'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', mp4]);
-  fs.copyFileSync(path.join(frames, `f${String(Math.round(1.9 * fps)).padStart(4, '0')}.jpg`), path.join(dir, 'hueloop-edit-reel-cover.jpg'));
+  fs.copyFileSync(path.join(frames, `f${String(Math.round(coverAt * fps)).padStart(4, '0')}.jpg`), path.join(dir, `${file}-cover.jpg`));
   fs.rmSync(frames, { recursive: true, force: true });
-  console.log(`  reel: ${duration.toFixed(1)} s → ${path.relative(root, mp4)}`);
+  console.log(`  ${name}: ${duration.toFixed(1)} s → ${path.relative(root, mp4)}`);
 }
 
 if (only.includes('carousel')) await carousel(false);
 if (only.includes('tiktok')) await carousel(true);
 if (only.includes('reel')) await reel();
+if (only.includes('reel2')) {
+  // The clip's frames, where the reel reads them (tools/reels/out/night/f001.jpg…).
+  const night = path.join(root, 'tools', 'reels', 'out', 'night');
+  if (arg('video')) {
+    fs.rmSync(night, { recursive: true, force: true });
+    fs.mkdirSync(night, { recursive: true });
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.resolve(arg('video')), '-vf', 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30', '-q:v', '2', path.join(night, 'f%03d.jpg')]);
+  }
+  await reel('reel2', 'edit-reel-2.html', 'hueloop-edit-before-after', 2.6);
+}
 const caption = fs.readFileSync(path.join(root, 'tools/posts/edit-caption.txt'), 'utf8');
 fs.writeFileSync(path.join(OUT, 'CAPTION.txt'), caption);
 await browser.close();

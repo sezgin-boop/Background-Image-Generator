@@ -720,5 +720,17 @@ export const THUMB_HASHES = {
   "storm-strike": "12da7f79",
   "storm-crimson-sky": "a02925e8",
   "storm-glass": "8703dedc",
-  "storm-downpour": "7748e50d"
+  "storm-downpour": "7748e50d",
+  "ht-ember-dots": "816e9baf",
+  "ht-sage-lines": "c8774ad7",
+  "ht-indigo-squares": "530027cd",
+  "ht-ink-plus": "5e90ab5e",
+  "ht-rose-rings": "54b130aa",
+  "ht-amber-diamonds": "da8c1094",
+  "ht-night-dots": "8872d4d0",
+  "ht-lilac-hatch": "fc6afc09",
+  "ht-moss-triangles": "8c24ea37",
+  "ht-tide-dots": "08aabfa5",
+  "ht-neon-lines": "da8121f7",
+  "ht-gold-rings": "2897eb34"
 };

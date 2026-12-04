@@ -35,6 +35,10 @@ export const COLLECTIONS = {
     h1: 'Blurred flower backgrounds',
     lede: 'Dreamy flowers through a soft, moving lens: cosmos, dahlias and daisies swirling in motion blur on pastel light, for edits, phone wallpapers and soft aesthetic posts.',
   },
+  halftone: {
+    h1: 'Halftone backgrounds',
+    lede: 'Soft pools of color printed through a halftone screen on paper: round dots, line screens, squares, diamonds, rings, plus signs and triangles that swell where the color deepens, in four inks on a paper of your choice, light or dark. The color drifts slowly under the screen. Animated and looping, as video, live wallpapers or images, with every ink, the mark, the screen size and its angle yours to change.',
+  },
   storm: {
     h1: 'Storm backgrounds',
     lede: 'Thunderclouds, lightning and rain that move: dark clouds lit from inside, forked bolts that grow, flicker and change with every strike, lightning crawling across the sky, a cloud deck over a band of light on the horizon, a moon behind the clouds, a swirl with an eye, a twister, heavy rain. Animated and looping, as video, live wallpapers or images, in any colors.',
