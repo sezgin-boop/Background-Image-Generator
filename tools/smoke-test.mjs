@@ -194,6 +194,15 @@ await test('studio: draws and downloads an image, and the For Claude still', asy
   return o;
 });
 
+// A Halftone preset (the Dots layer on paper, with the Line shape) opens from a link and draws.
+await test('studio: a Halftone preset draws', async () => {
+  const o = await open('studio halftone', '/studio?preset=ht-sage-lines');
+  await drawn(o.page, '#view');
+  // The Halftone group is in the preset list, with the preset in it.
+  if (!(await o.page.locator('.filter-chip:has-text("Halftone"), .cat-chip:has-text("Halftone"), button:has-text("Halftone")').count())) throw new Error('no Halftone group in the presets');
+  return o;
+});
+
 // Accounts set up but nobody signed in (a guest): the export goes ahead at once, with the mark, and
 // right after the download a card offers a free sign-in to lose it.
 await test('studio: a guest exports at once, with the mark, then is asked to sign in', async () => {

@@ -7,6 +7,27 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-04-halftone',
+    date: '2026-12-04',
+    title: 'Halftone: color printed in dots, lines and triangles',
+    summary: 'Twelve new backgrounds: soft pools of color printed through a halftone screen on paper. Round dots, line screens, squares, diamonds, rings, plus signs and triangles swell where the color deepens, and the color drifts slowly under the screen.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'amber', title: 'Halftone',
+        short: 'Twelve backgrounds in four inks on paper, light and dark.',
+        text: 'Ember Dots (round dots at 45°, red ink on warm paper), Sage Lines (a line screen in greens), Indigo Squares, Ink Plus (plus signs that close into a grid), Amber Diamonds, Tide Dots (dots packed like a honeycomb) and Night Dots (dots of light on dark paper) are free; Rose Rings, Lilac Hatch, Moss Triangles, Neon Lines and Gold Rings are Pro. In Customize, change the paper, each of the four inks, the mark, the screen size and its angle, how much ink the marks carry and where the color lies.',
+        presets: ['ht-ember-dots', 'ht-sage-lines', 'ht-indigo-squares', 'ht-night-dots', 'ht-amber-diamonds', 'ht-moss-triangles', 'ht-rose-rings', 'ht-neon-lines'],
+        try: { type: 'filter', id: 'halftone', label: 'See Halftone' },
+      },
+      {
+        icon: 'sliders', tone: 'amber', title: 'Print any design in halftone',
+        short: 'Dots has two new shapes, Line and Triangle, and an On paper switch.',
+        text: 'In Design, open Dots: with On paper, the space between the dots becomes a paper color and your background shows only through the dots. Turn Halftone up and set Color to From background, and your own gradient is printed in dots, lines (a new shape: rows of them make a line screen whose lines swell and thin), triangles (new too), squares, diamonds, rings or plus signs.',
+        try: { type: 'preset', id: 'ht-ember-dots', label: 'Open Ember Dots' },
+      },
+    ],
+  },
+  {
     id: '2026-11-28-looks',
     date: '2026-11-28',
     title: 'Finish sliders that go both ways, and a fresher Layouts',
@@ -33,7 +54,7 @@ export const RELEASES = [
     summary: 'Make a design and download it at once: no sign-in first. Exports without an account carry a small “Made with hueloop.app” mark; sign in free, with just your email, and they come out clean.',
     items: [
       {
-        icon: 'download', tone: 'green', title: 'No sign-in before your first export',
+        icon: 'download', tone: 'mint', title: 'No sign-in before your first export',
         short: 'Pictures, videos, GIFs, posts and Layouts download straight away, with a small mark.',
         text: 'In the Studio and in Layouts, Export now works without an account: the same free allowance (3 exports a day, 2 in Layouts), with a small “Made with hueloop.app” mark in the corner. Sign in free with your email (no password) and the mark goes. Under the Export button you can see how many are left today and what Pro adds: 4K and 60 fps video, 8K pictures, unlimited exports and every preset.',
       },

@@ -580,6 +580,10 @@ export function defaultState() {
       halftone: 0,
       invert: false,
       matte: 0,
+      // Paper: the space between the dots is this color, so the background shows only through
+      // the dots (a print: ink on paper).
+      paper: false,
+      paperColor: '#f6f1e7',
       fade: 0,
       flicker: 0,
       flickerSpeed: 2,

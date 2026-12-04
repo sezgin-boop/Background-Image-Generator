@@ -1683,6 +1683,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'halftone', label: 'Halftone' },
   { id: 'storm', label: 'Storm' },
   { id: 'dune', label: 'Dune' },
   { id: 'coast', label: 'GTA 6' },
@@ -7916,6 +7917,67 @@ export const STORM_PRESETS = [
   stormPreset('storm-downpour', 'Downpour', STORM_COLORS.steel, { size: 1.8, cover: 0.45, contrast: 0.7, strikes: 2, flash: 0.5, flashSize: 0.6, timing: 0.5, rain: 2, rainSpeed: 2, rainLength: 1.2, slant: 16, tone: 0.5, drift: 0.4 }, { glow: 0.1 }),
 ];
 SCENE_PRESETS.push(...STORM_PRESETS);
+
+// Halftone: a soft field of color printed through a screen, on paper (the Dots layer with On paper,
+// Halftone and "From background": js/renderer.js, dotEval). A preset is its paper and four inks
+// (`list`, from the paper to the deepest ink; on dark paper, to the lightest), the screen (`d`: the
+// mark's shape, the cell in px, the angle) and where the color lies (`o`).
+const HT_SHAPES = [['circle', 'Dot'], ['line', 'Line'], ['square', 'Square'], ['diamond', 'Diamond'], ['ring', 'Ring'], ['plus', 'Plus'], ['triangle', 'Triangle']].map(([value, label]) => ({ value, label }));
+function halftonePreset(id, name, list, d = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'halftone', 'dots'], added: '2026-12-04', ...(o.pro ? { pro: true } : {}),
+    state: {
+      gradient: { space: 'oklab', stops: stops(list.map(([pos, c]) => [pos, c])) },
+      // The tone curve keeps the deepest ink to the heart of each pool, so the screen shows nearly everywhere.
+      shape: { mode: 'noise', zoom: 1, noiseScale: o.scale ?? 0.62, noiseDetail: 1, wrap: 'clamp', repeat: 0.62, offset: 0.17, tone: [[0, 0], [0.26, 0.04], [0.62, 0.5], [1, 0.96]], curveSmooth: true },
+      distort: { warp: o.warp ?? 0.3, warpScale: 0.6, warpDetail: 1, liquid: 0, blur: 0.5, warpStretch: o.stretch ?? 1, warpStretchAngle: o.lean ?? 35, seed: o.seed ?? 1 },
+      dots: {
+        on: true, layout: 'grid', shape: 'circle', colorMode: 'image', blend: 'normal', opacity: 1, spacing: 30, size: 1.08, rotation: 45,
+        softness: 0.02, halftone: 1, invert: !!o.dark, paper: true, paperColor: list[0][1], matte: 0, ...d,
+      },
+      effects: { grain: o.grain ?? 0.07, grainSize: 1, grainMono: true, glow: 0, soft: 0, chroma: 0, vignette: 0 },
+      anim: { evolve: 0, drift: o.drift ?? 0.8, duration: 14 },
+    },
+    controls: [
+      C.colors(['gradient.stops.0.color', 'dots.paperColor'], 'Paper'),
+      ...list.slice(1).map(([, , label], i) => C.stop(i + 1, label || `Ink ${i + 1}`)),
+      C.seg('dots.shape', 'Mark', HT_SHAPES),
+      C.num('dots.spacing', 'Screen size', 8, 120, 0.5, { unit: 'px' }),
+      C.num('dots.rotation', 'Screen angle', -90, 90, 0.5, { unit: '°' }),
+      C.num('dots.size', 'Ink', 0.4, 1.4, 0.005, { hint: 'How much ink the marks carry' }),
+      C.num('shape.noiseScale', 'Color size', 0.3, 3, 0.01, { hint: 'Wide pools of color, or many small ones (higher)' }),
+      C.int('distort.seed', 'Seed', 0, 999),
+      ctl.grain, ctl.speed,
+    ],
+  };
+}
+const HALFTONE_PRESETS = [
+  // Round dots at 45°, red ink on warm paper: the classic screen.
+  halftonePreset('ht-ember-dots', 'Ember Dots', [[0, '#fbf1e8'], [0.3, '#f6c4a4'], [0.52, '#f08a52'], [0.74, '#e8431a'], [1, '#3d1108']], { shape: 'circle', rotation: 45, spacing: 28 }, { seed: 20 }),
+  // A line screen: level lines that swell where the green deepens.
+  halftonePreset('ht-sage-lines', 'Sage Lines', [[0, '#eef3ea'], [0.3, '#cfdcc4'], [0.52, '#8eab86'], [0.74, '#3f6a4a'], [1, '#14251b']], { shape: 'line', rotation: 0, spacing: 30, size: 0.94 }, { seed: 17, lean: 80 }),
+  // Square dots on a tilted grid.
+  halftonePreset('ht-indigo-squares', 'Indigo Squares', [[0, '#f1f1fa'], [0.3, '#c5c6f0'], [0.52, '#7b7ee6'], [0.74, '#3b3fb5'], [1, '#11143a']], { shape: 'square', rotation: 15, spacing: 30, size: 0.96 }, { seed: 18 }),
+  // Plus signs in black ink that close up into a grid.
+  halftonePreset('ht-ink-plus', 'Ink Plus', [[0, '#f5f3ee'], [0.3, '#dedbd3'], [0.52, '#9a9892'], [0.74, '#3e3d3b'], [1, '#121212']], { shape: 'plus', rotation: 0, spacing: 34, size: 1.02 }, { seed: 16, grain: 0.1 }),
+  // Open rings in rose.
+  halftonePreset('ht-rose-rings', 'Rose Rings', [[0, '#fcf0f1'], [0.3, '#f3c5cb'], [0.52, '#de7a8a'], [0.74, '#9e3550'], [1, '#380f1b']], { shape: 'ring', rotation: 30, spacing: 36, size: 1.18 }, { seed: 7, pro: true }),
+  // Diamonds in sunset inks.
+  halftonePreset('ht-amber-diamonds', 'Amber Diamonds', [[0, '#fff5e2'], [0.3, '#ffd287'], [0.52, '#f29a38'], [0.74, '#bf430f'], [1, '#3a1406']], { shape: 'diamond', rotation: 0, spacing: 34, size: 1.16 }, { seed: 5 }),
+  // On dark paper the dots are the light: they grow where it is bright.
+  halftonePreset('ht-night-dots', 'Night Dots', [[0, '#0b0e1a'], [0.3, '#1d2a5c'], [0.52, '#3a69e0'], [0.74, '#8cd0ff'], [1, '#e8f6ff']], { shape: 'circle', rotation: 30, spacing: 26 }, { seed: 9, dark: true }),
+  // A diagonal hatch in violet.
+  halftonePreset('ht-lilac-hatch', 'Lilac Hatch', [[0, '#f6f1fb'], [0.3, '#dbc7ee'], [0.52, '#a885d6'], [0.74, '#693fa8'], [1, '#24123e']], { shape: 'line', rotation: 45, spacing: 28, size: 0.94 }, { seed: 22, lean: 120, pro: true }),
+  // Triangles in moss and olive.
+  halftonePreset('ht-moss-triangles', 'Moss Triangles', [[0, '#f2f0e6'], [0.3, '#d6d1ab'], [0.52, '#a69f52'], [0.74, '#5c5a25'], [1, '#1e1d0c']], { shape: 'triangle', rotation: 0, spacing: 36, size: 1.12 }, { seed: 26, pro: true }),
+  // Dots packed like a honeycomb, in sea colors.
+  halftonePreset('ht-tide-dots', 'Tide Dots', [[0, '#eef8f9'], [0.3, '#b6e1e5'], [0.52, '#4cb2bd'], [0.74, '#1a6c7c'], [1, '#0a2a33']], { shape: 'circle', layout: 'hex', rotation: 0, spacing: 28, aspect: 0.866, size: 1.04 }, { seed: 3 }),
+  // Lines of light on black: magenta into peach.
+  halftonePreset('ht-neon-lines', 'Neon Lines', [[0, '#0d0714'], [0.3, '#3a1260'], [0.52, '#a82ad8'], [0.74, '#ff5fa8'], [1, '#ffe1c4']], { shape: 'line', rotation: -20, spacing: 28, size: 0.94 }, { seed: 24, dark: true, lean: 60, pro: true }),
+  // Gold rings on black.
+  halftonePreset('ht-gold-rings', 'Gold Rings', [[0, '#0c0a08'], [0.3, '#3d2a10'], [0.52, '#a8701e'], [0.74, '#f0b848'], [1, '#fff0c8']], { shape: 'ring', rotation: 45, spacing: 36, size: 1.18 }, { seed: 14, dark: true, pro: true }),
+];
+SCENE_PRESETS.push(...HALFTONE_PRESETS);
 
 // "New": presets added in the last two weeks (and always the dozen newest, so the New shelf is
 // never empty), worked out from each preset's `added` date rather than kept as a tag that

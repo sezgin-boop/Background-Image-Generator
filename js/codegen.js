@@ -1222,7 +1222,7 @@ export function aiPrompt(state, m, target = 'image') {
   if (state.glass.style !== 'none') parts.push(state.glass.maskShape === 'card' ? 'with a frosted glass card in the middle' : GLASS_WORDS[state.glass.style] || 'behind glass');
   const pats = (state.patterns || []).filter((l) => l.on && PATTERN_WORDS[l.type]).map((l) => `${PATTERN_WORDS[l.type]} in ${colorName(l.color)}`);
   if (pats.length) parts.push(`overlaid with ${[...new Set(pats)].join(' and ')}${(state.patterns || []).some((l) => l.on && l.warp > 0.2) ? ' that bend and flow' : ''}`);
-  if (state.dots.on) parts.push(state.dots.layout === 'scatter' && state.dots.softness > 0.4 ? 'with soft round bokeh lights' : state.dots.colorMode === 'image' ? 'as an LED dot-matrix screen' : 'with a fine dot pattern');
+  if (state.dots.on) parts.push(state.dots.layout === 'scatter' && state.dots.softness > 0.4 ? 'with soft round bokeh lights' : state.dots.paper && state.dots.halftone > 0 ? `printed as a halftone screen of ${({ line: 'lines', triangle: 'triangles', square: 'square dots', diamond: 'diamonds', ring: 'rings', plus: 'plus signs' })[state.dots.shape] || 'round dots'} on ${colorName(state.dots.paperColor)} paper, the marks growing where the picture is ${state.dots.invert ? 'light' : 'dark'}` : state.dots.colorMode === 'image' ? 'as an LED dot-matrix screen' : 'with a fine dot pattern');
   if (state.glitter.amount > 0) parts.push('sprinkled with tiny sparkling stars');
   const fx = [];
   const tex = state.texture?.type !== 'none' && state.texture?.amount > 0.15 ? {
