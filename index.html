@@ -133,6 +133,8 @@
       <div class="hero-bg" id="hero-bg" aria-hidden="true">
         <canvas id="hero-prev"></canvas>
         <canvas id="hero-canvas"></canvas>
+        <!-- The same background through one of Edit's styles (js/home.js heroArt), on some slides. -->
+        <canvas id="hero-art"></canvas>
         <div class="hero-scrim"></div>
       </div>
       <!-- During a sale (js/home.js saleHero): a glass "%" floating beside the headline, and the sale's
@@ -141,7 +143,7 @@
       <p class="hero-sale-word" hidden aria-hidden="true" data-sale-name>Black Friday</p>
       <div class="hero-inner">
         <p class="chip intro"><span class="chip-dot"></span><span><b data-count-presets>741</b> presets · 4K video · 8K images</span></p>
-        <h1 class="hero-title intro">Backgrounds that <span class="shine">come alive.</span></h1>
+        <h1 class="hero-title intro"><span class="hw">Backgrounds</span> <span class="hw">that</span> <span class="hw">come</span> <span class="hw"><span class="shine" id="hero-word">alive.</span></span></h1>
         <p class="hero-lede intro">Design animated gradient backgrounds in your browser, then export seamless 4K loops, 8K images, live wallpapers and ready-to-paste code.</p>
         <div class="cta-row intro">
           <a class="btn btn-light btn-lg" id="hero-start" href="/studio">Start creating — free <span class="arrow" aria-hidden="true">→</span></a>
@@ -165,6 +167,10 @@
           <a id="hero-open" href="/studio">Open in the studio <span aria-hidden="true">↗</span></a>
         </div>
         <div class="hero-dots" id="hero-dots" role="tablist" aria-label="Background"></div>
+        <button type="button" class="hero-mode" id="hero-mode" aria-pressed="false" aria-label="Day backgrounds" title="Day or night">
+          <svg class="hm-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></g></svg>
+          <svg class="hm-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z" fill="currentColor"/></svg>
+        </button>
       </div>
       <a class="scroll-cue" href="#how" aria-label="Scroll to how it works"><span></span></a>
     </section>
