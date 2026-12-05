@@ -189,7 +189,15 @@ tn(14, 'twostrip', 'Two-strip color', { p1: 1, p2: 0.4 }, [P(1, 'Amount', 0, 1),
 tn(15, 'palettize', 'Palette', { p2: 0.2, colorMode: 'palette', palette: 'sweetie' }, ['palette', P(2, 'Smooth', 0, 1), 'size'], { palette: true });
 tn(16, 'negative', 'Negative', { p1: 0 }, [P(1, 'Film base', 0, 1, 'The orange cast of a real color negative')], { pro: true });
 // Aura: the subject as a soft dark shape lit from behind, one light leaking round its edge.
+// Its ready colors: a light, the ground it falls on and the shape, on light grounds and dark ones.
+const AURA_COLORS = [
+  ['Amber', '#ff7a1a', '#d6d9dc', '#0b0c12'], ['Ember', '#ff3b1f', '#e9e3db', '#120a08'], ['Rose', '#ff3f8e', '#e6dfe2', '#100a10'],
+  ['Violet', '#8b5cff', '#dcdbe4', '#0b0a14'], ['Cobalt', '#2f5bff', '#d9dde3', '#080a14'], ['Mint', '#1fd6a0', '#dbe2de', '#08110f'],
+  ['Night blue', '#3f6dff', '#08090f', '#000000'], ['Ice', '#4fc3ff', '#0a0d12', '#000000'], ['Sunset', '#ff7a1a', '#0c0a09', '#000000'],
+  ['Magenta', '#ff3fa0', '#0d0810', '#000000'], ['Gold', '#ffc23d', '#0d0b07', '#000000'], ['Moon', '#e9edf2', '#0a0a0c', '#000000'],
+].map(([name, ink2, paper, ink]) => ({ name, set: { ink2, paper, ink } }));
 tn(17, 'aura', 'Aura', { size: 12, p1: 0.8, p2: 1, p3: 0, p4: 0.4, p5: 0.5, p6: 0.5, p7: 0.5, p8: 0, detail: 0.3, angle: -50, ink: '#0b0c12', ink2: '#ff7a1a', paper: '#d6d9dc', animSpeed: 0.5 }, [
+  { looks: AURA_COLORS, label: 'Colors' },
   { k: 'p3', label: 'The shape is', min: 0, max: 2, step: 1, options: ['Found for you', 'The dark parts', 'The light parts'], hint: 'What becomes the shape the light leaks round: found from the picture, or its dark or its light parts' },
   P(5, 'How much is shape', 0, 1, 'More or less of the picture counts as the shape'),
   P(4, 'Soft edge', 0, 1, 'A crisp outline, or one out of focus'),
