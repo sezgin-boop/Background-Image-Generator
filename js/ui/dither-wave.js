@@ -235,19 +235,68 @@ function splitFilter() {
   return splitSvg;
 }
 
-/** A wave over every window as it opens. */
+// What counts as a window: the app's own windows and anything marked as a dialog, once it is at
+// least this big (small popups and tips are left alone).
+const WINDOWS = '.modal-backdrop.show .modal, .unlock-back.show .unlock, [role="dialog"], [aria-modal="true"]';
+const shown = (el) => {
+  if (!el.isConnected || el.hidden || el.closest('[hidden]')) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width < 220 || r.height < 140) return false;
+  const cs = getComputedStyle(el);
+  return cs.display !== 'none' && cs.visibility !== 'hidden';
+};
+
+/**
+ * A wave over every window each time it opens (it may be the same element, hidden and shown again),
+ * over a top bar button when it is pressed, and across the screen when a top bar button has just
+ * brought you to another of the apps (Edit, Layouts, the Studio).
+ */
 function watchWindows() {
   if (typeof MutationObserver === 'undefined' || !document.body) return;
-  const seen = new WeakSet();
+  const open = new Set();
+  let queued = false;
   const check = () => {
-    for (const w of document.querySelectorAll('.modal-backdrop.show .modal, .unlock-back.show .unlock')) {
-      if (seen.has(w)) continue;
-      seen.add(w);
+    queued = false;
+    const now = new Set();
+    for (const w of document.querySelectorAll(WINDOWS)) {
+      // (A dialog inside another counts once, as the outer one.)
+      if (now.has(w) || [...now].some((o) => o.contains(w))) continue;
+      if (!shown(w)) continue;
+      now.add(w);
       // (Once it has its size: the window grows in for a moment.)
-      setTimeout(() => ditherWave(w), 60);
+      if (!open.has(w)) setTimeout(() => shown(w) && ditherWave(w), 60);
     }
+    open.clear();
+    for (const w of now) open.add(w);
   };
-  new MutationObserver(check).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+  const soon = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(check);
+  };
+  new MutationObserver(soon).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'style', 'aria-hidden'], childList: true });
+  check();
+
+  // The top bar: a short wave over the button pressed; and, if it leads to another page, one
+  // across the screen there as it appears (the press is kept for a few seconds to know).
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('.topbar button, .topbar a[href]');
+    if (!b || b.disabled) return;
+    ditherWave(b, { x: e.clientX, y: e.clientY, ms: 750 });
+    try {
+      sessionStorage.setItem('hl-dw-arrive', JSON.stringify({ x: e.clientX / innerWidth, y: e.clientY / innerHeight, at: Date.now(), from: location.pathname }));
+    } catch { /* private mode */ }
+  }, { capture: true });
+  let arrive = null;
+  try {
+    arrive = JSON.parse(sessionStorage.getItem('hl-dw-arrive') || 'null');
+    sessionStorage.removeItem('hl-dw-arrive');
+  } catch { /* private mode */ }
+  if (arrive && Date.now() - arrive.at < 6000 && arrive.from !== location.pathname) {
+    const go = () => ditherWave(null, { x: arrive.x * innerWidth, y: arrive.y * innerHeight, ms: 1300 });
+    if (document.readyState === 'complete') setTimeout(go, 150);
+    else addEventListener('load', () => setTimeout(go, 150), { once: true });
+  }
 }
 if (typeof document !== 'undefined') {
   if (document.body) watchWindows();

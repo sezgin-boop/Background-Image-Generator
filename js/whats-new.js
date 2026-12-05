@@ -7,7 +7,7 @@
 
 export const RELEASES = [
   {
-    id: '2026-12-05-aura-waves-home-3',
+    id: '2026-12-05-aura-waves-home-4',
     date: '2026-12-05',
     title: 'Aura: a light that melts your subject into color',
     summary: 'A new style in Edit turns the subject of a photo into a soft dark shape and puts a light behind it. Where the light comes round, the edge melts: nearly white, then yellow and orange, then red, violet and blue down into the dark. An AI model in your browser finds the subject, the light moves, and it comes in 12 ready colors.',
@@ -21,7 +21,7 @@ export const RELEASES = [
       {
         icon: 'layout', tone: 'pink', title: 'A livelier home page, and a wave of dots in the apps',
         short: 'Backgrounds shown through Edit’s styles, a day and night switch, and a dither wave on windows.',
-        text: 'On the home page the headline now arrives word by word and its last word is filled with a moving background. The backgrounds at the top show through Edit’s styles (Glow ASCII, glow crosses, light dots, neon halftone), and a sun and moon switch beside the dots changes them to light, liquid ones. In the Studio, Edit and Layouts, a cloud of colored pixels (orange through magenta to violet, like an LED screen) grows from the button you pressed across every window as it opens, its words splitting into red, green and blue for a moment, and leaves a dotted edge that fades; a button that waits breaks into a checker of dots, and when you sign in or unlock Pro the cloud crosses the whole screen.',
+        text: 'On the home page the headline now arrives word by word and its last word is filled with a moving background. The backgrounds at the top show through Edit’s styles (Glow ASCII, glow crosses, light dots, neon halftone), and a sun and moon switch beside the dots changes them to light, liquid ones. In the Studio, Edit and Layouts, a cloud of colored pixels (orange through magenta to violet, like an LED screen) grows from the button you pressed across every window, each time it opens, and over the buttons of the top bar (Export, Make a post, Layouts and the rest), and across the screen when one takes you to another of the apps; its words splitting into red, green and blue for a moment, and leaves a dotted edge that fades; a button that waits breaks into a checker of dots, and when you sign in or unlock Pro the cloud crosses the whole screen.',
       },
       {
         icon: 'sparkles', tone: 'blue', title: 'Glass wave',
