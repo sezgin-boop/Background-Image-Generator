@@ -7,6 +7,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-05-aura',
+    date: '2026-12-05',
+    title: 'Aura: colored light leaking round your subject',
+    summary: 'A new style in Edit turns the subject of a photo into a soft shape with orange, magenta and blue light leaking round its edge, on a plain ground: the look of a modern landing page. It finds the subject by itself, and it moves.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'amber', title: 'The Aura style',
+        short: 'A dark silhouette, or your photo cut out, with light leaking round it.',
+        text: 'Open a photo in Edit, go to Stylize and pick Aura (under Color), or one of the five looks in the new Aura group of Presets: Silhouette (a dark shape on a light ground), Cut-out (your photo kept inside the shape), Night aura (on a dark ground), and Ghost and Acid aura (Pro). The shape is found for you: the light parts of the picture when its border is dark, otherwise the dark parts. In Tune, set how much counts as the shape, how soft its edge is, how far the light reaches, which side is warm, the colors, and how far the edge breaks into dots. With Motion on, the warm side travels slowly round the shape; save it as a Loop (MP4) and it loops with no jump, ready to sit behind the headline of a website.',
+        try: { type: 'link', href: '/edit?sample=statue&preset=aura-cutout', label: 'Try Aura in Edit' },
+      },
+    ],
+  },
+  {
     id: '2026-12-04-halftone-loops',
     date: '2026-12-04',
     title: 'Halftone: color printed in dots, lines and triangles',

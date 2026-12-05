@@ -281,8 +281,17 @@ export class Stylize {
     this._f('u_res', w, h);
     this._f('u_px', px);
     this._f('u_size', size);
-    this._f('u_p', art.p1, art.p2, art.p3, art.p4);
-    this._f('u_r', art.p5 ?? 0.5, art.p6 ?? 0.5, art.p7 ?? 0.5, art.p8 ?? 0.5);
+    if (style.id === 'aura') {
+      // Aura finds its shape by itself: the light parts when the picture's border is the darker
+      // part, split where the picture's own tones divide; "How much is shape" moves that split.
+      const sp = this.split || { at: 0.45, rimDark: false };
+      const light = art.p3 > 1.5 || (!(art.p3 > 0.5) && sp.rimDark);
+      this._f('u_p', art.p1, art.p2, light ? 1 : 0, art.p4);
+      this._f('u_r', Math.min(0.95, Math.max(0.05, sp.at + ((art.p5 ?? 0.5) - 0.5) * (light ? -0.7 : 0.7))), art.p6 ?? 0.5, art.p7 ?? 0.5, art.p8 ?? 0.5);
+    } else {
+      this._f('u_p', art.p1, art.p2, art.p3, art.p4);
+      this._f('u_r', art.p5 ?? 0.5, art.p6 ?? 0.5, art.p7 ?? 0.5, art.p8 ?? 0.5);
+    }
     this._f('u_q', art.detail, art.amount, art.angle * d2r, art.seed);
     this._f('u_tone', art.bright, art.contrast, art.invert ? 1 : 0, art.sat);
     this._f('u_lv', ...(this.lvNow || [0, 1]));
@@ -389,6 +398,40 @@ export class Stylize {
     const L = [];
     // (A pure red or blue looks lighter than its share of the light says: half of each.)
     for (let i = 0; i < sm.length; i += 4) L.push((0.5 * (0.2126 * sm[i] + 0.7152 * sm[i + 1] + 0.0722 * sm[i + 2]) + 0.5 * Math.max(sm[i], sm[i + 1], sm[i + 2])) / 255);
+    // For Aura: where this picture's dark ends and its light begins (Otsu's split of its tones), and
+    // whether its border is the darker part (then the subject is the light part).
+    const Y = [];
+    for (let i = 0; i < sm.length; i += 4) Y.push((0.2126 * sm[i] + 0.7152 * sm[i + 1] + 0.0722 * sm[i + 2]) / 255);
+    const hist = new Array(64).fill(0);
+    for (const y of Y) hist[Math.min(63, Math.floor(y * 64))]++;
+    let sum = 0;
+    hist.forEach((n, i) => (sum += n * i));
+    let wB = 0;
+    let sB = 0;
+    let best = -1;
+    let cut = 32;
+    for (let i = 0; i < 64; i++) {
+      wB += hist[i];
+      sB += hist[i] * i;
+      const wF = Y.length - wB;
+      if (!wB || !wF) continue;
+      const between = wB * wF * (sB / wB - (sum - sB) / wF) ** 2;
+      if (between > best) {
+        best = between;
+        cut = i + 1;
+      }
+    }
+    const side = Math.round(Math.sqrt(Y.length));
+    let rim = 0;
+    let rimN = 0;
+    let mid = 0;
+    let midN = 0;
+    Y.forEach((y, i) => {
+      const x = i % side;
+      const r = Math.floor(i / side);
+      if (x < 3 || r < 3 || x >= side - 3 || r >= side - 3) { rim += y; rimN++; } else if (x > side * 0.25 && x < side * 0.75 && r > side * 0.2 && r < side * 0.8) { mid += y; midN++; }
+    });
+    this.split = { at: Math.min(0.85, Math.max(0.15, cut / 64)), rimDark: rim / Math.max(1, rimN) < mid / Math.max(1, midN) };
     L.sort((a, b) => a - b);
     const lo = L[Math.floor(L.length * 0.05)];
     const hi = Math.max(L[Math.floor(L.length * 0.98)], lo + 0.15);
@@ -434,7 +477,7 @@ export class Stylize {
     // How light "light" is in this picture: its dark and light ends, read once per picture, so
     // Lights only and Light streaks pick out the lightest parts of a dark photo and of a bright one.
     this.srcNow = this.srcTex;
-    if (art.lights > 0 || art.fxStreak > 0) {
+    if (art.lights > 0 || art.fxStreak > 0 || style?.id === 'aura') {
       const lk = `${id}:${this.srcW}x${this.srcH}`;
       if (this.keys.span !== lk || !this.span) {
         this.keys.span = lk;

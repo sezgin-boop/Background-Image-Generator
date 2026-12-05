@@ -6,6 +6,7 @@ import { artDefaults, FX_KEYS } from './data.js';
 import { styleById, withStyle } from './styles.js';
 
 export const PRESET_GROUPS = [
+  { id: 'aura', label: 'Aura' },
   { id: 'glow', label: 'Glow' },
   { id: 'screens', label: 'Screens' },
   { id: 'type', label: 'Text' },
@@ -18,6 +19,15 @@ export const PRESET_GROUPS = [
 
 export const ART_PRESETS = [];
 const add = (group, id, name, style, set = {}, o = {}) => ART_PRESETS.push({ id, name, group, style, set, ...o });
+
+// ---------------------------------------------------------------------------------------- aura
+// The subject as a soft shape with colored light leaking round its edge (the Aura style): as a dark
+// silhouette, or with the photo itself kept inside the shape, on a light ground or a dark one.
+add('aura', 'aura-silhouette', 'Silhouette', 'aura', { fxGrain: 0.12 });
+add('aura', 'aura-cutout', 'Cut-out', 'aura', { p8: 1, p6: 0.3, fxGrain: 0.08 });
+add('aura', 'aura-night', 'Night aura', 'aura', { p8: 1, p6: 0.3, p1: 1, paper: '#0a0a12', ink: '#000000', fxBloom: 0.25, fxGrain: 0.12 });
+add('aura', 'aura-ghost', 'Ghost', 'aura', { paper: '#0b0b10', ink: '#f3efe8', p1: 1, p4: 0.7, fxGrain: 0.14 }, { pro: true });
+add('aura', 'aura-acid', 'Acid aura', 'aura', { p7: 0.3, p8: 1, p6: 0.4, paper: '#0d0f0b', ink: '#000000', fxChroma: 0.2, fxGrain: 0.14 }, { pro: true });
 
 // ---------------------------------------------------------------------------------------- glow
 // The photo stays, darker and moodier; its lights turn into letters, dots or crosses that glow and
