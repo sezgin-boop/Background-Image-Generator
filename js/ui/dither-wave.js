@@ -1,12 +1,9 @@
-// Dither wave: a ring of rainbow halftone dots that grows from a point (the button just pressed)
-// across a window or the whole screen, after a reference the owner picked (a card changing state:
-// the pressed button breaks into dots, a rainbow ring spreads out from it, the new content shows
-// behind it, and the card's edge is left lit by a dotted line that cools to grey and goes).
-//
-// Drawn on a canvas laid over the element for about a second and a half, then removed. The ring's
-// colors run from yellow at its front through orange, red and magenta to violet and blue behind;
-// its dots are largest at the front. Ahead of it the window's own ground shows through a screen of
-// dots, so what is in the window seems to dissolve; behind it the window is as it is.
+// Dither wave, after a reference the owner picked (a card changing state when its button is
+// pressed). From the button a soft cloud of color rises across the card, drawn as an ordered
+// dither on a fine grid of small squares (an LED screen): orange and red at its edge, then
+// magenta, violet and blue inside, fading out behind, with a few stray squares ahead of it. The
+// card's content splits into red, green and blue copies while it passes, and its edge is left as a
+// dotted line that cools to grey and goes. Drawn on a canvas laid over the element for 1.5 s.
 //
 //   ditherWave()                    // over the open window, or the whole screen, from the last press
 //   ditherWave(el, { x, y })        // over el, from the point x, y (on the screen)
@@ -23,6 +20,10 @@ if (typeof document !== 'undefined') {
   }, { capture: true, passive: true });
 }
 
+const hash = (x, y) => {
+  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+};
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -66,14 +67,13 @@ export function ditherWave(el = undefined, { x, y, ms = 1500 } = {}) {
 
   const W = r.width;
   const H = r.height;
-  const pitch = screen ? 9 : 6;
+  // (Chunky enough to read as pixels: about 100 across a window.)
+  const pitch = screen ? 8 : Math.min(8, Math.max(5, Math.round(r.width / 100)));
   const cols = Math.ceil(W / pitch);
   const rows = Math.ceil(H / pitch);
   const far = Math.max(Math.hypot(ox, oy), Math.hypot(W - ox, oy), Math.hypot(ox, H - oy), Math.hypot(W - ox, H - oy));
-  const band = Math.max(90, far * 0.55);
-  const reach = far + band * 1.05;
-  // The window's own ground, for the screen of dots ahead of the ring.
-  const ground = screen ? 'rgba(8,8,12,0.9)' : 'rgba(12,12,18,0.92)';
+  const band = Math.max(90, far * 0.5);
+  const reach = far * 1.1 + band * 1.25;
   // The edge, for the dotted line the ring leaves: points round the rounded rectangle.
   const edge = [];
   const rr = Math.min(radius, W / 2, H / 2);
@@ -98,85 +98,141 @@ export function ditherWave(el = undefined, { x, y, ms = 1500 } = {}) {
     edge.push([px, py, Math.hypot(px - ox, py - oy)]);
   }
 
-  // Dots are filled in batches of the same color: hue in 30 steps, strength in 8.
-  const HUES = 30;
-  const LEV = 8;
+  // The window's content splits into red, green and blue copies while the wave crosses it (an SVG
+  // filter, made once), most when the wave is over its middle.
+  const split = screen ? null : splitFilter();
+  if (split) target.style.filter = `url(#${split.id})`;
+  // A blotchy edge, not a perfect circle: the distance stretched a little by direction.
+  const lobes = [Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28];
+  const bend = (cx, cy) => {
+    const a = Math.atan2(cy - oy, cx - ox);
+    return 1 + 0.07 * Math.sin(a * 2 + lobes[0]) + 0.05 * Math.sin(a * 3 + lobes[1]) + 0.04 * Math.sin(a * 5 + lobes[2]);
+  };
+  // Its colors from the front inward: orange, red, magenta, violet, blue.
+  const STOPS = [[0, 30, 100, 62], [0.18, 355, 92, 60], [0.4, 322, 78, 66], [0.65, 276, 80, 68], [0.88, 234, 88, 64], [1, 232, 88, 58]];
+  const colorAt = (u) => {
+    let a = STOPS[0];
+    let b = STOPS[STOPS.length - 1];
+    for (let n = 0; n < STOPS.length - 1; n++) if (u >= STOPS[n][0] && u <= STOPS[n + 1][0]) [a, b] = [STOPS[n], STOPS[n + 1]];
+    const f = (u - a[0]) / Math.max(1e-3, b[0] - a[0]);
+    let dh = b[1] - a[1];
+    if (dh > 180) dh -= 360;
+    if (dh < -180) dh += 360;
+    return [(a[1] + dh * f + 360) % 360, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f];
+  };
+  // An ordered (Bayer) dither: a square is lit where the light is above its cell's threshold.
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+  const sq = pitch * 0.62;
   const t0 = performance.now();
   const frame = (now) => {
     const t = Math.min(1, (now - t0) / ms);
-    const wv = Math.min(1, t / 0.68);
-    const R = (1 - (1 - wv) ** 2.2) * reach;
+    const wv = Math.min(1, t / 0.7);
+    const R = (1 - (1 - wv) ** 2) * reach;
     g.setTransform(k, 0, 0, k, 0, 0);
     g.clearRect(0, 0, W, H);
-    const paths = new Map();
-    const add = (key, cx, cy, rad) => {
-      let p = paths.get(key);
-      if (!p) paths.set(key, (p = new Path2D()));
-      p.moveTo(cx + rad, cy);
-      p.arc(cx, cy, rad, 0, Math.PI * 2);
-    };
-    const cover = new Path2D();
-    const lo = Math.max(0, R - band * 1.05);
-    const hi = R + band * 0.5;
+    const fills = new Map();
+    const lo = Math.max(0, R - band * 1.3);
+    const hi = R + band * 0.45;
     for (let j = 0; j < rows; j++) {
       const cy = (j + 0.5) * pitch;
       for (let i = 0; i < cols; i++) {
         const cx = (i + 0.5) * pitch;
-        const d = Math.hypot(cx - ox, cy - oy);
+        const d = Math.hypot(cx - ox, cy - oy) * bend(cx, cy);
         if (d < lo || d > hi) continue;
         const u = (R - d) / band;
-        if (u < 0) {
-          // Ahead of the ring: the window's ground over it, through a screen of dots that grows
-          // denser toward the ring (the content dissolving). Every other cell, as a checker.
-          const a = smooth(-0.5, 0, u) * smooth(0, 0.06, wv);
-          if (a > 0.02 && (i + j) % 2 === 0) {
-            const rad = pitch * 0.62 * a;
-            cover.moveTo(cx + rad, cy);
-            cover.arc(cx, cy, rad, 0, Math.PI * 2);
-          }
-          continue;
-        }
-        if (u > 1) continue;
-        // In the ring: strongest at its front, its color turning from yellow toward blue behind.
-        const s = (1 - u) ** 1.3 * smooth(0, 0.04, u);
-        if (s < 0.04) continue;
-        const hue = Math.round((((0.155 - u * 0.535) % 1) + 1) % 1 * HUES) % HUES;
-        const lev = Math.min(LEV - 1, Math.round(s * (LEV - 1)));
-        add(`${hue}:${lev}`, cx, cy, pitch * 0.5 * Math.sqrt(0.2 + 0.8 * s) * 0.95);
+        // The light: a few stray squares ahead, full at the front, fading inward to nothing.
+        let L;
+        if (u < 0) L = 0.28 * smooth(-0.4, 0, u) ** 2;
+        else L = smooth(0, 0.05, u) * (1 - smooth(0.4, 1.12, u)) + 0.04 * (1 - smooth(0.9, 1.2, u));
+        L *= smooth(0, 0.05, wv);
+        if (L <= BAYER[(j % 4) * 4 + (i % 4)]) continue;
+        let [hh, ss, ll] = colorAt(Math.min(1, Math.max(0, u)));
+        // Each square a little its own: its hue and light nudged, and now and then one nearly white.
+        const n1 = hash(i, j);
+        const n2 = hash(j + 71, i + 13);
+        hh = (hh + (n1 - 0.5) * 18 + 360) % 360;
+        ll = Math.min(92, ll + (n2 - 0.5) * 16 + (n1 > 0.96 ? 22 : 0));
+        ss = n1 > 0.96 ? ss * 0.5 : ss;
+        const key = `${Math.round(hh / 3) * 3}:${Math.round(ss / 4) * 4}:${Math.round(ll / 3) * 3}:${Math.round(Math.min(1, (0.4 + L * 0.75) * (0.75 + 0.5 * n2)) * 10)}`;
+        let p = fills.get(key);
+        if (!p) fills.set(key, (p = new Path2D()));
+        p.rect(cx - sq / 2, cy - sq / 2, sq, sq);
       }
     }
-    g.fillStyle = ground;
-    g.fill(cover);
-    for (const [key, p] of paths) {
-      const [hue, lev] = key.split(':').map(Number);
-      g.fillStyle = `hsla(${(hue / HUES) * 360}, 92%, ${50 + lev * 3}%, ${0.35 + (lev / (LEV - 1)) * 0.65})`;
+    for (const [key, p] of fills) {
+      const [hh, ss, ll, aa] = key.split(':').map(Number);
+      g.fillStyle = `hsla(${hh}, ${ss}%, ${ll}%, ${aa / 10})`;
       g.fill(p);
     }
-    // The edge, once the ring has passed: a dotted line, colored where the ring left it, cooling to
-    // grey and going.
+    // The edge, once the wave has passed it: a dotted line, colored where the wave left it, cooling
+    // to grey and going.
     const ed = new Map();
-    for (const [px, py, d] of edge) {
-      const since = (R - d) / band - 0.25;
+    for (const [px, py, d0] of edge) {
+      const since = (R - d0 * bend(px, py)) / band - 0.2;
       if (since < 0) continue;
-      const fade = 1 - smooth(0.4, 2.2, since + t * 1.2 - 0.3);
-      if (fade < 0.03) continue;
-      const grey = smooth(0, 1.2, since);
-      const hue = Math.round((((0.155 - Math.min(1, since) * 0.535) % 1) + 1) % 1 * HUES) % HUES;
-      const key = `${hue}:${Math.round(grey * 4)}:${Math.round(fade * 6)}`;
+      const fade = 1 - smooth(0.3, 1.6, since * 0.7 + t * 1.3 - 0.2);
+      if (fade < 0.04) continue;
+      const [hh] = colorAt(Math.min(1, since));
+      const grey = smooth(0, 1, since);
+      const key = `${Math.round(hh / 6) * 6}:${Math.round(grey * 4)}:${Math.round(fade * 6)}`;
       let p = ed.get(key);
       if (!p) ed.set(key, (p = new Path2D()));
-      p.moveTo(px + 1.1, py);
-      p.arc(px, py, 1.1, 0, Math.PI * 2);
+      p.rect(px - 1, py - 1, 2, 2);
     }
     for (const [key, p] of ed) {
-      const [hue, grey, fade] = key.split(':').map(Number);
-      g.fillStyle = `hsla(${(hue / HUES) * 360}, ${Math.round(90 * (1 - grey / 4))}%, ${62 + grey * 4}%, ${fade / 6})`;
+      const [hh, grey, fade] = key.split(':').map(Number);
+      g.fillStyle = `hsla(${hh}, ${Math.round(85 * (1 - grey / 4))}%, ${60 + grey * 5}%, ${fade / 6})`;
       g.fill(p);
     }
+    // The split: strongest while the wave is over the middle of the window.
+    if (split) {
+      const mid = Math.hypot(W / 2 - ox, H / 2 - oy);
+      const near = Math.max(0, 1 - Math.abs(R - mid - band * 0.2) / (band * 1.1));
+      const amt = near * near * (3 - 2 * near) * 4 * (1 - smooth(0.85, 1, t));
+      split.set(amt);
+    }
     if (t < 1) requestAnimationFrame(frame);
-    else c.remove();
+    else {
+      c.remove();
+      if (split && target.style.filter.includes(split.id)) target.style.filter = '';
+    }
   };
   requestAnimationFrame(frame);
+}
+
+// The SVG filter that splits an element's colors: red one way, blue the other, by `set(px)`.
+let splitSvg = null;
+function splitFilter() {
+  if (!splitSvg) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', '0');
+    svg.setAttribute('height', '0');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.position = 'absolute';
+    svg.innerHTML = `<filter id="hl-dw-split" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+      <feOffset in="r" dx="0" dy="0" result="ro"/>
+      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/>
+      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/>
+      <feOffset in="b" dx="0" dy="0" result="bo"/>
+      <feBlend in="ro" in2="g" mode="screen" result="rg"/>
+      <feBlend in="rg" in2="bo" mode="screen"/>
+    </filter>`;
+    document.body.append(svg);
+    const [ro, bo] = svg.querySelectorAll('feOffset');
+    splitSvg = {
+      id: 'hl-dw-split',
+      set(px) {
+        ro.setAttribute('dx', (-px).toFixed(2));
+        ro.setAttribute('dy', (px * 0.5).toFixed(2));
+        bo.setAttribute('dx', px.toFixed(2));
+        bo.setAttribute('dy', (-px * 0.5).toFixed(2));
+      },
+    };
+  }
+  splitSvg.set(0);
+  return splitSvg;
 }
 
 /** A wave over every window as it opens. */

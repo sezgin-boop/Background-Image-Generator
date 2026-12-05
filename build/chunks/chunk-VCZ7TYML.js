@@ -1,5 +1,5 @@
 /*g2*/
-import{styleById}from"./chunk-SAS2L6JL.js";import{ANIM_IDS,DIFFUSION,DITHER_ALGOS,FONTS,areaByDepth,areaOn,auraFinds,charsetById,fxOn,lightPts,mapColors,needsDepth,paletteColors}from"./chunk-W5WWSLA2.js";import{bakeGradient,toSrgb}from"./chunk-OD7DAANF.js";import{__name}from"./chunk-E2KFFBTD.js";var VS=`#version 300 es
+import{styleById}from"./chunk-LTXMPVKU.js";import{ANIM_IDS,DIFFUSION,DITHER_ALGOS,FONTS,areaByDepth,areaOn,auraFinds,charsetById,fxOn,lightPts,mapColors,needsDepth,paletteColors}from"./chunk-W5WWSLA2.js";import{bakeGradient,toSrgb}from"./chunk-OD7DAANF.js";import{__name}from"./chunk-E2KFFBTD.js";var VS=`#version 300 es
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
@@ -1607,30 +1607,59 @@ void main() {
     }
     #undef IN_AT
   } else if (k == 18) {
-    // Dither wave: a band travels across the picture, once per turn; inside it the picture breaks
-    // into a screen of dots, sized by its light and colored round the wheel across the band
-    // (u_p.x: by how much), and behind it the picture is whole again. As a reveal (u_p.z) there
-    // is only the ground ahead of the wave.
+    // Dither wave, after a reference the owner picked (a card changing state when its button is
+    // pressed): from one point (u_r.xy) a soft cloud of color grows across the picture, once per
+    // turn, drawn as an ordered dither on a fine grid of small squares (an LED screen): orange and
+    // red at its edge, then magenta, violet and blue inside (u_p.x: how much of that, against the
+    // picture's own colors), fading out behind, with stray squares ahead of it. Under it the
+    // picture breaks into the same squares and its colors pull apart; behind it the picture is whole
+    // again. Reveals (u_p.z): only the ground (u_paper) ahead, the picture behind.
     float U = min(u_res.x, u_res.y);
     float sp = max(u_time.z, 0.05);
-    vec2 dir = vec2(cos(u_q.z), sin(u_q.z));
-    float hspan = 0.5 * (abs(dir.x) * u_res.x + abs(dir.y) * u_res.y);
-    float w = U * (0.1 + 0.6 * u_p.y);
-    float cellp = max(2.0, u_size * 0.5);
+    float cyc = fract(lturns(0.2 * sp));
+    float wv = clamp(cyc / 0.66, 0.0, 1.0);
+    float started = smoothstep(0.0, 0.06, wv);
+    vec2 org = u_r.xy * u_res;
+    float Dm = max(max(length(org), length(org - vec2(u_res.x, 0.0))), max(length(org - vec2(0.0, u_res.y)), length(org - u_res)));
+    float W = Dm * (0.3 + 0.5 * u_p.y);
+    float R = (1.0 - pow(1.0 - wv, 2.0)) * (Dm * 1.1 + W * 1.25);
+    float cellp = max(4.0, u_size * 0.85);
     vec2 cid = floor(P / cellp);
     vec2 cc = (cid + 0.5) * cellp;
-    float pos = (fract(lturns(0.16 * sp)) * 2.0 - 1.0) * (hspan + w * 1.1);
-    float tw = (dot(cc - u_res * 0.5, dir) - pos) / w + (hash(cid + u_q.w) - 0.5) * 0.16;
-    float inb = 1.0 - smoothstep(0.5, 1.0, abs(tw));
+    vec2 f = fract(P / cellp) - 0.5;
+    // A blotchy edge, not a perfect circle.
+    vec2 rel = cc - org;
+    float an = atan(rel.y, rel.x);
+    float d = length(rel) * (1.0 + 0.07 * sin(an * 2.0 + u_q.w * 5.0) + 0.05 * sin(an * 3.0 + 1.7 + u_q.w * 3.0) + 0.04 * sin(an * 5.0 + 4.1));
+    float u = (R - d) / W;
+    float L = u < 0.0 ? 0.28 * pow(smoothstep(-0.4, 0.0, u), 2.0) : smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.4, 1.12, u)) + 0.04 * (1.0 - smoothstep(0.9, 1.2, u));
+    L *= started;
+    // Ordered (Bayer 4x4) dither: a square is lit where the light is above its cell's threshold.
+    vec2 bq = mod(cid, 4.0);
+    float bi = bq.y * 4.0 + bq.x;
+    float th = (bi == 0.0 ? 0.0 : bi == 1.0 ? 8.0 : bi == 2.0 ? 2.0 : bi == 3.0 ? 10.0 : bi == 4.0 ? 12.0 : bi == 5.0 ? 4.0 : bi == 6.0 ? 14.0 : bi == 7.0 ? 6.0
+      : bi == 8.0 ? 3.0 : bi == 9.0 ? 11.0 : bi == 10.0 ? 1.0 : bi == 11.0 ? 9.0 : bi == 12.0 ? 15.0 : bi == 13.0 ? 7.0 : bi == 14.0 ? 13.0 : 5.0);
+    th = (th + 0.5) / 16.0;
+    float lit = step(th, L);
+    float sqm = smoothstep(0.34, 0.3, max(abs(f.x), abs(f.y)));
+    // Its colors from the front inward: orange, red, magenta, violet, blue; each square nudged.
+    float uc = clamp(u, 0.0, 1.0);
+    float n1 = hash(cid + 3.1), n2 = hash(cid.yx + 17.3);
+    float hue = uc < 0.18 ? mix(0.083, -0.014, uc / 0.18) : uc < 0.4 ? mix(-0.014, -0.106, (uc - 0.18) / 0.22) : uc < 0.65 ? mix(-0.106, -0.233, (uc - 0.4) / 0.25) : mix(-0.233, -0.35, (uc - 0.65) / 0.35);
+    vec3 sc = hsv(fract(hue + (n1 - 0.5) * 0.05), n1 > 0.96 ? 0.4 : 0.78, 1.0) * (0.75 + 0.4 * n2);
     vec3 pc = srcLod(cc, lodOf(cellp));
-    float lum = luma(pc);
-    float rad = 0.5 * sqrt(clamp(lum * 1.15 + 0.08, 0.0, 1.0)) * mix(1.0, 1.5, smoothstep(-0.35, -1.0, tw));
-    float dotm = smoothstep(rad, rad - 0.12, length(fract(P / cellp) - 0.5));
-    vec3 hue = hsv(fract(tw * 0.42 + 0.62 + u_q.w * 0.37), 0.85, 1.0);
-    vec3 dc = mix(pc * 1.2, hue * (0.4 + 0.85 * lum), u_p.x);
-    vec3 dith = mix(u_paper, dc, dotm);
-    vec3 ahead = mix(c, u_paper, step(0.5, u_p.z));
-    col = mix(mix(c, ahead, step(0.0, tw)), dith, inb);
+    sc = mix(pc * 1.25, sc, u_p.x);
+    // The picture: pixelated to the squares and split while the cloud is over it, whole behind.
+    float over = (smoothstep(-0.3, 0.05, u) * (1.0 - smoothstep(0.7, 1.15, u))) * started;
+    vec2 rad = normalize(P - org + 1e-4);
+    float sh = over * cellp * 1.4;
+    vec2 Q = mix(P, cc, step(0.35, over));
+    vec3 pic = vec3(src(clamp(Q + rad * sh, vec2(0.5), u_res - 0.5)).r, src(Q).g, src(clamp(Q - rad * sh, vec2(0.5), u_res - 0.5)).b);
+    bool reveal = u_p.z > 0.5;
+    vec3 base = reveal && u < 0.9 ? mix(u_paper, pic, smoothstep(0.5, 0.9, u)) : pic;
+    // (Under the cloud the picture sits back a little, so the squares read.)
+    base = mix(base, base * 0.35 + u_paper * 0.3, over * 0.85);
+    col = mix(base, sc, clamp(lit * sqm * (0.55 + 0.7 * min(1.0, L * 1.2)) * (0.8 + 0.4 * n2), 0.0, 1.0));
   } else {
     col = 1.0 - c;
     col = mix(col, col * vec3(0.9, 0.75, 0.6) + vec3(0.0, 0.05, 0.1), u_p.x);

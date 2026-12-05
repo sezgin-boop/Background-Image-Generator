@@ -7,7 +7,7 @@
 
 export const RELEASES = [
   {
-    id: '2026-12-05-aura-waves-home-2',
+    id: '2026-12-05-aura-waves-home-3',
     date: '2026-12-05',
     title: 'Aura: a light that melts your subject into color',
     summary: 'A new style in Edit turns the subject of a photo into a soft dark shape and puts a light behind it. Where the light comes round, the edge melts: nearly white, then yellow and orange, then red, violet and blue down into the dark. An AI model in your browser finds the subject, the light moves, and it comes in 12 ready colors.',
@@ -21,7 +21,7 @@ export const RELEASES = [
       {
         icon: 'layout', tone: 'pink', title: 'A livelier home page, and a wave of dots in the apps',
         short: 'Backgrounds shown through Edit’s styles, a day and night switch, and a dither wave on windows.',
-        text: 'On the home page the headline now arrives word by word and its last word is filled with a moving background. The backgrounds at the top show through Edit’s styles (Glow ASCII, glow crosses, light dots, neon halftone), and a sun and moon switch beside the dots changes them to light, liquid ones. In the Studio, Edit and Layouts, a ring of rainbow dots grows from the button you pressed across every window as it opens, leaving a dotted edge that cools and fades; a button that waits breaks into a checker of dots, and when you sign in or unlock Pro the ring crosses the whole screen.',
+        text: 'On the home page the headline now arrives word by word and its last word is filled with a moving background. The backgrounds at the top show through Edit’s styles (Glow ASCII, glow crosses, light dots, neon halftone), and a sun and moon switch beside the dots changes them to light, liquid ones. In the Studio, Edit and Layouts, a cloud of colored pixels (orange through magenta to violet, like an LED screen) grows from the button you pressed across every window as it opens, its words splitting into red, green and blue for a moment, and leaves a dotted edge that fades; a button that waits breaks into a checker of dots, and when you sign in or unlock Pro the cloud crosses the whole screen.',
       },
       {
         icon: 'sparkles', tone: 'blue', title: 'Glass wave',
@@ -31,8 +31,8 @@ export const RELEASES = [
       },
       {
         icon: 'sparkles', tone: 'violet', title: 'Dither wave',
-        short: 'A ring of rainbow dots grows across your picture from one point.',
-        text: 'A new moving style in Edit, under Color. A ring of halftone dots grows from a point you choose, like a pressed button, yellow at its front through orange, red and magenta to violet behind. Ahead of it the picture breaks into dots and its colors pull apart; behind it the picture is whole again, and the frame’s edge is left with a dotted line that fades. Choose Reveals to start from an empty background and let the ring bring your picture in. Set the dot size, the ring’s width, how much rainbow, and where it starts.',
+        short: 'A cloud of colored pixels grows across your picture from one point.',
+        text: 'A new moving style in Edit, under Color. From a point you choose, like a pressed button, a soft cloud of color grows across the picture, drawn as dithered square pixels like an LED screen: orange at its edge, then red, magenta and violet. Under it your picture breaks into the same squares and its colors pull apart; behind it the picture is whole again. Choose Reveals to start from an empty background. Set the pixel size, the cloud’s width, how much color, and where it starts.',
         try: { type: 'link', href: '/edit?sample=portrait&style=ditherwave', label: 'Try Dither wave' },
       },
     ],

@@ -1003,66 +1003,59 @@ void main() {
     }
     #undef IN_AT
   } else if (k == 18) {
-    // Dither wave, after a reference the owner picked (a card changing state): a ring of rainbow
-    // halftone dots grows from one point (u_r.xy, as a pressed button) across the picture, once
-    // per turn. Ahead of it the picture breaks into a screen of dots and its colors pull apart;
-    // in it the dots are yellow at its front, then orange, red and magenta, violet and blue
-    // behind (u_p.x: how much rainbow, against the picture's own colors), largest at the front;
-    // behind it the picture is whole again, its colors still a little apart for a moment, and
-    // the frame's edge is left lit by a dotted line that cools to grey and goes. Reveals (u_p.z):
-    // only the ground (u_paper) ahead of the ring, the picture behind it.
+    // Dither wave, after a reference the owner picked (a card changing state when its button is
+    // pressed): from one point (u_r.xy) a soft cloud of color grows across the picture, once per
+    // turn, drawn as an ordered dither on a fine grid of small squares (an LED screen): orange and
+    // red at its edge, then magenta, violet and blue inside (u_p.x: how much of that, against the
+    // picture's own colors), fading out behind, with stray squares ahead of it. Under it the
+    // picture breaks into the same squares and its colors pull apart; behind it the picture is whole
+    // again. Reveals (u_p.z): only the ground (u_paper) ahead, the picture behind.
     float U = min(u_res.x, u_res.y);
     float sp = max(u_time.z, 0.05);
     float cyc = fract(lturns(0.2 * sp));
-    float wv = clamp(cyc / 0.62, 0.0, 1.0);
+    float wv = clamp(cyc / 0.66, 0.0, 1.0);
+    float started = smoothstep(0.0, 0.06, wv);
     vec2 org = u_r.xy * u_res;
     float Dm = max(max(length(org), length(org - vec2(u_res.x, 0.0))), max(length(org - vec2(0.0, u_res.y)), length(org - u_res)));
-    float W = U * (0.18 + 0.7 * u_p.y);
-    float R = (1.0 - pow(1.0 - wv, 2.2)) * (Dm + W * 1.05);
-    float cellp = max(3.0, u_size * 0.55);
+    float W = Dm * (0.3 + 0.5 * u_p.y);
+    float R = (1.0 - pow(1.0 - wv, 2.0)) * (Dm * 1.1 + W * 1.25);
+    float cellp = max(4.0, u_size * 0.85);
     vec2 cid = floor(P / cellp);
     vec2 cc = (cid + 0.5) * cellp;
     vec2 f = fract(P / cellp) - 0.5;
-    float d = length(cc - org);
+    // A blotchy edge, not a perfect circle.
+    vec2 rel = cc - org;
+    float an = atan(rel.y, rel.x);
+    float d = length(rel) * (1.0 + 0.07 * sin(an * 2.0 + u_q.w * 5.0) + 0.05 * sin(an * 3.0 + 1.7 + u_q.w * 3.0) + 0.04 * sin(an * 5.0 + 4.1));
     float u = (R - d) / W;
-    float started = smoothstep(0.0, 0.06, wv);
+    float L = u < 0.0 ? 0.28 * pow(smoothstep(-0.4, 0.0, u), 2.0) : smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.4, 1.12, u)) + 0.04 * (1.0 - smoothstep(0.9, 1.2, u));
+    L *= started;
+    // Ordered (Bayer 4x4) dither: a square is lit where the light is above its cell's threshold.
+    vec2 bq = mod(cid, 4.0);
+    float bi = bq.y * 4.0 + bq.x;
+    float th = (bi == 0.0 ? 0.0 : bi == 1.0 ? 8.0 : bi == 2.0 ? 2.0 : bi == 3.0 ? 10.0 : bi == 4.0 ? 12.0 : bi == 5.0 ? 4.0 : bi == 6.0 ? 14.0 : bi == 7.0 ? 6.0
+      : bi == 8.0 ? 3.0 : bi == 9.0 ? 11.0 : bi == 10.0 ? 1.0 : bi == 11.0 ? 9.0 : bi == 12.0 ? 15.0 : bi == 13.0 ? 7.0 : bi == 14.0 ? 13.0 : 5.0);
+    th = (th + 0.5) / 16.0;
+    float lit = step(th, L);
+    float sqm = smoothstep(0.34, 0.3, max(abs(f.x), abs(f.y)));
+    // Its colors from the front inward: orange, red, magenta, violet, blue; each square nudged.
+    float uc = clamp(u, 0.0, 1.0);
+    float n1 = hash(cid + 3.1), n2 = hash(cid.yx + 17.3);
+    float hue = uc < 0.18 ? mix(0.083, -0.014, uc / 0.18) : uc < 0.4 ? mix(-0.014, -0.106, (uc - 0.18) / 0.22) : uc < 0.65 ? mix(-0.106, -0.233, (uc - 0.4) / 0.25) : mix(-0.233, -0.35, (uc - 0.65) / 0.35);
+    vec3 sc = hsv(fract(hue + (n1 - 0.5) * 0.05), n1 > 0.96 ? 0.4 : 0.78, 1.0) * (0.75 + 0.4 * n2);
     vec3 pc = srcLod(cc, lodOf(cellp));
-    float lum = luma(pc);
-    // The picture with its colors pulled apart along the ring (from its middle outward), by sh.
+    sc = mix(pc * 1.25, sc, u_p.x);
+    // The picture: pixelated to the squares and split while the cloud is over it, whole behind.
+    float over = (smoothstep(-0.3, 0.05, u) * (1.0 - smoothstep(0.7, 1.15, u))) * started;
     vec2 rad = normalize(P - org + 1e-4);
-    float ahead = smoothstep(-0.5, 0.0, u) * (1.0 - step(0.0, u)) * started;
-    float after = (1.0 - smoothstep(1.0, 1.7, u)) * step(1.0, u) * (1.0 - smoothstep(0.62, 0.9, cyc));
-    float sh = (ahead * ahead + after * 0.6) * cellp * 1.6;
-    vec3 split = vec3(src(clamp(P + rad * sh, vec2(0.5), u_res - 0.5)).r, c.g, src(clamp(P - rad * sh, vec2(0.5), u_res - 0.5)).b);
+    float sh = over * cellp * 1.4;
+    vec2 Q = mix(P, cc, step(0.35, over));
+    vec3 pic = vec3(src(clamp(Q + rad * sh, vec2(0.5), u_res - 0.5)).r, src(Q).g, src(clamp(Q - rad * sh, vec2(0.5), u_res - 0.5)).b);
     bool reveal = u_p.z > 0.5;
-    // Ahead: the picture (or the ground), breaking into a checker of dots as the ring nears.
-    float chk = mod(cid.x + cid.y, 2.0);
-    float dotA = smoothstep(0.03, -0.03, length(f) - (0.18 + 0.32 * sqrt(lum)));
-    vec3 dith = mix(u_paper, pc * 1.15, dotA * (0.35 + 0.65 * chk));
-    vec3 before = reveal ? u_paper : mix(split, dith, smoothstep(0.25, 0.9, ahead));
-    vec3 behind = after > 0.0 ? split : c;
-    // The ring: halftone dots on the ground, their size and color by how near the front they are.
-    float hf = clamp(u, 0.0, 1.0);
-    float I = pow(1.0 - hf, 1.3) * smoothstep(0.0, 0.04, u);
-    float rr = 0.5 * sqrt(clamp(0.18 + 0.82 * I * (0.65 + 0.35 * lum), 0.0, 1.0)) * 0.98;
-    float dotR = smoothstep(0.03, -0.03, length(f) - rr);
-    vec3 hue = hsv(fract(0.155 - hf * 0.535), 0.88, 1.0);
-    vec3 dotc = mix(pc * 1.3, hue, u_p.x) * (0.7 + 0.55 * I);
-    float inRing = step(0.0, u) * (1.0 - step(1.0, u));
-    float under = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.7, 1.0, u));
-    vec3 ringc = mix(mix(c, u_paper, under), dotc, dotR * smoothstep(0.02, 0.2, I));
-    // (The ring comes up over its first moments, so a loop starts again with no jump.)
-    col = u < 0.0 ? before : (u > 1.0 ? behind : mix(c, ringc, started));
-    // The edge, once the ring has passed it: a dotted line that cools to grey and goes.
-    float de = min(min(P.x, P.y), min(u_res.x - P.x, u_res.y - P.y));
-    float ep = max(2.0, cellp * 0.6);
-    vec2 ef = fract(P / ep) - 0.5;
-    float onEdge = smoothstep(ep * 1.1, ep * 0.6, de);
-    float de2 = length(ef) - 0.22;
-    float since = (R - length(P - org)) / W - 0.25;
-    float eA = step(0.0, since) * (1.0 - smoothstep(0.3, 1.6, since + (cyc - 0.62) * 3.0)) * onEdge * smoothstep(0.03, -0.03, de2);
-    vec3 eC = mix(hsv(fract(0.155 - clamp(since, 0.0, 1.0) * 0.535), 0.85, 1.0), vec3(0.62), smoothstep(0.0, 1.0, since));
-    col = mix(col, eC, clamp(eA, 0.0, 1.0));
+    vec3 base = reveal && u < 0.9 ? mix(u_paper, pic, smoothstep(0.5, 0.9, u)) : pic;
+    // (Under the cloud the picture sits back a little, so the squares read.)
+    base = mix(base, base * 0.35 + u_paper * 0.3, over * 0.85);
+    col = mix(base, sc, clamp(lit * sqm * (0.55 + 0.7 * min(1.0, L * 1.2)) * (0.8 + 0.4 * n2), 0.0, 1.0));
   } else {
     col = 1.0 - c;
     col = mix(col, col * vec3(0.9, 0.75, 0.6) + vec3(0.0, 0.05, 0.1), u_p.x);
