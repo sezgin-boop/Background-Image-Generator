@@ -196,7 +196,7 @@ const AURA_COLORS = [
   ['Night blue', '#3f6dff', '#08090f', '#000000'], ['Ice', '#4fc3ff', '#0a0d12', '#000000'], ['Sunset', '#ff7a1a', '#0c0a09', '#000000'],
   ['Magenta', '#ff3fa0', '#0d0810', '#000000'], ['Gold', '#ffc23d', '#0d0b07', '#000000'], ['Moon', '#e9edf2', '#0a0a0c', '#000000'],
 ].map(([name, ink2, paper, ink]) => ({ name, set: { ink2, paper, ink } }));
-tn(17, 'aura', 'Aura', { size: 12, p1: 1, p2: 1, p3: 0, p4: 0.15, p5: 0.5, p6: 0.5, p7: 1, p8: 0, detail: 0.3, angle: -110, ink: '#0b0c12', ink2: '#ff7a1a', paper: '#d6d9dc', animSpeed: 0.5 }, [
+tn(17, 'aura', 'Aura', { size: 12, p1: 1, p2: 1, p3: 0, p4: 0.15, p5: 0.5, p6: 0.5, p7: 1, p8: 0, p9: 0.35, p10: 0.6, p11: 1, detail: 0.3, angle: -110, ink: '#0b0c12', ink2: '#ff7a1a', paper: '#d6d9dc', animSpeed: 0.5 }, [
   { looks: AURA_COLORS, label: 'Colors' },
   { k: 'p3', label: 'The shape is', min: 0, max: 2, step: 1, options: ['The subject', 'The dark parts', 'The light parts'], hint: 'The subject is found by an AI model in your browser (it downloads once). Until it is ready, and on a video, the picture’s light and dark are used' },
   P(5, 'How much is shape', 0, 1, 'Move the line between the shape and what is behind it'),
@@ -204,6 +204,9 @@ tn(17, 'aura', 'Aura', { size: 12, p1: 1, p2: 1, p3: 0, p4: 0.15, p5: 0.5, p6: 0
   { k: 'angle', label: 'Light from', min: -180, max: 180, step: 1, hint: 'The side of the shape the light comes round: −90 is the top, 0 the right, 180 the left' },
   P(1, 'Light size', 0, 1.5, 'How much of the shape’s edge the light reaches'), P(2, 'Light', 0, 1.5, 'How strong it is: stronger burns deeper into the shape'),
   { k: 'ink2', label: 'Light color' },
+  P(9, 'Glow outside', 0, 1, 'How far the light spills out past the shape. At 0 it stays inside the outline'),
+  P(10, 'Feather', 0, 1, 'How softly the glow outside fades out: low ends it sooner and firmer, high lets it trail off'),
+  P(11, 'Burn inside', 0, 1.5, 'How deep the light eats into the shape at its heart. At 0 only a thin band along the edge is lit'),
   P(7, 'Rainbow', 0, 1, 'How far the light’s color travels round the color wheel as it dies into the shape: orange through red and violet to blue. At 0 it stays one color'),
   { k: 'detail', label: 'Fade below', min: 0, max: 1, step: 0.01, hint: 'The shape goes out of focus and thins to a shadow toward the bottom' },
   P(6, 'Lines', 0, 1, 'Fine screen lines and grit where the light dies into the shape'), 'size',

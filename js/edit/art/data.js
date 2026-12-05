@@ -179,7 +179,7 @@ export const COLOR_MODES = [
 export function artDefaults() {
   return {
     style: '', preset: '',
-    size: 12, detail: 0.5, amount: 1, angle: 0, seed: 0, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5, p5: 0.5, p6: 0.5, p7: 0.5, p8: 0.5,
+    size: 12, detail: 0.5, amount: 1, angle: 0, seed: 0, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5, p5: 0.5, p6: 0.5, p7: 0.5, p8: 0.5, p9: 0.5, p10: 0.5, p11: 0.5,
     bright: 0, contrast: 0, invert: false, sat: 1,
     colorMode: 'source', ink: '#ffffff', ink2: '#ff3b6b', paper: '#000000',
     palette: 'pico8', paletteColors: [], autoN: 8, map: 'ironbow', mapColors: [],

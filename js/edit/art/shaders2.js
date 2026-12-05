@@ -728,6 +728,7 @@ void main() {
 const TONE = `
 uniform vec4 u_aura;       // Aura: the shape's middle (across, down, 0..1) and how far it spreads each way
 uniform vec4 u_aura2;      // Aura: how far apart in light the shape and its ground are; 1 when the shape is a mask (u_shape); the mask's size
+uniform vec4 u_aura3;      // Aura: how far the light spills outside the shape, how softly that ends, how deep it burns inside
 uniform sampler2D u_shape; // Aura: the subject as a mask (1 inside), found for the picture
 // The mask under a blur about r pixels wide, as lumSoft reads the picture.
 float shapeSoft(vec2 P, float r) {
@@ -863,9 +864,10 @@ void main() {
     float a2 = clamp(IN_AT(r2), -1.0, 1.0) * r2;
     float a3 = clamp(IN_AT(r3), -1.0, 1.0) * r3;
     float a4 = clamp(IN_AT(r4), -1.0, 1.0) * r4;
-    float r1 = U * 0.008;
+    float r1 = U * 0.008, r5 = U * 0.36;
     float a0 = clamp(IN_AT(r1), -1.0, 1.0) * r1;
-    float din = max(max(a0, a2), max(a3, a4)), dout = max(max(-a0, -a2), max(-a3, -a4));
+    float a5 = clamp(IN_AT(r5), -1.0, 1.0) * r5;
+    float din = max(max(a0, a2), max(a3, a4)), dout = max(max(max(-a0, -a2), max(-a3, -a4)), -a5);
     float sd = din > dout ? din : -dout;
     float body = smoothstep(-0.9, 0.9, a1 / e1);
     // (With the photo inside it the edge sits a little in, so none of what was behind it shows.)
@@ -894,9 +896,22 @@ void main() {
     // (As deep as the shape is large; a thin part, an arm or a strand, keeps a thin band.)
     float thick = smoothstep(-0.35, 0.5, a4 / r4);
     float deepest = clamp(0.7 * min(reach.x, reach.y), U * 0.06, U * 0.34);
-    float pen = U * (0.005 + 0.022 * lit) + deepest * heart * heart * (0.25 + 1.3 * wob2) * mix(0.15, 1.0, thick);
-    float fall = clamp((sd + 0.5 * pen) / (1.5 * pen), 0.0, 1.0);
+    float pen = U * (0.005 + 0.022 * lit) + deepest * u_aura3.z * heart * heart * (0.25 + 1.3 * wob2) * mix(0.15, 1.0, thick);
+    // (With a glow outside, the heat is level from the edge outward, so no bright line draws the
+    // outline; without one it peaks just outside the edge.)
+    float glowOn = smoothstep(0.0, 0.12, u_aura3.x);
+    float fall = clamp((max(sd, -0.5 * pen * (1.0 - glowOn)) + 0.5 * pen) / (1.5 * pen), 0.0, 1.0);
     float T = min(1.0, lit * 1.35) * (1.0 - pow(fall, 1.9));
+    // Outside the shape the light spills on (u_aura3.x: how far), cooling a little as it goes.
+    // (How far out a point is, for this, is read from the three widest blurs together: smooth,
+    // with no steps where one blur hands over to the next.)
+    float far = max(0.0, -(a3 + a4 + a5) / 3.0);
+    float reachOut = U * (0.004 + 0.3 * u_aura3.x * (0.3 + 0.7 * lit) * (0.7 + 0.6 * wob2));
+    float q = clamp(far / reachOut, 0.0, 1.0);
+    float Traw = T * mix(1.0, 0.45, q * q * (3.0 - 2.0 * q));
+    // Out there it never cools to the dark colors: it keeps the light's own and thins instead.
+    float outside = smoothstep(0.0, U * 0.004, -sd);
+    T = mix(Traw, max(Traw, 0.5), outside);
     // (Where it dies into the shape it breaks into lines and grain, not a clean edge.)
     float grit = hash(floor(P / max(1.0, u_px * 1.5))) - 0.5;
     T = clamp(T + (ln * 0.09 + grit * 0.07) * u_r.y * 2.0 * smoothstep(0.0, 0.12, T) * (1.0 - T), 0.0, 1.0);
@@ -938,6 +953,12 @@ void main() {
     float outw = U * (0.006 + 0.018 * lit + 0.05 * heart);
     float melt = smoothstep(-outw, min(0.35 * pen, U * 0.02), sd);
     float a = mix(body, melt, smoothstep(0.04, 0.45, lit) * (1.0 - 0.7 * u_r.w));
+    // The spill: all there at the edge where the light is, gone at its reach; its feather
+    // (u_aura3.y) is how much of the way out it spends fading.
+    float fromq = 1.0 - (0.12 + 0.88 * u_aura3.y);
+    float spill = smoothstep(0.03, 0.4, lit) * glowOn * (1.0 - smoothstep(fromq, 1.0, q)) * (1.0 - low / max(u_q.x, 0.001) * step(0.001, u_q.x));
+    spill *= mix(1.0, pow(1.0 - q, 1.5), u_aura3.y) * mix(1.0, smoothstep(0.12, 0.5, Traw), outside);
+    a = max(a, spill);
     a = clamp(a + ln * 0.22 * u_r.y * a * (1.0 - a) * 4.0, 0.0, 1.0);
     a *= 1.0 - 0.82 * smoothstep(0.0, max(u_q.x, 0.001), low);
     col = mix(ground, heat, a);
