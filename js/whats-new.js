@@ -7,15 +7,15 @@
 
 export const RELEASES = [
   {
-    id: '2026-12-05-aura-colors',
+    id: '2026-12-05-aura-melt',
     date: '2026-12-05',
-    title: 'Aura: your subject, lit from behind',
-    summary: 'A new style in Edit turns the subject of a photo into a soft dark shape with one light behind it, leaking round its edge on a plain ground: the calm, cinematic look of a modern landing page. It finds the subject by itself, the light moves, and it comes in 12 ready colors.',
+    title: 'Aura: a light that melts your subject into color',
+    summary: 'A new style in Edit turns the subject of a photo into a soft dark shape and puts a light behind it. Where the light comes round, the edge melts: nearly white, then yellow and orange, then red, violet and blue down into the dark. An AI model in your browser finds the subject, the light moves, and it comes in 12 ready colors.',
     items: [
       {
         icon: 'sparkles', tone: 'amber', title: 'The Aura style',
-        short: 'A dark silhouette, or your photo cut out, with one soft light behind it.',
-        text: 'Open a photo in Edit, go to Stylize and pick Aura (under Color), or one of the five looks in the new Aura group of Presets: Silhouette (a dark shape on a light ground, an orange light behind it), Cut-out (your photo kept inside the shape), Night aura (a blue light on a dark ground), and Ember and Ice (Pro). The shape is found for you: the light parts of the picture when its border is dark, otherwise the dark parts. In Tune, a row of 12 ready colors changes the light, the ground and the shape in one click: six on light grounds (Amber, Ember, Rose, Violet, Cobalt, Mint) and six on dark ones (Night blue, Ice, Sunset, Magenta, Gold, Moon). Then pick your own light color if you like, the side it comes from, its size and strength, how soft the shape’s edge is, a thin cool rim on the far side, and a fade toward the bottom. With Motion on, the light sways slowly and breathes; save it as a Loop (MP4) and it loops with no jump, ready to sit behind the headline of a website. It works best on a subject against a clearly lighter or darker background.',
+        short: 'Your subject as a soft silhouette, its edge burning from orange through violet to blue.',
+        text: 'Open a photo in Edit, go to Stylize and pick Aura (under Color), or one of the five looks in the new Aura group of Presets: Silhouette (a dark shape on a light ground), Cut-out (your photo kept inside the shape), Night aura (a blue light on a dark ground), and Ember and Ice (Pro). The subject is found by an AI model that runs in your browser (it downloads once, about 27 MB; your photo stays on your device). Until it is ready, and on a video, the picture’s light and dark parts are used. In Tune, a row of 12 ready colors changes the light, the ground and the shape in one click: six on light grounds (Amber, Ember, Rose, Violet, Cobalt, Mint) and six on dark ones (Night blue, Ice, Sunset, Magenta, Gold, Moon). Then set the side the light comes from, its size and strength (stronger burns deeper into the shape), Rainbow (how far the color travels round the wheel as it dies into the shape), fine screen lines, and a fade toward the bottom. With Motion on, the light sways along the edge and breathes; save it as a Loop (MP4) and it loops with no jump, ready to sit behind the headline of a website.',
         try: { type: 'link', href: '/edit?sample=statue&preset=aura-silhouette', label: 'Try Aura in Edit' },
       },
     ],

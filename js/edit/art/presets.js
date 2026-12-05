@@ -21,14 +21,14 @@ export const ART_PRESETS = [];
 const add = (group, id, name, style, set = {}, o = {}) => ART_PRESETS.push({ id, name, group, style, set, ...o });
 
 // ---------------------------------------------------------------------------------------- aura
-// The subject as a soft shape lit from behind (the Aura style): one light, in one color, leaking
-// round one side, with a thin cool rim. As a dark silhouette or with the photo kept inside the
-// shape, on a light ground or a dark one.
+// The subject as a soft shape with a light behind it that melts its edge into color (the Aura
+// style). As a dark silhouette or with the photo kept inside the shape, on a light ground or a
+// dark one.
 add('aura', 'aura-silhouette', 'Silhouette', 'aura', { fxGrain: 0.14 });
-add('aura', 'aura-cutout', 'Cut-out', 'aura', { p8: 1, p6: 0.3, p7: 0.25, detail: 0, fxGrain: 0.1 });
-add('aura', 'aura-night', 'Night aura', 'aura', { p8: 1, p6: 0.3, p1: 1, p7: 0.15, detail: 0, ink2: '#3f6dff', paper: '#08090f', ink: '#000000', fxGrain: 0.14 });
-add('aura', 'aura-ember', 'Ember', 'aura', { ink2: '#ff3b1f', paper: '#e9e3db', ink: '#120a08', p1: 1, p7: 0.35, fxGrain: 0.16 }, { pro: true });
-add('aura', 'aura-ice', 'Ice', 'aura', { ink2: '#4fc3ff', paper: '#0a0d12', ink: '#000000', p1: 1, p7: 0.3, detail: 0.2, fxGrain: 0.16 }, { pro: true });
+add('aura', 'aura-cutout', 'Cut-out', 'aura', { p8: 1, detail: 0, fxGrain: 0.1 });
+add('aura', 'aura-night', 'Night aura', 'aura', { ink2: '#3f6dff', paper: '#08090f', ink: '#000000', detail: 0.15, fxGrain: 0.14 });
+add('aura', 'aura-ember', 'Ember', 'aura', { ink2: '#ff3b1f', paper: '#e9e3db', ink: '#120a08', p1: 1.2, fxGrain: 0.16 }, { pro: true });
+add('aura', 'aura-ice', 'Ice', 'aura', { ink2: '#4fc3ff', paper: '#0a0d12', ink: '#000000', p1: 1.2, detail: 0.2, fxGrain: 0.16 }, { pro: true });
 
 // ---------------------------------------------------------------------------------------- glow
 // The photo stays, darker and moodier; its lights turn into letters, dots or crosses that glow and

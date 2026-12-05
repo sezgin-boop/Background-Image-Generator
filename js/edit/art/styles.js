@@ -188,7 +188,7 @@ tn(13, 'bleach', 'Bleach bypass', { p1: 0.8, p2: 0.8 }, [P(1, 'Silver', 0, 1), P
 tn(14, 'twostrip', 'Two-strip color', { p1: 1, p2: 0.4 }, [P(1, 'Amount', 0, 1), P(2, 'Color', 0, 1)], { pro: true });
 tn(15, 'palettize', 'Palette', { p2: 0.2, colorMode: 'palette', palette: 'sweetie' }, ['palette', P(2, 'Smooth', 0, 1), 'size'], { palette: true });
 tn(16, 'negative', 'Negative', { p1: 0 }, [P(1, 'Film base', 0, 1, 'The orange cast of a real color negative')], { pro: true });
-// Aura: the subject as a soft dark shape lit from behind, one light leaking round its edge.
+// Aura: the subject as a soft dark shape with a light behind it that melts its edge into color.
 // Its ready colors: a light, the ground it falls on and the shape, on light grounds and dark ones.
 const AURA_COLORS = [
   ['Amber', '#ff7a1a', '#d6d9dc', '#0b0c12'], ['Ember', '#ff3b1f', '#e9e3db', '#120a08'], ['Rose', '#ff3f8e', '#e6dfe2', '#100a10'],
@@ -196,18 +196,18 @@ const AURA_COLORS = [
   ['Night blue', '#3f6dff', '#08090f', '#000000'], ['Ice', '#4fc3ff', '#0a0d12', '#000000'], ['Sunset', '#ff7a1a', '#0c0a09', '#000000'],
   ['Magenta', '#ff3fa0', '#0d0810', '#000000'], ['Gold', '#ffc23d', '#0d0b07', '#000000'], ['Moon', '#e9edf2', '#0a0a0c', '#000000'],
 ].map(([name, ink2, paper, ink]) => ({ name, set: { ink2, paper, ink } }));
-tn(17, 'aura', 'Aura', { size: 12, p1: 0.8, p2: 1, p3: 0, p4: 0.4, p5: 0.5, p6: 0.5, p7: 0.5, p8: 0, detail: 0.3, angle: -50, ink: '#0b0c12', ink2: '#ff7a1a', paper: '#d6d9dc', animSpeed: 0.5 }, [
+tn(17, 'aura', 'Aura', { size: 12, p1: 1, p2: 1, p3: 0, p4: 0.15, p5: 0.5, p6: 0.5, p7: 1, p8: 0, detail: 0.3, angle: -110, ink: '#0b0c12', ink2: '#ff7a1a', paper: '#d6d9dc', animSpeed: 0.5 }, [
   { looks: AURA_COLORS, label: 'Colors' },
-  { k: 'p3', label: 'The shape is', min: 0, max: 2, step: 1, options: ['Found for you', 'The dark parts', 'The light parts'], hint: 'What becomes the shape the light leaks round: found from the picture, or its dark or its light parts' },
-  P(5, 'How much is shape', 0, 1, 'More or less of the picture counts as the shape'),
-  P(4, 'Soft edge', 0, 1, 'A crisp outline, or one out of focus'),
-  { k: 'angle', label: 'Light from', min: -180, max: 180, step: 1, hint: 'The side of the shape the light leaks round' },
-  P(1, 'Light size', 0, 1.5), P(2, 'Light', 0, 1.5),
+  { k: 'p3', label: 'The shape is', min: 0, max: 2, step: 1, options: ['The subject', 'The dark parts', 'The light parts'], hint: 'The subject is found by an AI model in your browser (it downloads once). Until it is ready, and on a video, the picture’s light and dark are used' },
+  P(5, 'How much is shape', 0, 1, 'Move the line between the shape and what is behind it'),
+  P(4, 'Soft edge', 0, 1, 'How far out of focus the shape is'),
+  { k: 'angle', label: 'Light from', min: -180, max: 180, step: 1, hint: 'The side of the shape the light comes round: −90 is the top, 0 the right, 180 the left' },
+  P(1, 'Light size', 0, 1.5, 'How much of the shape’s edge the light reaches'), P(2, 'Light', 0, 1.5, 'How strong it is: stronger burns deeper into the shape'),
   { k: 'ink2', label: 'Light color' },
-  P(7, 'Cool rim', 0, 1, 'A thin rim of the opposite color on the far side, and where the light dies away'),
-  { k: 'detail', label: 'Fade below', min: 0, max: 1, step: 0.01, hint: 'The shape and its light dissolve toward the bottom of the picture' },
-  P(6, 'Dots', 0, 1, 'The shape’s edge breaks into fine dots'), 'size',
-  P(8, 'Show the picture', 0, 1, 'The picture itself inside the shape, instead of one color'),
+  P(7, 'Rainbow', 0, 1, 'How far the light’s color travels round the color wheel as it dies into the shape: orange through red and violet to blue. At 0 it stays one color'),
+  { k: 'detail', label: 'Fade below', min: 0, max: 1, step: 0.01, hint: 'The shape goes out of focus and thins to a shadow toward the bottom' },
+  P(6, 'Lines', 0, 1, 'Fine screen lines and grit where the light dies into the shape'), 'size',
+  P(8, 'Show the picture', 0, 1, 'Your photo inside the shape, in place of one color'),
   { k: 'ink', label: 'Shape' }, { k: 'paper', label: 'Background' },
   { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true });
 
