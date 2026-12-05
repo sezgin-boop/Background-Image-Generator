@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27, flame: 28, dune: 29, storm: 30, orbs: 31 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27, flame: 28, dune: 29, storm: 30 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -18,7 +18,6 @@ export class Renderer {
   static ANALOG_SURFACES = { cyanotype: 0, film: 1, copy: 2, smear: 3, brush: 4 };
   static DITHER_LAYOUTS = { ribbon: 0, glows: 1, waves: 2, ripples: 3, orb: 4 };
   static LINEFIELD_LAYOUTS = { waves: 0, swirl: 1, flow: 2, burst: 3 };
-  static ORB_SHAPES = { round: 0, ripple: 1, drape: 2, trio: 3 };
   static BLOOM_LAYOUTS = { meadow: 0, bouquet: 1, close: 2 };
   static FLAME_LAYOUTS = { plume: 0, ribbons: 1, wave: 2, bloom: 3, tongues: 4 };
   static DUNE_LAYOUTS = { waves: 0, crest: 1, layers: 2, ripples: 3 };
@@ -3427,104 +3426,6 @@ vec3 linefieldView(vec2 p, out float tv) {
   tv = best;
   return col;
 }
-// Dot orbs: spheres drawn in dots that sit on their surface, so the dots crowd toward the rim and
-// the far side shows through the near one; they turn, and can ripple or hang like cloth. After
-// references the owner picked (dotted spheres for a voice assistant). It returns a color straight
-// from the gradient: its first color is the ground, then the dots from the dimmest to the brightest.
-// u_style: [0] how many (1..3), radius (share of the height), rows of dots pole to pole, dot size
-// (share of the spacing). [1] turns per loop, tilt (radians), shape (0 round, 1 ripple, 2 drape,
-// 3 one of each), how much it deforms. [2] center x, center y, gap between orbs (in diameters),
-// how much of the far side shows. [4] shading (how much darker away from the light), halo,
-// twinkle, waves per loop.
-// The dot of the sphere's own grid nearest the direction n: rows of latitude, in each as many dots
-// as fit round it. Returns how much of this pixel it covers; aa is one pixel in spacings.
-float orbDot(vec3 n, float rows, float dotR, float aa, float wamp, float wph, out float seed) {
-  float fr = (asin(clamp(n.y, -1.0, 1.0)) / PI + 0.5) * rows;
-  float lon = atan(n.z, n.x);
-  float best = 0.0;
-  seed = 0.0;
-  for (int j = -1; j <= 1; j++) {
-    float row = floor(fr) + float(j);
-    if (row < 0.0 || row >= rows) continue;
-    float la = ((row + 0.5) / rows - 0.5) * PI;
-    float cnt = max(1.0, floor(2.0 * rows * cos(la) + 0.5));
-    float fc = (lon / TAU + 0.5) * cnt;
-    for (int i = 0; i <= 1; i++) {
-      float c = floor(fc - 0.5) + float(i);
-      float lo = ((c + 0.5) / cnt - 0.5) * TAU;
-      vec3 d = vec3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo));
-      float h = hash22(vec2(row, mod(c + cnt, cnt)) + 3.7).x;
-      // (Ripple: a wave runs through the dots' sizes.)
-      float r = dotR * (1.0 + wamp * 0.55 * sin(d.y * 7.0 + d.x * 4.0 - wph)) * (0.85 + 0.3 * h);
-      float cov = 1.0 - smoothstep(r - aa, r + aa, length(n - d) * rows / PI);
-      if (cov > best) {
-        best = cov;
-        seed = h;
-      }
-    }
-  }
-  return best;
-}
-vec3 orbsView(vec2 p, out float tv) {
-  vec4 S0 = u_style[0];
-  vec4 S1 = u_style[1];
-  vec4 S2 = u_style[2];
-  vec4 S4 = u_style[4];
-  float ph = u_style[3].y;
-  vec3 col = gradAt(curveAt(wrapT(u_offset), 2.0));
-  float best = 0.0;
-  int n = int(clamp(S0.x, 1.0, 3.0) + 0.5);
-  float R = max(S0.y, 0.02);
-  float rows = max(S0.z, 4.0);
-  float aa = 0.75 * rows / (PI * R * u_res.y);
-  vec3 Ld = normalize(vec3(-0.45, 0.62, 0.64));
-  for (int i = 0; i < 3; i++) {
-    if (i >= n) break;
-    float fi = float(i) - 0.5 * float(n - 1);
-    vec2 c = vec2((S2.x - 0.5) * u_aspect + fi * S2.z * 2.0 * R, S2.y - 0.5 + 0.04 * R * sin(ph + float(i) * 2.1));
-    vec2 q = vec2(p.x - c.x, c.y - p.y) / R;
-    int shp = int(S1.z + 0.5);
-    if (shp == 3) shp = i - 3 * (i / 3);
-    float am = S1.w;
-    if (shp == 1) {
-      // Ripple: its outline swells and sinks as the wave passes.
-      q /= 1.0 + 0.06 * am * sin(q.y * 7.0 + q.x * 4.0 - ph * S4.w);
-    } else if (shp == 2) {
-      // Drape: it hangs, longer below and gathered into soft folds.
-      float low = smoothstep(0.15, -1.0, q.y);
-      float th = atan(q.x, -q.y);
-      if (q.y < 0.0) q.y /= 1.0 + 0.38 * am * low;
-      q.x /= 1.0 - 0.2 * am * low + 0.07 * am * low * cos(th * 9.0 + 1.2 * sin(ph));
-    }
-    float r2 = dot(q, q);
-    float halo = S4.y * 0.3 * exp(-max(sqrt(r2) - 1.0, 0.0) * 5.0) * (r2 > 1.0 ? 1.0 : 0.55);
-    col = mix(col, gradAt(curveAt(wrapT(1.0 / 3.0 + 0.22 + u_offset), 2.0)), halo);
-    if (r2 >= 1.0) continue;
-    float z = sqrt(1.0 - r2);
-    float spin = ph * S1.x + float(i) * 1.3;
-    for (int side = 0; side < 2; side++) {
-      // The far side first, then the near one over it.
-      vec3 nw = vec3(q, side == 0 ? -z : z);
-      vec3 m = nw;
-      m.yz = rot(-S1.y) * m.yz;
-      m.xz = rot(spin) * m.xz;
-      float seed;
-      float cov = orbDot(m, rows, S0.w, aa, shp == 1 ? am : 0.0, ph * S4.w, seed);
-      if (cov <= 0.0) continue;
-      float L = mix(1.0, 0.5 + 0.5 * dot(nw, Ld), S4.x) * (0.5 + 0.5 * z);
-      L *= 1.0 - S4.z * (0.5 + 0.5 * sin(ph * (1.0 + floor(seed * 3.0)) + seed * TAU));
-      if (side == 0) {
-        L *= 0.55 * S2.w;
-        cov *= smoothstep(0.0, 0.2, S2.w);
-      }
-      L = clamp(L, 0.0, 1.0);
-      col = mix(col, gradAt(curveAt(wrapT(1.0 / 3.0 + 2.0 / 3.0 * L + u_offset), 2.0)), cov * smoothstep(0.0, 0.08, L));
-      best = max(best, cov * L);
-    }
-  }
-  tv = best;
-  return col;
-}
 // Soft flame: one soft shape of light (a plume, liquid ribbons, a wave, a bloom or a row of tongues)
 // melted into smoke by a slow flowing warp, after the user's references of grainy, blurred flames
 // and liquid gradients. Soft by construction (no blur pass), so it is quick; the film grain does
@@ -6067,10 +5968,6 @@ void main() {
 #if !defined(STYLE_ONLY) || STYLE_ONLY == 30
   } else if (u_mode == 30) {
     col = stormView(p, tv);
-#endif
-#if !defined(STYLE_ONLY) || STYLE_ONLY == 31
-  } else if (u_mode == 31) {
-    col = orbsView(p, tv);
 #endif
 #endif
   } else {
@@ -9475,12 +9372,6 @@ void main() {
       S.set([k.moonX ?? 0.5, k.moonY ?? 0.3, k.swirl || 0, k.shafts || 0], 36);
       S.set([k.funnel || 0, k.funnelX ?? 0.5, k.live ?? 1, 0], 40);
       S[15] = k.writhe ?? 0.3;
-    } else if (mode === 'orbs' && st.orbs) {
-      const k = st.orbs;
-      S.set([k.count ?? 3, k.size ?? 0.17, k.rows ?? 24, k.dot ?? 0.3], 0);
-      S.set([cyc(k.spin), (k.tilt ?? 20) * rad, R.ORB_SHAPES[k.shape] ?? 0, k.deform ?? 0.7], 4);
-      S.set([k.cx ?? 0.5, k.cy ?? 0.5, k.gap ?? 1.4, k.back ?? 0.5], 8);
-      S.set([k.light ?? 0.7, k.glow ?? 0.3, k.twinkle ?? 0.25, cyc(k.waves)], 16);
     } else if (mode === 'linefield' && st.linefield) {
       const k = st.linefield;
       S.set([R.LINEFIELD_LAYOUTS[k.layout] ?? 0, k.cell ?? 22, k.length ?? 0.75, k.weight ?? 2.2], 0);

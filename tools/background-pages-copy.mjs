@@ -70,10 +70,6 @@ export const COLLECTIONS = {
     h1: 'Velvet flame backgrounds',
     lede: 'Soft flames, smoke and liquid light under film grain: grainy blurred gradients that rise, fold and flow, for moody edits, covers and wallpapers.',
   },
-  orbs: {
-    h1: 'Dot orb backgrounds',
-    lede: 'Spheres drawn only in dots that sit on their surface, turning slowly, rippling like water or hanging like cloth: clean looping backgrounds for AI, voice and tech products, in white on black or any colors.',
-  },
   linefield: {
     h1: 'Line field backgrounds',
     lede: 'Fine strokes laid along waves, swirls and flowing fields, lit by a soft light: minimal generative line art with a gentle moiré, in black and white or any colors.',

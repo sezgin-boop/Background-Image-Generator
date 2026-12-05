@@ -1279,54 +1279,27 @@ select:focus, .text-input:focus { box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.2)
 }
 .modal.small { width: min(400px, 100%); }
 
-/* ---- Dither wave: a band of colored dots that crosses a surface, after Edit's Dither wave style.
-   Once over every window as it opens and over the whole screen at a good moment (ui/dom.js
-   ditherWave: signed in, Pro unlocked); again and again over a button while it waits and along a
-   progress bar while it fills. Two masks, kept where both are: a screen of dots, and a soft band
-   that moves across it. Only where the two masks can be combined (or the dots would cover it all). */
-@supports ((mask-composite: intersect) or (-webkit-mask-composite: source-in)) {
-  .modal, .unlock { position: relative; }
-  .modal::after, .unlock::after, .dw-screen, .btn.busy::after, button.busy::after, .progress-bar::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 8;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    background: linear-gradient(100deg, #7c5cff, #ff5e8a, #ffb14a, #2ee6a6, #4ab4ff, #7c5cff) 0 0 / 220% 100%;
-    -webkit-mask-image: radial-gradient(circle at center, #000 0 33%, transparent 37%), linear-gradient(100deg, transparent 0%, #000 38%, #000 62%, transparent 100%);
-    mask-image: radial-gradient(circle at center, #000 0 33%, transparent 37%), linear-gradient(100deg, transparent 0%, #000 38%, #000 62%, transparent 100%);
-    -webkit-mask-size: 7px 7px, 55% 100%;
-    mask-size: 7px 7px, 55% 100%;
-    -webkit-mask-repeat: repeat, no-repeat;
-    mask-repeat: repeat, no-repeat;
-    -webkit-mask-position: 0 0, -125% 0;
-    mask-position: 0 0, -125% 0;
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
-  }
-  @keyframes dither-wave {
-    0% { opacity: 1; -webkit-mask-position: 0 0, -125% 0; mask-position: 0 0, -125% 0; background-position: 0 0; }
-    85% { opacity: 1; }
-    100% { opacity: 0; -webkit-mask-position: 0 0, 225% 0; mask-position: 0 0, 225% 0; background-position: -120% 0; }
-  }
-  @keyframes dither-wave-on {
-    0% { opacity: 1; -webkit-mask-position: 0 0, -125% 0; mask-position: 0 0, -125% 0; background-position: 0 0; }
-    100% { opacity: 1; -webkit-mask-position: 0 0, 225% 0; mask-position: 0 0, 225% 0; background-position: -120% 0; }
-  }
-  .modal-backdrop.show .modal::after, .unlock-back.show .unlock::after { animation: dither-wave 0.95s cubic-bezier(0.3, 0, 0.2, 1) 0.06s 1 both; }
-  /* Over the whole screen, once (a little coarser, and slower). */
-  .dw-screen { position: fixed; z-index: 400; -webkit-mask-size: 11px 11px, 45% 100%; mask-size: 11px 11px, 45% 100%; animation: dither-wave 1.5s cubic-bezier(0.3, 0, 0.2, 1) 1 both; }
-  /* While a button waits (signing in, opening the checkout). */
-  .btn.busy, button.busy { position: relative; overflow: hidden; }
-  .btn.busy::after, button.busy::after { -webkit-mask-size: 5px 5px, 60% 100%; mask-size: 5px 5px, 60% 100%; background: #fff; animation: dither-wave-on 1.1s linear infinite; }
-  /* Along a progress bar while it fills. */
-  .progress-bar { position: relative; }
-  .progress-bar::after { -webkit-mask-size: 4px 4px, 70% 100%; mask-size: 4px 4px, 70% 100%; background: #fff; animation: dither-wave-on 1.3s linear infinite; }
-  @media (prefers-reduced-motion: reduce) {
-    .modal::after, .unlock::after, .dw-screen, .btn.busy::after, button.busy::after, .progress-bar::after { animation: none !important; opacity: 0 !important; }
-  }
+/* ---- Dither wave (js/ui/dither-wave.js): a ring of rainbow halftone dots grows from the button
+   just pressed across a window as it opens, or across the screen when you sign in or unlock Pro,
+   drawn on this canvas for a moment. A button that waits breaks into a checker of dots, as the
+   pressed button does in the reference, and a progress bar fills as a screen of dots. */
+.hl-dw { position: fixed; z-index: 9000; pointer-events: none; }
+@keyframes dw-checker { to { -webkit-mask-position: 2px 2px; mask-position: 2px 2px; } }
+.btn.busy, button.busy {
+  -webkit-mask-image: radial-gradient(circle, #000 0 1.25px, transparent 1.6px);
+  mask-image: radial-gradient(circle, #000 0 1.25px, transparent 1.6px);
+  -webkit-mask-size: 4px 4px;
+  mask-size: 4px 4px;
+  animation: dw-checker 0.42s steps(2) infinite;
+}
+.progress-bar {
+  -webkit-mask-image: radial-gradient(circle, #000 0 1.4px, transparent 1.8px);
+  mask-image: radial-gradient(circle, #000 0 1.4px, transparent 1.8px);
+  -webkit-mask-size: 4px 4px;
+  mask-size: 4px 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn.busy, button.busy { animation: none; }
 }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 6px 20px; }
 .modal-head h2 { margin: 0; font-size: 15px; font-weight: 650; }

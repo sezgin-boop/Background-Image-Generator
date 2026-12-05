@@ -7,7 +7,7 @@
 
 export const RELEASES = [
   {
-    id: '2026-12-05-aura-waves-orbs-home',
+    id: '2026-12-05-aura-waves-home-2',
     date: '2026-12-05',
     title: 'Aura: a light that melts your subject into color',
     summary: 'A new style in Edit turns the subject of a photo into a soft dark shape and puts a light behind it. Where the light comes round, the edge melts: nearly white, then yellow and orange, then red, violet and blue down into the dark. An AI model in your browser finds the subject, the light moves, and it comes in 12 ready colors.',
@@ -19,15 +19,9 @@ export const RELEASES = [
         try: { type: 'link', href: '/edit?sample=statue&preset=aura-silhouette', label: 'Try Aura in Edit' },
       },
       {
-        icon: 'sparkles', tone: 'mono', title: 'Dot orbs',
-        short: 'Spheres drawn in dots that turn, ripple and hang like cloth.',
-        text: 'A new kind of background in the Studio, with eight presets in the new Dot orbs group (three of them Pro). Each orb is a sphere drawn only in dots that sit on its surface, so they crowd toward the rim and the far side shows through. Choose one, two or three orbs, round, rippling like water or hanging like cloth, and set the rows of dots, the dot size, the shading, the halo and the twinkle. They turn a whole number of times per loop, so the video loops with no jump. Made for AI, voice and tech pages.',
-        try: { type: 'preset', id: 'orbs-three-white', label: 'Open Three Orbs' },
-      },
-      {
         icon: 'layout', tone: 'pink', title: 'A livelier home page, and a wave of dots in the apps',
         short: 'Backgrounds shown through Edit’s styles, a day and night switch, and a dither wave on windows.',
-        text: 'On the home page the headline now arrives word by word and its last word is filled with a moving background. Four of the five backgrounds at the top show through one of Edit’s styles (Glow ASCII, Dither wave, Light dots, Glass wave), and a sun and moon switch beside the dots changes them to light, daytime ones. In the Studio, Edit and Layouts, a wave of colored dots crosses every window as it opens, runs over a button while it waits, moves along progress bars, and sweeps the whole screen once when you sign in or unlock Pro.',
+        text: 'On the home page the headline now arrives word by word and its last word is filled with a moving background. The backgrounds at the top show through Edit’s styles (Glow ASCII, glow crosses, light dots, neon halftone), and a sun and moon switch beside the dots changes them to light, liquid ones. In the Studio, Edit and Layouts, a ring of rainbow dots grows from the button you pressed across every window as it opens, leaving a dotted edge that cools and fades; a button that waits breaks into a checker of dots, and when you sign in or unlock Pro the ring crosses the whole screen.',
       },
       {
         icon: 'sparkles', tone: 'blue', title: 'Glass wave',
@@ -37,8 +31,8 @@ export const RELEASES = [
       },
       {
         icon: 'sparkles', tone: 'violet', title: 'Dither wave',
-        short: 'A wave of colored dots sweeps over your picture.',
-        text: 'A new moving style in Edit, under Color. A band travels across the picture and breaks it into a screen of dots, colored round the rainbow across the band, and leaves the picture whole behind it. Choose Reveals to start from an empty background and let the wave bring your picture in. Set the dot size, the width, how much rainbow, and the direction.',
+        short: 'A ring of rainbow dots grows across your picture from one point.',
+        text: 'A new moving style in Edit, under Color. A ring of halftone dots grows from a point you choose, like a pressed button, yellow at its front through orange, red and magenta to violet behind. Ahead of it the picture breaks into dots and its colors pull apart; behind it the picture is whole again, and the frame’s edge is left with a dotted line that fades. Choose Reveals to start from an empty background and let the ring bring your picture in. Set the dot size, the ring’s width, how much rainbow, and where it starts.',
         try: { type: 'link', href: '/edit?sample=portrait&style=ditherwave', label: 'Try Dither wave' },
       },
     ],
@@ -1712,7 +1706,6 @@ const FEATURES = {
   dune: '2026-11-19',
   dither: '2026-11-02',
   linefield: '2026-11-08',
-  orbs: '2026-12-05',
   flame: '2026-11-12',
   blooms: '2026-11-08',
   onecolor: '2026-11-08',

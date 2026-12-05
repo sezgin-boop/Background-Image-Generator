@@ -25,10 +25,9 @@
 // Flower blur: the ground's light and its shade, the stems, the petals' tips and their base, the
 // centers.
 
-export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms', 'flame', 'dune', 'storm', 'orbs'];
+export const STYLE_MODES = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms', 'flame', 'dune', 'storm'];
 
 export const STYLE_INFO = {
-  orbs: { label: 'Dot orbs', hint: 'Spheres drawn in dots that sit on their surface: the dots crowd toward the rim and the far side shows through. They turn, and can ripple or hang like cloth. The first color is the ground, then the dots from the dimmest to the brightest.' },
   storm: { label: 'Storm', hint: 'Weather: heavy thunderclouds that roll and breathe, filling the picture or as a dark deck over a horizon with a band of pale light under it. Lightning lights the clouds from inside, strikes down as a forked bolt or crawls across the sky; each strike is a new bolt that grows, flickers and forks. Add slanted rain, rain shafts or a twister on the horizon, a moon behind the clouds, or wind the clouds into a swirl round an eye. Colors run from the darkest cloud to the lightning; the light on the horizon is the fifth color.' },
   dune: { label: 'Dune', hint: 'Desert sand under wind, in four scenes: long swells of sand with fine wind lines, a dune against the sky (with a sharp winding spine, or a valley between two dunes), dunes one behind another in mist (with lit and shaded faces), or wind ripples close up. Sand can fly in the wind and a sun can stand behind the dunes. Colors run from the deepest shadow to the lightest sand; with a sky, the last third of the colors is the sky.' },
   flame: { label: 'Soft flame', hint: 'One soft shape of light (a plume, liquid ribbons, a wave, a bloom or a row of tongues) melted into smoke by a slow flowing warp. Made for heavy film grain. The first color is the ground, the last the core, with the halo and the body between.' },
@@ -259,18 +258,6 @@ export const STYLE_PALETTES = {
     P('Opal', ['#030304', '#141e4a', '#5a9ad8', '#c48ad2', '#f6b496']),
     P('Rust', ['#a9d2e2', '#f3f3f1', '#d8a294', '#a2432f', '#7c2618']),
   ],
-  orbs: [
-    P('Mono', ['#0a0a0b', '#3a3a3e', '#a4a6ac', '#ffffff']),
-    P('Silver', ['#07080b', '#2a2f3a', '#9aa4b6', '#f2f6fc']),
-    P('Ice', ['#03060c', '#12305a', '#4a9ae0', '#e0f2ff']),
-    P('Violet', ['#06040c', '#2a1a5a', '#8e6af0', '#efe4ff']),
-    P('Copper', ['#070403', '#4a2816', '#cc8250', '#ffe2c8']),
-    P('Ember', ['#070302', '#4a140a', '#e8642a', '#ffe4b4']),
-    P('Acid', ['#030603', '#1c3410', '#84dc44', '#f0ffd0']),
-    P('Rose', ['#0a0507', '#42182c', '#dc6686', '#ffdce6']),
-    P('Paper', ['#f1eee7', '#c9c2b4', '#6e675b', '#16130f']),
-    P('Blueprint', ['#0a2a6a', '#2a52a8', '#8ab4f0', '#ffffff']),
-  ],
   linefield: [
     P('Mono', ['#000000', '#1c1c1c', '#8a8a8a', '#ffffff']),
     P('Silver', ['#050608', '#22262e', '#9aa2b0', '#eef2f8']),
@@ -361,7 +348,6 @@ const SURPRISE = {
   storm: (r, k, pick) => ({ ...k, layout: pick(['clouds', 'clouds', 'horizon', 'horizon']), size: r(0.9, 1.5), cover: r(0.5, 0.75), contrast: r(0.8, 1.1), turbulence: r(0.7, 1.3), seed: Math.round(r(1, 40)), horizon: r(0.66, 0.8), glow: r(0.6, 1.4), shafts: pick([0, 0, 0.8]), funnel: pick([0, 0, 0, 0, 1]), funnelX: r(0.35, 0.65), bolt: pick([0, 1, 1]), boltKind: pick(['strike', 'strike', 'crawl']), boltX: r(0.3, 0.7), forks: pick([2, 3, 4, 5]), strikes: pick([3, 4, 5]), flash: r(0.5, 1.1), flashSize: r(0.25, 0.4), hold: r(0.5, 0.75), timing: 0.985, rain: pick([0, 0, 0.5, 0.9]), slant: Math.round(r(-20, 20)), moon: pick([0, 0, 0, 1]), moonX: r(0.3, 0.7), moonY: r(0.2, 0.4), moonSize: r(0.04, 0.09), swirl: pick([0, 0, 0, 0, 1.5]), drift: 0.5 }),
   dune: (r, k, pick) => ({ ...k, layout: pick(['waves', 'waves', 'crest', 'crest', 'layers', 'layers', 'ripples']), size: r(0.8, 1.3), softness: r(0.4, 0.9), wind: Math.round(r(20, 110)), lines: r(0.3, 1), fine: r(0.7, 1.4), seed: Math.round(r(1, 40)), height: r(0.4, 0.6), contrast: r(0.7, 1.4), sharp: r(0.2, 0.9), count: r(1.4, 3.2), bend: r(0.6, 1.5), sand: pick([0, 0, 0.5, 0.9]), haze: pick([0, 0, 0.4, 0.8]), veins: pick([0, 0, 0.4]), sun: pick([0, 0, 0.9]), sunX: r(0.25, 0.75), sunY: r(0.2, 0.35), sunSize: r(0.06, 0.2), spine: pick([0, 0, 1]), valley: pick([0, 0, 0, 1]), faces: pick([0, 1]) }),
   flame: (r, k, pick) => ({ ...k, layout: pick(['plume', 'plume', 'ribbons', 'wave', 'bloom', 'tongues']), size: r(0.8, 1.2), width: r(0.14, 0.34), reach: r(0.4, 1.4), count: pick([1, 1.5, 2, 2.5, 3]), softness: r(0.5, 1.2), turbulence: r(0.6, 2.2), detail: r(0.9, 1.7), stretch: r(1.4, 3), lean: Math.round(r(-40, 40)), contrast: r(0.8, 1.3), vary: r(0.1, 0.6), seed: Math.round(r(1, 50)), cx: r(0.4, 0.6), cy: r(0.42, 0.6) }),
-  orbs: (r, k, pick) => ({ ...k, count: pick([1, 1, 2, 3, 3]), shape: pick(['round', 'ripple', 'drape', 'trio', 'trio']), size: r(0.14, 0.3), rows: pick([18, 22, 24, 28, 34]), dot: r(0.22, 0.38), tilt: Math.round(r(-30, 35)), deform: r(0.4, 1), back: r(0.2, 0.7), light: r(0.4, 0.9), twinkle: r(0, 0.4), gap: r(1.25, 1.6) }),
   linefield: (r, k, pick) => ({ ...k, layout: pick(['waves', 'waves', 'swirl', 'flow', 'burst']), cell: pick([9, 10, 12, 14, 16]), length: r(0.6, 0.95), weight: pick([1, 1.2, 1.4, 1.8]), bands: pick([2, 3, 4, 5]), bend: r(0.6, 1.4), contrast: r(0.8, 1.5), follow: r(0, 0.6), width: r(0.7, 1.3), glow: r(0.8, 1.3), cx: r(0.35, 0.65), cy: r(0.35, 0.65), rows: pick([1, 1, 0.7, 0.6]) }),
   dither: (r, k, pick) => ({ ...k, layout: pick(['ribbon', 'ribbon', 'glows', 'waves', 'ripples', 'orb']), cell: pick([3, 3, 4, 5]), matrix: pick([8, 8, 4]), intensity: r(0.85, 1.15), width: r(0.8, 1.3), glow: r(0.8, 1.2), shiftX: Math.round(r(-260, 220)), shiftY: Math.round(r(-40, 120)), waves: pick([3, 4, 5]) }),
   relief: (r, k, pick, rand) => ({ ...k, layout: pick(['wells', 'slabs', 'liquid', 'crest']), slab: pick(['interlock', 'steps', 'arches', 'capsules']), form: rand() < 0.5 ? 'raised' : 'carved', scale: r(0.4, 0.8), width: r(0.35, 0.7), depth: r(0.4, 0.8), round: r(0.3, 1), light: Math.round(r(50, 130)), height: r(0.05, 0.3), gloss: r(0.6, 0.95), warm: r(0.3, 0.8), falloff: r(0.2, 0.6) }),

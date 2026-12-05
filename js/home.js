@@ -51,9 +51,9 @@ const pause = (run, gen, ms) => new Promise((resolve) => setTimeout(() => resolv
 const TILE = { width: 720, height: 450 };
 
 // Quality steps down on devices that can't keep up: 2 full, 1 lighter, 0 lightest (the hero then
-// holds still). Measured from the time between frames while something is animating.
+// moves at a lower frame rate; it never stops). Measured from the time between frames while something is animating.
 const LEVELS = [
-  { tile: [400, 250], tileMs: 120, heroScale: 0.4, heroMs: Infinity },
+  { tile: [400, 250], tileMs: 120, heroScale: 0.4, heroMs: 66 },
   { tile: [480, 300], tileMs: 50, heroScale: 0.6, heroMs: 33 },
   { tile: [720, 450], tileMs: 32, heroScale: 1, heroMs: 0 },
 ];
@@ -168,8 +168,8 @@ function paintDrawn(canvas, id) {
 
 // Boxes that play a preset while they're on screen (about 30 frames a second each).
 const lives = new Set();
-function live(el, id, { paint, update, prepare = (s) => s, offset = 0, speed = 1, active = true } = {}) {
-  const t = { id, state: prepare(presetState(id)), paint, update, offset, speed, active, visible: false, last: 0, drawn: false };
+function live(el, id, { paint, update, prepare = (s) => s, offset = 0, speed = 1, active = true, every = 0 } = {}) {
+  const t = { id, state: prepare(presetState(id)), paint, update, offset, speed, active, every, visible: false, last: 0, drawn: false };
   t.setPreset = (next) => {
     t.id = next;
     t.state = prepare(presetState(next));
@@ -194,7 +194,7 @@ function renderLive(t, now) {
 
 // ---- Hero: a few showpiece presets, one after another
 
-const HERO = ['aura-phantom-arc', 'aurora-night', 'molten-silk', 'aura-galactic-bloom', 'sparko'];
+const HERO = ['storm-thunderhead', 'flame-opal-smoke', 'coast-heat-wave', 'flame-ember-signal', 'aura-neon-refraction'];
 // During a sale the hero shows warm black, crimson and gold ones instead (as many as HERO, so the dots stay).
 const SALE_HERO = ['hol-mulled-wine', 'molten-silk', 'ember-mirror', 'cosmic-molten-glow', 'hol-firework'].filter((id) => byId.has(id));
 const saleHeroIds = () => (SALE_HERO.length === HERO.length ? SALE_HERO : null);
@@ -204,16 +204,16 @@ if (knownDeal?.everyone && saleHeroIds()) HERO.splice(0, HERO.length, ...saleHer
 // Some of the hero's backgrounds show through one of Edit's styles (the same engine as /edit, laid
 // over the live background): by the background's id, a ready look or a style, and its name.
 const HERO_LOOKS = {
-  'aurora-night': { preset: 'glow-ascii', name: 'Glow ASCII' },
-  'molten-silk': { style: 'ditherwave', name: 'Dither wave', set: { size: 16, p2: 0.5, angle: 12, animSpeed: 0.7 } },
-  'aura-galactic-bloom': { preset: 'light-dots', name: 'Light dots' },
-  sparko: { style: 'glasswave', name: 'Glass wave', set: { p2: 0.45, angle: 24, animSpeed: 0.7 } },
-  'holo-pearl': { style: 'ditherwave', name: 'Dither wave', set: { size: 16, p2: 0.5, angle: 12, paper: '#f4f4f8', animSpeed: 0.7 } },
-  'fluted-pearl': { style: 'glasswave', name: 'Glass wave', set: { p2: 0.45, angle: 24, animSpeed: 0.7 } },
+  // (sizeK: the look's cells made larger, so its letters and dots read at the size of the screen.)
+  'storm-thunderhead': { preset: 'glow-ascii', name: 'Glow ASCII', sizeK: 2.4 },
+  'flame-opal-smoke': { preset: 'glow-crosses', name: 'Glow crosses', sizeK: 2.2 },
+  'coast-heat-wave': { preset: 'light-dots', name: 'Light dots', sizeK: 2.2 },
+  'flame-ember-signal': { preset: 'neon-halftone', name: 'Neon halftone', sizeK: 2 },
+  'aura-neon-refraction': { preset: 'glow-ascii', name: 'Glow ASCII', sizeK: 2.4 },
 };
 // Day or night: the hero's backgrounds as light ones (and its words in ink), by a switch beside the dots.
 const NIGHT_HERO = [...HERO];
-const DAY_HERO = ['cotton-candy-silk', 'blue-sky', 'holo-pearl', 'peach-silk', 'fluted-pearl'].filter((id) => byId.has(id));
+const DAY_HERO = ['aqua-holo', 'butterfly-clip', 'holo-pearl', 'bubblegum', 'liquid-silver'].filter((id) => byId.has(id));
 const SLIDE_MS = 10000;
 const HERO_SPEED = 0.6; // calmer than the presets' own pace
 const heroEl = $('.hero');
@@ -284,6 +284,11 @@ function loadArt() {
   Promise.all([import('./edit/art/stylize.js'), import('./edit/art/presets.js'), import('./edit/art/styles.js'), import('./edit/art/data.js')])
     .then(([a, b, c, d]) => {
       artKit = { sty: new a.Stylize(), withPreset: b.withPreset, withStyle: c.withStyle, artDefaults: d.artDefaults };
+      // (Its canvas takes the place of the empty one in the page.)
+      const old = $('#hero-art');
+      artKit.sty.canvas.id = 'hero-art';
+      artKit.sty.canvas.setAttribute('aria-hidden', 'true');
+      old?.replaceWith(artKit.sty.canvas);
       hero.art = heroArt(hero.look);
     })
     .catch((e) => console.warn('Hero styles not loaded', e));
@@ -292,7 +297,9 @@ function loadArt() {
 function heroArt(look) {
   if (!look || !artKit) return null;
   const base = look.preset ? artKit.withPreset(artKit.artDefaults(), look.preset) : artKit.withStyle(artKit.artDefaults(), look.style);
-  return { ...base, ...(look.set || {}) };
+  const art = { ...base, ...(look.set || {}) };
+  if (look.sizeK) art.size = base.size * look.sizeK;
+  return art;
 }
 
 /** Show background i: the last frame stays underneath while the new one fades in over it. */
@@ -327,11 +334,11 @@ function showHero(i, first = false) {
 }
 
 /** Render a full-screen background at a resolution the device keeps up with; false if not laid out. */
-function renderFull(r, canvas, state, now, speed, offset) {
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
+function renderFull(r, canvas, state, now, speed, offset, scale = 1) {
+  const w = canvas.clientWidth || canvas.parentElement?.clientWidth || 0;
+  const h = canvas.clientHeight || canvas.parentElement?.clientHeight || 0;
   if (w < 2 || h < 2) return false;
-  let k = Math.min(1.5, window.devicePixelRatio || 1) * quality().heroScale;
+  let k = Math.min(1.5, window.devicePixelRatio || 1) * quality().heroScale * scale;
   k = Math.min(k, Math.sqrt(2.4e6 / (w * h)));
   const size = { width: Math.round(w * k), height: Math.round(h * k) };
   state.canvas.width = size.width;
@@ -344,7 +351,8 @@ function drawHero(now) {
   if (!hero.r || !hero.state || hero.covered) return;
   if (hero.drawn && now - hero.last < quality().heroMs) return advanceHero(now);
   try {
-    if (!renderFull(hero.r, heroCanvas, hero.state, now, HERO_SPEED, 0.1)) return;
+    // (Under one of Edit's styles the background itself is drawn smaller: the style is coarse anyway.)
+    if (!renderFull(hero.r, heroCanvas, hero.state, now, HERO_SPEED, 0.1, hero.art && artKit ? 0.5 : 1)) return;
   } catch (e) {
     console.warn('Hero render failed', e);
     hero.r = null;
@@ -355,13 +363,11 @@ function drawHero(now) {
   let styled = false;
   if (hero.art && artKit) {
     try {
-      const out = artKit.sty.render(heroCanvas, hero.art, { width: heroCanvas.width, height: heroCanvas.height, time: (now - hero.start) / 1000, loop: 0, scale: 0, id: 'hero' });
-      const art = $('#hero-art');
-      if (art.width !== out.width || art.height !== out.height) {
-        art.width = out.width;
-        art.height = out.height;
-      }
-      art.getContext('2d').drawImage(out, 0, 0);
+      // Drawn straight onto Edit's own canvas, which is on the page (no copy), at the screen's size.
+      const bw = heroBg.clientWidth;
+      const bh = heroBg.clientHeight;
+      const k = Math.min(Math.min(1.25, window.devicePixelRatio || 1) * quality().heroScale, Math.sqrt(1.8e6 / Math.max(1, bw * bh)));
+      artKit.sty.render(heroCanvas, hero.art, { width: bw * k, height: bh * k, time: (now - hero.start) / 1000, loop: 0, scale: 0, id: 'hero' });
       styled = true;
     } catch (e) {
       console.warn('Hero style failed', e);
@@ -428,6 +434,7 @@ function setupLiveWord() {
   const day = () => document.documentElement.classList.contains('hero-day') && byId.has(WORD_PRESET_DAY);
   const t = live(word, day() ? WORD_PRESET_DAY : WORD_PRESET, {
     speed: 1.4,
+    every: 50,
     paint: (src) => {
       if (!m) return;
       const w = canvas.width;
@@ -518,7 +525,7 @@ function tick(now) {
       continue;
     }
     busy = true;
-    if (now - t.last >= quality().tileMs) renderLive(t, now);
+    if (now - t.last >= Math.max(quality().tileMs, t.every)) renderLive(t, now);
   }
   if (busy) measure(now);
   wasBusy = busy;
@@ -1388,7 +1395,7 @@ function setupGallery() {
   const hoverCanvas = { el: null };
   const hover = live(gallery, order[0], { active: false, paint: (src) => hoverCanvas.el && cover(hoverCanvas.el)(src) });
 
-  const SHOWN_CATEGORIES = ['all', 'new', 'orbs', 'halftone', 'storm', 'dune', 'coast', 'holiday', 'flame', 'blooms', 'linefield', 'dither', 'analog', 'grunge', 'sheets', 'paper', 'longexp', 'cosmic', 'fluted', 'lightgrid', 'relief', 'ambience', 'black', 'garden-haze', 'folds', 'sea', 'petals', 'terra', 'waves', 'ocean', 'ink', 'rust', 'crimson', 'earth', 'jewel', 'sorbet', 'coastal', 'cafe', 'autumn', 'botanical', 'neutrals', 'y2k', 'everyday', 'clean', '3d', 'neon', 'aura', 'horizon', 'rings', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
+  const SHOWN_CATEGORIES = ['all', 'new', 'halftone', 'storm', 'dune', 'coast', 'holiday', 'flame', 'blooms', 'linefield', 'dither', 'analog', 'grunge', 'sheets', 'paper', 'longexp', 'cosmic', 'fluted', 'lightgrid', 'relief', 'ambience', 'black', 'garden-haze', 'folds', 'sea', 'petals', 'terra', 'waves', 'ocean', 'ink', 'rust', 'crimson', 'earth', 'jewel', 'sorbet', 'coastal', 'cafe', 'autumn', 'botanical', 'neutrals', 'y2k', 'everyday', 'clean', '3d', 'neon', 'aura', 'horizon', 'rings', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
   const cats = PRESET_CATEGORIES.filter((c) => SHOWN_CATEGORIES.includes(c.id) && (c.id === 'all' || SCENE_PRESETS.some((p) => p.tags?.includes(c.id))));
   cats.forEach((c) => {
     const b = document.createElement('button');

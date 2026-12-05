@@ -157,19 +157,8 @@ export function icon(name, size = 16) {
 
 let toastTimer = null;
 /** A short message at the bottom. `action: { label, run }` adds a button (e.g. Undo). */
-/**
- * A wave of colored dots across the whole screen, once (css/style.css, "Dither wave"): for a good
- * moment, such as being signed in or Pro being unlocked.
- */
-export function ditherWave() {
-  if (typeof document === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const el = document.createElement('i');
-  el.className = 'dw-screen';
-  el.setAttribute('aria-hidden', 'true');
-  document.body.append(el);
-  el.addEventListener('animationend', () => el.remove());
-  setTimeout(() => el.remove(), 2500);
-}
+// A ring of rainbow dots over the open window or the screen, from the last press (./dither-wave.js).
+export { ditherWave } from './dither-wave.js';
 
 export function toast(message, { error = false, ms = 2600, action = null } = {}) {
   const el = document.getElementById('toast');

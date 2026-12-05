@@ -472,25 +472,6 @@ export function styleControls(store) {
     R('flame', 'seed', { label: 'Seed', min: 0, max: 60, step: 1, integer: true, hint: 'Another flow for the same shape' }),
     R('flame', 'flow', { label: 'Flow', min: 0, max: 3, step: 0.01, format: offOr, when: (s) => is('flame')(s) && motion(s), hint: 'How far the smoke moves over the loop' }),
     R('flame', 'sway', { label: 'Sway', min: 0, max: 3, step: 0.01, format: offOr, when: (s) => is('flame')(s) && motion(s), hint: 'How far the whole shape sways over the loop' }),
-    // Dot orbs
-    R('orbs', 'count', { label: 'Orbs', min: 1, max: 3, step: 1, integer: true }),
-    segmented(store, { path: 'style.orbs.shape', label: 'Shape', when: is('orbs'), hint: 'Round, rippling like water, hanging like cloth, or one of each', options: [
-      { value: 'round', label: 'Round' }, { value: 'ripple', label: 'Ripple' }, { value: 'drape', label: 'Drape' }, { value: 'trio', label: 'One of each' },
-    ] }),
-    R('orbs', 'size', { label: 'Size', min: 0.05, max: 0.7, step: 0.01, hint: 'How big each orb is, against the picture\'s height' }),
-    R('orbs', 'rows', { label: 'Rows of dots', min: 8, max: 60, step: 1, integer: true, hint: 'How many rows of dots from pole to pole: more is finer' }),
-    R('orbs', 'dot', { label: 'Dot size', min: 0.1, max: 0.6, step: 0.01 }),
-    R('orbs', 'deform', { label: 'Ripple and drape', min: 0, max: 1.5, step: 0.01, format: offOr, when: (s) => is('orbs')(s) && s.style.orbs.shape !== 'round', hint: 'How far it leaves the round' }),
-    R('orbs', 'back', { label: 'Far side', min: 0, max: 1, step: 0.01, format: offOr, hint: 'How much of the dots on the far side shows through' }),
-    R('orbs', 'light', { label: 'Shading', min: 0, max: 1, step: 0.01, hint: 'How much darker the dots are away from the light' }),
-    R('orbs', 'glow', { label: 'Halo', min: 0, max: 1, step: 0.01, format: offOr }),
-    R('orbs', 'twinkle', { label: 'Twinkle', min: 0, max: 1, step: 0.01, format: offOr }),
-    R('orbs', 'tilt', { label: 'Tilt', min: -80, max: 80, step: 1, unit: '°' }),
-    R('orbs', 'gap', { label: 'Gap', min: 0.8, max: 3, step: 0.01, when: (s) => is('orbs')(s) && s.style.orbs.count > 1, hint: 'The distance between orbs, in their own widths' }),
-    R('orbs', 'cx', { label: 'Move across', min: -0.2, max: 1.2, step: 0.01 }),
-    R('orbs', 'cy', { label: 'Move down', min: -0.2, max: 1.2, step: 0.01 }),
-    R('orbs', 'spin', { label: 'Turns', min: 0, max: 4, step: 1, integer: true, when: (s) => is('orbs')(s) && motion(s), hint: 'How many times each orb turns per loop' }),
-    R('orbs', 'waves', { label: 'Waves', min: 0, max: 6, step: 1, integer: true, when: (s) => is('orbs')(s) && motion(s), hint: 'How many times the ripple runs through per loop' }),
     // Line field
     segmented(store, { path: 'style.linefield.layout', label: 'Field', when: is('linefield'), hint: 'What the strokes follow: waves, a swirl round a point, a soft noise flow, or rays bursting from a point', options: [
       { value: 'waves', label: 'Waves' }, { value: 'swirl', label: 'Swirl' }, { value: 'flow', label: 'Flow' }, { value: 'burst', label: 'Burst' },

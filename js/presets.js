@@ -889,41 +889,6 @@ function linefieldPreset(id, name, colors, p = {}, o = {}) {
   };
 }
 
-// Dot orbs: spheres drawn in dots on their surface (the orbs style). Colors: the ground, then the
-// dots from the dimmest to the brightest.
-const ORB_SHAPES = [['round', 'Round'], ['ripple', 'Ripple'], ['drape', 'Drape'], ['trio', 'One of each']].map(([value, label]) => ({ value, label }));
-function orbPreset(id, name, colors, p = {}, o = {}) {
-  const k = { count: 3, size: 0.17, rows: 24, dot: 0.3, spin: 1, tilt: 20, shape: 'trio', deform: 0.7, cx: 0.5, cy: 0.5, gap: 1.4, back: 0.5, light: 0.7, glow: 0.3, twinkle: 0.25, waves: 2, ...p };
-  const light = (colors[0].match(/\w\w/g) || []).reduce((a, h) => a + parseInt(h, 16), 0) > 600;
-  return {
-    id, name, tags: ['new', 'orbs', 'gradient', ...(o.tags || [])], added: '2026-12-05',
-    ...(o.pro ? { pro: true } : {}),
-    state: {
-      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
-      shape: { mode: 'orbs', zoom: 1 },
-      style: { orbs: k },
-      distort: { warp: 0, liquid: 0 },
-      // Crisp dots: no blur; a little glow on the brightest, fine grain and, on a dark ground, a vignette.
-      effects: { grain: light ? 0.02 : 0.03, grainSize: 1, grainMono: true, glow: o.glow ?? (light ? 0 : 0.22), glowThreshold: 0.6, glowRadius: 0.4, soft: 0, chroma: 0, vignette: o.vignette ?? (light ? 0 : 0.4), vignetteSoft: 0.8 },
-      anim: { evolve: 0, drift: 0, duration: o.duration ?? 12 },
-    },
-    controls: [
-      C.stop(0, 'Ground'), C.stop(1, 'Dim dots'), C.stop(2, 'Middle dots'), C.stop(3, 'Bright dots'),
-      C.int('style.orbs.count', 'Orbs', 1, 3), C.seg('style.orbs.shape', 'Shape', ORB_SHAPES),
-      C.num('style.orbs.size', 'Size', 0.05, 0.7), C.int('style.orbs.rows', 'Rows of dots', 8, 60),
-      C.num('style.orbs.dot', 'Dot size', 0.1, 0.6), C.num('style.orbs.deform', 'Ripple and drape', 0, 1.5, 0.01, { when: (s) => s.style.orbs.shape !== 'round' }),
-      C.num('style.orbs.back', 'Far side', 0, 1, 0.01, { hint: 'How much of the dots on the far side shows through' }),
-      C.num('style.orbs.light', 'Shading', 0, 1), C.num('style.orbs.glow', 'Halo', 0, 1), C.num('style.orbs.twinkle', 'Twinkle', 0, 1),
-      C.num('style.orbs.tilt', 'Tilt', -80, 80, 1), C.num('style.orbs.gap', 'Gap', 0.8, 3, 0.01, { when: (s) => s.style.orbs.count > 1 }),
-      C.num('style.orbs.cx', 'Across', 0, 1), C.num('style.orbs.cy', 'Down', 0, 1),
-      C.int('style.orbs.spin', 'Turns', 0, 4, { when: onMotion, hint: 'How many times each orb turns per loop' }),
-      C.int('style.orbs.waves', 'Waves', 0, 6, { when: onMotion, hint: 'How many times the ripple runs through per loop' }),
-      C.num('effects.glow', 'Glow', 0, 1), C.num('effects.grain', 'Grain', 0, 0.1, 0.005), C.num('effects.vignette', 'Vignette', 0, 0.8),
-      ctl.speed,
-    ],
-  };
-}
-
 // Soft flames ("Velvet flames"): one soft shape of light melted into smoke by a slow warp, under
 // heavy film grain (after the user's references: a pink flame on indigo, pastel smoke on black, red
 // tongues under a cream sky, teal marbling, a cream wave, a blue limb of light). The Soft flame
@@ -1718,7 +1683,6 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
-  { id: 'orbs', label: 'Dot orbs' },
   { id: 'halftone', label: 'Halftone' },
   { id: 'storm', label: 'Storm' },
   { id: 'dune', label: 'Dune' },
@@ -2697,14 +2661,6 @@ export const SCENE_PRESETS = [
   bloomPhoto('blooms-magenta-night', 'Magenta Night', 'flower-magenta', ['#14060e', '#4a0e2e', '#a8145e', '#f03a9a', '#f6a03a'], { kind: 'spin', glow: 0.4, vignette: 0.2 }),
   bloomPhoto('blooms-golden-field', 'Golden Field', 'flower-golden', ['#6a7a2a', '#c8b84a', '#f8d040', '#f0901a', '#c45a10'], { kind: 'zoom', motion: 0.2, flowerLabel: 'Orange flowers', groundLabel: 'Yellow flowers' }),
   bloomPhoto('blooms-blush-close', 'Blush Close-up', 'flower-blush', ['#d8b8b8', '#ecd2d0', '#f8e8e6', '#e88a9a', '#f4c4a0'], { kind: 'spin' }),
-  orbPreset('orbs-three-white', 'Three Orbs', ['#0a0a0b', '#3a3a3e', '#a4a6ac', '#ffffff']),
-  orbPreset('orbs-dot-globe', 'Dot Globe', ['#07080b', '#2a2f3a', '#9aa4b6', '#f2f6fc'], { count: 1, shape: 'round', size: 0.3, rows: 34, tilt: 24, back: 0.6 }),
-  orbPreset('orbs-ice-ripple', 'Ice Ripple', ['#03060c', '#12305a', '#4a9ae0', '#e0f2ff'], { count: 1, shape: 'ripple', size: 0.3, rows: 34, deform: 1, waves: 3, back: 0.4 }),
-  orbPreset('orbs-copper-drape', 'Copper Drape', ['#070403', '#4a2816', '#cc8250', '#ffe2c8'], { count: 1, shape: 'drape', size: 0.27, rows: 34, cy: 0.44, deform: 1, back: 0.35 }),
-  orbPreset('orbs-ink-paper', 'Ink Orbs', ['#f1eee7', '#c9c2b4', '#6e675b', '#16130f'], { back: 0.35, twinkle: 0.1, glow: 0.15 }),
-  orbPreset('orbs-violet-trio', 'Violet Trio', ['#06040c', '#2a1a5a', '#8e6af0', '#efe4ff'], { size: 0.2, rows: 28, gap: 1.35, tilt: -18 }, { pro: true }),
-  orbPreset('orbs-ember-pair', 'Ember Pair', ['#070302', '#4a140a', '#e8642a', '#ffe4b4'], { count: 2, shape: 'ripple', size: 0.24, rows: 30, gap: 1.3, deform: 0.9, waves: 2 }, { pro: true }),
-  orbPreset('orbs-signal-sphere', 'Signal Sphere', ['#030603', '#1c3410', '#84dc44', '#f0ffd0'], { count: 1, shape: 'round', size: 0.56, rows: 46, dot: 0.26, cx: 0.74, cy: 0.56, tilt: 32, back: 0.3, twinkle: 0.45 }, { pro: true, glow: 0.3 }),
   linefieldPreset('lines-silver-wave', 'Silver Wave', ['#000000', '#3a3a3a', '#b4b4b4', '#ffffff'], { bands: 2, intensity: 1.25 }),
   linefieldPreset('lines-mono-swirl', 'Mono Swirl', ['#000000', '#383838', '#b0b0b0', '#ffffff'], { layout: 'swirl', cx: 0.82, cy: 0.46, bands: 2, glow: 1.5, intensity: 1.3, cell: 26 }),
   linefieldPreset('lines-copper-swirl', 'Copper Swirl', ['#060403', '#4a2a18', '#c87e50', '#ffe0c4'], { layout: 'swirl', cx: 0.32, cy: 0.58, bands: 3, bend: 1.4, intensity: 1.3 }),

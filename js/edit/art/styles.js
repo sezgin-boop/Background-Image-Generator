@@ -188,11 +188,12 @@ tn(13, 'bleach', 'Bleach bypass', { p1: 0.8, p2: 0.8 }, [P(1, 'Silver', 0, 1), P
 tn(14, 'twostrip', 'Two-strip color', { p1: 1, p2: 0.4 }, [P(1, 'Amount', 0, 1), P(2, 'Color', 0, 1)], { pro: true });
 tn(15, 'palettize', 'Palette', { p2: 0.2, colorMode: 'palette', palette: 'sweetie' }, ['palette', P(2, 'Smooth', 0, 1), 'size'], { palette: true });
 tn(16, 'negative', 'Negative', { p1: 0 }, [P(1, 'Film base', 0, 1, 'The orange cast of a real color negative')], { pro: true });
-// Dither wave: a band of dots that travels across the picture and leaves it whole behind it.
-tn(18, 'ditherwave', 'Dither wave', { size: 14, p1: 0.85, p2: 0.4, p3: 0, angle: 0, paper: '#07080c', animSpeed: 1 }, [
-  { k: 'size', label: 'Dot size', min: 4, max: 60, step: 0.5 }, P(2, 'Width', 0, 1), P(1, 'Rainbow', 0, 1, 'At 0 the dots keep the picture’s own colors'),
-  { k: 'p3', label: 'The wave', min: 0, max: 1, step: 1, options: ['Passes over', 'Reveals'], hint: 'Reveals: only the background ahead of the wave, your picture behind it' },
-  { k: 'angle', label: 'Travels toward', min: -180, max: 180, step: 1 }, { k: 'paper', label: 'Background' },
+// Dither wave: a ring of rainbow halftone dots that grows from one point across the picture.
+tn(18, 'ditherwave', 'Dither wave', { size: 18, p1: 1, p2: 0.32, p3: 0, p5: 0.5, p6: 0.85, paper: '#07080c', animSpeed: 1 }, [
+  { k: 'size', label: 'Dot size', min: 4, max: 60, step: 0.5 }, P(2, 'Ring width', 0, 1), P(1, 'Rainbow', 0, 1, 'At 0 the dots keep the picture’s own colors'),
+  { k: 'p3', label: 'The wave', min: 0, max: 1, step: 1, options: ['Passes over', 'Reveals'], hint: 'Reveals: only the background ahead of the ring, your picture behind it' },
+  P(5, 'Starts from across', 0, 1, 'Where the ring starts, as a pressed button would be'), P(6, 'Starts from down', 0, 1),
+  { k: 'paper', label: 'Background' },
   { k: 'animSpeed', label: 'Speed', min: 0.1, max: 4, step: 0.05 }], { moves: true });
 // Aura: the subject as a soft dark shape with a light behind it that melts its edge into color.
 // Its ready colors: a light, the ground it falls on and the shape, on light grounds and dark ones.
