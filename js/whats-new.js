@@ -7,7 +7,7 @@
 
 export const RELEASES = [
   {
-    id: '2026-12-05-aura-sparks',
+    id: '2026-12-05-aura-waves',
     date: '2026-12-05',
     title: 'Aura: a light that melts your subject into color',
     summary: 'A new style in Edit turns the subject of a photo into a soft dark shape and puts a light behind it. Where the light comes round, the edge melts: nearly white, then yellow and orange, then red, violet and blue down into the dark. An AI model in your browser finds the subject, the light moves, and it comes in 12 ready colors.',
@@ -17,6 +17,18 @@ export const RELEASES = [
         short: 'Your subject as a soft silhouette, its edge burning from orange through violet to blue.',
         text: 'Open a photo in Edit, go to Stylize and pick Aura (under Color), or one of the five looks in the new Aura group of Presets: Silhouette (a dark shape on a light ground), Cut-out (your photo kept inside the shape), Night aura (a blue light on a dark ground), and Ember and Ice (Pro). The subject is found by an AI model that runs in your browser (it downloads once, about 27 MB; your photo stays on your device). Until it is ready, and on a video, the picture’s light and dark parts are used. In Tune, a row of 12 ready colors changes the light, the ground and the shape in one click: six on light grounds (Amber, Ember, Rose, Violet, Cobalt, Mint) and six on dark ones (Night blue, Ice, Sunset, Magenta, Gold, Moon). Then set the side the light comes from, its size and strength, and how the light spreads: Glow outside (how far it spills out past the subject), Feather (how softly that glow fades out) and Burn inside (how deep it eats into the shape). With Motion on, choose how the light moves: it sways along the edge, orbits once round the subject, pulses in place, or sweeps from side to side. Sparks adds small lights that leave the lit edge and drift away. Also Rainbow (how far the color travels round the wheel as it dies into the shape), fine screen lines, and a fade toward the bottom. With Motion on, the light sways along the edge and breathes; save it as a Loop (MP4) and it loops with no jump, ready to sit behind the headline of a website.',
         try: { type: 'link', href: '/edit?sample=statue&preset=aura-silhouette', label: 'Try Aura in Edit' },
+      },
+      {
+        icon: 'sparkles', tone: 'blue', title: 'Glass wave',
+        short: 'A band of bent glass travels across your picture.',
+        text: 'A new moving style in Edit, under Glass. A band of glass crosses the picture and bends what is under it, with a rainbow fringe on its slopes and a bright line at its edges. Set how much it bends, how wide it is, how liquid its edge is and which way it travels. It crosses once per loop, so a Loop (MP4) repeats with no jump.',
+        try: { type: 'link', href: '/edit?sample=astronaut&style=glasswave', label: 'Try Glass wave' },
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Dither wave',
+        short: 'A wave of colored dots sweeps over your picture.',
+        text: 'A new moving style in Edit, under Color. A band travels across the picture and breaks it into a screen of dots, colored round the rainbow across the band, and leaves the picture whole behind it. Choose Reveals to start from an empty background and let the wave bring your picture in. Set the dot size, the width, how much rainbow, and the direction.',
+        try: { type: 'link', href: '/edit?sample=portrait&style=ditherwave', label: 'Try Dither wave' },
       },
     ],
   },

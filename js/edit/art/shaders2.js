@@ -1002,6 +1002,31 @@ void main() {
       col = mix(col, sparkc, clamp((glint + 0.3 * halo) * where, 0.0, 1.0));
     }
     #undef IN_AT
+  } else if (k == 18) {
+    // Dither wave: a band travels across the picture, once per turn; inside it the picture breaks
+    // into a screen of dots, sized by its light and colored round the wheel across the band
+    // (u_p.x: by how much), and behind it the picture is whole again. As a reveal (u_p.z) there
+    // is only the ground ahead of the wave.
+    float U = min(u_res.x, u_res.y);
+    float sp = max(u_time.z, 0.05);
+    vec2 dir = vec2(cos(u_q.z), sin(u_q.z));
+    float hspan = 0.5 * (abs(dir.x) * u_res.x + abs(dir.y) * u_res.y);
+    float w = U * (0.1 + 0.6 * u_p.y);
+    float cellp = max(2.0, u_size * 0.5);
+    vec2 cid = floor(P / cellp);
+    vec2 cc = (cid + 0.5) * cellp;
+    float pos = (fract(lturns(0.16 * sp)) * 2.0 - 1.0) * (hspan + w * 1.1);
+    float tw = (dot(cc - u_res * 0.5, dir) - pos) / w + (hash(cid + u_q.w) - 0.5) * 0.16;
+    float inb = 1.0 - smoothstep(0.5, 1.0, abs(tw));
+    vec3 pc = srcLod(cc, lodOf(cellp));
+    float lum = luma(pc);
+    float rad = 0.5 * sqrt(clamp(lum * 1.15 + 0.08, 0.0, 1.0)) * mix(1.0, 1.5, smoothstep(-0.35, -1.0, tw));
+    float dotm = smoothstep(rad, rad - 0.12, length(fract(P / cellp) - 0.5));
+    vec3 hue = hsv(fract(tw * 0.42 + 0.62 + u_q.w * 0.37), 0.85, 1.0);
+    vec3 dc = mix(pc * 1.2, hue * (0.4 + 0.85 * lum), u_p.x);
+    vec3 dith = mix(u_paper, dc, dotm);
+    vec3 ahead = mix(c, u_paper, step(0.5, u_p.z));
+    col = mix(mix(c, ahead, step(0.0, tw)), dith, inb);
   } else {
     col = 1.0 - c;
     col = mix(col, col * vec3(0.9, 0.75, 0.6) + vec3(0.0, 0.05, 0.1), u_p.x);
@@ -1400,6 +1425,26 @@ void main() {
       both[pass] = cp;
     }
     col = passes == 2 ? mix(both[0], both[1], clamp(u_time.x / u_loop, 0.0, 1.0)) : both[0];
+  } else if (k == 22) {
+    // Glass wave: a band of bent glass that travels across the picture, once per turn. Under it
+    // the picture is refracted along the way it travels (most at the band's two slopes), its
+    // colors pulled apart a little, with a bright line where the glass begins and ends.
+    vec2 dir = vec2(cos(u_q.z), sin(u_q.z));
+    vec2 rel = P - u_res * 0.5;
+    float along = dot(rel, dir), across = dot(rel, vec2(-dir.y, dir.x));
+    float hspan = 0.5 * (abs(dir.x) * u_res.x + abs(dir.y) * u_res.y);
+    float w = U * (0.06 + 0.4 * u_p.y);
+    // (Its edge is not straight: it leans and ripples, like liquid; u_r.x.)
+    float wob = (sin(across / (U * 0.22) + lang(0.9 * sp)) * 0.05 + (vnoise(vec2(across / (U * 0.4), 3.0 + u_q.w)) - 0.5) * 0.14) * U * u_r.x;
+    float pos = (fract(lturns(0.16 * max(sp, 0.05))) * 2.0 - 1.0) * (hspan + w * 1.4);
+    float t = (along - pos - wob) / w;
+    float inb = smoothstep(1.0, 0.8, abs(t));
+    vec2 disp = dir * (-sin(clamp(t, -1.0, 1.0) * PI)) * w * (0.12 + 0.8 * u_p.x);
+    float fr = 0.3 * u_p.z;
+    float lod = 1.6 * inb * u_p.x;
+    col = vec3(atSoft(P + disp * (1.0 + fr), lod).r, atSoft(P + disp, lod).g, atSoft(P + disp * (1.0 - fr), lod).b);
+    col *= 1.0 + 0.07 * inb;
+    shine = (pow(max(0.0, 1.0 - abs(abs(t) - 0.9) * 10.0), 2.0) * 0.45 + pow(max(0.0, 1.0 - abs(t + 0.3) * 3.5), 3.0) * 0.1) * u_r.y;
   } else {
     // Tunnel: the picture repeated inward, each copy smaller, like two mirrors facing.
     vec2 d = (P - C) / (U * 0.5);

@@ -188,6 +188,12 @@ tn(13, 'bleach', 'Bleach bypass', { p1: 0.8, p2: 0.8 }, [P(1, 'Silver', 0, 1), P
 tn(14, 'twostrip', 'Two-strip color', { p1: 1, p2: 0.4 }, [P(1, 'Amount', 0, 1), P(2, 'Color', 0, 1)], { pro: true });
 tn(15, 'palettize', 'Palette', { p2: 0.2, colorMode: 'palette', palette: 'sweetie' }, ['palette', P(2, 'Smooth', 0, 1), 'size'], { palette: true });
 tn(16, 'negative', 'Negative', { p1: 0 }, [P(1, 'Film base', 0, 1, 'The orange cast of a real color negative')], { pro: true });
+// Dither wave: a band of dots that travels across the picture and leaves it whole behind it.
+tn(18, 'ditherwave', 'Dither wave', { size: 14, p1: 0.85, p2: 0.4, p3: 0, angle: 0, paper: '#07080c', animSpeed: 1 }, [
+  { k: 'size', label: 'Dot size', min: 4, max: 60, step: 0.5 }, P(2, 'Width', 0, 1), P(1, 'Rainbow', 0, 1, 'At 0 the dots keep the picture’s own colors'),
+  { k: 'p3', label: 'The wave', min: 0, max: 1, step: 1, options: ['Passes over', 'Reveals'], hint: 'Reveals: only the background ahead of the wave, your picture behind it' },
+  { k: 'angle', label: 'Travels toward', min: -180, max: 180, step: 1 }, { k: 'paper', label: 'Background' },
+  { k: 'animSpeed', label: 'Speed', min: 0.1, max: 4, step: 0.05 }], { moves: true });
 // Aura: the subject as a soft dark shape with a light behind it that melts its edge into color.
 // Its ready colors: a light, the ground it falls on and the shape, on light grounds and dark ones.
 const AURA_COLORS = [
@@ -277,6 +283,10 @@ wp(17, 'mirror', 'Mirror', { p1: 0, p2: 0, p5: 1 }, [
   P(6, 'Slide', 0, 1, 'Slide the picture toward or away from the fold'),
   P(5, 'Repeat', 1, 8, 'Fold it again and again, like a row of mirrors', 1)]);
 wp(18, 'prism', 'Prism', { p1: 0.5, p2: 0.3 }, [P(1, 'Spread', 0, 1.5), P(2, 'Glow', 0, 1), P(7, 'All one way', 0, 1, 'Spread out from the center, or all along the angle'), 'angle', ...CTR], { pro: true });
+wp(22, 'glasswave', 'Glass wave', { p1: 0.6, p2: 0.35, p3: 0.6, p5: 0.5, p6: 0.6, angle: 20, animSpeed: 1 }, [
+  P(1, 'Bend', 0, 1.5, 'How much the glass bends the picture under it'), P(2, 'Width', 0, 1), P(3, 'Color fringe', 0, 1.5, 'The picture’s colors pulled apart at the glass’s slopes'),
+  P(5, 'Liquid edge', 0, 1, 'The band’s edge leans and ripples'), P(6, 'Shine', 0, 1),
+  { k: 'angle', label: 'Travels toward', min: -180, max: 180, step: 1 }, { k: 'animSpeed', label: 'Speed', min: 0.1, max: 4, step: 0.05 }], { moves: true });
 wp(21, 'tunnel', 'Tunnel', { p1: 0.3, p2: 0 }, [P(1, 'Step', 0, 1), P(2, 'Twist', -1, 1), P(5, 'Darker inside', 0, 1), ...CTR], { pro: true });
 
 // ---------------------------------------------------------------------------------------- blur
