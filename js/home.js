@@ -201,16 +201,6 @@ const saleHeroIds = () => (SALE_HERO.length === HERO.length ? SALE_HERO : null);
 // A sale already known about (this visit, or the last one): start in its look, before /api/deal answers.
 const knownDeal = lastDeal();
 if (knownDeal?.everyone && saleHeroIds()) HERO.splice(0, HERO.length, ...saleHeroIds());
-// Some of the hero's backgrounds show through one of Edit's styles (the same engine as /edit, laid
-// over the live background): by the background's id, a ready look or a style, and its name.
-const HERO_LOOKS = {
-  // (sizeK: the look's cells made larger, so its letters and dots read at the size of the screen.)
-  'storm-thunderhead': { preset: 'glow-ascii', name: 'Glow ASCII', sizeK: 2.4 },
-  'flame-opal-smoke': { preset: 'glow-crosses', name: 'Glow crosses', sizeK: 2.2 },
-  'coast-heat-wave': { preset: 'light-dots', name: 'Light dots', sizeK: 2.2 },
-  'flame-ember-signal': { preset: 'neon-halftone', name: 'Neon halftone', sizeK: 2 },
-  'aura-neon-refraction': { preset: 'glow-ascii', name: 'Glow ASCII', sizeK: 2.4 },
-};
 // Day or night: the hero's backgrounds as light ones (and its words in ink), by a switch beside the dots.
 const NIGHT_HERO = [...HERO];
 const DAY_HERO = ['aqua-holo', 'butterfly-clip', 'holo-pearl', 'bubblegum', 'liquid-silver'].filter((id) => byId.has(id));
@@ -219,7 +209,7 @@ const HERO_SPEED = 0.6; // calmer than the presets' own pace
 const heroEl = $('.hero');
 const heroBg = $('#hero-bg');
 const heroCanvas = $('#hero-canvas');
-const hero = { r: null, i: 0, state: null, start: 0, last: 0, drawn: false, covered: false, fadeIn: false, dots: [], look: null, art: null };
+const hero = { r: null, i: 0, state: null, start: 0, last: 0, drawn: false, covered: false, fadeIn: false, dots: [] };
 let heroReady;
 const heroFirstFrame = new Promise((resolve) => (heroReady = resolve));
 
@@ -275,32 +265,6 @@ function setupHeroMode() {
   });
 }
 
-// Edit's engine, brought in only after the hero has shown its first frame (it is a large piece and
-// the first background needs none of it). null: not asked for; false: on its way or not to be had.
-let artKit = null;
-function loadArt() {
-  if (artKit !== null || reduced || perf.level < 1) return;
-  artKit = false;
-  Promise.all([import('./edit/art/stylize.js'), import('./edit/art/presets.js'), import('./edit/art/styles.js'), import('./edit/art/data.js')])
-    .then(([a, b, c, d]) => {
-      artKit = { sty: new a.Stylize(), withPreset: b.withPreset, withStyle: c.withStyle, artDefaults: d.artDefaults };
-      // (Its canvas takes the place of the empty one in the page.)
-      const old = $('#hero-art');
-      artKit.sty.canvas.id = 'hero-art';
-      artKit.sty.canvas.setAttribute('aria-hidden', 'true');
-      old?.replaceWith(artKit.sty.canvas);
-      hero.art = heroArt(hero.look);
-    })
-    .catch((e) => console.warn('Hero styles not loaded', e));
-}
-/** The Edit settings for a look ({ preset } or { style }, with { set } over them), or null. */
-function heroArt(look) {
-  if (!look || !artKit) return null;
-  const base = look.preset ? artKit.withPreset(artKit.artDefaults(), look.preset) : artKit.withStyle(artKit.artDefaults(), look.style);
-  const art = { ...base, ...(look.set || {}) };
-  if (look.sizeK) art.size = base.size * look.sizeK;
-  return art;
-}
 
 /** Show background i: the last frame stays underneath while the new one fades in over it. */
 function showHero(i, first = false) {
@@ -317,9 +281,7 @@ function showHero(i, first = false) {
   hero.start = performance.now();
   hero.drawn = false;
   hero.fadeIn = true;
-  hero.look = HERO_LOOKS[id] || null;
-  hero.art = heroArt(hero.look);
-  $('#hero-name').textContent = hero.look ? `${byId.get(id).name} + ${hero.look.name}` : byId.get(id).name;
+  $('#hero-name').textContent = byId.get(id).name;
   $('#hero-open').href = studioLink(id);
   // "Start creating" opens the studio on the background you are looking at.
   const start = $('#hero-start');
@@ -351,30 +313,13 @@ function drawHero(now) {
   if (!hero.r || !hero.state || hero.covered) return;
   if (hero.drawn && now - hero.last < quality().heroMs) return advanceHero(now);
   try {
-    // (Under one of Edit's styles the background itself is drawn smaller: the style is coarse anyway.)
-    if (!renderFull(hero.r, heroCanvas, hero.state, now, HERO_SPEED, 0.1, hero.art && artKit ? 0.5 : 1)) return;
+    if (!renderFull(hero.r, heroCanvas, hero.state, now, HERO_SPEED, 0.1)) return;
   } catch (e) {
     console.warn('Hero render failed', e);
     hero.r = null;
     return;
   }
   heroBg.classList.add('live');
-  // The same frame through one of Edit's styles, where this background has one.
-  let styled = false;
-  if (hero.art && artKit) {
-    try {
-      // Drawn straight onto Edit's own canvas, which is on the page (no copy), at the screen's size.
-      const bw = heroBg.clientWidth;
-      const bh = heroBg.clientHeight;
-      const k = Math.min(Math.min(1.25, window.devicePixelRatio || 1) * quality().heroScale, Math.sqrt(1.8e6 / Math.max(1, bw * bh)));
-      artKit.sty.render(heroCanvas, hero.art, { width: bw * k, height: bh * k, time: (now - hero.start) / 1000, loop: 0, scale: 0, id: 'hero' });
-      styled = true;
-    } catch (e) {
-      console.warn('Hero style failed', e);
-      artKit = false;
-    }
-  }
-  heroBg.classList.toggle('art', styled);
   if (!hero.drawn) {
     // Build the next background's shaders in the background (where the browser can), so it shows
     // at once. Only that one: building the versions with every feature made phones (and the first
@@ -2146,9 +2091,8 @@ function start() {
   // once hold a slow phone for seconds).
   Promise.race([heroFirstFrame, new Promise((r) => setTimeout(r, 2500))]).then(() => idle(() => {
     tileRenderer();
-    // (And then the two extras of the top of the page: the live word, and Edit's styles for the backgrounds.)
+    // (And then the live word in the headline.)
     if (!document.documentElement.classList.contains('sale-on')) setupLiveWord();
-    setTimeout(loadArt, 1200);
   }));
   heroIntro();
   setupHow();

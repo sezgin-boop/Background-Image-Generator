@@ -290,11 +290,7 @@ p { margin: 0; }
 @keyframes shine { to { background-position: -220% 0; } }
 
 /* ---- The hero's words arrive one after another; the last one is filled with a live background
-   (js/home.js liveWord), and the backgrounds can show through one of Edit's styles (#hero-art). */
-#hero-art { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1s ease; filter: brightness(0.78) saturate(1.05); }
-.hero-day #hero-art { filter: none; }
-.hero-bg.art #hero-art { opacity: 1; }
-.hero-bg.swap #hero-art { opacity: 0; transition: none; }
+   (js/home.js liveWord). */
 .js .hero-title.intro, .js .hero-title.intro.in { opacity: 1; transform: none; filter: none; animation: none; transition: none; }
 .hw { display: inline-block; }
 .js .hw {

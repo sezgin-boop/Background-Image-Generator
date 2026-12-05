@@ -274,7 +274,15 @@ function watchWindows() {
     queued = true;
     requestAnimationFrame(check);
   };
-  new MutationObserver(soon).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'style', 'aria-hidden'], childList: true });
+  // Only changes that can open or close a window are looked at (a page changes classes and adds
+  // nodes all the time; measuring on each would cost a layout every frame).
+  const WIN = '.modal-backdrop, .unlock-back, .modal, .unlock, [role="dialog"], [aria-modal="true"]';
+  const matters = (n) => n.nodeType === 1 && (n.matches(WIN) || !!n.querySelector?.(WIN));
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'attributes' ? m.target.matches?.(WIN) : [...m.addedNodes, ...m.removedNodes].some(matters)) return soon();
+    }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'aria-hidden'], childList: true });
   check();
 
   // The top bar: a short wave over the button pressed; and, if it leads to another page, one
