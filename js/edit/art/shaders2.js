@@ -728,7 +728,8 @@ void main() {
 const TONE = `
 uniform vec4 u_aura;       // Aura: the shape's middle (across, down, 0..1) and how far it spreads each way
 uniform vec4 u_aura2;      // Aura: how far apart in light the shape and its ground are; 1 when the shape is a mask (u_shape); the mask's size
-uniform vec4 u_aura3;      // Aura: how far the light spills outside the shape, how softly that ends, how deep it burns inside
+uniform vec4 u_aura3;      // Aura: how far the light spills outside the shape, how softly that ends, how deep it burns inside, how it moves (0 sways, 1 orbits, 2 pulses, 3 sweeps)
+uniform vec4 u_aura4;      // Aura: how many sparks leave the lit edge
 uniform sampler2D u_shape; // Aura: the subject as a mask (1 inside), found for the picture
 // The mask under a blur about r pixels wide, as lumSoft reads the picture.
 float shapeSoft(vec2 P, float r) {
@@ -875,7 +876,11 @@ void main() {
     // Where the light reaches: a wide, soft field at the shape's edge on the side it comes from.
     // It sways along the edge, breathes, and is never quite even.
     float sp = max(u_time.z, 0.0);
-    float ang = u_q.z + 0.3 * sin(lang(0.5 * sp));
+    // How it moves (u_aura3.w): it sways along the edge, travels once round the shape, stays and
+    // swells and fades, or swings wide from one side to the other. Whole turns per loop, all four.
+    int mo = int(u_aura3.w + 0.5);
+    float sway = sin(lang(0.5 * sp));
+    float ang = u_q.z + (mo == 1 ? lang(0.5 * sp) : mo == 3 ? 1.25 * sway : mo == 2 ? 0.0 : 0.3 * sway);
     vec2 L = vec2(cos(ang), sin(ang));
     vec2 mid = u_aura.xy * u_res;
     vec2 reach = u_aura.zw * u_res * 1.7;
@@ -886,7 +891,9 @@ void main() {
     float wob = fbm(P / U * 2.1 + u_q.w * 3.1 + drift);
     float wob2 = fbm(P / U * 3.0 + 7.7 + u_q.w * 1.7 - drift);
     float lit = exp(-dot(dd, dd) * 0.75) * (0.78 + 0.5 * wob);
-    lit = clamp(lit * u_p.y, 0.0, 1.0);
+    if (mo == 2) lit *= 0.22 + 0.78 * (0.5 - 0.5 * cos(lang(0.8 * sp)));
+    // (None of it where the shape has faded away below.)
+    lit = clamp(lit * u_p.y * (1.0 - low / max(u_q.x, 0.001) * step(0.001, u_q.x)), 0.0, 1.0);
     // Fine lines, as on a screen, break up the places where one color turns into the next (u_r.y).
     float ln = sin(P.y * 6.2832 / max(2.0, u_size * 0.28));
     // Heat: all of the light outside the edge, falling to none some way inside the shape; the
@@ -948,7 +955,7 @@ void main() {
     // (Its far side is tinted with the light's opposite color: orange gives a breath of blue.)
     vec3 cool = hsv(lh + 0.5, 0.45, 1.0);
     hazec = mix(hazec, cool, u_r.z * 0.45 * (1.0 - dark) * smoothstep(-U * 0.02, -U * 0.09, sd));
-    ground = mix(ground, hazec, clamp(lit * lit * around * (0.7 + 0.1 * dark), 0.0, 1.0) * (1.0 - low));
+    ground = mix(ground, hazec, clamp(lit * lit * around * (0.7 + 0.1 * dark), 0.0, 1.0) * (1.0 - low / max(u_q.x, 0.001) * step(0.001, u_q.x)));
     // The shape over it: melting outward where the light is, itself away from it.
     float outw = U * (0.006 + 0.018 * lit + 0.05 * heart);
     float melt = smoothstep(-outw, min(0.35 * pen, U * 0.02), sd);
@@ -962,6 +969,38 @@ void main() {
     a = clamp(a + ln * 0.22 * u_r.y * a * (1.0 - a) * 4.0, 0.0, 1.0);
     a *= 1.0 - 0.82 * smoothstep(0.0, max(u_q.x, 0.001), low);
     col = mix(ground, heat, a);
+    // Sparks (u_aura4.x): small lights that leave the lit edge and drift outward from the shape's
+    // middle, cooling as they go. They sit in rings round the middle that move out a whole number
+    // of rings per loop, each ring's sparks the same again that many rings on, so the loop closes.
+    if (u_aura4.x > 0.001) {
+      float gs = U * 0.02;
+      float rate = 4.8 * max(sp, 0.1);
+      float per = u_loop > 0.0 ? max(floor(rate * u_loop + 0.5), 1.0) : 64.0;
+      float shift = u_loop > 0.0 ? u_time.x * per / u_loop : u_time.x * rate;
+      vec2 rel = P - mid;
+      float rr = length(rel) / gs - shift;
+      float lanes = 96.0;
+      float th = (atan(rel.y, rel.x) / TAU + 0.5) * lanes;
+      float glint = 0.0, halo = 0.0;
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec2 id = vec2(mod(floor(th) + float(i), lanes), mod(floor(rr) + float(j), per));
+        float h = hash(id * 1.37 + u_q.w * 9.1 + 3.3);
+        if (h > u_aura4.x * 0.42) continue;
+        float h2 = hash(id + 17.7), h3 = hash(id.yx + 5.1);
+        float tc = (floor(th) + float(i) + 0.2 + 0.6 * h2) / lanes * TAU - 3.14159265;
+        float rc = (floor(rr) + float(j) + 0.2 + 0.6 * h3 + shift) * gs;
+        float d = length(P - (mid + rc * vec2(cos(tc), sin(tc))));
+        float size = gs * (0.1 + 0.17 * h2);
+        float blink = 0.55 + 0.45 * sin(lang(2.0 * sp) * (1.0 + floor(h3 * 3.0)) + h * TAU);
+        glint += smoothstep(size, size * 0.35, d) * blink;
+        halo += exp(-d * d / (size * size * 9.0)) * blink;
+      }
+      // Only out past the lit edge, strongest close to it, gone at their reach.
+      float where = smoothstep(0.06, 0.45, lit) * outside * (1.0 - smoothstep(0.0, U * 0.17, far)) * (1.0 - low / max(u_q.x, 0.001) * step(0.001, u_q.x));
+      // (White over the glow; past it, pale on a dark ground and the light's deeper color on a light one.)
+      vec3 sparkc = mix(mix(c3, mix(c6, c4, smoothstep(0.0, U * 0.12, far)), dark), vec3(1.0, 0.99, 0.95), smoothstep(0.25, 0.75, a));
+      col = mix(col, sparkc, clamp((glint + 0.3 * halo) * where, 0.0, 1.0));
+    }
     #undef IN_AT
   } else {
     col = 1.0 - c;

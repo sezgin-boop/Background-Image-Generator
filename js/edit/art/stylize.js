@@ -381,7 +381,8 @@ export class Stylize {
       const found = this.shape;
       this._f('u_aura', ...((found ? found.box : sp.box) || [0.5, 0.5, 0.2, 0.2]));
       this._f('u_aura2', found ? 1 : sp.gap || 0.4, found ? 1 : 0, found ? found.w : 1, found ? found.h : 1);
-      this._f('u_aura3', art.p9 ?? 0.4, art.p10 ?? 0.6, art.p11 ?? 1, 0);
+      this._f('u_aura3', art.p9 ?? 0.4, art.p10 ?? 0.6, art.p11 ?? 1, Math.round(art.p12 ?? 0));
+      this._f('u_aura4', art.p13 ?? 0, 0, 0, 0);
       this._t('u_shape', this.shapeTex);
     } else {
       this._f('u_p', art.p1, art.p2, art.p3, art.p4);
