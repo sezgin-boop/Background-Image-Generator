@@ -7,6 +7,37 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-05-aura-waves-home-5',
+    date: '2026-12-05',
+    title: 'Aura: a light that melts your subject into color',
+    summary: 'A new style in Edit turns the subject of a photo into a soft dark shape and puts a light behind it. Where the light comes round, the edge melts: nearly white, then yellow and orange, then red, violet and blue down into the dark. An AI model in your browser finds the subject, the light moves, and it comes in 12 ready colors.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'amber', title: 'The Aura style',
+        short: 'Your subject as a soft silhouette, its edge burning from orange through violet to blue.',
+        text: 'Open a photo in Edit, go to Stylize and pick Aura (under Color), or one of the five looks in the new Aura group of Presets: Silhouette (a dark shape on a light ground), Cut-out (your photo kept inside the shape), Night aura (a blue light on a dark ground), and Ember and Ice (Pro). The subject is found by an AI model that runs in your browser (it downloads once, about 27 MB; your photo stays on your device). Until it is ready, and on a video, the picture’s light and dark parts are used. In Tune, a row of 12 ready colors changes the light, the ground and the shape in one click: six on light grounds (Amber, Ember, Rose, Violet, Cobalt, Mint) and six on dark ones (Night blue, Ice, Sunset, Magenta, Gold, Moon). Then set the side the light comes from, its size and strength, and how the light spreads: Glow outside (how far it spills out past the subject), Feather (how softly that glow fades out) and Burn inside (how deep it eats into the shape). With Motion on, choose how the light moves: it sways along the edge, orbits once round the subject, pulses in place, or sweeps from side to side. Sparks adds small lights that leave the lit edge and drift away. Also Rainbow (how far the color travels round the wheel as it dies into the shape), fine screen lines, and a fade toward the bottom. With Motion on, the light sways along the edge and breathes; save it as a Loop (MP4) and it loops with no jump, ready to sit behind the headline of a website.',
+        try: { type: 'link', href: '/edit?sample=statue&preset=aura-silhouette', label: 'Try Aura in Edit' },
+      },
+      {
+        icon: 'layout', tone: 'pink', title: 'A livelier home page, and a wave of dots in the apps',
+        short: 'Backgrounds shown through Edit’s styles, a day and night switch, and a dither wave on windows.',
+        text: 'On the home page the headline now arrives word by word and its last word is filled with a moving background. New, livelier backgrounds play at the top (soft flames, smoke and light), and a sun and moon switch beside the dots changes them to light, liquid ones. In the Studio, Edit and Layouts, a cloud of colored pixels (orange through magenta to violet, like an LED screen) grows from the button you pressed across every window, each time it opens, and over the buttons of the top bar (Export, Make a post, Layouts and the rest), and across the screen when one takes you to another of the apps; its words splitting into red, green and blue for a moment, and leaves a dotted edge that fades; a button that waits breaks into a checker of dots, and when you sign in or unlock Pro the cloud crosses the whole screen.',
+      },
+      {
+        icon: 'sparkles', tone: 'blue', title: 'Glass wave',
+        short: 'A band of bent glass travels across your picture.',
+        text: 'A new moving style in Edit, under Glass. A band of glass crosses the picture and bends what is under it, with a rainbow fringe on its slopes and a bright line at its edges. Set how much it bends, how wide it is, how liquid its edge is and which way it travels. It crosses once per loop, so a Loop (MP4) repeats with no jump.',
+        try: { type: 'link', href: '/edit?sample=astronaut&style=glasswave', label: 'Try Glass wave' },
+      },
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Dither wave',
+        short: 'A cloud of colored pixels grows across your picture from one point.',
+        text: 'A new moving style in Edit, under Color. From a point you choose, like a pressed button, a soft cloud of color grows across the picture, drawn as dithered square pixels like an LED screen: orange at its edge, then red, magenta and violet. Under it your picture breaks into the same squares and its colors pull apart; behind it the picture is whole again. Choose Reveals to start from an empty background. Set the pixel size, the cloud’s width, how much color, and where it starts.',
+        try: { type: 'link', href: '/edit?sample=portrait&style=ditherwave', label: 'Try Dither wave' },
+      },
+    ],
+  },
+  {
     id: '2026-12-04-halftone-loops',
     date: '2026-12-04',
     title: 'Halftone: color printed in dots, lines and triangles',

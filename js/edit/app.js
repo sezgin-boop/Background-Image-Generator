@@ -36,7 +36,7 @@ import { artDefaults } from './art/data.js';
 import { createArtView } from './art/panel.js';
 import { requestDepth, onDepth, depthFor } from './art/depth.js';
 import { requestSelection, requestSubject, onSelect, selectUi, keepFor, parsePts, formatPts } from './art/select.js';
-import { areaByDepth, needsDepth, lightPts } from './art/data.js';
+import { areaByDepth, needsDepth, auraFinds, lightPts } from './art/data.js';
 import { paint } from './art/paint.js';
 import { createUnlock } from '../ui/pro-unlock.js';
 import { SAMPLES, sampleUrl, sampleThumb, sampleById } from './samples.js';
@@ -534,7 +534,8 @@ async function main() {
       if (fresh && !comparing) {
         const key = `${mediaSerial}:${JSON.stringify(e.frame)}`;
         keepFor(key);
-        if (needsDepth(e.art)) requestDepth(canvas, key);
+        // (Aura's own shape is what is near too, on a photo: a video's subject moves, one map would not.)
+        if ((auraFinds(e.art) && media.kind !== 'video') || needsDepth({ ...e.art, style: '' })) requestDepth(canvas, key);
         if (areaByDepth(e.art)) {
           const dm = depthFor(key);
           if (dm) requestSubject(canvas, key, dm, dm.auto + (e.art.areaCut || 0));

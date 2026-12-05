@@ -1,7 +1,7 @@
 // "Hueloop Pro" window: a live Hueloop design behind the logo, the two plans, license-key
 // activation, and the license on this device. Everything animates in; reduced motion is respected.
 
-import { h, icon, toast } from './dom.js';
+import { h, icon, toast, ditherWave } from './dom.js';
 import { PRO } from '../config.js';
 import { dealOn, onDeal, checkoutUrl, copyCode } from '../deal.js';
 import { SCENE_PRESETS } from '../presets.js';
@@ -97,6 +97,7 @@ export function createProDialog({ pro, me = null }) {
         if (await pro.checkPurchase()) {
           checkoutAt = 0;
           track('pro_on');
+          ditherWave();
           toast('Payment confirmed. Welcome to Hueloop Pro: every feature is now unlocked.', { ms: 5000 });
           break;
         }
@@ -297,6 +298,7 @@ export function createProDialog({ pro, me = null }) {
     try {
       const planName = await pro.activate(keyInput.value);
       keyInput.value = '';
+      ditherWave();
       toast(`License activated${planName ? ` · ${planName}` : ''}. Every Pro feature is now unlocked.`, { ms: 4500 });
     } catch (e) {
       keyError.textContent = e.message;

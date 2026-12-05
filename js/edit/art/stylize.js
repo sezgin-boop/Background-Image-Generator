@@ -7,7 +7,7 @@
 import { VS, COMMON, GRID, GLYPH, COPY, AREA, PRE, POST } from './shaders.js';
 import { FRAGS } from './shaders2.js';
 import { bakeGradient, toSrgb } from '../../color.js';
-import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, areaOn, areaByDepth, needsDepth, lightPts, DIFFUSION, DITHER_ALGOS } from './data.js';
+import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, areaOn, areaByDepth, needsDepth, auraFinds, lightPts, DIFFUSION, DITHER_ALGOS } from './data.js';
 import { paintMap } from './paint.js';
 import { depthState } from './depth.js';
 import { selectionMap, subjectMap } from './select.js';
@@ -137,6 +137,61 @@ function buildAtlas({ chars, font, aspect, tileH, color = false, sort = true, ed
   return { canvas: a.c, cols: a.cols, rows: a.rows, n: ramp.length, chars: ramp, desc, edgeBase: all.length > ramp.length ? ramp.length : -1, color, tileW, tileH };
 }
 
+/**
+ * The parts of what a depth map says is near that are only a strip of floor: apart from the
+ * largest part, lying along the bottom of the frame and low. Returns a small grid with 1 where
+ * such a part is (and how many pixels a square of it stands for), or null when there is none.
+ */
+function floorParts(m, cut) {
+  const s = Math.max(1, Math.ceil(Math.max(m.w, m.h) / 160));
+  const gw = Math.ceil(m.w / s);
+  const gh = Math.ceil(m.h / s);
+  const near = new Uint8Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) near[y * gw + x] = m.data[Math.min(m.h - 1, y * s) * m.w + Math.min(m.w - 1, x * s)] >= cut ? 1 : 0;
+  const label = new Int32Array(gw * gh);
+  const stack = new Int32Array(gw * gh);
+  const parts = [];
+  for (let i = 0; i < near.length; i++) {
+    if (!near[i] || label[i]) continue;
+    const id = parts.length + 1;
+    const part = { id, n: 0, top: gh, bottom: 0 };
+    let sp = 0;
+    stack[sp++] = i;
+    label[i] = id;
+    while (sp) {
+      const j = stack[--sp];
+      const x = j % gw;
+      const y = (j / gw) | 0;
+      part.n++;
+      part.top = Math.min(part.top, y);
+      part.bottom = Math.max(part.bottom, y);
+      for (const q of [x > 0 ? j - 1 : -1, x < gw - 1 ? j + 1 : -1, y > 0 ? j - gw : -1, y < gh - 1 ? j + gw : -1]) {
+        if (q >= 0 && near[q] && !label[q]) {
+          label[q] = id;
+          stack[sp++] = q;
+        }
+      }
+    }
+    parts.push(part);
+  }
+  if (parts.length < 2) return null;
+  const main = parts.reduce((a, b) => (b.n > a.n ? b : a));
+  const gone = new Set(parts.filter((p) => p !== main && p.bottom >= gh - 1 && p.bottom - p.top < gh * 0.2).map((p) => p.id));
+  if (!gone.size) return null;
+  // (With the squares round them: the grid is coarser than the map.)
+  const grid = new Uint8Array(gw * gh);
+  for (let i = 0; i < grid.length; i++) {
+    if (!gone.has(label[i])) continue;
+    const x = i % gw;
+    const y = (i / gw) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const q = (y + dy) * gw + x + dx;
+      if (x + dx >= 0 && x + dx < gw && y + dy >= 0 && y + dy < gh && label[q] !== main.id) grid[q] = 1;
+    }
+  }
+  return { grid, gw, gh, s };
+}
+
 export class Stylize {
   constructor() {
     this.canvas = document.createElement('canvas');
@@ -160,6 +215,9 @@ export class Stylize {
     this.depthTex = this._tex(gl.LINEAR, gl.LINEAR);
     this.depthVer = 0;
     this.depth2Tex = this._tex(gl.LINEAR, gl.LINEAR);
+    this.shapeTex = this._tex(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
+    this.shapeVer = '';
+    this.shape = null;
     this.depth2Ver = 0;
     this.small = this._target(gl.NEAREST, gl.NEAREST);
     this.keys = {};
@@ -281,8 +339,55 @@ export class Stylize {
     this._f('u_res', w, h);
     this._f('u_px', px);
     this._f('u_size', size);
-    this._f('u_p', art.p1, art.p2, art.p3, art.p4);
-    this._f('u_r', art.p5 ?? 0.5, art.p6 ?? 0.5, art.p7 ?? 0.5, art.p8 ?? 0.5);
+    if (style.id === 'aura') {
+      // Aura finds its shape by itself: the light parts when the picture's border is the darker
+      // part, split where the picture's own tones divide; "How much is shape" moves that split.
+      const sp = this.split || { at: 0.45, rimDark: false };
+      const light = art.p3 > 1.5 || (!(art.p3 > 0.5) && sp.rimDark);
+      const at = Math.min(0.95, Math.max(0.05, sp.at + ((art.p5 ?? 0.5) - 0.5) * (light ? -0.7 : 0.7)));
+      this._f('u_p', art.p1, art.p2, light ? 1 : 0, art.p4);
+      this._f('u_r', at, art.p6 ?? 0.5, art.p7 ?? 0.5, art.p8 ?? 0.5);
+      // Where the shape is and how far it spreads (its light sits just behind its edge): the
+      // middle of its pixels in the small copy, and their spread each way.
+      const key = `${light}:${at.toFixed(3)}`;
+      if (sp.Y && sp.key !== key) {
+        sp.key = key;
+        let n = 0;
+        let sx = 0;
+        let sy = 0;
+        let sxx = 0;
+        let syy = 0;
+        let inY = 0;
+        let outY = 0;
+        sp.Y.forEach((y, i) => {
+          if (y > at !== light) {
+            outY += y;
+            return;
+          }
+          inY += y;
+          const x = ((i % sp.side) + 0.5) / sp.side;
+          const r = (Math.floor(i / sp.side) + 0.5) / sp.side;
+          n++;
+          sx += x;
+          sy += r;
+          sxx += x * x;
+          syy += r * r;
+        });
+        sp.box = n > 8 ? [sx / n, sy / n, Math.sqrt(Math.max(0, sxx / n - (sx / n) ** 2)), Math.sqrt(Math.max(0, syy / n - (sy / n) ** 2))] : [0.5, 0.5, 0.2, 0.2];
+        // How far apart the shape and its ground are in light: the edge's softness is measured in it.
+        const rest = sp.Y.length - n;
+        sp.gap = n > 8 && rest > 8 ? Math.min(1, Math.max(0.12, Math.abs(inY / n - outY / rest))) : 0.4;
+      }
+      const found = this.shape;
+      this._f('u_aura', ...((found ? found.box : sp.box) || [0.5, 0.5, 0.2, 0.2]));
+      this._f('u_aura2', found ? 1 : sp.gap || 0.4, found ? 1 : 0, found ? found.w : 1, found ? found.h : 1);
+      this._f('u_aura3', art.p9 ?? 0.4, art.p10 ?? 0.6, art.p11 ?? 1, Math.round(art.p12 ?? 0));
+      this._f('u_aura4', art.p13 ?? 0, 0, 0, 0);
+      this._t('u_shape', this.shapeTex);
+    } else {
+      this._f('u_p', art.p1, art.p2, art.p3, art.p4);
+      this._f('u_r', art.p5 ?? 0.5, art.p6 ?? 0.5, art.p7 ?? 0.5, art.p8 ?? 0.5);
+    }
     this._f('u_q', art.detail, art.amount, art.angle * d2r, art.seed);
     this._f('u_tone', art.bright, art.contrast, art.invert ? 1 : 0, art.sat);
     this._f('u_lv', ...(this.lvNow || [0, 1]));
@@ -389,6 +494,40 @@ export class Stylize {
     const L = [];
     // (A pure red or blue looks lighter than its share of the light says: half of each.)
     for (let i = 0; i < sm.length; i += 4) L.push((0.5 * (0.2126 * sm[i] + 0.7152 * sm[i + 1] + 0.0722 * sm[i + 2]) + 0.5 * Math.max(sm[i], sm[i + 1], sm[i + 2])) / 255);
+    // For Aura: where this picture's dark ends and its light begins (Otsu's split of its tones), and
+    // whether its border is the darker part (then the subject is the light part).
+    const Y = [];
+    for (let i = 0; i < sm.length; i += 4) Y.push((0.2126 * sm[i] + 0.7152 * sm[i + 1] + 0.0722 * sm[i + 2]) / 255);
+    const hist = new Array(64).fill(0);
+    for (const y of Y) hist[Math.min(63, Math.floor(y * 64))]++;
+    let sum = 0;
+    hist.forEach((n, i) => (sum += n * i));
+    let wB = 0;
+    let sB = 0;
+    let best = -1;
+    let cut = 32;
+    for (let i = 0; i < 64; i++) {
+      wB += hist[i];
+      sB += hist[i] * i;
+      const wF = Y.length - wB;
+      if (!wB || !wF) continue;
+      const between = wB * wF * (sB / wB - (sum - sB) / wF) ** 2;
+      if (between > best) {
+        best = between;
+        cut = i + 1;
+      }
+    }
+    const side = Math.round(Math.sqrt(Y.length));
+    let rim = 0;
+    let rimN = 0;
+    let mid = 0;
+    let midN = 0;
+    Y.forEach((y, i) => {
+      const x = i % side;
+      const r = Math.floor(i / side);
+      if (x < 3 || r < 3 || x >= side - 3 || r >= side - 3) { rim += y; rimN++; } else if (x > side * 0.25 && x < side * 0.75 && r > side * 0.2 && r < side * 0.8) { mid += y; midN++; }
+    });
+    this.split = { at: Math.min(0.85, Math.max(0.15, cut / 64)), rimDark: rim / Math.max(1, rimN) < mid / Math.max(1, midN), Y, side };
     L.sort((a, b) => a - b);
     const lo = L[Math.floor(L.length * 0.05)];
     const hi = Math.max(L[Math.floor(L.length * 0.98)], lo + 0.15);
@@ -434,7 +573,7 @@ export class Stylize {
     // How light "light" is in this picture: its dark and light ends, read once per picture, so
     // Lights only and Light streaks pick out the lightest parts of a dark photo and of a bright one.
     this.srcNow = this.srcTex;
-    if (art.lights > 0 || art.fxStreak > 0) {
+    if (art.lights > 0 || art.fxStreak > 0 || style?.id === 'aura') {
       const lk = `${id}:${this.srcW}x${this.srcH}`;
       if (this.keys.span !== lk || !this.span) {
         this.keys.span = lk;
@@ -450,6 +589,51 @@ export class Stylize {
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, depth2.w, depth2.h, 0, gl.RED, gl.UNSIGNED_BYTE, depth2.data);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    }
+    // Aura's shape, when it is found for the picture: what the depth map says is near (the whole
+    // subject, with its true outline; tracing it with the selection model drops parts of it), as a
+    // mask with small copies of itself, which give its soft edges. Until the depth is ready, and
+    // on a video, Aura goes by the picture's light and dark.
+    this.shape = null;
+    if (auraFinds(art) && style?.id === 'aura') {
+      const m = depthState().status === 'ready' ? depthState().map : null;
+      if (m) {
+        const cut = Math.round(Math.min(0.98, Math.max(0.02, m.auto + ((art.p5 ?? 0.5) - 0.5) * -0.6)) * 255);
+        const ver = `${m.id}:${cut}`;
+        if (this.shapeVer !== ver) {
+          this.shapeVer = ver;
+          const n = m.w * m.h;
+          const bytes = new Uint8Array(n);
+          const drop = floorParts(m, cut);
+          let c = 0;
+          let sx = 0;
+          let sy = 0;
+          let sxx = 0;
+          let syy = 0;
+          for (let i = 0; i < n; i++) {
+            // (A short ramp at the cut, not a step, so the outline has no stairs.)
+            if (drop && drop.grid[Math.min(drop.gh - 1, Math.floor(Math.floor(i / m.w) / drop.s)) * drop.gw + Math.min(drop.gw - 1, Math.floor((i % m.w) / drop.s))]) continue;
+            const v = Math.min(255, Math.max(0, (m.data[i] - cut) * 24 + 128));
+            bytes[i] = v;
+            if (v < 128) continue;
+            const x = ((i % m.w) + 0.5) / m.w;
+            const y = (Math.floor(i / m.w) + 0.5) / m.h;
+            c++;
+            sx += x;
+            sy += y;
+            sxx += x * x;
+            syy += y * y;
+          }
+          this.shapeBox = c > 8 ? [sx / c, sy / c, Math.sqrt(Math.max(0, sxx / c - (sx / c) ** 2)), Math.sqrt(Math.max(0, syy / c - (sy / c) ** 2))] : [0.5, 0.5, 0.2, 0.2];
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.shapeTex);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, m.w, m.h, 0, gl.RED, gl.UNSIGNED_BYTE, bytes);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+          gl.generateMipmap(gl.TEXTURE_2D);
+        }
+        this.shape = { w: m.w, h: m.h, box: this.shapeBox };
+      }
     }
     // Before the style: light streaks, lights placed on the picture and parallax. The picture with
     // these in it is made once for this picture and these settings (every frame while it sways),

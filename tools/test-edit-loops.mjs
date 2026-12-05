@@ -83,6 +83,8 @@ const results = await page.evaluate(async ({ LOOP, only }) => {
   }
   // The finishes that move, on the plain picture's first style.
   const plain = STYLES.find((x) => x.id === 'duotone') || STYLES[0];
+  // Aura's other ways of moving, and its sparks.
+  for (const [n, set] of [['orbits', { p12: 1 }], ['pulses', { p12: 2 }], ['sweeps', { p12: 3 }], ['sparks', { p13: 1, p9: 0.6 }]]) cases.push([`aura · ${n}`, { ...withStyle(artDefaults(), 'aura'), animSpeed: 1, ...set }]);
   for (const k of ['fxRoll', 'fxGlitch', 'fxJitter', 'fxFlicker']) cases.push([`finish ${k}`, { ...withStyle(artDefaults(), plain.id), [k]: 0.8 }]);
   const out = [];
   let n = 0;

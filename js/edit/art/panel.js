@@ -447,8 +447,34 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
 
   // --------------------------------------------------------------------------------------- tune
   /** The controls one entry of a style's `ui` list stands for. */
+  /**
+   * A row of ready sets of colors for a style ({ looks: [{ name, set }] }): one click sets them all
+   * (a light, its ground and the shape, say); each can still be changed by its own swatch below.
+   */
+  function looksRow(item) {
+    const keys = [...new Set(item.looks.flatMap((l) => Object.keys(l.set)))];
+    const btns = item.looks.map((l) => {
+      const b = h('button', {
+        type: 'button', class: 'ed-art-look', title: l.name, 'aria-label': l.name,
+        onclick: () => store.setMany(Object.fromEntries(Object.entries(l.set).map(([k, v]) => [`art.${k}`, v])), { path: 'art.colors' }),
+      }, h('span', { class: 'ed-art-look-light' }), h('span', { class: 'ed-art-look-shape' }));
+      b.style.background = l.set.paper || '#111';
+      b.style.setProperty('--light', l.set.ink2 || l.set.ink || '#fff');
+      b.style.setProperty('--shape', l.set.ink || '#000');
+      return b;
+    });
+    const el = h('div', { class: 'ed-art-looks-wrap' }, h('div', { class: 'ctl-label' }, item.label || 'Colors'), h('div', { class: 'ed-art-looks' }, btns));
+    return custom(el, {
+      sync: (s) => {
+        const a = A(s);
+        item.looks.forEach((l, i) => btns[i].classList.toggle('active', keys.every((k) => l.set[k] === undefined || String(a[k]).toLowerCase() === String(l.set[k]).toLowerCase())));
+      },
+    });
+  }
+
   function controlsFor(item, st) {
     if (typeof item === 'object') {
+      if (item.looks) return [looksRow(item)];
       if (item.min === undefined) return [color(store, { path: `art.${item.k}`, label: item.label })];
       // A few named choices (Forward, Back, Both ways) stored as the numbers 0, 1, 2…
       if (item.options) return [segmented(store, { path: `art.${item.k}`, label: item.label, hint: item.hint, options: item.options.map((label, i) => ({ value: item.min + i * (item.step || 1), label })) })];

@@ -188,6 +188,40 @@ tn(13, 'bleach', 'Bleach bypass', { p1: 0.8, p2: 0.8 }, [P(1, 'Silver', 0, 1), P
 tn(14, 'twostrip', 'Two-strip color', { p1: 1, p2: 0.4 }, [P(1, 'Amount', 0, 1), P(2, 'Color', 0, 1)], { pro: true });
 tn(15, 'palettize', 'Palette', { p2: 0.2, colorMode: 'palette', palette: 'sweetie' }, ['palette', P(2, 'Smooth', 0, 1), 'size'], { palette: true });
 tn(16, 'negative', 'Negative', { p1: 0 }, [P(1, 'Film base', 0, 1, 'The orange cast of a real color negative')], { pro: true });
+// Dither wave: a ring of rainbow halftone dots that grows from one point across the picture.
+tn(18, 'ditherwave', 'Dither wave', { size: 18, p1: 1, p2: 0.32, p3: 0, p5: 0.5, p6: 0.85, paper: '#07080c', animSpeed: 1 }, [
+  { k: 'size', label: 'Dot size', min: 4, max: 60, step: 0.5 }, P(2, 'Ring width', 0, 1), P(1, 'Rainbow', 0, 1, 'At 0 the dots keep the picture’s own colors'),
+  { k: 'p3', label: 'The wave', min: 0, max: 1, step: 1, options: ['Passes over', 'Reveals'], hint: 'Reveals: only the background ahead of the ring, your picture behind it' },
+  P(5, 'Starts from across', 0, 1, 'Where the ring starts, as a pressed button would be'), P(6, 'Starts from down', 0, 1),
+  { k: 'paper', label: 'Background' },
+  { k: 'animSpeed', label: 'Speed', min: 0.1, max: 4, step: 0.05 }], { moves: true });
+// Aura: the subject as a soft dark shape with a light behind it that melts its edge into color.
+// Its ready colors: a light, the ground it falls on and the shape, on light grounds and dark ones.
+const AURA_COLORS = [
+  ['Amber', '#ff7a1a', '#d6d9dc', '#0b0c12'], ['Ember', '#ff3b1f', '#e9e3db', '#120a08'], ['Rose', '#ff3f8e', '#e6dfe2', '#100a10'],
+  ['Violet', '#8b5cff', '#dcdbe4', '#0b0a14'], ['Cobalt', '#2f5bff', '#d9dde3', '#080a14'], ['Mint', '#1fd6a0', '#dbe2de', '#08110f'],
+  ['Night blue', '#3f6dff', '#08090f', '#000000'], ['Ice', '#4fc3ff', '#0a0d12', '#000000'], ['Sunset', '#ff7a1a', '#0c0a09', '#000000'],
+  ['Magenta', '#ff3fa0', '#0d0810', '#000000'], ['Gold', '#ffc23d', '#0d0b07', '#000000'], ['Moon', '#e9edf2', '#0a0a0c', '#000000'],
+].map(([name, ink2, paper, ink]) => ({ name, set: { ink2, paper, ink } }));
+tn(17, 'aura', 'Aura', { size: 12, p1: 1, p2: 1, p3: 0, p4: 0.15, p5: 0.5, p6: 0.5, p7: 1, p8: 0, p9: 0.35, p10: 0.6, p11: 1, p12: 0, p13: 0, detail: 0.3, angle: -110, ink: '#0b0c12', ink2: '#ff7a1a', paper: '#d6d9dc', animSpeed: 0.5 }, [
+  { looks: AURA_COLORS, label: 'Colors' },
+  { k: 'p3', label: 'The shape is', min: 0, max: 2, step: 1, options: ['The subject', 'The dark parts', 'The light parts'], hint: 'The subject is found by an AI model in your browser (it downloads once). Until it is ready, and on a video, the picture’s light and dark are used' },
+  P(5, 'How much is shape', 0, 1, 'Move the line between the shape and what is behind it'),
+  P(4, 'Soft edge', 0, 1, 'How far out of focus the shape is'),
+  { k: 'angle', label: 'Light from', min: -180, max: 180, step: 1, hint: 'The side of the shape the light comes round: −90 is the top, 0 the right, 180 the left' },
+  P(1, 'Light size', 0, 1.5, 'How much of the shape’s edge the light reaches'), P(2, 'Light', 0, 1.5, 'How strong it is: stronger burns deeper into the shape'),
+  { k: 'ink2', label: 'Light color' },
+  { k: 'p12', label: 'The light', min: 0, max: 3, step: 1, options: ['Sways', 'Orbits', 'Pulses', 'Sweeps'], hint: 'How the light moves with Motion on: it sways along the edge, travels once round the subject, swells and fades in place, or swings from one side to the other' },
+  P(13, 'Sparks', 0, 1, 'Small lights that leave the lit edge and drift away. At 0 there are none'),
+  P(9, 'Glow outside', 0, 1, 'How far the light spills out past the shape. At 0 it stays inside the outline'),
+  P(10, 'Feather', 0, 1, 'How softly the glow outside fades out: low ends it sooner and firmer, high lets it trail off'),
+  P(11, 'Burn inside', 0, 1.5, 'How deep the light eats into the shape at its heart. At 0 only a thin band along the edge is lit'),
+  P(7, 'Rainbow', 0, 1, 'How far the light’s color travels round the color wheel as it dies into the shape: orange through red and violet to blue. At 0 it stays one color'),
+  { k: 'detail', label: 'Fade below', min: 0, max: 1, step: 0.01, hint: 'The shape goes out of focus and thins to a shadow toward the bottom' },
+  P(6, 'Lines', 0, 1, 'Fine screen lines and grit where the light dies into the shape'), 'size',
+  P(8, 'Show the picture', 0, 1, 'Your photo inside the shape, in place of one color'),
+  { k: 'ink', label: 'Shape' }, { k: 'paper', label: 'Background' },
+  { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true });
 
 // -------------------------------------------------------------------------------------- glitch
 const gl = (kind, id, name, set, ui, o) => add('glitch', 'glitch', kind, id, name, { size: 12, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0, animSpeed: 1, ...set }, [...ui, { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }, 'seed', ...TONE_UI], { moves: true, ...o });
@@ -250,6 +284,10 @@ wp(17, 'mirror', 'Mirror', { p1: 0, p2: 0, p5: 1 }, [
   P(6, 'Slide', 0, 1, 'Slide the picture toward or away from the fold'),
   P(5, 'Repeat', 1, 8, 'Fold it again and again, like a row of mirrors', 1)]);
 wp(18, 'prism', 'Prism', { p1: 0.5, p2: 0.3 }, [P(1, 'Spread', 0, 1.5), P(2, 'Glow', 0, 1), P(7, 'All one way', 0, 1, 'Spread out from the center, or all along the angle'), 'angle', ...CTR], { pro: true });
+wp(22, 'glasswave', 'Glass wave', { p1: 0.6, p2: 0.35, p3: 0.6, p5: 0.5, p6: 0.6, angle: 20, animSpeed: 1 }, [
+  P(1, 'Bend', 0, 1.5, 'How much the glass bends the picture under it'), P(2, 'Width', 0, 1), P(3, 'Color fringe', 0, 1.5, 'The picture’s colors pulled apart at the glass’s slopes'),
+  P(5, 'Liquid edge', 0, 1, 'The band’s edge leans and ripples'), P(6, 'Shine', 0, 1),
+  { k: 'angle', label: 'Travels toward', min: -180, max: 180, step: 1 }, { k: 'animSpeed', label: 'Speed', min: 0.1, max: 4, step: 0.05 }], { moves: true });
 wp(21, 'tunnel', 'Tunnel', { p1: 0.3, p2: 0 }, [P(1, 'Step', 0, 1), P(2, 'Twist', -1, 1), P(5, 'Darker inside', 0, 1), ...CTR], { pro: true });
 
 // ---------------------------------------------------------------------------------------- blur

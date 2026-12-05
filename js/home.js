@@ -51,9 +51,9 @@ const pause = (run, gen, ms) => new Promise((resolve) => setTimeout(() => resolv
 const TILE = { width: 720, height: 450 };
 
 // Quality steps down on devices that can't keep up: 2 full, 1 lighter, 0 lightest (the hero then
-// holds still). Measured from the time between frames while something is animating.
+// moves at a lower frame rate; it never stops). Measured from the time between frames while something is animating.
 const LEVELS = [
-  { tile: [400, 250], tileMs: 120, heroScale: 0.4, heroMs: Infinity },
+  { tile: [400, 250], tileMs: 120, heroScale: 0.4, heroMs: 66 },
   { tile: [480, 300], tileMs: 50, heroScale: 0.6, heroMs: 33 },
   { tile: [720, 450], tileMs: 32, heroScale: 1, heroMs: 0 },
 ];
@@ -168,8 +168,8 @@ function paintDrawn(canvas, id) {
 
 // Boxes that play a preset while they're on screen (about 30 frames a second each).
 const lives = new Set();
-function live(el, id, { paint, update, prepare = (s) => s, offset = 0, speed = 1, active = true } = {}) {
-  const t = { id, state: prepare(presetState(id)), paint, update, offset, speed, active, visible: false, last: 0, drawn: false };
+function live(el, id, { paint, update, prepare = (s) => s, offset = 0, speed = 1, active = true, every = 0 } = {}) {
+  const t = { id, state: prepare(presetState(id)), paint, update, offset, speed, active, every, visible: false, last: 0, drawn: false };
   t.setPreset = (next) => {
     t.id = next;
     t.state = prepare(presetState(next));
@@ -194,13 +194,16 @@ function renderLive(t, now) {
 
 // ---- Hero: a few showpiece presets, one after another
 
-const HERO = ['aura-phantom-arc', 'aurora-night', 'molten-silk', 'aura-galactic-bloom', 'sparko'];
+const HERO = ['storm-thunderhead', 'flame-opal-smoke', 'coast-heat-wave', 'flame-ember-signal', 'aura-neon-refraction'];
 // During a sale the hero shows warm black, crimson and gold ones instead (as many as HERO, so the dots stay).
 const SALE_HERO = ['hol-mulled-wine', 'molten-silk', 'ember-mirror', 'cosmic-molten-glow', 'hol-firework'].filter((id) => byId.has(id));
 const saleHeroIds = () => (SALE_HERO.length === HERO.length ? SALE_HERO : null);
 // A sale already known about (this visit, or the last one): start in its look, before /api/deal answers.
 const knownDeal = lastDeal();
 if (knownDeal?.everyone && saleHeroIds()) HERO.splice(0, HERO.length, ...saleHeroIds());
+// Day or night: the hero's backgrounds as light ones (and its words in ink), by a switch beside the dots.
+const NIGHT_HERO = [...HERO];
+const DAY_HERO = ['aqua-holo', 'butterfly-clip', 'holo-pearl', 'bubblegum', 'liquid-silver'].filter((id) => byId.has(id));
 const SLIDE_MS = 10000;
 const HERO_SPEED = 0.6; // calmer than the presets' own pace
 const heroEl = $('.hero');
@@ -228,8 +231,40 @@ function setupHero() {
     return b;
   });
   $('#hero-now').hidden = false;
+  setupHeroMode();
   showHero(0, true);
 }
+
+/** The switch between night and day backgrounds (kept for the next visit; not during a sale). */
+function setupHeroMode() {
+  const btn = $('#hero-mode');
+  if (!btn || DAY_HERO.length !== NIGHT_HERO.length) {
+    if (btn) btn.hidden = true;
+    return;
+  }
+  const set = (day, show) => {
+    if (document.documentElement.classList.contains('sale-on')) return;
+    document.documentElement.classList.toggle('hero-day', day);
+    btn.setAttribute('aria-pressed', String(day));
+    btn.setAttribute('aria-label', day ? 'Night backgrounds' : 'Day backgrounds');
+    HERO.splice(0, HERO.length, ...(day ? DAY_HERO : NIGHT_HERO));
+    hero.dots.forEach((d, i) => d.setAttribute('aria-label', byId.get(HERO[i]).name));
+    if (show) showHero(0);
+  };
+  let day = false;
+  try {
+    day = localStorage.getItem('hl-hero-day') === '1';
+  } catch { /* private mode */ }
+  if (day && !knownDeal?.everyone) set(true, false);
+  btn.addEventListener('click', () => {
+    day = !document.documentElement.classList.contains('hero-day');
+    try {
+      localStorage.setItem('hl-hero-day', day ? '1' : '0');
+    } catch { /* private mode */ }
+    set(day, true);
+  });
+}
+
 
 /** Show background i: the last frame stays underneath while the new one fades in over it. */
 function showHero(i, first = false) {
@@ -261,11 +296,11 @@ function showHero(i, first = false) {
 }
 
 /** Render a full-screen background at a resolution the device keeps up with; false if not laid out. */
-function renderFull(r, canvas, state, now, speed, offset) {
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
+function renderFull(r, canvas, state, now, speed, offset, scale = 1) {
+  const w = canvas.clientWidth || canvas.parentElement?.clientWidth || 0;
+  const h = canvas.clientHeight || canvas.parentElement?.clientHeight || 0;
   if (w < 2 || h < 2) return false;
-  let k = Math.min(1.5, window.devicePixelRatio || 1) * quality().heroScale;
+  let k = Math.min(1.5, window.devicePixelRatio || 1) * quality().heroScale * scale;
   k = Math.min(k, Math.sqrt(2.4e6 / (w * h)));
   const size = { width: Math.round(w * k), height: Math.round(h * k) };
   state.canvas.width = size.width;
@@ -301,6 +336,70 @@ function drawHero(now) {
     requestAnimationFrame(() => heroBg.classList.remove('swap'));
   }
   advanceHero(now);
+}
+
+/**
+ * The headline's last word, filled with a live background: the word is drawn into a canvas laid
+ * over it and the background kept only inside its letters. Without what it takes (letter spacing
+ * on a canvas), the word keeps its moving gradient.
+ */
+const WORD_PRESET = 'holographic';
+const WORD_PRESET_DAY = 'heat-map'; // (stronger, to stand on a light background)
+function setupLiveWord() {
+  const word = $('#hero-word');
+  if (!word || reduced || !byId.has(WORD_PRESET)) return;
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  const ctx = canvas.getContext('2d');
+  if (!ctx || !('letterSpacing' in ctx)) return;
+  // (Where the letters' baseline is: an empty box set on it.)
+  const probe = document.createElement('i');
+  probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+  const text = word.textContent;
+  word.append(probe, canvas);
+  let m = null;
+  const lay = () => {
+    const cs = getComputedStyle(word);
+    const r = word.getBoundingClientRect();
+    const size = parseFloat(cs.fontSize);
+    if (r.width < 2 || !size) return;
+    const pad = Math.ceil(size * 0.28);
+    const k = Math.min(2, window.devicePixelRatio || 1);
+    canvas.style.left = `${-pad}px`;
+    canvas.style.top = `${-pad}px`;
+    canvas.style.width = `${r.width + pad * 2}px`;
+    canvas.style.height = `${r.height + pad * 2}px`;
+    canvas.width = Math.round((r.width + pad * 2) * k);
+    canvas.height = Math.round((r.height + pad * 2) * k);
+    m = { k, x: (pad + parseFloat(cs.paddingLeft)) * k, y: (probe.getBoundingClientRect().top - r.top + pad) * k, font: `${cs.fontStyle} ${cs.fontWeight} ${size * k}px ${cs.fontFamily}`, spacing: `${(parseFloat(cs.letterSpacing) || 0) * k}px` };
+  };
+  lay();
+  new ResizeObserver(lay).observe(word);
+  document.fonts?.ready.then(lay);
+  const day = () => document.documentElement.classList.contains('hero-day') && byId.has(WORD_PRESET_DAY);
+  const t = live(word, day() ? WORD_PRESET_DAY : WORD_PRESET, {
+    speed: 1.4,
+    every: 50,
+    paint: (src) => {
+      if (!m) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.clearRect(0, 0, w, h);
+      // (The background fills the word's box; then only what lies inside the letters is kept.)
+      const s = Math.max(w / src.width, h / src.height);
+      ctx.drawImage(src, (w - src.width * s) / 2, (h - src.height * s) / 2, src.width * s, src.height * s);
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.font = m.font;
+      ctx.letterSpacing = m.spacing;
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#000';
+      ctx.fillText(text, m.x, m.y);
+      word.classList.add('live');
+    },
+  });
+  // (Day or night changes what fills it.)
+  $('#hero-mode')?.addEventListener('click', () => setTimeout(() => t.setPreset(day() ? WORD_PRESET_DAY : WORD_PRESET), 0));
 }
 
 function advanceHero(now) {
@@ -371,7 +470,7 @@ function tick(now) {
       continue;
     }
     busy = true;
-    if (now - t.last >= quality().tileMs) renderLive(t, now);
+    if (now - t.last >= Math.max(quality().tileMs, t.every)) renderLive(t, now);
   }
   if (busy) measure(now);
   wasBusy = busy;
@@ -1854,7 +1953,7 @@ async function heroIntro() {
   const els = $$('.intro');
   // Late (a slow phone or connection): the words have started coming in by themselves
   // (intro-late in css/home.css). Leave them to it: starting again would blink.
-  if (els.some((el) => getComputedStyle(el).opacity !== '0')) return;
+  if (els.some((el) => !el.matches('.hero-title') && getComputedStyle(el).opacity !== '0')) return;
   els.forEach((el, i) => {
     el.style.setProperty('--d', `${[0, 0.12, 0.32, 0.5, 0.66][i] ?? 0.7}s`);
     el.classList.add('in');
@@ -1912,7 +2011,7 @@ function setupEditShow() {
   if (!host) return;
   const go = () => {
     const show = createBeforeAfter({
-      more: '191 styles · 92 looks',
+      more: '194 styles · 97 looks',
       tryLabel: 'Try it in Edit',
       onTry: (it) => {
         track('home_editshow_try');
@@ -1990,7 +2089,11 @@ function start() {
   // The small tiles' renderer: set up before they're needed, so their first animated frame isn't a
   // slow one, but after the top of the page has drawn its first frame (two renderers starting at
   // once hold a slow phone for seconds).
-  Promise.race([heroFirstFrame, new Promise((r) => setTimeout(r, 2500))]).then(() => idle(() => tileRenderer()));
+  Promise.race([heroFirstFrame, new Promise((r) => setTimeout(r, 2500))]).then(() => idle(() => {
+    tileRenderer();
+    // (And then the live word in the headline.)
+    if (!document.documentElement.classList.contains('sale-on')) setupLiveWord();
+  }));
   heroIntro();
   setupHow();
   setupFeatures();

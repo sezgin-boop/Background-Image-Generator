@@ -179,7 +179,7 @@ export const COLOR_MODES = [
 export function artDefaults() {
   return {
     style: '', preset: '',
-    size: 12, detail: 0.5, amount: 1, angle: 0, seed: 0, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5, p5: 0.5, p6: 0.5, p7: 0.5, p8: 0.5,
+    size: 12, detail: 0.5, amount: 1, angle: 0, seed: 0, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0.5, p5: 0.5, p6: 0.5, p7: 0.5, p8: 0.5, p9: 0.5, p10: 0.5, p11: 0.5, p12: 0.5, p13: 0.5,
     bright: 0, contrast: 0, invert: false, sat: 1,
     colorMode: 'source', ink: '#ffffff', ink2: '#ff3b6b', paper: '#000000',
     palette: 'pico8', paletteColors: [], autoN: 8, map: 'ironbow', mapColors: [],
@@ -239,7 +239,11 @@ export const AREAS = [
 /** True when the style shows only in part of the picture. */
 export const areaOn = (art) => !!art && ((art.area !== 'all' && AREAS.some((a) => a.value === art.area)) || art.lights > 0 || art.markGlow > 0 || art.markSplit > 0 || art.areaFog > 0 || art.areaFall > 0);
 /** True when something needs to know how near each part of the picture is. */
-export const needsDepth = (art) => !!art && (art.area === 'subject' || art.area === 'background' || art.areaFog > 0 || art.areaFall > 0 || art.areaPara > 0);
+export const needsDepth = (art) => !!art && (art.area === 'subject' || art.area === 'background' || art.areaFog > 0 || art.areaFall > 0 || art.areaPara > 0 || auraFinds(art));
+/** True when the Aura style is to find its shape by itself: the subject, traced by the AI. */
+export function auraFinds(art) {
+  return !!art && art.style === 'aura' && !(art.p3 > 0.5);
+}
 /** The lights placed on the picture, as [[x, y]]. */
 export const lightPts = (art) => (art?.areaLights ? art.areaLights.split(';').map((p) => p.split(',').map(Number)).filter((p) => p.length === 2 && p.every(Number.isFinite)).slice(0, 4) : []);
 /** True when the style shows only in part of the picture by its place (not only by its light). */
