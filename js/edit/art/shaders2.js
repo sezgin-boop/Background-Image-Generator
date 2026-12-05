@@ -726,6 +726,7 @@ void main() {
  * 12 cross process, 13 bleach bypass, 14 two-strip color, 15 a palette, 16 negative.
  */
 const TONE = `
+uniform vec4 u_aura;       // Aura: the shape's middle (across, down, 0..1) and how far it spreads each way
 // The picture's light under a blur about r pixels wide: five taps of a small copy, which is smooth
 // where one tap of it shows its squares.
 float lumSoft(vec2 P, float r) {
@@ -826,48 +827,69 @@ void main() {
   } else if (k == 15) {
     col = nearestPal(mix(c, srcLod(P, lodOf(u_size * 0.3)), u_p.y));
   } else if (k == 17) {
-    // Aura: the subject as a soft, dark shape with colored light leaking round its edge, from
-    // blue through violet and magenta to orange and yellow, on a plain ground. The shape is the
-    // picture's dark parts (or its light ones, u_p.z); the light is that shape blurred wide, so it
-    // hugs the outline and fades away from it.
+    // Aura: the subject as a soft, dark shape with a light behind it, on a plain ground. The light
+    // is one soft round glow in one color (u_ink2), set just behind the shape's edge on the side
+    // "Light from" names (u_aura: the shape's middle and size, found from the picture), so the
+    // shape hides part of it and the rest leaks round: hot at its heart, fading outward. A thin
+    // rim of its opposite color runs round the far side of the shape. The shape is the picture's
+    // dark parts (or its light ones, u_p.z).
     float U = min(u_res.x, u_res.y);
     float sgn = u_p.z > 0.5 ? -1.0 : 1.0;
     float th = u_r.x;
-    float R = U * (0.02 + 0.11 * u_p.x);
     // How much of the shape lies under a blur as wide as r: 1 deep inside, 0 far outside.
     #define SHAPE_AT(r, w) (1.0 - smoothstep(-(w), (w), sgn * (lumSoft(P, (r)) - th)))
-    float edge = U * (0.004 + 0.05 * u_p.w);
-    float body = SHAPE_AT(edge, 0.04 + 0.12 * u_p.w);
-    // Warm on one side of the picture, cool on the other, with slow wandering between (mostly one
-    // or the other: violet and magenta only where the two meet). In motion the warm side travels
-    // round the shape.
+    float edge = U * (0.005 + 0.05 * u_p.w);
+    float body = SHAPE_AT(edge, 0.05 + 0.15 * u_p.w);
+    float near = SHAPE_AT(U * 0.035, 0.22);
+    float wide = SHAPE_AT(U * 0.1, 0.32);
+    // Small gaps inside the shape (an eye, a gap in the hair) close up: under a wide blur they are
+    // still deep inside it. The outline itself stays where it is.
+    body = max(body, smoothstep(0.62, 0.9, wide));
+    // The light sways a little along the edge, and breathes.
     float sp = max(u_time.z, 0.0);
-    float turn = u_q.z + lang(0.35 * sp);
+    float ang = u_q.z + 0.28 * sin(lang(0.5 * sp));
+    vec2 L = vec2(cos(ang), sin(ang));
+    vec2 mid = u_aura.xy * u_res;
+    vec2 reach = u_aura.zw * u_res;
+    vec2 at = mid + L * reach * 1.25;
+    float Rl = U * (0.1 + 0.34 * u_p.x) * (1.0 + 0.05 * sin(lang(1.1 * sp)));
+    float r = length(P - at) / Rl;
+    float glow = exp(-r * r * 1.6);
+    // Brighter where it grazes the shape, as light is where it comes round an edge.
+    glow *= 0.62 + 0.38 * wide;
+    vec3 light = u_ink2;
+    // Its opposite color, for the rim (orange gives blue, blue gives orange).
+    float mx = max(light.r, max(light.g, light.b)), mn = min(light.r, min(light.g, light.b));
+    vec3 rim = clamp((mx + mn) - light, 0.0, 1.0);
+    rim = mix(vec3(luma(rim)), rim, 1.3);
+    rim = mix(rim, rim * rim, 0.55);
+    // Its heart is hotter: the same color lifted (orange toward yellow), then nearly white.
+    vec3 hot = pow(light, vec3(0.42));
+    vec3 warm = mix(light, hot, smoothstep(0.3, 0.8, glow));
+    warm = mix(warm, vec3(1.0, 0.98, 0.92), smoothstep(0.78, 1.0, glow) * 0.45);
+    float aw = clamp(smoothstep(0.0, 0.62, glow) * u_p.y, 0.0, 1.0);
+    // The ground: a touch darker toward the corners.
     vec2 v = (P - u_res * 0.5) / U;
-    float side = dot(normalize(v + vec2(1e-4)), vec2(cos(turn), sin(turn))) * smoothstep(0.0, 0.35, length(v));
-    float wander = fbm(P / (U * 0.55) + u_q.w * 3.7 + vec2(cos(lang(0.2 * sp)), sin(lang(0.2 * sp))) * 0.35) - 0.5;
-    float warm = smoothstep(0.22, 0.78, 0.5 + 0.5 * side + 1.3 * wander);
-    // The light: the shape under wider and wider blurs. It reaches further on the warm side.
-    float near = SHAPE_AT(R * 0.45, 0.2);
-    float wide = SHAPE_AT(R, 0.3);
-    float far = SHAPE_AT(R * 2.4, 0.38);
-    float d = clamp(near * 0.3 + wide * 0.35 + far * (0.15 + 0.4 * warm), 0.0, 1.0);
-    // The hue also runs outward through the glow: red to yellow on the warm side, blue to violet on the cool.
-    float hue = 0.6 + 0.47 * warm + (d - 0.5) * mix(0.16, 0.22, warm) + u_r.z;
-    vec3 leak = hsv(hue, 0.95 - 0.25 * smoothstep(0.55, 1.0, d) * warm, 1.0);
-    leak = mix(leak, vec3(1.0, 0.96, 0.8), smoothstep(0.6, 1.0, d) * warm * 0.6);
-    float breathe = 1.0 + 0.1 * sin(lang(1.2 * sp) + wander * 6.0);
-    float ga = smoothstep(0.02, 0.45, d) * clamp(u_p.y * breathe, 0.0, 1.5);
-    col = mix(u_paper, leak, clamp(ga, 0.0, 1.0));
+    vec3 ground = u_paper * (1.0 - 0.08 * smoothstep(0.25, 0.95, length(v)));
+    // Everything dissolves into it toward the bottom (u_q.x).
+    float fade = 1.0 - u_q.x * smoothstep(1.0 - 0.8 * u_q.x, 1.0, P.y / u_res.y);
+    // The rim: close to the shape, away from the light; a little of it also fringes the light's far edge.
+    float away = 1.0 - smoothstep(0.0, 0.9, glow);
+    float ac = smoothstep(0.12, 0.5, near) * (1.0 - smoothstep(0.55, 0.97, near)) * away * u_r.z * 0.6;
+    warm = mix(warm, mix(warm, rim, 0.6), smoothstep(0.45, 0.08, glow) * u_r.z * wide);
+    col = ground;
+    col = mix(col, rim, clamp(ac * fade, 0.0, 1.0));
+    col = mix(col, warm, aw * fade);
     // The shape over it. Toward its edge it breaks into a fine screen of dots (u_r.y), so the
-    // light shows through, and the light spills a little way onto it.
+    // light shows through, and near the light the light spills onto it.
     float cellp = max(2.0, u_size * 0.4);
     vec2 f = fract(P / cellp) - 0.5;
     float dots = smoothstep(0.03, -0.03, length(f) - 0.74 * sqrt(clamp(body, 0.0, 1.0)));
-    float ba = mix(body, dots, u_r.y * (1.0 - smoothstep(0.75, 1.0, body)));
+    float ba = mix(body, dots, u_r.y * (1.0 - smoothstep(0.7, 1.0, body)));
     vec3 shape = mix(u_ink, c, u_r.w);
-    shape += leak * (1.0 - wide) * (0.2 + 0.45 * warm) * clamp(u_p.y, 0.0, 1.5) * (1.0 - u_r.w * 0.85) * (1.0 - luma(u_ink));
-    col = mix(col, shape, clamp(ba, 0.0, 1.0));
+    float spill = smoothstep(0.15, 0.9, glow) * (1.0 - smoothstep(0.35, 0.95, near)) * u_p.y;
+    shape = mix(shape, warm, clamp(spill * 0.7 * (1.0 - u_r.w * 0.6), 0.0, 1.0));
+    col = mix(col, shape, clamp(ba * mix(1.0, fade, 0.9), 0.0, 1.0));
     #undef SHAPE_AT
   } else {
     col = 1.0 - c;

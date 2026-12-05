@@ -286,8 +286,32 @@ export class Stylize {
       // part, split where the picture's own tones divide; "How much is shape" moves that split.
       const sp = this.split || { at: 0.45, rimDark: false };
       const light = art.p3 > 1.5 || (!(art.p3 > 0.5) && sp.rimDark);
+      const at = Math.min(0.95, Math.max(0.05, sp.at + ((art.p5 ?? 0.5) - 0.5) * (light ? -0.7 : 0.7)));
       this._f('u_p', art.p1, art.p2, light ? 1 : 0, art.p4);
-      this._f('u_r', Math.min(0.95, Math.max(0.05, sp.at + ((art.p5 ?? 0.5) - 0.5) * (light ? -0.7 : 0.7))), art.p6 ?? 0.5, art.p7 ?? 0.5, art.p8 ?? 0.5);
+      this._f('u_r', at, art.p6 ?? 0.5, art.p7 ?? 0.5, art.p8 ?? 0.5);
+      // Where the shape is and how far it spreads (its light sits just behind its edge): the
+      // middle of its pixels in the small copy, and their spread each way.
+      const key = `${light}:${at.toFixed(3)}`;
+      if (sp.Y && sp.key !== key) {
+        sp.key = key;
+        let n = 0;
+        let sx = 0;
+        let sy = 0;
+        let sxx = 0;
+        let syy = 0;
+        sp.Y.forEach((y, i) => {
+          if (y > at !== light) return;
+          const x = ((i % sp.side) + 0.5) / sp.side;
+          const r = (Math.floor(i / sp.side) + 0.5) / sp.side;
+          n++;
+          sx += x;
+          sy += r;
+          sxx += x * x;
+          syy += r * r;
+        });
+        sp.box = n > 8 ? [sx / n, sy / n, Math.sqrt(Math.max(0, sxx / n - (sx / n) ** 2)), Math.sqrt(Math.max(0, syy / n - (sy / n) ** 2))] : [0.5, 0.5, 0.2, 0.2];
+      }
+      this._f('u_aura', ...(sp.box || [0.5, 0.5, 0.2, 0.2]));
     } else {
       this._f('u_p', art.p1, art.p2, art.p3, art.p4);
       this._f('u_r', art.p5 ?? 0.5, art.p6 ?? 0.5, art.p7 ?? 0.5, art.p8 ?? 0.5);
@@ -431,7 +455,7 @@ export class Stylize {
       const r = Math.floor(i / side);
       if (x < 3 || r < 3 || x >= side - 3 || r >= side - 3) { rim += y; rimN++; } else if (x > side * 0.25 && x < side * 0.75 && r > side * 0.2 && r < side * 0.8) { mid += y; midN++; }
     });
-    this.split = { at: Math.min(0.85, Math.max(0.15, cut / 64)), rimDark: rim / Math.max(1, rimN) < mid / Math.max(1, midN) };
+    this.split = { at: Math.min(0.85, Math.max(0.15, cut / 64)), rimDark: rim / Math.max(1, rimN) < mid / Math.max(1, midN), Y, side };
     L.sort((a, b) => a - b);
     const lo = L[Math.floor(L.length * 0.05)];
     const hi = Math.max(L[Math.floor(L.length * 0.98)], lo + 0.15);

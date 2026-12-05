@@ -188,18 +188,20 @@ tn(13, 'bleach', 'Bleach bypass', { p1: 0.8, p2: 0.8 }, [P(1, 'Silver', 0, 1), P
 tn(14, 'twostrip', 'Two-strip color', { p1: 1, p2: 0.4 }, [P(1, 'Amount', 0, 1), P(2, 'Color', 0, 1)], { pro: true });
 tn(15, 'palettize', 'Palette', { p2: 0.2, colorMode: 'palette', palette: 'sweetie' }, ['palette', P(2, 'Smooth', 0, 1), 'size'], { palette: true });
 tn(16, 'negative', 'Negative', { p1: 0 }, [P(1, 'Film base', 0, 1, 'The orange cast of a real color negative')], { pro: true });
-// Aura: the subject as a soft dark shape with colored light leaking round its edge.
-tn(17, 'aura', 'Aura', { size: 12, p1: 0.8, p2: 1, p3: 0, p4: 0.5, p5: 0.5, p6: 0.5, p7: 0, p8: 0, angle: -60, ink: '#0c0c13', paper: '#d9dcdf', animSpeed: 0.5 }, [
+// Aura: the subject as a soft dark shape lit from behind, one light leaking round its edge.
+tn(17, 'aura', 'Aura', { size: 12, p1: 0.8, p2: 1, p3: 0, p4: 0.4, p5: 0.5, p6: 0.5, p7: 0.5, p8: 0, detail: 0.3, angle: -50, ink: '#0b0c12', ink2: '#ff7a1a', paper: '#d6d9dc', animSpeed: 0.5 }, [
   { k: 'p3', label: 'The shape is', min: 0, max: 2, step: 1, options: ['Found for you', 'The dark parts', 'The light parts'], hint: 'What becomes the shape the light leaks round: found from the picture, or its dark or its light parts' },
   P(5, 'How much is shape', 0, 1, 'More or less of the picture counts as the shape'),
-  P(4, 'Soft edge', 0, 1),
-  P(1, 'Glow size', 0, 1.5), P(2, 'Glow', 0, 1.5),
-  { k: 'angle', label: 'Warm side', min: -180, max: 180, step: 1, hint: 'Which side of the picture the orange light is on; the blue is opposite' },
-  P(7, 'Color shift', -0.5, 0.5, 'Turn every color of the light'),
+  P(4, 'Soft edge', 0, 1, 'A crisp outline, or one out of focus'),
+  { k: 'angle', label: 'Light from', min: -180, max: 180, step: 1, hint: 'The side of the shape the light leaks round' },
+  P(1, 'Light size', 0, 1.5), P(2, 'Light', 0, 1.5),
+  { k: 'ink2', label: 'Light color' },
+  P(7, 'Cool rim', 0, 1, 'A thin rim of the opposite color on the far side, and where the light dies away'),
+  { k: 'detail', label: 'Fade below', min: 0, max: 1, step: 0.01, hint: 'The shape and its light dissolve toward the bottom of the picture' },
   P(6, 'Dots', 0, 1, 'The shape’s edge breaks into fine dots'), 'size',
   P(8, 'Show the picture', 0, 1, 'The picture itself inside the shape, instead of one color'),
   { k: 'ink', label: 'Shape' }, { k: 'paper', label: 'Background' },
-  { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }, 'seed'], { moves: true });
+  { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true });
 
 // -------------------------------------------------------------------------------------- glitch
 const gl = (kind, id, name, set, ui, o) => add('glitch', 'glitch', kind, id, name, { size: 12, p1: 0.5, p2: 0.5, p3: 0.5, p4: 0, animSpeed: 1, ...set }, [...ui, { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }, 'seed', ...TONE_UI], { moves: true, ...o });
