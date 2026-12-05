@@ -7,7 +7,7 @@
 
 export const RELEASES = [
   {
-    id: '2026-12-05-aura-waves',
+    id: '2026-12-05-aura-waves-orbs',
     date: '2026-12-05',
     title: 'Aura: a light that melts your subject into color',
     summary: 'A new style in Edit turns the subject of a photo into a soft dark shape and puts a light behind it. Where the light comes round, the edge melts: nearly white, then yellow and orange, then red, violet and blue down into the dark. An AI model in your browser finds the subject, the light moves, and it comes in 12 ready colors.',
@@ -17,6 +17,12 @@ export const RELEASES = [
         short: 'Your subject as a soft silhouette, its edge burning from orange through violet to blue.',
         text: 'Open a photo in Edit, go to Stylize and pick Aura (under Color), or one of the five looks in the new Aura group of Presets: Silhouette (a dark shape on a light ground), Cut-out (your photo kept inside the shape), Night aura (a blue light on a dark ground), and Ember and Ice (Pro). The subject is found by an AI model that runs in your browser (it downloads once, about 27 MB; your photo stays on your device). Until it is ready, and on a video, the picture’s light and dark parts are used. In Tune, a row of 12 ready colors changes the light, the ground and the shape in one click: six on light grounds (Amber, Ember, Rose, Violet, Cobalt, Mint) and six on dark ones (Night blue, Ice, Sunset, Magenta, Gold, Moon). Then set the side the light comes from, its size and strength, and how the light spreads: Glow outside (how far it spills out past the subject), Feather (how softly that glow fades out) and Burn inside (how deep it eats into the shape). With Motion on, choose how the light moves: it sways along the edge, orbits once round the subject, pulses in place, or sweeps from side to side. Sparks adds small lights that leave the lit edge and drift away. Also Rainbow (how far the color travels round the wheel as it dies into the shape), fine screen lines, and a fade toward the bottom. With Motion on, the light sways along the edge and breathes; save it as a Loop (MP4) and it loops with no jump, ready to sit behind the headline of a website.',
         try: { type: 'link', href: '/edit?sample=statue&preset=aura-silhouette', label: 'Try Aura in Edit' },
+      },
+      {
+        icon: 'sparkles', tone: 'mono', title: 'Dot orbs',
+        short: 'Spheres drawn in dots that turn, ripple and hang like cloth.',
+        text: 'A new kind of background in the Studio, with eight presets in the new Dot orbs group (three of them Pro). Each orb is a sphere drawn only in dots that sit on its surface, so they crowd toward the rim and the far side shows through. Choose one, two or three orbs, round, rippling like water or hanging like cloth, and set the rows of dots, the dot size, the shading, the halo and the twinkle. They turn a whole number of times per loop, so the video loops with no jump. Made for AI, voice and tech pages.',
+        try: { type: 'preset', id: 'orbs-three-white', label: 'Open Three Orbs' },
       },
       {
         icon: 'sparkles', tone: 'blue', title: 'Glass wave',
@@ -1701,6 +1707,7 @@ const FEATURES = {
   dune: '2026-11-19',
   dither: '2026-11-02',
   linefield: '2026-11-08',
+  orbs: '2026-12-05',
   flame: '2026-11-12',
   blooms: '2026-11-08',
   onecolor: '2026-11-08',

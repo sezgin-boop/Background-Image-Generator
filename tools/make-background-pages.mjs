@@ -174,7 +174,7 @@ const MODE = {
   noise: ['flowing noise gradient', 'gradient'], sky: ['sky of drifting clouds', 'sky'], aurora: ['aurora', 'aurora'],
   flow: ['liquid flow gradient', 'liquid gradient'], retro: ['retro sunset gradient', 'retro gradient'], mist: ['misty mountain landscape', 'landscape'],
   watercolor: ['watercolor painting', 'watercolor'], silk: ['silk drape', 'silk'], skyline: ['city skyline at dusk', 'skyline'],
-  seascape: ['seascape', 'sea'], sheet: ['paper sheet', 'paper texture'], grunge: ['grunge texture', 'grunge texture'], analog: ['analog texture', 'analog texture'], dither: ['dither dot pattern', 'dither dots'], linefield: ['field of fine line strokes', 'line field'], blooms: ['dreamy photograph of blurred flowers', 'flower'], flame: ['soft grainy flame gradient', 'flame gradient'], paper: ['layered paper cut scene', 'paper cut'],
+  seascape: ['seascape', 'sea'], sheet: ['paper sheet', 'paper texture'], grunge: ['grunge texture', 'grunge texture'], analog: ['analog texture', 'analog texture'], dither: ['dither dot pattern', 'dither dots'], linefield: ['field of fine line strokes', 'line field'], orbs: ['dotted sphere', 'dot orb'], blooms: ['dreamy photograph of blurred flowers', 'flower'], flame: ['soft grainy flame gradient', 'flame gradient'], paper: ['layered paper cut scene', 'paper cut'],
   relief: ['sculpted light relief', '3D'], folds: ['gradient of flowing folds', 'gradient'], ocean: ['view of the ocean from above', 'ocean'],
   curves: ['gradient of curved bands', 'gradient'], pools: ['gradient of pooling light', 'gradient'], spiral: ['spiral gradient', 'gradient'],
   conic: ['conic gradient', 'gradient'],

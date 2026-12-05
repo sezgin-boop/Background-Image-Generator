@@ -67,8 +67,9 @@ const MODES = [
   { value: 'flame', label: 'Soft flame', desc: 'A soft flame, ribbons or a wave of light, melted like smoke', fresh: 'flame' },
   { value: 'dune', label: 'Dune', desc: 'Sand under wind: waves, a crest against the sky, dunes in mist', fresh: 'dune' },
   { value: 'storm', label: 'Storm', desc: 'Thunderclouds, lightning and rain, over a horizon or filling the sky', fresh: 'storm' },
+  { value: 'orbs', label: 'Dot orbs', desc: 'Spheres drawn in dots that turn, ripple or hang like cloth', fresh: 'orbs' },
 ];
-const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms', 'flame', 'dune', 'storm'];
+const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms', 'flame', 'dune', 'storm', 'orbs'];
 /** Modes whose colors are dots you place on the canvas. */
 const SPOT_MODES = ['mesh', 'flow', 'retro', 'watercolor'];
 

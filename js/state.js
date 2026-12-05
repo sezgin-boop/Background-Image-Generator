@@ -360,6 +360,8 @@ export function defaultState() {
     seascape: { horizon: 0.32, haze: 0.5, waves: 0.5, glints: 0, length: 0.5, angle: -25, softness: 0.5, washes: 0.6, speed: 1 },
     grunge: { surface: 'stained', scale: 0.5, contrast: 0.5, grain: 0.4, grit: 0.4, specks: 0.15, scratches: 0, relief: 0.3, light: 120, fade: 0, angle: 90, position: 0, burn: 0.2, detail: 0.5, warp: 0.4, speed: 1, glow: 0, lines: 0.5, turn: 0, spots: 0.3, drift: 1 },
     blooms: { layout: 'meadow', count: 6, size: 1, softness: 0.4, swirl: 0.3, drift: 1, petals: 8, stems: 0.8, tilt: 0.5, seed: 3, variety: 0.6, heart: 1, shiftX: 0, shiftY: 0, spread: 1, speed: 0, sway: 1, bokeh: 0.5 },
+    // Dot orbs: spheres drawn in dots on their surface, turning; round, rippling or hanging like cloth.
+    orbs: { count: 3, size: 0.17, rows: 24, dot: 0.3, spin: 1, tilt: 20, shape: 'trio', deform: 0.7, cx: 0.5, cy: 0.5, gap: 1.4, back: 0.5, light: 0.7, glow: 0.3, twinkle: 0.25, waves: 2 },
     linefield: { layout: 'waves', cell: 22, length: 0.75, weight: 2.2, intensity: 1, drift: 1, shiftX: 0, shiftY: 0, size: 1, bands: 3, bend: 1, contrast: 1, follow: 0.3, width: 1, glow: 1, cx: 0.5, cy: 0.5, rows: 1, jitter: 0, speed: 1 },
     // Dune: sand under wind (waves, a crest against the sky, layers in mist, ripples close up).
     dune: { layout: 'waves', size: 1, softness: 0.6, drift: 1, wind: 60, lines: 0.6, fine: 1, light: 60, seed: 3, height: 0.5, contrast: 1, sharp: 0.5, tone: 1, creep: 0, sand: 0, gust: 1, haze: 0, count: 2.2, bend: 1, flow: 1, veins: 0, shift: 0, sun: 0, sunX: 0.5, sunY: 0.3, sunSize: 0.12, faces: 0, spine: 0, valley: 0 },

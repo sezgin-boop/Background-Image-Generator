@@ -1164,6 +1164,12 @@ export function aiPrompt(state, m, target = 'image') {
       const shape = { plume: 'a soft flame rising like smoke', ribbons: 'liquid ribbons of light folding like marbled ink', wave: 'one glowing band of light along a slow wave', bloom: 'a soft glowing bloom of color', tongues: 'a glow rising in soft tongues of flame' }[k.layout] || 'a soft flame';
       return `an abstract blurred gradient: ${shape}, heavily out of focus with a bright core, a colored body and a wide halo melting into the ground, strong film grain, moody premium wallpaper`;
     })(),
+    orbs: (() => {
+      const k = state.style?.orbs || {};
+      const n = Math.round(k.count ?? 3);
+      const shape = { round: 'perfectly round', ripple: 'rippling like water', drape: 'hanging like draped cloth', trio: 'one round, one rippling, one draped like cloth' }[k.shape] || 'round';
+      return `${n === 1 ? 'a sphere' : `${n} spheres in a row`} drawn only in small dots that sit on the surface, ${shape}, the dots crowding toward the rim and the far side faintly visible through the near one, lit softly from the upper left, floating on a plain ground, minimal 3D point-cloud graphic`;
+    })(),
     linefield: (() => {
       const k = state.style?.linefield || {};
       const field = { waves: 'flowing along slow S-shaped waves, lit in broad diagonal bands', swirl: 'curving round a swirl like a vortex, lit in spiral arms', flow: 'following a soft noise flow field, lit in drifting clouds', burst: 'pointing out from a center like rays, lit in turning beams' }[k.layout] || 'following a flowing field';
