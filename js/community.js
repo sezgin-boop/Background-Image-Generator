@@ -53,6 +53,11 @@ export function avatarHtml(c, size = 32, cls = '') {
     : `<span class="cm-av cm-av-none ${cls}" style="${style}" aria-hidden="true">${esc(initials(c?.name))}</span>`;
 }
 
+/** A check after the name of Hueloop's own profile (@hueloop: the server marks it, nobody else can be). */
+export const officialMark = (c, size = 14) => (c?.official
+  ? `<span class="cm-official" title="Hueloop’s own" aria-label="Hueloop’s own"><svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 1.8 2.6 2.2 3.4-.4 1 3.3 3 1.7-1.4 3.2 1.4 3.2-3 1.7-1 3.3-3.4-.4-2.6 2.2-2.6-2.2-3.4.4-1-3.3-3-1.7L3.4 12 2 8.8l3-1.7 1-3.3 3.4.4z"/><path d="m7.9 12.3 2.7 2.7 5.6-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+  : '');
+
 /** A creator's links as a row of icon buttons (HTML). */
 export function linksHtml(links = {}, size = 15) {
   return SOCIAL.filter((s) => links[s.id]).map((s) => `<a class="cm-social cm-${s.id}" href="${esc(links[s.id])}" target="_blank" rel="noopener nofollow ugc" title="${esc(s.label)}" aria-label="${esc(s.label)}">${socialSvg(s.id, size)}</a>`).join('');

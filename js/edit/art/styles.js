@@ -188,6 +188,17 @@ tn(13, 'bleach', 'Bleach bypass', { p1: 0.8, p2: 0.8 }, [P(1, 'Silver', 0, 1), P
 tn(14, 'twostrip', 'Two-strip color', { p1: 1, p2: 0.4 }, [P(1, 'Amount', 0, 1), P(2, 'Color', 0, 1)], { pro: true });
 tn(15, 'palettize', 'Palette', { p2: 0.2, colorMode: 'palette', palette: 'sweetie' }, ['palette', P(2, 'Smooth', 0, 1), 'size'], { palette: true });
 tn(16, 'negative', 'Negative', { p1: 0 }, [P(1, 'Film base', 0, 1, 'The orange cast of a real color negative')], { pro: true });
+// Light code: the picture far out of focus, a colored light drifting over it, and flickering
+// characters only inside the light.
+tn(19, 'lightcode', 'Light code', { size: 34, p1: 0.55, p2: 1, p3: 0.5, p4: 0.75, p5: 0.42, p6: 0.36, p7: 0.5, p8: 0.5, detail: 0.85, ink: '#0b2142', animSpeed: 0.6 }, [
+  { k: 'size', label: 'Character size', min: 8, max: 60, step: 0.5 },
+  P(5, 'Light across', 0, 1, 'Where the light falls: put it on the face or the subject'), P(6, 'Light down', 0, 1),
+  P(1, 'Light size', 0, 1.5), P(2, 'Light', 0, 1.5, 'How strong the light is: stronger shows more characters'),
+  P(3, 'Fewer characters', 0, 1, 'How strong the light must be to show characters'),
+  P(7, 'Flicker', 0, 1, 'How often the characters change'), P(8, 'Dust', 0, 1),
+  { k: 'detail', label: 'Out of focus', min: 0, max: 1, step: 0.01 }, P(4, 'Picture', 0, 1, 'How much of your picture shows under the light'),
+  { k: 'ink', label: 'Ground' },
+  { k: 'animSpeed', label: 'Speed', min: 0, max: 4, step: 0.05 }], { moves: true });
 // Dither wave: a ring of rainbow halftone dots that grows from one point across the picture.
 tn(18, 'ditherwave', 'Dither wave', { size: 18, p1: 1, p2: 0.32, p3: 0, p5: 0.5, p6: 0.85, paper: '#07080c', animSpeed: 1 }, [
   { k: 'size', label: 'Dot size', min: 4, max: 60, step: 0.5 }, P(2, 'Ring width', 0, 1), P(1, 'Rainbow', 0, 1, 'At 0 the dots keep the picture’s own colors'),

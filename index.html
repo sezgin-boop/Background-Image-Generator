@@ -133,6 +133,7 @@
       <div class="hero-bg" id="hero-bg" aria-hidden="true">
         <canvas id="hero-prev"></canvas>
         <canvas id="hero-canvas"></canvas>
+        <video id="hero-video" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback></video>
         <div class="hero-scrim"></div>
       </div>
       <!-- During a sale (js/home.js saleHero): a glass "%" floating beside the headline, and the sale's
@@ -160,7 +161,7 @@
       </div>
       <div class="hero-now" id="hero-now" hidden>
         <div class="hero-now-text">
-          <span class="muted">Live now</span>
+          <span class="muted" id="hero-label">Live now</span>
           <b id="hero-name"></b>
           <a id="hero-open" href="/studio">Open in the studio <span aria-hidden="true">↗</span></a>
         </div>
@@ -508,7 +509,7 @@
         <div class="editshow-head reveal">
           <span class="eyebrow">New in Edit</span>
           <h2 id="stylize-h">Turn the light in your photo into letters, dots and streaks</h2>
-          <p>194 styles and 97 ready-made looks for photos and videos. The new Glow looks keep your photo and turn only its light into glowing letters, crosses, dots and long light trails. Drag the bar, pick a look, then try it on your own photo.</p>
+          <p>195 styles and 98 ready-made looks for photos and videos. The new Glow looks keep your photo and turn only its light into glowing letters, crosses, dots and long light trails. Drag the bar, pick a look, then try it on your own photo.</p>
         </div>
         <div id="edit-show" class="reveal"></div>
       </div>

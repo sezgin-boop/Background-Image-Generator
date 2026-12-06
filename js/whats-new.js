@@ -7,6 +7,31 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-06-soft-code',
+    date: '2026-12-06',
+    title: 'Soft code: a drifting light that turns your photo into flickering characters',
+    summary: 'A new moving look in Edit for website headers and covers: the photo goes far out of focus, a colored light drifts and breathes over it, and only inside the light does it turn into thin characters that flicker, with fine sparkling dust. Also: a new Blur the rest control, cleaner letters in every text style, and twelve new photos to try in Edit, some of them moving on the home page.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Soft code',
+        short: 'A drifting colored light with flickering characters inside it, over your photo out of focus.',
+        text: 'Open a photo or a video in Edit, go to Stylize and pick Soft code in the Glow group of Presets (the style is Light code, under Color). Your picture goes far out of focus and sinks into a deep blue; a colored light (orange at its edge, yellow and lime inside, pale cyan at its heart) drifts and breathes over it, and inside the light thin characters (+ = * / 2 t) flicker all the time, with fine sparkling dust. Put the light on the face or the subject with Light across and Light down, and set its size and strength, how many characters, how often they change, and the ground color. Save it as a Loop (MP4): it repeats with no jump, ready to sit behind the headline of a website.',
+        try: { type: 'link', href: '/edit?sample=neon&preset=soft-code', label: 'Try Soft code' },
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'Blur the rest, and cleaner letters',
+        short: 'Where a style doesn’t show, the picture can go out of focus.',
+        text: 'In Where it shows there is a new Blur the rest slider: where the style doesn’t show (outside its area, or off the lights), the picture goes soft, so the style is the only sharp thing. And every text style (ASCII, your own words, emoji) no longer draws a faint line round each letter at some sizes.',
+      },
+      {
+        icon: 'image', tone: 'pink', title: 'Twelve new photos to try',
+        short: 'Surreal, futuristic scenes to start from in Edit, and moving on the home page.',
+        text: 'Edit has twelve new photos to start from, first in the list (and under Samples in the top bar): a jellyfish city at night, a car sinking in a sea under a planet, stairs of light into the moon, a mirror monolith on salt flats, a whale over a lighthouse, rings of light, a door to the stars and more. On the home page, some of them now come between the live backgrounds with an Edit look on them, moving (choose day or night with the switch beside the dots), and Try it in Edit opens that photo with that look. They are on the community wall too, posted by Hueloop (@hueloop, with a check by its name): try any of their looks on your own photo.',
+        try: { type: 'link', href: '/edit?sample=jelly-city&preset=sky-letters', label: 'Try a new photo' },
+      },
+    ],
+  },
+  {
     id: '2026-12-05-aura-waves-home-5',
     date: '2026-12-05',
     title: 'Aura: a light that melts your subject into color',

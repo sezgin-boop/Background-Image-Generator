@@ -754,6 +754,7 @@ export class Stylize {
       this._f('u_area', ids[art.area] || 0, art.areaX, art.areaY, (art.areaAngle * Math.PI) / 180);
       // (The threshold is a place in the picture's own range of light, from its dark end to its light end.)
       this._f('u_rest', Math.min(1, Math.max(0, art.rest || 0)));
+      this._f('u_restSoft', Math.min(1, Math.max(0, art.restSoft || 0)));
       const [slo, shi] = this.span || [0, 1];
       this._f('u_area4', art.lights > 0 ? Math.max(0.001, slo + (shi - slo) * art.lights) : 0, 0.01 + (art.lightsSoft ?? 0.12) * 0.5 * (shi - slo), art.lightsFlip ? 1 : 0, Math.max(0, Math.log2(Math.max(1, size * 0.45))));
       this._f('u_area2', art.areaSize, art.areaSoft, art.areaFlip ? 1 : 0, showMask && (art.area === 'select' || art.area === 'paint') ? 1 : 0);

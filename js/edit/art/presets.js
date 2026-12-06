@@ -42,6 +42,9 @@ add('glow', 'glow-crosses', 'Glow crosses', 'plus', { ...OVER, lights: 0.45, bgA
 add('glow', 'light-dots', 'Light dots', 'halftone-color', { ...OVER, lights: 0.48, bgAmount: 0.5, size: 9, blend: 'screen', angle: 0, p1: 0.9, p2: 0.3, sat: 1.25, rest: 0.1, fxBloom: 0.3, fxBloomSize: 0.4 });
 add('glow', 'amber-leds', 'Amber LEDs', 'halftone', { invert: false, ink: '#ffb347', paper: '#030201', angle: 0, size: 15, p1: 0.95, p2: 0, detail: 0.25, bright: 0.1, contrast: 0.5, fxBloom: 0.85, fxBloomSize: 0.5, fxGlow: 0.35, fxVignette: 0.3 });
 add('glow', 'glow-ascii', 'Glow ASCII', 'ascii-color', { ...GLOW_CHARS, font: 'bold', size: 14, aspect: 0.72, match: 0.2, p1: 1.2, p2: 1, sat: 1.1, bright: 0.35, contrast: 0.2, cover: 0.06, paper: '#000000', fxBloom: 0.9, fxBloomSize: 0.55, fxGlow: 0.6, fxBright: 0.1, fxContrast: 0.15 });
+// Soft code: the photo far out of focus, a colored light drifting over it and flickering characters
+// only inside the light (the Light code style), after a website hero the owner shared (a video).
+add('glow', 'soft-code', 'Soft code', 'lightcode', { fxGrain: 0.1 });
 add('glow', 'sky-letters', 'Sky letters', 'ascii-color', { ...OVER, ...GLOW_CHARS, lights: 0.55, lightsSoft: 0.3, bgAmount: 0.7, rest: 0, size: 10, aspect: 0.8, match: 0.2, scatter: 0.35, coverage: 0.6, blend: 'screen', p2: 1, sat: 0.8, fxBloom: 0.25, fxGrain: 0.12 });
 add('glow', 'night-screen', 'Night screen', 'dream', { p1: 0.15, p2: 0.4, fxDots: 0.55, fxStreak: 0.4, fxStreakLen: 0.3, fxStreakAngle: 90, fxBloom: 0.35, fxChroma: 0.3, fxNoise: 0.1, fxSat: 1.3, fxBright: -0.1, fxVignette: 0.55 });
 add('glow', 'star-shower', 'Star shower', 'starfield', { ...OVER, lights: 0.5, colorMode: 'source', blend: 'lighter', coverage: 0.7, size: 13, p1: 1.2, rest: 0.45, fxStreak: 0.8, fxStreakLen: 0.5, fxStreakAngle: 115, fxStreakColor: 0.8, fxBloom: 0.5, fxBloomSize: 0.6 }, { pro: true });

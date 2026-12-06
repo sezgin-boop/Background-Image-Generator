@@ -3,6 +3,8 @@
 /* Shared marks (the studio has its own copies in css/style.css). */
 .cm-av { position: relative; display: inline-grid; place-items: center; flex: none; overflow: hidden; border-radius: 50%; background: hsl(var(--hue, 260) 70% 55%); color: #fff; font-family: var(--display); font-weight: 700; line-height: 1; letter-spacing: -0.02em; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); }
 .cm-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cm-official { display: inline-flex; flex: none; margin-left: 0.3em; color: #8b6cff; vertical-align: -0.12em; }
+.cm-official svg { display: block; filter: drop-shadow(0 1px 4px rgba(139, 108, 255, 0.45)); }
 .cm-av-none { background: radial-gradient(120% 120% at 20% 10%, hsl(calc(var(--hue, 260) + 40) 90% 70%), hsl(var(--hue, 260) 75% 52%) 55%, hsl(calc(var(--hue, 260) - 30) 70% 32%)); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
 .cm-pro { display: inline-block; padding: 2px 7px; border-radius: 7px; background: linear-gradient(135deg, #a78bfa, #ff5e8a); color: #fff; font: 700 10.5px/1.5 var(--font); letter-spacing: 0.05em; }
 .cm-chip { flex: none; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); font: 500 13.5px var(--font); cursor: pointer; white-space: nowrap; transition: background 0.15s, color 0.15s; }

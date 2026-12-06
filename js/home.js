@@ -19,6 +19,7 @@ import { icon } from './ui/dom.js';
 import { staticThumb } from './preset-thumbs.js';
 import { track } from './track.js';
 import { createBeforeAfter } from './ui/before-after.js';
+import { HERO_PHOTOS, heroPhoto, heroVideo, heroPoster, heroEditLink } from './hero-photos.js';
 
 markPro(); // members don't see the PRO badges
 
@@ -194,22 +195,33 @@ function renderLive(t, now) {
 
 // ---- Hero: a few showpiece presets, one after another
 
-const HERO = ['storm-thunderhead', 'flame-opal-smoke', 'coast-heat-wave', 'flame-ember-signal', 'aura-neon-refraction'];
-// During a sale the hero shows warm black, crimson and gold ones instead (as many as HERO, so the dots stay).
+// Between them, photo slides: one of Edit's sample photos with an Edit look on it, moving (a video
+// loop made ahead of time: js/hero-photos.js). Their ids in the lists start with "photo:".
+const PHOTO = 'photo:';
+const photoOf = (id) => (id.startsWith(PHOTO) ? heroPhoto(id.slice(PHOTO.length)) : null);
+const slideName = (id) => photoOf(id)?.name || byId.get(id).name;
+/** The presets with the photos (day or night ones) taking turns with them. */
+function withPhotos(ids, day) {
+  const photos = HERO_PHOTOS.filter((p) => !!p.day === day).map((p) => PHOTO + p.id);
+  return ids.flatMap((id, i) => (photos[i] ? [id, photos[i]] : [id]));
+}
+// Day or night: the hero's backgrounds as light ones (and its words in ink), by a switch beside the dots.
+const NIGHT_HERO = withPhotos(['storm-thunderhead', 'flame-opal-smoke', 'coast-heat-wave', 'flame-ember-signal', 'aura-neon-refraction'], false);
+const DAY_HERO = withPhotos(['aqua-holo', 'butterfly-clip', 'holo-pearl', 'bubblegum', 'liquid-silver'].filter((id) => byId.has(id)), true);
+const HERO = [...NIGHT_HERO];
+// During a sale the hero shows warm black, crimson and gold ones instead (no photos then).
 const SALE_HERO = ['hol-mulled-wine', 'molten-silk', 'ember-mirror', 'cosmic-molten-glow', 'hol-firework'].filter((id) => byId.has(id));
-const saleHeroIds = () => (SALE_HERO.length === HERO.length ? SALE_HERO : null);
+const saleHeroIds = () => (SALE_HERO.length >= 3 ? SALE_HERO : null);
 // A sale already known about (this visit, or the last one): start in its look, before /api/deal answers.
 const knownDeal = lastDeal();
 if (knownDeal?.everyone && saleHeroIds()) HERO.splice(0, HERO.length, ...saleHeroIds());
-// Day or night: the hero's backgrounds as light ones (and its words in ink), by a switch beside the dots.
-const NIGHT_HERO = [...HERO];
-const DAY_HERO = ['aqua-holo', 'butterfly-clip', 'holo-pearl', 'bubblegum', 'liquid-silver'].filter((id) => byId.has(id));
 const SLIDE_MS = 10000;
 const HERO_SPEED = 0.6; // calmer than the presets' own pace
 const heroEl = $('.hero');
 const heroBg = $('#hero-bg');
 const heroCanvas = $('#hero-canvas');
-const hero = { r: null, i: 0, state: null, start: 0, last: 0, drawn: false, covered: false, fadeIn: false, dots: [] };
+const heroVid = $('#hero-video');
+const hero = { r: null, i: 0, state: null, photo: null, start: 0, last: 0, drawn: false, covered: false, fadeIn: false, dots: [] };
 let heroReady;
 const heroFirstFrame = new Promise((resolve) => (heroReady = resolve));
 
@@ -220,25 +232,31 @@ function setupHero() {
     document.documentElement.classList.add('no-gl');
     return;
   }
-  const dots = $('#hero-dots');
-  hero.dots = HERO.map((id, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('role', 'tab');
-    b.setAttribute('aria-label', byId.get(id).name);
-    b.addEventListener('click', () => showHero(i));
-    dots.append(b);
-    return b;
-  });
+  setHeroDots();
   $('#hero-now').hidden = false;
   setupHeroMode();
   showHero(0, true);
 }
 
+/** One dot for each background in the list (again when the list changes: day, night, a sale). */
+function setHeroDots() {
+  const dots = $('#hero-dots');
+  dots.replaceChildren();
+  hero.dots = HERO.map((id, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-label', slideName(id));
+    b.addEventListener('click', () => showHero(i));
+    dots.append(b);
+    return b;
+  });
+}
+
 /** The switch between night and day backgrounds (kept for the next visit; not during a sale). */
 function setupHeroMode() {
   const btn = $('#hero-mode');
-  if (!btn || DAY_HERO.length !== NIGHT_HERO.length) {
+  if (!btn || !DAY_HERO.length) {
     if (btn) btn.hidden = true;
     return;
   }
@@ -248,7 +266,7 @@ function setupHeroMode() {
     btn.setAttribute('aria-pressed', String(day));
     btn.setAttribute('aria-label', day ? 'Night backgrounds' : 'Day backgrounds');
     HERO.splice(0, HERO.length, ...(day ? DAY_HERO : NIGHT_HERO));
-    hero.dots.forEach((d, i) => d.setAttribute('aria-label', byId.get(HERO[i]).name));
+    setHeroDots();
     if (show) showHero(0);
   };
   let day = false;
@@ -269,30 +287,74 @@ function setupHeroMode() {
 /** Show background i: the last frame stays underneath while the new one fades in over it. */
 function showHero(i, first = false) {
   hero.i = (i + HERO.length) % HERO.length;
-  if (!first && hero.drawn) {
+  const id = HERO[hero.i];
+  const photo = photoOf(id);
+  // From one live background to the next: the last frame stays underneath while the new one fades
+  // in. (From a photo, the video fades out over the new one instead.)
+  if (!first && hero.drawn && !hero.photo && !photo) {
     const prev = $('#hero-prev');
     prev.width = heroCanvas.width;
     prev.height = heroCanvas.height;
     prev.getContext('2d').drawImage(heroCanvas, 0, 0);
     heroBg.classList.add('swap');
   }
-  const id = HERO[hero.i];
-  hero.state = presetState(id);
   hero.start = performance.now();
-  hero.drawn = false;
-  hero.fadeIn = true;
-  $('#hero-name').textContent = byId.get(id).name;
-  $('#hero-open').href = studioLink(id);
-  // "Start creating" opens the studio on the background you are looking at.
+  hero.photo = photo;
+  if (photo) {
+    showHeroPhoto(photo);
+  } else {
+    hideHeroPhoto();
+    hero.state = presetState(id);
+    hero.drawn = false;
+    hero.fadeIn = true;
+  }
+  $('#hero-label').textContent = photo ? `Made in Edit · ${photo.lookName}` : 'Live now';
+  $('#hero-name').textContent = slideName(id);
+  const open = $('#hero-open');
+  open.href = photo ? heroEditLink(photo) : studioLink(id);
+  open.firstChild.textContent = photo ? 'Try it in Edit ' : 'Open in the studio ';
+  // "Start creating" opens the studio on the live background you are looking at (or saw last).
   const start = $('#hero-start');
-  if (start) start.href = studioLink(id);
+  if (start && !photo) start.href = studioLink(id);
   hero.dots.forEach((d, j) => {
     d.setAttribute('aria-selected', String(j === hero.i));
     d.style.setProperty('--fill', j < hero.i ? 1 : 0);
   });
-  // Meanwhile the one after this starts building its shaders, so each change is smooth.
-  if (!first) setTimeout(() => hero.r?.warm(presetState(HERO[(hero.i + 1) % HERO.length])), 1500);
+  // Meanwhile the next live one starts building its shaders, and the next photo's first frame
+  // loads, so each change is smooth.
+  if (!first) setTimeout(() => warmHero(hero.i + 1), 1500);
   wake();
+}
+
+/** Get background i ready: a live one's shaders, a photo's first frame. */
+function warmHero(i) {
+  const id = HERO[(i + HERO.length) % HERO.length];
+  const photo = photoOf(id);
+  if (photo) new Image().src = heroPoster(photo);
+  else hero.r?.warm(presetState(id));
+}
+
+/** A photo slide: its video over the live background (which stops drawing meanwhile). */
+let heroVidTimer = 0;
+function showHeroPhoto(p) {
+  if (!heroVid) return;
+  clearTimeout(heroVidTimer);
+  if (heroVid.dataset.id !== p.id) {
+    heroVid.dataset.id = p.id;
+    heroVid.poster = heroPoster(p);
+    heroVid.src = heroVideo(p);
+  }
+  heroVid.currentTime = 0;
+  heroBg.classList.add('photo');
+  if (!reduced && !hero.covered) heroVid.play().catch(() => {});
+}
+
+function hideHeroPhoto() {
+  if (!heroVid || !heroBg.classList.contains('photo')) return;
+  heroBg.classList.remove('photo');
+  // Stop it once it has faded out.
+  clearTimeout(heroVidTimer);
+  heroVidTimer = setTimeout(() => heroVid.pause(), 1600);
 }
 
 /** Render a full-screen background at a resolution the device keeps up with; false if not laid out. */
@@ -311,6 +373,7 @@ function renderFull(r, canvas, state, now, speed, offset, scale = 1) {
 
 function drawHero(now) {
   if (!hero.r || !hero.state || hero.covered) return;
+  if (hero.photo) return advanceHero(now);
   if (hero.drawn && now - hero.last < quality().heroMs) return advanceHero(now);
   try {
     if (!renderFull(hero.r, heroCanvas, hero.state, now, HERO_SPEED, 0.1)) return;
@@ -325,7 +388,7 @@ function drawHero(now) {
     // at once. Only that one: building the versions with every feature made phones (and the first
     // visit, before the browser keeps built shaders) stutter.
     const r = hero.r;
-    const next = HERO[(hero.i + 1) % HERO.length];
+    const next = HERO.slice(hero.i + 1).concat(HERO).find((x) => !photoOf(x));
     setTimeout(() => r?.warm(presetState(next)), 1200);
   }
   hero.drawn = true;
@@ -492,6 +555,7 @@ function onScroll() {
   const covered = hp >= 0.995;
   if (covered !== hero.covered) {
     hero.covered = covered;
+    if (hero.photo && heroVid && !reduced) covered ? heroVid.pause() : heroVid.play().catch(() => {});
     wake();
   }
   if (!reduced) {
@@ -1794,8 +1858,10 @@ function saleHero(deal) {
   const ids = saleHeroIds();
   if (ids && HERO[0] !== ids[0]) {
     HERO.splice(0, HERO.length, ...ids);
-    hero.dots.forEach((d, i) => d.setAttribute('aria-label', byId.get(HERO[i]).name));
-    if (hero.r) showHero(0);
+    if (hero.r) {
+      setHeroDots();
+      showHero(0);
+    }
   }
 }
 
@@ -2011,7 +2077,7 @@ function setupEditShow() {
   if (!host) return;
   const go = () => {
     const show = createBeforeAfter({
-      more: '194 styles · 97 looks',
+      more: '195 styles · 98 looks',
       tryLabel: 'Try it in Edit',
       onTry: (it) => {
         track('home_editshow_try');

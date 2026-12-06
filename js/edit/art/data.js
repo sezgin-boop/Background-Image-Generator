@@ -189,6 +189,8 @@ export function artDefaults() {
     lights: 0, lightsSoft: 0.12, lightsFlip: false, lift: 0,
     // Darken the rest: where the style doesn't show (outside its area, off the lights), the picture is this much darker.
     rest: 0,
+    // Blur the rest: there it is also out of focus, by this much.
+    restSoft: 0,
     // Marks over what is behind them: how they are laid on, how see-through, how many of the cells get one, and how soft a blurred picture behind is.
     blend: 'normal', markOpacity: 1, coverage: 1, bgSoft: 0.86,
     // Glow and color fringes on the marks alone (not on the picture behind them).

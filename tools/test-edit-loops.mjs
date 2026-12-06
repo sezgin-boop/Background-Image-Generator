@@ -105,7 +105,7 @@ await browser.close();
 server.close();
 
 // Made of noise that is new every frame (or every tick): one frame doesn't lead into the next.
-const NOISY = /shimmer|reveal|static|vhs|badtv|hologram|nightvision|datamosh|brokenblocks|rgbsplit|slices|bitcrush|fxGlitch|fxJitter|fxFlicker/;
+const NOISY = /lightcode|shimmer|reveal|static|vhs|badtv|hologram|nightvision|datamosh|brokenblocks|rgbsplit|slices|bitcrush|fxGlitch|fxJitter|fxFlicker/;
 let failed = errors.length;
 for (const e of errors) console.log(`FAIL  ${e}`);
 for (const r of results) {

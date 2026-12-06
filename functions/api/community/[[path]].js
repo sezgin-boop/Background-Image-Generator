@@ -24,11 +24,15 @@
 //   GET    /api/community/review             newest, reported and hidden (stats key)
 //   POST   /api/community/review             {id, action: remove|restore|delete} or {handle, action: hide|unhide} (stats key)
 //
+// Hueloop's own profile and posts (js/community-official.js) are put on the wall once each, the first
+// time the community is used after they are added (seedOfficial, with the site's files: ASSETS).
+//
 // Settings: DB (shared with accounts) and STATS_KEY (functions/api/stats.js) for reviewing.
 
 import { json, fromOwnSite } from '../license.js';
 import { ready, currentUser, throttled } from '../account/[[path]].js';
 import { sameKey } from '../stats.js';
+import { OFFICIAL, OFFICIAL_POSTED, OFFICIAL_POSTS } from '../../../js/community-official.js';
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS creators (
@@ -46,6 +50,8 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS community_user ON community (user_id, created)',
   'CREATE TABLE IF NOT EXISTS community_likes (preset_id TEXT NOT NULL, user_id TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (preset_id, user_id))',
   'CREATE TABLE IF NOT EXISTS community_reports (preset_id TEXT NOT NULL, user_id TEXT NOT NULL, reason TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (preset_id, user_id))',
+  // Hueloop's own posts already put on the wall (so one taken down stays down).
+  'CREATE TABLE IF NOT EXISTS community_seeded (id TEXT PRIMARY KEY, created INTEGER NOT NULL)',
 ];
 let schemaReady = null;
 export function readyCommunity(db) {
@@ -54,6 +60,40 @@ export function readyCommunity(db) {
     throw e;
   });
   return schemaReady;
+}
+
+/** Hueloop's profile (@hueloop, a handle nobody else can take) and each of its posts
+ * (js/community-official.js), put on the wall once: a post taken down or deleted on /stats isn't put
+ * back. Their pictures are the site's own files, read through the ASSETS binding and kept in the
+ * database like a shared picture, so the wall (and an older copy of this code) shows them as any. */
+let officialDone = false;
+async function seedOfficial(db, env, url) {
+  if (officialDone || !env.ASSETS) return;
+  const file = async (path) => {
+    const res = await env.ASSETS.fetch(new URL(path, url));
+    if (!res.ok) throw new Error(`${path}: ${res.status}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { mime: res.headers.get('Content-Type')?.split(';')[0] || 'image/webp', b64: btoa(bin) };
+  };
+  const done = new Set(((await db.prepare('SELECT id FROM community_seeded').all()).results || []).map((r) => r.id));
+  if (!(await db.prepare('SELECT 1 FROM creators WHERE user_id = ?').bind(OFFICIAL.userId).first())) {
+    const av = await file(OFFICIAL.avatar);
+    await db.prepare('INSERT OR IGNORE INTO creators (user_id, handle, name, bio, links, avatar, avatar_mime, hue, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(OFFICIAL.userId, OFFICIAL.handle, OFFICIAL.name, OFFICIAL.bio, JSON.stringify(OFFICIAL.links), av.b64, av.mime, hueOf(OFFICIAL.handle), OFFICIAL_POSTED, OFFICIAL_POSTED).run();
+  }
+  for (const [i, p] of OFFICIAL_POSTS.entries()) {
+    if (done.has(p.id)) continue;
+    const pic = await file(p.pic);
+    const at = OFFICIAL_POSTED - i * 60e3; // a minute apart, so the wall keeps their order
+    await db.batch([
+      db.prepare('INSERT OR IGNORE INTO community (id, user_id, created, updated, name, description, tag, base, pro, motion, data, thumb, thumb_mime, w, h) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)')
+        .bind(p.id, OFFICIAL.userId, at, at, p.name, p.description, MADE, p.base, p.pro ? 1 : 0, p.data, pic.b64, pic.mime, p.w, p.h),
+      db.prepare('INSERT OR IGNORE INTO community_seeded (id, created) VALUES (?, ?)').bind(p.id, Date.now()),
+    ]);
+  }
+  officialDone = true;
 }
 
 const MAX_THUMB = 420 * 1024; // base64 characters: a picture of about 300 KB
@@ -130,13 +170,13 @@ function creatorOut(c) {
   } catch {
     links = {};
   }
-  return { handle: c.handle, name: c.name, bio: c.bio, links, avatar: !!c.avatar, hue: c.hue, since: c.created, v: c.updated };
+  return { handle: c.handle, name: c.name, bio: c.bio, links, avatar: !!c.avatar, hue: c.hue, since: c.created, v: c.updated, ...(c.handle === OFFICIAL.handle ? { official: true } : {}) };
 }
 function presetOut(p, c) {
   return {
     id: p.id, name: p.name, description: p.description, tag: p.tag, base: p.base, pro: !!p.pro, motion: !!p.motion,
     w: p.w, h: p.h, likes: p.likes, uses: p.uses, created: p.created, updated: p.updated,
-    creator: c ? { handle: c.handle, name: c.name, avatar: !!c.avatar, hue: c.hue, v: c.updated } : null,
+    creator: c ? { handle: c.handle, name: c.name, avatar: !!c.avatar, hue: c.hue, v: c.updated, ...(c.handle === OFFICIAL.handle ? { official: true } : {}) } : null,
   };
 }
 const LIST_FIELDS = 'p.id, p.name, p.description, p.tag, p.base, p.pro, p.motion, p.w, p.h, p.likes, p.uses, p.created, p.updated, c.handle, c.name AS c_name, c.avatar != \'\' AS c_avatar, c.hue AS c_hue, c.updated AS c_updated';
@@ -397,6 +437,8 @@ export async function onRequest({ request, env, params }) {
   await ready(db);
   await readyCommunity(db);
   const url = new URL(request.url);
+  // (A picture that can't be read now is tried again on a later request.)
+  await seedOfficial(db, env, url).catch((e) => console.warn('Hueloop posts not added yet', e));
 
   if (method === 'GET') {
     if (route === '') return list(db, url);
