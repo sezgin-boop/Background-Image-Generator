@@ -10,7 +10,7 @@ export const RELEASES = [
     id: '2026-12-06-soft-code',
     date: '2026-12-06',
     title: 'Soft code: a drifting light that turns your photo into flickering characters',
-    summary: 'A new moving look in Edit for website headers and covers: the photo goes far out of focus, a colored light drifts and breathes over it, and only inside the light does it turn into thin characters that flicker, with fine sparkling dust. Also: a new Blur the rest control, and cleaner letters in every text style.',
+    summary: 'A new moving look in Edit for website headers and covers: the photo goes far out of focus, a colored light drifts and breathes over it, and only inside the light does it turn into thin characters that flicker, with fine sparkling dust. Also: a new Blur the rest control, cleaner letters in every text style, and twelve new photos to try in Edit, some of them moving on the home page.',
     items: [
       {
         icon: 'sparkles', tone: 'violet', title: 'Soft code',
@@ -22,6 +22,12 @@ export const RELEASES = [
         icon: 'sliders', tone: 'blue', title: 'Blur the rest, and cleaner letters',
         short: 'Where a style doesn’t show, the picture can go out of focus.',
         text: 'In Where it shows there is a new Blur the rest slider: where the style doesn’t show (outside its area, or off the lights), the picture goes soft, so the style is the only sharp thing. And every text style (ASCII, your own words, emoji) no longer draws a faint line round each letter at some sizes.',
+      },
+      {
+        icon: 'image', tone: 'pink', title: 'Twelve new photos to try',
+        short: 'Surreal, futuristic scenes to start from in Edit, and moving on the home page.',
+        text: 'Edit has twelve new photos to start from, first in the list (and under Samples in the top bar): a jellyfish city at night, a car sinking in a sea under a planet, stairs of light into the moon, a mirror monolith on salt flats, a whale over a lighthouse, rings of light, a door to the stars and more. On the home page, some of them now come between the live backgrounds with an Edit look on them, moving (choose day or night with the switch beside the dots), and Try it in Edit opens that photo with that look.',
+        try: { type: 'link', href: '/edit?sample=jelly-city&preset=sky-letters', label: 'Try a new photo' },
       },
     ],
   },
