@@ -26,7 +26,7 @@ export const RELEASES = [
       {
         icon: 'image', tone: 'pink', title: 'Twelve new photos to try',
         short: 'Surreal, futuristic scenes to start from in Edit, and moving on the home page.',
-        text: 'Edit has twelve new photos to start from, first in the list (and under Samples in the top bar): a jellyfish city at night, a car sinking in a sea under a planet, stairs of light into the moon, a mirror monolith on salt flats, a whale over a lighthouse, rings of light, a door to the stars and more. On the home page, some of them now come between the live backgrounds with an Edit look on them, moving (choose day or night with the switch beside the dots), and Try it in Edit opens that photo with that look.',
+        text: 'Edit has twelve new photos to start from, first in the list (and under Samples in the top bar): a jellyfish city at night, a car sinking in a sea under a planet, stairs of light into the moon, a mirror monolith on salt flats, a whale over a lighthouse, rings of light, a door to the stars and more. On the home page, some of them now come between the live backgrounds with an Edit look on them, moving (choose day or night with the switch beside the dots), and Try it in Edit opens that photo with that look. They are on the community wall too, posted by Hueloop (@hueloop, with a check by its name): try any of their looks on your own photo.',
         try: { type: 'link', href: '/edit?sample=jelly-city&preset=sky-letters', label: 'Try a new photo' },
       },
     ],

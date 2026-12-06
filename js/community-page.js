@@ -5,7 +5,7 @@
 // opens it there with its creator's bar. The server is functions/api/community.
 
 import {
-  COMMUNITY_TAGS, tagLabel, imgUrl, avatarHtml, linksHtml, count, ago, communityGet, creatorUrl, presetUrl, studioUrl, escapeHtml as esc,
+  COMMUNITY_TAGS, tagLabel, imgUrl, avatarHtml, linksHtml, count, ago, communityGet, creatorUrl, presetUrl, studioUrl, officialMark, escapeHtml as esc,
 } from './community.js';
 import { track } from './track.js';
 
@@ -35,7 +35,7 @@ function madeCard(p, { creator = true } = {}) {
       <span class="cmp-made-try"><span>Try this look</span></span>
     </a>
     <div class="cmp-made-row">
-      ${creator && p.creator ? `<a class="cmp-card-by" href="${creatorUrl(p.creator.handle)}">${avatarHtml(p.creator, 20)}<span>by @${esc(p.creator.handle)}</span></a>` : `<span class="cmp-card-by muted">${esc(p.name)}</span>`}
+      ${creator && p.creator ? `<a class="cmp-card-by" href="${creatorUrl(p.creator.handle)}">${avatarHtml(p.creator, 20)}<span>by @${esc(p.creator.handle)}</span>${officialMark(p.creator, 13)}</a>` : `<span class="cmp-card-by muted">${esc(p.name)}</span>`}
       <span class="cmp-likes">${heart(13)}${count(p.likes)}</span>
     </div>
   </article>`;
@@ -53,7 +53,7 @@ function card(p, { creator = true } = {}) {
     <div class="cmp-card-row">
       <div class="cmp-card-text">
         <a class="cmp-card-name" href="${presetUrl(p.id)}">${esc(p.name)}</a>
-        ${creator && p.creator ? `<a class="cmp-card-by" href="${creatorUrl(p.creator.handle)}">${avatarHtml(p.creator, 20)}<span>${esc(p.creator.name)}</span></a>` : `<span class="cmp-card-by muted">${esc(tagLabel(p.tag))} · ${count(p.uses)} uses</span>`}
+        ${creator && p.creator ? `<a class="cmp-card-by" href="${creatorUrl(p.creator.handle)}">${avatarHtml(p.creator, 20)}<span>${esc(p.creator.name)}</span>${officialMark(p.creator, 13)}</a>` : `<span class="cmp-card-by muted">${esc(tagLabel(p.tag))} · ${count(p.uses)} uses</span>`}
       </div>
       <span class="cmp-likes">${heart(13)}${count(p.likes)}</span>
     </div>
@@ -214,7 +214,7 @@ async function home() {
       $('#cmp-creators').hidden = false;
       $('#cmp-creator-row').innerHTML = creators.slice(0, 12).map((c) => `<a class="cmp-creator" href="${creatorUrl(c.handle)}">
         <span class="cmp-creator-cover"><img src="${imgUrl(c.top.id)}" alt="" loading="lazy"></span>
-        ${avatarHtml(c, 54, 'cmp-creator-av')}<b>${esc(c.name)}</b><span>@${esc(c.handle)}</span></a>`).join('');
+        ${avatarHtml(c, 54, 'cmp-creator-av')}<b>${esc(c.name)}${officialMark(c, 14)}</b><span>@${esc(c.handle)}</span></a>`).join('');
     }
   }
   view.addEventListener('click', (e) => {
@@ -253,8 +253,10 @@ async function creator(handle) {
     return notFound(e.status === 404 ? `There’s no creator called @${handle}.` : e.message);
   }
   const c = data.creator;
-  setMeta(`${c.name} (@${c.handle}) · Hueloop community`, c.bio || `${c.name}’s animated background presets on Hueloop: ${data.items.length} published.`, data.items[0] ? imgUrl(data.items[0].id) : '');
-  const cover = data.items[0];
+  // Someone who has only shared pictures (Hueloop's own profile, say): those, without an empty presets row.
+  const madeOnly = !data.items.length && !!data.made?.length;
+  const cover = data.items[0] || data.made?.[0];
+  setMeta(`${c.name} (@${c.handle}) · Hueloop community`, c.bio || `${c.name}’s animated background presets on Hueloop: ${data.items.length} published.`, cover ? imgUrl(cover.id) : '');
   view.innerHTML = `
     <nav class="cmp-crumbs" aria-label="Breadcrumb"><a href="/community">Community</a><span>›</span><span>@${esc(c.handle)}</span></nav>
     <header class="cmp-profile">
@@ -262,14 +264,14 @@ async function creator(handle) {
       <div class="cmp-profile-main">
         ${avatarHtml(c, 112, 'cmp-profile-av')}
         <div class="cmp-profile-text">
-          <h1>${esc(c.name)}</h1>
+          <h1>${esc(c.name)}${officialMark(c, 26)}</h1>
           <p class="cmp-handle">@${esc(c.handle)}</p>
           ${c.bio ? `<p class="cmp-bio">${esc(c.bio)}</p>` : ''}
           <div class="cmp-links">${linksHtml(c.links, 17)}</div>
         </div>
         <div class="cmp-profile-side">
           <div class="cmp-nums">
-            <span><b>${count(c.presets)}</b>presets</span>
+            ${madeOnly ? `<span><b>${count(data.made.length)}</b>pictures</span>` : `<span><b>${count(c.presets)}</b>presets</span>`}
             <span><b>${count(c.likes)}</b>likes</span>
             <span><b>${count(c.uses)}</b>uses</span>
           </div>
@@ -278,10 +280,10 @@ async function creator(handle) {
         </div>
       </div>
     </header>
-    <section aria-label="${esc(c.name)}’s presets">
+    ${madeOnly ? '' : `<section aria-label="${esc(c.name)}’s presets">
       <h2 class="cmp-h2">Presets <span>${data.items.length}</span></h2>
       ${data.items.length ? `<div class="cmp-grid">${data.items.map((p) => card(p, { creator: false })).join('')}</div>` : '<p class="cmp-empty">Nothing published yet.</p>'}
-    </section>
+    </section>`}
     ${data.made?.length ? `<section aria-label="Made in Edit by ${esc(c.name)}">
       <h2 class="cmp-h2">Made in Edit <span>${data.made.length}</span></h2>
       <div class="cmp-wall-grid">${data.made.map((p) => madeCard(p, { creator: false })).join('')}</div>
@@ -323,7 +325,7 @@ async function preset(id) {
         <p class="cmp-meta"><span>${count(p.uses)} uses</span><span>${esc(ago(p.created))}</span>${made ? (p.pro ? '<span>Its look uses a Pro style</span>' : '<span>Its look is free to use</span>') : p.pro ? '<span>Uses Pro looks: free exports carry a small watermark</span>' : '<span>Free to use</span>'}</p>
         <a class="cmp-maker" href="${creatorUrl(c.handle)}">
           ${avatarHtml(c, 56)}
-          <span class="cmp-maker-text"><span class="cmp-maker-label">Made by</span><b>${esc(c.name)}</b><span class="cmp-handle">@${esc(c.handle)}</span></span>
+          <span class="cmp-maker-text"><span class="cmp-maker-label">Made by</span><b>${esc(c.name)}${officialMark(c, 15)}</b><span class="cmp-handle">@${esc(c.handle)}</span></span>
           <span class="cmp-maker-go">${arrow}</span>
         </a>
         ${c.bio ? `<p class="cmp-bio">${esc(c.bio)}</p>` : ''}

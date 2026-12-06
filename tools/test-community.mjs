@@ -7,6 +7,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { onRequest, cleanLink, isHandle } from '../functions/api/community/[[path]].js';
 import { sha256Hex } from '../functions/api/license.js';
+import { OFFICIAL, OFFICIAL_POSTS } from '../js/community-official.js';
 
 // ---- D1 on node:sqlite
 const sqlite = new DatabaseSync(':memory:');
@@ -33,7 +34,16 @@ function d1() {
     },
   };
 }
-const env = { DB: d1(), STATS_KEY: 'r'.repeat(32) };
+// The site's own files (Cloudflare's ASSETS binding), from this folder.
+import fs from 'node:fs';
+const ASSETS = {
+  async fetch(u) {
+    const file = new URL(`..${new URL(u).pathname}`, import.meta.url);
+    if (!fs.existsSync(file)) return new Response('Not found', { status: 404 });
+    return new Response(fs.readFileSync(file), { headers: { 'Content-Type': file.pathname.endsWith('.png') ? 'image/png' : 'image/webp' } });
+  },
+};
+const env = { DB: d1(), STATS_KEY: 'r'.repeat(32), ASSETS };
 
 let failed = 0;
 const check = (c, m) => {
@@ -123,6 +133,27 @@ check(r.status === 200 && r.headers.get('Content-Type') === 'image/jpeg', 'its p
 r = await call('avatar/ana.makes');
 check(r.status === 200 && r.headers.get('Content-Type') === 'image/webp', 'the creator’s picture is served');
 
+// ---- Hueloop's own posts (js/community-official.js): on the wall under @hueloop, from the start
+const N = OFFICIAL_POSTS.length;
+const notOurs = (items) => items.filter((p) => p.creator?.handle !== OFFICIAL.handle);
+r = await call('?kind=made&sort=new');
+check(r.data.total === N && r.data.items.length === N && r.data.items.every((p) => p.creator.handle === 'hueloop' && p.creator.official && p.tag === 'made'), `Hueloop’s ${N} posts are on the wall, marked as Hueloop’s`);
+check(r.data.items.map((p) => p.id).join() === OFFICIAL_POSTS.map((p) => p.id).join(), 'newest first, in the order they were made');
+r = await call('?sort=new');
+check(!r.data.items.some((p) => p.creator?.handle === 'hueloop'), 'and not among the studio’s presets');
+r = await call(`img/${OFFICIAL_POSTS[0].id}`);
+check(r.status === 200 && r.headers.get('Content-Type') === 'image/webp' && Buffer.from(r.data).equals(fs.readFileSync(new URL(`..${OFFICIAL_POSTS[0].pic}`, import.meta.url))), 'their pictures are copied from the site, like a shared picture');
+check(OFFICIAL_POSTS.every((p) => fs.statSync(new URL(`..${p.pic}`, import.meta.url)).size * 4 / 3 < 420 * 1024), 'and each is small enough to be one');
+r = await call('avatar/hueloop');
+check(r.status === 200 && r.headers.get('Content-Type') === 'image/png', 'and so is Hueloop’s picture');
+check(sqlite.prepare('SELECT COUNT(*) AS n FROM community_seeded').get().n === N, 'each is noted as added, so one taken down stays down');
+r = await call(`p/${OFFICIAL_POSTS[0].id}`);
+check(r.data.preset.data === OFFICIAL_POSTS[0].data && r.data.preset.creator.official && r.data.preset.creator.links.website === 'https://hueloop.app', 'one comes with its look, and Hueloop’s profile');
+r = await call('creator/hueloop');
+check(r.data.creator.official && r.data.made.length === N && r.data.items.length === 0, 'Hueloop’s page lists them');
+r = await call('me', { method: 'PUT', body: { handle: 'hueloop', name: 'Not Hueloop' }, sid: dan });
+check(r.status === 400 && r.data.field === 'handle', 'nobody can take the handle');
+
 // ---- The wall: pictures made in Edit and shared (kind "made")
 r = await call('', { method: 'POST', body: { kind: 'made', name: 'Neon rider', data: 's=abc', thumb: THUMB, w: 900, h: 1100 }, sid: ana });
 check(r.status === 400, 'a shared picture needs a look (e=…), not a design');
@@ -132,9 +163,9 @@ const madeId = r.data.id;
 r = await call('?sort=new');
 check(r.data.items.length === 2 && r.data.total === 2 && !r.data.items.some((p) => p.id === madeId), 'it is not listed with the studio’s presets');
 r = await call('?kind=made&sort=new');
-check(r.data.items.length === 1 && r.data.items[0].id === madeId && r.data.items[0].tag === 'made' && r.data.total === 1 && r.data.items[0].motion === false, 'the wall lists it, with its maker');
+check(r.data.items[0].id === madeId && notOurs(r.data.items).length === 1 && r.data.items[0].tag === 'made' && r.data.total === N + 1 && r.data.items[0].motion === false && !r.data.items[0].creator.official, 'the wall lists it, with its maker');
 r = await call('?kind=made&tag=glass');
-check(r.data.items.length === 1, 'a collection filter doesn’t apply to the wall');
+check(notOurs(r.data.items).length === 1, 'a collection filter doesn’t apply to the wall');
 r = await call(`p/${madeId}`);
 check(r.data.preset.tag === 'made' && r.data.preset.data === 'e=eyJzdHlsZSI6ImFzY2lpIn0', 'one shared picture comes with its look');
 r = await call('creator/ana.makes');
@@ -146,7 +177,7 @@ r = await call(`p/${madeId}`);
 check(r.data.preset.name === 'Neon rider II' && r.data.preset.tag === 'made', 'renaming one keeps it on the wall');
 r = await call(`p/${madeId}`, { method: 'DELETE', sid: ana });
 r = await call('?kind=made');
-check(r.data.items.length === 0, 'and it can be taken down');
+check(notOurs(r.data.items).length === 0, 'and it can be taken down');
 r = await call('creator/ana.makes');
 check(r.data.creator.name === 'Ana Lima' && r.data.items.length === 1, 'a creator’s page lists their presets');
 
