@@ -7,6 +7,25 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-06-soft-code',
+    date: '2026-12-06',
+    title: 'Soft code: your photo out of focus, its lights in glowing characters',
+    summary: 'A new look in Edit for website headers and covers: the photo goes soft and dark, and only where the light falls does it turn into sparse, glowing characters, with grain and a little color fringe. Also: a new Blur the rest control, and cleaner letters in every text style.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'violet', title: 'Soft code',
+        short: 'A blurred photo with glowing characters only where the light is.',
+        text: 'Open a photo in Edit, go to Stylize and pick Soft code in the Glow group of Presets. The picture goes far out of focus and a little darker, and its brightest parts turn into scattered characters (+ * = 2 t) that glow, over fine grain. It works best on a subject lit against a dark background. Change the characters, their size and how many there are like any text style; in Where it shows, Brighter than sets how bright a part must be to get characters.',
+        try: { type: 'link', href: '/edit?sample=neon&preset=soft-code', label: 'Try Soft code' },
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'Blur the rest, and cleaner letters',
+        short: 'Where a style doesn’t show, the picture can go out of focus.',
+        text: 'In Where it shows there is a new Blur the rest slider: where the style doesn’t show (outside its area, or off the lights), the picture goes soft, so the style is the only sharp thing. And every text style (ASCII, your own words, emoji) no longer draws a faint line round each letter at some sizes.',
+      },
+    ],
+  },
+  {
     id: '2026-12-05-aura-waves-home-5',
     date: '2026-12-05',
     title: 'Aura: a light that melts your subject into color',

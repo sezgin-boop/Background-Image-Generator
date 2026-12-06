@@ -797,6 +797,7 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
         AS('areaSoft', 'Soft edge', 0, 1, 0.01, { when: on }),
         toggle(store, { path: 'art.areaFlip', label: 'Flip', hint: 'The other side of the line, or outside the area', when: shaped }),
         S('rest', 'Darken the rest', 0, 1, 0.01, { when: (x) => on(x) || A(x).lights > 0, hint: 'Where the style doesn’t show, the picture goes darker, so the style stands out' }),
+        S('restSoft', 'Blur the rest', 0, 1, 0.01, { when: (x) => on(x) || A(x).lights > 0, hint: 'Where the style doesn’t show, the picture goes out of focus, so the style is the only sharp thing' }),
         toggle(store, { path: 'art.areaFlip', label: 'Outside the selection', hint: 'The style on everything but what you picked', when: sel }),
         toggle(store, { path: 'art.areaFlip', label: 'Outside the painted part', hint: 'The style on everything but what you painted', when: (x) => A(x).area === 'paint' }),
       ] });

@@ -306,7 +306,11 @@ void main() {
   float inside = step(0.0, g.x) * step(g.x, 1.0) * step(0.0, g.y) * step(g.y, 1.0);
   float cols = u_atlasInfo.x, rows = u_atlasInfo.y;
   vec2 tile = vec2(mod(float(gi), cols), floor(float(gi) / cols));
-  vec4 A = texture(u_atlas, (tile + clamp(g, 0.02, 0.98)) / vec2(cols, rows));
+  // (Read with the slope of the unbroken grid position: at a cell's edge the tile jumps, and a plain
+  // read takes that jump for a huge slope and reads the smallest copy of the whole sheet there, a
+  // faint line round every cell.)
+  vec2 gdx = dFdx(gp) / sc / vec2(cols, rows), gdy = dFdy(gp) / sc / vec2(cols, rows);
+  vec4 A = textureGrad(u_atlas, (tile + clamp(g, 0.02, 0.98)) / vec2(cols, rows), gdx, gdy);
   float a = A.a * inside * D.a;
   if (u_textN > 0) a *= mix(1.0, smoothstep(0.02, 0.9, v), clamp(u_q.x, 0.0, 1.0));
   g_id = cell;
@@ -351,6 +355,7 @@ uniform vec4 u_area2;
 uniform sampler2D u_depth;  // how near each part is (Subject, Background): larger is nearer
 uniform vec4 u_area3;       // the cut, its softness, the depth map's width and height
 uniform float u_rest;       // the picture where the style doesn't show, this much darker
+uniform float u_restSoft;   // and this much out of focus (0 sharp, 1 a deep blur)
 uniform sampler2D u_depth2; // how near each part is, for fog and falloff (larger is nearer)
 uniform vec4 u_dfx;         // fog, falloff, 1 when there is a depth map, _
 uniform vec3 u_fogc;
@@ -365,7 +370,7 @@ float nearAt(vec2 uv) { return smoothstep(u_area3.x - u_area3.y, u_area3.x + u_a
 void main() {
   vec2 P = P0();
   float U = min(u_res.x, u_res.y);
-  vec3 c0 = raw(P);
+  vec3 c0 = u_restSoft > 0.0 ? mix(raw(P), rawLod(P, 1.5 + 6.5 * u_restSoft), smoothstep(0.0, 0.25, u_restSoft)) : raw(P);
   float m = 1.0;
   float picked = 0.0;
   if (u_area.x > 3.5) {
