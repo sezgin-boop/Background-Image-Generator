@@ -2011,7 +2011,7 @@ function setupEditShow() {
   if (!host) return;
   const go = () => {
     const show = createBeforeAfter({
-      more: '194 styles · 98 looks',
+      more: '195 styles · 98 looks',
       tryLabel: 'Try it in Edit',
       onTry: (it) => {
         track('home_editshow_try');

@@ -750,6 +750,18 @@ float lumSoft(vec2 P, float r) {
     + luma(srcLod(clamp(P + vec2(o.x, -o.y), lo, hi), lod)) + luma(srcLod(clamp(P + vec2(-o.x, o.y), lo, hi), lod))) / 6.0;
 }
 vec3 hsv(float h, float s, float v) { vec3 k = abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0; return v * mix(vec3(1.0), clamp(k, 0.0, 1.0), s); }
+// Light code: the distance from p to a segment, and to one of seven characters (+ = * / 2 t .)
+// drawn as strokes in a cell 0..1 across and down.
+float segD(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+float glyphD(vec2 p, int g) {
+  if (g == 0) return min(segD(p, vec2(0.5, 0.2), vec2(0.5, 0.8)), segD(p, vec2(0.2, 0.5), vec2(0.8, 0.5)));
+  if (g == 1) return min(segD(p, vec2(0.2, 0.38), vec2(0.8, 0.38)), segD(p, vec2(0.2, 0.62), vec2(0.8, 0.62)));
+  if (g == 2) return min(segD(p, vec2(0.5, 0.22), vec2(0.5, 0.78)), min(segD(p, vec2(0.24, 0.36), vec2(0.76, 0.64)), segD(p, vec2(0.24, 0.64), vec2(0.76, 0.36))));
+  if (g == 3) return segD(p, vec2(0.3, 0.84), vec2(0.7, 0.16));
+  if (g == 4) return min(min(min(segD(p, vec2(0.24, 0.3), vec2(0.38, 0.18)), segD(p, vec2(0.38, 0.18), vec2(0.62, 0.18))), min(segD(p, vec2(0.62, 0.18), vec2(0.76, 0.3)), segD(p, vec2(0.76, 0.3), vec2(0.76, 0.42)))), min(segD(p, vec2(0.76, 0.42), vec2(0.24, 0.82)), segD(p, vec2(0.24, 0.82), vec2(0.78, 0.82))));
+  if (g == 5) return min(min(segD(p, vec2(0.44, 0.14), vec2(0.44, 0.72)), segD(p, vec2(0.44, 0.72), vec2(0.56, 0.82))), min(segD(p, vec2(0.56, 0.82), vec2(0.76, 0.82)), segD(p, vec2(0.2, 0.34), vec2(0.72, 0.34))));
+  return length(p - vec2(0.5, 0.78)) - 0.04;
+}
 void main() {
   vec2 P = P0();
   int k = u_kind;
@@ -1056,6 +1068,66 @@ void main() {
     // (Under the cloud the picture sits back a little, so the squares read.)
     base = mix(base, base * 0.35 + u_paper * 0.3, over * 0.85);
     col = mix(base, sc, clamp(lit * sqm * (0.55 + 0.7 * min(1.0, L * 1.2)) * (0.8 + 0.4 * n2), 0.0, 1.0));
+  } else if (k == 19) {
+    // Light code, after a website hero the owner shared (a video): the picture far out of focus
+    // and sunk into a ground color (u_ink), and a colored light that drifts and breathes over it
+    // (round the point u_r.xy, size u_p.x, strength u_p.y): orange at its edge, yellow and lime
+    // inside, a pale cyan where it is strongest. Only inside that light the picture turns into
+    // thin characters (+ = * / 2 t .) that change all the time (u_r.z: how often), sized u_size;
+    // the light's own core brightens them. Fine sparkling dust over all of it (u_r.w).
+    float U = min(u_res.x, u_res.y);
+    float sp = max(u_time.z, 0.0);
+    // The picture: soft (detail: how far out of focus), sunk into the ground color.
+    vec3 soft = srcLod(P, 3.0 + 4.5 * u_q.x);
+    vec3 grd = mix(soft * mix(vec3(1.0), u_ink * 2.4, 0.45), u_ink, 0.2) * (0.45 + 0.75 * u_p.w);
+    // The light: a few soft lobes round a point, carried along by a slow flow that turns once per loop.
+    vec2 ctr = u_r.xy * u_res;
+    vec2 flow = vec2(cos(lang(0.45 * sp)), sin(lang(0.45 * sp)));
+    vec2 q = (P - ctr) / (U * (0.12 + 0.3 * u_p.x));
+    float n1 = fbm(q * 0.75 + flow * 0.5 + u_q.w * 3.0);
+    float n2 = fbm(q * 1.1 - flow * 0.7 + 7.0 + u_q.w);
+    vec2 qw = q + (vec2(n1, n2) - 0.5) * 0.9;
+    float lobe = exp(-dot(qw * vec2(0.75, 1.15), qw * vec2(0.75, 1.15)) * 1.3);
+    float lobe2 = exp(-dot(qw - vec2(0.55, -0.45) - 0.2 * flow, qw - vec2(0.55, -0.45) - 0.2 * flow) * 2.6);
+    // (It brightens where the picture is lighter: light seems to fall on the subject.)
+    float sub = smoothstep(0.05, 0.6, luma(srcLod(P, 4.0)));
+    float L = clamp((lobe * 0.9 + lobe2 * 0.55) * (0.7 + 0.45 * n1) * (0.75 + 0.5 * sub) * u_p.y * (0.9 + 0.1 * sin(lang(1.0 * sp))), 0.0, 1.4);
+    // Its colors by strength: orange, yellow, lime, a pale cyan; a little bluer toward its right.
+    vec3 lc = mix(vec3(0.85, 0.22, 0.18), vec3(1.0, 0.55, 0.18), smoothstep(0.05, 0.3, L));
+    lc = mix(lc, vec3(1.0, 0.85, 0.3), smoothstep(0.3, 0.55, L));
+    lc = mix(lc, vec3(0.72, 1.0, 0.38), smoothstep(0.55, 0.85, L));
+    lc = mix(lc, vec3(0.8, 1.0, 0.95), smoothstep(0.9, 1.25, L));
+    lc = mix(lc, vec3(0.45, 0.75, 1.0), smoothstep(0.2, 1.2, qw.x) * 0.45);
+    float glow = smoothstep(0.02, 0.95, L);
+    col = mix(grd, grd + lc * 0.8, glow * 0.95);
+    col = mix(col, lc * 1.05, smoothstep(0.55, 1.2, L) * 0.35);
+    // The characters: one per cell where the light is, each changing at its own moments.
+    float ch = max(4.0, u_size);
+    vec2 cell = vec2(ch * 0.62, ch);
+    vec2 cid = floor(P / cell);
+    vec2 cf = fract(P / cell);
+    vec2 cc = (cid + 0.5) * cell;
+    vec2 qc = (cc - ctr) / (U * (0.12 + 0.3 * u_p.x));
+    float m1 = fbm(qc * 0.75 + flow * 0.5 + u_q.w * 3.0), m2 = fbm(qc * 1.1 - flow * 0.7 + 7.0 + u_q.w);
+    vec2 qcw = qc + (vec2(m1, m2) - 0.5) * 0.9;
+    float Lc = clamp((exp(-dot(qcw * vec2(0.75, 1.15), qcw * vec2(0.75, 1.15)) * 1.3) * 0.9 + exp(-dot(qcw - vec2(0.55, -0.45) - 0.2 * flow, qcw - vec2(0.55, -0.45) - 0.2 * flow) * 2.6) * 0.55) * (0.7 + 0.45 * m1) * (0.75 + 0.5 * smoothstep(0.05, 0.6, luma(srcLod(cc, 4.0)))) * u_p.y, 0.0, 1.4);
+    float tick = lticks((2.0 + 14.0 * u_r.z) * max(sp, 0.1) * (0.6 + 0.8 * hash(cid + 0.37)));
+    float hg = hash(cid + tick * 1.731 + u_q.w);
+    // (More, and brighter, where the light is stronger; a few stray ones round its edge.)
+    float on = step(hash(cid * 1.13 + tick * 0.21 + 5.0), smoothstep(u_p.z * 0.7, u_p.z * 0.7 + 0.35, Lc) * 0.92);
+    on *= step(0.04, Lc);
+    int gi = hg < 0.22 ? 2 : hg < 0.42 ? 4 : hg < 0.58 ? 1 : hg < 0.72 ? 0 : hg < 0.84 ? 5 : hg < 0.93 ? 3 : 6;
+    float dg = glyphD(cf, gi) * cell.y;
+    float stroke = max(0.6, ch * 0.04);
+    float ga = smoothstep(stroke + 0.8, stroke - 0.2, dg) * on;
+    vec3 gc = mix(vec3(0.85, 0.92, 1.0), mix(lc, vec3(1.0), 0.55), smoothstep(0.2, 0.8, Lc)) * (0.55 + 0.6 * smoothstep(0.1, 0.9, Lc));
+    col = mix(col, max(col, gc), ga);
+    // Dust: fine specks that blink, most in the light.
+    vec2 did = floor(P / max(1.0, u_px * 2.0));
+    float dh = hash(did + 17.0);
+    float blink = step(0.5, hash(did + lticks(6.0 * max(sp, 0.1)) * 0.73));
+    float dust = step(1.0 - (0.008 + 0.04 * glow) * u_r.w * 2.0, dh) * blink;
+    col += dust * mix(vec3(0.55, 0.65, 0.8), lc, glow) * (0.35 + 0.65 * glow);
   } else {
     col = 1.0 - c;
     col = mix(col, col * vec3(0.9, 0.75, 0.6) + vec3(0.0, 0.05, 0.1), u_p.x);

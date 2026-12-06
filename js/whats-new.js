@@ -9,13 +9,13 @@ export const RELEASES = [
   {
     id: '2026-12-06-soft-code',
     date: '2026-12-06',
-    title: 'Soft code: your photo out of focus, its lights in glowing characters',
-    summary: 'A new look in Edit for website headers and covers: the photo goes soft and dark, and only where the light falls does it turn into sparse, glowing characters, with grain and a little color fringe. Also: a new Blur the rest control, and cleaner letters in every text style.',
+    title: 'Soft code: a drifting light that turns your photo into flickering characters',
+    summary: 'A new moving look in Edit for website headers and covers: the photo goes far out of focus, a colored light drifts and breathes over it, and only inside the light does it turn into thin characters that flicker, with fine sparkling dust. Also: a new Blur the rest control, and cleaner letters in every text style.',
     items: [
       {
         icon: 'sparkles', tone: 'violet', title: 'Soft code',
-        short: 'A blurred photo with glowing characters only where the light is.',
-        text: 'Open a photo in Edit, go to Stylize and pick Soft code in the Glow group of Presets. The picture goes far out of focus and a little darker, and its brightest parts turn into scattered characters (+ * = 2 t) that glow, over fine grain. It works best on a subject lit against a dark background. Change the characters, their size and how many there are like any text style; in Where it shows, Brighter than sets how bright a part must be to get characters.',
+        short: 'A drifting colored light with flickering characters inside it, over your photo out of focus.',
+        text: 'Open a photo or a video in Edit, go to Stylize and pick Soft code in the Glow group of Presets (the style is Light code, under Color). Your picture goes far out of focus and sinks into a deep blue; a colored light (orange at its edge, yellow and lime inside, pale cyan at its heart) drifts and breathes over it, and inside the light thin characters (+ = * / 2 t) flicker all the time, with fine sparkling dust. Put the light on the face or the subject with Light across and Light down, and set its size and strength, how many characters, how often they change, and the ground color. Save it as a Loop (MP4): it repeats with no jump, ready to sit behind the headline of a website.',
         try: { type: 'link', href: '/edit?sample=neon&preset=soft-code', label: 'Try Soft code' },
       },
       {
