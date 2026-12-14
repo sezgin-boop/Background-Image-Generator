@@ -75,6 +75,9 @@ body.pl { margin: 0; background: var(--bg); color: var(--text); font-size: 13px;
 .pl-split:hover::after, .pl-split.dragging::after { width: 60px; margin-left: -30px; background: var(--accent-2); border-color: var(--accent-2); }
 .pl-split:focus-visible::after { border-color: var(--accent-2); }
 body.pl-resizing, body.pl-resizing * { cursor: row-resize !important; -webkit-user-select: none !important; user-select: none !important; }
+/* The bar beside the preview in a wide panel: drag to make the preview's column wider or narrower. */
+.pl-vsplit { display: none; }
+body.pl-resizing-x, body.pl-resizing-x * { cursor: col-resize !important; -webkit-user-select: none !important; user-select: none !important; }
 /* The preview and the comp, made smaller by the bar: the preview shrinks first, then the rest scrolls. */
 .pl-stage.sized { overflow-y: auto; scrollbar-width: thin; padding-bottom: 0; }
 /* (The button stays in reach at the foot of it while the rest scrolls.) */
@@ -215,7 +218,13 @@ body.pl-resizing, body.pl-resizing * { cursor: row-resize !important; -webkit-us
   html.pl-fixed .pl-stage.sized .pl-go { margin: 8px -10px 0; padding: 6px 10px 8px; }
 }
 @media (min-width: 620px) {
-  .pl-app { display: grid; grid-template-columns: minmax(270px, 38%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  .pl-app { display: grid; grid-template-columns: var(--pl-col, minmax(270px, 38%)) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  .pl-vsplit { display: block; position: relative; grid-column: 1; grid-row: 2 / 4; justify-self: end; width: 14px; margin-right: -7px; z-index: 7; cursor: col-resize; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; }
+  .pl-vsplit::before { content: ""; position: absolute; top: 0; bottom: 0; left: 6px; width: 2px; background: transparent; transition: background 0.15s; }
+  .pl-vsplit::after { content: ""; position: absolute; top: 50%; left: 3px; width: 8px; height: 46px; margin-top: -23px; border-radius: 8px; box-sizing: border-box; background: rgba(var(--ink-rgb), 0.16); border: 1px solid rgba(var(--ink-rgb), 0.28); box-shadow: 0 0 0 3px var(--bg); transition: background 0.15s, height 0.15s, margin 0.15s, border-color 0.15s; }
+  .pl-vsplit:hover::before, .pl-vsplit.dragging::before { background: rgba(139, 108, 255, 0.55); }
+  .pl-vsplit:hover::after, .pl-vsplit.dragging::after { height: 60px; margin-top: -30px; background: var(--accent-2); border-color: var(--accent-2); }
+  .pl-vsplit:focus-visible::after { border-color: var(--accent-2); }
   .pl-top { grid-column: 1 / -1; }
   .pl-stage { grid-column: 1; grid-row: 2 / 4; min-height: 0; overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--line); scrollbar-width: thin; }
   .pl-tabs { grid-column: 2; grid-row: 2; }
@@ -235,3 +244,10 @@ body.pl-resizing, body.pl-resizing * { cursor: row-resize !important; -webkit-us
 .pl-paste { display: flex; gap: 6px; margin-bottom: 10px; }
 .pl-paste .pl-search { flex: 1; min-width: 0; margin: 0; }
 .pl-paste .btn { height: 32px; padding: 0 12px; font-size: 12px; }
+
+/* No dots in the panel: a button that waits and a progress bar stay solid (style.css breaks them
+   into dots on the site, after the dither wave), and a waiting button breathes instead. */
+.pl .btn.busy, .pl button.busy { -webkit-mask-image: none; mask-image: none; animation: pl-wait 1.6s ease-in-out infinite; }
+.pl .progress-bar { -webkit-mask-image: none; mask-image: none; }
+@keyframes pl-wait { 50% { filter: brightness(1.18) saturate(1.1); } }
+@media (prefers-reduced-motion: reduce) { .pl .btn.busy, .pl button.busy { animation: none; } }

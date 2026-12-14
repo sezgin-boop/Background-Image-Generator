@@ -349,12 +349,13 @@ async function main() {
     const maxW = box.clientWidth - pad - 2;
     // As tall as the panel can spare: smaller in a short panel (which then scrolls), bigger beside
     // the presets in a wide one.
+    // (Wide: beside the presets, as tall as the column's width allows, up to most of the panel.)
     const vh = window.innerHeight || 600;
-    let maxH = window.innerWidth >= 620 ? Math.max(110, Math.min(300, vh * 0.42)) : Math.max(96, Math.min(240, vh * (vh < 640 ? 0.26 : 0.3)));
-    // Made smaller by the bar under it: the preview gives up its height first (down to a strip),
-    // and only then does the rest of the stage scroll.
+    let maxH = window.innerWidth >= 620 ? Math.max(110, vh * 0.62) : Math.max(96, Math.min(240, vh * (vh < 640 ? 0.26 : 0.3)));
+    // Sized by the bar under it: the preview takes the room the bar gives the stage, bigger or
+    // smaller (down to a strip; only then does the rest of the stage scroll).
     const capped = stageCap();
-    if (capped) maxH = Math.min(maxH, Math.max(64, capped - (box.scrollHeight - preview.offsetHeight)));
+    if (capped) maxH = Math.max(64, capped - (box.scrollHeight - preview.offsetHeight));
     let w = maxW;
     let hh = w / aspect;
     if (hh > maxH) {
@@ -451,6 +452,7 @@ async function main() {
     window.addEventListener('touchmove', (e) => e.touches[0] && move(e.touches[0].clientY), { passive: true });
     for (const t of ['pointerup', 'mouseup', 'pointercancel', 'touchend', 'touchcancel', 'blur']) window.addEventListener(t, finish);
     document.addEventListener('mouseleave', finish);
+    split.addEventListener('dblclick', () => setStage(0, true));
     split.addEventListener('keydown', (e) => {
       const step = e.shiftKey ? 80 : 24;
       if (e.key === 'ArrowUp') setStage(stageNow() - step, true);
@@ -467,6 +469,67 @@ async function main() {
     });
     if (stageH) setStage(stageH, false);
   }
+  // ---- The bar beside the preview (a wide panel, where the preview and the presets sit side by
+  // side): drag it to make the preview's column wider or narrower. Remembered; a double-click (or
+  // Escape) goes back to the usual width.
+  const vsplit = $('vsplit');
+  const appEl = $('app');
+  if (vsplit && appEl) {
+    let colW = Number(read('hueloop:colW')) || 0;
+    const setCol = (w, save) => {
+      const max = Math.max(260, (window.innerWidth || 900) - 300);
+      colW = w ? Math.min(max, Math.max(240, w)) : 0;
+      appEl.style.setProperty('--pl-col', colW ? `${Math.round(colW)}px` : '');
+      layoutPreview();
+      if (save) write('hueloop:colW', colW ? String(Math.round(colW)) : '');
+    };
+    let drag = null;
+    let pending = 0;
+    const colNow = () => preview.parentElement.getBoundingClientRect().width;
+    const begin = (x) => {
+      drag = { x, w: colNow() };
+      vsplit.classList.add('dragging');
+      document.body.classList.add('pl-resizing-x');
+    };
+    const move = (x) => {
+      if (!drag) return;
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() => setCol(drag ? drag.w + x - drag.x : colW, false));
+    };
+    const finish = () => {
+      if (!drag) return;
+      drag = null;
+      cancelAnimationFrame(pending);
+      vsplit.classList.remove('dragging');
+      document.body.classList.remove('pl-resizing-x');
+      setCol(colW, true);
+    };
+    for (const t of ['pointerdown', 'mousedown']) {
+      vsplit.addEventListener(t, (e) => {
+        if (e.button !== 0 || drag) return;
+        e.preventDefault();
+        begin(e.clientX);
+      });
+    }
+    for (const t of ['pointermove', 'mousemove']) window.addEventListener(t, (e) => move(e.clientX));
+    for (const t of ['pointerup', 'mouseup', 'pointercancel', 'blur']) window.addEventListener(t, finish);
+    document.addEventListener('mouseleave', finish);
+    vsplit.addEventListener('dblclick', () => setCol(0, true));
+    vsplit.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 80 : 24;
+      if (e.key === 'ArrowLeft') setCol(colNow() - step, true);
+      else if (e.key === 'ArrowRight') setCol(colNow() + step, true);
+      else if (e.key === 'Escape' || e.key === 'Home') setCol(0, true);
+      else return;
+      e.preventDefault();
+    });
+    // A narrower panel than when it was set: the presets keep their room.
+    window.addEventListener('resize', () => {
+      if (colW) setCol(colW, false);
+    });
+    if (colW) setCol(colW, false);
+  }
+
   // The preview gives way to scrolling and to a slow graphics card: while the panel scrolls it
   // holds still, and when frames come slowly (a heavy design, like the Analog ones, in a panel whose
   // browser is slow at drawing) it draws fewer frames, then smaller ones, so the panel is never too

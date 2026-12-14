@@ -2,10 +2,10 @@
 <!-- Hueloop for After Effects and Premiere Pro: the panel (Window > Extensions > Hueloop). See
      ../README.md. The panel is only index.html: its code and its script for the app load from
      hueloop.app each time it opens, so it keeps itself up to date. -->
-<ExtensionManifest Version="7.0" ExtensionBundleId="app.hueloop.ae" ExtensionBundleVersion="2.1.0" ExtensionBundleName="Hueloop"
+<ExtensionManifest Version="7.0" ExtensionBundleId="app.hueloop.ae" ExtensionBundleVersion="2.2.0" ExtensionBundleName="Hueloop"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="app.hueloop.ae.panel" Version="2.1.0" />
+    <Extension Id="app.hueloop.ae.panel" Version="2.2.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
@@ -37,18 +37,20 @@
         <UI>
           <Type>Panel</Type>
           <Menu>Hueloop</Menu>
+          <!-- Any size: docked or floating, from a narrow strip to a whole screen (the page fits itself
+               to it, and its bars set the preview's share). -->
           <Geometry>
             <Size>
-              <Height>760</Height>
-              <Width>360</Width>
+              <Height>820</Height>
+              <Width>420</Width>
             </Size>
             <MinSize>
-              <Height>420</Height>
-              <Width>300</Width>
+              <Height>260</Height>
+              <Width>240</Width>
             </MinSize>
             <MaxSize>
-              <Height>2400</Height>
-              <Width>900</Width>
+              <Height>4000</Height>
+              <Width>6000</Width>
             </MaxSize>
           </Geometry>
           <Icons>

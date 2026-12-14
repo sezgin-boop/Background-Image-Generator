@@ -14,7 +14,7 @@
 // track picked here, and there's no quick version first.
 
 import { clone, encodeShare, decodeShare, hydrate } from '../state.js';
-import { exportLoop, exportImage, maxOutputSide, pickEncoderConfig, videoBitrate, videoSupport } from '../export.js';
+import { exportLoop, exportImage, renderPixels, maxOutputSide, pickEncoderConfig, videoBitrate, videoSupport } from '../export.js';
 import { proContent, FREE_MAX_FPS, FREE_VIDEO_SHORT } from '../pro.js';
 import { trackJumps } from '../keyframes.js';
 import { claudeBrief } from '../claude-brief.js';
@@ -413,6 +413,22 @@ export function createAETarget(ctx) {
     const bytes = await blob.arrayBuffer();
     await bridge.request({ type: 'write', folder, sub, name, bytes }, 120000, [bytes]);
   }
+  /**
+   * A print of how the design draws now: a tiny frame of it, as text for a file's name. A file saved
+   * before a site update could otherwise be put in again for a design that now draws differently
+   * (a still in After Effects or Premiere Pro that didn't match the preview); with the print in its
+   * name, only a file of the very same picture is used again.
+   */
+  function lookPrint(state) {
+    try {
+      const { data } = renderPixels({ ...state, canvas: { ...state.canvas, preset: 'custom', width: 48, height: 27 } }, 48, 27, 0);
+      let x = '';
+      for (let i = 0; i < data.length; i += 4) x += String.fromCharCode(65 + (data[i] >> 4), 65 + (data[i + 1] >> 4), 65 + (data[i + 2] >> 4));
+      return x;
+    } catch {
+      return String(Date.now()); // can't tell: draw it afresh
+    }
+  }
   let chain = Promise.resolve();
   function enqueue(fn) {
     const p = chain.then(fn, fn);
@@ -447,7 +463,7 @@ export function createAETarget(ctx) {
       const watermark = !pro && proContent(state).length > 0;
       const share = await encodeShare(state);
       // The same design, size, frame rate and mark make the same file: its name says so.
-      const base = `${slug(state.name || 'hueloop')}-${size.width}x${size.height}-${await shortHash(`${share}|${size.width}x${size.height}|${fps}|${loops}|${watermark ? 1 : 0}`)}`;
+      const base = `${slug(state.name || 'hueloop')}-${size.width}x${size.height}-${await shortHash(`${share}|${size.width}x${size.height}|${fps}|${loops}|${watermark ? 1 : 0}|${lookPrint(state)}`)}`;
       const files = { base, still: { w: size.width, h: size.height } };
       const opts = { size, fps, loops, watermark, signal };
 
@@ -586,7 +602,7 @@ export function createAETarget(ctx) {
       const s = { ...clone(state), canvas: { ...state.canvas, preset: 'custom', width: size.width, height: size.height } };
       const watermark = !pro && proContent(state).length > 0;
       const share = await encodeShare(state);
-      const base = `${slug(state.name || 'hueloop')}-${size.width}x${size.height}-${await shortHash(`${share}|${size.width}x${size.height}|still|${watermark ? 1 : 0}`)}`;
+      const base = `${slug(state.name || 'hueloop')}-${size.width}x${size.height}-${await shortHash(`${share}|${size.width}x${size.height}|still|${watermark ? 1 : 0}|${lookPrint(state)}`)}`;
       const name = `${base}-image.png`;
       const files = { base, still: { w: size.width, h: size.height }, names: { still: name } };
       if (!inAE) {
