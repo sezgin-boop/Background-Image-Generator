@@ -7507,8 +7507,11 @@ void main() {
   outColor = vec4(clamp(g, 0.0, 1.0), 1.0);
 }`;
 
-  constructor(canvas, { preserveDrawingBuffer = false } = {}) {
+  /** `exact`: every frame drawn with the design's own shaders, never a stand-in while they build
+   * (exports: a still is one frame, so a stand-in's frame would be the picture that goes out). */
+  constructor(canvas, { preserveDrawingBuffer = false, exact = false } = {}) {
     this.canvas = canvas;
+    this.exact = exact;
     const gl = canvas.getContext('webgl2', {
       antialias: false,
       alpha: false,
@@ -8665,9 +8668,11 @@ void main() {
       map.set(key, v);
     }
     if (this._programReady(v)) return v;
-    if (this.parallel) {
+    if (this.parallel && !this.exact) {
       // Still being built in the background: meanwhile use a built one that has every feature this
       // design needs (the extra ones stay off). It takes over once it's ready, a frame or so later.
+      // (Not in an export: a stand-in once drew a still in After Effects and Premiere Pro with
+      // settings left over from the design before, a different look from the preview.)
       let best = null;
       for (const o of map.values()) {
         if (o.all && Renderer.allBroken) continue;

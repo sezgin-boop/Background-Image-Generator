@@ -19,6 +19,8 @@ let shared = null;
 export function exportRenderer() {
   // Phones may drop a canvas that is never shown when memory runs short: start a fresh one then.
   if (!shared || shared.gl.isContextLost()) shared = new Renderer(document.createElement('canvas'), { preserveDrawingBuffer: true });
+  // Exports (here, in Edit and in Layouts) draw each frame exactly; only thumbnails may not (prepareThumb).
+  shared.exact = true;
   return shared;
 }
 
@@ -33,8 +35,15 @@ function renderAt(r, state, i, fps, duration, size) {
 }
 
 /** The export renderer. Lookup tables are baked per frame by renderFrame (keyframes may change them). */
+/** The renderer for an export: each frame exactly the design (see Renderer's `exact`). */
 function prepare() {
   return exportRenderer();
+}
+/** The same renderer for a thumbnail, which may show a stand-in for a frame while shaders build. */
+function prepareThumb() {
+  const r = exportRenderer();
+  r.exact = false;
+  return r;
 }
 
 export function maxOutputSide() {
@@ -164,7 +173,7 @@ function frameI420(r, watermark, { width: w, height: hh }, bufs) {
 
 /** Small preview image for preset cards. */
 export function renderThumbnail(state, width, height, loopT = 0.12) {
-  const r = prepare(state);
+  const r = prepareThumb(state);
   r.preferAll = true; // one shader build for every thumbnail once it's ready (see Renderer.allReady)
   try {
     renderFrame(r, state, loopT, { width, height });
@@ -234,7 +243,7 @@ export const thumbnailsFree = () => held || Promise.resolve();
 export async function renderThumbnailAsync(state, width, height, loopT = 0.12) {
   await thumbnailsFree(); // not while the page's own preview is still starting (see holdThumbnails)
   await fontsReady(state); // its fonts and a preset's own picture
-  let r = prepare(state);
+  let r = prepareThumb(state);
   const draw = () => {
     r.preferAll = true; // one shader build for every thumbnail once it's ready (see Renderer.allReady)
     try {
@@ -248,7 +257,7 @@ export async function renderThumbnailAsync(state, width, height, loopT = 0.12) {
   if (!px || !Renderer.allOpaque(px)) {
     // The background read came back empty, or a phone dropped the canvas meanwhile: draw it again
     // (on a new canvas if need be) and read it straight back.
-    r = prepare(state);
+    r = prepareThumb(state);
     draw();
     px = r.readPixelsNow(width, height);
   }

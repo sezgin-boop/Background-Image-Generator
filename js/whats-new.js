@@ -7,6 +7,25 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-14-panel-sizes',
+    date: '2026-12-14',
+    title: 'The After Effects and Premiere Pro panel: any size, a bigger preview, no dots',
+    summary: 'The panel can now be made any size, the preview grows with the bars you drag, the dots are gone while a background goes in, and a still image always matches the preview.',
+    items: [
+      {
+        icon: 'layout', tone: 'violet', title: 'Size it your way',
+        short: 'Any size, a preview that follows the bars, and a double-click to reset.',
+        text: 'The panel can be docked or floated at any size, from a narrow strip to a whole screen (install the new version from the Plugins page for this). In a narrow panel, drag the bar under the preview down for a bigger preview or up for more presets: the preview now takes all the room you give it. In a wide panel, a new bar beside the preview makes it wider or narrower. Double-click a bar to go back to the usual layout; the panel remembers how you left it.',
+        try: { type: 'link', href: '/plugins', label: 'Get the panel' },
+      },
+      {
+        icon: 'check', tone: 'blue', title: 'No dots, and stills that match',
+        short: 'The button stays solid while a background goes in; stills match the preview.',
+        text: 'While a background renders and goes in, the button stays solid with its progress instead of breaking into dots. And a still image (PNG) now always matches the preview: before, a still saved before an update of Hueloop could go in again for a design that now looks different.',
+      },
+    ],
+  },
+  {
     id: '2026-12-06-soft-code',
     date: '2026-12-06',
     title: 'Soft code: a drifting light that turns your photo into flickering characters',

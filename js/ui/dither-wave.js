@@ -40,8 +40,11 @@ function openWindow() {
  * the last press if it was recent, kept on the element's edge if it was outside it; else the
  * middle of its bottom edge).
  */
+// Not in the After Effects and Premiere Pro panel (ae.html, html.pl-html): no dots there.
+const inPanel = () => document.documentElement.classList.contains('pl-html');
+
 export function ditherWave(el = undefined, { x, y, ms = 1500 } = {}) {
-  if (typeof document === 'undefined' || reduced()) return;
+  if (typeof document === 'undefined' || reduced() || inPanel()) return;
   const target = el === undefined ? openWindow() : el;
   const screen = !target;
   const r = screen ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : target.getBoundingClientRect();
@@ -252,7 +255,7 @@ const shown = (el) => {
  * brought you to another of the apps (Edit, Layouts, the Studio).
  */
 function watchWindows() {
-  if (typeof MutationObserver === 'undefined' || !document.body) return;
+  if (typeof MutationObserver === 'undefined' || !document.body || inPanel()) return;
   const open = new Set();
   let queued = false;
   const check = () => {
