@@ -351,11 +351,15 @@ async function main() {
     // the presets in a wide one.
     // (Wide: beside the presets, as tall as the column's width allows, up to most of the panel.)
     const vh = window.innerHeight || 600;
-    let maxH = window.innerWidth >= 620 ? Math.max(110, vh * 0.62) : Math.max(96, Math.min(240, vh * (vh < 640 ? 0.26 : 0.3)));
-    // Sized by the bar under it: the preview takes the room the bar gives the stage, bigger or
-    // smaller (down to a strip; only then does the rest of the stage scroll).
+    const fullH = maxW / aspect; // as tall as the panel's width allows
+    // The preview never goes below this: a third of the panel's height (at least 150 px), or its full
+    // size if that is smaller. (It used to give way to the bar down to a 64 px strip.)
+    const floor = Math.min(fullH, Math.max(150, vh * 0.33));
+    let maxH = window.innerWidth >= 620 ? Math.max(110, vh * 0.62) : Math.max(floor, Math.min(340, vh * 0.4));
+    // Sized by the bar under it: the preview takes the room the bar gives the stage, but never less
+    // than the floor (the rest of the stage scrolls instead, with the button kept in reach).
     const capped = stageCap();
-    if (capped) maxH = Math.max(64, capped - (box.scrollHeight - preview.offsetHeight));
+    if (capped) maxH = Math.max(floor, capped - (box.scrollHeight - preview.offsetHeight));
     let w = maxW;
     let hh = w / aspect;
     if (hh > maxH) {
@@ -392,18 +396,21 @@ async function main() {
   }
   const split = $('split');
   const splitOn = () => !!split && getComputedStyle(split).display !== 'none';
-  let stageH = Number(read('hueloop:stageH')) || 0;
+  // (A new key: heights saved before could leave the preview a strip.)
+  let stageH = Number(read('hueloop:stageH2')) || 0;
   const stageLimits = () => {
     const top = document.querySelector('.pl-top')?.offsetHeight || 46;
     const tabs = document.querySelector('.pl-tabs')?.offsetHeight || 40;
-    // The stage keeps at least the button and a strip of preview; the presets keep at least a row.
-    return { min: 150, max: Math.max(150, (window.innerHeight || 600) - top - tabs - 150) };
+    // The stage keeps at least the preview at its smallest and the button; the presets keep at least a row.
+    const vh = window.innerHeight || 600;
+    const min = Math.round(Math.max(150, vh * 0.33) + 90);
+    return { min, max: Math.max(min, vh - top - tabs - 70) };
   };
   const setStage = (h, save) => {
     const { min, max } = stageLimits();
     stageH = h ? Math.min(max, Math.max(min, h)) : 0;
     layoutPreview();
-    if (save) write('hueloop:stageH', stageH ? String(Math.round(stageH)) : '');
+    if (save) write('hueloop:stageH2', stageH ? String(Math.round(stageH)) : '');
   };
   if (split) {
     let drag = null;

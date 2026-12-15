@@ -9,7 +9,7 @@ export const RELEASES = [
   {
     id: '2026-12-15-panel-signin-lines',
     date: '2026-12-15',
-    title: 'Lines that look the same at every size, and a sign-in to add backgrounds',
+    title: 'A bigger panel preview, lines that look the same at every size, and a sign-in to add',
     summary: 'Grids, marks and contour lines now keep their weight in a big render: a 1080p loop or still in After Effects or Premiere Pro looks like the preview. And the panel asks you to sign in (free) before a background goes into your comp or sequence.',
     items: [
       {
@@ -21,6 +21,11 @@ export const RELEASES = [
         icon: 'user', tone: 'violet', title: 'Sign in to add backgrounds',
         short: 'Adding to a comp or sequence takes a free sign-in.',
         text: 'In the After Effects and Premiere Pro panel, Add to comp (or sequence) now asks you to sign in first, with Pro too and for a background made before. It’s free, with 3 backgrounds a day.',
+      },
+      {
+        icon: 'layout', tone: 'pink', title: 'A big preview, and no dots',
+        short: 'The panel’s preview never shrinks to a strip; waiting buttons stay solid.',
+        text: 'In the After Effects and Premiere Pro panel the preview now fills the panel’s width and never gets smaller than a third of its height, whatever the bar under it was set to before. And no button breaks into dots while it waits any more (Create with AI, Ask Claude, exports): it stays solid and gently brightens.',
       },
     ],
   },

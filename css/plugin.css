@@ -244,10 +244,3 @@ body.pl-resizing-x, body.pl-resizing-x * { cursor: col-resize !important; -webki
 .pl-paste { display: flex; gap: 6px; margin-bottom: 10px; }
 .pl-paste .pl-search { flex: 1; min-width: 0; margin: 0; }
 .pl-paste .btn { height: 32px; padding: 0 12px; font-size: 12px; }
-
-/* No dots in the panel: a button that waits and a progress bar stay solid (style.css breaks them
-   into dots on the site, after the dither wave), and a waiting button breathes instead. */
-.pl .btn.busy, .pl button.busy { -webkit-mask-image: none; mask-image: none; animation: pl-wait 1.6s ease-in-out infinite; }
-.pl .progress-bar { -webkit-mask-image: none; mask-image: none; }
-@keyframes pl-wait { 50% { filter: brightness(1.18) saturate(1.1); } }
-@media (prefers-reduced-motion: reduce) { .pl .btn.busy, .pl button.busy { animation: none; } }
