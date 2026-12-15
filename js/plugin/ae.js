@@ -111,7 +111,7 @@ const write = (k, v) => {
 
 /**
  * Build the target section and the button. `ctx`: { bridge, inAE, hello, target, insertBtn, getState,
- * setDesign, isPro, account, reserve({ quiet }), release, setShape, syncNote, describe } where
+ * setDesign, isPro, account, reserve({ quiet }), requireSignIn({ quiet }), release, setShape, syncNote, describe } where
  * describe(state) is a short description of the look for the brief. Returns { sync } (call it when the plan changes).
  */
 export function createAETarget(ctx) {
@@ -443,6 +443,8 @@ export function createAETarget(ctx) {
    * Resolves the info of the finished layer, or null when it was stopped.
    */
   async function place({ state, t, where = {}, quiet = false, onPlaced, still = false }) {
+    // Signed in first, always, before anything goes into the comp (requireSignIn in app.js).
+    if (inAE && !(await ctx.requireSignIn({ quiet }))) return null;
     if (still) return placeStill({ state, t, where, quiet });
     abort = new AbortController();
     const signal = abort.signal;

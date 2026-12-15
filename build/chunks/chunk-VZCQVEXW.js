@@ -6491,7 +6491,11 @@ float patLayer(int t, vec2 pp, float tval, vec3 base, vec4 A, vec4 B, vec4 C, ve
   float sc = max(A.x, 1.0);
   vec2 cell = vec2(sc, sc * max(A.y, 0.05));
   float wd = clamp(A.z, 0.0, 1.0);
-  float pxW = 0.35 + wd * 10.0;
+  // Never thinner than a pixel at 360p (3 units): a thinner line is drawn about a pixel wide
+  // anyway, so it looked bold in a small preview and faint in a big render of the same design
+  // (a 1080p loop in After Effects next to the panel's preview). With this it keeps its weight at
+  // every size.
+  float pxW = max(0.35 + wd * 10.0, 3.0);
   vec2 hw = 0.5 * pxW / cell;
   vec2 q = rot(B.x) * (pp - half_ - B.yz);
   vec2 c = q / cell;
@@ -6545,7 +6549,8 @@ float patLayer(int t, vec2 pp, float tval, vec3 base, vec4 A, vec4 B, vec4 C, ve
     m = pow(0.5 + 0.5 * cos(c.y * TAU), 1.0 + (1.0 - wd) * 8.0);
   } else if (t == 10) {
     float v = tval * sc * 0.5 + D.z;
-    float e = (0.5 - abs(fract(v) - 0.5)) / max(fwidth(v), 1e-4);
+    // (Distance in pixels at 360p: the lines keep their weight in a bigger picture, as the grid's do.)
+    float e = (0.5 - abs(fract(v) - 0.5)) / max(fwidth(v), 1e-4) / max(u_unit * 3.0, 1.0);
     float lw = 0.5 + wd * 3.0;
     m = 1.0 - smoothstep(lw, lw + 1.0, e);
     if (glow > 0.0) m = max(m, glow * 0.6 * exp(-e / (2.0 + glow * 10.0)));

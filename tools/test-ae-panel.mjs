@@ -21,7 +21,12 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 // send/ae hands over a still design, compressed as the website does (deflate-raw), once it is set.
 let sentDesign = null;
 let signedIn = false; // (only for that step: signed in, the panel counts backgrounds on the server)
+let guest = false; // accounts on and nobody signed in (the sign-in step)
 const web = http.createServer((q, r) => {
+  if (guest && q.url.startsWith('/api/account/me')) {
+    r.writeHead(200, { 'Content-Type': 'application/json' });
+    return r.end(JSON.stringify({ ok: true, signedIn: false }));
+  }
   if (signedIn && q.url.startsWith('/api/account/me')) {
     r.writeHead(200, { 'Content-Type': 'application/json' });
     return r.end(JSON.stringify({ ok: true, signedIn: true, email: 'test@example.com', plan: 'free' }));
@@ -130,7 +135,8 @@ try {
   check(true, 'the installed page loaded the panel’s code and its After Effects script from the site');
   check(!(await fr.locator('.pl-update').count()), 'an up-to-date panel isn’t asked to reinstall');
   // A tall, narrow panel: the bar between the preview and the presets drags the presets bigger,
-  // keeps the Add button in reach, and a click puts it back (another makes the presets big).
+  // keeps the Add button in reach and the preview no smaller than a third of the panel's height
+  // (it used to shrink to a strip), and a click puts it back (another makes the presets big).
   {
     const bodyH = () => fr.locator('#body').evaluate((el) => el.getBoundingClientRect().height);
     const h0 = await bodyH();
@@ -143,13 +149,24 @@ try {
     const h1 = await bodyH();
     const btn = await fr.locator('#insert').boundingBox();
     const tabs = await fr.locator('.pl-tabs').boundingBox();
-    check(h1 > h0 + 200 && btn && btn.y + btn.height <= tabs.y + 1, `the bar drags the presets bigger (${Math.round(h0)} → ${Math.round(h1)} px), Add to comp still in view`);
+    // (As tall as the panel's width allows, or a third of its height: whichever is less.)
+    const pv = await fr.locator('#preview').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const box = el.parentElement;
+      const cs = getComputedStyle(box);
+      const full = (box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2) * (r.height / r.width);
+      return { h: r.height, floor: Math.min(full, Math.max(150, innerHeight * 0.33)) - 2 };
+    });
+    const pvH = pv.h;
+    const floor = pv.floor;
+    check(h1 > h0 + 40 && btn && btn.y + btn.height <= tabs.y + 1, `the bar drags the presets bigger (${Math.round(h0)} → ${Math.round(h1)} px), Add to comp still in view`);
+    check(pvH >= floor, `and the preview stays big (${Math.round(pvH)} px high, at least ${Math.round(floor)})`);
     await fr.locator('#split').click();
     await page.waitForTimeout(300);
     check(Math.abs((await bodyH()) - h0) < 2, 'a click on the bar puts it back');
     await fr.locator('#split').click();
     await page.waitForTimeout(300);
-    check((await bodyH()) > h0 + 200, 'another click makes the presets big');
+    check((await bodyH()) > h0 + 40, 'another click makes the presets big');
     await fr.locator('#split').click();
     await page.waitForTimeout(300);
   }
@@ -261,6 +278,17 @@ try {
   await page.evaluate(() => { window.__comp.workAreaStart = 0; window.__comp.workAreaDuration = 30; });
   s = await ae();
   check(s.undo === 0, 'every undo group was closed');
+
+  // Nobody signed in (accounts on): Add asks to sign in first, and nothing goes into the comp.
+  guest = true;
+  await page.reload();
+  await fr.locator('#insert:has-text("Add to comp")').waitFor({ timeout: 90000 });
+  const before = (await ae()).layers.length;
+  await fr.locator('#insert').click();
+  await fr.locator('text=Sign in to add backgrounds').first().waitFor({ timeout: 30000 });
+  await page.waitForTimeout(1500);
+  check((await ae()).layers.length === before, 'not signed in: Add asks to sign in, and nothing goes into the comp');
+  guest = false;
 
   // Send to After Effects from the Studio: a still design, compressed as the website does it, opens
   // in the panel (which can't unpack 'deflate-raw' itself), as a still image, and holds still.
