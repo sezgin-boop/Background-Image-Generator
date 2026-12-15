@@ -21,7 +21,12 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 // send/ae hands over a still design, compressed as the website does (deflate-raw), once it is set.
 let sentDesign = null;
 let signedIn = false; // (only for that step: signed in, the panel counts backgrounds on the server)
+let guest = false; // accounts on and nobody signed in (the sign-in step)
 const web = http.createServer((q, r) => {
+  if (guest && q.url.startsWith('/api/account/me')) {
+    r.writeHead(200, { 'Content-Type': 'application/json' });
+    return r.end(JSON.stringify({ ok: true, signedIn: false }));
+  }
   if (signedIn && q.url.startsWith('/api/account/me')) {
     r.writeHead(200, { 'Content-Type': 'application/json' });
     return r.end(JSON.stringify({ ok: true, signedIn: true, email: 'test@example.com', plan: 'free' }));
@@ -261,6 +266,17 @@ try {
   await page.evaluate(() => { window.__comp.workAreaStart = 0; window.__comp.workAreaDuration = 30; });
   s = await ae();
   check(s.undo === 0, 'every undo group was closed');
+
+  // Nobody signed in (accounts on): Add asks to sign in first, and nothing goes into the comp.
+  guest = true;
+  await page.reload();
+  await fr.locator('#insert:has-text("Add to comp")').waitFor({ timeout: 90000 });
+  const before = (await ae()).layers.length;
+  await fr.locator('#insert').click();
+  await fr.locator('text=Sign in to add backgrounds').first().waitFor({ timeout: 30000 });
+  await page.waitForTimeout(1500);
+  check((await ae()).layers.length === before, 'not signed in: Add asks to sign in, and nothing goes into the comp');
+  guest = false;
 
   // Send to After Effects from the Studio: a still design, compressed as the website does it, opens
   // in the panel (which can't unpack 'deflate-raw' itself), as a still image, and holds still.

@@ -622,6 +622,15 @@ async function main() {
       getState: () => state, setDesign, isPro,
       account,
       reserve: (o) => reserve('video', o),
+      // Putting a background into a comp or sequence takes a signed-in account (free), always: also
+      // with Pro, and also for one made before (which isn't counted again). `quiet` (Claude): says
+      // so instead of opening the sign-in window. Resolves true when it may go ahead.
+      requireSignIn: async ({ quiet = false } = {}) => {
+        if (account.enabled === false || account.signedIn) return true;
+        const where = PPRO ? 'Premiere Pro' : 'After Effects';
+        if (quiet) throw new Error(`Hueloop needs a sign-in for this: sign in in the Hueloop panel in ${where} (top right, free), then try again.`);
+        return account.requestSignIn(`Sign in to add backgrounds to your ${PPRO ? 'sequence' : 'comp'}. It’s free: ${FREE_EXPORTS_DAY} a day, ${FREE_EXPORTS_MONTH} a month.`);
+      },
       release: (t) => account.releaseExport(t).catch(() => {}),
       setShape: (w, hh) => {
         aspect = Math.max(0.2, Math.min(5, w / Math.max(1, hh)));
