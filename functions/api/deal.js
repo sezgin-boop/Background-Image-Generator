@@ -6,7 +6,7 @@
 // switched on, changed and ended in Lemon Squeezy alone, and the site never offers a code Lemon
 // Squeezy wouldn't take, nor a private one (only listed codes are ever shown).
 //
-// Once sales are through Stripe (SALES=stripe, with STRIPE_SECRET_KEY), Stripe's promotion codes are
+// Once sales are through Stripe (STRIPE_SECRET_KEY set, unless SALES=lemonsqueezy), Stripe's promotion codes are
 // asked instead (the same codes: the migration copies Lemon Squeezy's discounts to Stripe).
 //
 // Needs LS_API_KEY (the purchases copy uses it too). Lemon Squeezy is asked at most every few minutes
@@ -59,7 +59,7 @@ export async function liveDeals(env, list = DEALS) {
 }
 
 /**
- * The listed deals Stripe has as active promotion codes (once sales are through Stripe: SALES=stripe).
+ * The listed deals Stripe has as active promotion codes (once sales are through Stripe: STRIPE_SECRET_KEY).
  * A code's percent and how long a subscription keeps it come from its coupon; its end is the
  * promotion code's expiry or the coupon's last redemption date (Stripe has no start date).
  */
@@ -85,7 +85,7 @@ export async function liveDealsStripe(env, list = DEALS) {
 
 export async function onRequestGet({ env }) {
   const keep = { 'Cache-Control': 'public, max-age=120' };
-  const stripe = env.SALES === 'stripe' && !!env.STRIPE_SECRET_KEY;
+  const stripe = env.SALES !== 'lemonsqueezy' && !!env.STRIPE_SECRET_KEY;
   if (!stripe && (!env.LS_API_KEY || lsClosed(env))) return json({ ok: true, deal: null }, 200, keep);
   if (!memo || Date.now() - memo.at > TTL) {
     try {

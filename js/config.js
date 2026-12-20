@@ -6,10 +6,10 @@ export const PRO = {
   // checkout is coming soon.
   checkoutMonthly: 'https://hueloop.lemonsqueezy.com/checkout/buy/a7e2bbf4-507d-460c-8a0c-cd38037d7e79',
   checkoutLifetime: 'https://hueloop.lemonsqueezy.com/checkout/buy/0e7aa05d-ef8d-4565-94ef-02723ac89be9',
-  // Stripe's payment links (Managed Payments, live), for when sales move from Lemon Squeezy: they
-  // take over from the two above when `sales` is 'stripe' (checkoutUrl in js/deal.js). Not before
-  // the webhook is set up (functions/api/stripe), or a buyer would pay without getting Pro.
-  sales: 'lemonsqueezy',
+  // Stripe's payment links (Managed Payments, live): they take over from the two above while `sales`
+  // is 'stripe' (checkoutUrl in js/deal.js). The webhook (functions/api/stripe) gives buyers Pro.
+  // 'lemonsqueezy' sends buyers back to the Lemon Squeezy links (until it closes in March 2027).
+  sales: 'stripe',
   stripeMonthly: 'https://buy.stripe.com/bJeeVc4Lw4Qjb6Ocw587K03',
   stripeLifetime: 'https://buy.stripe.com/00wbJ0cdY0A3deW2Vv87K02',
   // Shown on the home page and the upgrade screen, in the store's currency. What buyers pay is set
@@ -25,8 +25,8 @@ export const PRO = {
   // Where subscribers manage or cancel their plan and find their license key.
   manageUrl: 'https://app.lemonsqueezy.com/my-orders',
   // Where Stripe buyers manage their subscription (Stripe's customer portal login link; signed-in
-  // buyers go straight to theirs). The sandbox's for now: the live one replaces it when sales move.
-  manageUrlStripe: 'https://billing.stripe.com/p/login/test_8x2eVc4Mm2Kx0Sk9oq5sA00',
+  // buyers go straight to theirs). Empty: Lemon Squeezy's orders page (the button asks Stripe first).
+  manageUrlStripe: '',
   // Shown to members for help with billing or a license (the same address as on the legal pages).
   supportEmail: 'sezginkyazim@gmail.com',
   // Checks the license tokens signed by the license server (its private half is the

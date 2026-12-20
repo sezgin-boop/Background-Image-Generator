@@ -277,7 +277,7 @@ export function createProDialog({ pro, me = null }) {
     actions,
     confirmBox,
     h('p', { class: 'pm-note' },
-      'Billing, invoices and payment methods are managed securely by Lemon Squeezy, our payment partner. ',
+      'Billing, invoices and payment methods are managed securely by Stripe, our payment partner. ',
       'Your license can be active in a few browsers at once; deactivate it in one to use it in another.',
       supportLink ? ' Questions about your membership? ' : '', supportLink, supportLink ? '.' : ''));
 
@@ -299,7 +299,7 @@ export function createProDialog({ pro, me = null }) {
     h('footer', { class: 'pro-foot' },
       h('a', { href: 'terms.html', target: '_blank' }, 'Terms'),
       h('a', { href: 'privacy.html', target: '_blank' }, 'Privacy'),
-      h('span', null, 'Payments are handled by Lemon Squeezy, which also takes care of sales tax.')));
+      h('span', null, 'Payments are handled by Stripe, which also takes care of sales tax.')));
   const backdrop = h('div', { class: 'modal-backdrop pro-backdrop', hidden: true }, dialog);
   backdrop.addEventListener('pointerdown', (e) => e.target === backdrop && close());
   document.body.append(backdrop);
