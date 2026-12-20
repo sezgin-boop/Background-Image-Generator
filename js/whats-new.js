@@ -7,6 +7,19 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-20-stripe-checkout',
+    date: '2026-12-20',
+    title: 'Pro checkout through Stripe',
+    summary: 'Buying Pro now goes through Stripe, the same prices in euros, with VAT taken care of. Pro turns on by itself on the account you bought from.',
+    items: [
+      {
+        icon: 'key', tone: 'violet', title: 'Pro checkout through Stripe',
+        short: 'Monthly and Lifetime are bought through Stripe, at the same prices.',
+        text: 'The Buy buttons now open Stripe’s checkout (€5.99 a month or €34.99 once), with your email filled in and any sale’s code already applied. Pro turns on by itself on the account you bought from, and your license key comes by email. Manage subscription opens Stripe’s billing page, to change or cancel the plan and download invoices. Bought before? Nothing changes: your Lemon Squeezy license keeps working.',
+      },
+    ],
+  },
+  {
     id: '2026-12-15-panel-signin-lines',
     date: '2026-12-15',
     title: 'A bigger panel preview, lines that look the same at every size, and a sign-in to add',
