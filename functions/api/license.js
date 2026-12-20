@@ -1,5 +1,6 @@
 // Cloudflare Pages Function at /api/license: checks Hueloop Pro license keys, with our own records of
-// every purchase (functions/api/purchases.js) and with Lemon Squeezy.
+// every purchase (functions/api/purchases.js) and with Lemon Squeezy. Keys sold through Stripe
+// (HL-…, functions/api/stripe) are answered from the records alone.
 //
 // Settings (Cloudflare → your Pages project → Settings → Variables):
 //   DB             the D1 database binding: the purchase records (without it, only Lemon Squeezy is asked)
@@ -121,7 +122,9 @@ export async function checkKey(env, action, key, opts = {}) {
   } catch {
     rec = null; // no database or no table: Lemon Squeezy alone, as before
   }
-  if (lsClosed(env)) return action === 'deactivate' ? { valid: false, deactivated: true } : fromRecord(rec, opts.instanceId);
+  // Once Lemon Squeezy has closed, and for keys sold (or carried on) through Stripe, which Lemon
+  // Squeezy doesn't know or has stopped billing: the records alone (functions/api/stripe).
+  if (lsClosed(env) || rec?.source === 'stripe') return action === 'deactivate' ? { valid: false, deactivated: true } : fromRecord(rec, opts.instanceId);
   if (action === 'validate' && rec?.kind === 'lifetime' && isActive(rec)) return fromRecord(rec, opts.instanceId);
   try {
     const r = await checkLicense(env, action, key, opts);

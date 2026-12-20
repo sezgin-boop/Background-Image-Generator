@@ -18,6 +18,9 @@ export const PRO = {
   licenseApi: '/api/license',
   // Where subscribers manage or cancel their plan and find their license key.
   manageUrl: 'https://app.lemonsqueezy.com/my-orders',
+  // Where Stripe buyers manage their subscription (Stripe's customer portal login link; signed-in
+  // buyers go straight to theirs). The sandbox's for now: the live one replaces it when sales move.
+  manageUrlStripe: 'https://billing.stripe.com/p/login/test_8x2eVc4Mm2Kx0Sk9oq5sA00',
   // Shown to members for help with billing or a license (the same address as on the legal pages).
   supportEmail: 'sezginkyazim@gmail.com',
   // Checks the license tokens signed by the license server (its private half is the

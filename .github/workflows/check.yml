@@ -54,6 +54,9 @@ jobs:
       - name: Pro purchases kept in our own records
         run: node --no-warnings tools/test-purchases.mjs
 
+      - name: Stripe purchases
+        run: node --no-warnings tools/test-stripe.mjs
+
       - name: Pro deals come from Lemon Squeezy, only listed and published codes
         run: node --no-warnings tools/test-deal.mjs
 

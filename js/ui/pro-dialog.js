@@ -3,7 +3,7 @@
 
 import { h, icon, toast, ditherWave } from './dom.js';
 import { PRO } from '../config.js';
-import { dealOn, onDeal, checkoutUrl, copyCode } from '../deal.js';
+import { dealOn, onDeal, checkoutUrl, checkoutFor, copyCode } from '../deal.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { createLiveHero } from './live-hero.js';
 import { hydrate, clone } from '../state.js';
@@ -247,6 +247,23 @@ export function createProDialog({ pro, me = null }) {
       h('div', { class: 'pm-confirm-actions' },
         h('button', { type: 'button', class: 'btn', onclick: () => setConfirm(false) }, 'Keep Pro active'),
         confirmGo)));
+  // Signed in with a Stripe purchase: straight to its billing page, without asking for the email again
+  // (functions/api/stripe portal). Opened at once (a window opened after waiting would be blocked).
+  manageBtn.addEventListener('click', (e) => {
+    if (!manageBtn.dataset.stripe || !pro.accountEmail) return;
+    e.preventDefault();
+    const w = window.open('', '_blank');
+    fetch('/api/stripe/portal', { method: 'POST', credentials: 'same-origin' })
+      .then((r) => r.json())
+      .then((d) => {
+        const url = d?.url || manageBtn.href;
+        if (w) w.location.href = url;
+        else location.href = url;
+      })
+      .catch(() => {
+        if (w) w.location.href = manageBtn.href;
+      });
+  });
   const actions = h('div', { class: 'pm-actions' }, manageBtn, deactivateBtn);
   function setConfirm(on) {
     confirmBox.hidden = !on;
@@ -322,8 +339,7 @@ export function createProDialog({ pro, me = null }) {
     const lic = pro.license;
     signinRow.hidden = own || !pro.signInHint;
     for (const { a, kind } of buyLinks) {
-      const url = checkoutUrl(kind);
-      a.href = pro.accountEmail ? `${url}${url.includes('?') ? '&' : '?'}checkout[email]=${encodeURIComponent(pro.accountEmail)}` : url;
+      a.href = checkoutFor(kind, { email: pro.accountEmail || '', code: dealOn()?.code || '' });
     }
     for (const { t, kind } of dealTags) {
       t.textContent = tagFor(kind);
@@ -352,8 +368,13 @@ export function createProDialog({ pro, me = null }) {
       dEmail.textContent = lic.email || pro.accountEmail || 'Not provided';
       dWhere.textContent = acct ? 'Your Hueloop account (every signed-in device)' : 'This browser';
       dChecked.textContent = lic.checkedAt ? fmtDate(lic.checkedAt) : 'Today';
+      // Bought through Stripe (HL-… keys): Stripe's billing page; else Lemon Squeezy's orders.
+      const viaStripe = /^HL-/i.test(lic.key || '');
+      const where = viaStripe ? 'Stripe' : 'Lemon Squeezy';
+      manageBtn.href = viaStripe ? PRO.manageUrlStripe || PRO.manageUrl : PRO.manageUrl;
+      manageBtn.dataset.stripe = viaStripe ? '1' : '';
       manageBtn.querySelector('.pm-manage-label').textContent = kind === 'monthly' ? 'Manage subscription' : 'Orders & invoices';
-      manageBtn.title = kind === 'monthly' ? 'Change or cancel your plan, update your payment method and download invoices (Lemon Squeezy)' : 'Your receipts, invoices and license key (Lemon Squeezy)';
+      manageBtn.title = kind === 'monthly' ? `Change or cancel your plan, update your payment method and download invoices (${where})` : `Your receipts, invoices and license key (${where})`;
       deactivateBtn.replaceChildren(icon(acct ? 'unlink' : 'power', 14), acct ? 'Unlink from account' : 'Deactivate on this device');
       deactivateBtn.title = acct ? 'Remove the license from your Hueloop account' : 'Turn Pro off in this browser and free the activation for another device';
       confirmTitle.textContent = acct ? 'Unlink the license from your account?' : 'Deactivate Hueloop Pro on this device?';

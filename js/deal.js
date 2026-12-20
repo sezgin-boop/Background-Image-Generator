@@ -102,6 +102,31 @@ export function checkoutUrl(plan) {
   return plan === 'monthly' ? PRO.checkoutMonthly : PRO.checkoutLifetime;
 }
 
+/**
+ * The checkout link with the buyer filled in: their account's email (so Pro goes on that account),
+ * and the deal's code when one is on. Stripe payment links (buy.stripe.com) take prefilled_email,
+ * client_reference_id ("e" + the account's email in hex, read back by functions/api/stripe) and
+ * prefilled_promo_code; Lemon Squeezy's take checkout[email].
+ */
+export function checkoutFor(plan, { email = '', code = '' } = {}) {
+  const url = checkoutUrl(plan);
+  if (!url) return url;
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return url;
+  }
+  if (/(^|\.)stripe\.com$/.test(u.hostname)) {
+    if (email) {
+      u.searchParams.set('prefilled_email', email);
+      u.searchParams.set('client_reference_id', `e${[...new TextEncoder().encode(email.toLowerCase())].map((b) => b.toString(16).padStart(2, '0')).join('')}`);
+    }
+    if (code) u.searchParams.set('prefilled_promo_code', code);
+  } else if (email) u.searchParams.set('checkout[email]', email);
+  return u.toString();
+}
+
 /** Copy a deal's code to the clipboard; the button says so for a moment. Resolves true when copied. */
 export async function copyCode(code, button) {
   let ok = false;
