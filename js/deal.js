@@ -99,6 +99,7 @@ export function onDeal(fn) {
 /** The checkout link for a plan ('monthly' or 'lifetime'). The deal's code isn't filled in: people
  * copy it (copyCode) and enter it at checkout themselves. */
 export function checkoutUrl(plan) {
+  if (PRO.sales === 'stripe') return plan === 'monthly' ? PRO.stripeMonthly : PRO.stripeLifetime;
   return plan === 'monthly' ? PRO.checkoutMonthly : PRO.checkoutLifetime;
 }
 
