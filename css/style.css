@@ -1281,23 +1281,11 @@ select:focus, .text-input:focus { box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.2)
 
 /* ---- Dither wave (js/ui/dither-wave.js): a ring of rainbow halftone dots grows from the button
    just pressed across a window as it opens, or across the screen when you sign in or unlock Pro,
-   drawn on this canvas for a moment. A button that waits breaks into a checker of dots, as the
-   pressed button does in the reference, and a progress bar fills as a screen of dots. */
+   drawn on this canvas for a moment. Nothing else is dotted: a button that waits stays solid and
+   breathes, and progress bars stay solid. */
 .hl-dw { position: fixed; z-index: 9000; pointer-events: none; }
-@keyframes dw-checker { to { -webkit-mask-position: 2px 2px; mask-position: 2px 2px; } }
-.btn.busy, button.busy {
-  -webkit-mask-image: radial-gradient(circle, #000 0 1.25px, transparent 1.6px);
-  mask-image: radial-gradient(circle, #000 0 1.25px, transparent 1.6px);
-  -webkit-mask-size: 4px 4px;
-  mask-size: 4px 4px;
-  animation: dw-checker 0.42s steps(2) infinite;
-}
-.progress-bar {
-  -webkit-mask-image: radial-gradient(circle, #000 0 1.4px, transparent 1.8px);
-  mask-image: radial-gradient(circle, #000 0 1.4px, transparent 1.8px);
-  -webkit-mask-size: 4px 4px;
-  mask-size: 4px 4px;
-}
+.btn.busy, button.busy { animation: busy-breathe 1.6s ease-in-out infinite; }
+@keyframes busy-breathe { 50% { filter: brightness(1.15) saturate(1.1); } }
 @media (prefers-reduced-motion: reduce) {
   .btn.busy, button.busy { animation: none; }
 }

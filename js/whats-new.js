@@ -7,6 +7,29 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-15-panel-signin-lines',
+    date: '2026-12-15',
+    title: 'A bigger panel preview, lines that look the same at every size, and a sign-in to add',
+    summary: 'Grids, marks and contour lines now keep their weight in a big render: a 1080p loop or still in After Effects or Premiere Pro looks like the preview. And the panel asks you to sign in (free) before a background goes into your comp or sequence.',
+    items: [
+      {
+        icon: 'grid', tone: 'blue', title: 'Lines that match the preview',
+        short: 'Grid lines, marks and contour lines keep their weight at any size.',
+        text: 'A thin line in a background’s pattern (Teal Blinds’ grid, Cobalt Blinds’ marks, Topographic’s contour lines) was drawn about a pixel wide whatever the size, so it looked bold in a small preview and faint in a 1080p or 4K render. Now it’s never thinner than a pixel at 360p, so it keeps the same weight from the preview to the comp, in exports from the Studio and Layouts too.',
+      },
+      {
+        icon: 'user', tone: 'violet', title: 'Sign in to add backgrounds',
+        short: 'Adding to a comp or sequence takes a free sign-in.',
+        text: 'In the After Effects and Premiere Pro panel, Add to comp (or sequence) now asks you to sign in first, with Pro too and for a background made before. It’s free, with 3 backgrounds a day.',
+      },
+      {
+        icon: 'layout', tone: 'pink', title: 'A big preview, and no dots',
+        short: 'The panel’s preview never shrinks to a strip; waiting buttons stay solid.',
+        text: 'In the After Effects and Premiere Pro panel the preview now fills the panel’s width and never gets smaller than a third of its height, whatever the bar under it was set to before. And no button breaks into dots while it waits any more (Create with AI, Ask Claude, exports): it stays solid and gently brightens.',
+      },
+    ],
+  },
+  {
     id: '2026-12-14-panel-sizes',
     date: '2026-12-14',
     title: 'The After Effects and Premiere Pro panel: any size, a bigger preview, no dots',
