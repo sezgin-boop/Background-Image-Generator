@@ -39,7 +39,7 @@ import { createDevicePreview } from './ui/device-preview.js';
 import { createColorCheck } from './ui/color-check.js';
 import { createPresetBrowser } from './ui/preset-browser.js';
 import { aiCreator } from './ui/ai-create.js';
-import { createWhatsNew } from './ui/whats-new-dialog.js';
+import { createWhatsNewLater } from './ui/whats-new-later.js';
 import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
 import { createPhoneStudio, PHONE } from './ui/phone-studio.js';
@@ -1054,7 +1054,7 @@ async function main() {
   $('whatsnew').prepend(icon('sparkles', 19));
   $('whatsnew-m').append(icon('sparkles', 17));
   const presetById = (id) => SCENE_PRESETS.find((p) => p.id === id);
-  const whatsNew = createWhatsNew({
+  const whatsNew = createWhatsNewLater({
     buttons: [$('whatsnew'), $('whatsnew-m')],
     onContact: () => ui.feedback?.open(),
     theme: themePicker(),
@@ -1089,7 +1089,7 @@ async function main() {
         else location.href = a.href;
       }
     },
-  });
+  }, new Promise((r) => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 4000 }) : r()), 5000)));
 
   const nameEl = $('doc-name');
   // Where you are: Hueloop / the preset's group (a button: every preset of it) / the name.

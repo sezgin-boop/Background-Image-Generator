@@ -899,7 +899,7 @@ body.lp { background: var(--d-07070a); }
 .lp-var.active { border-color: #a78bfa; background: rgba(139, 108, 255, 0.18); }
 .lp-var-c { display: block; width: 100%; }
 .lp-fmt-mode { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 2px 0 14px; }
-.lp-fmt-mode-label { color: var(--text-2); font-size: 12.5px; font-weight: 600; }
+.lp-fmt-mode-label { align-self: flex-start; line-height: 32px; color: var(--text-2); font-size: 12.5px; font-weight: 600; }
 .lp-fmt-modes { flex: 1; min-width: 280px; max-width: 520px; }
 .lp-fmt-modes .seg-btn { gap: 6px; }
 .lp-fmt-niches { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; }

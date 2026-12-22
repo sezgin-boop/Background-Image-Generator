@@ -449,6 +449,10 @@ Then open the printed URL. You need Chrome, Edge, Firefox or Safari 15 or later,
 
 **The code bundle.** The pages don't load `js/` directly: each loads its bundle from `build/app/` (`home`, `studio`, `layouts`, `edit`, `plugin`, `preset-page`, `canva-connect`), made from `js/` by `tools/build.mjs` with esbuild. Everything a page shares with others or loads later (the video muxers, the ZIP writer…) is in `build/chunks/`, named by a fingerprint of its contents. So a visit loads about 20 files instead of up to a hundred, and on the next visit only the page's own small file is checked again: the chunks are kept by the browser for a year (`_headers`). **After changing anything in `js/`, run the build and commit `build/` with it**:
 
+**Styles, typefaces and early loading.** `tools/build.mjs` also copies each page's stylesheets from `css/` to `build/css/` without their notes and spacing, under names with their contents' fingerprint (kept a year), points the pages at them, and lists each page's chunks in its `<head>` (`modulepreload`, low priority: the styles come first), so everything is fetched at once. The GLSL in `js/renderer.js` and Edit's shaders goes into the bundles without its notes and indentation (`tools/squeeze-glsl.mjs`; the sources keep them, and what is drawn is the same). Inter and Outfit are served from `/fonts/` (`css/fonts.css`; the apps only take Outfit's heaviest weight for the name, `css/font-name.css`). Run the build after changing `css/` too.
+
+**Keeping it fast.** Things that cost every frame, and how they're kept away: the start screen leaves the page once the app is ready (hidden elements' animations still run; `js/ui/boot.js`); the Studio's panels are brought up to date many times a second while an animated design plays, so controls write only what changed (`setHidden`, `setText`, `setVar` in `js/ui/dom.js`); rows of presets off screen aren't laid out (`content-visibility` on `.shelf`); Home's sections away from the screen hold their animations (`.away`, `setupAway` in `js/home.js`); and Home, the wallpapers and the background pages ask `Renderer.ready` before the first frame of a design, so its shaders are built in the background instead of stopping the page. The release notes (`js/whats-new.js`) are loaded after the start (`js/ui/whats-new-later.js`).
+
 **Addresses that aren't there.** `404.html` at the top makes Cloudflare Pages answer an address with no file with a real 404 and `Cache-Control: no-store` (without it, Pages treats the site as a single-page app and answers with the home page, a 200 and the folder's cache rule from `_headers`). That matters during a deploy: a new file asked for a moment before it is live was kept by CDN edges and browsers as the home page, for a year under `/build/chunks/*` and a week under `/pictures/*`. To check: `curl -sI https://hueloop.app/build/chunks/nope-$RANDOM.js` should say `404` and `no-store` (always ask for a made-up name, never a real file's, before a deploy is known to be live). `GENERATION` in `tools/build.mjs` (new names for every chunk) and `PICTURE_VERSION` in `js/layers.js` remain as ways out should a wrong answer ever be kept again.
 
 ```bash
@@ -508,7 +512,8 @@ js/preset-thumbs.js     Ready-made preset thumbnails: each preset's fingerprint,
 js/thumb-hashes.js      Made by tools/make-thumbs.mjs: each preset's fingerprint when its thumbnail was made
 thumbs/                 Ready-made preset thumbnails (240 × 150 WebP), one per preset
 tools/make-thumbs.mjs   Makes thumbs/ and js/thumb-hashes.js (run it after adding or changing presets)
-js/whats-new.js         Release notes (studio What's New window and home page) and the NEW badges' dates
+js/whats-new.js         Release notes (studio What's New window and home page), loaded after the start
+js/new-badges.js        The NEW badges' dates
 js/palettes.js          Cinematic palettes and lightness-preserving recoloring
 js/color-names.js       Color names (nearest named color in OKLab) and WCAG text contrast grades
 js/styles.js            Style modes (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline, Ocean, Seascape, Folds, Relief): palettes, applying one
@@ -586,7 +591,10 @@ css/templates.css       The template pages' look (the background pages use it to
 backgrounds/            A page per preset and per collection, with their pictures (made by tools/make-background-pages.mjs)
 tools/make-background-pages.mjs  Makes backgrounds/ and sitemap-backgrounds.xml (words in tools/background-pages-copy.mjs; a collection can be named the way people search for it: `title` and `desc` for its page, `presetTitle(name)` for its backgrounds' pages, and `faq`, questions before the usual ones; GTA 6 style uses them for "GTA 6 live wallpapers & backgrounds", with how to set one on a phone, PC or Mac and in edits and streams)
 build/                  The pages' code bundles (app/, checked on every visit) and shared chunks (chunks/, kept a year), made from js/ by tools/build.mjs
-tools/build.mjs         Bundles js/ into build/ with esbuild and points the pages at it; --check fails if build/ is out of date
+build/css/              The pages' stylesheets, made from css/ (kept a year)
+fonts/                  Inter and Outfit (css/fonts.css), one file per alphabet
+tools/build.mjs         Bundles js/ and css/ into build/ with esbuild and points the pages at it; --check fails if build/ is out of date
+tools/squeeze-glsl.mjs  Takes notes and indentation out of the shaders, for the bundles
 tools/smoke-test.mjs    Opens the whole site in Chromium (its own server, like Cloudflare Pages) and fails on any error
 tools/package.json      The tools' own packages (esbuild, Playwright), pinned
 .github/workflows/check.yml  Runs the bundle check, the functions check and the smoke test on every pull request

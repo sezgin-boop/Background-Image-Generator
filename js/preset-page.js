@@ -19,7 +19,7 @@ const motion = { r: null, state: null, on: false, seen: true, start: 0, raf: 0, 
 
 async function load() {
   motion.loading ||= (async () => {
-    const [{ Renderer }, { renderFrame }, { SCENE_PRESETS }, { hydrate, clone }] = await Promise.all([
+    const [{ Renderer }, { renderFrame, frameReady }, { SCENE_PRESETS }, { hydrate, clone }] = await Promise.all([
       import('./renderer.js'), import('./frame.js'), import('./presets.js'), import('./state.js'),
     ]);
     const p = SCENE_PRESETS.find((x) => x.id === stage.dataset.preset);
@@ -28,6 +28,7 @@ async function load() {
     motion.state.preset = p.id;
     motion.r = new Renderer(canvas, { preserveDrawingBuffer: true });
     motion.draw = renderFrame;
+    motion.ready = frameReady;
   })();
   return motion.loading;
 }
@@ -46,6 +47,11 @@ function frame(now) {
     // Start where the still picture was taken, so the change from picture to motion is seamless.
     const t = ((now - motion.start) / 1000 / (motion.state.anim.duration || 12) + 0.15) % 1;
     try {
+      // Its shaders are built in the background first, with the picture showing (6 s at most).
+      if (!stage.classList.contains('live') && now - motion.start < 6000 && !motion.ready(motion.r, motion.state, t, size)) {
+        motion.raf = requestAnimationFrame(frame);
+        return;
+      }
       motion.draw(motion.r, motion.state, t, size);
     } catch (e) {
       console.warn('Preview failed', e);

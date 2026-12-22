@@ -3,7 +3,7 @@
 // look and motion.
 
 import { h, icon, newBadge, fillOnChange } from './dom.js';
-import { isNew } from '../whats-new.js';
+import { isNew } from '../new-badges.js';
 import { slider, segmented, toggle, color, subhead, note, custom, keyButton, choices } from './controls.js';
 import { defaultElement, MAX_ELEMENTS, MAX_LINES } from '../state.js';
 import { remapTracks, copyTracks } from '../keyframes.js';

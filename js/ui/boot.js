@@ -9,11 +9,53 @@
  */
 export async function showBoot() {
   document.documentElement.classList.add('boot-now');
+  clearWhenDone();
   // Two frames (one to draw it, one that says the first was handed over) and a moment more for it
   // to reach the screen: a frame that was only handed over can still get stuck behind the renderer
-  // being set up. Not waited for in a tab that isn't showing (there are no frames there).
+  // being set up. And, with the scripts arriving along with the page, this can be the page's very
+  // first frame: then until the browser says it has painted something. Not waited for long in a tab
+  // that isn't showing (there are no frames there).
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await Promise.race([
-    new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 60)))),
-    new Promise((resolve) => setTimeout(resolve, 1000)),
+    Promise.all([
+      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 60)))),
+      painted(),
+    ]),
+    wait(document.hidden ? 300 : 1000),
   ]);
+}
+
+/** Resolves once the page has shown something (at once where the browser doesn't tell). */
+function painted() {
+  return new Promise((resolve) => {
+    try {
+      if (performance.getEntriesByName('first-contentful-paint').length || !PerformanceObserver.supportedEntryTypes?.includes('paint')) return void resolve();
+      const po = new PerformanceObserver((list) => {
+        if (!list.getEntriesByName('first-contentful-paint').length) return;
+        po.disconnect();
+        resolve();
+      });
+      po.observe({ type: 'paint', buffered: true });
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/**
+ * Take the start screen out of the page once it has faded. Hidden is not enough: its orb, ripples and
+ * letters are some hundred animations that never end, and a hidden element's animations still run, so
+ * the browser went on restyling them on every frame for as long as the app was open.
+ */
+function clearWhenDone() {
+  const boot = document.querySelector('.boot');
+  if (!boot) return;
+  const done = () => setTimeout(() => boot.remove(), 900); // (it fades for half a second)
+  if (document.body.classList.contains('ready')) return void done();
+  const mo = new MutationObserver(() => {
+    if (!document.body.classList.contains('ready')) return;
+    mo.disconnect();
+    done();
+  });
+  mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }

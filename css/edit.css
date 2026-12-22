@@ -42,8 +42,8 @@ body.ed.left-collapsed .app.ed-app { grid-template-columns: var(--rail-w) minmax
 /* The opening screen: open your own, or start with one of our photos. */
 .ed-empty { overflow-y: auto; align-items: safe center; }
 .ed-start { width: min(940px, 100%); margin: auto; text-align: center; }
-.ed-start-head h1 { margin: 0 0 10px; font-size: clamp(24px, 3.4vw, 38px); line-height: 1.08; letter-spacing: -0.03em; }
-.ed-start-head p { max-width: 560px; margin: 0 auto 20px; color: var(--text-2); font-size: 14.5px; line-height: 1.5; }
+.ed-start-head h1 { margin: 0 0 10px; font-size: clamp(24px, 3.4vw, 38px); line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
+.ed-start-head p { max-width: 560px; text-wrap: balance; margin: 0 auto 20px; color: var(--text-2); font-size: 14.5px; line-height: 1.5; }
 .ed-start-open { height: 46px !important; padding: 0 22px !important; font-size: 15px; }
 .ed-start-or { display: flex; align-items: center; gap: 14px; margin: 22px 0 14px; color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .ed-start-or::before, .ed-start-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -64,6 +64,7 @@ body.ed.left-collapsed .app.ed-app { grid-template-columns: var(--rail-w) minmax
 .ed-empty-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 .ed-empty-actions .btn { height: 42px; padding: 0 18px; gap: 8px; }
 .ed-empty-note { color: var(--muted); font-size: 12.5px; }
+@media (hover: none) { .ed-empty-note { display: none; } } /* nothing to drop on a phone */
 
 /* ------------------------------------------------------------------ video transport */
 .ed-transport { display: flex; align-items: center; gap: 12px; flex: none; height: 56px; padding: 0 14px; border-radius: var(--radius-lg); }

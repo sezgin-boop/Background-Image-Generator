@@ -36,9 +36,9 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches || na
 
 async function load() {
   live.loading ||= (async () => {
-    const [{ Renderer }, { renderFrame }, { hydrate, clone }] = await Promise.all([import('./renderer.js'), import('./frame.js'), import('./state.js')]);
+    const [{ Renderer }, { renderFrame, frameReady }, { hydrate, clone }] = await Promise.all([import('./renderer.js'), import('./frame.js'), import('./state.js')]);
     live.r = new Renderer(canvas, { preserveDrawingBuffer: true });
-    Object.assign(live, { draw: renderFrame, hydrate, clone });
+    Object.assign(live, { draw: renderFrame, ready: frameReady, hydrate, clone });
   })();
   return live.loading;
 }
@@ -52,8 +52,14 @@ function frame(now) {
   const size = { width: Math.round(w * k), height: Math.round(h * k) };
   live.state.canvas.width = size.width;
   live.state.canvas.height = size.height;
+  const t = ((now - live.start) / 1000 / (live.state.anim.duration || 12) + 0.15) % 1;
   try {
-    live.draw(live.r, live.state, ((now - live.start) / 1000 / (live.state.anim.duration || 12) + 0.15) % 1, size);
+    // Its shaders are built in the background first, with the picture showing (6 s at most).
+    if (!screen.classList.contains('live') && now - live.start < 6000 && !live.ready(live.r, live.state, t, size)) {
+      live.raf = requestAnimationFrame(frame);
+      return;
+    }
+    live.draw(live.r, live.state, t, size);
   } catch (e) {
     console.warn('No live preview', e);
     live.state = null;

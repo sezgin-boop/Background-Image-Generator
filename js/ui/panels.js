@@ -1,7 +1,7 @@
 // Declarative sidebar layout: every section and control, bound to store paths.
 
-import { h, icon, newBadge, fillOnChange } from './dom.js';
-import { isNew } from '../whats-new.js';
+import { h, icon, newBadge, fillOnChange, setHidden, setText } from './dom.js';
+import { isNew } from '../new-badges.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices, speedSlider, keyAllColors } from './controls.js';
 import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
 import { remapTracks, copyTracks, trackJumps } from '../keyframes.js';
@@ -173,8 +173,8 @@ function canvasSize(store) {
       const g = gcd(w, hh);
       const rw = w / g;
       const rh = hh / g;
-      ratio.textContent = rw <= 64 && rh <= 64 ? `${rw}:${rh}` : `${(w / hh).toFixed(2)}:1`;
-      frameRow.hidden = !(hh > w);
+      setText(ratio, rw <= 64 && rh <= 64 ? `${rw}:${rh}` : `${(w / hh).toFixed(2)}:1`);
+      setHidden(frameRow, !(hh > w));
       const on = ['fit', 'fill'].includes(s.canvas.frame) ? s.canvas.frame : 'auto';
       frameBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === on));
     },
@@ -742,15 +742,15 @@ export function buildPanels({ store, ui, getLut, left, right }) {
     for (const c of all) {
       if (c.when) {
         const show = !!c.when(state);
-        c.el.hidden = !show;
+        setHidden(c.el, !show);
         if (!show) continue;
       }
       c.sync(state);
     }
-    motionSec.el.hidden = state.output === 'still';
+    setHidden(motionSec.el, state.output === 'still');
     chips.forEach(({ b, chip, sec }) => {
       b.classList.toggle('on', !!chip.active(state));
-      b.hidden = sec.el.hidden;
+      setHidden(b, sec.el.hidden);
     });
   }
   return { sync };
@@ -769,9 +769,9 @@ function keyframeSummary(store, ui) {
       const n = state.tracks.length;
       const waves = state.tracks.filter((t) => t.mode === 'wave').length;
       const keysN = state.tracks.reduce((a, t) => a + (t.mode === 'keys' ? t.keys.length : 0), 0);
-      text.textContent = n
+      setText(text, n
         ? `${n} animated setting${n === 1 ? '' : 's'}: ${keysN} keyframe${keysN === 1 ? '' : 's'}${waves ? `, ${waves} wave${waves === 1 ? '' : 's'}` : ''}.`
-        : 'Animate any setting: click the ◆ next to it to add a keyframe at the playhead, move the playhead, then change the value. Right-click a ◆ for a looping wave. Colors, curves, object positions and line shapes can be keyframed too.';
+        : 'Animate any setting: click the ◆ next to it to add a keyframe at the playhead, move the playhead, then change the value. Right-click a ◆ for a looping wave. Colors, curves, object positions and line shapes can be keyframed too.');
       clearBtn.disabled = !n;
     },
   });
@@ -933,7 +933,7 @@ function patternLayers(store, ui) {
           },
         }, h('span', { class: 'layer-num' }, String(i + 1)), TYPE_LABEL[l.type] || l.type)));
       addBtn.disabled = n >= MAX_PATTERN_LAYERS;
-      tools.hidden = n === 0;
+      setHidden(tools, n === 0);
       dupBtn.disabled = n >= MAX_PATTERN_LAYERS;
       upBtn.disabled = ui.patternLayer >= n - 1;
     },

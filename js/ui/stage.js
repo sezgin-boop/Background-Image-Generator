@@ -362,7 +362,8 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
         }
       }
       setText(hEl, TYPE_CHAR[e.type] || '•');
-      hEl.title = `${TYPE_LABEL[e.type] || 'Object'} — drag to move${e.type === 'line' ? ' the whole line' : ''}`;
+      const tip = `${TYPE_LABEL[e.type] || 'Object'} — drag to move${e.type === 'line' ? ' the whole line' : ''}`;
+      if (hEl.title !== tip) hEl.title = tip;
       setStyle(hEl, 'transform', `translate(${x * dfit.w}px, ${y * dfit.h}px)`);
       hEl.classList.toggle('active', i === ui.element);
       setHidden(hEl, !show || !e.on);

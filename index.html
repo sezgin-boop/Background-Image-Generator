@@ -62,11 +62,11 @@
   <link rel="apple-touch-startup-image" href="/icons/splash/splash-1668x2224.png" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="/icons/splash/splash-1620x2160.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="/icons/splash/splash-1488x2266.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Outfit:wght@500;600;700;800;900&amp;display=swap">
-  <link rel="stylesheet" href="/css/home.css">
-  <link rel="stylesheet" href="/css/before-after.css">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/build/css/fonts-e17ec2a9.css">
+  <link rel="stylesheet" href="/build/css/home-bcbba337.css">
+  <link rel="stylesheet" href="/build/css/before-after-f6b5aa46.css">
   <script>
     // Old links to the studio (shared designs, sign-in emails, pricing links) now open it at /studio.
     (function () {
@@ -94,6 +94,26 @@
     ]
   }
   </script>
+  <!-- build -->
+  <!-- parts of the page’s code, fetched along with it (tools/build.mjs) -->
+  <link rel="modulepreload" href="/build/chunks/chunk-22FVTNEK.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-45FPJNVT.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-4BPTK57N.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-A6TE37FQ.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-AA3VOFV4.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-BBKQYYNI.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-BDDYMICL.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-CNY3QB6J.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-E2KFFBTD.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-JE46GRJ4.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-MI3IQRSY.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-OD7DAANF.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-QB6EOVRB.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-RLADCITA.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-V76UN3RQ.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-W6OCWSSX.js" fetchpriority="low">
+  <link rel="modulepreload" href="/build/chunks/chunk-WZ64G7CI.js" fetchpriority="low">
+  <!-- /build -->
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -143,7 +163,7 @@
       <div class="hero-inner">
         <p class="chip intro"><span class="chip-dot"></span><span><b data-count-presets>733</b> presets · 4K video · 8K images</span></p>
         <h1 class="hero-title intro"><span class="hw">Backgrounds</span> <span class="hw">that</span> <span class="hw">come</span> <span class="hw"><span class="shine" id="hero-word">alive.</span></span></h1>
-        <p class="hero-lede intro">Design animated gradient backgrounds in your browser, then export seamless 4K loops, 8K images, live wallpapers and ready-to-paste code.</p>
+        <p class="hero-lede intro">Design animated gradient backgrounds in your browser, then export seamless 4K loops, 8K images, live wallpapers and <span class="nb">ready-to-paste</span> code.</p>
         <div class="cta-row intro">
           <a class="btn btn-light btn-lg" id="hero-start" href="/studio">Start creating — free <span class="arrow" aria-hidden="true">→</span></a>
           <a class="btn btn-glass btn-lg hero-how" href="#how"><span class="play-dot" aria-hidden="true"></span>See how it works</a>
@@ -571,7 +591,7 @@
       <header class="section-head">
         <p class="eyebrow">Templates</p>
         <h2 class="reveal"><span data-count-presets>733</span> presets. Every one is yours to remix.</h2>
-        <p class="section-lede reveal">Hover to see them move. Click one to open it in the studio.</p>
+        <p class="section-lede reveal"><span class="for-mouse">Hover to see them move. Click one to open it in the studio.</span><span class="for-touch">Tap one to open it in the studio, moving.</span></p>
       </header>
       <div class="filters" id="filters" role="toolbar" aria-label="Filter presets"></div>
       <div class="gallery" id="gallery"></div>

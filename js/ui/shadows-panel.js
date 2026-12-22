@@ -4,7 +4,7 @@
 // picture. Each can be moved, turned, made softer (as if it were farther from the wall) or darker,
 // and sways in the breeze.
 
-import { h, icon, toast, fillOnChange } from './dom.js';
+import { h, icon, toast, fillOnChange, setHidden, setText } from './dom.js';
 import { slider, toggle, color, subhead, note, custom, choices } from './controls.js';
 import { defaultShadow, MAX_SHADOWS } from '../state.js';
 import { addAsset, getAsset, persistAsset, fileToDataUrl, onLayersChange } from '../layers.js';
@@ -152,7 +152,7 @@ export function shadowControls(store, ui) {
             store.emit({ path: 'shadows' });
           },
         }, h('span', { class: 'layer-num' }, CHAR[it.type] || '•'), `${(it.type === 'stamp' ? STAMP[it.stamp]?.label : LABEL[it.type]) || it.type} ${i + 1}`)));
-      tools.hidden = !items.length;
+      setHidden(tools, !items.length);
       dupBtn.disabled = items.length >= MAX_SHADOWS;
       addBtns.forEach((b) => (b.disabled = items.length >= MAX_SHADOWS));
     },
@@ -188,14 +188,14 @@ export function shadowControls(store, ui) {
       lastState = state;
       const id = cur(state)?.asset;
       const a = id ? getAsset(id) : null;
-      thumbBox.hidden = !a;
+      setHidden(thumbBox, !a);
       if (a && thumb.src !== a.url) thumb.src = a.url;
-      picName.textContent = id ? 'Your picture' : 'No picture yet';
-      picStatus.textContent = !id
+      setText(picName, id ? 'Your picture' : 'No picture yet');
+      setText(picStatus, !id
         ? 'Its outline casts the shadow.'
         : !a ? 'This picture isn’t stored on this device. Choose it again.'
-          : a.ready ? `${a.img.naturalWidth} × ${a.img.naturalHeight}` : 'Loading…';
-      pick.querySelector('.pick-label').textContent = id ? 'Replace…' : 'Choose picture…';
+          : a.ready ? `${a.img.naturalWidth} × ${a.img.naturalHeight}` : 'Loading…');
+      setText(pick.querySelector('.pick-label'), id ? 'Replace…' : 'Choose picture…');
     },
   });
 

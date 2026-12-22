@@ -1,7 +1,7 @@
 // Cinematic palette picker: grouped swatches that recolor the design by lightness.
 
-import { h, icon, toast, newBadge } from './dom.js';
-import { isNew } from '../whats-new.js';
+import { h, icon, toast, newBadge, setHidden } from './dom.js';
+import { isNew } from '../new-badges.js';
 import { custom } from './controls.js';
 import { PALETTES, PALETTE_GROUPS, applyPalette, previewPalette, paletteCss, palettesFromImage, useAsGradient } from '../palettes.js';
 import { palettesFromColor } from '../color-match.js';
@@ -70,7 +70,7 @@ export function picturePalettes(store) {
   function show(img, name) {
     const pals = palettesFromImage(img, name);
     thumb.src = img.src;
-    thumb.hidden = false;
+    setHidden(thumb, false);
     grid.replaceChildren(...pals.map((p) => h('div', { class: 'palette-card pic-card' },
       h('button', {
         type: 'button', class: 'pic-apply', title: 'Recolor the design with these colors (keeps its lights and darks)',

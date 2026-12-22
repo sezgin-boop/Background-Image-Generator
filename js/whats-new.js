@@ -1,11 +1,35 @@
-// What's new: the release notes shown in the studio's What's New window and on the home page, and
-// the NEW badges next to recently added features (they go away by themselves a few weeks later).
+// What's new: the release notes shown in the studio's What's New window and on the home page. They are
+// long, so nothing loads this file at the start: the window and the home page ask for it later
+// (js/ui/whats-new-later.js, js/home.js). The NEW badges' dates are in js/new-badges.js.
 //
 // Each item can have a "try" action the studio knows how to run: open a preset, show the New
 // presets, open a section (optionally adding an object or a shape), show a palette group, or open
 // the Export window on a tab. "presets" lists preset ids shown as live thumbnails.
 
 export const RELEASES = [
+  {
+    id: '2026-12-22-faster',
+    date: '2026-12-22',
+    title: 'A faster, smoother Hueloop',
+    summary: 'The whole site got a tune-up. The Studio does a third of the work it did for every frame, pages open sooner, and Home scrolls without hitches. Your designs look exactly the same.',
+    items: [
+      {
+        icon: 'gauge', tone: 'violet', title: 'A smoother Studio',
+        short: 'Playing a design takes a third of the work it did, and opening the Studio loads less than half as much.',
+        text: 'While a design plays, the panels now only change what really changed, and rows of presets that aren’t on screen wait until you scroll to them. The start screen’s animations also kept running out of sight for as long as the Studio, Layouts or Edit was open: they stop now. Laptops stay cooler and the preview keeps its full quality more of the time.',
+      },
+      {
+        icon: 'globe', tone: 'blue', title: 'Home without hitches',
+        short: 'Backgrounds get ready before they show, and what you can’t see rests.',
+        text: 'The big backgrounds at the top of Home are now prepared ahead of time, so changing from one to the next no longer makes the page stop for a moment. Sections you’ve scrolled past rest until you come back to them, and pages open sooner: their code, styles and typefaces all come from hueloop.app, together.',
+      },
+      {
+        icon: 'brush', tone: 'pink', title: 'A tidier look',
+        short: 'A cleaner menu bar, words that read well over photos, and new Support, Terms and Privacy pages.',
+        text: 'The menu bar holds all its buttons, the headline stays easy to read over photos, the groups of presets on Home fit in two rows (with the rest one click away), and the card on phones shows every control. Support, Terms and Privacy now look like the rest of Hueloop.',
+      },
+    ],
+  },
   {
     id: '2026-12-20-stripe-checkout',
     date: '2026-12-20',
@@ -1779,84 +1803,6 @@ export const RELEASES = [
 ];
 
 export const LATEST = RELEASES[0].id;
-
-/** When each feature arrived; its NEW badge shows for NEW_DAYS after that. */
-const FEATURES = {
-  storm: '2026-11-19',
-  dune: '2026-11-19',
-  dither: '2026-11-02',
-  linefield: '2026-11-08',
-  flame: '2026-11-12',
-  blooms: '2026-11-08',
-  onecolor: '2026-11-08',
-  'grid-marks': '2026-10-05',
-  crt: '2026-10-05',
-  crimson: '2026-10-05',
-  earth: '2026-10-05',
-  jewel: '2026-10-05',
-  sorbet: '2026-10-05',
-  coastal: '2026-10-05',
-  cafe: '2026-10-05',
-  ocean: '2026-10-06',
-  'ocean-view': '2026-10-06',
-  ink: '2026-10-05',
-  daily: '2026-10-06',
-  sea: '2026-10-06',
-  petals: '2026-10-06',
-  'pastel-waves': '2026-10-06',
-  terra: '2026-10-06',
-  'garden-haze': '2026-10-06',
-  ambience: '2026-10-06',
-  figma: '2026-10-09',
-  edit: '2026-10-08',
-  film: '2026-10-08',
-  black: '2026-10-06',
-  folds: '2026-10-06',
-  paper: '2026-10-21',
-  sheet: '2026-10-21',
-  sheets: '2026-10-21',
-  analog: '2026-10-27',
-  grunge: '2026-10-26',
-  longexp: '2026-10-19',
-  cosmic: '2026-10-13',
-  fluted: '2026-10-13',
-  lightgrid: '2026-10-13',
-  relief: '2026-10-10',
-  'motion-blur': '2026-10-19',
-  trends: '2026-10-06',
-  'frost-texture': '2026-10-06',
-  rust: '2026-10-05',
-  autumn: '2026-10-05',
-  botanical: '2026-10-05',
-  neutrals: '2026-10-05',
-  y2k: '2026-10-05',
-  shadows: '2026-09-30',
-  'new-presets': '2026-09-28',
-  shape3d: '2026-09-28',
-  shapes: '2026-09-28',
-  clean: '2026-09-28',
-  mono: '2026-09-28',
-  voice: '2026-09-28',
-  window: '2026-09-28',
-  'globe-waves': '2026-09-28',
-  'whats-new': '2026-09-28',
-  styles: '2026-09-28',
-  styles2: '2026-09-28',
-  'color-check': '2026-09-28',
-  'more-text': '2026-09-28',
-  'dot-wave': '2026-09-29',
-  layouts: '2026-09-30',
-  lumen: '2026-10-01',
-  ribbon: '2026-10-01',
-  texture: '2026-10-01',
-  pools: '2026-10-01',
-};
-const NEW_DAYS = 14;
-
-export function isNew(key, now = Date.now()) {
-  const d = FEATURES[key];
-  return !!d && now - Date.parse(`${d}T00:00:00Z`) < NEW_DAYS * 864e5;
-}
 
 export function formatDate(iso) {
   const d = new Date(`${iso}T12:00:00Z`);

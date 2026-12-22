@@ -23,6 +23,21 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/**
+ * Write only what changed. Writing the value that is already there still makes the browser restyle
+ * and lay the page out again, and the Studio's panels are brought up to date many times a second
+ * while an animated design plays.
+ */
+export const setHidden = (el, v) => {
+  if (el.hidden !== !!v) el.hidden = !!v;
+};
+export const setText = (el, v) => {
+  if (el.textContent !== String(v)) el.textContent = v;
+};
+export const setVar = (el, name, v) => {
+  if (el.style.getPropertyValue(name) !== v) el.style.setProperty(name, v);
+};
+
 const ICON_PATHS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',

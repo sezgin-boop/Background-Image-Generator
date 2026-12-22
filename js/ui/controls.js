@@ -1,6 +1,6 @@
 // Bound form controls. Each factory returns { el, sync(state) } and is wired to a store path.
 
-import { h, icon, newBadge } from './dom.js';
+import { h, icon, newBadge, setHidden, setText, setVar } from './dom.js';
 import { getPath, defaultState } from '../state.js';
 import { isHex, normalizeHex } from '../color.js';
 
@@ -155,8 +155,8 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
   const fit = (v) => {
     hi = v > max ? Math.min(limits.hi, snap(v + Math.max(v - min, max - min) * 0.5)) : max;
     lo = v < min ? Math.max(limits.lo, snap(min >= 0 ? v * 0.5 : v - (max - min) * 0.5)) : min;
-    range.min = String(lo);
-    range.max = String(hi);
+    if (range.min !== String(lo)) range.min = String(lo);
+    if (range.max !== String(hi)) range.max = String(hi);
   };
   // Keyframes keep the usual range (their wave sizes come from it); their values may go past it too.
   const keyMeta = () => ({ label, min, max, step, unit });
@@ -193,20 +193,28 @@ export function slider(store, { path: rawPath, label, min, max, step = 0.01, uni
     if (def !== undefined) store.set(path(), def);
   });
 
+  // What the slider shows: the value, and where its thumb ended up (rounded to its step).
+  let shownV;
+  let shownAt;
   function sync(state) {
     const v = getPath(state, path());
     if (v === undefined) return;
     if (typeof rawPath === 'function') store.keys?.register(path(), keyMeta());
     row.classList.toggle('animated', kb.sync() !== 'none');
+    const text = fmt(v);
+    if (document.activeElement !== num && num.value !== text) num.value = text;
+    // Already there: nothing to move (every slider is asked, many times a second, while a design plays).
+    if (v === shownV && range.value === shownAt) return;
     // Not while it is being dragged: the thumb stays under the finger.
     if (!held()) {
       fit(v);
       range.value = v;
-    }
-    if (document.activeElement !== num) num.value = fmt(v);
+      shownV = v;
+      shownAt = range.value;
+    } else shownV = undefined;
     const pct = ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * 100;
-    range.style.setProperty('--p', `${pct}%`);
-    if (mid !== undefined) range.style.setProperty('--z', `${((Math.min(hi, Math.max(lo, mid)) - lo) / (hi - lo || 1)) * 100}%`);
+    setVar(range, '--p', `${pct}%`);
+    if (mid !== undefined) setVar(range, '--z', `${((Math.min(hi, Math.max(lo, mid)) - lo) / (hi - lo || 1)) * 100}%`);
   }
   return { el: row, sync, when };
 }
@@ -238,11 +246,18 @@ export function speedSlider(store, { when } = {}) {
   num.addEventListener('keydown', (e) => e.key === 'Enter' && num.blur());
   lab.addEventListener('dblclick', () => store.set('anim.duration', BASE));
   const held = holdWatch(range, () => sync(store.state));
+  let shownV;
+  let shownAt;
   function sync(state) {
     const v = BASE / (state.anim.duration || BASE);
-    if (!held()) range.value = v;
+    if (v === shownV && range.value === shownAt) return;
+    if (!held()) {
+      range.value = v;
+      shownV = v;
+      shownAt = range.value;
+    } else shownV = undefined;
     if (document.activeElement !== num) num.value = v.toFixed(2);
-    range.style.setProperty('--p', `${((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100}%`);
+    setVar(range, '--p', `${((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100}%`);
   }
   return { el: row, sync, when };
 }
@@ -258,7 +273,8 @@ export function textField(store, { path: rawPath, label, when, rows = 1, max = 3
     el: row,
     when,
     sync(state) {
-      if (document.activeElement !== area) area.value = getPath(state, path()) ?? '';
+      const v = getPath(state, path()) ?? '';
+      if (document.activeElement !== area && area.value !== v) area.value = v;
     },
   };
 }
@@ -289,7 +305,9 @@ export function select(store, { path: rawPath, label, options, when, hint, onCha
     when,
     select: sel,
     sync(state) {
-      if (path && document.activeElement !== sel) sel.value = getPath(state, path());
+      if (!path || document.activeElement === sel) return;
+      const v = getPath(state, path());
+      if (sel.value !== String(v)) sel.value = v;
     },
   };
 }
@@ -323,7 +341,8 @@ export function toggle(store, { path: rawPath, label, when, hint }) {
     el: row,
     when,
     sync(state) {
-      input.checked = !!getPath(state, path());
+      const on = !!getPath(state, path());
+      if (input.checked !== on) input.checked = on;
     },
   };
 }
@@ -348,6 +367,8 @@ export function colorInput({ value, onInput, onChange, onOpen, label }) {
   const swatch = h('span', { class: 'swatch' }, picker);
   const text = h('input', { type: 'text', class: 'hex-input', value, spellcheck: 'false', maxlength: 7, 'aria-label': `${label || 'Color'} hex` });
   let sent = value;
+  let shown;
+  let shownAt;
   const send = (v) => {
     sent = v;
     onInput?.(v);
@@ -388,10 +409,13 @@ export function colorInput({ value, onInput, onChange, onOpen, label }) {
     el,
     set(v) {
       if (openPicker === picker) return;
-      if (document.activeElement !== text) text.value = v;
+      if (document.activeElement !== text && text.value !== v) text.value = v;
+      if (v === shown && picker.value === shownAt) return;
       picker.value = v;
       swatch.style.background = v;
       sent = v;
+      shown = v;
+      shownAt = picker.value;
     },
   };
 }
@@ -495,8 +519,8 @@ export function section({ id, title, items, open = true, badge, hint, fresh = fa
       el: badgeEl,
       sync(state) {
         const text = badge(state);
-        badgeEl.hidden = !text;
-        badgeEl.textContent = text || '';
+        setHidden(badgeEl, !text);
+        setText(badgeEl, text || '');
         badgeEl.classList.toggle('on', !!text && text !== 'Off');
       },
     });

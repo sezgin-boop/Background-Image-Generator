@@ -3,7 +3,7 @@
 // keeps its static colors and everything else still works.
 
 import { Renderer } from './renderer.js';
-import { renderFrame } from './frame.js';
+import { renderFrame, frameReady } from './frame.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES, NEW_PRESETS } from './presets.js';
 import { hydrate, clone } from './state.js';
 import { hueShifter } from './variations.js';
@@ -13,7 +13,6 @@ import { checkoutUrl, dealOn, onDeal, loadDeal, timeLeft, lastDeal, copyCode } f
 import { PRO_PRESETS } from './pro.js';
 import { markPro, savedPro } from './pro-mark.js';
 import { createNudge } from './ui/nudge.js';
-import { RELEASES, formatDate } from './whats-new.js';
 import { canInstall, install, onInstallChange, offerBanner } from './app-install.js';
 import { icon } from './ui/dom.js';
 import { staticThumb } from './preset-thumbs.js';
@@ -91,6 +90,19 @@ function tileRenderer() {
 
 /** Loop time at `now`; `speed` below 1 plays calmer than the design's own pace. */
 const loopTime = (state, now, offset = 0, speed = 1) => (((now / 1000) * speed) / (state.anim.duration || 12) + offset) % 1;
+
+/**
+ * Whether box or background `o` can draw its design now. Its shaders are built in the background
+ * first: drawing at once made the whole page wait for them (a second or more on some computers), in
+ * the middle of opening or scrolling it. Should they never report back, it's drawn after 6 s anyway.
+ */
+function canDraw(o, r, state, t, size) {
+  if (o.drawn) return true;
+  o.waiting ||= performance.now();
+  if (!frameReady(r, state, t, size) && performance.now() - o.waiting < 6000) return false;
+  o.waiting = 0;
+  return true;
+}
 
 /** Render a state at loop time t with the shared renderer; returns its canvas (or null). */
 function drawTile(state, t) {
@@ -187,6 +199,8 @@ function live(el, id, { paint, update, prepare = (s) => s, offset = 0, speed = 1
 function renderLive(t, now) {
   t.update?.(t.state, now);
   const lt = loopTime(t.state, now, t.offset, t.speed);
+  const r = tileRenderer();
+  if (r && !canDraw(t, r, t.state, lt, TILE)) return;
   const src = drawTile(t.state, lt);
   if (src) t.paint(src, lt);
   t.drawn = true;
@@ -306,6 +320,7 @@ function showHero(i, first = false) {
     hideHeroPhoto();
     hero.state = presetState(id);
     hero.drawn = false;
+    hero.waiting = 0;
     hero.fadeIn = true;
   }
   $('#hero-label').textContent = photo ? `Made in Edit · ${photo.lookName}` : 'Live now';
@@ -357,8 +372,9 @@ function hideHeroPhoto() {
   heroVidTimer = setTimeout(() => heroVid.pause(), 1600);
 }
 
-/** Render a full-screen background at a resolution the device keeps up with; false if not laid out. */
-function renderFull(r, canvas, state, now, speed, offset, scale = 1) {
+/** Render a full-screen background (`o`: the hero, or one of the big ones) at a resolution the device
+    keeps up with; false if it isn't laid out, or its shaders aren't built yet. */
+function renderFull(o, r, canvas, state, now, speed, offset, scale = 1) {
   const w = canvas.clientWidth || canvas.parentElement?.clientWidth || 0;
   const h = canvas.clientHeight || canvas.parentElement?.clientHeight || 0;
   if (w < 2 || h < 2) return false;
@@ -367,7 +383,9 @@ function renderFull(r, canvas, state, now, speed, offset, scale = 1) {
   const size = { width: Math.round(w * k), height: Math.round(h * k) };
   state.canvas.width = size.width;
   state.canvas.height = size.height;
-  renderFrame(r, state, loopTime(state, now, offset, speed), size);
+  const t = loopTime(state, now, offset, speed);
+  if (!canDraw(o, r, state, t, size)) return false;
+  renderFrame(r, state, t, size);
   return true;
 }
 
@@ -376,7 +394,7 @@ function drawHero(now) {
   if (hero.photo) return advanceHero(now);
   if (hero.drawn && now - hero.last < quality().heroMs) return advanceHero(now);
   try {
-    if (!renderFull(hero.r, heroCanvas, hero.state, now, HERO_SPEED, 0.1)) return;
+    if (!renderFull(hero, hero.r, heroCanvas, hero.state, now, HERO_SPEED, 0.1)) return;
   } catch (e) {
     console.warn('Hero render failed', e);
     hero.r = null;
@@ -495,7 +513,7 @@ function bigLive(section, canvas, id, { speed = 1, offset = 0 } = {}) {
 function drawBig(b, now) {
   if (b.drawn && now - b.last < quality().heroMs) return;
   try {
-    if (!renderFull(b.r, b.canvas, b.state, now, b.speed, b.offset)) return;
+    if (!renderFull(b, b.r, b.canvas, b.state, now, b.speed, b.offset)) return;
   } catch (e) {
     console.warn('Render failed', e);
     b.r = false;
@@ -519,17 +537,18 @@ function tick(now) {
   let busy = false;
   if (hero.r && hero.state && !hero.covered) {
     drawHero(now);
-    busy = !reduced;
+    busy = !reduced || (!hero.photo && !hero.drawn);
   }
   for (const b of bigs) {
     if (!b.r || !b.visible) continue;
     drawBig(b, now);
-    busy = busy || !reduced;
+    busy = busy || !reduced || !b.drawn;
   }
   for (const t of lives) {
     if (!t.visible || !t.active || !tileRenderer()) continue;
     if (reduced) {
       if (!t.drawn) renderLive(t, 4000);
+      busy = busy || !t.drawn;
       continue;
     }
     busy = true;
@@ -547,10 +566,25 @@ const statsEl = $('.stats');
 const howTrack = $('.how-track');
 const pinned = matchMedia('(min-width: 1000px) and (min-height: 620px)');
 let scrollQueued = false;
+/**
+ * Set a CSS variable, only when it changed: it's inherited, so writing it again (the hero's, with the
+ * hero long gone from the screen) would restyle everything inside it on every frame of scrolling.
+ */
+const vars = new Map();
+function setVar(el, name, v) {
+  let m = vars.get(el);
+  if (!m) vars.set(el, (m = {}));
+  if (m[name] === v) return;
+  m[name] = v;
+  el.style.setProperty(name, v);
+}
 function onScroll() {
   scrollQueued = false;
+  // Measured first, written after: a measurement after a change makes the browser lay out at once.
+  const stats = reduced ? null : statsEl.getBoundingClientRect();
+  const track = pinned.matches ? howTrack.getBoundingClientRect() : null;
   const hp = clamp(scrollY / innerHeight, 0, 1);
-  if (!reduced) heroEl.style.setProperty('--hp', hp.toFixed(3));
+  if (!reduced) setVar(heroEl, '--hp', hp.toFixed(3));
   nav.classList.toggle('scrolled', scrollY > 24);
   const covered = hp >= 0.995;
   if (covered !== hero.covered) {
@@ -558,11 +592,8 @@ function onScroll() {
     if (hero.photo && heroVid && !reduced) covered ? heroVid.pause() : heroVid.play().catch(() => {});
     wake();
   }
-  if (!reduced) {
-    const r = statsEl.getBoundingClientRect();
-    statsEl.style.setProperty('--sx', clamp((innerHeight - r.top) / (innerHeight + r.height), 0, 1).toFixed(4));
-  }
-  howScroll();
+  if (stats) setVar(statsEl, '--sx', clamp((innerHeight - stats.top) / (innerHeight + stats.height), 0, 1).toFixed(4));
+  if (track) howScroll(track);
 }
 addEventListener('scroll', () => {
   if (!scrollQueued) {
@@ -650,6 +681,19 @@ function setupReveal() {
   $$('.reveal').forEach((el) => io.observe(el));
 }
 
+/**
+ * Sections away from the screen hold their decorations still (css: .away). Their endless animations
+ * (shines, rings, moving keys, the marquee) otherwise run for the whole visit, seen or not, and the
+ * browser restyles every one of them on each frame, also while scrolling somewhere else.
+ */
+function setupAway() {
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) e.target.classList.toggle('away', !e.isIntersecting);
+  }, { rootMargin: '160px 0px' });
+  $$('main section, .footer').filter((el) => !el.parentElement.closest('section')).forEach((el) => io.observe(el));
+}
+
 function countUp(el) {
   const to = Number(el.dataset.count);
   if (!to || reduced) return;
@@ -669,14 +713,13 @@ const steps = $$('.step');
 const scenes = $$('.scene');
 const how = { active: -1, stageVisible: false, sceneVisible: scenes.map(() => false), controllers: [] };
 
-function howScroll() {
+function howScroll(r = howTrack.getBoundingClientRect()) {
   if (!pinned.matches) return;
-  const r = howTrack.getBoundingClientRect();
   const total = Math.max(1, r.height - innerHeight);
   const p = clamp(-r.top / total, 0, 0.9999);
   const i = Math.floor(p * steps.length);
   const sp = p * steps.length - i;
-  steps.forEach((s, j) => s.style.setProperty('--sp', j < i ? 1 : j === i ? sp.toFixed(3) : 0));
+  steps.forEach((s, j) => setVar(s, '--sp', j < i ? '1' : j === i ? sp.toFixed(3) : '0'));
   setStep(i);
 }
 
@@ -1404,6 +1447,7 @@ function setupGallery() {
   const hoverCanvas = { el: null };
   const hover = live(gallery, order[0], { active: false, paint: (src) => hoverCanvas.el && cover(hoverCanvas.el)(src) });
 
+  const SHOWN_FIRST = 19;
   const SHOWN_CATEGORIES = ['all', 'new', 'halftone', 'storm', 'dune', 'coast', 'holiday', 'flame', 'blooms', 'linefield', 'dither', 'analog', 'grunge', 'sheets', 'paper', 'longexp', 'cosmic', 'fluted', 'lightgrid', 'relief', 'ambience', 'black', 'garden-haze', 'folds', 'sea', 'petals', 'terra', 'waves', 'ocean', 'ink', 'rust', 'crimson', 'earth', 'jewel', 'sorbet', 'coastal', 'cafe', 'autumn', 'botanical', 'neutrals', 'y2k', 'everyday', 'clean', '3d', 'neon', 'aura', 'horizon', 'rings', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
   const cats = PRESET_CATEGORIES.filter((c) => SHOWN_CATEGORIES.includes(c.id) && (c.id === 'all' || SCENE_PRESETS.some((p) => p.tags?.includes(c.id))));
   cats.forEach((c) => {
@@ -1418,8 +1462,24 @@ function setupGallery() {
       $$('.filter', filters).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       render({ all: true });
     });
+    if (filters.children.length >= SHOWN_FIRST) b.classList.add('later');
     filters.append(b);
   });
+  // On a computer two rows of groups; the rest come with "More" (a phone scrolls them sideways).
+  const later = cats.length - SHOWN_FIRST;
+  if (later > 0) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'filter filter-more';
+    b.textContent = `+${later} more`;
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', () => {
+      const all = filters.classList.toggle('all');
+      b.textContent = all ? 'Show fewer' : `+${later} more`;
+      b.setAttribute('aria-expanded', String(all));
+    });
+    filters.append(b);
+  }
 
   function card(id) {
     if (cards.has(id)) return cards.get(id);
@@ -1568,11 +1628,13 @@ function setupNewsDialog() {
   }));
 }
 
-function setupNews() {
+async function setupNews() {
   const stage = $('#news-canvas');
   const picksEl = $('#news-picks');
   const list = $('#news-list');
   if (!stage || !list) return;
+  // (The release notes are long: they come once the top of the page is up.)
+  const { RELEASES, formatDate } = await import('./whats-new.js');
   const ids = (RELEASES.find((r) => r.items.some((it) => it.presets?.length))?.items.find((it) => it.presets?.length)?.presets || []).filter((id) => byId.has(id)).slice(0, NEWS_PICKS);
   const nameEl = $('#news-name');
   const openEl = $('#news-open');
@@ -1641,7 +1703,7 @@ function setupNews() {
   archive.setAttribute('role', 'region');
   archive.setAttribute('aria-label', 'Earlier updates');
   archive.hidden = true;
-  RELEASES.forEach((r, ri) => {
+  const release = (r, ri) => {
     const rel = document.createElement('article');
     rel.className = `news-release${ri === 0 ? ' latest' : ''}`;
     const head = document.createElement('header');
@@ -1670,9 +1732,10 @@ function setupNews() {
       grid.append(item);
     });
     rel.append(head, h3, grid);
-    (ri === 0 ? list : archive).append(rel);
-  });
-  if (archive.children.length) {
+    return rel;
+  };
+  list.append(release(RELEASES[0], 0));
+  if (RELEASES.length > 1) {
     list.append(archive);
     extra.push(archive);
   }
@@ -1680,6 +1743,8 @@ function setupNews() {
   more.hidden = !extra.length;
   more.addEventListener('click', () => {
     const open = more.getAttribute('aria-expanded') !== 'true';
+    // The earlier ones (dozens) are made the first time they're asked for.
+    if (open && !archive.children.length) archive.append(...RELEASES.slice(1).map((r, i) => release(r, i + 1)));
     extra.forEach((el) => (el.hidden = !open));
     more.setAttribute('aria-expanded', String(open));
     more.textContent = open ? 'Show less' : 'Show more';
@@ -2144,6 +2209,7 @@ function start() {
   $('#year').textContent = String(new Date().getFullYear());
   $$('.marquee-row').forEach((row) => row.append(...[...row.children].map((c) => c.cloneNode(true))));
   setupReveal();
+  setupAway();
   // The top of the page opens in the sale's look if one is on. A return visit knows from last time
   // (and is corrected if that changed); a first visit waits a moment for the answer, which was asked
   // for with the page, so it doesn't open in the usual look and change to the sale's a second later.
@@ -2159,11 +2225,11 @@ function start() {
     tileRenderer();
     // (And then the live word in the headline.)
     if (!document.documentElement.classList.contains('sale-on')) setupLiveWord();
+    idle(() => setupNews().catch((e) => console.warn('What’s new didn’t load', e)));
   }));
   heroIntro();
   setupHow();
   setupFeatures();
-  setupNews();
   setupNewsDialog();
   setupGallery();
   setupShowcase();
