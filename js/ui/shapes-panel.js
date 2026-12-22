@@ -2,7 +2,7 @@
 // and arcs drawn over the background, clean or hand-drawn. Add one to the middle of the canvas, or
 // switch on "Draw on the canvas" and drag to draw it where it should go.
 
-import { h, icon, fillOnChange, setHidden } from './dom.js';
+import { h, icon, fillOnChange, setHidden, setOff } from './dom.js';
 import { slider, segmented, toggle, color, subhead, note, custom, choices } from './controls.js';
 import { defaultShape, MAX_SHAPES } from '../state.js';
 import { remapTracks, copyTracks } from '../keyframes.js';
@@ -154,9 +154,9 @@ export function shapeControls(store, ui) {
           },
         }, h('span', { class: 'layer-num' }, SHAPE_CHAR[sh.kind] || '•'), `${SHAPE_LABEL[sh.kind] || sh.kind} ${i + 1}`)));
       setHidden(tools, n === 0);
-      dupBtn.disabled = n >= MAX_SHAPES;
-      upBtn.disabled = ui.shape >= n - 1;
-      addBtns.forEach((b) => (b.disabled = n >= MAX_SHAPES));
+      setOff(dupBtn, n >= MAX_SHAPES);
+      setOff(upBtn, ui.shape >= n - 1);
+      addBtns.forEach((b) => (setOff(b, n >= MAX_SHAPES)));
     },
   });
 

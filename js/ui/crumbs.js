@@ -98,6 +98,7 @@ export function createCrumbs({ nameEl, presets, categories, thumb, isPro, onPick
       wrap.classList.toggle('no-group', !group);
       label.textContent = group ? group.label : '';
       btn.hidden = !group;
+      document.body.classList.toggle('with-crumb', !!group);
       sepB.hidden = !group;
       if (pop && !group) close();
     },

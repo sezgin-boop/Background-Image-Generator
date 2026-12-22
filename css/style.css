@@ -719,6 +719,18 @@ body[data-output="still"] .key-nav { display: none; }
 .scrub { flex: 1; width: 100%; min-width: 0; }
 .scrub::-webkit-slider-runnable-track { height: 6px !important; border-radius: 3px !important; }
 .scrub::-webkit-slider-thumb { width: 16px !important; height: 16px !important; margin-top: -5px !important; }
+.scrub.playing { --p: 0% !important; }
+.scrub.playing::-webkit-slider-thumb { opacity: 0; }
+.scrub.playing::-moz-range-thumb { opacity: 0; }
+.scrub.playing::-moz-range-progress { background: transparent; }
+/* The playhead while it plays (js/ui/playhead.js), over the slider: its knob rides on a box as wide as
+   the knob's way, so moving the box by its own width takes the knob from one end to the other. */
+.scrub-head { position: absolute; left: 0; right: 0; top: 18px; bottom: 0; pointer-events: none; } /* (under the ruler: where the slider is) */
+.scrub-head-track { position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; overflow: hidden; border-radius: 3px; }
+.scrub-head-bar { position: absolute; inset: 0; background: linear-gradient(90deg, #7c5cff, #c55cf0); transform-origin: 0 50%; will-change: transform; }
+.scrub-head-knob { position: absolute; left: 0; right: 16px; top: 50%; height: 0; will-change: transform; }
+.scrub-head-knob i { position: absolute; left: 0; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(197, 92, 240, 0.35), 0 2px 8px rgba(0, 0, 0, 0.5); }
+.overlay.resting { display: none; }
 .scrub-keys { position: absolute; left: 9px; right: 9px; top: 30px; height: 0; pointer-events: none; }
 .scrub-keys span { position: absolute; top: 0; width: 10px; height: 10px; background: var(--amber); transform: translate(-50%, -50%) rotate(45deg); border-radius: 1.5px; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55), 0 0 8px rgba(255, 214, 107, 0.55); }
 
@@ -1022,7 +1034,7 @@ select:focus, .text-input:focus { box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.2)
   box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), 0.08), 0 8px 18px -8px var(--sh-70);
   transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2), box-shadow 0.2s ease;
 }
-.preset-thumb:has(img:not([src])) { background: linear-gradient(110deg, rgba(var(--ink-rgb), 0.035) 30%, rgba(var(--ink-rgb), 0.09) 50%, rgba(var(--ink-rgb), 0.035) 70%) 0 0 / 300% 100%; animation: thumb-wait 1.5s linear infinite; }
+.preset-thumb:has(img:not([src], [data-src])) { background: linear-gradient(110deg, rgba(var(--ink-rgb), 0.035) 30%, rgba(var(--ink-rgb), 0.09) 50%, rgba(var(--ink-rgb), 0.035) 70%) 0 0 / 300% 100%; animation: thumb-wait 1.5s linear infinite; }
 @keyframes thumb-wait { to { background-position: -150% 0; } }
 .preset-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .preset-thumb img:not([src]) { visibility: hidden; }
@@ -1120,6 +1132,16 @@ select:focus, .text-input:focus { box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.2)
 .shelf-all:hover { color: var(--w-ffffff); }
 .shelf-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 14px 6px; scroll-padding: 0 14px; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .shelf-row::-webkit-scrollbar { display: none; }
+/* With a mouse a row can be scrolled while the pointer is on its shelf, or once it has been: every box
+   that scrolls is a layer of its own, and sixty of them made each frame of scrolling the list slow. */
+@media (hover: hover) {
+  .shelf:not(:hover, :focus-within, .used) > .shelf-row { overflow: clip; }
+}
+/* While the list scrolls, the cards passing under the pointer don't light up one after another: this
+   lies over them meanwhile (in the list, so the wheel still scrolls it). */
+.scroll-shield { position: sticky; top: 0; z-index: 6; height: 0; pointer-events: none; }
+.scroll-shield::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 100vh; }
+.scroll-shield.on { pointer-events: auto; }
 .shelf-row > .preset-item { flex: none; width: 118px; scroll-snap-align: start; }
 .shelf-more { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: none; width: 76px; aspect-ratio: 76 / 74; align-self: flex-start; border: 1px solid var(--line-2); border-radius: 12px; background: var(--field); color: var(--text-2); font-size: 11px; font-weight: 600; scroll-snap-align: start; }
 .shelf-more:hover { background: rgba(var(--ink-rgb), 0.1); color: var(--w-ffffff); }
@@ -1282,11 +1304,7 @@ select:focus, .text-input:focus { box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.2)
 }
 .modal.small { width: min(400px, 100%); }
 
-/* ---- Dither wave (js/ui/dither-wave.js): a ring of rainbow halftone dots grows from the button
-   just pressed across a window as it opens, or across the screen when you sign in or unlock Pro,
-   drawn on this canvas for a moment. Nothing else is dotted: a button that waits stays solid and
-   breathes, and progress bars stay solid. */
-.hl-dw { position: fixed; z-index: 9000; pointer-events: none; }
+/* A button that waits stays solid and breathes. */
 .btn.busy, button.busy { animation: busy-breathe 1.6s ease-in-out infinite; }
 @keyframes busy-breathe { 50% { filter: brightness(1.15) saturate(1.1); } }
 @media (prefers-reduced-motion: reduce) {
@@ -1475,7 +1493,7 @@ kbd {
   #send-ae .short { display: inline; }
 }
 @media (max-width: 1250px) {
-  .top-actions:has(#send-ae:not([hidden])) #shuffle .label, .top-actions:has(#send-ae:not([hidden])) #surprise .label { display: none; }
+  .top-actions.with-send #shuffle .label, .top-actions.with-send #surprise .label { display: none; }
 }
 @media (max-width: 1100px) {
   #shuffle .label, #surprise .label { display: none; }
@@ -1497,7 +1515,7 @@ kbd {
 
 /* With a group in the bar, the shuffle buttons give up their words first. */
 @media (max-width: 1520px) {
-  body:has(.crumb-group:not([hidden])) #shuffle .label, body:has(.crumb-group:not([hidden])) #surprise .label { display: none; }
+  body.with-crumb #shuffle .label, body.with-crumb #surprise .label { display: none; }
 }
 @media (max-width: 1100px) {
   .crumb-group { max-width: 120px; }
@@ -1952,8 +1970,8 @@ body[data-output="still"] .key-btn[data-state="none"] { display: none; }
 .menu-item:hover:not(:disabled) { background: rgba(var(--ink-rgb), 0.08); }
 
 @media (max-width: 1000px) {
-  .stage:has(.dock.keys-open) { height: 82vh; height: 82dvh; }
-  .app:has(.dock.keys-open) { --m-stage: 82dvh; }
+  body.keys-open .stage { height: 82vh; height: 82dvh; }
+  body.keys-open .app { --m-stage: 82dvh; }
   .keys-panel { max-height: 44dvh; }
 }
 @media (max-width: 680px) {

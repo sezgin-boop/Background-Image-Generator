@@ -4,7 +4,7 @@
 // picture. Each can be moved, turned, made softer (as if it were farther from the wall) or darker,
 // and sways in the breeze.
 
-import { h, icon, toast, fillOnChange, setHidden, setText } from './dom.js';
+import { h, icon, toast, fillOnChange, setHidden, setText, setOff } from './dom.js';
 import { slider, toggle, color, subhead, note, custom, choices } from './controls.js';
 import { defaultShadow, MAX_SHADOWS } from '../state.js';
 import { addAsset, getAsset, persistAsset, fileToDataUrl, onLayersChange } from '../layers.js';
@@ -153,8 +153,8 @@ export function shadowControls(store, ui) {
           },
         }, h('span', { class: 'layer-num' }, CHAR[it.type] || '•'), `${(it.type === 'stamp' ? STAMP[it.stamp]?.label : LABEL[it.type]) || it.type} ${i + 1}`)));
       setHidden(tools, !items.length);
-      dupBtn.disabled = items.length >= MAX_SHADOWS;
-      addBtns.forEach((b) => (b.disabled = items.length >= MAX_SHADOWS));
+      setOff(dupBtn, items.length >= MAX_SHADOWS);
+      addBtns.forEach((b) => (setOff(b, items.length >= MAX_SHADOWS)));
     },
   });
 

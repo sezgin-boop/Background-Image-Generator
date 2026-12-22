@@ -11,12 +11,22 @@ export const RELEASES = [
     id: '2026-12-22-faster',
     date: '2026-12-22',
     title: 'A faster, smoother Hueloop',
-    summary: 'The whole site got a tune-up. The Studio does a third of the work it did for every frame, pages open sooner, and Home scrolls without hitches. Your designs look exactly the same.',
+    summary: 'The whole site got a tune-up, the Studio most of all: sliders, scrolling and playback take a fraction of the work they did. The dots that ran over buttons and windows on every click are gone. Your designs look exactly the same.',
     items: [
       {
-        icon: 'gauge', tone: 'violet', title: 'A smoother Studio',
-        short: 'Playing a design takes a third of the work it did, and opening the Studio loads less than half as much.',
-        text: 'While a design plays, the panels now only change what really changed, and rows of presets that aren’t on screen wait until you scroll to them. The start screen’s animations also kept running out of sight for as long as the Studio, Layouts or Edit was open: they stop now. Laptops stay cooler and the preview keeps its full quality more of the time.',
+        icon: 'gauge', tone: 'violet', title: 'A much lighter Studio',
+        short: 'Moving a slider takes about a fifth of the work it did, and scrolling the panels a fifth or less.',
+        text: 'Every slider step and every bit of scrolling used to make the browser put the whole Studio together again, sixty times a second or more. Now only what you touch changes. The timeline’s playhead is moved by the browser itself, small pictures wait until you let go, rows of presets off screen rest, and on fast displays the preview leaves the graphics card room for everything else.',
+      },
+      {
+        icon: 'play', tone: 'amber', title: 'A clean preview while it plays',
+        short: 'Handles step aside during playback; bring the pointer over the design and they’re back.',
+        text: 'The little handles for objects and focus points hide while a design plays, so you see the design and nothing else. Move the pointer over it, tap it or pause, and they’re there again.',
+      },
+      {
+        icon: 'sparkles', tone: 'pink', title: 'No more dots on clicks',
+        short: 'The wave of dots over buttons and windows is gone everywhere.',
+        text: 'Pressing a button in the top bar, or opening a window, used to send a wave of colored dots across it. It’s gone from the Studio, Layouts, Edit and Home: windows simply open, right away.',
       },
       {
         icon: 'globe', tone: 'blue', title: 'Home without hitches',

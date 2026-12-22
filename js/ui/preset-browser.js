@@ -104,7 +104,20 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     }
     idle(drawNext);
   }
-  function thumbImg(id) {
+  // A row's ready-made pictures are asked for when the row comes near, all at once: one thing for the
+  // browser to watch per row, where "lazy" on each of some 700 pictures had it measure every one of
+  // them on every frame.
+  const rowIo = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      rowIo.unobserve(e.target);
+      e.target.querySelectorAll('img[data-src]').forEach((img) => {
+        img.src = img.dataset.src;
+        img.removeAttribute('data-src');
+      });
+    }
+  }, { rootMargin: '500px 0px' }) : null;
+  function thumbImg(id, inRow = false) {
     const img = h('img', { alt: '', width: THUMB_W / 2, height: THUMB_H / 2, decoding: 'async' });
     img.dataset.pid = id;
     if (!imgs.has(id)) imgs.set(id, new Set());
@@ -125,8 +138,11 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     // or one that fails to load, are drawn here.
     const ready = staticThumb(SCENE_PRESETS.find((x) => x.id === id));
     if (ready) {
-      img.loading = 'lazy';
-      img.src = ready;
+      if (inRow && rowIo) img.dataset.src = ready;
+      else {
+        img.loading = 'lazy';
+        img.src = ready;
+      }
       img.addEventListener('error', () => {
         img.removeAttribute('src');
         draw();
@@ -146,7 +162,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   // ---- Cards
   let currentId = '';
   const cardSets = new Map(); // preset id -> Set of card items
-  function card(p) {
+  function card(p, inRow = false) {
     // Layouts passes proBadges: false (every background is free there).
     const isPro = proBadges && PRO_PRESETS.has(p.id);
     const btn = h('button', {
@@ -154,7 +170,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
       title: isPro ? `${p.name} · Pro preset (try it free; free exports carry a watermark)` : p.name,
       onclick: () => onApply(p),
     },
-    h('span', { class: 'preset-thumb' }, thumbImg(p.id), isPro ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null, (p.tags || []).includes('new') ? newBadge('on-thumb') : null),
+    h('span', { class: 'preset-thumb' }, thumbImg(p.id, inRow), isPro ? h('span', { class: 'pro-chip on-thumb' }, 'PRO') : null, (p.tags || []).includes('new') ? newBadge('on-thumb') : null),
     h('span', { class: 'preset-name' }, p.name));
     const fav = h('button', {
       type: 'button', class: 'fav-btn', 'aria-label': `Favorite ${p.name}`,
@@ -246,13 +262,14 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   if (filter !== 'all' && filter !== 'favorites' && !CATS.some((c) => c.id === filter)) filter = 'all';
 
   function shelf(title, list, id, opts = {}) {
-    const row = h('div', { class: 'shelf-row' }, list.slice(0, SHELF_MAX).map(card));
+    const row = h('div', { class: 'shelf-row' }, list.slice(0, SHELF_MAX).map((p) => card(p, true)));
     if (list.length > SHELF_MAX) {
       row.append(h('button', { type: 'button', class: 'shelf-more', onclick: () => setFilter(id) },
         h('span', { class: 'shelf-more-num' }, `+${list.length - SHELF_MAX}`), h('span', null, 'See all')));
     }
+    row.addEventListener('scroll', () => row.parentElement?.classList.add('used'), { passive: true, once: true });
     const nav = (d) => h('button', { type: 'button', class: 'icon-btn shelf-nav', 'aria-label': d < 0 ? 'Scroll left' : 'Scroll right', onclick: () => row.scrollBy({ left: d * row.clientWidth * 0.8, behavior: 'smooth' }) }, icon(d < 0 ? 'prev' : 'next', 14));
-    return h('section', { class: `shelf${opts.cls ? ` ${opts.cls}` : ''}` },
+    const el = h('section', { class: `shelf${opts.cls ? ` ${opts.cls}` : ''}` },
       h('div', { class: 'shelf-head' },
         h('button', { type: 'button', class: 'shelf-title', onclick: () => setFilter(id) }, opts.icon ? icon(opts.icon, 13) : null, title, h('span', { class: 'shelf-count' }, String(list.length))),
         id === HOLIDAY.id ? holidayLeft() : null,
@@ -260,8 +277,11 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
         list.length > 2 ? nav(-1) : null, list.length > 2 ? nav(1) : null,
         h('button', { type: 'button', class: 'link-btn shelf-all', onclick: () => setFilter(id) }, 'See all')),
       row);
+    rowIo?.observe(el);
+    return el;
   }
   function buildShelves() {
+    rowIo?.disconnect();
     forget(shelves);
     const favList = favorites.list.map((id) => SCENE_PRESETS.find((p) => p.id === id)).filter(Boolean);
     shelves.replaceChildren(
@@ -269,6 +289,17 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
       ...CATS.map((c) => shelf(c.label, ordered(inCatSorted(c.id)), c.id, c.id === 'new' ? { icon: 'sparkles', cls: 'new-shelf' } : c.id === HOLIDAY.id ? { icon: 'sparkles', cls: 'holiday-shelf' } : c.id === COAST.id ? { icon: 'sun', cls: 'coast-shelf' } : {})),
     );
   }
+  const shield = h('div', { class: 'scroll-shield', 'aria-hidden': 'true' });
+  body.prepend(shield);
+  let calm = 0;
+  body.addEventListener('scroll', () => {
+    if (!calm) shield.classList.add('on');
+    clearTimeout(calm);
+    calm = setTimeout(() => {
+      calm = 0;
+      shield.classList.remove('on');
+    }, 120);
+  }, { passive: true });
   let shelvesBuilt = false;
   let shelvesFavKey = '';
 
@@ -316,7 +347,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
       }
     } else {
       forget(grid);
-      grid.replaceChildren(...list.map(card));
+      grid.replaceChildren(...list.map((p) => card(p)));
       const where = filter === 'all' ? 'all presets' : filter === 'favorites' ? 'your favorites' : catLabel[filter];
       gridHead.replaceChildren(
         h('button', { type: 'button', class: 'link-btn grid-back', onclick: () => { search.value = ''; setFilter('all'); } }, icon('prev', 13), 'All'),

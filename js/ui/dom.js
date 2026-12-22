@@ -34,6 +34,9 @@ export const setHidden = (el, v) => {
 export const setText = (el, v) => {
   if (el.textContent !== String(v)) el.textContent = v;
 };
+export const setOff = (el, v) => {
+  if (el.disabled !== !!v) el.disabled = !!v;
+};
 export const setVar = (el, name, v) => {
   if (el.style.getPropertyValue(name) !== v) el.style.setProperty(name, v);
 };
@@ -172,9 +175,6 @@ export function icon(name, size = 16) {
 
 let toastTimer = null;
 /** A short message at the bottom. `action: { label, run }` adds a button (e.g. Undo). */
-// A ring of rainbow dots over the open window or the screen, from the last press (./dither-wave.js).
-export { ditherWave } from './dither-wave.js';
-
 export function toast(message, { error = false, ms = 2600, action = null } = {}) {
   const el = document.getElementById('toast');
   if (!el) return;

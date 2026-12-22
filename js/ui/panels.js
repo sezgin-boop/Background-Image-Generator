@@ -1,6 +1,6 @@
 // Declarative sidebar layout: every section and control, bound to store paths.
 
-import { h, icon, newBadge, fillOnChange, setHidden, setText } from './dom.js';
+import { h, icon, newBadge, fillOnChange, setHidden, setText, setOff } from './dom.js';
 import { isNew } from '../new-badges.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, section, choices, speedSlider, keyAllColors } from './controls.js';
 import { defaultPatternLayer, MAX_PATTERN_LAYERS } from '../state.js';
@@ -98,7 +98,7 @@ function poolControls(store) {
   }, { path: 'shape.pools' }) }, 'Remove last');
   const row = custom(h('div', { class: 'ctl' }, h('div', { class: 'palette-tools' }, add, remove)), {
     when: is('pools'),
-    sync: (s) => { add.disabled = count(s) >= MAX_POOLS; remove.disabled = count(s) <= 1; },
+    sync: (s) => { setOff(add, count(s) >= MAX_POOLS); setOff(remove, count(s) <= 1); },
   });
   const per = [];
   for (let i = 0; i < MAX_POOLS; i++) {
@@ -772,7 +772,7 @@ function keyframeSummary(store, ui) {
       setText(text, n
         ? `${n} animated setting${n === 1 ? '' : 's'}: ${keysN} keyframe${keysN === 1 ? '' : 's'}${waves ? `, ${waves} wave${waves === 1 ? '' : 's'}` : ''}.`
         : 'Animate any setting: click the ◆ next to it to add a keyframe at the playhead, move the playhead, then change the value. Right-click a ◆ for a looping wave. Colors, curves, object positions and line shapes can be keyframed too.');
-      clearBtn.disabled = !n;
+      setOff(clearBtn, !n);
     },
   });
 }
@@ -932,10 +932,10 @@ function patternLayers(store, ui) {
             store.emit({ path: 'patterns' });
           },
         }, h('span', { class: 'layer-num' }, String(i + 1)), TYPE_LABEL[l.type] || l.type)));
-      addBtn.disabled = n >= MAX_PATTERN_LAYERS;
+      setOff(addBtn, n >= MAX_PATTERN_LAYERS);
       setHidden(tools, n === 0);
-      dupBtn.disabled = n >= MAX_PATTERN_LAYERS;
-      upBtn.disabled = ui.patternLayer >= n - 1;
+      setOff(dupBtn, n >= MAX_PATTERN_LAYERS);
+      setOff(upBtn, ui.patternLayer >= n - 1);
     },
   });
 }

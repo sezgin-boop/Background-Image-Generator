@@ -1,7 +1,7 @@
 // Image and Text sections: a picture (photo, logo, screenshot) and a line of type placed in the
 // scene, either behind the glass (refracted by it) or over everything.
 
-import { h, icon, toast, fillOnChange, setHidden, setText } from './dom.js';
+import { h, icon, toast, fillOnChange, setHidden, setText, setOff } from './dom.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, textField } from './controls.js';
 import { FONTS, FONT_CATS, addAsset, getAsset, persistAsset, fileToDataUrl, onLayersChange } from '../layers.js';
 
@@ -237,7 +237,7 @@ export function textBlockControls(store, ui) {
         }, h('span', { class: 'layer-num' }, String(i + 1)), first.length > 14 ? `${first.slice(0, 13)}…` : first);
       }));
       setHidden(tools, !list.length);
-      addBtn.disabled = list.length >= MAX_BLOCKS;
+      setOff(addBtn, list.length >= MAX_BLOCKS);
     },
   });
   const R = (k, o) => slider(store, { path: P(k), when: has, ...o });

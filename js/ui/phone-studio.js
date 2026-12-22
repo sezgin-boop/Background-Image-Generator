@@ -110,6 +110,12 @@ const thumbBg = (p) => {
   return stops.length ? `linear-gradient(135deg, ${stops.map((s) => s.color).join(', ')})` : '#222';
 };
 
+/** The phone's own screen doesn't scroll as a page (css/phone.css: html.ph-lock). */
+const lockPage = () => {
+  const c = document.body.classList;
+  document.documentElement.classList.toggle('ph-lock', c.contains('ph') && !c.contains('ph-more'));
+};
+
 export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreate, isPlaying, setPlaying, setOutput, openLayouts, startTour, publish, profile }) {
   const mq = window.matchMedia(PHONE);
   const $ = (id) => document.getElementById(id);
@@ -787,6 +793,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
       return;
     }
     document.body.classList.toggle('ph-more', on);
+    lockPage();
     doneBtn.hidden = !on;
     if (on && !was) {
       openTool(null);
@@ -813,6 +820,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
   function apply() {
     const on = mq.matches;
     document.body.classList.toggle('ph', on);
+    lockPage();
     if (on && !built) {
       built = true;
       document.body.append(top, menu, bottom, backPill);
