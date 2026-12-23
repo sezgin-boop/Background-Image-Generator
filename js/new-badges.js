@@ -2,6 +2,8 @@
 
 /** When each feature arrived; its NEW badge shows for NEW_DAYS after that. */
 const FEATURES = {
+  fireworks: '2026-12-23',
+  newyear: '2026-12-23',
   storm: '2026-11-19',
   dune: '2026-11-19',
   dither: '2026-11-02',

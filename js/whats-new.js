@@ -8,6 +8,39 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-23-new-year',
+    date: '2026-12-23',
+    title: 'Fireworks for New Year',
+    summary: 'Twelve moving backgrounds for the last night of the year, fireworks you can put in any design, a countdown to midnight that ticks by itself, and New Year templates in Layouts, with your 2026 as a recap carousel.',
+    items: [
+      {
+        icon: 'sparkles', tone: 'amber', title: 'New Year backgrounds',
+        short: 'Twelve of them: golden fireworks, a city at midnight, champagne, a live countdown.',
+        text: 'Golden Willows, Rose Peonies and a Grand Finale fill the sky, and City at Midnight mirrors the show in the water. Champagne Rise, Black Tie and Sparkler Trails are for the party, First Light for the morning after. All of them move and loop, and every color can change.',
+        presets: ['ny-golden-willows', 'ny-hello-year', 'ny-city-midnight', 'ny-grand-finale', 'ny-rose-peonies', 'ny-countdown', 'ny-champagne-rise', 'ny-black-tie'],
+        try: { type: 'filter', id: 'newyear', label: 'See them all' },
+      },
+      {
+        icon: 'sun', tone: 'pink', title: 'Fireworks in any design',
+        short: 'A new object: round bursts, golden willows, rings, or a mix.',
+        text: 'Add Fireworks from Objects. Choose the shells, how many burst in a loop, their size, trails, glitter and crackle, how far the sparks fall, and three colors. The smoke lights up with every burst, rockets climb to the next one, and it loops without a seam.',
+        try: { type: 'section', id: 'objects', add: 'fireworks', label: 'Add fireworks' },
+      },
+      {
+        icon: 'text', tone: 'violet', title: 'Words that count down',
+        short: 'The time to midnight, the days left, or ten to one.',
+        text: 'Under the Text box, tap Countdown for the days, hours, minutes and seconds left to New Year. It ticks in the live wallpaper and runs on in a video. 10 to 1 counts the seconds left in the loop. And Fit to canvas keeps wide words whole on a phone.',
+        try: { type: 'preset', id: 'ny-ten-to-one', label: 'Try Ten to One' },
+      },
+      {
+        icon: 'layout', tone: 'mint', title: 'New Year templates in Layouts',
+        short: 'Happy New Year posts, party invites, 2027 goals and a 2026 recap carousel.',
+        text: 'Twelve templates and two carousels over the new backgrounds: the year in huge numerals, goodbye 2026, a New Year’s Eve invitation, days left, goals, in and out, a word for the year, your 2026 in numbers or six photos, a thank-you with your holiday hours, and your year month by month.',
+        try: { type: 'link', href: '/layouts?template=ny-big-year&format=ig-story', label: 'Open one' },
+      },
+    ],
+  },
+  {
     id: '2026-12-22-faster',
     date: '2026-12-22',
     title: 'A faster, smoother Hueloop',

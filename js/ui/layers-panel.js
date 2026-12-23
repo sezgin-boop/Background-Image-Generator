@@ -127,6 +127,10 @@ export function textLayerControls(store) {
     ['Date', '{date}', 'The current date, e.g. Tuesday, June 9'],
     ['Day', '{day}', 'The day of the week'],
     ['Year', '{year}', 'The current year'],
+    ['Countdown', '{countdown}', 'The time left to New Year, e.g. 8d 04:12:09. It ticks live, in the live wallpaper and in video'],
+    ['Days left', '{daysleft}', 'The nights left to New Year'],
+    ['New year', '{newyear}', 'The New Year: from July on, the one coming'],
+    ['10 to 1', '{count}', 'The seconds left in the loop: a 10-second loop counts 10, 9, 8 … 1'],
   ].map(([label, token, title]) => h('button', { type: 'button', class: 'filter-chip', title, onclick: () => insert(token) }, label));
   const on = (s) => s.text.on;
   const content = custom(h('div', { class: 'ctl' }, area, h('div', { class: 'token-row' }, h('span', { class: 'token-hint' }, 'Insert'), tokens)), {
@@ -144,6 +148,7 @@ export function textLayerControls(store) {
       path: 'text.font', label: 'Font', when: on, options: FONT_OPTIONS,
     }),
     slider(store, { path: 'text.size', label: 'Size', min: 0.02, max: 0.6, step: 0.001, when: on, hint: 'Letter height relative to the canvas height' }),
+    toggle(store, { path: 'text.fit', label: 'Fit to canvas', when: on, hint: 'Keeps the text whole: on a narrow canvas (a phone, a story) it gets smaller instead of being cut off' }),
     slider(store, { path: 'text.weight', label: 'Weight', min: 100, max: 900, step: 100, integer: true, when: on }),
     toggle(store, { path: 'text.italic', label: 'Italic', when: on }),
     toggle(store, { path: 'text.upper', label: 'Uppercase', when: on }),
@@ -167,7 +172,7 @@ export function textLayerControls(store) {
     slider(store, { path: 'text.opacity', label: 'Opacity', min: 0, max: 1, step: 0.01, when: on }),
     select(store, { path: 'text.blend', label: 'Blend', options: BLEND_OPTIONS, when: on }),
     toggle(store, { path: 'text.distort', label: 'Bend with warp & distort', when: (s) => on(s) && s.text.place === 'behind' }),
-    note('Drag the T handle on the canvas to move the text. {time} and {date} update live, also in the live wallpaper.', { when: on }),
+    note('Drag the T handle on the canvas to move the text. {time}, {date} and {countdown} update live, also in the live wallpaper.', { when: on }),
   ];
 }
 

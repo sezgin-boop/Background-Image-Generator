@@ -4,7 +4,7 @@
 import { Renderer } from './renderer.js';
 import { bakeLuts } from './luts.js';
 import { renderFrame } from './frame.js';
-import { usedAssets, assetUrls, fontStylesheet, FONTS, resolveText, fontsReady } from './layers.js';
+import { usedAssets, assetUrls, fontStylesheet, FONTS, resolveText, fitText, fontsReady } from './layers.js';
 import { clone } from './state.js';
 import { svgParts } from './codegen.js';
 import { colorName, textContrast } from './color-names.js';
@@ -37,7 +37,9 @@ function renderAt(r, state, i, fps, duration, size) {
 /** The export renderer. Lookup tables are baked per frame by renderFrame (keyframes may change them). */
 /** The renderer for an export: each frame exactly the design (see Renderer's `exact`). */
 function prepare() {
-  return exportRenderer();
+  const r = exportRenderer();
+  r.clockFrom = 0;
+  return r;
 }
 /** The same renderer for a thumbnail, which may show a stand-in for a frame while shaders build. */
 function prepareThumb() {
@@ -412,6 +414,7 @@ export async function exportVideo(state, { container = 'mp4', short = 1080, fps 
   encoder.configure(picked.config);
 
   const r = prepare(state);
+  r.clockFrom = Date.now(); // a clock in the text runs on with the video, one second per second
   const frameDur = 1e6 / fps;
   const keyEvery = Math.max(1, Math.round(fps * 2));
   const bufs = {};
@@ -479,6 +482,7 @@ export async function exportLoop(state, { size, fps, loops = 1, repeat = 1, wate
     ? await pickEncoderConfig('mp4', size.width, size.height, fps, videoBitrate(size.width, size.height, fps, quality))
     : null;
   const r = prepare(state);
+  r.clockFrom = Date.now();
   const draw = (i) => {
     const x = (i / total) * loops;
     const pass = Math.floor(x + 1e-9);
@@ -792,8 +796,15 @@ const CURVES = "${f32ToBase64(curves)}";
     ? '(t, pass = 0) => { const f = M_frame.prepareFrame(r, STATE, t, size.height, pass); r.render(f.state, f.t, size); }'
     : '(t) => r.render(STATE, t, size)'};
   ${animated ? '' : 'r.setGradient(dec(GRAD));\n  r.setCurves(dec(CURVES));'}
-  const aspect = STATE.canvas.width / STATE.canvas.height;
+  // Words that must stay whole (Fit to canvas): the design takes the screen's own shape. Any other
+  // design keeps its shape and covers the screen.
+  const whole = !!(STATE.text && STATE.text.on && STATE.text.fit);
+  let aspect = STATE.canvas.width / STATE.canvas.height;
   const measure = () => {
+    if (whole) {
+      STATE.canvas.width = Math.max(16, Math.round(STATE.canvas.height * innerWidth / Math.max(1, innerHeight)));
+      aspect = STATE.canvas.width / STATE.canvas.height;
+    }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const vw = innerWidth * dpr, vh = innerHeight * dpr;
     const w = Math.max(vw, vh * aspect), h = w / aspect;
@@ -838,9 +849,9 @@ const toDataUrl = (blob) => new Promise((resolve, reject) => {
 const xml = (v) => String(v ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
 
 /** One piece of text as real, editable SVG text, placed like the studio draws it. */
-function svgTextItem(t, W, H, centered, name) {
+function svgTextItem(t, W, H, centered, name, loop) {
   const font = FONTS.find((f) => f.id === t.font) || FONTS[0];
-  const content = resolveText(t.content);
+  const content = resolveText(t.content, undefined, loop);
   if (!content) return '';
   const lines = (t.upper ? content.toUpperCase() : content).split('\n');
   const px = (t.size || 0.1) * H;
@@ -871,12 +882,14 @@ ${spans}
 }
 
 /** The text layer and its text blocks, each as its own named layer. */
-function svgText(state, W, H) {
+function svgText(design, W, H, loopT = 0) {
+  const state = fitText(design, loopT);
   const t = state.text;
   if (!t?.on) return '';
-  const label = (b) => `Text: ${String(resolveText(b.content)).split('\n')[0].slice(0, 40)}`;
-  return (t.content ? svgTextItem(t, W, H, true, t.blocks?.length ? label(t) : 'Text') : '')
-    + (t.blocks || []).map((b) => svgTextItem(b, W, H, false, label(b))).join('');
+  const loop = { t: loopT, duration: state.anim?.duration };
+  const label = (b) => `Text: ${String(resolveText(b.content, undefined, loop)).split('\n')[0].slice(0, 40)}`;
+  return (t.content ? svgTextItem(t, W, H, true, t.blocks?.length ? label(t) : 'Text', loop) : '')
+    + (t.blocks || []).map((b) => svgTextItem(b, W, H, false, label(b), loop)).join('');
 }
 
 /**
@@ -910,7 +923,7 @@ export async function exportFigmaSVG(state, loopT, { scale = 1, maxSide, waterma
 ${defs ? `  <defs>\n${defs}\n  </defs>\n` : ''}${vector}  <g id="Design">
     <image width="${W}" height="${H}" preserveAspectRatio="none" href="${href}" xlink:href="${href}"/>
   </g>
-${svgText(state, W, H)}</svg>
+${svgText(state, W, H, loopT)}</svg>
 `;
   return { blob: new Blob([svg], { type: 'image/svg+xml' }), width: W, height: H };
 }

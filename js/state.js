@@ -6,7 +6,7 @@ export const STATE_VERSION = 3;
 export const MAX_PATTERN_LAYERS = 4;
 export const MAX_ELEMENTS = 6;
 export const MAX_LINES = 4;
-export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks', 'streaks', 'shape3d', 'rings', 'pills', 'ribbon'];
+export const ELEMENT_TYPES = ['orb', 'sun', 'blackhole', 'bubble', 'line', 'halo', 'particles', 'beams', 'blob', 'planet', 'sparks', 'streaks', 'shape3d', 'rings', 'pills', 'ribbon', 'fireworks'];
 export const MAX_SHAPES = 16;
 export const SHAPE_KINDS = ['line', 'arrow', 'rect', 'circle', 'corners', 'cross', 'polygon', 'star', 'squiggle', 'arc'];
 
@@ -205,6 +205,14 @@ export function defaultElement(type = 'orb') {
         ...common, x: 0.5, y: 1.02, size: 1, count: 140, rise: 0.85, speed: 1, dotSize: 1, feather: 0.45, glow: 0.7, flare: 0.2,
         brightness: 1.2, sway: 0.02, wind: 0, depth: 0.6, haze: 0.35, shrink: 0.45, fade: 0.35, twinkle: 3, flicker: 0.45, seed: 1,
         color: '#fff2c8', glowColor: '#ff7a1c', accent: '#ffd08a',
+      };
+    case 'fireworks':
+      // Shells bursting one after another; x, y is the middle of the sky they burst in, size a
+      // shell's radius. life: how long one burns, as a share of the loop.
+      return {
+        ...common, y: 0.36, size: 0.3, style: 'mixed', count: 7, rays: 100, life: 0.36, trail: 0.45, fall: 0.55, width: 1, glow: 1,
+        brightness: 1.5, spread: 0.7, spreadY: 0.28, crackle: 0.4, rockets: 0.7, glitter: 0.2, seed: 1,
+        color: '#ffd27a', glowColor: '#ff5e8a', accent: '#7ab8ff',
       };
     case 'streaks':
       // Sharp blades of prism light in rows; size is the height of the area they fill (1 = the canvas).
@@ -556,6 +564,8 @@ export function defaultState() {
       blend: 'normal',
       place: 'over',
       distort: false,
+      // Never wider than the canvas: it is drawn smaller where it would be cut off.
+      fit: false,
       // More text (titles, names, dates, labels): each block has its own words, font, size, color and place.
       blocks: [],
     },

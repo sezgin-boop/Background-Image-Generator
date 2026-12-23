@@ -33,6 +33,8 @@ for (const id of ids) {
   hashes[id] = hash;
   const file = path.join(root, 'thumbs', `${id}.webp`);
   if (!only?.has(id) && old[id] === hash && fs.existsSync(file)) continue;
+  // A countdown is pictured ten seconds before midnight.
+  if (id === 'ny-countdown') await page.clock.setFixedTime(new Date('2026-12-31T23:59:50'));
   const url = await page.evaluate(async (id) => {
     const { SCENE_PRESETS } = await import('/js/presets.js');
     const { hydrate, clone } = await import('/js/state.js');

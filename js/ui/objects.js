@@ -25,6 +25,7 @@ export const OBJECT_TYPES = [
   { value: 'rings', label: 'Light rings', char: '◎', newKey: 'lumen', title: 'One ring of light or many nested ones, each a bright line glowing inward, like the lit edge of glass' },
   { value: 'pills', label: 'Glass stack', char: '⬬', newKey: 'lumen', title: 'Glass pills stacked one over another, lit from one side, with bright rims' },
   { value: 'ribbon', label: 'Light ribbon', char: '≋', newKey: 'ribbon', title: 'Fine strands of light twisting around one another: a wave across the canvas or a ring' },
+  { value: 'fireworks', label: 'Fireworks', char: '✺', newKey: 'fireworks', title: 'Shells bursting one after another over the loop: round peonies, golden willows and rings, with rockets and falling trails' },
 ];
 
 const SOLID_CHOICES = [
@@ -78,8 +79,8 @@ export function objectControls(store, ui) {
       el.x = 0.5 + (n % 3 === 1 ? 0.18 : n % 3 === 2 ? -0.18 : 0);
       // Light beams keep their source above the canvas; sparks rise from the bottom edge across it;
       // light streaks fill the canvas from its middle.
-      if (type === 'sparks' || type === 'streaks') el.x = 0.5;
-      if (type !== 'beams' && type !== 'sparks') el.y = 0.5;
+      if (type === 'sparks' || type === 'streaks' || type === 'fireworks') el.x = 0.5;
+      if (type !== 'beams' && type !== 'sparks' && type !== 'fireworks') el.y = 0.5;
     }
     store.update((st) => st.elements.push(el), { path: 'elements' });
     ui.element = store.state.elements.length - 1;
@@ -517,6 +518,27 @@ export function objectControls(store, ui) {
     R('ends', { label: 'Bright ends', min: 0, max: 3, step: 0.01, when: is('rings'), hint: 'The lines get brighter away from the middle of the arc (with a full ring: toward the bottom)' }),
     R('warm', { label: 'Ends color', min: 0, max: 1, step: 0.01, when: (s) => is('rings')(s) && cur(s).ends > 0, hint: 'How much the bright ends take the ends color' }),
 
+    // ---- Fireworks
+    segmented(store, { path: P('style'), label: 'Shells', when: is('fireworks'), options: [
+      { value: 'mixed', label: 'Mixed' }, { value: 'peony', label: 'Peony' }, { value: 'willow', label: 'Willow' }, { value: 'ring', label: 'Ring' },
+    ] }),
+    C('color', 'Color 1', is('fireworks')),
+    C('glowColor', 'Color 2', is('fireworks')),
+    C('accent', 'Color 3', is('fireworks')),
+    R('brightness', { label: 'Brightness', min: 0, max: 4, step: 0.01, when: is('fireworks') }),
+    R('count', { label: 'Shells per loop', min: 1, max: 16, step: 1, integer: true, when: is('fireworks') }),
+    R('rays', { label: 'Sparks', min: 16, max: 260, step: 1, integer: true, when: is('fireworks'), hint: 'How many sparks a shell throws out' }),
+    R('trail', { label: 'Trail', min: 0.03, max: 1, step: 0.01, when: is('fireworks'), hint: 'How long the line of light behind each spark is' }),
+    R('fall', { label: 'Fall', min: 0, max: 2, step: 0.01, when: is('fireworks'), hint: 'How much the sparks droop as they burn out' }),
+    R('width', { label: 'Thickness', min: 0.2, max: 4, step: 0.01, when: is('fireworks') }),
+    R('glow', { label: 'Glow', min: 0, max: 3, step: 0.01, when: is('fireworks'), hint: 'The light around the sparks, and on the sky as a shell opens' }),
+    R('glitter', { label: 'Glitter', min: 0, max: 1, step: 0.01, when: is('fireworks'), hint: 'The trails break into glittering specks' }),
+    R('crackle', { label: 'Crackle', min: 0, max: 1, step: 0.01, when: is('fireworks'), hint: 'The sparks flicker as they go out' }),
+    R('rockets', { label: 'Rockets', min: 0, max: 1.5, step: 0.01, when: is('fireworks'), hint: 'The streak climbing up before each shell opens' }),
+    R('spread', { label: 'Spread across', min: 0, max: 1.4, step: 0.01, when: is('fireworks'), hint: 'How far apart the shells open (1 = the canvas width)' }),
+    R('spreadY', { label: 'Spread up & down', min: 0, max: 1, step: 0.01, when: is('fireworks') }),
+    R('seed', { label: 'Seed', min: 0, max: 99, step: 1, integer: true, when: is('fireworks'), hint: 'Another show: other places, sizes and order' }),
+
     // ---- Light ribbon
     segmented(store, { path: P('mode'), label: 'Shape', when: is('ribbon'), options: [
       { value: 'wave', label: 'Wave', title: 'Across the canvas' },
@@ -608,6 +630,7 @@ export function objectControls(store, ui) {
     R('sweep', { label: 'Light sweep', min: 0, max: 1.5, step: 0.01, when: (s) => is('pills')(s) && motion(s), hint: 'The light slides across the pills and back' }),
     R('flow', { label: 'Flow', min: -6, max: 6, step: 1, integer: true, when: (s) => is('ribbon')(s) && motion(s), hint: 'How many times the twist travels along the ribbon per loop', format: (v) => (v ? String(v) : 'Still') }),
     R('waveSpeed', { label: 'Wave motion', min: -6, max: 6, step: 1, integer: true, when: (s) => is('ribbon')(s) && motion(s) && (cur(s).mode === 'ring' ? cur(s).wobble > 0 : cur(s).wave > 0), hint: 'How many times the wave (or a ring’s wobble) rolls along per loop', format: (v) => (v ? String(v) : 'Still') }),
+    R('life', { label: 'Burning time', min: 0.08, max: 0.9, step: 0.01, when: (s) => is('fireworks')(s) && motion(s), hint: 'How long each shell burns, as a share of the loop' }),
     R('orbit', { label: 'Particle orbit', min: -4, max: 4, step: 1, integer: true, when: (s) => is('ribbon')(s) && motion(s) && cur(s).mode === 'ring' && cur(s).dust > 0, hint: 'How many times the particles go round the ring per loop (some rings of them twice as fast)', format: (v) => (v ? String(v) : 'Still') }),
     R('twinkle', { label: 'Twinkle', min: 0, max: 1, step: 0.01, when: (s) => is('ribbon')(s) && motion(s) && cur(s).mode === 'ring' && cur(s).dust > 0, hint: 'The particles glint and fade' }),
     R('sweepSpeed', { label: 'Sweep cycles', min: 1, max: 8, step: 1, integer: true, when: (s) => is('pills')(s) && motion(s) && cur(s).sweep > 0 }),

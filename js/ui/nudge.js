@@ -3,6 +3,7 @@
 // gone for days once closed:
 //   trend    while the GTA 6 style collection is new (COAST in js/presets.js): the game is out, here
 //            are backgrounds for edits about it. First of all, once; the others follow on later pages.
+//   newyear  while the New Year collection is (NEWYEAR in js/presets.js): fireworks and countdowns.
 //   holiday  while the Holiday glow drop is on: its backgrounds and a countdown to when they go.
 //   deal     while a Pro deal is on (js/deal.js: a listed code Lemon Squeezy has published), to
 //            someone who isn't Pro: everyone during a sale (Black Friday), else those who showed
@@ -13,10 +14,10 @@
 // seconds during a sale), and in the studio after 40 seconds (20 during a sale, or a few seconds
 // after a signal, such as trying a Pro preset), not on a phone-sized studio. What's shown, opened and closed is counted (track: nudge_show_<kind>…).
 //
-//   const nudge = createNudge({ where: 'home' | 'studio', isPro, open: { trend, holiday, deal, more } });
+//   const nudge = createNudge({ where: 'home' | 'studio', isPro, open: { newyear, trend, holiday, deal, more } });
 //   nudgeSignal('pro-preset', { name })    from anywhere (also remembered for the next visit)
 
-import { SCENE_PRESETS, HOLIDAY, holidayOn, COAST, coastTrendOn } from '../presets.js';
+import { SCENE_PRESETS, HOLIDAY, holidayOn, COAST, coastTrendOn, NEWYEAR, newYearOn } from '../presets.js';
 import { dealOn, loadDeal, timeLeft, copyCode } from '../deal.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { track } from '../track.js';
@@ -24,7 +25,7 @@ import { loadNudge, saveNudge, nudgeListeners, nudgeSignal } from '../nudge-sign
 
 const DAY = 864e5;
 // How long a closed card stays away, and the least time between two showings of the same card.
-const REST = { trend: 5 * DAY, holiday: 4 * DAY, deal: 3 * DAY, more: 14 * DAY };
+const REST = { newyear: 3 * DAY, trend: 5 * DAY, holiday: 4 * DAY, deal: 3 * DAY, more: 14 * DAY };
 const GAP = DAY;
 const load = loadNudge;
 const save = saveNudge;
@@ -99,6 +100,12 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
     const v = load();
     const deal = dealOn();
     const interest = v.interest && Date.now() - v.interest.at < 14 * DAY ? v.interest : null;
+    if (newYearOn() && rested(v, 'newyear')) {
+      const n = SCENE_PRESETS.filter((p) => p.tags?.includes(NEWYEAR.id)).length;
+      return { kind: 'newyear', kicker: 'New Year pack', title: 'Fireworks for midnight',
+        text: `${n} moving backgrounds: golden fireworks, a city at midnight, champagne, and a live countdown to New Year. Free to try, in any colors.`,
+        go: 'See them', pics: pics(['ny-golden-willows', 'ny-hello-year', 'ny-city-midnight']) };
+    }
     if (coastTrendOn() && rested(v, 'trend')) {
       const n = SCENE_PRESETS.filter((p) => p.tags?.includes(COAST.id)).length;
       // The reader's own day: "out" from the game's day where they are.

@@ -389,9 +389,16 @@ export function saveBrand(b) {
 /** {page}, {pages}, {handle}, {name} and {site} in a text, filled in for a page. */
 // Today, written out for the daily stories: {weekday} Monday, {wkd} Mon, {day} 24, {dd} 24 (two
 // digits), {month} February, {mon} Feb, {mm} 02, {year} 2026, {yy} 26, {date} 24 February 2026 and
-// {time} 7:05 PM. They show the day the page is looked at (and exported), so a saved story is
+// {time} 7:05 PM; {daysleft} the nights left to New Year, with {days} ("day" for one). They show the day the page is looked at (and exported), so a saved story is
 // always today's.
-const DATE_TOKENS = /\{(weekday|wkd|day|dd|month|mon|mm|year|yy|date|time)\}/g;
+const DATE_TOKENS = /\{(weekday|wkd|day|dd|month|mon|mm|year|yy|date|time|daysleft|days)\}/g;
+/** The New Year people are talking about: from July on, the one coming. */
+export const newYearOf = (now = new Date()) => now.getFullYear() + (now.getMonth() >= 6 ? 1 : 0);
+/** The nights left to January 1st (0 on the day itself). */
+function nightsToNewYear(now) {
+  if (now.getMonth() === 0 && now.getDate() === 1) return 0;
+  return Math.round((new Date(now.getFullYear() + 1, 0, 1) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+}
 export function dateParts(now = new Date()) {
   const f = (o) => now.toLocaleString('en-US', o);
   const day = String(now.getDate());
@@ -401,6 +408,7 @@ export function dateParts(now = new Date()) {
     weekday: f({ weekday: 'long' }), wkd: f({ weekday: 'short' }), day, dd: day.padStart(2, '0'), month, mon: f({ month: 'short' }),
     mm: String(now.getMonth() + 1).padStart(2, '0'), year, yy: year.slice(-2), date: `${day} ${month} ${year}`,
     time: f({ hour: 'numeric', minute: '2-digit' }),
+    daysleft: String(nightsToNewYear(now)), days: nightsToNewYear(now) === 1 ? 'day' : 'days',
   };
 }
 

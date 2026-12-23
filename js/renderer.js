@@ -40,7 +40,7 @@ export class Renderer {
   static MASKS = { none: 0, card: 1, circle: 2, band: 3, split: 4 };
   // Round objects and how far their body reaches, in sizes (see contentFit).
   static ROUND_OBJECTS = new Map([['sun', 1], ['planet', 1], ['orb', 1], ['bubble', 1], ['blob', 1], ['halo', 1], ['blackhole', 2], ['particles', 1], ['rings', 1]]);
-  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12, shape3d: 13, rings: 14, pills: 15, ribbon: 16 };
+  static ELEMENTS = { orb: 1, sun: 2, blackhole: 3, bubble: 4, line: 5, halo: 6, particles: 7, beams: 8, blob: 9, planet: 10, sparks: 11, streaks: 12, shape3d: 13, rings: 14, pills: 15, ribbon: 16, fireworks: 17 };
   static SOLIDS = { sphere: 0, torus: 1, cube: 2, pill: 3, cylinder: 4, gem: 5, cone: 6, blob: 7, plus: 8, asterisk: 9, hash: 10, star: 11 };
   static MATERIALS = { glass: 0, chrome: 1, clay: 2, iridescent: 3 };
   static SHAPES = { line: 1, arrow: 2, rect: 3, circle: 4, corners: 5, cross: 6, polygon: 7, star: 8, squiggle: 9, arc: 10 };
@@ -63,7 +63,7 @@ export class Renderer {
   static MAX_EL = 6;
   // Every #define the shaders know (see _features), sorted.
   static ALL_FEATURES = {
-    scene: ['ELEMENTS', 'GLASS', 'SHAPES', 'SPRITES_BEHIND', 'STYLE_MODES', ...Array.from({ length: 16 }, (_, i) => `EL_${i + 1}`)].sort(),
+    scene: ['ELEMENTS', 'GLASS', 'SHAPES', 'SPRITES_BEHIND', 'STYLE_MODES', ...Array.from({ length: 17 }, (_, i) => `EL_${i + 1}`)].sort(),
     post: ['BLUR', 'CRT', 'DITHER', 'DOTS', 'EL_1', 'EL_DISP', 'GLASS', 'GLITTER', 'PATTERNS', 'SHADOWS', 'SPRITES_OVER', 'STIPPLE', 'TEXTURE'].sort(),
   };
   static LINE_SEGS = 48;
@@ -5719,6 +5719,139 @@ vec3 ribbonEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, 
 }
 #endif
 
+#ifdef EL_17
+// Fireworks: shells bursting one after another over the loop. A shell is a ball of sparks seen from
+// the front, drawn as four nested rings of them (outer sparks fly furthest); each flies out fast,
+// slows in the air, falls, and leaves a trail. A pixel finds the sparks near it from its angle round
+// the burst, so a shell costs the same with 20 sparks or 200. Everything depends on the shell's own
+// age, which starts over with the loop, so the loop is seamless.
+// M.y kind (0 peony, 1 willow, 2 ring, 3 mixed), M.z seed, M.w loop time. A: x, y, radius, opacity.
+// B: shells, sparks, life (share of the loop), trail. C: fall, thickness, glow, brightness.
+// D: spread x, spread y, crackle, rockets. E: glitter.
+float fwEase(float t) { return (1.0 - exp(-3.4 * t)) / 0.96663; }
+vec3 fireworksEl(vec3 col, vec2 p, vec4 M, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec3 c1, vec3 c2, vec3 c3) {
+  vec3 em = vec3(0.0);
+  float n = clamp(floor(B.x + 0.5), 1.0, 16.0);
+  float life = clamp(B.z, 0.03, 0.95);
+  float w0 = max(C.y, 0.05) * 0.0019;
+  float w = max(w0, 0.75 / u_res.y);
+  float thin = min(1.0, w0 / w);
+  for (int i = 0; i < 16; i++) {
+    float fi = float(i);
+    if (fi >= n) break;
+    vec2 h1 = hash22(vec2(fi * 3.7 + 1.3, M.z * 7.1 + 2.9));
+    vec2 h2 = hash22(vec2(fi * 5.1 + 9.2, M.z * 3.3 + 4.7));
+    float age = fract(M.w - (fi + 0.6 * h1.x) / n);
+    // On a narrow canvas the shells are smaller, so a tall one holds a show, not one burst.
+    float R = A.z * (0.7 + 0.55 * h2.x) * mix(1.0, min(1.0, u_aspect), 0.7);
+    vec2 c = A.xy + vec2((fract(fi * 0.618034 + h1.y * 0.3 + M.z * 0.37) - 0.5) * D.x * u_aspect, (h2.y - 0.5) * D.y);
+    float pick = fract(fi * 0.381966 + h2.x * 0.4 + M.z * 0.13);
+    vec3 ca = pick < 0.34 ? c1 : pick < 0.67 ? c2 : c3;
+    vec3 cb = pick < 0.34 ? c3 : pick < 0.67 ? c1 : c2;
+    // The rocket climbing to where the shell will burst.
+    float climb = min(0.1, life * 0.4);
+    float up = (age - (1.0 - climb)) / climb;
+    if (D.w > 0.0 && up > 0.0) {
+      float e = 1.0 - (1.0 - up) * (1.0 - up);
+      float y0 = max(c.y + 0.35, 0.62);
+      float hy = mix(y0, c.y, e);
+      float wob = 0.004 * sin(p.y * 60.0 + fi);
+      float tail = 0.03 + 0.16 * (1.0 - up);
+      float ry = clamp(p.y, hy, hy + tail);
+      float back = (ry - hy) / tail;
+      float d = length(vec2(p.x - c.x - wob * back, p.y - ry));
+      float rw = w * 0.8;
+      em += mix(vec3(1.0, 0.9, 0.7), ca, 0.35) * D.w * (exp(-d * d / (rw * rw)) + 0.12 * C.z * exp(-d / (rw * 7.0))) * (1.0 - back) * (1.0 - back) * smoothstep(0.0, 0.12, up) * (1.0 - 0.7 * up);
+    }
+    float t = age / life;
+    if (t >= 1.0) continue;
+    float kind = M.y > 2.5 ? (h1.y < 0.52 ? 0.0 : h1.y < 0.86 ? 1.0 : 2.0) : M.y;
+    bool willow = kind > 0.5 && kind < 1.5;
+    bool hoop = kind > 1.5;
+    float g = hoop ? 0.0 : C.x * R * (willow ? 1.0 : 0.5);
+    // Trails stretch as the sparks slow down, so a burst ends in long threads, not in dots.
+    float tl = clamp(B.w * (willow ? 1.8 : hoop ? 0.4 : 1.0), 0.03, 1.0) * (0.75 + 1.1 * t);
+    float gl = clamp(E.x + (willow ? 0.35 : 0.0), 0.0, 1.0);
+    // The whole burst drifts down as it burns; each thread is a parabola on top of that.
+    vec2 q = p - c - vec2(0.0, C.x * R * 0.22 * t * t);
+    vec2 q0 = q;
+    if (hoop) {
+      // A ring seen at an angle.
+      float a = (h2.y - 0.5) * 1.6;
+      q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q;
+      q.y /= 0.42;
+    }
+    float r2 = dot(q0, q0) / (R * R);
+    if (r2 > 5.0) continue;
+    vec3 sh = vec3(0.0);
+    // Bright and white as it opens, then its color, then going out.
+    float fade = smoothstep(0.0, 0.03, t) * pow(1.0 - t, willow ? 0.7 : 1.0);
+    float open = exp(-t * 16.0);
+    // The sky and the smoke round it, lit by the burst.
+    float smoke = clamp(0.8 + 1.1 * fbm(q0 / R * 1.1 + vec2(fi * 7.3, fi * 3.1 - t * 0.25), t * 2.0, 3, 0.5), 0.05, 2.0);
+    sh += mix(ca, vec3(1.0), 0.6) * open * 1.1 * exp(-r2 * 34.0) + ca * C.z * 0.13 * exp(-r2 * 1.9) * (open * 2.2 + fade * 0.6 * smoke);
+    float head = fwEase(t);
+    float tail = fwEase(max(t - tl, 0.0));
+    float span = max(head - tail, 1e-3);
+    for (int l = 0; l < 4; l++) {
+      if (hoop && l > 0 || r2 > 3.6) break;
+      float fl = float(l);
+      float share = l == 0 ? 1.0 : l == 1 ? 0.85 : l == 2 ? 0.62 : 0.34;
+      float R1 = R * share;
+      float cnt = max(5.0, floor(B.y * (0.35 + 0.65 * share) * (hoop ? 0.8 : 0.52) + 0.5));
+      // How far along its flight (0 to 1) a spark passes this pixel, and the direction it left in.
+      float Rm = R1 * 0.91;
+      float hb = 2.0 * q.y * g + Rm * Rm;
+      float u = 2.0 * dot(q, q) / max(hb + sqrt(max(hb * hb - 4.0 * g * g * dot(q, q), 0.0)), 1e-5);
+      float s0 = clamp(sqrt(max(u, 0.0)), tail, head);
+      float off = fract(fl * 0.37 + h1.x);
+      float id0 = floor(atan(q.y - g * s0 * s0, q.x) / TAU * cnt + off);
+      vec3 lc = l == 2 || l == 3 ? cb : ca;
+      for (int k = -1; k <= 1; k++) {
+        float id = id0 + float(k);
+        vec2 hs = hash22(vec2(mod(id, cnt) + fl * 57.0 + 3.1, fi * 13.0 + M.z * 1.7 + 5.3));
+        float an = (id + 0.5 + (hs.x - 0.5) * 0.75 - off) / cnt * TAU;
+        vec2 dir = vec2(cos(an), sin(an));
+        float rr = R1 * (hoop ? 0.985 + 0.015 * hs.y : 0.82 + 0.18 * hs.y);
+        // Sparks go out one by one.
+        float last = hoop ? 1.0 : 0.62 + 0.38 * hash22(hs * 91.7).x;
+        float lit = 1.0 - smoothstep(last * 0.72, last, t);
+        if (lit <= 0.0) continue;
+        // The nearest point of its thread: two Newton steps along the parabola.
+        float sq = s0 * Rm / rr;
+        for (int j = 0; j < 2; j++) {
+          vec2 tn = dir * rr + vec2(0.0, 2.0 * g * sq);
+          sq = clamp(sq - dot(dir * rr * sq + vec2(0.0, g * sq * sq) - q, tn) / max(dot(tn, tn), 1e-6), tail, head);
+        }
+        vec2 dv = q - dir * rr * sq - vec2(0.0, g * sq * sq);
+        if (hoop) dv.y *= 0.42;
+        float d = length(dv);
+        float back = clamp((head - sq) / span, 0.0, 1.0);
+        // Threads start thin at the heart of the burst, where they are close together, and end in a point.
+        float ww = w * (0.6 + 0.8 * hs.x) * (0.45 + 0.55 * smoothstep(0.0, 0.5, sq)) * (1.0 - 0.45 * back) * mix(0.55, 1.0, smoothstep(0.0, 0.07, back));
+        float keep = pow(1.0 - back, 1.6) * (0.35 + 0.65 * smoothstep(0.0, 0.45, sq));
+        float I = exp(-d * d / (ww * ww)) * keep * (1.0 + 1.6 * exp(-back * 14.0));
+        // The trail glitters, and at the end the sparks crackle.
+        if (gl > 0.0) {
+          float sp = sq * 170.0 + hs.x * 37.0;
+          float cell = abs(fract(sp) - 0.5) * 2.0;
+          float gk = hash22(vec2(mod(id, cnt) + 7.0 * fl + 0.5, floor(sp) + fi * 3.0)).x;
+          I *= mix(1.0, 0.35 + 5.0 * gk * gk * gk * (1.0 - cell * cell), gl * smoothstep(0.0, 0.12, back));
+        }
+        I += C.z * (0.05 * exp(-d / (w * 7.0)) + 0.025 * exp(-d / (w * 22.0))) * keep;
+        if (D.z > 0.0) I *= mix(1.0, 2.2 * step(0.5, hash22(vec2(mod(id, cnt) + 31.0 * fl, floor(t * 46.0) + fi * 3.0)).x), D.z * smoothstep(0.42, 0.75, t));
+        vec3 pc = mix(vec3(1.0, 0.97, 0.9), lc, smoothstep(-0.12, 0.2, back * 1.4 + t * 0.9));
+        sh += pc * I * fade * lit * thin * (0.6 + 0.7 * hs.x);
+      }
+    }
+    // Where many sparks cross, the light rounds off instead of burning out to a white disc.
+    em += sh / (1.0 + 0.32 * max(sh.r, max(sh.g, sh.b)));
+  }
+  em *= C.w * A.w;
+  return col + em / (1.0 + 0.22 * max(em.r, max(em.g, em.b)));
+}
+#endif
+
 vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
   for (int i = 0; i < 6; i++) {
     if (i >= u_elCount) break;
@@ -5770,6 +5903,9 @@ vec3 drawElements(vec3 col, vec2 pe, vec2 lp) {
 #endif
 #ifdef EL_16
     if (t == 16) col = ribbonEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elF[i], u_elG[i], u_elC1[i], u_elC2[i], u_elC3[i]);
+#endif
+#ifdef EL_17
+    if (t == 17) col = fireworksEl(col, pe, u_elM[i], u_elA[i], u_elB[i], u_elC[i], u_elD[i], u_elE[i], u_elC1[i], u_elC2[i], u_elC3[i]);
 #endif
   }
   return col;
@@ -9604,6 +9740,16 @@ void main() {
           col(E.c3, el.accent);
           break;
         }
+        case 'fireworks':
+          v4(E.M, 17, { peony: 0, willow: 1, ring: 2, mixed: 3 }[el.style] ?? 0, el.seed || 0, loopT);
+          v4(E.B, Math.round(el.count ?? 6), el.rays ?? 90, el.life ?? 0.34, el.trail ?? 0.35);
+          v4(E.C, el.fall ?? 0.5, el.width ?? 1, el.glow ?? 1, el.brightness ?? 1.2);
+          v4(E.D, el.spread ?? 0.7, el.spreadY ?? 0.3, el.crackle ?? 0.4, el.rockets ?? 0.7);
+          v4(E.E, el.glitter ?? 0.2, 0, 0, 0);
+          col(E.c1, el.color);
+          col(E.c2, el.glowColor);
+          col(E.c3, el.accent);
+          break;
         case 'ribbon': {
           // Every motion is whole cycles per loop; around a ring the twists, wobbles and particles
           // come in whole numbers so the ring closes on itself.

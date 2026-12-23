@@ -270,9 +270,36 @@ export function fontsReady(state) {
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
-/** Replace {time}, {date}, {day}, {month} and {year} with the current values. */
-export function resolveText(content, now = new Date()) {
+/** The New Year being counted down to. All of January 1st belongs to the year that has just begun. */
+function countdownYear(now = new Date()) {
+  const y = now.getFullYear();
+  return now.getMonth() === 0 && now.getDate() === 1 ? y : y + 1;
+}
+
+/** The time left to midnight on New Year's Eve: "8d 04:12:09", then "04:12:09" on the last day. */
+function countdown(now) {
+  const s = Math.max(0, Math.ceil((new Date(countdownYear(now), 0, 1) - now) / 1000));
+  const days = Math.floor(s / 86400);
+  return `${days ? `${days}d ` : ''}${pad2(Math.floor(s / 3600) % 24)}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`;
+}
+
+/** The nights left to New Year (0 on January 1st), whatever hour it is. */
+function nightsLeft(now) {
+  return Math.round((new Date(countdownYear(now), 0, 1) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+}
+
+/**
+ * Replace {time}, {date}, {day}, {month} and {year} with the current values, {countdown}, {daysleft}
+ * with the time left to New Year, {newyear} with the New Year people are talking about (from July on,
+ * the one coming), and {count} with the seconds left in
+ * the loop: a 10-second loop counts 10, 9, 8 … 1. `loop`: { t: 0..1, duration: seconds }.
+ */
+export function resolveText(content, now = new Date(), loop = null) {
   return String(content || '')
+    .replace(/\{count\}/g, () => String(Math.max(1, Math.ceil((1 - (loop?.t ?? 0)) * (loop?.duration ?? 10) - 1e-4))))
+    .replace(/\{countdown\}/g, () => countdown(now))
+    .replace(/\{daysleft\}/g, () => String(nightsLeft(now)))
+    .replace(/\{newyear\}/g, () => String(now.getFullYear() + (now.getMonth() >= 6 ? 1 : 0)))
     .replace(/\{time\}/g, `${pad2(now.getHours())}:${pad2(now.getMinutes())}`)
     .replace(/\{date\}/g, now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))
     .replace(/\{day\}/g, now.toLocaleDateString(undefined, { weekday: 'long' }))
@@ -283,7 +310,7 @@ export function resolveText(content, now = new Date()) {
 /** True when the text layer shows the time or date (it has to be redrawn as the clock ticks). */
 export function hasClock(state) {
   const t = state.text;
-  const clock = (s) => /\{(time|date|day|month|year)\}/.test(s || '');
+  const clock = (s) => /\{(time|date|day|month|year|countdown|daysleft|newyear)\}/.test(s || '');
   return !!(t && t.on && (clock(t.content) || (t.blocks || []).some((b) => clock(b.content))));
 }
 
@@ -402,6 +429,39 @@ function drawTextBlock(ctx, b, W, H, centered = false) {
   ctx.restore();
 }
 
+const fitted = new Map();
+/** The widest a text may be (as a share of the canvas width) before `fit` makes it smaller. */
+const FIT = 0.9;
+/** The size a text is drawn at when it may not be wider than the canvas. Digits are measured as the
+ * widest digit, so a running clock keeps its size. */
+function fitSize(t, content, aspect) {
+  const key = JSON.stringify([content.replace(/\d/g, '0'), t.font, t.weight, t.italic, t.upper, t.spacing, fontsVersion]);
+  let unit = fitted.get(key);
+  if (unit === undefined) {
+    const font = FONTS.find((f) => f.id === t.font) || FONTS[0];
+    const weight = Math.round(t.weight || 600);
+    ensureFont(font, weight, !!t.italic);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = `${t.italic ? 'italic ' : ''}${weight} 100px ${font.css}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${(t.spacing || 0) * 100}px`;
+    const digit = '0123456789'.split('').reduce((a, d) => (ctx.measureText(d).width > ctx.measureText(a).width ? d : a), '0');
+    unit = Math.max(1, ...(t.upper ? content.toUpperCase() : content).replace(/\d/g, digit).split('\n').map((l) => ctx.measureText(l).width)) / 100;
+    if (fitted.size > 60) fitted.clear();
+    fitted.set(key, unit);
+  }
+  return Math.min(t.size || 0.1, (FIT * aspect) / unit);
+}
+
+/** The state with its text no wider than the canvas (text.fit): a wide clock stays whole on a phone. */
+export function fitText(state, loopT = 0) {
+  const t = state.text;
+  if (!t?.on || !t.fit || typeof document === 'undefined') return state;
+  const aspect = state.canvas.width / state.canvas.height;
+  const loop = { t: loopT, duration: state.anim?.duration || 10 };
+  const size = (b) => (b.content ? fitSize(b, resolveText(b.content, undefined, loop), aspect) : b.size);
+  return { ...state, text: { ...t, size: size(t), blocks: (t.blocks || []).map((b) => ({ ...b, size: size(b) })) } };
+}
+
 /** The main text and every text block, drawn over the whole canvas. */
 export function renderTextPage(t, W, H) {
   const c = document.createElement('canvas');
@@ -414,8 +474,12 @@ export function renderTextPage(t, W, H) {
   return c;
 }
 
-/** Make the renderer's layer textures match the document (called once per frame). */
-export function syncLayers(renderer, state, renderH) {
+/**
+ * Make the renderer's layer textures match the document (called once per frame). `at`: the loop time
+ * and how many loops have played. A clock shows the real time, except in a video, where it runs on
+ * from the moment the export began (renderer.clockFrom), one second per second of the video.
+ */
+export function syncLayers(renderer, state, renderH, at = {}) {
   // Pictures that cast shadows go into the renderer's picture layers once they have loaded.
   for (const id of shadowPictures(state)) {
     const a = assets.get(id);
@@ -435,20 +499,23 @@ export function syncLayers(renderer, state, renderH) {
     }
   }
   const t = state.text;
+  const loop = { t: at.loopT || 0, duration: state.anim?.duration || 10 };
+  const now = renderer.clockFrom ? new Date(renderer.clockFrom + ((at.pass || 0) + loop.t) * loop.duration * 1000) : new Date();
+  const filled = (s) => resolveText(s, now, loop);
   if (t && t.on && t.blocks?.length) {
     // With text blocks, all the text is drawn over the whole canvas at the output's height.
     const H = Math.min(2880, Math.max(360, Math.ceil((renderH || 1080) / 180) * 180));
     const aspect = state.canvas.width / state.canvas.height;
     const W = Math.max(1, Math.round(H * aspect));
-    const blocks = t.blocks.map((b) => ({ ...b, content: resolveText(b.content) }));
-    const key = JSON.stringify(['page', resolveText(t.content), t.font, t.weight, t.italic, t.upper, t.spacing, t.lineHeight, t.align, t.color, t.glow, t.glowColor,
+    const blocks = t.blocks.map((b) => ({ ...b, content: filled(b.content) }));
+    const key = JSON.stringify(['page', filled(t.content), t.font, t.weight, t.italic, t.upper, t.spacing, t.lineHeight, t.align, t.color, t.glow, t.glowColor,
       t.size, t.x, t.y, t.rotation, blocks, W, H, fontsVersion]);
     if (renderer.layerText !== key) {
-      renderer.setSprite(1, renderTextPage({ ...t, content: resolveText(t.content), opacity: 1 }, W, H), { full: true, aspect });
+      renderer.setSprite(1, renderTextPage({ ...t, content: filled(t.content), opacity: 1 }, W, H), { full: true, aspect });
       renderer.layerText = key;
     }
   } else if (t && t.on && t.content) {
-    const content = resolveText(t.content);
+    const content = filled(t.content);
     const fontPx = fontPxFor(t, renderH || 1080);
     const key = textKey(t, content, fontPx);
     if (renderer.layerText !== key) {
