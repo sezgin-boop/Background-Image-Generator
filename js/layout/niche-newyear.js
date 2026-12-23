@@ -225,7 +225,7 @@ export function numbers(T, S, C) {
     const x = m + (i % cols) * (cw + gap);
     const y = y0 + Math.floor(i / cols) * ch;
     const l = hair(T, `line${i + 1}`, x, y, cw, { opacity: 0.4 });
-    const a = txt(T, `num${i + 1}`, n, { ...S.num, lh: 0.95, size: Math.min(T.wide ? 120 : T.tall ? 190 : 150, (ch / u) * 0.6), color: T.dark && !T.ownAccent ? '#ffd890' : T.accent, x, w: cw });
+    const a = txt(T, `num${i + 1}`, n, { ...S.num, lh: 0.95, size: Math.min(T.wide ? 120 : T.tall ? 190 : 150, (ch / u) * 0.6), color: T.dark && !T.mapFont ? '#ffd890' : T.accent, x, w: cw });
     const b = txt(T, `words${i + 1}`, words, { ...S.text, size: T.tall ? 30 : 25, lh: 1.25, color: T.ink, x, w: cw });
     stack([a, b], { top: y + 16 * u, gaps: [2 * u] });
     return [l, a, b];
@@ -361,7 +361,7 @@ const kit = makeKit(NEWYEAR_KIT, S, [
   ['ny-word', 'Word of the year', 'plans', oneWord, { small: `My word for ${NEW}`, word: 'slowly', note: 'Fewer plans, better ones, and time to enjoy them.' }, { bgs: ['ny-champagne-rise', 'ny-first-light', 'ny-black-tie', 'ny-golden-willows'] }],
   ['ny-numbers', `${OLD} in numbers`, 'recap', numbers, { title: `${OLD}, in numbers`, items: [['9', 'cities visited'], ['31', 'books, four of them finished'], ['412', 'coffees'], ['2,840', 'photos of the same dog'], ['1', 'new home'], ['0', 'regrets']] }, { bgs: ['true-black', 'ny-black-tie', 'cloud-dancer', 'ny-first-light'] }],
   ['ny-photo-grid', `My ${OLD}`, 'recap', photoGrid, { title: OLD, note: 'the good parts' }, { photos: 6, bgs: ['cloud-dancer', 'ny-black-tie', 'ny-champagne-rise', 'true-black'] }],
-  ['ny-thanks', 'Thank you & hours', 'business', thanks, { label: 'Marlow & Co.', title: `Thank you\nfor ${OLD}`, body: 'We’re closing the doors for a few days to rest, and we can’t wait to see you again.', rows: [['Dec 31', 'Open until 2 pm'], ['Jan 1 to 3', 'Closed'], ['Jan 4', 'Back as usual']] }, { bgs: ['champagne-drape', 'ny-first-light', 'ny-black-tie', 'cloud-dancer'] }],
+  ['ny-thanks', 'Thank you & hours', 'business', thanks, { label: 'Marlow & Co.', title: `Thank you\nfor ${OLD}`, body: 'We’re closing the doors for a few days to rest, and we can’t wait to see you again.', rows: [['Dec 31', 'Open until 2 pm'], ['Jan 1 to 3', 'Closed'], ['Jan 4', 'Back as usual']] }, { bgs: ['ny-champagne-rise', 'ny-first-light', 'ny-black-tie', 'cloud-dancer'] }],
 ], [
   ['nyc-months', `My ${OLD}, month by month`, 'recap', monthsCarousel, {
     label: 'A year in photos', year: OLD, sub: 'twelve months, twelve photos', end: 'see you in', next: NEW,
