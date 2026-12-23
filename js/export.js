@@ -188,6 +188,24 @@ export function renderThumbnail(state, width, height, loopT = 0.12) {
 // page's preview is still building its own, it made the page wait for seconds on a slow computer or
 // phone. A page that opens with a preview holds them until its first frame is on screen
 // (releaseThumbnails), or at most `ms`.
+//
+// And they wait while someone is busy with the page (a slider held, a list scrolled, a preset just
+// picked): they are drawn on the same graphics card as the preview, and seven of them after every
+// step of a slider made both stutter. A quarter of a second of quiet lets them go on; 6 s at most.
+let handsOn = false;
+let lastTouch = -1e9;
+if (typeof document !== 'undefined') {
+  const touched = () => (lastTouch = performance.now());
+  const opts = { capture: true, passive: true };
+  addEventListener('pointerdown', () => ((handsOn = true), touched()), opts);
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => ((handsOn = false), touched()), opts);
+  addEventListener('blur', (e) => e.target === window && (handsOn = false)); // (let go outside the window)
+  for (const ev of ['wheel', 'keydown', 'touchmove']) addEventListener(ev, touched, opts);
+}
+async function quiet() {
+  const t0 = performance.now();
+  while ((handsOn || performance.now() - lastTouch < 260) && performance.now() - t0 < 6000) await new Promise((r) => setTimeout(r, 90));
+}
 let held = null;
 let letGo = null;
 export function holdThumbnails(ms = 8000) {
@@ -242,6 +260,7 @@ export const thumbnailsFree = () => held || Promise.resolve();
  */
 export async function renderThumbnailAsync(state, width, height, loopT = 0.12) {
   await thumbnailsFree(); // not while the page's own preview is still starting (see holdThumbnails)
+  await quiet(); // nor while someone is moving something
   await fontsReady(state); // its fonts and a preset's own picture
   let r = prepareThumb(state);
   const draw = () => {

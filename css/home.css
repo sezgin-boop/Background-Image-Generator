@@ -106,8 +106,8 @@ p { margin: 0; }
    that only scroll down the page (How it works, FAQ) step aside. */
 .nav-lay i { width: 9px; height: 9px; margin-right: -2px; border-radius: 50%; background: linear-gradient(135deg, #8b6cff, #c85cf0 55%, #ff5ea8); box-shadow: 0 0 10px rgba(200, 92, 240, 0.7); }
 .nav-links a, .nav-signin-wide, .nav-actions .btn { white-space: nowrap; }
-@media (min-width: 901px) and (max-width: 1280px) { .nav-links .nav-wide { display: none; } }
-@media (min-width: 901px) and (max-width: 1060px) { .nav-links .nav-mid { display: none; } }
+@media (min-width: 901px) and (max-width: 1380px) { .nav-links .nav-wide { display: none; } }
+@media (min-width: 901px) and (max-width: 1140px) { .nav-links .nav-mid { display: none; } }
 @media (max-width: 1060px) { .nav-studio .arrow { display: none; } }
 @media (max-width: 600px) { .nav-actions .nav-edit { display: none; } }
 /* Edit, in the bar: a tiny photo turning into art (a wipe sweeps across it, from the statue to its
@@ -173,7 +173,7 @@ p { margin: 0; }
   top: 12px;
   left: 50%;
   z-index: 50;
-  width: min(var(--wrap), calc(100% - 24px));
+  width: min(1320px, calc(100% - 24px));
   height: 62px;
   transform: translateX(-50%);
   display: flex;
@@ -244,6 +244,10 @@ p { margin: 0; }
     radial-gradient(70% 55% at 50% 48%, rgba(6, 6, 9, 0.5), rgba(6, 6, 9, 0.12) 60%, transparent 80%),
     linear-gradient(180deg, rgba(6, 6, 9, 0.45) 0%, transparent 22%, transparent 70%, rgba(6, 6, 9, 0.6) 100%);
 }
+/* A photo has detail right behind the words: a soft shade comes in under them with it. */
+.hero-scrim::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 0.9s ease; background: radial-gradient(58% 46% at 50% 50%, rgba(6, 6, 9, 0.66), rgba(6, 6, 9, 0.42) 48%, transparent 82%); }
+.hero-bg.photo .hero-scrim::after { opacity: 1; }
+.hero-day .hero-scrim::after { background: radial-gradient(58% 46% at 50% 50%, rgba(240, 242, 248, 0.72), rgba(240, 242, 248, 0.42) 48%, transparent 82%); }
 .hero-inner {
   position: relative;
   display: flex;
@@ -332,7 +336,7 @@ p { margin: 0; }
   linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, transparent 22%, transparent 72%, rgba(255, 255, 255, 0.5) 100%); }
 .hero-day .hero-title { color: #14151b; text-shadow: 0 6px 60px rgba(255, 255, 255, 0.5); }
 .hero-day .hero-lede { color: rgba(20, 21, 27, 0.8); text-shadow: none; }
-.hero-day .hero .fine { color: rgba(20, 21, 27, 0.6); }
+.hero-day .hero .fine { color: rgba(20, 21, 27, 0.7); text-shadow: none; }
 .hero-day .hero .chip { color: #14151b; background: rgba(255, 255, 255, 0.55); box-shadow: inset 0 0 0 1px rgba(20, 21, 27, 0.12); }
 .hero-day .hero .btn-light { background: #14151b; color: #fff; }
 .hero-day .hero .btn-glass { background: rgba(255, 255, 255, 0.5); color: #14151b; box-shadow: inset 0 0 0 1px rgba(20, 21, 27, 0.14); }
@@ -370,9 +374,10 @@ p { margin: 0; }
   .hero-sale-word { font-size: 24vw; bottom: 64px; }
 }
 @media (prefers-reduced-motion: reduce) { .hero-sale-art { animation: none; } }
-.hero-lede { max-width: 640px; font-size: clamp(17px, 1.6vw, 20px); color: rgba(255, 255, 255, 0.84); text-shadow: 0 2px 20px rgba(0, 0, 0, 0.4); }
+.hero-lede { max-width: 640px; font-size: clamp(17px, 1.6vw, 20px); color: rgba(255, 255, 255, 0.88); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 2px 20px rgba(0, 0, 0, 0.45); text-wrap: balance; }
+.nb { white-space: nowrap; }
 .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
-.fine { font-size: 13px; color: rgba(255, 255, 255, 0.62); }
+.fine { font-size: 13px; color: rgba(255, 255, 255, 0.74); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); text-wrap: balance; }
 .hero-now {
   position: absolute;
   /* (On the right: news cards (js/ui/nudge.js) come up in the bottom left corner and would cover it.) */
@@ -394,7 +399,7 @@ p { margin: 0; }
 .hero-now-text { display: flex; flex-direction: column; line-height: 1.3; }
 .hero-now-text .muted { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; }
 .hero-now-text b { font-family: var(--display); font-size: 16px; font-weight: 600; }
-.hero-now-text a { color: rgba(255, 255, 255, 0.72); text-decoration: none; }
+.hero-now-text a { color: rgba(255, 255, 255, 0.72); text-decoration: none; white-space: nowrap; }
 .hero-now-text a:hover { color: #fff; }
 .hero-dots { display: flex; gap: 6px; }
 .hero-dots button { width: 26px; height: 20px; padding: 0; border: 0; background: none; position: relative; }
@@ -926,6 +931,8 @@ section { position: relative; }
 .filters { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; max-width: var(--wrap); margin: 0 auto 28px; }
 .filter { height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); font-size: 14px; font-weight: 500; transition: background 0.2s, color 0.2s; }
 .filter:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.filter-more { background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); }
+.filters:not(.all) .filter.later:not([aria-pressed="true"]) { display: none; }
 .filter[aria-pressed="true"] { background: #f5f3ef; color: #0b0b10; box-shadow: none; }
 /* Made with Hueloop (js/home.js fills it from /api/showcase) */
 .showcase { padding: 120px 24px 20px; }
@@ -1093,6 +1100,8 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
 .mg-scene.on { opacity: 1; }
 .mg-scene.on.out { opacity: 0; transform: translateY(-14px); filter: blur(8px); transition: opacity 0.5s ease, transform 0.5s var(--ease), filter 0.5s ease; }
 .mg-comp.paused * { animation-play-state: paused !important; }
+/* A section away from the screen: its endless animations wait (setupAway in js/home.js). */
+.away, .away::before, .away::after, .away *, .away *::before, .away *::after { animation-play-state: paused !important; }
 
 /* 1. Kinetic title, keynote style: words rise out of a mask, the big word sharpens and a sheen passes */
 .sc-type { align-items: center; text-align: center; gap: 4px; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.35); }
@@ -1501,6 +1510,13 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
   .hero-inner { gap: 20px; }
   .cta-row { flex-direction: column; align-items: stretch; width: 100%; max-width: 360px; }
   .hero-now { left: 12px; right: 12px; bottom: 12px; justify-content: space-between; }
+  /* (However many backgrounds take turns, their lines share the room and the day switch stays on the card.) */
+  .hero-now-text { flex: none; max-width: 52%; }
+  .hero-now-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hero-now-text .muted { font-size: 10px; letter-spacing: 0.08em; }
+  .hero-dots { flex: 1; min-width: 0; justify-content: flex-end; gap: 4px; }
+  .hero-dots button { flex: 1 1 0; width: auto; min-width: 4px; max-width: 26px; }
+  .hero-mode { flex: none; }
   .scroll-cue { display: none; }
   .sheet { border-radius: 26px 26px 0 0; }
   .stats { grid-template-columns: repeat(2, 1fr); padding: 50px 16px 10px; }
@@ -1531,6 +1547,8 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
   .card-open { display: none; }
   .filters { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin: 0 -16px 20px; padding: 0 16px; scrollbar-width: none; }
   .filter { flex: none; }
+  .filters:not(.all) .filter.later:not([aria-pressed="true"]) { display: block; }
+  .filter-more { display: none; }
   .gallery-more { flex-direction: column; gap: 16px; }
   .uses { padding: 50px 8px 20px; }
   .uses-panel { padding: 70px 16px 40px; border-radius: 28px; }
@@ -1766,3 +1784,7 @@ a.sc-item:hover img { box-shadow: 0 0 0 1px rgba(180, 150, 255, 0.5), 0 26px 50p
   .bento.all + .bento-more { display: none; }
   .news, .roadmap { display: none; }
 }
+
+/* Words for a mouse, words for a finger. */
+.for-touch { display: none; }
+@media (hover: none) { .for-mouse { display: none; } .for-touch { display: inline; } }

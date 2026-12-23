@@ -8660,8 +8660,8 @@ void main() {
     return p;
   }
 
-  /** The scene or post shader built with these features (sorted #define names). */
-  _variant(kind, defs) {
+  /** The scene or post shader for these features (sorted #define names): its build started, if it wasn't yet. */
+  _started(kind, defs) {
     const map = this.variants[kind];
     const key = defs.join(' ');
     let v = map.get(key);
@@ -8672,22 +8672,33 @@ void main() {
       v.defs = defs;
       map.set(key, v);
     }
-    if (this._programReady(v)) return v;
-    if (this.parallel && !this.exact) {
-      // Still being built in the background: meanwhile use a built one that has every feature this
-      // design needs (the extra ones stay off). It takes over once it's ready, a frame or so later.
-      // (Not in an export: a stand-in once drew a still in After Effects and Premiere Pro with
-      // settings left over from the design before, a different look from the preview.)
-      let best = null;
-      for (const o of map.values()) {
-        if (o.all && Renderer.allBroken) continue;
-        // (One style look is covered by a version with all of them.)
-        const has = (d) => o.defs.includes(d) || (d.startsWith('STYLE_ONLY') && o.defs.includes('STYLE_MODES') && !o.defs.some((x) => x.startsWith('STYLE_ONLY')));
-        if (o.done && defs.every(has) && (!best || o.defs.length < best.defs.length)) best = o;
-      }
-      if (best) return best;
+    return v;
+  }
+
+  /**
+   * Another shader, already built, that has every feature these need (the extra ones stay off). Not
+   * in an export: a stand-in once drew a still in After Effects and Premiere Pro with settings left
+   * over from the design before, a different look from the preview.
+   */
+  _standIn(kind, defs) {
+    if (!this.parallel || this.exact) return null;
+    let best = null;
+    for (const o of this.variants[kind].values()) {
+      if (o.all && Renderer.allBroken) continue;
+      // (One style look is covered by a version with all of them.)
+      const has = (d) => o.defs.includes(d) || (d.startsWith('STYLE_ONLY') && o.defs.includes('STYLE_MODES') && !o.defs.some((x) => x.startsWith('STYLE_ONLY')));
+      if (o.done && defs.every(has) && (!best || o.defs.length < best.defs.length)) best = o;
     }
-    return this._finishProgram(v);
+    return best;
+  }
+
+  /** The scene or post shader built with these features. */
+  _variant(kind, defs) {
+    const v = this._started(kind, defs);
+    if (this._programReady(v)) return v;
+    // Still being built in the background: a stand-in meanwhile. This one takes over once it's
+    // ready, a frame or so later.
+    return this._standIn(kind, defs) || this._finishProgram(v);
   }
 
   /**
@@ -8716,26 +8727,32 @@ void main() {
    * lighter than prewarm(), which builds the versions with every feature.
    */
   warm(state) {
-    if (!this.parallel) return;
+    this.ready(state);
+  }
+
+  /**
+   * Whether a design can be drawn without making the page wait for its shaders: it starts building
+   * the ones it needs, and says yes once they (or stand-ins that have everything it needs) are done.
+   * Where the browser can't build them in the background the answer is always yes. A page asks this
+   * each frame before the first render of a design, and shows its picture or colors meanwhile.
+   */
+  ready(state, aspect = this.canvas.width / Math.max(1, this.canvas.height) || 16 / 9) {
+    if (!this.parallel) return true;
     try {
-      const aspect = this.canvas.width / Math.max(1, this.canvas.height) || 16 / 9;
       this._packElements(state, 0, aspect);
-      this._packSprites(state, aspect, fit);
+      this._packSprites(state, aspect, Renderer.frameFit(state, aspect));
       this._packShapes(state, 0, aspect);
       const feat = this._features(state);
-      if (this.usedAll) return;
+      if (this.usedAll) return true;
+      let all = true;
       for (const kind of ['scene', 'post']) {
-        const defs = feat[kind];
-        const key = defs.join(' ');
-        if (this.variants[kind].has(key)) continue;
-        const src = (kind === 'scene' ? Renderer.SCENE : Renderer.POST)
-          .replace('#version 300 es\n', `#version 300 es\n${defs.map((d) => `#define ${d}\n`).join('')}`);
-        const v = this._startProgram(Renderer.VERT, src);
-        v.defs = defs;
-        this.variants[kind].set(key, v);
+        const v = this._started(kind, feat[kind]);
+        if (!this._programReady(v) && !this._standIn(kind, feat[kind])) all = false;
       }
+      return all;
     } catch (e) {
-      console.warn('Warm', e);
+      console.warn('Shaders not ready early', e);
+      return true;
     }
   }
 

@@ -1,7 +1,7 @@
 // Image and Text sections: a picture (photo, logo, screenshot) and a line of type placed in the
 // scene, either behind the glass (refracted by it) or over everything.
 
-import { h, icon, toast, fillOnChange } from './dom.js';
+import { h, icon, toast, fillOnChange, setHidden, setText, setOff } from './dom.js';
 import { slider, select, segmented, toggle, color, subhead, note, custom, textField } from './controls.js';
 import { FONTS, FONT_CATS, addAsset, getAsset, persistAsset, fileToDataUrl, onLayersChange } from '../layers.js';
 
@@ -71,15 +71,15 @@ export function imageLayerControls(store) {
       const im = state.image;
       const a = im.asset ? getAsset(im.asset) : null;
       const has = !!im.asset;
-      thumbBox.hidden = !a;
+      setHidden(thumbBox, !a);
       if (a && thumb.src !== a.url) thumb.src = a.url;
-      name.textContent = has ? im.name || 'Picture' : 'No picture';
-      status.textContent = !has
+      setText(name, has ? im.name || 'Picture' : 'No picture');
+      setText(status, !has
         ? 'A photo, logo or screenshot. You can also drop one on the canvas.'
         : !a ? 'This picture isn’t stored on this device. Add it again.'
-          : a.ready ? `${a.img.naturalWidth} × ${a.img.naturalHeight}` : 'Loading…';
-      pick.querySelector('.pick-label').textContent = has ? 'Replace…' : 'Add picture…';
-      remove.hidden = !has;
+          : a.ready ? `${a.img.naturalWidth} × ${a.img.naturalHeight}` : 'Loading…');
+      setText(pick.querySelector('.pick-label'), has ? 'Replace…' : 'Add picture…');
+      setHidden(remove, !has);
     },
   });
 
@@ -236,8 +236,8 @@ export function textBlockControls(store, ui) {
           onclick: () => select_(i),
         }, h('span', { class: 'layer-num' }, String(i + 1)), first.length > 14 ? `${first.slice(0, 13)}…` : first);
       }));
-      tools.hidden = !list.length;
-      addBtn.disabled = list.length >= MAX_BLOCKS;
+      setHidden(tools, !list.length);
+      setOff(addBtn, list.length >= MAX_BLOCKS);
     },
   });
   const R = (k, o) => slider(store, { path: P(k), when: has, ...o });

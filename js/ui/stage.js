@@ -237,7 +237,11 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
     const keyed = show && s.elements[i] && s.tracks.some((t) => t.on !== false && (t.path === `elements.${i}.x` || t.path === `elements.${i}.y`));
     setStyle(pathSvg, 'display', keyed ? '' : 'none');
     if (!keyed) return;
-    const key = `${store.rev}|${i}|${dfit.w}x${dfit.h}`;
+    // (Drawn again only when the object's own path changed, not on every change to the design: it asks
+    // for 97 moments of the loop.)
+    const el = s.elements[i];
+    const mine = s.tracks.filter((t) => t.path.startsWith(`elements.${i}.`) && /\.[xy]$/.test(t.path));
+    const key = `${JSON.stringify([mine, el.x, el.y, s.canvas.width, s.canvas.height, Renderer.objectScale(s, aspectOf())])}|${i}|${dfit.w}x${dfit.h}`;
     if (key === pathKey) return;
     pathKey = key;
     const pts = [];
@@ -362,7 +366,8 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
         }
       }
       setText(hEl, TYPE_CHAR[e.type] || '•');
-      hEl.title = `${TYPE_LABEL[e.type] || 'Object'} — drag to move${e.type === 'line' ? ' the whole line' : ''}`;
+      const tip = `${TYPE_LABEL[e.type] || 'Object'} — drag to move${e.type === 'line' ? ' the whole line' : ''}`;
+      if (hEl.title !== tip) hEl.title = tip;
       setStyle(hEl, 'transform', `translate(${x * dfit.w}px, ${y * dfit.h}px)`);
       hEl.classList.toggle('active', i === ui.element);
       setHidden(hEl, !show || !e.on);
@@ -581,8 +586,32 @@ export function createStage({ store, ui, frame, canvas, overlay, host }) {
   });
 
   /** Called every rendered frame to keep handles glued to animated points. */
-  function updateHandles(state, loopT) {
+  // While a design plays its handles rest, out of sight, until the pointer comes over it (or a finger
+  // touches it): the preview is clean, and moving them along on every frame made the browser put the
+  // whole Studio's layers together again each time, the largest part of a frame. Paused, they're there.
+  let over = false;
+  let awakeUntil = 0;
+  let movedAt = 0;
+  let resting = false;
+  frame.addEventListener('pointerenter', () => (over = true));
+  frame.addEventListener('pointerleave', (e) => {
+    over = false;
+    awakeUntil = performance.now() + (e.pointerType === 'mouse' ? 400 : 2500);
+  });
+
+  function updateHandles(state, loopT, playing = false) {
     placeDesign(state);
+    const now = performance.now();
+    const held = playing && !!overlay.querySelector('.dragging');
+    const rest = playing && !over && !held && !drawTool && now > awakeUntil;
+    if (rest !== resting) {
+      resting = rest;
+      outer.classList.toggle('resting', rest);
+    }
+    if (rest) return;
+    // Half of the frames are enough for them to follow, unless one is being dragged.
+    if (playing && !held && now - movedAt < 30) return;
+    movedAt = now;
     const show = handlesVisible && !ui.fullscreen;
     const isMesh = ['mesh', 'flow', 'retro', 'watercolor'].includes(state.shape.mode);
     ensureMeshHandles(isMesh ? state.gradient.stops.length : 0);

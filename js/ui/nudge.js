@@ -37,6 +37,7 @@ const CSS = `
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 24px 60px rgba(0, 0, 0, 0.45); backdrop-filter: blur(18px) saturate(1.3);
   -webkit-backdrop-filter: blur(18px) saturate(1.3); opacity: 0; transform: translateY(16px) scale(0.98); transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.15); }
 .hl-nudge.in { opacity: 1; transform: none; }
+.hl-nudge.in.aside { opacity: 0; transform: translateY(16px) scale(0.98); pointer-events: none; visibility: hidden; transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s 0.3s; }
 .hl-nudge-x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer; font-size: 16px; line-height: 28px; }
 .hl-nudge-x:hover { background: rgba(255, 255, 255, 0.16); }
 .hl-nudge-pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 34px 12px 0; }
@@ -184,6 +185,14 @@ export function createNudge({ where, isPro = () => false, open = {} }) {
     });
     document.body.append(el);
     card = el;
+    // It steps aside while the plans are on screen: it would lie right over one of them.
+    const plans = where === 'home' && document.querySelector('#pricing .plans');
+    if (plans && 'IntersectionObserver' in window) {
+      new IntersectionObserver((l, io) => {
+        if (card !== el) return io.disconnect();
+        el.classList.toggle('aside', l[l.length - 1].isIntersecting);
+      }).observe(plans);
+    }
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
     const v = load();
     save({ ...v, seen: { ...v.seen, [n.kind]: Date.now() } });

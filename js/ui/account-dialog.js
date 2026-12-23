@@ -2,7 +2,7 @@
 // access link the account's owner shared. Also the account button in the top bar and its menu (plan,
 // free exports left, Share access, sign out).
 
-import { h, icon, toast, ditherWave } from './dom.js';
+import { h, icon, toast } from './dom.js';
 import { FREE_EXPORTS_DAY, FREE_EXPORTS_MONTH, LAYOUT_EXPORTS_DAY } from '../pro.js';
 import { createLiveHero } from './live-hero.js';
 import { themePicker } from './theme-picker.js';
@@ -234,7 +234,6 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
       otp.classList.remove('checking');
       otp.classList.add('done');
       await lock.unlock();
-      ditherWave();
       toast(`Signed in as ${account.email}${pro.isPro() ? ' · Pro' : ''}`);
       close(true);
       otp.classList.remove('done');
@@ -267,7 +266,6 @@ export function createAccountDialog({ account, pro, button, app = '', codeOnly =
     try {
       await account.useAccessLink(linkInput.value);
       linkInput.value = '';
-      ditherWave();
       toast(`Signed in to ${account.email}’s account${pro.isPro() ? ' · Pro' : ''}`);
       close(true);
     } catch (e) {

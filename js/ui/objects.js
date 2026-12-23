@@ -2,8 +2,8 @@
 // halos, particles, light beams, chrome blobs, planets, sparks and light streaks), each with its own position, size,
 // look and motion.
 
-import { h, icon, newBadge, fillOnChange } from './dom.js';
-import { isNew } from '../whats-new.js';
+import { h, icon, newBadge, fillOnChange, setOff } from './dom.js';
+import { isNew } from '../new-badges.js';
 import { slider, segmented, toggle, color, subhead, note, custom, keyButton, choices } from './controls.js';
 import { defaultElement, MAX_ELEMENTS, MAX_LINES } from '../state.js';
 import { remapTracks, copyTracks } from '../keyframes.js';
@@ -146,11 +146,11 @@ export function objectControls(store, ui) {
           },
         }, h('span', { class: 'layer-num' }, TYPE_CHAR[el.type] || '•'), TYPE_LABEL[el.type] || el.type)));
       tools.hidden = n === 0;
-      dupBtn.disabled = n >= MAX_ELEMENTS;
-      upBtn.disabled = ui.element >= n - 1;
+      setOff(dupBtn, n >= MAX_ELEMENTS);
+      setOff(upBtn, ui.element >= n - 1);
       const lines = state.elements.filter((e) => e.type === 'line').length;
       addBtns.forEach((b, i) => {
-        b.disabled = n >= MAX_ELEMENTS || (OBJECT_TYPES[i].value === 'line' && lines >= MAX_LINES);
+        setOff(b, n >= MAX_ELEMENTS || (OBJECT_TYPES[i].value === 'line' && lines >= MAX_LINES));
       });
     },
   });

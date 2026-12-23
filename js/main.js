@@ -21,8 +21,9 @@ import { randomScene } from './random.js';
 import { CYCLE, PALETTES, applyPalette } from './palettes.js';
 import { renderThumbnailAsync, holdThumbnails, releaseThumbnails, releaseThumbnailsAfter } from './export.js';
 import { staticThumb } from './preset-thumbs.js';
-import { h, icon, toast } from './ui/dom.js';
+import { h, icon, toast, setOff } from './ui/dom.js';
 import { stageGrip } from './ui/stage-grip.js';
+import { createPlayhead } from './ui/playhead.js';
 import { buildPanels } from './ui/panels.js';
 import { createStage } from './ui/stage.js';
 import { createExportDialog } from './ui/export-dialog.js';
@@ -39,7 +40,7 @@ import { createDevicePreview } from './ui/device-preview.js';
 import { createColorCheck } from './ui/color-check.js';
 import { createPresetBrowser } from './ui/preset-browser.js';
 import { aiCreator } from './ui/ai-create.js';
-import { createWhatsNew } from './ui/whats-new-dialog.js';
+import { createWhatsNewLater } from './ui/whats-new-later.js';
 import { createLayoutsWidget } from './ui/layouts-widget.js';
 import { createFeedback } from './ui/feedback.js';
 import { createPhoneStudio, PHONE } from './ui/phone-studio.js';
@@ -642,6 +643,7 @@ async function main() {
   let shownPos = '';
   const playBtn = $('play');
   const scrub = $('scrub');
+  const playhead = createPlayhead(scrub);
   const timeLabel = $('time');
   const setPlaying = (v) => {
     playing = v;
@@ -681,9 +683,12 @@ async function main() {
     keysBtn.hidden = s.output === 'still' && !s.tracks.length;
     syncLoopSel(s.anim.duration);
     outputBtns.forEach((b) => b.classList.toggle('active', b.dataset.v === s.output));
-    document.body.dataset.output = s.output;
+    // (Only when it changes: the page's rules look at it, so writing it restyles the whole page, and
+    // this runs for every step a slider moves.)
+    if (document.body.dataset.output !== s.output) document.body.dataset.output = s.output;
     document.body.classList.toggle('pro-content', proContent(s).length > 0);
-    scrub.title = s.output === 'still' ? 'Choose the moment of the still image' : 'Timeline';
+    const tip = s.output === 'still' ? 'Choose the moment of the still image' : 'Timeline';
+    if (scrub.title !== tip) scrub.title = tip;
     if (s.output === 'still' && playing) setPlaying(false);
   }
   scrub.addEventListener('input', () => {
@@ -823,6 +828,7 @@ async function main() {
   sendAe.querySelector('.short').textContent = { ae: 'Ae', ppro: 'Pr', both: 'Pr/Ae' }[sentFrom] || 'Ae';
   sendAe.title = `Send this design to the Hueloop panel in ${appName} (signed in with the same email). A still goes in as a still image, a design in motion as a video loop.`;
   sendAe.hidden = !sentFrom;
+  sendAe.closest('.top-actions')?.classList.toggle('with-send', !!sentFrom);
   sendAe.prepend(icon('send', 16));
   sendAe.addEventListener('click', async () => {
     await account.ready;
@@ -1054,7 +1060,7 @@ async function main() {
   $('whatsnew').prepend(icon('sparkles', 19));
   $('whatsnew-m').append(icon('sparkles', 17));
   const presetById = (id) => SCENE_PRESETS.find((p) => p.id === id);
-  const whatsNew = createWhatsNew({
+  const whatsNew = createWhatsNewLater({
     buttons: [$('whatsnew'), $('whatsnew-m')],
     onContact: () => ui.feedback?.open(),
     theme: themePicker(),
@@ -1089,7 +1095,7 @@ async function main() {
         else location.href = a.href;
       }
     },
-  });
+  }, new Promise((r) => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 4000 }) : r()), 5000)));
 
   const nameEl = $('doc-name');
   // Where you are: Hueloop / the preset's group (a button: every preset of it) / the name.
@@ -1150,9 +1156,9 @@ async function main() {
     presetBrowser.sync(s);
     crumbs.sync(s);
     curveOverlay.draw();
-    undoBtn.disabled = !store.canUndo;
-    redoBtn.disabled = !store.canRedo;
-    if (document.activeElement !== nameEl) nameEl.value = s.name;
+    setOff(undoBtn, !store.canUndo);
+    setOff(redoBtn, !store.canRedo);
+    if (document.activeElement !== nameEl && nameEl.value !== s.name) nameEl.value = s.name;
     requestRender();
     clearTimeout(saveTimer);
     // Editing a layout's background leaves your own studio design where it was.
@@ -1309,6 +1315,14 @@ async function main() {
   let frames = 0;
   let fastest = 1;
   let slowest = 0;
+  // After a drop it waits before trying more again, and longer each time that didn't last: every
+  // change of size sets the renderer's pictures up again, which is a hitch of its own.
+  let raiseAt = 0;
+  let raiseWait = 8000;
+  let raisedAt = -1e9;
+  // A panel being scrolled, while the preview already needs all the graphics card has: it gives way.
+  let scrolledAt = -1e9;
+  for (const ev of ['wheel', 'touchmove']) document.addEventListener(ev, (e) => !e.target.closest?.('#stage') && (scrolledAt = performance.now()), { capture: true, passive: true });
   const qualityEl = $('quality');
 
   // Ambient light: a tiny copy of the preview, blurred behind the glass panels. Bright designs
@@ -1463,6 +1477,11 @@ async function main() {
 
   function frame(now) {
     requestAnimationFrame(frame);
+    // On a 120 Hz display every second frame is enough while it plays: that many drawings of a design
+    // are twice the work for the graphics card, and scrolling and buttons have to share it. (Displays
+    // up to about 100 Hz draw on every frame.)
+    const easing = quality < 0.99 && now - scrolledAt < 160;
+    if (playing && !exporting && now - last < (easing ? 28 : 9.5)) return;
     // A frame's timestamp can be a little earlier than the clock read at start-up: never step back.
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
@@ -1471,6 +1490,8 @@ async function main() {
     if (ui.previewFresh) {
       ui.previewFresh = false;
       quality = Math.min(1, quality * 1.25);
+      raiseWait = 8000;
+      raiseAt = now + 2000;
       acc = 0;
       frames = 0;
       fastest = 1;
@@ -1481,20 +1502,33 @@ async function main() {
       if (time + dt >= duration) ui.loopPass++;
       time = (time + dt) % duration;
       dirty = true;
-      acc += dt;
+      if (easing) {
+        acc = 0;
+        frames = -1;
+        fastest = 1;
+        slowest = 0;
+      } else acc += dt;
       frames++;
-      fastest = Math.min(fastest, dt);
-      slowest = Math.max(slowest, dt);
+      if (!easing) {
+        fastest = Math.min(fastest, dt);
+        slowest = Math.max(slowest, dt);
+      }
       if (frames >= 30 || (frames >= 6 && acc >= 0.45)) {
         // Leaving out the slowest frame: one hitch isn't the design being slow.
         const avg = (acc - slowest) / (frames - 1);
         // The pace follows the quickest frames, and slowly lets go of an old quicker one (a
         // display that has started saving power).
         pace = pace ? Math.min(Math.max(fastest, 1 / 240), pace * 1.04) : Math.max(fastest, 1 / 240);
-        if (avg > Math.max(0.021, pace * 1.45) && quality > QUALITY_MIN) {
+        if (avg > Math.max(0.0195, pace * 1.3) && quality > QUALITY_MIN) {
           // The work grows with the pixels (quality squared): aim straight for the pace.
           quality = Math.max(QUALITY_MIN, quality * Math.min(0.92, Math.max(0.7, Math.sqrt((pace * 1.2) / avg))));
-        } else if (avg < pace * 1.15 && quality < 1) quality = Math.min(1, quality * 1.1);
+          if (now - raisedAt < 5000) raiseWait = Math.min(120000, raiseWait * 2);
+          raiseAt = now + raiseWait;
+        } else if (avg < Math.max(0.0174, pace * 1.06) && quality < 1 && now > raiseAt) {
+          quality = Math.min(1, quality * 1.12);
+          raisedAt = now;
+          raiseAt = now + 1500;
+        }
         acc = 0;
         frames = 0;
         fastest = 1;
@@ -1555,7 +1589,7 @@ async function main() {
       }
     }
     paintAmbient(now);
-    stage.updateHandles(f.state, f.t);
+    stage.updateHandles(f.state, f.t, live);
     if (curveOverlay.active) curveOverlay.draw();
     keyEditor.tick(ui.loopT);
     // Animated settings: keep the panels showing the values of this moment.
@@ -1565,9 +1599,11 @@ async function main() {
     }
 
     // Only what changed: rewriting the same text or style every frame still restyles the page.
+    // (While it plays the browser moves the playhead: see js/ui/playhead.js.)
+    playhead.update(live, time, duration);
     const pos = ui.loopT.toFixed(4);
-    if (document.activeElement !== scrub && scrub.value !== pos) scrub.value = pos;
-    if (pos !== shownPos) {
+    if (!live && document.activeElement !== scrub && scrub.value !== pos) scrub.value = pos;
+    if (!live && pos !== shownPos) {
       shownPos = pos;
       scrub.style.setProperty('--p', `${ui.loopT * 100}%`);
     }

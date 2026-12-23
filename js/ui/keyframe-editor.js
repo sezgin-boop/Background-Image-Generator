@@ -4,7 +4,7 @@
 // move them together, a location bar (design › group › setting), a bar to make it taller or
 // shorter, and an inspector for the selected key, keys or wave.
 
-import { h, icon } from './dom.js';
+import { h, icon, setHidden, setText } from './dom.js';
 import { colorInput, sliderLimits } from './controls.js';
 import { EASES, WAVES, trackValue, kindOf, waveShape, pathSeed } from '../keyframes.js';
 import { getPath } from '../state.js';
@@ -99,6 +99,8 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
     open = !!v;
     panel.hidden = !open;
     host.classList.toggle('keys-open', open);
+    // (The stage and the app around it make room on a phone.)
+    document.body.classList.toggle('keys-open', open);
     toggleBtn.classList.toggle('active', open);
     toggleBtn.setAttribute('aria-pressed', String(open));
     if (open) render();
@@ -787,8 +789,8 @@ export function createKeyEditor({ store, ui, keys, host, before, toggleBtn }) {
 
   function render() {
     const tracks = store.state.tracks;
-    countEl.hidden = !tracks.length;
-    countEl.textContent = tracks.length;
+    setHidden(countEl, !tracks.length);
+    setText(countEl, tracks.length);
     if (!open) return;
     if (sel.path && !keys.find(sel.path)) sel = { path: null, key: -1 };
     dots = new Map();

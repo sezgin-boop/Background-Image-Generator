@@ -25,6 +25,11 @@ export function prepareFrame(renderer, state, loopT, height, pass = 0) {
   return { state: s, t: pacedTime(state, loopT) };
 }
 
+/** Whether this frame can be drawn without making the page wait for shaders (Renderer.ready). */
+export function frameReady(renderer, state, loopT, size) {
+  return renderer.ready(animate(state, loopT, 0), size.width / Math.max(1, size.height));
+}
+
 export function renderFrame(renderer, state, loopT, size, pass = 0) {
   const f = prepareFrame(renderer, state, loopT, size.height, pass);
   renderer.render(f.state, f.t, size);

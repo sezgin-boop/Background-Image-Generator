@@ -23,6 +23,24 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/**
+ * Write only what changed. Writing the value that is already there still makes the browser restyle
+ * and lay the page out again, and the Studio's panels are brought up to date many times a second
+ * while an animated design plays.
+ */
+export const setHidden = (el, v) => {
+  if (el.hidden !== !!v) el.hidden = !!v;
+};
+export const setText = (el, v) => {
+  if (el.textContent !== String(v)) el.textContent = v;
+};
+export const setOff = (el, v) => {
+  if (el.disabled !== !!v) el.disabled = !!v;
+};
+export const setVar = (el, name, v) => {
+  if (el.style.getPropertyValue(name) !== v) el.style.setProperty(name, v);
+};
+
 const ICON_PATHS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
@@ -157,9 +175,6 @@ export function icon(name, size = 16) {
 
 let toastTimer = null;
 /** A short message at the bottom. `action: { label, run }` adds a button (e.g. Undo). */
-// A ring of rainbow dots over the open window or the screen, from the last press (./dither-wave.js).
-export { ditherWave } from './dither-wave.js';
-
 export function toast(message, { error = false, ms = 2600, action = null } = {}) {
   const el = document.getElementById('toast');
   if (!el) return;

@@ -84,7 +84,7 @@ body.ph:not(.ph-more) .mobile-tabs,
 body.ph:not(.ph-more) .dock,
 body.ph:not(.ph-more) .stage-grip,
 body.ph:not(.ph-more) .quality { display: none !important; }
-html:has(body.ph:not(.ph-more)) { height: 100%; overflow: hidden; }
+html.ph-lock { height: 100%; overflow: hidden; }
 body.ph:not(.ph-more) { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body.ph:not(.ph-more) .stage {
   position: fixed !important; left: 0; right: 0; top: var(--ph-top); bottom: var(--ph-bottom, 150px);
