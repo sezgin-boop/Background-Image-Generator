@@ -154,19 +154,34 @@ if (check) {
   }
 } else {
   const manifest = path.join(OUT, 'manifest.json');
-  // The live build: build/manifest.json as committed (or as it is, outside git).
-  let before = { chunks: [] };
-  try {
-    before = JSON.parse(execFileSync('git', ['show', 'HEAD:build/manifest.json'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
-  } catch {
-    if (fs.existsSync(manifest)) before = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  // The live build: build/manifest.json on main (a branch may have been built more than once since),
+  // else as committed here, else as it is, outside git.
+  const show = (ref, file, encoding = 'utf8') => execFileSync('git', ['show', `${ref}:${file}`], { cwd: root, encoding, maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'ignore'] });
+  let before = null;
+  let live = '';
+  for (const ref of ['origin/main', 'HEAD']) {
+    if (before) break;
+    try {
+      before = JSON.parse(show(ref, 'build/manifest.json'));
+      live = ref;
+    } catch { /* no such ref here */ }
   }
+  before ||= fs.existsSync(manifest) ? JSON.parse(fs.readFileSync(manifest, 'utf8')) : { chunks: [] };
+  /** Put back the live build's files an earlier build on this branch removed. */
+  const restore = (dir, files) => {
+    if (!live) return;
+    for (const f of files || []) {
+      const to = path.join(OUT, dir, f);
+      if (!fs.existsSync(to)) fs.writeFileSync(to, show(live, `build/${dir}/${f}`, 'buffer'));
+    }
+  };
   fs.rmSync(path.join(OUT, 'app'), { recursive: true, force: true });
   const result = await bundle(OUT);
   const chunks = Object.keys(result.metafile.outputs).filter((f) => f.startsWith('build/chunks/')).map((f) => path.basename(f));
   // Keep this build's chunks and the live one's; remove the rest.
   const keep = new Set([...chunks, ...(before.chunks || [])]);
   for (const f of list(path.join(OUT, 'chunks'))) if (!keep.has(f)) fs.rmSync(path.join(OUT, 'chunks', f));
+  restore('chunks', before.chunks);
 
   // Point each page at its file, its parts and its styles.
   for (const [page, name] of Object.entries(PAGES)) {
@@ -183,6 +198,7 @@ if (check) {
   for (const { file, code } of styles.values()) fs.writeFileSync(path.join(OUT, 'css', file), code);
   const keepCss = new Set([...css, ...(before.css || [])]);
   for (const f of list(path.join(OUT, 'css'))) if (!keepCss.has(f)) fs.rmSync(path.join(OUT, 'css', f));
+  restore('css', before.css);
   fs.writeFileSync(manifest, `${JSON.stringify({ chunks, previous: before.chunks || [], css }, null, 1)}\n`);
 
   const size = (f) => fs.statSync(path.join(root, f)).size;

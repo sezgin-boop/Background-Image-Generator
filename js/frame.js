@@ -3,7 +3,7 @@
 
 import { animate, pacedTime } from './keyframes.js';
 import { bakeLuts } from './luts.js';
-import { syncLayers } from './layers.js';
+import { syncLayers, fitText } from './layers.js';
 
 const lutKey = (s) => JSON.stringify([s.gradient.stops, s.gradient.space, s.gradient.easing, s.shape.curveX, s.shape.curveY, s.shape.tone, s.shape.curveSmooth]);
 
@@ -13,7 +13,7 @@ const lutKey = (s) => JSON.stringify([s.gradient.stops, s.gradient.space, s.grad
  * is how many loops have played (keyframes go back and forth, see animate).
  */
 export function prepareFrame(renderer, state, loopT, height, pass = 0) {
-  const s = animate(state, loopT, pass);
+  const s = fitText(animate(state, loopT, pass), loopT);
   const key = lutKey(s);
   if (renderer.lutKey !== key) {
     renderer.lutKey = key;
@@ -21,7 +21,7 @@ export function prepareFrame(renderer, state, loopT, height, pass = 0) {
     renderer.setGradient(grad);
     renderer.setCurves(curves);
   }
-  syncLayers(renderer, s, height);
+  syncLayers(renderer, s, height, { loopT, pass });
   return { state: s, t: pacedTime(state, loopT) };
 }
 

@@ -255,6 +255,10 @@ function objectLayers(state, aspect) {
       // A soft glow in the streaks' color; the streaks themselves need the live version.
       layers.push({ x: el.x, y: el.y, r: Math.max(0.2, (el.size || 1) * 0.6), stops: [{ color: el.glowColor, a: 0.35 * op, pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
       skipped.add('light streaks');
+    } else if (el.type === 'fireworks') {
+      // The light the shells throw on the sky; the shells themselves need the live version.
+      layers.push({ x: el.x, y: el.y, r: Math.max(0.15, (el.size || 0.3) * 1.2), stops: [{ color: el.color, a: 0.3 * op, pos: 0 }, { color: el.glowColor, a: 0.12 * op, pos: 0.5 }, { color: el.glowColor, a: 0, pos: 1 }] });
+      skipped.add('fireworks');
     } else if (el.type === 'sparks') {
       // The warm glow the sparks rise from; the sparks themselves need the live version.
       if (el.haze > 0) layers.push({ x: el.x, y: el.y, r: Math.max(0.1, (el.rise || 0.8) * 0.45), stops: [{ color: el.glowColor, a: Math.min(0.7, el.haze * 0.35) * op, pos: 0 }, { color: el.glowColor, a: 0, pos: 1 }] });
@@ -1033,6 +1037,7 @@ function objectWords(el, names) {
       const dir = a < 20 || a > 160 ? 'horizontal' : a > 82 && a < 98 ? 'vertical' : a > 60 && a < 120 ? 'steep diagonal' : 'diagonal';
       return `${el.fan > 12 ? 'a fan of ' : ''}${el.count > 30 ? 'many fine' : 'sharp'} ${dir} streaks of ${names || colorName(el.glowColor)} light with ${colorName(el.color)} cores${el.dispersion > 0.3 ? ` and ${colorName(el.accent)} prism edges` : ''}`;
     }
+    case 'fireworks': return `${{ willow: 'golden willow fireworks with long glittering trails that droop', ring: 'fireworks bursting into rings of sparks', peony: 'round firework bursts of fine sparks' }[el.style] || 'fireworks bursting one after another, some round, some drooping like willows'} in ${names || andList([...new Set([el.color, el.glowColor, el.accent].map(colorName))])}`;
     case 'sparks': return `${el.feather > 0.6 ? 'soft, out-of-focus' : 'tiny glowing'} ${colorName(el.color)} sparks rising from the bottom${el.flare > 0.3 ? ', glinting like little stars' : ''}${el.haze > 0.3 ? ` above a warm ${colorName(el.glowColor)} glow` : ''}`;
     case 'shape3d': {
       const solid = { sphere: 'sphere', torus: 'torus (donut)', cube: 'rounded cube', pill: 'capsule', cylinder: 'cylinder', gem: 'faceted gem', cone: 'cone', blob: 'organic blob', plus: 'plus sign', asterisk: 'asterisk', hash: 'hash sign (#)', star: 'five-pointed star' }[el.shape] || 'shape';

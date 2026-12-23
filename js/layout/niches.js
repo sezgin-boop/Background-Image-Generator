@@ -19,9 +19,14 @@ import { UGC, UGC_TEMPLATES, UGC_CAROUSELS } from './niche-ugc.js';
 import { MARKETING, MARKETING_TEMPLATES, MARKETING_CAROUSELS } from './niche-marketing.js';
 import { LIFESTYLE, LIFESTYLE_TEMPLATES, LIFESTYLE_CAROUSELS } from './niche-lifestyle.js';
 import { DAILY, DAILY_TEMPLATES, DAILY_CAROUSELS } from './niche-daily.js';
+import { NEWYEAR_KIT, NEWYEAR_TEMPLATES, NEWYEAR_CAROUSELS } from './niche-newyear.js';
 import { TRENDS, TRENDS_TEMPLATES, TRENDS_CAROUSELS } from './niche-trends.js';
 
+// New Year leads the list while it's the season (December and the first half of January), and closes it after.
+const newYearSeason = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 15);
+
 export const NICHES = [
+  ...(newYearSeason() ? [NEWYEAR_KIT] : []),
   {
     id: 'beauty', name: 'Beauty & makeup', icon: 'sparkles',
     blurb: 'For makeup artists, skincare brands, salons, lash and brow studios and nail techs.',
@@ -38,18 +43,19 @@ export const NICHES = [
     start: { single: 'b-launch', wide: 'b-launch', carousel: 'bc-tutorial', bg: 'aura-cotton-candy' },
   },
   CREATOR, TRENDS, UGC, LIFESTYLE, DAILY, SALON, FOOD, FITNESS, REALESTATE, FASHION, WEDDING, PHOTO, BUSINESS, MARKETING, WELLNESS, FINANCE, TRAVEL,
+  ...(newYearSeason() ? [] : [NEWYEAR_KIT]),
 ];
 
 /** Every kit's templates and carousels (added to TEMPLATES and CAROUSELS). */
-export const KIT_TEMPLATES = [...BEAUTY_TEMPLATES, ...SALON_TEMPLATES, ...FOOD_TEMPLATES, ...FITNESS_TEMPLATES, ...REALESTATE_TEMPLATES, ...FASHION_TEMPLATES, ...WEDDING_TEMPLATES, ...BUSINESS_TEMPLATES, ...TRAVEL_TEMPLATES, ...CREATOR_TEMPLATES, ...WELLNESS_TEMPLATES, ...FINANCE_TEMPLATES, ...PHOTO_TEMPLATES, ...UGC_TEMPLATES, ...MARKETING_TEMPLATES, ...LIFESTYLE_TEMPLATES, ...DAILY_TEMPLATES, ...TRENDS_TEMPLATES];
-export const KIT_CAROUSELS = [...BEAUTY_CAROUSELS, ...SALON_CAROUSELS, ...FOOD_CAROUSELS, ...FITNESS_CAROUSELS, ...REALESTATE_CAROUSELS, ...FASHION_CAROUSELS, ...WEDDING_CAROUSELS, ...BUSINESS_CAROUSELS, ...TRAVEL_CAROUSELS, ...CREATOR_CAROUSELS, ...WELLNESS_CAROUSELS, ...FINANCE_CAROUSELS, ...PHOTO_CAROUSELS, ...UGC_CAROUSELS, ...MARKETING_CAROUSELS, ...LIFESTYLE_CAROUSELS, ...DAILY_CAROUSELS, ...TRENDS_CAROUSELS];
+export const KIT_TEMPLATES = [...NEWYEAR_TEMPLATES, ...BEAUTY_TEMPLATES, ...SALON_TEMPLATES, ...FOOD_TEMPLATES, ...FITNESS_TEMPLATES, ...REALESTATE_TEMPLATES, ...FASHION_TEMPLATES, ...WEDDING_TEMPLATES, ...BUSINESS_TEMPLATES, ...TRAVEL_TEMPLATES, ...CREATOR_TEMPLATES, ...WELLNESS_TEMPLATES, ...FINANCE_TEMPLATES, ...PHOTO_TEMPLATES, ...UGC_TEMPLATES, ...MARKETING_TEMPLATES, ...LIFESTYLE_TEMPLATES, ...DAILY_TEMPLATES, ...TRENDS_TEMPLATES];
+export const KIT_CAROUSELS = [...NEWYEAR_CAROUSELS, ...BEAUTY_CAROUSELS, ...SALON_CAROUSELS, ...FOOD_CAROUSELS, ...FITNESS_CAROUSELS, ...REALESTATE_CAROUSELS, ...FASHION_CAROUSELS, ...WEDDING_CAROUSELS, ...BUSINESS_CAROUSELS, ...TRAVEL_CAROUSELS, ...CREATOR_CAROUSELS, ...WELLNESS_CAROUSELS, ...FINANCE_CAROUSELS, ...PHOTO_CAROUSELS, ...UGC_CAROUSELS, ...MARKETING_CAROUSELS, ...LIFESTYLE_CAROUSELS, ...DAILY_CAROUSELS, ...TRENDS_CAROUSELS];
 
 export const nicheById = (id) => NICHES.find((n) => n.id === id) || null;
 
 // Each kit's picture in the kit list (one of its own sample photos, samples/<id>.webp), so the
 // kits look like what they make, and no two look alike.
 export const KIT_COVERS = {
-  beauty: 'beauty-pearls', creator: 'clay-pair', trends: 'garden-wash', ugc: 'soft-pastel', lifestyle: 'blue-sky',
+  newyear: 'champagne-drape',   beauty: 'beauty-pearls', creator: 'clay-pair', trends: 'garden-wash', ugc: 'soft-pastel', lifestyle: 'blue-sky',
   daily: 'sunset-glow', salon: 'salon-drops', food: 'food-berry', fitness: 'fit-ring', realestate: 'home-house',
   fashion: 'fashion-noir', wedding: 'wedding-rings', photo: 'misty-mountains', business: 'biz-desk',
   marketing: 'city-dusk', wellness: 'olive-grove', finance: 'biz-sphere', travel: 'travel-globe',

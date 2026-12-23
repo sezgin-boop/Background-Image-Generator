@@ -207,6 +207,18 @@ export const NICHE_PAGES = {
     ],
     make: 'Split-photo stories and carousels, incredibly-chic lists, red cards, just-checking notes, golden rules, gift guides, life lately prints, things I’ve said out loud and starter packs.',
   },
+  newyear: {
+    slug: 'new-year', word: 'New Year', short: 'New Year',
+    title: 'Happy New Year 2027 Templates for Instagram, Free',
+    desc: '{n} free New Year 2027 templates: Happy New Year posts and stories over moving fireworks, party invitations, goals, in and out lists, and a 2026 recap carousel. Edit online and post.',
+    h1: 'New Year 2027 templates',
+    lede: 'Happy New Year posts and stories over moving fireworks, New Year’s Eve invitations, 2027 goals, in and out lists, and your 2026 as a recap carousel, month by month or in numbers.',
+    intro: [
+      'The year in huge light numerals with golden fireworks bursting behind it, goodbye 2026 struck through over hello 2027, or a wish written across your own photo. The backgrounds move, so a story or a reel exports as a video, and a post as a still.',
+      'For the days before: an invitation on black and gold satin, and a story that counts the days left by itself. For the days after: goals with a box to tick, what’s in and what’s out, one word for the year, your 2026 in numbers and in six photos, and a thank-you with your holiday opening hours.',
+    ],
+    make: 'Happy New Year posts and stories, goodbye 2026, photo wishes, New Year’s Eve invitations, days-left stories, 2027 goals, in and out lists, word of the year, 2026 in numbers, photo grids and thank-you posts with opening hours, plus a 2026 month-by-month carousel and a 2026 wrapped carousel.',
+  },
   daily: {
     slug: 'daily-stories', word: 'daily story', short: 'Daily stories',
     title: 'Daily Instagram Story Templates with Today’s Date, Free',

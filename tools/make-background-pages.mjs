@@ -133,6 +133,8 @@ if (!htmlOnly) {
   const todo = presets.filter((p) => redraw || hashes[p.id] !== p.hash || !fs.existsSync(path.join(IMG, `${p.id}.jpg`)));
   console.log(`Drawing ${todo.length} of ${presets.length} pictures`);
   for (const p of todo) {
+    // A countdown is pictured ten seconds before midnight.
+    if (p.id === 'ny-countdown') await page.clock.setFixedTime(new Date('2026-12-31T23:59:50'));
     const url = await page.evaluate(async ({ id, w, h }) => {
       const { SCENE_PRESETS } = await import('/js/presets.js');
       const { hydrate, clone } = await import('/js/state.js');
@@ -184,7 +186,7 @@ const GLASS = {
   tiles: 'glass tiles', frosted: 'frosted glass', shards: 'shards of glass', bubbles: 'glass bubbles',
 };
 const ELEMENT = {
-  sun: 'a glowing sun', sparks: 'sparks', pills: 'glass pills', rings: 'rings of light', line: 'a fine line of light', ribbon: 'a flowing ribbon of light',
+  sun: 'a glowing sun', sparks: 'sparks', fireworks: 'fireworks bursting one after another', pills: 'glass pills', rings: 'rings of light', line: 'a fine line of light', ribbon: 'a flowing ribbon of light',
   planet: 'a planet', streaks: 'light streaks', orb: 'a glass orb', blackhole: 'a black hole', particles: 'drifting particles',
   shape3d: 'a floating 3D glass shape', halo: 'a halo of light', beams: 'light beams', bubble: 'a bubble', blob: 'a chrome blob',
 };

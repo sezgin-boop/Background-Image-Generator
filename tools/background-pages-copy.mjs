@@ -35,6 +35,18 @@ export const COLLECTIONS = {
     h1: 'Blurred flower backgrounds',
     lede: 'Dreamy flowers through a soft, moving lens: cosmos, dahlias and daisies swirling in motion blur on pastel light, for edits, phone wallpapers and soft aesthetic posts.',
   },
+  newyear: {
+    h1: 'New Year backgrounds & fireworks',
+    title: 'New Year 2027 Backgrounds: Animated Fireworks & Countdown, 4K',
+    desc: 'Animated New Year 2027 backgrounds: golden fireworks, a city at midnight, champagne bubbles, a live countdown and a 10 to 1 loop. Free to edit, as video, live wallpapers or images up to 4K.',
+    presetTitle: (name) => `${name}: animated New Year background`,
+    faq: [
+      ['How does the live countdown work?', 'Open Live Countdown and download it as a live wallpaper: it shows the days, hours, minutes and seconds left to midnight on New Year\'s Eve, on your own clock, and keeps ticking. In a video, the countdown runs on from the moment you export it. You can put {countdown}, {daysleft} or {newyear} in the text of any design.'],
+      ['Can I use them on a screen at a party or in a stream?', 'Yes. Download a seamless video loop for a TV or projector, or put the live wallpaper in OBS as a browser source. Ten to One is a 10-second loop that counts 10 to 1, with a firework every second.'],
+      ['Can I change the words and colors?', 'Yes. Every spark, the sky, the shape of the fireworks and the words are yours to change, in any size from a phone story to a 4K screen.'],
+    ],
+    lede: 'Backgrounds for the last night of the year, all moving: golden willow fireworks, rose and silver peonies, a grand finale, a city at midnight mirrored in the water, champagne bubbles, black and gold satin, sparkler trails and the first sunrise. Three have words that keep themselves up to date: the new year in light, a live countdown to midnight and a loop that counts ten to one. As video, live wallpapers or images, in any colors.',
+  },
   halftone: {
     h1: 'Halftone backgrounds',
     lede: 'Soft pools of color printed through a halftone screen on paper: round dots, line screens, squares, diamonds, rings, plus signs and triangles that swell where the color deepens, in four inks on a paper of your choice, light or dark. The color drifts slowly under the screen. Animated and looping, as video, live wallpapers or images, with every ink, the mark, the screen size and its angle yours to change.',

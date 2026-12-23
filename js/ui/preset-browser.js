@@ -3,7 +3,7 @@
 // preset, the ones on screen first, and shared by every card that shows that preset.
 
 import { h, icon, toast, newBadge } from './dom.js';
-import { SCENE_PRESETS, PRESET_CATEGORIES, HOLIDAY, COAST } from '../presets.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES, HOLIDAY, COAST, NEWYEAR } from '../presets.js';
 import { timeLeft } from '../deal.js';
 import { PRO_PRESETS } from '../pro.js';
 import { renderThumbnailAsync } from '../export.js';
@@ -224,7 +224,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   const allChip = chip('all', 'All');
   const favChip = chip('favorites', 'Favorites', 'fav-chip', 'heart');
   const mineChip = h('button', { type: 'button', class: 'filter-chip mine-chip', onclick: () => onShowSaved() }, icon('folder', 11), 'My designs');
-  const catChips = CATS.map((c) => (c.id === 'new' ? chip(c.id, c.label, 'new-chip', 'sparkles') : c.id === HOLIDAY.id ? chip(c.id, c.label, 'holiday-chip', 'sparkles') : c.id === COAST.id ? chip(c.id, c.label, 'coast-chip', 'sun') : chip(c.id, c.label)));
+  const catChips = CATS.map((c) => (c.id === 'new' ? chip(c.id, c.label, 'new-chip', 'sparkles') : c.id === HOLIDAY.id || c.id === NEWYEAR.id ? chip(c.id, c.label, 'holiday-chip', 'sparkles') : c.id === COAST.id ? chip(c.id, c.label, 'coast-chip', 'sun') : chip(c.id, c.label)));
   // The holiday drop is here for a limited time: its shelf and its list say how long is left.
   const holidayLeft = () => h('span', { class: 'holiday-left' }, `Ends in ${timeLeft(HOLIDAY.ends)}`);
   const strip = h('div', { class: 'cat-strip', role: 'tablist', 'aria-label': 'Categories' }, allChip, favChip, mineChip, ...catChips);

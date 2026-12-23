@@ -1683,6 +1683,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'newyear', label: 'New Year' },
   { id: 'halftone', label: 'Halftone' },
   { id: 'storm', label: 'Storm' },
   { id: 'dune', label: 'Dune' },
@@ -7978,6 +7979,118 @@ const HALFTONE_PRESETS = [
   halftonePreset('ht-gold-rings', 'Gold Rings', [[0, '#0c0a08'], [0.3, '#3d2a10'], [0.52, '#a8701e'], [0.74, '#f0b848'], [1, '#fff0c8']], { shape: 'ring', rotation: 45, spacing: 36, size: 1.18 }, { seed: 14, dark: true, pro: true }),
 ];
 SCENE_PRESETS.push(...HALFTONE_PRESETS);
+
+// ---- New Year, 2026-12-23: the last night of the year. Fireworks (the object: golden willows, peonies,
+// rings, a grand finale, over a city and its reflection), champagne, silk and sparklers in midnight
+// blue and gold, the calm first sunrise, and three with words that keep themselves up to date: the
+// year, a live countdown to midnight and a loop that counts ten to one.
+export const NEWYEAR = { id: 'newyear', label: 'New Year', until: '2027-01-03T00:00:00Z' };
+/** True while the pop-up card for the collection is on. */
+export const newYearOn = (now = Date.now()) => now < Date.parse(NEWYEAR.until);
+{
+  const base = (id) => SCENE_PRESETS.find((p) => p.id === id);
+  const jclone = (o) => JSON.parse(JSON.stringify(o));
+  const meta = (o) => ({ tags: [NEWYEAR.id, 'celebration', ...(o.tags || [])], added: '2026-12-23', ...(o.pro ? { pro: true } : {}) });
+  /** A preset built on an existing one: its state, edited. */
+  const from = (id, name, src, edit, o = {}) => {
+    const state = jclone(base(src).state);
+    edit(state);
+    return { id, name, ...meta(o), state, controls: o.controls || base(src).controls };
+  };
+  const scene = (id, name, state, controls, o = {}) => ({ id, name, ...meta(o), state, controls });
+  const recolor = (s, cols) => s.gradient.stops.forEach((st, i) => { st.color = cols[i % cols.length]; });
+  const night = (...cols) => ({ space: 'oklab', stops: stops(cols.map((c, i) => [i / (cols.length - 1), c])) });
+  const fx = (o = {}) => ({ grain: 0.05, grainMono: true, glow: 0.35, glowThreshold: 0.5, vignette: 0.2, ...o });
+  const shells = (o = {}) => ({ type: 'fireworks', ...o });
+  /** A night sky with fireworks. `sky`: from the top down. */
+  const show = (id, name, sky, els, o = {}) => scene(id, name, {
+    gradient: night(...sky),
+    shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+    distort: { warp: 0.05, warpScale: 0.8, liquid: 0 },
+    elements: [].concat(els),
+    effects: fx(o.fx),
+    anim: { evolve: 1, drift: 0, duration: 12, ...o.anim },
+    ...(o.text ? { text: o.text } : {}),
+  }, [...(o.controls || []), ...fireworkControls(sky.length)], { ...o, tags: ['fireworks', 'sparkle', ...(o.tags || [])] });
+  const fireworkControls = (n) => [
+    C.elColor(0, 'color', 'Sparks 1'), C.elColor(0, 'glowColor', 'Sparks 2'), C.elColor(0, 'accent', 'Sparks 3'),
+    C.stops(Array.from({ length: Math.ceil(n / 2) }, (_, i) => i), 'Sky'), C.stops(Array.from({ length: Math.floor(n / 2) }, (_, i) => i + Math.ceil(n / 2)), 'Horizon'),
+    C.seg('elements.0.style', 'Shells', [['peony', 'Round'], ['willow', 'Willow'], ['ring', 'Ring'], ['mixed', 'Mixed']].map(([value, label]) => ({ value, label }))),
+    C.int('elements.0.count', 'How many', 1, 16), C.el(0, 'size', 'Size', 0.05, 0.8, 0.005), C.el(0, 'rays', 'Sparks', 20, 220, 1, { integer: true }),
+    C.el(0, 'trail', 'Trails', 0.03, 1), C.el(0, 'fall', 'Fall', 0, 1.5), C.el(0, 'glitter', 'Glitter', 0, 1), C.el(0, 'y', 'Height', 0, 1, 0.005),
+    { kind: 'slider', path: 'elements.0.seed', label: 'Variation', min: 1, max: 99, step: 1, integer: true },
+  ];
+  const words = (content, o = {}) => ({ on: true, content, font: 'instrument', weight: 400, size: 0.3, spacing: -0.03, color: '#fff6e0', glow: 0.35, glowColor: '#ffcf8a', x: 0.5, y: 0.5, place: 'over', fit: true, ...o });
+
+  const NEWYEAR_PRESETS = [
+    // Golden willows, hanging in the air like weeping branches.
+    show('ny-golden-willows', 'Golden Willows', ['#02030a', '#060a1c', '#141433', '#2a1c34'], shells({ style: 'willow', count: 6, size: 0.4, y: 0.38, life: 0.5, rays: 130, trail: 0.6, fall: 0.75, glitter: 0.35, brightness: 1.7, spread: 0.72, spreadY: 0.24, seed: 3, color: '#ffd890', glowColor: '#ffb04a', accent: '#fff0c4' }), { tags: ['gold'] }),
+    // The end of the show: everything at once.
+    show('ny-grand-finale', 'Grand Finale', ['#03030b', '#0a0a22', '#1c1440', '#4a1e4a'], [
+      shells({ style: 'mixed', count: 14, size: 0.3, y: 0.36, life: 0.4, rays: 120, spread: 0.85, spreadY: 0.36, brightness: 1.6, seed: 11, color: '#ffd27a', glowColor: '#ff4f86', accent: '#74c0ff' }),
+      shells({ style: 'willow', count: 3, size: 0.46, y: 0.32, life: 0.55, rays: 140, trail: 0.6, fall: 0.8, glitter: 0.4, rockets: 0, spread: 0.5, spreadY: 0.1, brightness: 1.3, seed: 6, color: '#ffe0a0', glowColor: '#ffc060', accent: '#fff2cc' }),
+    ], { pro: true }),
+    // Midnight over the city, with the show mirrored in the bay.
+    from('ny-city-midnight', 'City at Midnight', 'city-dusk', (s) => {
+      recolor(s, ['#ffcf8e', '#6a3260', '#2a2058', '#0f1238', '#03040f']);
+      s.style.skyline = { ...s.style.skyline, city: 'towers', height: 0.4, density: 0.6, windows: 0.75, sun: 0, water: 0.8, haze: 0.45, horizon: 0.76, twinkle: 2 };
+      s.elements = [shells({ style: 'peony', count: 9, size: 0.29, y: 0.27, life: 0.42, rays: 120, trail: 0.55, fall: 0.65, spread: 0.85, spreadY: 0.18, brightness: 1.7, seed: 7, color: '#ffd27a', glowColor: '#ff5e8a', accent: '#8ac8ff' })];
+      s.effects = fx({ grain: 0.06, glow: 0.4 });
+      s.anim = { ...s.anim, duration: 12 };
+    }, { pro: true, tags: ['fireworks', 'city'], controls: [...fireworkControls(5), C.num('style.skyline.windows', 'Lit windows', 0, 1), C.num('style.skyline.water', 'Reflection', 0, 1)] }),
+    // Pink and rose peonies over plum.
+    show('ny-rose-peonies', 'Rose Peonies', ['#0a0312', '#1c0826', '#3c1038', '#7a2850'], shells({ style: 'peony', count: 8, size: 0.29, y: 0.4, life: 0.4, rays: 130, trail: 0.5, fall: 0.45, spread: 0.78, spreadY: 0.34, brightness: 1.6, seed: 4, color: '#ff8ab8', glowColor: '#ffd0a0', accent: '#ff5a9a' }), { tags: ['pink'] }),
+    // Silver and ice, almost no color at all.
+    show('ny-silver-night', 'Silver Night', ['#020306', '#070a12', '#101623', '#1c2536'], shells({ style: 'peony', count: 6, size: 0.36, y: 0.42, life: 0.46, rays: 170, trail: 0.7, fall: 0.6, glitter: 0.5, spread: 0.72, spreadY: 0.28, brightness: 1.5, seed: 15, color: '#f4f8ff', glowColor: '#b8d0f4', accent: '#ffffff' }), { tags: ['silver', 'black'], pro: true }),
+    // Bubbles rising through a glass of champagne.
+    scene('ny-champagne-rise', 'Champagne Rise', {
+      gradient: night('#f7e9c8', '#f0d49a', '#dcae66', '#ab7a3c', '#5e3d1a'),
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0.16, warpScale: 0.6, warpDetail: 2, liquid: 0.08 },
+      elements: [
+        { type: 'sparks', x: 0.5, y: 1.03, size: 1.1, count: 220, rise: 1.25, speed: 1, dotSize: 1.15, feather: 0.1, glow: 0.2, flare: 0, brightness: 0.8, sway: 0.01, depth: 0.9, haze: 0.05, shrink: 0, fade: 0.1, twinkle: 1, flicker: 0.1, seed: 5, color: '#fffbee', glowColor: '#ffe2a0', accent: '#fff4d0' },
+      ],
+      effects: fx({ grain: 0.05, glow: 0.15, vignette: 0.08 }),
+      anim: { evolve: 1, drift: 0.1, duration: 12 },
+    }, [
+      C.stops([0, 1], 'Light'), C.stops([2], 'Gold'), C.stops([3, 4], 'Glass'), C.elColor(0, 'color', 'Bubbles'),
+      C.int('elements.0.count', 'How many', 10, 400), C.el(0, 'dotSize', 'Bubble size', 0.3, 4), C.el(0, 'speed', 'Speed', 1, 4, 1, { integer: true, when: onMotion }), C.el(0, 'sway', 'Sway', 0, 0.1, 0.001), ctl.grain,
+    ], { tags: ['gold', 'champagne'] }),
+    // Black satin with gold light along the folds.
+    from('ny-black-tie', 'Black Tie', 'champagne-drape', (s) => {
+      recolor(s, ['#fff6e0', '#f2c878', '#8a5a20', '#1e1408', '#050403']);
+      Object.assign(s.style.silk, { folds: 0.4, depth: 0.85, angle: 32, lustre: 1, highlights: 1, weave: 0.06 });
+      s.effects = fx({ grain: 0.06, glow: 0.25, vignette: 0.25 });
+    }, { tags: ['silk', 'gold'] }),
+    // Sparklers waved in the dark.
+    from('ny-sparkler-trails', 'Sparkler Trails', 'lx-gold-sparkler', (s) => {
+      recolor(s, ['#1c1630', '#05060f', '#0a0c1c', '#04050c', '#080a18', '#141028', '#181430']);
+    }, { tags: ['gold', 'light'] }),
+    // The first morning of the year.
+    scene('ny-first-light', 'First Light', {
+      gradient: night('#2c3f78', '#6a78b4', '#c49cc0', '#f6b8a4', '#ffd8a8', '#fff0d0'),
+      shape: { mode: 'linear', angle: 90, wrap: 'clamp' },
+      distort: { warp: 0.12, warpScale: 0.7, warpDetail: 3, liquid: 0.05 },
+      elements: [{ type: 'sun', style: 'sun', x: 0.5, y: 0.72, size: 0.09, glowSize: 0.6, glow: 0.7, rim: 0, softness: 0.02, color: '#fffaf0', glowColor: '#ffb478' }],
+      effects: fx({ grain: 0.09, glow: 0.25, vignette: 0.08 }),
+      anim: { evolve: 1, drift: 0.12, duration: 12 },
+      tracks: [wave('elements.0.glow', 0.55, 0.85, { label: 'Sun glow', min: 0, max: 2 })],
+    }, [
+      C.stops([0, 1], 'Sky'), C.stops([2, 3], 'Blush'), C.stops([4, 5], 'Horizon'), C.elColor(0, 'color', 'Sun'), C.elColor(0, 'glowColor', 'Sun glow'),
+      C.el(0, 'size', 'Sun size', 0.02, 0.4, 0.001), C.el(0, 'y', 'Sun height', 0, 1, 0.001), ctl.grain,
+    ], { tags: ['sunrise', 'calm'] }),
+    // The year in light: it always shows the one being counted down to.
+    show('ny-hello-year', 'Hello, New Year', ['#02030a', '#080a1e', '#16163a', '#2e2044'], shells({ style: 'peony', count: 8, size: 0.4, y: 0.42, life: 0.46, rays: 130, trail: 0.6, glitter: 0.35, fall: 0.6, spread: 0.9, spreadY: 0.34, brightness: 1.3, seed: 9, color: '#ffd890', glowColor: '#ff9a6a', accent: '#fff0c4' }),
+      { text: words('{newyear}', { size: 0.42 }), controls: [C.color('text.color', 'Text'), C.num('text.size', 'Text size', 0.02, 0.8, 0.001)], tags: ['text', 'gold'] }),
+    // The time left to midnight, ticking.
+    show('ny-countdown', 'Live Countdown', ['#02040c', '#081030', '#142050', '#30306a'], shells({ style: 'willow', count: 4, size: 0.36, y: 0.3, life: 0.5, rays: 110, trail: 0.6, fall: 0.7, glitter: 0.3, rockets: 0.4, spread: 0.85, spreadY: 0.16, brightness: 0.9, seed: 12, color: '#ffe2a8', glowColor: '#a8c0ff', accent: '#ffd080' }),
+      { text: words('{countdown}', { font: 'mono', weight: 300, size: 0.15, spacing: -0.04, y: 0.52, glow: 0.2, blocks: [{ content: 'to the New Year', font: 'instrument', weight: 400, italic: true, size: 0.06, color: '#e6ddc8', align: 'center', x: 0.5, y: 0.65 }] }), controls: [C.color('text.color', 'Text'), C.num('text.size', 'Text size', 0.02, 0.6, 0.001)], tags: ['text', 'clock'], pro: true }),
+    // Ten to one, a shell for every second. Loop it straight into midnight.
+    show('ny-ten-to-one', 'Ten to One', ['#050208', '#180616', '#40102c', '#8a2a3a'], shells({ style: 'peony', count: 10, size: 0.42, y: 0.5, life: 0.2, rays: 150, trail: 0.7, fall: 0.35, rockets: 0, spread: 0.55, spreadY: 0.4, brightness: 1.1, seed: 21, color: '#ffcf80', glowColor: '#ff7a5a', accent: '#ffe8c0' }),
+      { text: words('{count}', { font: 'bebas', size: 0.6, spacing: 0, glow: 0.4 }), anim: { duration: 10 }, controls: [C.color('text.color', 'Number'), C.num('text.size', 'Number size', 0.02, 1, 0.001)], tags: ['text', 'countdown'] }),
+  ];
+  SCENE_PRESETS.push(...NEWYEAR_PRESETS);
+}
 
 // "New": presets added in the last two weeks (and always the dozen newest, so the New shelf is
 // never empty), worked out from each preset's `added` date rather than kept as a tag that

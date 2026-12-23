@@ -203,6 +203,18 @@ await test('studio: a Halftone preset draws', async () => {
   return o;
 });
 
+// The New Year countdown (fireworks, and words that tick) opens from a link, draws and moves on.
+await test('studio: the New Year countdown draws and ticks', async () => {
+  const o = await open('studio countdown', '/studio?preset=ny-countdown');
+  await drawn(o.page, '#view');
+  const [now, eve, one] = await o.page.evaluate(async () => {
+    const { resolveText } = await import('/js/layers.js');
+    return [resolveText('{countdown}'), resolveText('{countdown}', new Date(2026, 11, 31, 23, 59, 50)), resolveText('{count}', new Date(), { t: 0.95, duration: 10 })];
+  });
+  if (!/^(\d+d )?\d\d:\d\d:\d\d$/.test(now) || eve !== '00:00:10' || one !== '1') throw new Error(`the countdown says ${now}, ${eve} and ${one}`);
+  return o;
+});
+
 // Accounts set up but nobody signed in (a guest): the export goes ahead at once, with the mark, and
 // right after the download a card offers a free sign-in to lose it.
 await test('studio: a guest exports at once, with the mark, then is asked to sign in', async () => {

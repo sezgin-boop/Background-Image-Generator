@@ -1448,7 +1448,7 @@ function setupGallery() {
   const hover = live(gallery, order[0], { active: false, paint: (src) => hoverCanvas.el && cover(hoverCanvas.el)(src) });
 
   const SHOWN_FIRST = 19;
-  const SHOWN_CATEGORIES = ['all', 'new', 'halftone', 'storm', 'dune', 'coast', 'holiday', 'flame', 'blooms', 'linefield', 'dither', 'analog', 'grunge', 'sheets', 'paper', 'longexp', 'cosmic', 'fluted', 'lightgrid', 'relief', 'ambience', 'black', 'garden-haze', 'folds', 'sea', 'petals', 'terra', 'waves', 'ocean', 'ink', 'rust', 'crimson', 'earth', 'jewel', 'sorbet', 'coastal', 'cafe', 'autumn', 'botanical', 'neutrals', 'y2k', 'everyday', 'clean', '3d', 'neon', 'aura', 'horizon', 'rings', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
+  const SHOWN_CATEGORIES = ['all', 'new', 'newyear', 'halftone', 'storm', 'dune', 'coast', 'holiday', 'flame', 'blooms', 'linefield', 'dither', 'analog', 'grunge', 'sheets', 'paper', 'longexp', 'cosmic', 'fluted', 'lightgrid', 'relief', 'ambience', 'black', 'garden-haze', 'folds', 'sea', 'petals', 'terra', 'waves', 'ocean', 'ink', 'rust', 'crimson', 'earth', 'jewel', 'sorbet', 'coastal', 'cafe', 'autumn', 'botanical', 'neutrals', 'y2k', 'everyday', 'clean', '3d', 'neon', 'aura', 'horizon', 'rings', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
   const cats = PRESET_CATEGORIES.filter((c) => SHOWN_CATEGORIES.includes(c.id) && (c.id === 'all' || SCENE_PRESETS.some((p) => p.tags?.includes(c.id))));
   cats.forEach((c) => {
     const b = document.createElement('button');
@@ -2236,11 +2236,12 @@ function start() {
   setupEditShow();
   setupCommunity();
   setupSale();
-  // The pop-up card once they've scrolled a while: the holiday drop, a Pro deal, or "there are more".
+  // The pop-up card once they've scrolled a while: New Year, the holiday drop, a Pro deal, or "there are more".
   createNudge({
     where: 'home',
     isPro: savedPro,
     open: {
+      newyear: () => (location.href = '/studio?collection=newyear&from=nudge'),
       trend: () => (location.href = '/studio?collection=coast&from=nudge'),
       holiday: () => (location.href = '/studio?collection=holiday&from=nudge'),
       deal: () => (document.querySelector('#sale:not([hidden])') || document.getElementById('pricing'))?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
