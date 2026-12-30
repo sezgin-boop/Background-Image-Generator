@@ -126,7 +126,9 @@ void main() {
       // round), by as much as there is room for, so the two together are as light as the photo.
       float la = luma(a);
       float top = max(max(p.r, max(p.g, p.b)), 0.03);
-      float k = min(1.5, min((1.15 / top - 1.0) / max(1.0 - la, 0.02), 0.62 / max(la, 0.02)));
+      // (A strong red or blue is as bright as it gets: its marks may go a little further towards white.)
+      float strong = smoothstep(0.7, 0.97, 1.0 - min(p.r, min(p.g, p.b)) / top);
+      float k = min(1.5, min(((1.17 + 0.2 * strong) / top - 1.0) / max(1.0 - la, 0.02), 0.62 / max(la, 0.02)));
       float f = 1.0 + k * (luma(s.rgb) - la);
       float over = max(top * f - 1.0, 0.0);
       c = mix(p * min(f, 1.0 / top), vec3(1.0), clamp(over * 1.7, 0.0, 0.5));

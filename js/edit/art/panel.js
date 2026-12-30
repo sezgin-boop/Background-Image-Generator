@@ -174,8 +174,9 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
     if (!snap || !sty) return;
     const side = snap.width;
     try {
-      // Drawn with bigger marks than the full picture would have, so a small tile still shows the style.
-      sty.render(snap, t.art, { width: side, height: side, time: 1.3, scale: side / 300, id: thumbs.key });
+      // Drawn with bigger marks than the full picture would have, so a small tile still shows the style
+      // (bigger yet in the photo's own colors, where the marks are all that tells one from another).
+      sty.render(snap, t.art, { width: side, height: side, time: 1.3, scale: side / (t.art.keep > 0 ? 190 : 300), id: thumbs.key });
       if (t.cv.width !== side) {
         t.cv.width = side;
         t.cv.height = side;
