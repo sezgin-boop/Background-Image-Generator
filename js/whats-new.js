@@ -8,6 +8,30 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-30-original-colors',
+    date: '2026-12-30',
+    title: 'Your photo keeps its colors',
+    summary: 'In Edit, a style now adds its letters, dots, lines or tiles and leaves the colors of your photo exactly as they were. Want the style’s own inks back? One switch.',
+    items: [
+      {
+        icon: 'palette', tone: 'pink', title: 'Original colors in Edit',
+        short: 'Pick any style and your photo keeps its own colors and light.',
+        text: 'Most styles used to draw your photo again in one ink or on black, so a red flower came out grey. Now Original colors is on for every style: each letter, dot and line is a lighter or darker shade of the color that was there. The switch sits over the styles, and the small pictures follow it. Styles that are about color, such as Duotone and Thermal, keep theirs.',
+        try: { type: 'link', href: '/edit?sample=cafe', label: 'Try it on a photo' },
+      },
+      {
+        icon: 'sliders', tone: 'violet', title: 'As much as you like',
+        short: 'A slider in Tune goes from the style’s colors to your photo’s.',
+        text: 'Turn Original colors down in Tune to mix in the style’s own ink and paper. Presets still come with their own colors, as whole looks; their tab has the same switch if you want the photo’s instead.',
+      },
+      {
+        icon: 'reset', tone: 'mint', title: 'A preset’s glow and tint leave with it',
+        short: 'Picking a style after a preset starts clean.',
+        text: 'A preset’s tint, glow or grain used to stay on when you picked a style after it, and colored every style that followed. Now they go when the preset goes. What you set yourself in Finish still stays.',
+      },
+    ],
+  },
+  {
     id: '2026-12-23-new-year',
     date: '2026-12-23',
     title: 'Fireworks for New Year',

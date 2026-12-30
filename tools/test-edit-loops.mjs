@@ -81,6 +81,8 @@ const results = await page.evaluate(async ({ LOOP, only }) => {
     if (!st) continue;
     for (const a of ANIMS) if (a.value !== 'none') cases.push([`${st.id} · ${a.value}`, { ...withStyle(artDefaults(), st.id), anim: a.value, animSpeed: 1, animAmount: 1 }]);
   }
+  // And in the photo's own colors (one more pass over each kind of style).
+  for (const [id, anim] of [['ascii', 'wave'], ['pixel-photo', 'sweep'], ['halftone', 'pulse']]) cases.push([`${id} · ${anim} · original colors`, { ...withStyle(artDefaults(), id), keep: 1, anim, animSpeed: 1, animAmount: 1 }]);
   // The finishes that move, on the plain picture's first style.
   const plain = STYLES.find((x) => x.id === 'duotone') || STYLES[0];
   // Aura's other ways of moving, and its sparks.

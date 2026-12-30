@@ -298,6 +298,28 @@ await test('edit: Stylize draws a style and a preset on the sample photo', async
   await o.page.click('.ed-art-tile:has(.ed-art-label:text-is("ASCII")) .ed-art-pick');
   await o.page.waitForSelector('.ed-frame.art-on', { timeout: 15000 });
   await drawn(o.page, '.ed-art-canvas');
+  // Original colors is on: under the letters every part of the photo keeps its color and light (and
+  // without it, ASCII is white on black).
+  const shift = () => o.page.evaluate(() => {
+    const small = (sel) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 8;
+      const x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(document.querySelector(sel), 0, 0, 8, 8);
+      return x.getImageData(0, 0, 8, 8).data;
+    };
+    const a = small('.ed-canvas');
+    const b = small('.ed-art-canvas');
+    return a.reduce((n, v, i) => n + (i % 4 === 3 ? 0 : Math.abs(v - b[i])), 0) / 192;
+  });
+  const kept = await shift();
+  await o.page.click('.ed-art-keep:visible');
+  await o.page.waitForTimeout(600);
+  const own = await shift();
+  await o.page.click('.ed-art-keep:visible');
+  await o.page.waitForTimeout(400);
+  if (kept > 9 || own < kept * 2) throw new Error(`Original colors: the photo moved by ${kept.toFixed(1)} with it on, ${own.toFixed(1)} with it off`);
   // A preset adds the finish (a second pass); Tune then shows the style's own settings.
   await o.page.click('.ed-art-tabs .seg-btn[data-t="presets"]');
   await o.page.click('.ed-art-tile:has(.ed-art-label:text-is("Arcade cabinet")) .ed-art-pick');

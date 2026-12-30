@@ -398,8 +398,8 @@ async function main() {
       if (media) panels.setView('art');
       const pr = look?.preset ? presetById(look.preset) : null;
       const st = look?.style ? styleById(look.style) : null;
-      if (media && pr && (isPro() || !presetIsPro(pr))) store.update((s) => { s.art = withPreset(s.art, pr.id); }, { path: 'art.style' });
-      else if (media && st && (isPro() || !st.pro)) store.update((s) => { s.art = withStyle(s.art, st.id); }, { path: 'art.style' });
+      if (media && pr && (isPro() || !presetIsPro(pr))) store.update((s) => { s.art = { ...withPreset(s.art, pr.id), keep: 0 }; }, { path: 'art.style' });
+      else if (media && st && (isPro() || !st.pro)) store.update((s) => { s.art = { ...withStyle(s.art, st.id), keep: 0 }; }, { path: 'art.style' });
     } catch {
       toast('That photo could not be loaded', { error: true });
     }
