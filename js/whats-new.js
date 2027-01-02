@@ -34,7 +34,7 @@ export const RELEASES = [
       {
         icon: 'grid', tone: 'mint', title: 'Preset groups you can see',
         short: 'Every group’s button is now a tiny scene of what’s inside.',
-        text: 'Halftone is printed in dots, Dune has sand and a sun, Analog has film holes, Paper a torn edge, Neon a glowing heart. All 60 groups have their own, in the studio, on the phone, in the plugin and on the home page.',
+        text: 'Halftone is printed in dots, Dune has sand and a sun, Analog has film holes, Paper a torn edge, Neon a glowing heart. Every group has its own, in the studio, on the phone, in the plugin and on the home page.',
       },
     ],
   },
