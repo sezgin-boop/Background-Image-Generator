@@ -55,6 +55,7 @@ export const COLLECTIONS = {
     h1: 'Afterlight backgrounds',
     title: 'Afterlight: Grainy Cosmic Gradient Backgrounds That Move, 4K',
     desc: 'Soft pastel light in space, under film grain: a glowing planet edge, an eclipse, light trails, folded ridges, prism clouds and a river of light. Animated, looping, free to edit, as video, live wallpapers or images up to 4K.',
+    presetTitle: (name) => `${name}: grainy cosmic gradient, animated background`,
     lede: 'Soft light in space, under film grain: the glowing edge of a planet, an eclipse that burns orange where it opens, two fans of light that meet in a point, ridges folded out of light, a river winding to one bright star, clouds with a spectrum along their tops. Each has a white-hot line, a pale blue glow on one side and a warm fringe on the other. They breathe slowly and loop without a jump, as video, live wallpapers or images, in any colors.',
   },
   storm: {
