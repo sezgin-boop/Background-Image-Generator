@@ -5,6 +5,7 @@
 import { Renderer } from './renderer.js';
 import { renderFrame, frameReady } from './frame.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES, NEW_PRESETS } from './presets.js';
+import { groupArt } from './ui/group-art.js';
 import { hydrate, clone } from './state.js';
 import { hueShifter } from './variations.js';
 import { animate, normalizeTracks } from './keyframes.js';
@@ -1455,6 +1456,7 @@ function setupGallery() {
     b.type = 'button';
     b.className = 'filter';
     b.textContent = c.label;
+    groupArt(b, c.id);
     b.setAttribute('aria-pressed', String(c.id === filter));
     b.addEventListener('click', () => {
       filter = c.id;

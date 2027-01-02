@@ -11,6 +11,7 @@ import '../ui/no-zoom.js';
 import { Renderer } from '../renderer.js';
 import { renderFrame } from '../frame.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES, NEW_PRESETS } from '../presets.js';
+import { groupArt } from '../ui/group-art.js';
 import { hydrate, clone, encodeShare, decodeShare } from '../state.js';
 import { remix } from '../remix.js';
 import { PALETTES, PALETTE_GROUPS, applyPalette } from '../palettes.js';
@@ -958,7 +959,7 @@ async function main() {
         fill();
       });
       const cats = [{ id: 'all', label: 'All' }, ...(favorites.list.length ? [{ id: 'favorites', label: 'Favorites' }] : []), ...PRESET_CATEGORIES.filter((c) => c.id !== 'all')];
-      const chips = h('div', { class: 'pl-chips' }, cats.map((c) => h('button', {
+      const chips = h('div', { class: 'pl-chips' }, cats.map((c) => groupArt(h('button', {
         type: 'button', class: `filter-chip${cat === c.id ? ' active' : ''}`,
         onclick: (e) => {
           cat = c.id;
@@ -967,7 +968,7 @@ async function main() {
           chips.querySelectorAll('.filter-chip').forEach((x) => x.classList.toggle('active', x === e.currentTarget));
           fill();
         },
-      }, c.label)));
+      }, c.label), c.id)));
       body.replaceChildren(search, chipRow(chips), grid);
       fill();
     } else if (tab === 'customize') {

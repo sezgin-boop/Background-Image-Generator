@@ -6,6 +6,7 @@ import { slider, segmented, toggle, color, colorInput, subhead, note, custom, sp
 import { getPath, hydrate, clone } from '../state.js';
 import { SCENE_PRESETS } from '../presets.js';
 import { presetVariations } from '../variations.js';
+import { presetLooks } from '../looks.js';
 import { renderThumbnailAsync } from '../export.js';
 import { designControls } from '../design-controls.js';
 import { variationMaker } from './variation-maker.js';
@@ -149,7 +150,7 @@ function variationRow(store) {
       return;
     }
     const base = hydrate(clone(preset.state));
-    const variations = presetVariations(base);
+    const variations = presetVariations(base, presetLooks(preset.id));
     if (!variationPathsCache.has(preset.id)) {
       const keys = store.keys;
       const before = keys ? keys.colorPaths(base) : [];

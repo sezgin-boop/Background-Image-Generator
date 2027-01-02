@@ -8047,8 +8047,8 @@ SCENE_PRESETS.push(...HALFTONE_PRESETS);
 export const AFTERLIGHT_PRESETS = [
   // A river of light winding over a dark sea to one bright star.
   afterlightPreset('af-lodestar', 'Lodestar', ['#302d29', '#46566b', '#6a9fc4', '#b9c4d4', '#fbe9da', '#f8ae6c', '#e0622a', '#7fa890'], { layout: 'tide', flow: 1.3, seed: 5, softness: 0.4, haze: 0.9, stars: 0.12, dust: 1, star: 1, starX: 0.5, starY: 0.325, starSize: 0.8 }, { grain: 0.34 }),
-  // Two folded ridges of light under the stars.
-  afterlightPreset('af-skyfold', 'Skyfold', ['#171b26', '#1f2a4c', '#5487d8', '#a2c4ee', '#eef1f6', '#f2b66c', '#8c4a52', '#7fb0e8'], { layout: 'ridges', flow: 0.8, seed: 7, softness: 0.32, bend: 0.3, haze: 0.3, stars: 0.7, echo: 1 }, { grain: 0.18, glow: 0.35 }),
+  // Two ridges of folded light under the stars, one more far behind.
+  afterlightPreset('af-skyfold', 'Skyfold', ['#161a22', '#1a2b58', '#4f84da', '#a6c5f1', '#eef1f7', '#f6b65e', '#8c4c50', '#bfe6e0'], { layout: 'ridges', seed: 7, softness: 0.5, bend: 0.3, haze: 0.55, stars: 0.6, echo: 1 }, { grain: 0.24, glow: 0.3 }),
   // Two fans of blue light that meet in one white point.
   afterlightPreset('af-twin-comets', 'Twin Comets', ['#131414', '#1c2430', '#3f74c4', '#9cc2e8', '#fdf6ef', '#ecc6b6', '#e0602c', '#4a6560'], { layout: 'swirl', flow: 1.7, seed: 12, bend: 1.05, haze: 0.3, stars: 0.15, dust: 0.3 }, { grain: 0.32 }),
   // A horizon that bends round a black lake, pink over it and lilac beside it.
@@ -8070,7 +8070,7 @@ export const AFTERLIGHT_PRESETS = [
   // The eclipse in peach and mauve.
   afterlightPreset('af-peach-eclipse', 'Peach Eclipse', ['#1d1420', '#5a3560', '#c87aa0', '#f6c3c0', '#fff6e8', '#ffb27a', '#f2667a', '#a6c8a0'], { layout: 'eclipse', flow: 1.8, seed: 14, size: 1.1, cy: 0.46, tilt: -14, haze: 1, stars: 0.35, dust: 0.5 }, { tags: ['pink'] }),
   // Northern lights folded into three ridges.
-  afterlightPreset('af-borealis-fold', 'Borealis Fold', ['#071018', '#0d2a40', '#1f9a86', '#8af0c8', '#f2fff6', '#5cc8c0', '#6a3fc0', '#b48cf0'], { layout: 'ridges', flow: 0.9, count: 3, softness: 0.8, bend: 0.8, height: 0.8, cy: 0.4, haze: 0.9, stars: 0.6, accent: 1, echo: 0, spread: 1.7, seed: 8 }, { pro: true, glow: 0.35, tags: ['green'] }),
+  afterlightPreset('af-borealis-fold', 'Borealis Fold', ['#071018', '#0d2a40', '#1f9a86', '#8af0c8', '#f2fff6', '#5cc8c0', '#6a3fc0', '#b48cf0'], { layout: 'ridges', flow: 0.9, count: 3, softness: 0.75, bend: 0.6, height: 0.9, cy: 0.42, haze: 0.9, stars: 0.6, accent: 1, echo: 0.6, spread: 1.25, seed: 8 }, { pro: true, glow: 0.35, tags: ['green'] }),
   // A bright one: candy clouds at dawn.
   afterlightPreset('af-sugar-clouds', 'Sugar Clouds', ['#a7a4d8', '#d6b6dc', '#f0b4cc', '#fad6de', '#fffaf2', '#ffd9a0', '#ff9fb0', '#b8e4d8'], { layout: 'clouds', flow: 1.8, softness: 0.7, height: 1.2, haze: 1, stars: 0.35, dust: 0.3, star: 1, starX: 0.28, starY: 0.2, starSize: 0.8, seed: 9 }, { light: true, grain: 0.3, glow: 0.1, tags: ['pink', 'pastel'] }),
   // The tide at sunset, in gold and rose.

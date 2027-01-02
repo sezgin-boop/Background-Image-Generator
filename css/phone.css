@@ -239,7 +239,7 @@ body.ph:not(.ph-more) .ph-bottom {
 .ph-range::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
 
 /* Pills: categories and color groups. */
-.ph-pills { display: flex; gap: 6px; overflow-x: auto; padding: 0 12px; scrollbar-width: none; }
+.ph-pills { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 5px 12px 7px; margin: -5px 0 -7px; scrollbar-width: none; }
 .ph-pills::-webkit-scrollbar { display: none; }
 .ph-pill {
   flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 13px;

@@ -6,6 +6,7 @@
 
 import { h, icon, toast } from './dom.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES, ALL_SIZES, NEW_PRESETS } from '../presets.js';
+import { groupArt } from './group-art.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { numberControls } from '../design-controls.js';
 import { remix } from '../remix.js';
@@ -423,7 +424,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
     const cats = PRESET_CATEGORIES.filter((c) => c.id === 'all' || SCENE_PRESETS.some((p) => (p.tags || []).includes(c.id)));
     const strip = h('div', { class: 'ph-strip' });
     const search = h('input', { type: 'search', class: 'ph-search', placeholder: 'Search presets', 'aria-label': 'Search presets' });
-    const chipRow = h('div', { class: 'ph-pills' }, cats.map((c) => h('button', {
+    const chipRow = h('div', { class: 'ph-pills' }, cats.map((c) => groupArt(h('button', {
       type: 'button', class: `ph-pill${c.id === presetCat ? ' active' : ''}`,
       onclick: (e) => {
         presetCat = c.id;
@@ -431,7 +432,7 @@ export function createPhoneStudio({ store, ui, applyPreset, presetState, aiCreat
         [...chipRow.children].forEach((b) => b.classList.toggle('active', b === e.currentTarget));
         fill();
       },
-    }, c.label)));
+    }, c.label), c.id)));
     let list = [];
     let shown = 0;
     const more = () => {

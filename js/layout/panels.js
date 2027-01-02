@@ -8,6 +8,7 @@ import { SCENE_PRESETS } from '../presets.js';
 import { FONTS, getAsset, loadFont } from '../layers.js';
 import { staticThumb } from '../preset-thumbs.js';
 import { presetVariations } from '../variations.js';
+import { presetLooks } from '../looks.js';
 import { designControls } from '../design-controls.js';
 import { slider, segmented, toggle, color, colorInput, subhead, speedSlider } from '../ui/controls.js';
 import { setPath } from '../state.js';
@@ -900,7 +901,7 @@ export function createPanels({ host, rail, store, actions, board, getBrand, bran
         vars.append(h('p', { class: 'note' }, 'Pick a preset to get its color variations.'));
         return;
       }
-      for (const v of presetVariations(presetBg(p.id))) {
+      for (const v of presetVariations(presetBg(p.id), presetLooks(p.id))) {
         const s = clone(st);
         v.apply(s);
         const cols = s.gradient.stops.slice(0, 4).map((x) => x.color);

@@ -204,6 +204,18 @@ await test('studio: a Halftone preset draws', async () => {
 });
 
 // The New Year countdown (fireworks, and words that tick) opens from a link, draws and moves on.
+await test('studio: an Afterlight preset has its own variations, and the groups their scenes', async () => {
+  const o = await open('studio afterlight', '/studio?preset=af-soft-eclipse');
+  await o.page.locator('.var-chip:has-text("Blood moon")').first().waitFor({ timeout: 20000 });
+  await o.page.locator('.var-chip:has-text("Blood moon")').first().click();
+  await o.page.waitForFunction(() => document.querySelector('.var-chip.active')?.textContent.includes('Blood moon'), null, { timeout: 5000 });
+  const plain = () => [...document.querySelectorAll('.cat-strip [data-cat]')].filter((b) => !['all', 'favorites'].includes(b.dataset.cat) && !b.style.getPropertyValue('--art').startsWith('url(')).map((b) => b.dataset.cat);
+  await o.page.waitForFunction(`(${plain})().length === 0`, null, { timeout: 10000 }).catch(async () => {
+    throw new Error(`groups without a picture: ${(await o.page.evaluate(plain)).join(', ')}`);
+  });
+  return o;
+});
+
 await test('studio: the New Year countdown draws and ticks', async () => {
   const o = await open('studio countdown', '/studio?preset=ny-countdown');
   await drawn(o.page, '#view');

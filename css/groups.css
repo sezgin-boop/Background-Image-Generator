@@ -1,0 +1,35 @@
+/* Preset groups as tiny scenes: each group's button is a small picture of its own material
+   (js/ui/group-art.js), anchored to the right end; the name sits on the calm side. Picked: full
+   light, a ring and a glow of its color. Used in the studio, the plugin and the home page. */
+button.art-chip.art-chip {
+  position: relative;
+  isolation: isolate;
+  height: 30px;
+  padding: 0 46px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #15151c var(--art, none) right center / auto 100% no-repeat;
+  color: var(--art-ink);
+  font-weight: 650;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 6px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  transition: background-size 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.2s;
+}
+/* (Dark names keep a light ground while the picture is on its way.) */
+button.art-chip.art-chip.on-light, button.art-chip.art-chip.on-light:hover { background-color: #e6dfd4; }
+button.art-chip.art-chip.on-light { text-shadow: 0 0 5px rgba(255, 255, 255, 0.55); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14); }
+/* (Not picked: a little dimmer.) */
+button.art-chip.art-chip::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; border-radius: inherit; background: #08080c; opacity: 0.18; transition: opacity 0.2s; }
+button.art-chip.art-chip.on-light::after { opacity: 0.12; }
+button.art-chip.art-chip:hover { color: var(--art-ink); background-color: #15151c; background-size: auto 112%; }
+button.art-chip.art-chip:hover::after, button.art-chip.art-chip.active::after, button.art-chip.art-chip[aria-pressed="true"]::after { opacity: 0; }
+button.art-chip.art-chip.active, button.art-chip.art-chip[aria-pressed="true"] {
+  color: var(--art-ink);
+  background: #15151c var(--art, none) right center / auto 100% no-repeat;
+  box-shadow: 0 0 0 1.5px var(--chip-gap, var(--panel, #0b0b10)), 0 0 0 3px var(--w-ffffff, #fff), 0 6px 18px -4px var(--art-glow);
+}
+button.art-chip.art-chip:focus-visible { outline: 2px solid var(--art-glow); outline-offset: 3px; }
+/* The same scene as a small tile, beside the group's name over its row. */
+.group-tile { flex: none; width: 30px; height: 18px; border-radius: 6px; background: #15151c var(--art, none) right 2px center / auto 130% no-repeat; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+@media (prefers-reduced-motion: reduce) { button.art-chip.art-chip { transition: none; } button.art-chip.art-chip:hover { background-size: auto 100%; } }

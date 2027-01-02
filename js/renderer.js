@@ -4150,12 +4150,12 @@ float afStars(vec2 p, float amount, float ph, float px) {
     float r = max(r0, px * 0.62);
     float tw = 0.72 + 0.28 * sin(ph * (1.0 + floor(h.x * 3.0)) + h.y * TAU);
     // (In a small picture a star can't get smaller than a pixel: it gets fainter instead.)
-    float l = (0.22 + 0.45 * k.y * k.y + 0.6 * big) * tw * min(1.0, 1.25 * r0 / r);
+    float l = (0.2 + 0.42 * k.y * k.y + 0.4 * big) * tw * min(1.0, 1.25 * r0 / r);
     float s = exp(-dot(d, d) / (r * r));
-    if (big > 0.45) {
+    if (big > 0.6) {
       vec2 a = abs(d);
-      float len = 0.002 + 0.0045 * big;
-      s += 0.4 * (exp(-a.x / len - a.y * a.y / (r * r * 0.3)) + exp(-a.y / len - a.x * a.x / (r * r * 0.3)));
+      float len = 0.0015 + 0.003 * big;
+      s += 0.32 * (exp(-a.x / len - a.y * a.y / (r * r * 0.3)) + exp(-a.y / len - a.x * a.x / (r * r * 0.3)));
     }
     sum += l * s;
   }
@@ -4210,7 +4210,7 @@ vec3 afterlightView(vec2 p, out float tv) {
   vec2 sky = p;
   float wide = max(u_aspect / 0.8, 1.0);
   if (lay == 0) p /= pow(wide, 0.5);
-  else p = vec2(p.x / pow(wide, lay == 6 ? 0.5 : lay == 5 ? 0.7 : lay == 1 || lay == 4 ? 0.95 : 0.75), p.y / (lay == 1 || lay == 2 || lay == 4 ? pow(wide, 0.12) : 1.0));
+  else p = vec2(p.x / pow(wide, lay == 6 ? 0.5 : lay == 5 ? 0.7 : lay == 1 || lay == 4 ? 0.95 : 0.75), p.y / (lay == 3 ? pow(wide, 0.38) : lay == 1 || lay == 2 || lay == 4 ? pow(wide, 0.12) : 1.0));
   // Where each scene sits by itself: its place, its lean and how flat it is (the settings move it from there).
   vec2 c = lay == 0 ? vec2(-0.53, -0.01) : lay == 1 ? vec2(0.58, 0.14) : lay == 4 ? vec2(0.078, -0.055) : lay == 5 ? vec2(0.0, -0.038) : lay == 6 ? vec2(0.0, 0.02) : lay == 7 ? vec2(0.1, 0.0) : vec2(0.0);
   float tilt = S1.z + (lay == 1 ? 0.8727 : lay == 6 ? -0.2793 : lay == 7 ? 1.2915 : 0.0);
@@ -4322,47 +4322,83 @@ vec3 afterlightView(vec2 p, out float tv) {
     col = afPaint(col, A, B);
     col = max(col, mix(col, afC[6], ember * 0.14 * odd * end * afBump(a - fan * 1.5, 0.5, 0.5) * afFall(r, 0.6)));
   } else if (lay == 3) {
-    // Ridges: folded sheets of light, one under another.
-    vec2 q = rot(-tilt) * (p - c) / size;
+    // Ridges: sheets of light folded like hills, one under another. Each has its bright patch and its
+    // dim ends: the light lies thick where the sheet folds over and thins out along it.
+    vec2 q = rot(-tilt) * (p - c) / vec2(size * max(squash, 0.1), size);
     float n = clamp(floor(S7.y + 0.5), 1.0, 5.0);
-    B.z = haze * (0.35 + 0.3 * sin(q.x * 3.0 + q.y * 4.0 + 1.0) + 0.25 * smoothstep(0.1, 0.5, q.y));
+    float k = 0.55 + 0.9 * S0.w;
+    B.z = haze * (0.16 + 0.14 * sin(q.x * 3.0 + q.y * 4.0 + 1.0) + 0.1 * smoothstep(0.1, 0.5, q.y));
     col = afPaint(col, A, B);
+    if (echo > 0.0) {
+      // A far ridge behind, hardly lit.
+      float u = q.x - 0.44 - 0.01 * fl * sin(ph + 2.0);
+      float d = (q.y + 0.15 - 0.36 * S7.z * (1.0 - exp(-(sqrt(0.004 + u * u) - 0.063) / 0.42))) * 0.84;
+      float in0 = afRamp(d, 0.005 * k) * smoothstep(-0.36, -0.24, u);
+      A = vec4(0.0); B = vec4(0.0);
+      A.x = echo * 0.42 * in0 * afBump(d - 0.004, 0.006, 0.012 * k);
+      B.x = echo * ember * 0.6 * in0 * afBump(d - 0.014, 0.01, 0.02 * k);
+      A.w = echo * warm * 0.35 * in0 * afBump(d - 0.012, 0.006, 0.01 * k) * smoothstep(-0.25, -0.1, u);
+      B.z = haze * echo * 0.45 * in0 * afFall(d, 0.24);
+      col = afPaint(col, A, B);
+    }
     for (int i = 4; i >= 0; i--) {
       float fi = float(i);
       if (fi >= n) continue;
-      float h1 = afHash(fi * 3.7 + 1.0), h2 = afHash(fi * 7.3 + 2.0), h3 = afHash(fi * 5.9 + 4.0);
-      float fr = (1.0 + 0.2 * h1 + (q.x < -0.1 ? -1.5 * (q.x + 0.1) : 0.0)) / max(squash, 0.1);
-      float a = PI * (q.x * fr + 0.1 - 0.13 * fi + 0.06 * (h2 - 0.5)) + 0.14 * fl * sin(ph + fi * 1.9);
-      float sf = 0.05 + 0.3 * bend + 0.12 * fi;
-      float sn = sin(a);
-      float root = sqrt(sf * sf + sn * sn);
-      float amp = S7.z * (0.25 - 0.05 * fi) * (1.0 + 0.08 * fl * sin(ph + 2.0 + fi));
-      float y0 = fi * 0.29 - 0.16 + 0.012 * fl * sin(ph + 1.0 + fi * 2.1) + 0.02 * fl * sin(q.x * 4.0 + fi * 2.0 + ph);
-      float y = q.y - amp * (root - sf) - y0 - 0.03 * q.x;
-      float sl = amp * sn * cos(a) / root * PI * fr + 0.03;
-      float d = y / sqrt(1.0 + sl * sl);
       bool sheet = mod(fi, 2.0) < 0.5;
-      float wide = smoothstep(-0.15, 0.1, q.x + 0.03 * fl * sin(ph + 1.0));
-      // How thick the sheet is along its length: pinched, then open.
-      float th = sheet ? w * (0.04 + 0.075 * smoothstep(-0.24, 0.1, q.x + 0.04 * fl * sin(ph)) * smoothstep(0.85, 0.25, q.x)) : w * (0.014 + 0.01 * h1);
-      float e = th - d;
-      float lit = (1.0 - 0.1 * fi) * (1.0 + 0.06 * fl * sin(ph + q.x * 5.0 + fi));
-      float s = sh;
-      float in0 = afRamp(d, s) * afRamp(e, s * 1.5);
-      float under = 1.0 - afRamp(e, s * 1.5);
+      float h1 = afHash(fi * 3.7 + 1.0) - 0.5, h2 = afHash(fi * 7.3 + 2.0) - 0.5;
+      float far = i < 2 ? 0.0 : 1.0;
+      // The crest: a rounded top, a steeper side and a longer one that levels out.
+      float xp = -0.129 + 0.041 * min(fi, 1.0) + far * (0.17 + 0.2 * h1) + 0.011 * fl * sin(ph + fi * 1.9);
+      float yp = -0.167 + 0.269 * fi + 0.008 * fl * sin(ph + 1.0 + fi * 2.1);
+      float u = (q.x - xp) * (i == 2 || i == 3 ? -1.0 : 1.0);
+      float rd = (sheet ? 0.06 : 0.2) * (0.06 + bend) + 0.02 * far;
+      float top = (sheet ? 0.45 : 0.34) * S7.z * (1.0 + 0.3 * far * h2);
+      float run = mix(sheet ? 0.36 : 0.4, sheet ? 0.5 : 0.42, smoothstep(-0.06, 0.06, u)) * (1.0 + 0.05 * fl * sin(ph + 2.0 + fi));
+      float root = sqrt(rd * rd + u * u);
+      float ex = exp(-(root - rd) / run);
+      float sl = top * ex * u / (root * run);
+      float cs = 1.0 / sqrt(1.0 + sl * sl);
+      float d = (q.y - yp - top * (1.0 - ex) - 0.006 * fl * sin(u * 9.0 + ph + fi)) * cs;
+      // (Where along the crest the light is: it slides a little, back and forth.)
+      float g1 = u + 0.022 * fl * sin(ph + 0.7 + fi);
+      float lit = 1.0 - 0.1 * fi;
       A = vec4(0.0); B = vec4(0.0);
-      A.x = lit * max(in0, 0.35 * (1.0 - afRamp(d, s)) * afFall(-d, 0.03));
-      A.y = lit * in0 * clamp(afFall(d, mix(0.75, 0.3, wide) * th + 0.01) + afFall(e, mix(0.8, 0.45, wide) * th + 0.012), 0.0, 1.0) * mix(0.95, 0.85, wide);
-      A.z = lit * cor * max(0.95 * afBump(d - s * 0.9, s * 0.8, s * 2.2), 0.97 * afBump(e - s * 1.1, s * 1.3, s * 1.8 + mix(0.32, 0.12, wide) * th));
-      A.w = lit * warm * max((sheet ? 0.85 : 0.0) * afBump(-d - s * 0.2, s * 0.7, s * 0.7), 0.95 * afBump(-e - s * 0.9, s * 1.1, (0.01 + 0.012 * (sheet ? 0.3 : 1.0) + 0.004 * h3) * w));
-      B.x = lit * ember * under * exp(-pow(max(-e - s * 1.5, 0.0) / ((sheet ? 0.03 : 0.036) * w), 1.2));
-      B.y = lit * acc * in0 * 0.35 * afBump(d - th * 0.5, th * 0.25 + s, th * 0.25 + s);
-      // A fold inside the first sheet.
-      if (i == 0 && echo > 0.0) {
-        float f = d - th * (0.4 + 0.06 * sin(q.x * 7.0 + ph));
-        float fd = smoothstep(0.16, -0.06, q.x) * smoothstep(-0.35, -0.16, q.x);
-        A.w = max(A.w, echo * warm * 0.75 * in0 * fd * afBump(f, 0.006, 0.012));
-        A.z = max(A.z, echo * 0.6 * in0 * smoothstep(0.24, -0.1, q.x) * afBump(f - 0.024, 0.012, 0.03));
+      if (sheet) {
+        float th = w * cs * (0.034 + 0.118 * smoothstep(-0.14, 0.05, g1) * (1.0 - 0.9 * smoothstep(0.11, 0.45, g1)));
+        float e = th - d;
+        float mid = smoothstep(-0.05, 0.04, g1);
+        float in0 = afRamp(d, 0.0032 * k) * smoothstep(0.0, 1.0, 0.5 + e / mix(0.05, 0.014, mid) / k);
+        // Under the crest: a pale edge, then blue.
+        A.x = lit * in0;
+        float hot = 0.72 + 0.28 * sin(g1 * 11.0 + 0.9 + 0.5 * fl * sin(ph));
+        A.y = lit * in0 * max(afFall(d, 0.034 * k + 0.1 * th) * (0.55 + 0.45 * hot), afFall(e, 0.05 * k) * mid * 0.95);
+        A.z = lit * cor * in0 * 0.92 * afBump(d - 0.0075 * k, 0.005 * k, (0.009 + 0.01 * hot) * k) * mix(0.72, 1.0, mid) * (1.0 - 0.5 * smoothstep(0.05, 0.16, g1) * (1.0 - smoothstep(0.26, 0.4, g1)));
+        // The front of the fold: a white patch, brightest just past the top, that melts into the blue.
+        float fold = d - th * (0.37 + 0.03 * sin(g1 * 14.0 + ph));
+        float patch0 = smoothstep(-0.045, 0.02, g1) * (1.0 - smoothstep(0.07, 0.24, g1 + 0.9 * e));
+        float front = patch0 * afRamp(fold - 0.008, 0.012 * k) * in0;
+        float edge2 = smoothstep(0.02, 0.12, g1);
+        A.z = max(A.z, lit * cor * max(0.96 * front, 0.95 * edge2 * in0 * afBump(e - 0.012 * k, 0.011 * k, (0.016 + 0.014 * smoothstep(0.25, 0.42, g1)) * k)));
+        // Warm light: a hair along the crest, a soft line on the fold, and the glow that falls from the lower edge.
+        float glowy = smoothstep(-0.02, 0.07, g1) * (1.0 - smoothstep(0.15, 0.3, g1));
+        A.w = lit * warm * max(0.85 * afBump(-d - 0.0012, 0.0032 * k, 0.0034 * k) * (1.0 - smoothstep(0.27, 0.4, g1)), max(
+          0.9 * in0 * afBump(fold, 0.007 * k, 0.008 * k) * smoothstep(-0.07, -0.015, g1) * (1.0 - smoothstep(0.035, 0.115, g1)),
+          0.97 * glowy * afBump(-e - 0.009 * k, 0.009 * k, 0.0125 * k)));
+        float under = 1.0 - smoothstep(0.0, 1.0, 0.5 + e / (0.014 * k));
+        B.x = lit * ember * under * smoothstep(-0.06, 0.06, g1) * (1.0 - 0.85 * smoothstep(0.18, 0.42, g1)) * afFall(-e - 0.006, 0.058 * w * k) * 0.92;
+        // (Past the glow the lower edge is blue, and so is the air just over the crest.)
+        A.x = max(A.x, lit * 0.8 * under * smoothstep(0.17, 0.3, g1) * afFall(-e, 0.03 * k));
+        B.y = lit * acc * 0.3 * in0 * afBump(e - 0.03, 0.02, 0.03) * patch0;
+        B.z = haze * max(0.55 * (1.0 - in0) * afFall(abs(d), 0.07), 0.6 * under * afFall(-e, 0.16));
+      } else {
+        float side = smoothstep(-0.09, 0.07, g1);
+        float in0 = afRamp(d, mix(0.0045, 0.003, side) * k);
+        A.x = lit * max(in0 * afFall(d, mix(0.036, 0.02, side) * w * k), 0.5 * (1.0 - in0) * afFall(-d, 0.013 * k));
+        A.y = lit * in0 * mix(0.8, 0.95, side) * afBump(d - 0.007 * k, 0.006 * k, mix(0.013, 0.009, side) * k);
+        A.z = lit * cor * in0 * smoothstep(-0.13, 0.02, g1) * 0.96 * afBump(d - 0.0055 * k, 0.0045 * k, 0.0115 * k);
+        A.w = lit * warm * 0.97 * smoothstep(-0.05, 0.13, g1) * (1.0 - 0.35 * smoothstep(0.2, 0.45, g1)) * afBump(d - 0.0235 * w * k, 0.0125 * k, 0.0155 * w * k);
+        B.x = lit * ember * in0 * (0.6 + 0.4 * side) * afFall(d - 0.03 * w * k, 0.05 * w * k) * smoothstep(0.008, 0.03, d);
+        B.z = haze * in0 * 0.75 * afFall(d - 0.04, 0.16);
       }
       col = afPaint(col, A, B);
     }

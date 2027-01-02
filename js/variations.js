@@ -7,6 +7,7 @@
 //
 // Presets of the styles (Sky, Aurora, Flow, Retro, Mist, Watercolor, Silk, Skyline…) use the style's
 // own palettes instead, when they fit the preset: Blue Sky at golden hour, at night, in a storm…
+// And a preset with looks made for it by hand (js/looks.js) shows those.
 
 import { hexToOklch, oklchToHex, bakeGradient, linearToOklab, hexToRgb, srgbToLinearRgb } from './color.js';
 import { getPath, setPath } from './state.js';
@@ -142,9 +143,20 @@ export function hueShifter(base) {
 /**
  * The color variations of a preset, from its own (unedited) state: "Original" plus up to six color
  * families (skipping the one it already has) and, for colorful designs, a near-monochrome one.
- * Each has { id, name, apply(state) }; apply recolors a state in place.
+ * Each has { id, name, apply(state) }; apply recolors a state in place. `looks`: the preset's own,
+ * made by hand ([{ id, name, colors }], one color per gradient stop; see js/looks.js).
  */
-export function presetVariations(base) {
+export function presetVariations(base, looks = null) {
+  if (looks?.length) {
+    return [{ id: 'original', name: 'Original', apply: (s) => recolor(s, base, (x) => x) }, ...looks.map((l) => ({
+      id: l.id,
+      name: l.name,
+      apply: (s) => {
+        recolor(s, base, (x) => x);
+        s.gradient.stops = base.gradient.stops.map((st, i) => ({ ...st, color: l.colors[i] ?? st.color }));
+      },
+    }))];
+  }
   if (STYLE_MODES.includes(base.shape?.mode)) {
     const own = styleVariations(base);
     if (own) return own;

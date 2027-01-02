@@ -11,7 +11,7 @@ export const RELEASES = [
     id: '2027-01-02-afterlight',
     date: '2027-01-02',
     title: 'Afterlight',
-    summary: '18 backgrounds of soft light in space: grainy, pastel and slow. And the style behind them, in eight scenes you can shape.',
+    summary: '18 backgrounds of soft light in space: grainy, pastel and slow, each with color variations of its own. And every preset group has a button made of its own material.',
     items: [
       {
         icon: 'sparkle', tone: 'violet', title: 'Afterlight: 18 new backgrounds',
@@ -24,6 +24,17 @@ export const RELEASES = [
         short: 'Eight scenes, and every part of the light has its own color.',
         text: 'In Customize, pick a scene and set how far the light spreads, how crisp its edge is, how warm its fringe glows, and how many stars there are. Space, haze, body, glow, core, warm, ember and accent are each their own color, so one click on a palette changes the whole mood.',
         try: { type: 'preset', id: 'af-soft-eclipse', label: 'Open Soft Eclipse' },
+      },
+      {
+        icon: 'palette', tone: 'pink', title: 'Color variations made for each one',
+        short: 'A Blood Moon for the eclipse, a Harvest Moon for the moon: 126 in all.',
+        text: 'Each Afterlight background has seven color variations made by hand for it, at the top of Customize: Soft Eclipse turns into a Blood Moon or a Corona, Lodestar into a Lava River, Blue Giant into Neptune. Remix picks from them too.',
+        try: { type: 'preset', id: 'af-pearl-moon', label: 'Open Pearl Moon' },
+      },
+      {
+        icon: 'grid', tone: 'mint', title: 'Preset groups you can see',
+        short: 'Every group’s button is now a tiny scene of what’s inside.',
+        text: 'Halftone is printed in dots, Dune has sand and a sun, Analog has film holes, Paper a torn edge, Neon a glowing heart. All 60 groups have their own, in the studio, on the phone, in the plugin and on the home page.',
       },
     ],
   },
