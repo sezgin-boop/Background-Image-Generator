@@ -9438,9 +9438,10 @@ void main() {
     const glow = (x, y, rx, ry, c, a = 1, rot = 0, p = 1) => part(1, x, y, Math.max(rx, ry) * 2.6, [rot, rx, ry, p], [0, 0, a, 0], c);
     const shine = (x, y, rx, ry, c, a = 1, rot = 0, p = 1) => part(2, x, y, Math.max(rx, ry) * 2.6, [rot, rx, ry, p], [0, 0, a, 0], c);
     const ember = (x, y, q, a = 1, rot = 0, tall = 1.25) => {
-      glow(x, y, q * 2.2, q * 2 * tall, 'heart', 0.42 * a, rot);
-      shine(x, y, q * 1.3, q * 1.3 * tall, 'heart', 0.75 * a, rot);
-      shine(x, y, q * 0.8, q * 0.9 * tall, ['lit', 'heart', 0.5], 0.5 * a, rot);
+      shine(x, y, q * 3.4, q * 1.9 * tall, ['heart', 'green', 0.3], 0.55 * a, rot);
+      shine(x, y, q * 1.5, q * 1.25 * tall, 'heart', a, rot);
+      shine(x, y, q * 0.75, q * 0.85 * tall, ['lit', 'heart', 0.3], a, rot);
+      shine(x, y, q * 0.35, q * 0.55 * tall, ['lit', 'white', 0.4], a, rot);
     };
     const stem = (x, y, cx, cy, ex, ey, w0, w1, o = {}) => part(8, x, y, Math.hypot(ex - x, ey - y) + Math.hypot(cx - x, cy - y) + 0.06, [0, w0, w1, 0], [o.b ?? 0.006, 0, o.op ?? 1, 0], o.c0 || 'green', o.c1 || ['green', 'dark', 0.6], 'lit', 0, [o.sw ?? 0, 0, 0, 0], [cx - x, cy - y, ex - x, ey - y]);
     const arc = (x, y, r, a, w, sp, c, op) => part(11, x, y, r + 0.06, [a, r, w, sp], [0, 0, op, 0], c, c, 'lit', 0, [rnd() * 6, 0, 0, 0]);
@@ -9626,6 +9627,7 @@ void main() {
       wash(0.6, -0.1, 0.16, 'dark', { wob: 0.05, ph: 1 });
       wash(D, 0.0, 0.3, ['dark', 'mid', 0.18], { a: 0.8 });
       glow(-0.25 * W, -0.33, 0.13 * W, 0.1, ['sky', 'white', 0.3], 0.5);
+      glow(-0.3 * W, 0.0, 0.16 * W, 0.16, ['mid', 'dark', 0.4], 0.8);
       glow(-0.02, -0.34, 0.1, 0.09, ['sky', 'pet2', 0.55], 0.6);
       glow(0.24 * W, -0.2, 0.08, 0.09, 'green', 0.85);
       glow(0.28 * W, 0.36, 0.11, 0.17, 'green', 0.9);
@@ -9633,12 +9635,13 @@ void main() {
       glow(-0.12, 0.47, 0.13, 0.05, ['heart', 'dark', 0.45], 0.7);
       glow(-0.25, 0.14, 0.045, 0.06, ['heart', 'lit', 0.25, 0.8], 0.7, 0.7);
       const fire = ['lit', 'heart', 0.3];
-      const O = { c0: ['pet', 'dark', 0.1], c1: ['pet', 'pet2', 0.4], way: 200, lit: fire, sw: 1, keep: 0.8 };
+      const O = { c0: ['pet', 'dark', 0.08], c1: ['pet', 'pet2', 0.3], way: 200, lit: fire, sw: 1, keep: 0.8 };
       fl('orchid', 0.05, 0.03, 0.37, 17, { ...O, b: 0.02, th: 0.9, op: 0.8, halo: 0.4, smear: 0.14, swirl: true });
       if (W > 1.3) { fl('orchid', -half * 0.68, 0.08, 0.42, -24, { ...O, b: 0.028, th: 1, halo: 0.5, flip: true }); fl('orchid', half * 0.68, -0.06, 0.4, 30, { ...O, b: 0.022, th: 1, halo: 0.5 }); }
-      fl('orchid', 0.01, 0.0, 0.36, 14, { ...O, b: 0.0026, th: 0.85, halo: 0.4 });
-      fl('orchid', 0.01, 0.0, 0.36, 14, { ...O, b: 0.01, th: 2.4, op: 0.2, halo: 0.2, smear: 0.26, swirl: true, c0: ['pet2', 'heart', 0.5], c1: 'pet2' });
-      for (const [x, y, q, a] of [[-0.17, -0.28, 0.011, 0.8], [-0.13, -0.17, 0.018, 1], [-0.14, -0.04, 0.02, 1], [-0.06, -0.01, 0.012, 0.8], [-0.1, 0.09, 0.016, 0.9], [-0.015, 0.11, 0.014, 0.9], [0.02, 0.19, 0.016, 0.9], [0.1, 0.16, 0.009, 0.6], [0.07, 0.3, 0.018, 1], [0.15, 0.32, 0.011, 0.8]]) ember(x, y, q * 1.5, a * 0.62, 0.5, 1.5);
+      fl('orchid', 0.01, 0.0, 0.36, 14, { ...O, b: 0.0026, th: 0.9, halo: 0.25 });
+      // Low sun on the edges that face it: small stretched sparks, each with its own glow.
+      for (const [x, y, q, a, rot, tall] of [[-0.184, -0.392, 0.008, 0.8, 0.2, 2.2], [-0.138, -0.25, 0.009, 0.85, 0.7, 2.4], [-0.193, -0.145, 0.011, 1, 0.15, 2.6], [-0.15, -0.096, 0.01, 0.9, 1.25, 2], [-0.1, -0.06, 0.009, 0.95, 0.2, 2.6],
+        [-0.162, 0.052, 0.011, 1, 0.9, 2.4], [-0.09, 0.094, 0.01, 0.95, 1.2, 2], [0.088, 0.012, 0.007, 0.75, -0.3, 2.4], [-0.026, 0.198, 0.012, 1, 0.8, 2.4], [0.055, 0.25, 0.01, 0.9, 1.1, 2.2], [0.088, 0.313, 0.012, 1, 0.8, 2.3], [0.16, 0.315, 0.008, 0.9, 0.1, 2], [0.208, 0.356, 0.009, 0.8, 1.3, 2]]) ember(x, y, q, a, rot, tall);
       for (const [r, a, w, sp, c, op] of [[0.2, -0.35, 0.014, 0.28, fire, 0.35], [0.24, 3.1, 0.014, 0.3, fire, 0.35], [0.3, 0.9, 0.01, 0.25, 'heart', 0.4], [0.3, 2.2, 0.008, 0.2, 'green', 0.4]]) arc(0.02, 0.02, r, a, w, sp, c, op);
     } else if (layout === 'buds') {
       light = -2.66; split = 2.6; patch = 0.6;
