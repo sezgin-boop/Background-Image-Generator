@@ -1154,6 +1154,11 @@ export function aiPrompt(state, m, target = 'image') {
       const where = { meadow: 'a few flowers scattered across', bouquet: 'a bouquet of flowers', close: 'one or two flowers close to the lens' }[k.layout] || 'flowers';
       return `a dreamy photograph of ${where}, cosmos and dahlias with soft layered petals and warm centers on long stems, shot with intentional camera movement so they swirl and blur, pastel light background, soft focus, film grain`;
     })(),
+    afterlight: (() => {
+      const k = state.style?.afterlight || {};
+      const scene = { planet: 'the glowing rim of a great dark planet, its light falling inward from a white edge through pale blue to black', eclipse: 'a dark hollow with soft light around it, pale on one side and warm where it opens', swirl: 'curved fans of light that meet in one bright point', ridges: 'folded sheets of light like mountain ridges, with a white edge and a warm glow under each', crossing: 'two great curves of light that touch in one point, warm light escaping between them', tide: 'a winding river of light on a dark sea under one bright star at dusk', clouds: 'softly lit clouds over the night with a prism spectrum along their tops', veil: 'a thread of warm light with a soft glow falling away from one side' }[k.layout] || 'soft light in space';
+      return `${scene}, prismatic gradient with a thin white-hot line, a wide soft cool body and a short warm fringe${k.stars > 0 || k.star > 0 ? ', small stars' : ''}${k.dust > 0 ? ', fine dust' : ''}, heavy analog film grain, calm pastel cosmic wallpaper`;
+    })(),
     storm: (() => {
       const k = state.style?.storm || {};
       const scene = k.layout === 'horizon' ? 'a dark storm cloud deck over a low horizon with a band of pale light under it' : k.swirl ? 'storm clouds winding in a swirl round a bright eye' : 'heavy dark thunderclouds filling the frame';

@@ -66,9 +66,10 @@ const MODES = [
   { value: 'blooms', label: 'Flower blur', desc: 'Flowers through a soft, moving lens', fresh: 'blooms' },
   { value: 'flame', label: 'Soft flame', desc: 'A soft flame, ribbons or a wave of light, melted like smoke', fresh: 'flame' },
   { value: 'dune', label: 'Dune', desc: 'Sand under wind: waves, a crest against the sky, dunes in mist', fresh: 'dune' },
+  { value: 'afterlight', label: 'Afterlight', desc: 'Soft light in space: a planet, an eclipse, a swirl, ridges, a tide, clouds', fresh: 'afterlight' },
   { value: 'storm', label: 'Storm', desc: 'Thunderclouds, lightning and rain, over a horizon or filling the sky', fresh: 'storm' },
 ];
-const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms', 'flame', 'dune', 'storm'];
+const STYLE_ONLY = ['sky', 'aurora', 'flow', 'retro', 'mist', 'watercolor', 'silk', 'skyline', 'ocean', 'seascape', 'folds', 'relief', 'paper', 'sheet', 'grunge', 'analog', 'dither', 'linefield', 'blooms', 'flame', 'dune', 'storm', 'afterlight'];
 /** Modes whose colors are dots you place on the canvas. */
 const SPOT_MODES = ['mesh', 'flow', 'retro', 'watercolor'];
 

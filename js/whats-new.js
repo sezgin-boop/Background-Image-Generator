@@ -8,6 +8,26 @@
 
 export const RELEASES = [
   {
+    id: '2027-01-02-afterlight',
+    date: '2027-01-02',
+    title: 'Afterlight',
+    summary: '18 backgrounds of soft light in space: grainy, pastel and slow. And the style behind them, in eight scenes you can shape.',
+    items: [
+      {
+        icon: 'sparkle', tone: 'violet', title: 'Afterlight: 18 new backgrounds',
+        short: 'Planets, eclipses, light trails and prism clouds under film grain.',
+        text: 'The edge of a cobalt planet, an eclipse that burns orange where it opens, two comets that meet in a point, ridges folded out of light, a river that winds to one bright star, clouds with a spectrum along their tops. They breathe slowly and loop without a jump.',
+        try: { type: 'category', id: 'afterlight', label: 'See Afterlight' },
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'The Afterlight style',
+        short: 'Eight scenes, and every part of the light has its own color.',
+        text: 'In Customize, pick a scene and set how far the light spreads, how crisp its edge is, how warm its fringe glows, and how many stars there are. Space, haze, body, glow, core, warm, ember and accent are each their own color, so one click on a palette changes the whole mood.',
+        try: { type: 'preset', id: 'af-soft-eclipse', label: 'Open Soft Eclipse' },
+      },
+    ],
+  },
+  {
     id: '2026-12-30-original-colors',
     date: '2026-12-30',
     title: 'Your photo keeps its colors',

@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27, flame: 28, dune: 29, storm: 30 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27, flame: 28, dune: 29, storm: 30, afterlight: 31 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -23,6 +23,7 @@ export class Renderer {
   static DUNE_LAYOUTS = { waves: 0, crest: 1, layers: 2, ripples: 3 };
   static STORM_LAYOUTS = { clouds: 0, horizon: 1 };
   static STORM_BOLTS = { strike: 0, crawl: 1 };
+  static AFTERLIGHT_LAYOUTS = { planet: 0, eclipse: 1, swirl: 2, ridges: 3, crossing: 4, tide: 5, clouds: 6, veil: 7 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -4104,6 +4105,430 @@ vec3 stormView(vec2 p, out float tv) {
   return mix(col, vec3(1.0), 0.75 * core * core);
 }
 
+// Afterlight: light in space, after the user's nine references (soft pastel glows on a grainy night:
+// a planet's lit edge, an eclipse, a swirl, folded ridges, two curves that touch, a river of light
+// under a star, clouds with a spectrum on their tops, a warm veil). What they share is the profile of
+// the light: a white-hot line, a wide soft body on one side that runs from pale to deep blue, and a
+// short warm fringe on the other. Every color keeps to its own stop, so a palette can be swapped:
+// 0 space, 1 haze, 2 body, 3 glow, 4 core, 5 warm, 6 ember, 7 accent.
+// u_style: [0] scene, size, spread, edge softness. [1] across, down, tilt, squash. [2] light, core,
+// warm, accent. [4] haze, stars, dust, seed. [5] the bright star: how much, across, down, size.
+// [6] breathe, _, twinkles a loop, _. [7] bend, count, height, echo. [8] ember, one-sided, _, _.
+vec3 afC[8]; // the eight colors, read once a pixel
+float afHash(float n) { return fract(sin(n * 127.1 + u_style[4].w * 311.7) * 43758.5453); }
+// A soft bump round 0 that falls off over a on one side and over b on the other.
+float afBump(float x, float a, float b) { float u = x < 0.0 ? x / a : x / b; return exp(-u * u); }
+float afRamp(float x, float a) { return smoothstep(-a, a, x); }
+// Light that is full at 0 and gone at w, and how it lies over what is there already.
+float afFall(float x, float w) { float u = clamp(x / w, 0.0, 1.0); return (1.0 - u) * (1.0 - u) * (1.0 + 2.0 * u); }
+// One light in its colors. A: body, glow, core, warm. B: ember, accent, haze.
+vec3 afPaint(vec3 col, vec4 A, vec4 B) {
+  A = clamp(A * u_style[2].x, 0.0, 1.0);
+  B = clamp(B * vec4(u_style[2].xx, 1.0, 1.0), 0.0, 1.0);
+  vec3 l = mix(mix(col, afC[1], B.z), afC[2], A.x);
+  l = mix(l, afC[6], B.x);
+  l = mix(l, afC[7], B.y);
+  l = mix(l, afC[3], A.y);
+  l = mix(l, afC[5], A.w);
+  l = mix(l, afC[4], A.z);
+  return max(col, l);
+}
+// Stars: round points of every size, a few of them with a thin cross of light.
+float afStars(vec2 p, float amount, float ph, float px) {
+  float sum = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float cell = 0.16 / (1.0 + fi * 1.1);
+    vec2 g = p / cell + fi * 17.3 + u_style[4].w * 3.1;
+    vec2 id = floor(g);
+    vec2 h = hash22(id + fi * 31.0);
+    vec2 k = hash22(id * 1.7 + 9.0 + fi * 5.0);
+    if (k.x > amount * 0.75) continue;
+    vec2 d = (g - id - 0.2 - 0.6 * h) * cell;
+    float big = pow(k.y, 7.0);
+    float r0 = (0.0007 + 0.0011 * big) * (1.0 - 0.18 * fi);
+    float r = max(r0, px * 0.62);
+    float tw = 0.72 + 0.28 * sin(ph * (1.0 + floor(h.x * 3.0)) + h.y * TAU);
+    // (In a small picture a star can't get smaller than a pixel: it gets fainter instead.)
+    float l = (0.22 + 0.45 * k.y * k.y + 0.6 * big) * tw * min(1.0, 1.25 * r0 / r);
+    float s = exp(-dot(d, d) / (r * r));
+    if (big > 0.45) {
+      vec2 a = abs(d);
+      float len = 0.002 + 0.0045 * big;
+      s += 0.4 * (exp(-a.x / len - a.y * a.y / (r * r * 0.3)) + exp(-a.y / len - a.x * a.x / (r * r * 0.3)));
+    }
+    sum += l * s;
+  }
+  return sum;
+}
+// One bright star: its heart, a small halo, a long thin cross and a short one between.
+float afStar(vec2 d, float size, float px) {
+  float r = length(d);
+  vec2 a = abs(d);
+  vec2 b = abs(vec2(d.x + d.y, d.x - d.y)) * 0.7071;
+  float t = max(size * 0.035, px * 0.6);
+  float s = 1.5 * exp(-r * r / (size * size * 0.018)) + 0.28 * exp(-r / (size * 0.28));
+  s += 0.9 * (exp(-a.x / (size * 0.42) - a.y / t) + exp(-a.y / (size * 0.5) - a.x / t));
+  s += 0.5 * (exp(-b.x / (size * 0.16) - b.y / t) + exp(-b.y / (size * 0.16) - b.x / t));
+  return s;
+}
+// Dust that catches the light: fine points, more of them where it is bright.
+float afDust(vec2 p, float ph, float px) {
+  float sum = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float cell = i == 0 ? 0.0105 : 0.019;
+    vec2 g = p / cell + float(i) * 11.0 + u_style[4].w;
+    vec2 id = floor(g);
+    vec2 h = hash22(id + 3.0);
+    vec2 k = hash22(id * 1.3 + 41.0);
+    if (k.x > 0.34) continue;
+    vec2 d = (g - id - 0.15 - 0.7 * h) * cell;
+    float r0 = i == 0 ? 0.0006 : 0.0009;
+    float r = max(r0, px * 0.55);
+    sum += min(1.0, 1.25 * r0 / r) * (0.25 + 0.75 * k.y * k.y) * exp(-dot(d, d) / (r * r)) * (0.6 + 0.4 * sin(ph * (1.0 + floor(h.x * 2.0)) + h.y * TAU));
+  }
+  return sum;
+}
+// A cloud's rounded top: big heaps with small ones on them.
+float afHeap(float x, float s) {
+  float y = 0.0, a = 1.0;
+  for (int i = 0; i < 3; i++) {
+    float u = x + s * (1.3 + float(i)) + 0.3 * sin(x * 1.9 + s);
+    float c = fract(u) * 2.0 - 1.0;
+    float k = floor(u) + float(i) * 13.0 + floor(s * 7.0);
+    float m = mix(afHash(k), 0.5 * (afHash(k) + afHash(k + sign(c))), c * c);
+    y += a * sqrt(max(1.0 - c * c * 0.94, 0.0)) * (0.45 + 0.55 * m);
+    x *= 2.6; a *= 0.24;
+  }
+  return y;
+}
+vec3 afterlightView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0], S1 = u_style[1], S2 = u_style[2], S4 = u_style[4], S5 = u_style[5], S6 = u_style[6], S7 = u_style[7], S8 = u_style[8];
+  int lay = int(S0.x + 0.5);
+  float size = max(S0.y, 0.05), w = max(S0.z, 0.05), sh = 0.003 + 0.018 * S0.w;
+  // In a wide picture the planet grows and the others stretch, so that each fills it.
+  vec2 sky = p;
+  float wide = max(u_aspect / 0.8, 1.0);
+  if (lay == 0) p /= pow(wide, 0.5);
+  else p = vec2(p.x / pow(wide, lay == 6 ? 0.5 : lay == 5 ? 0.7 : lay == 1 || lay == 4 ? 0.95 : 0.75), p.y / (lay == 1 || lay == 2 || lay == 4 ? pow(wide, 0.12) : 1.0));
+  // Where each scene sits by itself: its place, its lean and how flat it is (the settings move it from there).
+  vec2 c = lay == 0 ? vec2(-0.53, -0.01) : lay == 1 ? vec2(0.58, 0.14) : lay == 4 ? vec2(0.078, -0.055) : lay == 5 ? vec2(0.0, -0.038) : lay == 6 ? vec2(0.0, 0.02) : lay == 7 ? vec2(0.1, 0.0) : vec2(0.0);
+  float tilt = S1.z + (lay == 1 ? 0.8727 : lay == 6 ? -0.2793 : lay == 7 ? 1.2915 : 0.0);
+  float squash = max(S1.w, 0.05) * (lay == 1 ? 0.61 : 1.0);
+  c = vec2(c.x * min(u_aspect, lay == 1 ? 0.64 : 1.0) + (S1.x - 0.5) * min(u_aspect, 1.0), c.y + S1.y - 0.5);
+  float ph = u_style[3].y;
+  float fl = S6.x;
+  float px = 1.0 / u_res.y;
+  float cor = S2.y, warm = S2.z, acc = S2.w, haze = S4.x, ember = S8.x;
+  float bend = S7.x, echo = S7.w;
+  for (int i = 0; i < 8; i++) afC[i] = linToSrgb(gradAt(curveAt(wrapT(float(i) / 7.0 + u_offset), 2.0)));
+  vec3 col = afC[0];
+  vec3 dark = col;
+  float hide = 0.0;
+  vec4 A = vec4(0.0), B = vec4(0.0);
+  vec2 g;
+  if (lay == 0) {
+    // Planet: the lit edge of a great dark ball, its light falling inward in bands.
+    vec2 q = p - c;
+    float R = 0.49 * size * (1.0 + 0.006 * fl * sin(ph));
+    float r = length(q);
+    float a = atan(q.y, q.x);
+    float wv = 1.0 + fl * (0.1 * sin(a * 2.0 + ph) + 0.05 * sin(a * 3.0 - ph)) * smoothstep(0.0, 0.7, r / R);
+    // (Rounded off at the heart, where a plain distance would come to a point.)
+    float d = R * (1.0308 - sqrt(r * r / (R * R) + 0.0625)) / w;
+    float s = sh / 0.012;
+    float br = mix(1.0, smoothstep(-0.35, 0.75, dot(q, vec2(cos(tilt), sin(tilt))) / R), S8.y);
+    float in0 = afRamp(d - 0.003, 0.006 * s);
+    A.x = br * in0 * afFall(d - 0.13 * wv, 0.2 * wv);
+    A.y = br * in0 * 0.95 * afFall(d - 0.055 * wv, 0.14 * wv) * smoothstep(0.012, 0.03, d);
+    A.z = br * cor * afBump(d - 0.024, 0.0105 * s, 0.021 * s);
+    A.w = br * warm * 0.92 * afBump(d - 0.05, 0.016, 0.022 * wv);
+    B.x = br * ember * 0.8 * afBump(d - 0.002, 0.006 * s, 0.005 * s) * smoothstep(-0.2, 1.0, q.y / R);
+    B.y = br * acc * 0.6 * afBump(d - 0.012, 0.005 * s, 0.006 * s);
+    B.z = haze * (d < 0.0 ? echo * br * afFall(-d, 0.22) : br * in0 * afFall(d - 0.17 * wv, 0.22 * wv));
+    hide = in0;
+    col = afPaint(col, A, B);
+  } else if (lay == 1) {
+    // Eclipse: a dark hollow with the light outside it, warm where it opens below and green above.
+    vec2 o = p - c;
+    vec2 q = rot(-tilt) * o;
+    float sq = squash;
+    float R = 0.36 * size * (1.0 + 0.01 * fl * sin(ph));
+    vec2 e = vec2(q.x, q.y / sq);
+    float f = length(e);
+    float d = (f - R) * f / max(length(vec2(q.x, q.y / (sq * sq))), 1e-4);
+    // (How far round from its near side, up or down.)
+    float u = atan(-o.y, -o.x) + 0.05 * fl * sin(ph);
+    u = mix(u, (u - 0.33) * 1.6, echo);
+    float dn = smoothstep(-0.05, -1.15, u), up = smoothstep(0.55, 1.45, u), top = smoothstep(-0.15, 0.7, u);
+    float br = smoothstep(2.9, 1.5, abs(u));
+    float wo = w * (1.0 + 0.1 * fl * sin(u * 2.0 - ph));
+    float s = sh * (1.0 + 0.5 * up + 1.2 * dn * bend);
+    float inn = afRamp(-d, s) * smoothstep(0.02, 0.4, f / R);
+    float out0 = 1.0 - afRamp(-d, s);
+    float open = dn * bend;
+    B.z = haze * out0 * (1.0 - smoothstep(-0.12, 0.42, p.y + 0.25 * o.x + 0.12)) * (0.72 + 0.28 * sin(p.x * 2.6 + p.y * 3.4 + 0.5 * sin(ph)));
+    B.z = max(B.z, br * haze * (0.95 - 0.55 * echo) * inn * afFall(-d - 0.05 * open, 0.13 * w));
+    float d1 = max(d, 0.0);
+    A.x = br * out0 * (1.0 - 0.92 * open) * afFall(d1, mix(0.36, 0.1, echo) * wo) * (1.0 - 0.7 * echo * top);
+    A.y = br * out0 * (1.0 - 0.8 * open) * afFall(d1, mix(0.24, 0.05, echo) * wo) * (1.0 - 0.5 * echo * top);
+    A.z = br * cor * (1.0 - 0.45 * echo * top) * afBump(d - 0.5 * s - 0.018 * open, 1.1 * s + 0.014 * open, 1.5 * s + 0.02 * open) * (1.0 - 0.6 * up * min(acc, 1.0) * (1.0 - echo)) * mix(1.0, smoothstep(-1.7, -0.3, u), echo);
+    A.w = (1.0 - smoothstep(-0.12, 0.6, o.x / R)) * smoothstep(0.02, 0.16, o.y / R + 0.3 * echo + 0.25) * warm * (0.15 + 0.85 * smoothstep(0.35, -0.6, u)) * smoothstep(0.2, 0.7, f / R) * afBump(-d - 0.9 * s - 0.05 * open * w, 1.3 * s + 0.05 * open, 1.3 * s + 0.058 * open * w) * mix(1.0, smoothstep(-2.3, -0.6, u), echo);
+    B.x = br * ember * max(open * afBump(d - 0.07 * w, 0.045 * w, 0.05 * w), 0.3 * dn * smoothstep(0.2, 0.7, f / R) * (1.0 - smoothstep(-0.12, 0.5, o.x / R)) * afBump(-d - 2.0 * s - 0.12 * open * w, 1.4 * s + 0.02 * open, 1.4 * s + 0.025 * open * w));
+    B.x = max(B.x, br * ember * 0.26 * (1.0 - echo) * smoothstep(0.2, 1.2, u) * out0 * afBump(d - 0.16 * w, 0.07 * w, 0.12 * w));
+    B.y = br * acc * up * (1.0 - echo) * afBump(-d - 1.2 * s, 2.2 * s, 0.034 * w + s);
+    if (echo > 0.0) {
+      // A second sheet of light, farther out, that opens away from the first; and the glow over the far end.
+      float d2 = d / (w * mix(0.28, 1.0, smoothstep(0.45, -0.7, u)));
+      float l2 = echo * smoothstep(0.5, 0.2, u) * smoothstep(-1.5, -0.25, u) * smoothstep(0.0, 0.03, d);
+      B.y = max(B.y, l2 * acc * 0.95 * afBump(d2 - 0.1, 0.035, 0.035));
+      A.x = max(A.x, l2 * 0.85 * afBump(d2 - 0.15, 0.1, 0.14));
+      A.y = max(A.y, l2 * 0.9 * afBump(d2 - 0.17, 0.045, 0.065));
+      float gl = echo * br * top * out0;
+      B.x = max(B.x, ember * gl * 0.95 * afFall(d1, 0.12 * w) * smoothstep(2.6, 0.6, u));
+      A.w = max(A.w, warm * gl * 0.85 * afFall(d1, 0.045 * w));
+    }
+    hide = 0.0;
+    col = afPaint(col, A, B);
+  } else if (lay == 2) {
+    // Swirl: arms of light that meet in a point, each a wide fan with one sharp edge.
+    vec2 q = p - c;
+    float r = length(q) / size;
+    float n = max(floor(S7.y + 0.5), 1.0);
+    float seg = TAU / n;
+    float th = -atan(q.y, q.x) - tilt - 1.02 + bend * 1.95 * (1.0 - exp(-r * 1.1)) + 0.09 * fl * sin(ph) + 0.05 * fl * sin(ph + r * 7.0);
+    // a runs from the sharp edge (0) into the fan.
+    float a = mod(th + 0.22 * seg, seg) - 0.22 * seg;
+    float k = floor((th + 0.22 * seg) / seg);
+    float odd = mod(n, 2.0) < 0.5 ? mod(k + 4.0, 2.0) : 0.5;
+    float end = 1.0 - smoothstep(0.5 * seg, 0.76 * seg, a);
+    float fan = min(w, 0.72 * seg / 1.25) * (1.25 - 0.6 * smoothstep(0.0, 0.5, r)) * (1.0 + 0.08 * fl * sin(ph + 1.0));
+    float x = a * r;
+    float s = sh * (0.25 + 1.5 * smoothstep(0.0, 0.3, r));
+    float far = 1.0 - smoothstep(0.34, 0.75, r);
+    float in0 = smoothstep(-s, s, x);
+    float u = max(a, 0.0) / fan;
+    A.x = in0 * far * afFall(u - 0.12, 0.95);
+    A.y = in0 * far * 0.95 * afFall(u, 0.72);
+    float tip = exp(-pow(r / 0.024, 1.5));
+    A.z = cor * max(tip, 0.55 * far * afBump(x - 0.4 * s, 0.9 * s, 1.3 * s + 0.02 * r) * exp(-r / 0.12));
+    A.w = warm * max(0.9 * far * afBump(x - 0.3 * s, 0.9 * s, 1.1 * s), 0.8 * odd * end * afBump(a - fan * 1.06, 0.22, 0.2) * smoothstep(0.004, 0.03, r) * afFall(r, 0.12));
+    B.x = ember * end * (0.25 + 0.75 * odd) * afBump(a - fan * 1.25, 0.26, 0.24) * smoothstep(0.006, 0.05, r) * afFall(r, 0.19);
+    float edge = smoothstep(-0.22 * seg, -0.1 * seg, a);
+    B.y = acc * 0.8 * far * edge * afBump(-x - 1.1 * s, 0.9 * s, 1.1 * s + 0.02 * r) * smoothstep(0.03, 0.14, r);
+    A.x = max(A.x, 0.5 * far * edge * (1.0 - in0) * afFall(-x, 0.09) * smoothstep(0.02, 0.2, r));
+    // (A warm shadow under the second arm, and a breath of color round the whole.)
+    B.z = haze * (1.0 - smoothstep(0.1, 0.55, r)) * 0.7;
+    col = afPaint(col, A, B);
+    col = max(col, mix(col, afC[6], ember * 0.14 * odd * end * afBump(a - fan * 1.5, 0.5, 0.5) * afFall(r, 0.6)));
+  } else if (lay == 3) {
+    // Ridges: folded sheets of light, one under another.
+    vec2 q = rot(-tilt) * (p - c) / size;
+    float n = clamp(floor(S7.y + 0.5), 1.0, 5.0);
+    B.z = haze * (0.35 + 0.3 * sin(q.x * 3.0 + q.y * 4.0 + 1.0) + 0.25 * smoothstep(0.1, 0.5, q.y));
+    col = afPaint(col, A, B);
+    for (int i = 4; i >= 0; i--) {
+      float fi = float(i);
+      if (fi >= n) continue;
+      float h1 = afHash(fi * 3.7 + 1.0), h2 = afHash(fi * 7.3 + 2.0), h3 = afHash(fi * 5.9 + 4.0);
+      float fr = (1.0 + 0.2 * h1 + (q.x < -0.1 ? -1.5 * (q.x + 0.1) : 0.0)) / max(squash, 0.1);
+      float a = PI * (q.x * fr + 0.1 - 0.13 * fi + 0.06 * (h2 - 0.5)) + 0.14 * fl * sin(ph + fi * 1.9);
+      float sf = 0.05 + 0.3 * bend + 0.12 * fi;
+      float sn = sin(a);
+      float root = sqrt(sf * sf + sn * sn);
+      float amp = S7.z * (0.25 - 0.05 * fi) * (1.0 + 0.08 * fl * sin(ph + 2.0 + fi));
+      float y0 = fi * 0.29 - 0.16 + 0.012 * fl * sin(ph + 1.0 + fi * 2.1) + 0.02 * fl * sin(q.x * 4.0 + fi * 2.0 + ph);
+      float y = q.y - amp * (root - sf) - y0 - 0.03 * q.x;
+      float sl = amp * sn * cos(a) / root * PI * fr + 0.03;
+      float d = y / sqrt(1.0 + sl * sl);
+      bool sheet = mod(fi, 2.0) < 0.5;
+      float wide = smoothstep(-0.15, 0.1, q.x + 0.03 * fl * sin(ph + 1.0));
+      // How thick the sheet is along its length: pinched, then open.
+      float th = sheet ? w * (0.04 + 0.075 * smoothstep(-0.24, 0.1, q.x + 0.04 * fl * sin(ph)) * smoothstep(0.85, 0.25, q.x)) : w * (0.014 + 0.01 * h1);
+      float e = th - d;
+      float lit = (1.0 - 0.1 * fi) * (1.0 + 0.06 * fl * sin(ph + q.x * 5.0 + fi));
+      float s = sh;
+      float in0 = afRamp(d, s) * afRamp(e, s * 1.5);
+      float under = 1.0 - afRamp(e, s * 1.5);
+      A = vec4(0.0); B = vec4(0.0);
+      A.x = lit * max(in0, 0.35 * (1.0 - afRamp(d, s)) * afFall(-d, 0.03));
+      A.y = lit * in0 * clamp(afFall(d, mix(0.75, 0.3, wide) * th + 0.01) + afFall(e, mix(0.8, 0.45, wide) * th + 0.012), 0.0, 1.0) * mix(0.95, 0.85, wide);
+      A.z = lit * cor * max(0.95 * afBump(d - s * 0.9, s * 0.8, s * 2.2), 0.97 * afBump(e - s * 1.1, s * 1.3, s * 1.8 + mix(0.32, 0.12, wide) * th));
+      A.w = lit * warm * max((sheet ? 0.85 : 0.0) * afBump(-d - s * 0.2, s * 0.7, s * 0.7), 0.95 * afBump(-e - s * 0.9, s * 1.1, (0.01 + 0.012 * (sheet ? 0.3 : 1.0) + 0.004 * h3) * w));
+      B.x = lit * ember * under * exp(-pow(max(-e - s * 1.5, 0.0) / ((sheet ? 0.03 : 0.036) * w), 1.2));
+      B.y = lit * acc * in0 * 0.35 * afBump(d - th * 0.5, th * 0.25 + s, th * 0.25 + s);
+      // A fold inside the first sheet.
+      if (i == 0 && echo > 0.0) {
+        float f = d - th * (0.4 + 0.06 * sin(q.x * 7.0 + ph));
+        float fd = smoothstep(0.16, -0.06, q.x) * smoothstep(-0.35, -0.16, q.x);
+        A.w = max(A.w, echo * warm * 0.75 * in0 * fd * afBump(f, 0.006, 0.012));
+        A.z = max(A.z, echo * 0.6 * in0 * smoothstep(0.24, -0.1, q.x) * afBump(f - 0.024, 0.012, 0.03));
+      }
+      col = afPaint(col, A, B);
+    }
+  } else if (lay == 4) {
+    // Crossing: two great curves that touch, and the warm light that escapes between them.
+    vec2 q = rot(-tilt) * (p - c) / size;
+    float R1 = 0.297 * (1.0 + 0.01 * fl * sin(ph)), R2 = 1.1;
+    vec2 k1 = normalize(vec2(-0.289, 0.075 + 0.01 * fl * sin(ph + 1.0))) * R1;
+    vec2 k2 = normalize(vec2(-0.837, 0.713 + 0.03 * fl * sin(ph + 2.0))) * mix(R2, 0.5, clamp(bend, 0.0, 1.0));
+    float d1 = R1 - length(q - k1), d2 = length(k2) - length(q - k2);
+    float r = length(q);
+    float an = atan(q.y, -q.x) + 0.05 * fl * sin(ph);
+    float s = sh;
+    B.z = haze * afFall(r, 0.6) * 0.5;
+    col = afPaint(col, A, B);
+    // The lower curve.
+    float low = smoothstep(-0.02, 0.06, q.y);
+    float l2 = low * (1.0 - smoothstep(0.35, 0.95, r)) * smoothstep(-0.34, -0.06, q.x + 0.25 * q.y);
+    float in2 = afRamp(d2, s);
+    float w2 = 0.24 * w * (1.0 + 0.1 * fl * sin(ph + q.y * 5.0));
+    A = vec4(0.0); B = vec4(0.0);
+    A.x = l2 * max(in2 * afFall(d2 - 0.02, w2) , 0.5 * (1.0 - in2) * afFall(-d2, 0.05 * w)) * smoothstep(0.0, 0.12, r);
+    A.y = l2 * in2 * 0.92 * afFall(d2 - 0.01, 0.62 * w2) * smoothstep(0.03, 0.2, r);
+    A.z = l2 * cor * 0.8 * afBump(d2 - 0.6 * s, 0.8 * s, 1.4 * s) * smoothstep(0.05, 0.25, r);
+    A.w = l2 * warm * 0.95 * afBump(d2 - 0.016, 0.012, 0.045) * afFall(r, 0.27);
+    B.x = l2 * ember * afBump(d2 - 0.004, 0.011 + s * 0.4, 0.016) * afFall(r, 0.34);
+    col = afPaint(col, A, B);
+    // The upper curve.
+    float l1 = (1.0 + 0.05 * fl * sin(ph - q.y * 6.0)) * (1.0 - smoothstep(0.5, 0.86, an));
+    l1 *= smoothstep(-2.9, -1.9, an) * smoothstep(-0.66, -0.3, q.x);
+    float in1 = afRamp(d1, s);
+    float nr = smoothstep(-0.34, 0.0, q.x);
+    float w1 = (0.17 + 0.17 * nr) * w;
+    A = vec4(0.0); B = vec4(0.0);
+    A.x = l1 * max(in1 * afFall(d1 - 0.015, w1), 0.95 * (1.0 - in1) * afFall(-d1, (0.025 + 0.075 * nr * nr) * w) * smoothstep(0.02, -0.03, q.y));
+    A.y = l1 * max(in1 * 0.92 * afFall(d1, 0.72 * w1), 0.5 * (1.0 - in1) * afFall(-d1, 0.035 * w) * nr * smoothstep(0.02, -0.03, q.y));
+    A.z = l1 * cor * 0.85 * afBump(d1 - 0.5 * s, 0.8 * s, 1.6 * s + 0.02 * nr);
+    B.y = acc * 0.8 * l1 * afBump(-d1 - 0.012, 0.012, 0.016) * afFall(r, 0.09) * smoothstep(0.02, -0.02, q.y);
+    col = afPaint(col, A, B);
+    // The warm fan, from the point where they touch: gold on its upper side, red on its lower one.
+    float fan = afBump(an - 0.82, 0.24, 0.36) * afFall(r - 0.05, 0.38 * w) * smoothstep(-0.004, 0.03, q.y);
+    vec3 fc = mix(afC[5], afC[6], smoothstep(0.72, 1.2, an + 0.9 * r));
+    col = mix(col, fc, clamp(fan * 1.05 * max(warm, ember), 0.0, 1.0));
+    vec2 v = vec2(q.x - 0.003, q.y - 0.008);
+    col = mix(col, afC[5], clamp(warm * 0.9 * exp(-v.x * v.x / 0.00014 - v.y * v.y / 0.0016), 0.0, 1.0));
+    col = mix(col, afC[4], clamp(cor * 0.7 * exp(-v.x * v.x / 0.00005 - v.y * v.y / 0.0006), 0.0, 1.0));
+  } else if (lay == 5) {
+    // Tide: a river of light on a dark sea, under a star at dusk.
+    float t = p.y - c.y;
+    vec2 m = p - vec2(c.x, c.y);
+    B.z = haze * afFall(-t - 0.03, 0.32) * exp(-m.x * m.x * 1.6) * (0.12 + 0.88 * smoothstep(0.016, -0.012, t + 0.004 * sin(p.x * 9.0)));
+    col = afPaint(col, A, B);
+    if (t > 0.0) {
+      // The river winds toward the eye: quick and thin far off, slow and wide near.
+      float z = t / size;
+      float ps = z < 0.175 ? 9.0 * (log(z + 0.012) + 1.99) + 0.31 : PI + (z - 0.175) * 9.5;
+      ps -= (0.16 + 0.1 * sin(ph + z * 5.0)) * fl * sin(ph + z * 4.0);
+      float amp = bend * (z < 0.2 ? 0.045 + 0.85 * z : 0.215 + 0.1 * (z - 0.2));
+      float mid = c.x - 0.02 + 0.06 * smoothstep(0.0, 0.16, z) + 0.006 * fl * sin(ph + z * 9.0);
+      float xc = mid + amp * cos(ps);
+      // Where it runs to the right it faces the light; on the way back it is in the shade.
+      float face = smoothstep(-0.25, 0.75, -sin(ps));
+      float near = smoothstep(0.15, 0.28, z);
+      float lit = mix(mix(0.32, 0.05, near), 1.0, max(face, 0.9 * smoothstep(0.3, 0.42, z))) * smoothstep(0.0, 0.006, t);
+      float wd = w * (0.05 + 0.25 * z);
+      float x = (p.x - xc) / wd;
+      float sf = mix(0.75, 1.0, near);
+      float cool = mix(1.0, 0.9, near);
+      A = vec4(0.0); B = vec4(0.0);
+      B.x = ember * lit * afBump(x + 0.95, 0.38 * sf, 0.55);
+      A.w = warm * lit * afBump(x + 0.5, 0.45 * sf, 0.55);
+      A.z = cor * lit * 0.9 * afBump(x - 0.12, 0.42, 0.5);
+      A.y = lit * 0.9 * afBump(x - 0.75, 0.5, 0.45);
+      A.x = lit * cool * afBump(x - 1.25, 0.55, 0.65);
+      // (The green where it turns, over the shaded side.)
+      float turn = smoothstep(0.14, 0.2, z) * smoothstep(0.36, 0.2, z);
+      B.y = acc * max(0.75 * turn * afBump(x - 1.5, 0.8, 0.7), 0.35 * lit * (1.0 - near) * afBump(x + 1.1, 0.3, 0.3));
+      A.y = max(A.y, 0.0);
+      // A faint shine on the swells either side.
+      B.z = haze * 0.35 * (0.5 + 0.5 * sin(ps + 0.8)) * afFall(z, 0.35);
+      col = afPaint(col, A, B);
+    }
+  } else if (lay == 6) {
+    // Cloudbreak: lit clouds over the night, a spectrum caught along their tops.
+    vec2 q = rot(-tilt) * (p - c) / size;
+    B.z = haze * 0.9 * afFall(-(q.y + 0.13), 0.24);
+    col = afPaint(col, A, B);
+    float qx = q.x * min(1.0, 0.62 / u_aspect);
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float fr = 2.3 - 0.35 * fi;
+      float sd = S4.w + fi * 7.0 + 0.5;
+      float mv = 0.05 * fl * sin(ph + fi * 2.0);
+      float e0 = afHeap(q.x * fr + mv, sd);
+      float top = 0.155 * fi - 0.13 - S7.z * 0.1 * (e0 - 0.75) + 0.05 * sin(q.x * (4.0 + fi) + 2.0 + fi * 2.2 + 0.25 * fl * sin(ph + fi)) + 0.12 * fi * q.x * bend;
+      vec2 nq = vec2(q.x * 7.0 + fi * 9.0, q.y * 7.0);
+      float nz = psrd(nq, ph + fi, g) * 0.012 + psrd(nq * 2.3 + 4.0, ph + fi * 2.0, g) * 0.005;
+      float d = q.y - top + nz * (1.0 + S0.w);
+      float s = sh * (1.8 + 0.5 * fi);
+      float in0 = smoothstep(-s, s * 1.5, d);
+      float side = smoothstep(-0.2, 0.26, qx + 0.05 * fl * sin(ph + fi));
+      float d1 = max(d, 0.0);
+      // White on top, then blue, then the shade (deeper toward the far side).
+      float deep = clamp(d1 / (0.5 * w) * (0.45 + 1.1 * side) + 0.16 * side * fi, 0.0, 1.0);
+      vec3 cc = mix(afC[4], afC[3], smoothstep(0.0, 0.42, deep));
+      cc = mix(cc, afC[2], smoothstep(0.25, 0.75, deep));
+      cc = mix(cc, afC[1], smoothstep(0.55, 1.0, deep) * 0.85);
+      if (i == 0) {
+        // The spectrum: green at the edge, gold, then red, strongest on the far side; a flare on the near one.
+        float k = d / (0.19 * w);
+        vec3 sp = mix(afC[7], mix(afC[5], afC[4], 0.35), smoothstep(0.0, 0.4, k));
+        sp = mix(sp, afC[5], smoothstep(0.3, 0.62, k + 0.5 * side - 0.25));
+        sp = mix(sp, afC[6], smoothstep(0.5, 1.05, k + 0.7 * smoothstep(0.1, 0.3, qx)));
+        float am = clamp(max(acc, max(warm, ember)), 0.0, 1.0);
+        cc = mix(cc, sp, am * smoothstep(-0.16, 0.06, qx + 0.04 * fl * sin(ph)) * (1.0 - smoothstep(1.3, 2.4, k)));
+        cc = mix(cc, mix(afC[6], afC[4], 0.2), ember * 0.9 * afBump(qx + 0.14, 0.07, 0.05));
+        cc = mix(cc, mix(afC[5], afC[4], 0.6), warm * 0.8 * afBump(qx - 0.03, 0.08, 0.06));
+      } else if (i == 1) {
+        cc = mix(cc, mix(afC[5], afC[4], 0.72), warm * 0.8 * (1.0 - side) * afFall(d1, 0.16));
+        cc = mix(cc, mix(afC[6], afC[3], 0.55), ember * 0.55 * smoothstep(0.1, 0.3, qx) * afFall(d1, 0.1));
+      }
+      col = mix(col, cc, in0 * clamp(S2.x, 0.0, 1.0));
+      hide = max(hide, in0);
+    }
+  } else {
+    // Veil: a thread of warm light and the glow that falls away from one side of it.
+    vec2 q = rot(-tilt) * (p - c) / size;
+    float n = clamp(floor(S7.y + 0.5), 1.0, 4.0);
+    B.z = haze * (0.5 + 0.35 * sin(q.x * 2.2 - q.y * 3.1 + 0.6) + 0.2 * sin(q.y * 6.0 + 0.5 * sin(ph)));
+    col = afPaint(col, A, B);
+    for (int i = 3; i >= 0; i--) {
+      float fi = float(i);
+      if (fi >= n) continue;
+      float h1 = afHash(fi * 3.7 + 11.0), h2 = afHash(fi * 7.3 + 12.0);
+      float a = q.x * (3.4 + 1.4 * h1) + fi * 2.1 + 0.25 * fl * sin(ph + fi * 1.7);
+      float am = 0.12 * bend * (1.0 - 0.15 * fi);
+      float fq = 3.4 + 1.4 * h1;
+      float y = q.y - am * sin(a) - 0.04 * bend * sin(a * 1.9 + 1.0 + 0.3 * fl * sin(ph + 2.0)) - fi * 0.34 * S7.z + 0.01 * fl * sin(ph + fi);
+      float sl = am * cos(a) * fq + 0.076 * bend * cos(a * 1.9 + 1.0) * fq;
+      float d = y / sqrt(1.0 + sl * sl);
+      // (Thin and dim at its start; farther along it opens and burns.)
+      float amt = smoothstep(-0.32, 0.2, q.x + 0.05 * fl * sin(ph + 1.0 + fi));
+      float s = sh * (0.75 + 0.75 * amt);
+      float wd = w * (0.12 + 0.22 * amt);
+      A = vec4(0.0); B = vec4(0.0);
+      A.w = warm * (0.62 + 0.38 * amt) * afBump(d - 0.6 * s, 0.9 * s, 1.5 * s);
+      A.z = cor * afBump(d - 0.6 * s, 0.5 * s, 0.8 * s);
+      float in0 = afRamp(d - 0.5 * s, 1.5 * s);
+      B.x = ember * max(in0 * (0.1 + 0.9 * smoothstep(0.1, 0.65, amt)) * afFall(d - 0.03 * amt, wd), 0.9 * (1.0 - in0) * smoothstep(0.3, 1.0, amt) * afFall(-d, 0.12 * w));
+      A.y = in0 * (0.3 + 0.5 * amt) * afFall(d, 1.9 * wd) * (1.0 - B.x);
+      A.x = (1.0 - in0) * 0.7 * afFall(-d, 0.16 * w) * (1.0 - B.x);
+      B.y = acc * (1.0 - in0) * 0.35 * afFall(-d - 0.05, 0.4 * w) * (1.0 - amt);
+      col = afPaint(col, A, B);
+    }
+  }
+  float light = clamp(1.5 * max(max(col.r - dark.r, col.g - dark.g), col.b - dark.b), 0.0, 1.0);
+  // Stars where the sky is dark, and dust where the light falls.
+  float st = 0.0;
+  if (S4.y > 0.0) st += afStars(sky, S4.y, ph * max(floor(S6.z + 0.5), 0.0), px) * (1.0 - 0.95 * smoothstep(0.35, 0.95, light)) * (1.0 - clamp(hide, 0.0, 1.0));
+  if (S4.z > 0.0) st += S4.z * afDust(sky, ph, px) * (0.1 + 0.6 * light);
+  if (S5.x > 0.0) st += S5.x * (0.9 + 0.1 * sin(ph * max(floor(S6.z + 0.5), 0.0))) * afStar(sky - vec2((S5.y - 0.5) * u_aspect, S5.z - 0.5), 0.05 * max(S5.w, 0.05), px);
+  col = 1.0 - (1.0 - col) * (1.0 - clamp(st, 0.0, 1.0) * mix(vec3(1.0), afC[4], 0.5));
+  tv = clamp(dot(col, vec3(0.3, 0.55, 0.15)), 0.0, 1.0);
+  return srgbToLin(clamp(col, 0.0, 1.0));
+}
+
 // Flower blur: flowers photographed through a soft, moving lens (after the user's reference of
 // blurred cosmos and dahlias): layered petals round a warm center, curved stems, soft bokeh, on a
 // pale ground. The flowers are drawn soft here; Distort's blur and motion blur (line, zoom or spin)
@@ -6104,6 +6529,10 @@ void main() {
 #if !defined(STYLE_ONLY) || STYLE_ONLY == 30
   } else if (u_mode == 30) {
     col = stormView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 31
+  } else if (u_mode == 31) {
+    col = afterlightView(p, tv);
 #endif
 #endif
   } else {
@@ -9535,6 +9964,16 @@ void main() {
       S.set([k.moonX ?? 0.5, k.moonY ?? 0.3, k.swirl || 0, k.shafts || 0], 36);
       S.set([k.funnel || 0, k.funnelX ?? 0.5, k.live ?? 1, 0], 40);
       S[15] = k.writhe ?? 0.3;
+    } else if (mode === 'afterlight' && st.afterlight) {
+      const k = st.afterlight;
+      S.set([R.AFTERLIGHT_LAYOUTS[k.layout] ?? 0, k.size ?? 1, k.spread ?? 1, k.softness ?? 0.5], 0);
+      S.set([k.cx ?? 0.5, k.cy ?? 0.5, (k.tilt || 0) * rad, k.squash ?? 1], 4);
+      S.set([k.light ?? 1, k.core ?? 1, k.warm ?? 1, k.accent ?? 1], 8);
+      S.set([k.haze ?? 0.5, k.stars || 0, k.dust || 0, k.seed ?? 3], 16);
+      S.set([k.star || 0, k.starX ?? 0.5, k.starY ?? 0.3, k.starSize ?? 1], 20);
+      S.set([k.flow ?? 1, 0, cyc(k.twinkle), 0], 24);
+      S.set([k.bend ?? 1, Math.round(k.count ?? 2), k.height ?? 1, k.echo || 0], 28);
+      S.set([k.ember ?? 1, k.sweep || 0, 0, 0], 32);
     } else if (mode === 'linefield' && st.linefield) {
       const k = st.linefield;
       S.set([R.LINEFIELD_LAYOUTS[k.layout] ?? 0, k.cell ?? 22, k.length ?? 0.75, k.weight ?? 2.2], 0);
