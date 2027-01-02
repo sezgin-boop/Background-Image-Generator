@@ -8156,7 +8156,7 @@ export const AFTERBLOOM_PRESETS = [
   // Flowers pressed behind a cold wet window.
   afterbloomPreset('ab-rain-window', 'Rain Window', ['#0c2529', '#e6dacc', '#a6aaa2', '#3f8486', '#a5222a', '#faecda', '#dd6c42', '#b0aca4'], { layout: 'rain', drops: 0.8 }, { grain: 0.08, glow: 0.15, from: 0.8 }),
   // White crocuses in mint and lilac air.
-  afterbloomPreset('ab-mint-crocus', 'Mint Crocus', ['#1c1a2e', '#c9f0e2', '#5f7fa0', '#d9c2ff', '#8fb8ff', '#f4ffe8', '#b48cff', '#3f5a58'], { layout: 'dusk', flower: 'crocus', size: 1.25, cx: 0.56, cy: 0.52, bloom: 1.3, seed: 9, pro: true }),
+  afterbloomPreset('ab-mint-crocus', 'Mint Crocus', ['#1c1a2e', '#c9f0e2', '#5f7fa0', '#d9c2ff', '#8fb8ff', '#f4ffe8', '#b48cff', '#3f5a58'], { layout: 'dusk', flower: 'crocus', size: 1.25, cx: 0.56, cy: 0.52, bloom: 1.3, seed: 9 }, { pro: true }),
   // Peach chrysanthemums on a warm morning.
   afterbloomPreset('ab-peach-morning', 'Peach Morning', ['#5a3038', '#ffe3cf', '#e2a294', '#fff0e6', '#ff9a86', '#fff6df', '#ffb25c', '#7a7350'], { layout: 'prism', flower: 'mum', bloom: 1.2, seed: 12, turn: 30 }, { glow: 0.5, from: 0.65, tags: ['light'] }),
   // Rose windflowers in the prism.
