@@ -8156,23 +8156,23 @@ export const AFTERBLOOM_PRESETS = [
   // Flowers pressed behind a cold wet window.
   afterbloomPreset('ab-rain-window', 'Rain Window', ['#0c2529', '#e6dacc', '#a6aaa2', '#3f8486', '#a5222a', '#faecda', '#dd6c42', '#b0aca4'], { layout: 'rain', drops: 0.8 }, { grain: 0.08, glow: 0.15, from: 0.8 }),
   // White crocuses in mint and lilac air.
-  afterbloomPreset('ab-mint-crocus', 'Mint Crocus', ['#1c1a2e', '#c9f0e2', '#5f7fa0', '#d9c2ff', '#8fb8ff', '#f4ffe8', '#b48cff', '#3f5a58'], { layout: 'dusk', flower: 'crocus', size: 1.25, cx: 0.56, cy: 0.52, bloom: 1.3, seed: 9 }),
+  afterbloomPreset('ab-mint-crocus', 'Mint Crocus', ['#1c1a2e', '#c9f0e2', '#5f7fa0', '#d9c2ff', '#8fb8ff', '#f4ffe8', '#b48cff', '#3f5a58'], { layout: 'dusk', flower: 'crocus', size: 1.25, cx: 0.56, cy: 0.52, bloom: 1.3, seed: 9, pro: true }),
   // Peach chrysanthemums on a warm morning.
   afterbloomPreset('ab-peach-morning', 'Peach Morning', ['#5a3038', '#ffe3cf', '#e2a294', '#fff0e6', '#ff9a86', '#fff6df', '#ffb25c', '#7a7350'], { layout: 'prism', flower: 'mum', bloom: 1.2, seed: 12, turn: 30 }, { glow: 0.5, from: 0.65, tags: ['light'] }),
   // Rose windflowers in the prism.
-  afterbloomPreset('ab-rose-prism', 'Rose Prism', ['#1d0f22', '#f2b8d0', '#5c2f78', '#ff9cb8', '#c48cf0', '#fff0e0', '#ffc24a', '#5a7a58'], { layout: 'prism', flower: 'anemone', camera: 1.6, fringe: 1.6 }, { glow: 0.6, from: 0.6 }),
+  afterbloomPreset('ab-rose-prism', 'Rose Prism', ['#1d0f22', '#f2b8d0', '#5c2f78', '#ff9cb8', '#c48cf0', '#fff0e0', '#ffc24a', '#5a7a58'], { layout: 'prism', flower: 'anemone', camera: 1.6, fringe: 1.6 }, { glow: 0.6, from: 0.6, pro: true }),
   // White orchids, gold light, a dark room.
-  afterbloomPreset('ab-gold-orchid', 'Gold Orchid', ['#0e0b08', '#a89878', '#3a2f20', '#f0e6d8', '#ffdcae', '#fff0cc', '#e89a30', '#7a4a22'], { layout: 'orchid', bloom: 1.2, seed: 5, turn: -20 }, { glow: 0.45, from: 0.65, tags: ['dark'] }),
+  afterbloomPreset('ab-gold-orchid', 'Gold Orchid', ['#0e0b08', '#a89878', '#3a2f20', '#f0e6d8', '#ffdcae', '#fff0cc', '#e89a30', '#7a4a22'], { layout: 'orchid', bloom: 1.2, seed: 5, turn: -20 }, { glow: 0.45, from: 0.65, tags: ['dark'], pro: true }),
   // A daisy under the moon, its petals full of night.
   afterbloomPreset('ab-moon-daisy', 'Moon Daisy', ['#04060f', '#0c1738', '#2a4474', '#dfe8ff', '#8fa8e8', '#fff6e0', '#f0c860', '#24382f'], { layout: 'glass', flower: 'daisy', dust: 1.1, bloom: 1.3, cy: 0.53 }, { grain: 0.2, glow: 0.5, from: 0.6, tags: ['dark'] }),
   // A slope of pink windflowers under a pale sky.
   afterbloomPreset('ab-sakura-hill', 'Sakura Hill', ['#2c1a2a', '#cfe6f6', '#fbd6e4', '#ff9ec0', '#ffd8e6', '#fff6f2', '#e6a0e0', '#6a7a5a'], { layout: 'hillside', flower: 'anemone', seed: 14, bloom: 1.2 }, { glow: 0.35, from: 0.7, tags: ['light'] }),
   // A lilac crocus on old film, sunset behind it.
-  afterbloomPreset('ab-sunset-crocus', 'Sunset Crocus', ['#1a0a24', '#5a2470', '#f08a70', '#ecd2ff', '#ff9ac0', '#ffc46a', '#ff8a2a', '#8a6a4a'], { layout: 'memory', flower: 'crocus', focus: 0.8, bloom: 1.3, size: 1.45, cy: 0.63 }, { glow: 0.45, from: 0.55 }),
+  afterbloomPreset('ab-sunset-crocus', 'Sunset Crocus', ['#1a0a24', '#5a2470', '#f08a70', '#ecd2ff', '#ff9ac0', '#ffc46a', '#ff8a2a', '#8a6a4a'], { layout: 'memory', flower: 'crocus', focus: 0.8, bloom: 1.3, size: 1.45, cy: 0.63 }, { glow: 0.45, from: 0.55, pro: true }),
   // Rose quartz petals.
-  afterbloomPreset('ab-rose-quartz', 'Rose Quartz', ['#4a1f34', '#f6c4d4', '#b06a8a', '#fff0f4', '#e8a0bc', '#ffffff', '#ffb070', '#a890ff'], { layout: 'crystal', seed: 21, flower: 'anemone' }, { grain: 0.1, glow: 0.45, from: 0.7 }),
+  afterbloomPreset('ab-rose-quartz', 'Rose Quartz', ['#4a1f34', '#f6c4d4', '#b06a8a', '#fff0f4', '#e8a0bc', '#ffffff', '#ffb070', '#a890ff'], { layout: 'crystal', seed: 21, flower: 'anemone' }, { grain: 0.1, glow: 0.45, from: 0.7, pro: true }),
   // Violet flowers behind the rain.
-  afterbloomPreset('ab-violet-rain', 'Violet Rain', ['#100c22', '#b4b8e0', '#5a5c9a', '#7a5ce0', '#d04a9a', '#eee8ff', '#ff8ac0', '#a8a4d0'], { layout: 'rain', seed: 8, drops: 1 }, { grain: 0.08, glow: 0.25, from: 0.7 }),
+  afterbloomPreset('ab-violet-rain', 'Violet Rain', ['#100c22', '#b4b8e0', '#5a5c9a', '#7a5ce0', '#d04a9a', '#eee8ff', '#ff8ac0', '#a8a4d0'], { layout: 'rain', seed: 8, drops: 1 }, { grain: 0.08, glow: 0.25, from: 0.7, pro: true }),
 ];
 SCENE_PRESETS.push(...AFTERBLOOM_PRESETS);
 
