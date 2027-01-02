@@ -238,6 +238,16 @@ await test('studio: an Afterbloom preset draws its real flowers, and swaps them'
   const far = (a, b) => a.reduce((t, v, i) => t + Math.abs(v - b[i]), 0) / a.length;
   if (far(own, none) < 8) throw new Error(`no flowers in the picture (${far(own, none).toFixed(1)})`);
   if (far(own, daisy) < 2) throw new Error(`daisies changed nothing (${far(own, daisy).toFixed(1)})`);
+  // An exported live page carries its flowers inside, and the code that hands them to the renderer.
+  const inside = await o.page.evaluate(async () => {
+    const { SCENE_PRESETS } = await import('/js/presets.js');
+    const { hydrate, clone } = await import('/js/state.js');
+    const { exportHTML } = await import('/js/export.js');
+    const r = await exportHTML(hydrate(clone(SCENE_PRESETS.find((p) => p.id === 'ab-dusk-garden').state)));
+    const html = typeof r === 'string' ? r : await (r.blob || r).text();
+    return [(html.match(/"img-pic-petals-[a-z]+":"data:image/g) || []).length, html.includes('M_frame.prepareFrame(r')];
+  });
+  if (inside[0] !== 2 || !inside[1]) throw new Error(`the live page lacks its flowers (${inside.join(', ')})`);
   return o;
 });
 

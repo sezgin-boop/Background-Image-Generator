@@ -704,7 +704,7 @@ function frameBundle() {
   return bundlePromise;
 }
 
-const needsFrameCode = (state) => (state.tracks?.length || 0) > 0 || (state.anim?.pace || 0) > 0 || !!state.image?.on || !!state.text?.on
+const needsFrameCode = (state) => (state.tracks?.length || 0) > 0 || (state.anim?.pace || 0) > 0 || !!state.image?.on || state.shape?.mode === 'garden' || !!state.text?.on
   || !!state.shadows?.items?.some((it) => it.type === 'picture' && it.asset);
 
 /** A single self-contained HTML file that plays the animated background full screen. */

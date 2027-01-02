@@ -9722,14 +9722,8 @@ void main() {
     return Renderer.gardenScene(k.layout, width / height, k.seed ?? 3, k.flower).pics.map((n) => `img-pic-petals-${n}`);
   }
 
-  /**
-   * Give the garden its petal maps (asset id -> picture, those that have loaded). A map's file holds
-   * the light of its petals, heart and green on the left and its outline on the right; here they
-   * become one layer of a texture, with ever softer copies for the blur.
-   */
-  setGardenPics(ids, get) {
-    const now = ids.map((id) => (get(id) ? id : '')).join();
-    if (this.gardenPics === now) return;
+  /** The texture of the petal maps, on unit 9 (left active). Empty until they come, so no flowers show. */
+  _gardenPicTexture() {
     const gl = this.gl;
     const S = 1024;
     gl.activeTexture(gl.TEXTURE9);
@@ -9744,6 +9738,19 @@ void main() {
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.gardenPicTex);
+  }
+
+  /**
+   * Give the garden its petal maps (asset id -> picture, those that have loaded). A map's file holds
+   * the light of its petals, heart and green on the left and its outline on the right; here they
+   * become one layer of a texture, with ever softer copies for the blur.
+   */
+  setGardenPics(ids, get) {
+    const now = ids.map((id) => (get(id) ? id : '')).join();
+    if (this.gardenPics === now) return;
+    const gl = this.gl;
+    const S = 1024;
+    this._gardenPicTexture();
     const had = (this.gardenPics || '').split(',');
     const c = document.createElement('canvas');
     c.width = S * 2;
@@ -10674,6 +10681,7 @@ void main() {
       const k = st.garden;
       const gl = this.gl;
       const scene = R.gardenScene(k.layout, aspect, k.seed ?? 3, k.flower);
+      this._gardenPicTexture();
       gl.activeTexture(gl.TEXTURE8);
       if (!this.gardenTex) {
         this.gardenTex = gl.createTexture();
