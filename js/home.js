@@ -5,6 +5,7 @@
 import { Renderer } from './renderer.js';
 import { renderFrame, frameReady } from './frame.js';
 import { SCENE_PRESETS, PRESET_CATEGORIES, NEW_PRESETS } from './presets.js';
+import { groupArt } from './ui/group-art.js';
 import { hydrate, clone } from './state.js';
 import { hueShifter } from './variations.js';
 import { animate, normalizeTracks } from './keyframes.js';
@@ -1448,13 +1449,14 @@ function setupGallery() {
   const hover = live(gallery, order[0], { active: false, paint: (src) => hoverCanvas.el && cover(hoverCanvas.el)(src) });
 
   const SHOWN_FIRST = 19;
-  const SHOWN_CATEGORIES = ['all', 'new', 'newyear', 'halftone', 'storm', 'dune', 'coast', 'holiday', 'flame', 'blooms', 'linefield', 'dither', 'analog', 'grunge', 'sheets', 'paper', 'longexp', 'cosmic', 'fluted', 'lightgrid', 'relief', 'ambience', 'black', 'garden-haze', 'folds', 'sea', 'petals', 'terra', 'waves', 'ocean', 'ink', 'rust', 'crimson', 'earth', 'jewel', 'sorbet', 'coastal', 'cafe', 'autumn', 'botanical', 'neutrals', 'y2k', 'everyday', 'clean', '3d', 'neon', 'aura', 'horizon', 'rings', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
+  const SHOWN_CATEGORIES = ['all', 'new', 'afterbloom', 'afterlight', 'newyear', 'halftone', 'storm', 'dune', 'coast', 'holiday', 'flame', 'blooms', 'linefield', 'dither', 'analog', 'grunge', 'sheets', 'paper', 'longexp', 'cosmic', 'fluted', 'lightgrid', 'relief', 'ambience', 'black', 'garden-haze', 'folds', 'sea', 'petals', 'terra', 'waves', 'ocean', 'ink', 'rust', 'crimson', 'earth', 'jewel', 'sorbet', 'coastal', 'cafe', 'autumn', 'botanical', 'neutrals', 'y2k', 'everyday', 'clean', '3d', 'neon', 'aura', 'horizon', 'rings', 'chromatic', 'space', 'glass', 'light', 'sparkle', 'thermal', 'moodboard'];
   const cats = PRESET_CATEGORIES.filter((c) => SHOWN_CATEGORIES.includes(c.id) && (c.id === 'all' || SCENE_PRESETS.some((p) => p.tags?.includes(c.id))));
   cats.forEach((c) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'filter';
     b.textContent = c.label;
+    groupArt(b, c.id);
     b.setAttribute('aria-pressed', String(c.id === filter));
     b.addEventListener('click', () => {
       filter = c.id;

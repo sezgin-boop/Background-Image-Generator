@@ -3,7 +3,8 @@
 // preset, the ones on screen first, and shared by every card that shows that preset.
 
 import { h, icon, toast, newBadge } from './dom.js';
-import { SCENE_PRESETS, PRESET_CATEGORIES, HOLIDAY, COAST, NEWYEAR } from '../presets.js';
+import { SCENE_PRESETS, PRESET_CATEGORIES, HOLIDAY } from '../presets.js';
+import { groupArt, groupTile } from './group-art.js';
 import { timeLeft } from '../deal.js';
 import { PRO_PRESETS } from '../pro.js';
 import { renderThumbnailAsync } from '../export.js';
@@ -224,7 +225,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
   const allChip = chip('all', 'All');
   const favChip = chip('favorites', 'Favorites', 'fav-chip', 'heart');
   const mineChip = h('button', { type: 'button', class: 'filter-chip mine-chip', onclick: () => onShowSaved() }, icon('folder', 11), 'My designs');
-  const catChips = CATS.map((c) => (c.id === 'new' ? chip(c.id, c.label, 'new-chip', 'sparkles') : c.id === HOLIDAY.id || c.id === NEWYEAR.id ? chip(c.id, c.label, 'holiday-chip', 'sparkles') : c.id === COAST.id ? chip(c.id, c.label, 'coast-chip', 'sun') : chip(c.id, c.label)));
+  const catChips = CATS.map((c) => groupArt(chip(c.id, c.label), c.id));
   // The holiday drop is here for a limited time: its shelf and its list say how long is left.
   const holidayLeft = () => h('span', { class: 'holiday-left' }, `Ends in ${timeLeft(HOLIDAY.ends)}`);
   const strip = h('div', { class: 'cat-strip', role: 'tablist', 'aria-label': 'Categories' }, allChip, favChip, mineChip, ...catChips);
@@ -271,7 +272,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     const nav = (d) => h('button', { type: 'button', class: 'icon-btn shelf-nav', 'aria-label': d < 0 ? 'Scroll left' : 'Scroll right', onclick: () => row.scrollBy({ left: d * row.clientWidth * 0.8, behavior: 'smooth' }) }, icon(d < 0 ? 'prev' : 'next', 14));
     const el = h('section', { class: `shelf${opts.cls ? ` ${opts.cls}` : ''}` },
       h('div', { class: 'shelf-head' },
-        h('button', { type: 'button', class: 'shelf-title', onclick: () => setFilter(id) }, opts.icon ? icon(opts.icon, 13) : null, title, h('span', { class: 'shelf-count' }, String(list.length))),
+        h('button', { type: 'button', class: 'shelf-title', onclick: () => setFilter(id) }, opts.icon ? icon(opts.icon, 13) : groupTile(id), title, h('span', { class: 'shelf-count' }, String(list.length))),
         id === HOLIDAY.id ? holidayLeft() : null,
         h('span', { class: 'grow' }),
         list.length > 2 ? nav(-1) : null, list.length > 2 ? nav(1) : null,
@@ -286,7 +287,7 @@ export function createPresetBrowser({ host, favorites, designs, presetState, onA
     const favList = favorites.list.map((id) => SCENE_PRESETS.find((p) => p.id === id)).filter(Boolean);
     shelves.replaceChildren(
       ...(favList.length ? [shelf('Favorites', favList, 'favorites', { icon: 'heart', cls: 'fav-shelf' })] : []),
-      ...CATS.map((c) => shelf(c.label, ordered(inCatSorted(c.id)), c.id, c.id === 'new' ? { icon: 'sparkles', cls: 'new-shelf' } : c.id === HOLIDAY.id ? { icon: 'sparkles', cls: 'holiday-shelf' } : c.id === COAST.id ? { icon: 'sun', cls: 'coast-shelf' } : {})),
+      ...CATS.map((c) => shelf(c.label, ordered(inCatSorted(c.id)), c.id, c.id === 'new' ? { cls: 'new-shelf' } : {})),
     );
   }
   const shield = h('div', { class: 'scroll-shield', 'aria-hidden': 'true' });

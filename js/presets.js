@@ -980,6 +980,113 @@ function dunePreset(id, name, list, k = {}, o = {}) {
   };
 }
 
+// Afterlight: soft light in space (the Afterlight style, afterlightView in js/renderer.js). A preset is
+// its eight colors, by part (see AF_STOPS), and its settings; every scene places itself, and cx, cy,
+// tilt and squash move it from there.
+const AF_LAYOUTS = [['planet', 'Planet'], ['eclipse', 'Eclipse'], ['swirl', 'Swirl'], ['ridges', 'Ridges'], ['crossing', 'Crossing'], ['tide', 'Tide'], ['clouds', 'Clouds'], ['veil', 'Veil']].map(([value, label]) => ({ value, label }));
+const AF_STOPS = ['Space', 'Haze', 'Body', 'Glow', 'Core', 'Warm', 'Ember', 'Accent'];
+const afIs = (...l) => (s) => l.includes(s.style.afterlight.layout);
+const afStar = (s) => s.style.afterlight.star > 0;
+function afterlightPreset(id, name, colors, k = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'afterlight', 'dark', ...(o.tags || [])].filter((t) => !(o.light && t === 'dark')), added: '2027-01-02', ...(o.pro ? { pro: true } : {}),
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
+      shape: { mode: 'afterlight', zoom: 1, wrap: 'clamp', repeat: 1, offset: 0 },
+      style: { afterlight: { layout: 'planet', size: 1, spread: 1, softness: 0.5, cx: 0.5, cy: 0.5, tilt: 0, squash: 1, light: 1, core: 1, warm: 1, ember: 1, accent: 1, haze: 0.6, stars: 0.3, dust: 0, star: 0, starX: 0.5, starY: 0.3, starSize: 1, flow: 1, twinkle: 1, bend: 1, count: 2, height: 1, echo: 0, sweep: 0, seed: 3, ...k } },
+      distort: { warp: 0, liquid: 0 },
+      effects: { grain: o.grain ?? 0.3, grainSize: o.grainSize ?? 1.2, grainMono: true, glow: o.glow ?? 0.25, glowThreshold: 0.72, soft: 0, chroma: 0, vignette: o.vignette ?? 0, ...(o.effects || {}) },
+      anim: { evolve: 0, drift: 0, duration: o.duration ?? 16 },
+      ...(o.state || {}),
+    },
+    controls: [
+      ...AF_STOPS.map((label, i) => C.stop(i, label)),
+      C.seg('style.afterlight.layout', 'Scene', AF_LAYOUTS),
+      C.num('style.afterlight.size', 'Size', 0.3, 3),
+      C.num('style.afterlight.spread', 'Spread', 0.3, 2.5, 0.01, { hint: 'How far the light falls off from its edge' }),
+      C.num('style.afterlight.softness', 'Edge', 0, 2, 0.01, { hint: 'A crisp line of light, or a soft one' }),
+      C.num('style.afterlight.bend', 'Bend', 0, 2, 0.01, { when: (s) => !afIs('planet')(s), hint: 'How far the light curves, opens or winds' }),
+      C.int('style.afterlight.count', 'Count', 1, 5, { when: afIs('swirl', 'ridges', 'veil'), hint: 'Arms, ridges or threads' }),
+      C.num('style.afterlight.height', 'Height', 0, 2, 0.01, { when: afIs('ridges', 'clouds', 'veil') }),
+      C.num('style.afterlight.echo', 'Second light', 0, 1, 0.01, { when: afIs('planet', 'eclipse', 'ridges'), hint: 'A glow round the planet, a second sheet of light round the eclipse, or a fold inside the first ridge' }),
+      C.num('style.afterlight.sweep', 'One side', 0, 1, 0.01, { when: afIs('planet'), hint: 'Lights the planet from one side only; Lean turns that side' }),
+      C.head('Light'),
+      C.num('style.afterlight.light', 'Light', 0, 1.5),
+      C.num('style.afterlight.core', 'Core', 0, 1.5, 0.01, { hint: 'The white-hot line' }),
+      C.num('style.afterlight.warm', 'Warm', 0, 1.5),
+      C.num('style.afterlight.ember', 'Ember', 0, 1.5),
+      C.num('style.afterlight.accent', 'Accent', 0, 1.5),
+      C.num('style.afterlight.haze', 'Haze', 0, 1.5, 0.01, { hint: 'The second color, lying in the dark' }),
+      ctl.grain,
+      C.head('Place'),
+      C.num('style.afterlight.cx', 'Move across', -1, 2),
+      C.num('style.afterlight.cy', 'Move down', -0.5, 1.5),
+      C.num('style.afterlight.tilt', 'Lean', -180, 180, 1, { unit: '°' }),
+      C.num('style.afterlight.squash', 'Roundness', 0.2, 2, 0.01, { when: afIs('eclipse', 'ridges') }),
+      C.head('Stars'),
+      C.num('style.afterlight.stars', 'Stars', 0, 1.3),
+      C.num('style.afterlight.dust', 'Dust', 0, 1.5, 0.01, { hint: 'Fine points that catch the light' }),
+      C.num('style.afterlight.star', 'Bright star', 0, 1.5),
+      C.num('style.afterlight.starSize', 'Star size', 0.2, 5, 0.01, { when: afStar }),
+      C.num('style.afterlight.starX', 'Star across', 0, 1, 0.005, { when: afStar }),
+      C.num('style.afterlight.starY', 'Star down', 0, 1, 0.005, { when: afStar }),
+      C.int('style.afterlight.seed', 'Seed', 0, 60, { hint: 'Other stars, ridges and clouds of the same kind' }),
+      C.head('Motion', onMotion),
+      C.num('style.afterlight.flow', 'Breathe', 0, 3, 0.01, { when: onMotion, hint: 'How far the light moves over the loop' }),
+      C.int('style.afterlight.twinkle', 'Twinkle', 0, 6, { when: onMotion, hint: 'How many times the stars twinkle per loop' }),
+      ctl.speed,
+    ],
+  };
+}
+
+// Afterbloom: real flowers through a lens (the Afterbloom style, mode `garden`, gardenView in
+// js/renderer.js). The petals are real (petal maps in /pictures), everything else is made: a preset is
+// its eight colors, by part (see AB_STOPS), a scene, and how the lens and the light treat it.
+const AB_SCENES = [['memory', 'Faded photo'], ['glass', 'Glass petals'], ['hillside', 'Hillside'], ['dusk', 'Dusk'], ['prism', 'Prism'], ['orchid', 'Spray'], ['buds', 'Dark room'], ['crystal', 'Crystal'], ['rain', 'Wet window']].map(([value, label]) => ({ value, label }));
+const AB_FLOWERS = [['own', 'Its own'], ['daisy', 'Daisy'], ['anemone', 'Windflower'], ['crocus', 'Crocus'], ['mum', 'Chrysanthemum'], ['orchid', 'Orchid'], ['lisianthus', 'Lisianthus']].map(([value, label]) => ({ value, label }));
+const AB_STOPS = ['Shadow', 'Sky', 'Middle', 'Petals', 'Second petals', 'Light', 'Heart', 'Leaves'];
+function afterbloomPreset(id, name, colors, k = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'afterbloom', ...(o.tags || [])], added: '2027-01-02', ...(o.pro ? { pro: true } : {}),
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
+      shape: { mode: 'garden', zoom: 1, wrap: 'clamp', repeat: 1, offset: 0 },
+      style: { garden: { layout: 'memory', flower: 'own', size: 1, focus: 1, bloom: 1, camera: 1, cx: 0.5, cy: 0.5, through: 1, shade: 1, turn: 0, fringe: 1, sway: 1, drops: 1, dust: 0, seed: 3, ...k } },
+      distort: { warp: 0, liquid: 0, motionBlur: o.swirl ?? 0, motionMode: o.motion || 'spin', motionX: 0.5, motionY: 0.5, motionAngle: o.angle ?? 60 },
+      effects: { grain: o.grain ?? 0.12, grainSize: 1.1, grainMono: true, glow: o.glow ?? 0.45, glowThreshold: o.from ?? 0.6, glowRadius: 0.7, soft: 0, chroma: 0, vignette: o.vignette ?? 0 },
+      anim: { evolve: 0, drift: 0, duration: o.duration ?? 14 },
+    },
+    controls: [
+      ...AB_STOPS.map((label, i) => C.stop(i, label)),
+      C.seg('style.garden.flower', 'Flower', AB_FLOWERS, { hint: 'Puts other real flowers in the same place and light' }),
+      C.seg('style.garden.layout', 'Scene', AB_SCENES),
+      C.head('Lens'),
+      C.num('style.garden.bloom', 'Bloom', 0, 3, 0.01, { hint: 'How far the light of the petals spills over everything round them' }),
+      C.num('style.garden.focus', 'Out of focus', 0, 4, 0.01, { hint: 'Zero is sharp from front to back' }),
+      C.num('style.garden.camera', 'Ghosts', 0, 4, 0.01, { hint: 'How far the doubled flowers are smeared' }),
+      C.num('style.garden.fringe', 'Color fringe', 0, 5, 0.01, { hint: 'Edges that split into warm and blue, as in old lenses and prisms' }),
+      C.num('distort.motionBlur', 'Camera movement', 0, 1, 0.005, { hint: 'Smears the whole picture, as if the camera moved' }),
+      C.seg('distort.motionMode', 'Movement', MOTION_KINDS, { when: (s) => s.distort.motionBlur > 0 }),
+      C.num('effects.glow', 'Glow', 0, 1),
+      ctl.grain,
+      C.head('Light'),
+      C.num('style.garden.through', 'Light through petals', 0, 3, 0.01, { hint: 'Light from behind, burning on the edges that face it' }),
+      C.num('style.garden.turn', 'Where it comes from', -180, 180, 1, { unit: '°' }),
+      C.num('style.garden.shade', 'Patches of light', 0, 2, 0.01, { hint: 'Light that falls through leaves, in patches' }),
+      C.head('Place'),
+      C.num('style.garden.size', 'Size', 0.4, 3),
+      C.num('style.garden.cx', 'Move across', -0.5, 1.5),
+      C.num('style.garden.cy', 'Move down', -0.5, 1.5),
+      C.int('style.garden.seed', 'Arrangement', 0, 60, { hint: 'Other places and turns for the small flowers' }),
+      C.num('style.garden.drops', 'Drops', 0, 1.5, 0.01, { when: (s) => s.style.garden.layout === 'rain' }),
+      C.num('style.garden.dust', 'Dust', 0, 1.5, 0.01, { hint: 'Fine white points, as on old film' }),
+      C.head('Motion', onMotion),
+      C.num('style.garden.sway', 'Sway', 0, 4, 0.01, { when: onMotion, hint: 'How far the flowers lean and breathe over the loop' }),
+      ctl.speed,
+    ],
+  };
+}
+
 // Storm: thunderclouds, lightning and rain (the Storm style, stormView in js/renderer.js). A preset
 // is its colors (from the darkest cloud to the lightning; the fifth is the light on the horizon)
 // and its settings.
@@ -1683,6 +1790,8 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'afterbloom', label: 'Afterbloom' },
+  { id: 'afterlight', label: 'Afterlight' },
   { id: 'newyear', label: 'New Year' },
   { id: 'halftone', label: 'Halftone' },
   { id: 'storm', label: 'Storm' },
@@ -7979,6 +8088,93 @@ const HALFTONE_PRESETS = [
   halftonePreset('ht-gold-rings', 'Gold Rings', [[0, '#0c0a08'], [0.3, '#3d2a10'], [0.52, '#a8701e'], [0.74, '#f0b848'], [1, '#fff0c8']], { shape: 'ring', rotation: 45, spacing: 36, size: 1.18 }, { seed: 14, dark: true, pro: true }),
 ];
 SCENE_PRESETS.push(...HALFTONE_PRESETS);
+
+// ---- Afterlight, 2027-01-02: soft light in space, after the owner's nine references (pastel, cosmic,
+// grainy): a planet's lit edge, an eclipse, a horizon that bends, a swirl, ridges, two curves that
+// touch, a river of light under a star, clouds with a spectrum, a warm veil. The first nine keep close
+// to them; the rest take the same light to other colors and scenes. All move slowly and close their loop.
+export const AFTERLIGHT_PRESETS = [
+  // A river of light winding over a dark sea to one bright star.
+  afterlightPreset('af-lodestar', 'Lodestar', ['#302d29', '#46566b', '#6a9fc4', '#b9c4d4', '#fbe9da', '#f8ae6c', '#e0622a', '#7fa890'], { layout: 'tide', flow: 1.3, seed: 5, softness: 0.4, haze: 0.9, stars: 0.12, dust: 1, star: 1, starX: 0.5, starY: 0.325, starSize: 0.8 }, { grain: 0.34 }),
+  // Two ridges of folded light under the stars, one more far behind.
+  afterlightPreset('af-skyfold', 'Skyfold', ['#161a22', '#1a2b58', '#4f84da', '#a6c5f1', '#eef1f7', '#f6b65e', '#8c4c50', '#bfe6e0'], { layout: 'ridges', seed: 7, softness: 0.5, bend: 0.3, haze: 0.55, stars: 0.6, echo: 1 }, { grain: 0.24, glow: 0.3 }),
+  // Two fans of blue light that meet in one white point.
+  afterlightPreset('af-twin-comets', 'Twin Comets', ['#131414', '#1c2430', '#3f74c4', '#9cc2e8', '#fdf6ef', '#ecc6b6', '#e0602c', '#4a6560'], { layout: 'swirl', flow: 1.7, seed: 12, bend: 1.05, haze: 0.3, stars: 0.15, dust: 0.3 }, { grain: 0.32 }),
+  // A horizon that bends round a black lake, pink over it and lilac beside it.
+  afterlightPreset('af-lilac-horizon', 'Lilac Horizon', ['#15131f', '#383e98', '#4454b8', '#a5a0e4', '#fbe3ea', '#f29a74', '#e89cc4', '#5f92cc'], { layout: 'eclipse', flow: 1.4, seed: 21, size: 1.39, softness: 0.3, cx: 0.736, cy: 0.683, tilt: -28, squash: 0.574, echo: 1, bend: 0.25, haze: 0.95, stars: 0.2, dust: 0.3 }, { pro: true }),
+  // A dark hollow in a blue glow, burning orange where it opens.
+  afterlightPreset('af-soft-eclipse', 'Soft Eclipse', ['#171626', '#3a3fa0', '#4a68cc', '#98bcf2', '#f9e4f0', '#f97c40', '#de4c70', '#74a060'], { layout: 'eclipse', flow: 1.8, seed: 17, haze: 1, stars: 0.4, dust: 0.3 }),
+  // Two great curves that touch, and the fire between them.
+  afterlightPreset('af-conjunction', 'Conjunction', ['#090909', '#101528', '#4f74d0', '#a6b2ee', '#ece4f4', '#f2b468', '#dc4a2c', '#4aa890'], { layout: 'crossing', flow: 1.8, seed: 2, softness: 0.45, bend: 0, haze: 0.3, stars: 0 }, { pro: true, grain: 0.36 }),
+  // The lit edge of a cobalt planet.
+  afterlightPreset('af-blue-giant', 'Blue Giant', ['#010101', '#0d1a96', '#0a62fa', '#98a4fa', '#e6f8ff', '#ffc4c8', '#e02050', '#7fe0ff'], { layout: 'planet', flow: 1.2, haze: 1, stars: 0 }, { glow: 0.35, grain: 0.34 }),
+  // A thread of amber with red light falling away from it, on an old screen.
+  afterlightPreset('af-solar-thread', 'Solar Thread', ['#1a1c2a', '#2c2436', '#2a2438', '#5a2434', '#f0a040', '#e08a30', '#dc4026', '#242e3e'], { layout: 'veil', flow: 1.8, seed: 4, softness: 1.3, bend: 0.55, height: 1.15, core: 0, haze: 0.7, stars: 0 }, { grain: 0.16, effects: { crt: 0.13, crtMask: 'lcd', crtSize: 4, crtScan: 1, crtGlow: 0.3, crtFringe: 0 } }),
+  // Lit clouds over the night with a spectrum along their tops.
+  afterlightPreset('af-prism-clouds', 'Prism Clouds', ['#333336', '#5c6380', '#8fa2c8', '#c8cde0', '#f6efea', '#f8b460', '#e8492f', '#a6cc80'], { layout: 'clouds', flow: 1.3, seed: 3, softness: 0.6, haze: 0.8, stars: 0.5, dust: 1, star: 1, starX: 0.74, starY: 0.235, starSize: 0.9 }, { grain: 0.42, glow: 0.12 }),
+  // A rose planet rising from below, lit from above.
+  afterlightPreset('af-rose-giant', 'Rose Giant', ['#120810', '#4a1838', '#d8488c', '#f6aecb', '#fff3ec', '#ffcb9a', '#ff7a58', '#ffd0e6'], { layout: 'planet', flow: 1.3, seed: 26, size: 1.25, cx: 1.03, cy: 1.06, tilt: -90, sweep: 0.8, echo: 0.6, haze: 1, stars: 0.5, spread: 1.15 }, { glow: 0.35, tags: ['pink'] }),
+  // Three arms of mint light.
+  afterlightPreset('af-mint-comet', 'Mint Comet', ['#071211', '#0e3134', '#2f9a94', '#a3e6d4', '#fbfff2', '#ffd9b0', '#f08a5a', '#5a7fb0'], { layout: 'swirl', seed: 31, count: 3, spread: 0.95, bend: 1.1, haze: 0.6, stars: 0.3, dust: 0.4, size: 1.1 }, { pro: true, tags: ['green'] }),
+  // The eclipse in peach and mauve.
+  afterlightPreset('af-peach-eclipse', 'Peach Eclipse', ['#1d1420', '#5a3560', '#c87aa0', '#f6c3c0', '#fff6e8', '#ffb27a', '#f2667a', '#a6c8a0'], { layout: 'eclipse', flow: 1.8, seed: 14, size: 1.1, cy: 0.46, tilt: -14, haze: 1, stars: 0.35, dust: 0.5 }, { tags: ['pink'] }),
+  // Northern lights folded into three ridges.
+  afterlightPreset('af-borealis-fold', 'Borealis Fold', ['#071018', '#0d2a40', '#1f9a86', '#8af0c8', '#f2fff6', '#5cc8c0', '#6a3fc0', '#b48cf0'], { layout: 'ridges', flow: 0.9, count: 3, softness: 0.75, bend: 0.6, height: 0.9, cy: 0.42, haze: 0.9, stars: 0.6, accent: 1, echo: 0.6, spread: 1.25, seed: 8 }, { pro: true, glow: 0.35, tags: ['green'] }),
+  // A bright one: candy clouds at dawn.
+  afterlightPreset('af-sugar-clouds', 'Sugar Clouds', ['#a7a4d8', '#d6b6dc', '#f0b4cc', '#fad6de', '#fffaf2', '#ffd9a0', '#ff9fb0', '#b8e4d8'], { layout: 'clouds', flow: 1.8, softness: 0.7, height: 1.2, haze: 1, stars: 0.35, dust: 0.3, star: 1, starX: 0.28, starY: 0.2, starSize: 0.8, seed: 9 }, { light: true, grain: 0.3, glow: 0.1, tags: ['pink', 'pastel'] }),
+  // The tide at sunset, in gold and rose.
+  afterlightPreset('af-amber-tide', 'Amber Tide', ['#1c1013', '#5a3038', '#d8806c', '#f4c6a8', '#fff2dc', '#ffb64f', '#e0503a', '#c88aa8'], { layout: 'tide', flow: 1.3, seed: 19, softness: 0.5, haze: 1, stars: 0.3, dust: 0.9, star: 1.1, starY: 0.28, starSize: 1.3, spread: 1.15 }, { pro: true, grain: 0.34, tags: ['gold', 'sunset'] }),
+  // A violet thread in the dark.
+  afterlightPreset('af-violet-thread', 'Violet Thread', ['#110e20', '#221a44', '#3a3a9a', '#6446b4', '#fbeaff', '#c0a6ff', '#6a48e8', '#2a6a9c'], { layout: 'veil', flow: 1.2, seed: 6, softness: 0.9, bend: 0.8, height: 1, count: 3, core: 0.5, haze: 0.9, stars: 0.3, dust: 0.3 }, { tags: ['purple'] }),
+  // A pearl moon, half in shade.
+  afterlightPreset('af-pearl-moon', 'Pearl Moon', ['#0c0d12', '#1c2030', '#7f8fb4', '#c9cfe4', '#ffffff', '#ffe2cf', '#f2b6c0', '#bfe6ea'], { layout: 'planet', flow: 2, seed: 23, size: 0.56, cx: 1.03, cy: 0.48, tilt: -35, sweep: 1, echo: 0.9, haze: 1, stars: 0.8, spread: 1.3, softness: 0.25 }, { glow: 0.3, tags: ['silver'] }),
+  // The two curves again, gold over teal.
+  afterlightPreset('af-gold-crossing', 'Gold Crossing', ['#0a0c0e', '#0f2630', '#1f7f8c', '#9ad8d2', '#fff8e6', '#ffc65a', '#e8702a', '#f2e0a0'], { layout: 'crossing', flow: 1.8, seed: 28, softness: 0.45, bend: 0.25, haze: 0.5, stars: 0.35, dust: 0.3, tilt: 12 }, { pro: true, tags: ['gold'] }),
+];
+SCENE_PRESETS.push(...AFTERLIGHT_PRESETS);
+
+// ---- Afterbloom, 2027-01-02: real flowers through a lens, after the owner's nine references (flowers
+// photographed on expired film, in long exposures, through prisms, old lenses, crystal and wet glass).
+// The first nine keep close to them; the rest put other flowers and other light in the same scenes.
+export const AFTERBLOOM_PRESETS = [
+  // One flower out of focus on old film, the sky going from black to lilac behind it.
+  afterbloomPreset('ab-faded-polaroid', 'Faded Polaroid', ['#020206', '#0a34a8', '#a89ad0', '#e4def4', '#e6a0b4', '#e8642c', '#f6ae38', '#c89a6a'], { layout: 'memory' }, { glow: 0.35, from: 0.55 }),
+  // A windflower with sky in its petals, dragged by a long exposure.
+  afterbloomPreset('ab-glass-petals', 'Glass Petals', ['#204a94', '#2f66c0', '#9cc0ee', '#d4e4fb', '#7aa8ec', '#ff9a80', '#2c6a3a', '#28405c'], { layout: 'glass', dust: 0.7 }, { grain: 0.18, glow: 0.55, from: 0.65 }),
+  // Chrysanthemums on a slope, melting into pink haze above and shade below.
+  afterbloomPreset('ab-hillside-haze', 'Hillside Haze', ['#0d0a08', '#a6d4f2', '#f0bfd6', '#f6543a', '#fcc658', '#ffe8ea', '#c487cc', '#4a4a22'], { layout: 'hillside' }, { grain: 0.15, glow: 0.3, from: 0.7 }),
+  // Crocuses at blue hour, coral flowers behind them and a warm one close to the lens.
+  afterbloomPreset('ab-dusk-garden', 'Dusk Garden', ['#192226', '#88bfea', '#37727f', '#e6c8e2', '#f07f68', '#ffe0b0', '#f59430', '#4c5c46'], { layout: 'dusk' }),
+  // Daisies doubled and ghosted at the edge of a prism.
+  afterbloomPreset('ab-prism-daisies', 'Prism Daisies', ['#08222e', '#86d6de', '#2a3270', '#f2ac98', '#cc96b8', '#fff2d4', '#f6a81e', '#74701e'], { layout: 'prism' }, { grain: 0.1, glow: 0.6, from: 0.55 }),
+  // Blue orchids with low sun burning on their edges.
+  afterbloomPreset('ab-ember-orchid', 'Ember Orchid', ['#060e1e', '#6cc4d8', '#163468', '#1f4ad0', '#8f8cf0', '#ffe0a0', '#ff6420', '#c01a2c'], { layout: 'orchid' }, { grain: 0.1, glow: 0.6, from: 0.5 }),
+  // Closed buds and one open flower in a dark room.
+  afterbloomPreset('ab-quiet-buds', 'Quiet Buds', ['#090b10', '#26282c', '#433d37', '#d2c0b8', '#8f9060', '#f2ecda', '#b8c07c', '#56702c'], { layout: 'buds' }, { glow: 0.2, from: 0.7, tags: ['dark'] }),
+  // Petals of ice, one over another, with a spectrum on their rims.
+  afterbloomPreset('ab-crystal-bloom', 'Crystal Bloom', ['#173a4a', '#9fd0e2', '#4787a2', '#eaf8fc', '#7fb6ca', '#ffffff', '#ff9450', '#3ec4f6'], { layout: 'crystal' }, { grain: 0.1, glow: 0.5, from: 0.65 }),
+  // Flowers pressed behind a cold wet window.
+  afterbloomPreset('ab-rain-window', 'Rain Window', ['#0c2529', '#e6dacc', '#a6aaa2', '#3f8486', '#a5222a', '#faecda', '#dd6c42', '#b0aca4'], { layout: 'rain', drops: 0.8 }, { grain: 0.08, glow: 0.15, from: 0.8 }),
+  // White crocuses in mint and lilac air.
+  afterbloomPreset('ab-mint-crocus', 'Mint Crocus', ['#1c1a2e', '#c9f0e2', '#5f7fa0', '#d9c2ff', '#8fb8ff', '#f4ffe8', '#b48cff', '#3f5a58'], { layout: 'dusk', flower: 'crocus', size: 1.25, cx: 0.56, cy: 0.52, bloom: 1.3, seed: 9 }, { pro: true }),
+  // Peach chrysanthemums on a warm morning.
+  afterbloomPreset('ab-peach-morning', 'Peach Morning', ['#5a3038', '#ffe3cf', '#e2a294', '#fff0e6', '#ff9a86', '#fff6df', '#ffb25c', '#7a7350'], { layout: 'prism', flower: 'mum', bloom: 1.2, seed: 12, turn: 30 }, { glow: 0.5, from: 0.65, tags: ['light'] }),
+  // Rose windflowers in the prism.
+  afterbloomPreset('ab-rose-prism', 'Rose Prism', ['#1d0f22', '#f2b8d0', '#5c2f78', '#ff9cb8', '#c48cf0', '#fff0e0', '#ffc24a', '#5a7a58'], { layout: 'prism', flower: 'anemone', camera: 1.6, fringe: 1.6 }, { glow: 0.6, from: 0.6, pro: true }),
+  // White orchids, gold light, a dark room.
+  afterbloomPreset('ab-gold-orchid', 'Gold Orchid', ['#0e0b08', '#a89878', '#3a2f20', '#f0e6d8', '#ffdcae', '#fff0cc', '#e89a30', '#7a4a22'], { layout: 'orchid', bloom: 1.2, seed: 5, turn: -20 }, { glow: 0.45, from: 0.65, tags: ['dark'], pro: true }),
+  // A daisy under the moon, its petals full of night.
+  afterbloomPreset('ab-moon-daisy', 'Moon Daisy', ['#04060f', '#0c1738', '#2a4474', '#dfe8ff', '#8fa8e8', '#fff6e0', '#f0c860', '#24382f'], { layout: 'glass', flower: 'daisy', dust: 1.1, bloom: 1.3, cy: 0.53 }, { grain: 0.2, glow: 0.5, from: 0.6, tags: ['dark'] }),
+  // A slope of pink windflowers under a pale sky.
+  afterbloomPreset('ab-sakura-hill', 'Sakura Hill', ['#2c1a2a', '#cfe6f6', '#fbd6e4', '#ff9ec0', '#ffd8e6', '#fff6f2', '#e6a0e0', '#6a7a5a'], { layout: 'hillside', flower: 'anemone', seed: 14, bloom: 1.2 }, { glow: 0.35, from: 0.7, tags: ['light'] }),
+  // A lilac crocus on old film, sunset behind it.
+  afterbloomPreset('ab-sunset-crocus', 'Sunset Crocus', ['#1a0a24', '#5a2470', '#f08a70', '#ecd2ff', '#ff9ac0', '#ffc46a', '#ff8a2a', '#8a6a4a'], { layout: 'memory', flower: 'crocus', focus: 0.8, bloom: 1.3, size: 1.45, cy: 0.63 }, { glow: 0.45, from: 0.55, pro: true }),
+  // Rose quartz petals.
+  afterbloomPreset('ab-rose-quartz', 'Rose Quartz', ['#4a1f34', '#f6c4d4', '#b06a8a', '#fff0f4', '#e8a0bc', '#ffffff', '#ffb070', '#a890ff'], { layout: 'crystal', seed: 21, flower: 'anemone' }, { grain: 0.1, glow: 0.45, from: 0.7, pro: true }),
+  // Violet flowers behind the rain.
+  afterbloomPreset('ab-violet-rain', 'Violet Rain', ['#100c22', '#b4b8e0', '#5a5c9a', '#7a5ce0', '#d04a9a', '#eee8ff', '#ff8ac0', '#a8a4d0'], { layout: 'rain', seed: 8, drops: 1 }, { grain: 0.08, glow: 0.25, from: 0.7, pro: true }),
+];
+SCENE_PRESETS.push(...AFTERBLOOM_PRESETS);
 
 // ---- New Year, 2026-12-23: the last night of the year. Fireworks (the object: golden willows, peonies,
 // rings, a grand finale, over a city and its reflection), champagne, silk and sparklers in midnight

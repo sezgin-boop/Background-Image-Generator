@@ -7,6 +7,7 @@ import { slider, select, segmented, toggle, color, textField, note, button, cust
 import { PALETTES, PALETTE_GROUPS, paletteCss } from '../../palettes.js';
 import { Stylize } from './stylize.js';
 import { STYLES, FAMILIES, styleById, withStyle, ANIM_PROGS, artCanMove } from './styles.js';
+import { keepsColors, canKeep } from './keep.js';
 import { ART_PRESETS, PRESET_GROUPS, presetById, withPreset, presetIsPro } from './presets.js';
 import { artDefaults, CONTROLS, CHARSETS, FONTS, ART_PALETTES, ART_PALETTE_GROUPS, paletteColors, ANIMS, DITHER_ALGOS, BG_MODES, COLOR_MODES, FX_KEYS, fxOn, AREAS, areaOn, areaByDepth, needsDepth, lightPts, BLENDS } from './data.js';
 import { depthState, onDepth, retryDepth } from './depth.js';
@@ -14,6 +15,9 @@ import { selectState, onSelect, selectUi, parsePts } from './select.js';
 
 const TAB_KEY = 'hueloop:edit:art-tab';
 const FAV_KEY = 'hueloop:edit:art-favs';
+const KEEP_KEYS = { styles: 'hueloop:edit:keep-styles', presets: 'hueloop:edit:keep-presets' };
+// A preset's finish that changes colors, left out when the photo keeps its own.
+const COLOR_FX = ['fxTint', 'fxHue', 'fxSat', 'fxBright', 'fxContrast', 'fxInvert'];
 const read = (k) => {
   try {
     return localStorage.getItem(k);
@@ -103,6 +107,19 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
   }
   const saveFavs = () => write(FAV_KEY, JSON.stringify([...favs]));
 
+  // ----------------------------------------------------------------------- the photo's own colors
+  // Original colors: on for styles (a photo keeps its colors under any of them), off for presets
+  // (each is a whole look, its colors with it), each remembered. Styles that are themselves a change
+  // of color (Duotone, Thermal…) keep theirs.
+  const keepOn = { styles: read(KEEP_KEYS.styles) !== '0', presets: read(KEEP_KEYS.presets) === '1' };
+  function dress(art, kind) {
+    const on = keepOn[kind] && keepsColors(styleById(art.style));
+    const plain = on && art.preset ? Object.fromEntries(COLOR_FX.map((k) => [k, artDefaults()[k]])) : null;
+    return { ...art, ...plain, keep: on ? 1 : 0 };
+  }
+  const styleArt = (base, id) => dress(withStyle(base, id), 'styles');
+  const presetArt = (base, id) => dress(withPreset(base, id), 'presets');
+
   // --------------------------------------------------------------------------------- thumbnails
   const thumbs = { sty: null, failed: false, snap: null, key: '', queue: [], raf: 0, serial: 0, base: '', timer: 0 };
   let visible = false;
@@ -157,8 +174,9 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
     if (!snap || !sty) return;
     const side = snap.width;
     try {
-      // Drawn with bigger marks than the full picture would have, so a small tile still shows the style.
-      sty.render(snap, t.art, { width: side, height: side, time: 1.3, scale: side / 300, id: thumbs.key });
+      // Drawn with bigger marks than the full picture would have, so a small tile still shows the style
+      // (bigger yet in the photo's own colors, where the marks are all that tells one from another).
+      sty.render(snap, t.art, { width: side, height: side, time: 1.3, scale: side / (t.art.keep > 0 ? 190 : 300), id: thumbs.key });
       if (t.cv.width !== side) {
         t.cv.width = side;
         t.cv.height = side;
@@ -207,17 +225,17 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
     } }, icon('bookmark', 13)) : null;
     favBtn?.classList.toggle('on', favs.has(key));
     const el = h('div', { class: 'ed-art-tile' }, pickBtn, favBtn);
-    const t = { el, cv, art, key, name: name.toLowerCase(), seen: false, queued: false, painted: '' };
+    const t = { el, cv, art: art(), make: art, key, name: name.toLowerCase(), seen: false, queued: false, painted: '' };
     byEl.set(el, t);
     io?.observe(el);
     return t;
   }
 
   const pickStyle = (id) => store.update((s) => {
-    s.art = withStyle(s.art, id);
+    s.art = styleArt(s.art, id);
   }, { path: 'art.style' });
   const pickPreset = (id) => store.update((s) => {
-    s.art = withPreset(s.art, id);
+    s.art = presetArt(s.art, id);
   }, { path: 'art.style' });
 
   /** The picture before and after a style, side × side (for the unlock window). */
@@ -244,7 +262,7 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
     const apply = () => (kind === 'preset' ? pickPreset : pickStyle)(id);
     const locked = !!st && (preset ? presetIsPro(preset) : !!st.pro) && !isPro();
     if (!locked) return apply();
-    const art = kind === 'preset' ? withPreset(artDefaults(), id) : withStyle(artDefaults(), id);
+    const art = kind === 'preset' ? presetArt(artDefaults(), id) : styleArt(artDefaults(), id);
     const side = Math.round(Math.min(720, 520 * Math.min(2, window.devicePixelRatio || 1)));
     const pics = media() ? pair(art, side) : null;
     const name0 = preset ? preset.name : st.name;
@@ -265,19 +283,19 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
     });
   }
 
-  const noneTile = tile({ key: '', name: 'None', art: artDefaults(), title: 'Your picture without a style', onPick: () => store.update((s) => {
+  const noneTile = tile({ key: '', name: 'None', art: artDefaults, title: 'Your picture without a style', onPick: () => store.update((s) => {
     s.art = { ...withStyle(s.art, ''), ...Object.fromEntries(FX_KEYS.map((k) => [k, artDefaults()[k]])) };
   }, { path: 'art.style' }) });
   noneTile.fam = '*';
   const styleTiles = STYLES.map((st) => {
-    const t = tile({ key: `s:${st.id}`, name: st.name, pro: !!st.pro, art: withStyle(artDefaults(), st.id), onPick: () => choose('style', st.id) });
+    const t = tile({ key: `s:${st.id}`, name: st.name, pro: !!st.pro, art: () => styleArt(artDefaults(), st.id), onPick: () => choose('style', st.id) });
     t.id = st.id;
     t.fam = st.fam;
     t.search = `${st.name} ${FAMILIES.find((f) => f.id === st.fam)?.label || ''}`.toLowerCase();
     return t;
   });
   const presetTiles = ART_PRESETS.map((p) => {
-    const t = tile({ key: `p:${p.id}`, name: p.name, pro: presetIsPro(p), art: withPreset(artDefaults(), p.id), onPick: () => choose('preset', p.id) });
+    const t = tile({ key: `p:${p.id}`, name: p.name, pro: presetIsPro(p), art: () => presetArt(artDefaults(), p.id), onPick: () => choose('preset', p.id) });
     t.id = p.id;
     t.fam = p.group;
     t.search = `${p.name} ${styleById(p.style)?.name || ''} ${PRESET_GROUPS.find((g) => g.id === p.group)?.label || ''}`.toLowerCase();
@@ -286,6 +304,32 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
 
   // ----------------------------------------------------------------------- styles and presets
   const filters = { styles: { fam: 'all', q: '' }, presets: { fam: 'all', q: '' } };
+  /** The Original colors switch over the tiles: what is on the picture follows it, and so does every tile. */
+  function keepSwitch(kind) {
+    const input = h('input', { type: 'checkbox', role: 'switch' });
+    input.checked = keepOn[kind];
+    input.addEventListener('change', () => {
+      keepOn[kind] = input.checked;
+      write(KEEP_KEYS[kind], input.checked ? '1' : '0');
+      const a = store.state.art;
+      if (a.style && (a.preset ? 'presets' : 'styles') === kind) {
+        store.update((s) => {
+          const own = a.preset ? presetArt(artDefaults(), a.preset) : styleArt(artDefaults(), a.style);
+          s.art = { ...s.art, keep: own.keep };
+          if (a.preset) for (const k of COLOR_FX) s.art[k] = own[k];
+        }, { path: 'art.style' });
+      }
+      for (const t of kind === 'styles' ? styleTiles : presetTiles) {
+        t.art = t.make();
+        t.painted = '';
+        if (!io || t.seen) enqueue(t);
+      }
+    });
+    return h('label', { class: 'ed-art-keep', title: 'The picture keeps its own colors and light: the style only adds its marks. Styles that are about color, like Duotone, keep theirs.' },
+      h('span', { class: 'ed-art-keep-ic' }, icon('palette', 15)),
+      h('span', { class: 'ed-art-keep-t' }, h('strong', null, 'Original colors'), h('small', null, kind === 'styles' ? 'Your photo keeps its own colors' : 'Your photo’s colors, not the preset’s')),
+      h('span', { class: 'switch' }, input, h('span', { class: 'switch-knob' })));
+  }
   function browser(kind, tiles, families, placeholder) {
     const f = filters[kind];
     const input = h('input', { type: 'search', class: 'ed-art-search', placeholder, 'aria-label': placeholder, spellcheck: 'false' });
@@ -309,7 +353,7 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
       choose(kind === 'styles' ? 'style' : 'preset', t.id);
       t.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } }, icon('dice', 15), 'Surprise me');
-    const el = h('div', { class: 'ed-art-browser' }, h('div', { class: 'ed-art-find' }, input, lucky), h('div', { class: 'ed-chips ed-art-chips' }, chips), empty, grid);
+    const el = h('div', { class: 'ed-art-browser' }, keepSwitch(kind), h('div', { class: 'ed-art-find' }, input, lucky), h('div', { class: 'ed-chips ed-art-chips' }, chips), empty, grid);
     return { el, chips, empty, tiles, f };
   }
   const stylesPane = browser('styles', styleTiles, FAMILIES, `Search ${STYLES.length} styles`);
@@ -568,7 +612,7 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
   }
   async function saveHtml() {
     const a = store.state.art;
-    const own = a.colorMode === 'source' || a.colorMode === 'palette';
+    const own = a.keep > 0 || a.colorMode === 'source' || a.colorMode === 'palette';
     const t = page(own);
     if (!t) return;
     const rows = t.lines.map((line, y) => {
@@ -824,7 +868,16 @@ export function createArtView({ store, media, isPro, upgrade = null, snapshot, g
       list.push({ el: ls.el });
       inside.push(...ls.controls);
     }
-    for (const item of st.ui) list.push(...controlsFor(item, st));
+    // The photo's colors or the style's own; the style's inks, paper and palette only while they show.
+    const kept = (x) => canKeep(st) && A(x).keep >= 0.999;
+    if (canKeep(st)) list.unshift(S('keep', 'Original colors', 0, 1, 0.01, { def: () => (keepOn.styles && keepsColors(st) ? 1 : 0), hint: 'All the way up, the photo keeps its own colors and light. Turn it down for the style’s own inks and paper' }));
+    const COLOR_ITEMS = ['colors', 'bg', 'palette', 'map', 'sat', 'ink', 'ink2', 'paper'];
+    for (const item of st.ui) {
+      for (const c of controlsFor(item, st)) {
+        const own = c.when;
+        list.push(COLOR_ITEMS.includes(item.k || item) ? { ...c, when: (x) => !kept(x) && (!own || own(x)) } : c);
+      }
+    }
     if (st.prog === 'glyph') {
       list.push(custom(h('div', { class: 'ed-art-text' },
         h('div', { class: 'subhead' }, 'As real text'),

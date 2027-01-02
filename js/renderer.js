@@ -4,7 +4,7 @@
 export class Renderer {
   static LUT = 1024;
 
-  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27, flame: 28, dune: 29, storm: 30 };
+  static MODES = { linear: 0, radial: 1, conic: 2, diamond: 3, spiral: 4, curves: 5, mesh: 6, noise: 7, sky: 8, aurora: 9, flow: 10, retro: 11, mist: 12, watercolor: 13, silk: 14, skyline: 15, pools: 16, ocean: 17, seascape: 18, folds: 19, relief: 20, paper: 21, sheet: 22, grunge: 23, analog: 24, dither: 25, linefield: 26, blooms: 27, flame: 28, dune: 29, storm: 30, afterlight: 31, garden: 32 };
   static STYLE_DIRS = { right: 0, down: 90, left: 180, up: -90 };
   static WASHES = { wet: 0, pools: 1, glaze: 2 };
   static WC_FORMS = { wash: 0, flower: 1, leaf: 2, garden: 3, sprig: 4, foliage: 5, pond: 6 };
@@ -23,6 +23,9 @@ export class Renderer {
   static DUNE_LAYOUTS = { waves: 0, crest: 1, layers: 2, ripples: 3 };
   static STORM_LAYOUTS = { clouds: 0, horizon: 1 };
   static STORM_BOLTS = { strike: 0, crawl: 1 };
+  static GARDEN_LAYERS = 4; // (petal maps a scene can use)
+  static GARDEN_LAYOUTS = { memory: 0, glass: 1, hillside: 2, dusk: 3, prism: 4, orchid: 5, buds: 6, crystal: 7, rain: 8 };
+  static AFTERLIGHT_LAYOUTS = { planet: 0, eclipse: 1, swirl: 2, ridges: 3, crossing: 4, tide: 5, clouds: 6, veil: 7 };
   static CITIES = { downtown: 0, towers: 1, oldtown: 2 };
   static WRAPS = { clamp: 0, repeat: 1, mirror: 2 };
   static COMBINE = { average: 0, multiply: 1, screen: 2, max: 3, min: 4, difference: 5, add: 6, overlay: 7, hardLight: 8, softLight: 9, exclusion: 10 };
@@ -779,6 +782,9 @@ uniform vec3 u_elC2[6];
 uniform vec3 u_elC3[6];
 uniform sampler2D u_lineTex;
 uniform sampler2D u_shapeTex;
+uniform sampler2D u_gdTex;   // the garden's parts, eight texels each (see gardenView)
+uniform int u_gdCount;
+uniform mediump sampler2DArray u_gdPics; // its petal maps
 uniform int u_shapeCount;
 
 float lutCoord(float t) { return (clamp(t, 0.0, 1.0) * 1023.0 + 0.5) / 1024.0; }
@@ -4104,6 +4110,756 @@ vec3 stormView(vec2 p, out float tv) {
   return mix(col, vec3(1.0), 0.75 * core * core);
 }
 
+// Afterlight: light in space, after the user's nine references (soft pastel glows on a grainy night:
+// a planet's lit edge, an eclipse, a swirl, folded ridges, two curves that touch, a river of light
+// under a star, clouds with a spectrum on their tops, a warm veil). What they share is the profile of
+// the light: a white-hot line, a wide soft body on one side that runs from pale to deep blue, and a
+// short warm fringe on the other. Every color keeps to its own stop, so a palette can be swapped:
+// 0 space, 1 haze, 2 body, 3 glow, 4 core, 5 warm, 6 ember, 7 accent.
+// u_style: [0] scene, size, spread, edge softness. [1] across, down, tilt, squash. [2] light, core,
+// warm, accent. [4] haze, stars, dust, seed. [5] the bright star: how much, across, down, size.
+// [6] breathe, _, twinkles a loop, _. [7] bend, count, height, echo. [8] ember, one-sided, _, _.
+vec3 afC[8]; // the eight colors, read once a pixel
+float afHash(float n) { return fract(sin(n * 127.1 + u_style[4].w * 311.7) * 43758.5453); }
+// A soft bump round 0 that falls off over a on one side and over b on the other.
+float afBump(float x, float a, float b) { float u = x < 0.0 ? x / a : x / b; return exp(-u * u); }
+float afRamp(float x, float a) { return smoothstep(-a, a, x); }
+// Light that is full at 0 and gone at w, and how it lies over what is there already.
+float afFall(float x, float w) { float u = clamp(x / w, 0.0, 1.0); return (1.0 - u) * (1.0 - u) * (1.0 + 2.0 * u); }
+// One light in its colors. A: body, glow, core, warm. B: ember, accent, haze.
+vec3 afPaint(vec3 col, vec4 A, vec4 B) {
+  A = clamp(A * u_style[2].x, 0.0, 1.0);
+  B = clamp(B * vec4(u_style[2].xx, 1.0, 1.0), 0.0, 1.0);
+  vec3 l = mix(mix(col, afC[1], B.z), afC[2], A.x);
+  l = mix(l, afC[6], B.x);
+  l = mix(l, afC[7], B.y);
+  l = mix(l, afC[3], A.y);
+  l = mix(l, afC[5], A.w);
+  l = mix(l, afC[4], A.z);
+  return max(col, l);
+}
+// Stars: round points of every size, a few of them with a thin cross of light.
+float afStars(vec2 p, float amount, float ph, float px) {
+  float sum = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float cell = 0.16 / (1.0 + fi * 1.1);
+    vec2 g = p / cell + fi * 17.3 + u_style[4].w * 3.1;
+    vec2 id = floor(g);
+    vec2 h = hash22(id + fi * 31.0);
+    vec2 k = hash22(id * 1.7 + 9.0 + fi * 5.0);
+    if (k.x > amount * 0.75) continue;
+    vec2 d = (g - id - 0.2 - 0.6 * h) * cell;
+    float big = pow(k.y, 7.0);
+    float r0 = (0.0007 + 0.0011 * big) * (1.0 - 0.18 * fi);
+    float r = max(r0, px * 0.62);
+    float tw = 0.72 + 0.28 * sin(ph * (1.0 + floor(h.x * 3.0)) + h.y * TAU);
+    // (In a small picture a star can't get smaller than a pixel: it gets fainter instead.)
+    float l = (0.2 + 0.42 * k.y * k.y + 0.4 * big) * tw * min(1.0, 1.25 * r0 / r);
+    float s = exp(-dot(d, d) / (r * r));
+    if (big > 0.6) {
+      vec2 a = abs(d);
+      float len = 0.0015 + 0.003 * big;
+      s += 0.32 * (exp(-a.x / len - a.y * a.y / (r * r * 0.3)) + exp(-a.y / len - a.x * a.x / (r * r * 0.3)));
+    }
+    sum += l * s;
+  }
+  return sum;
+}
+// One bright star: its heart, a small halo, a long thin cross and a short one between.
+float afStar(vec2 d, float size, float px) {
+  float r = length(d);
+  vec2 a = abs(d);
+  vec2 b = abs(vec2(d.x + d.y, d.x - d.y)) * 0.7071;
+  float t = max(size * 0.035, px * 0.6);
+  float s = 1.5 * exp(-r * r / (size * size * 0.018)) + 0.28 * exp(-r / (size * 0.28));
+  s += 0.9 * (exp(-a.x / (size * 0.42) - a.y / t) + exp(-a.y / (size * 0.5) - a.x / t));
+  s += 0.5 * (exp(-b.x / (size * 0.16) - b.y / t) + exp(-b.y / (size * 0.16) - b.x / t));
+  return s;
+}
+// Dust that catches the light: fine points, more of them where it is bright.
+float afDust(vec2 p, float ph, float px) {
+  float sum = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float cell = i == 0 ? 0.0105 : 0.019;
+    vec2 g = p / cell + float(i) * 11.0 + u_style[4].w;
+    vec2 id = floor(g);
+    vec2 h = hash22(id + 3.0);
+    vec2 k = hash22(id * 1.3 + 41.0);
+    if (k.x > 0.34) continue;
+    vec2 d = (g - id - 0.15 - 0.7 * h) * cell;
+    float r0 = i == 0 ? 0.0006 : 0.0009;
+    float r = max(r0, px * 0.55);
+    sum += min(1.0, 1.25 * r0 / r) * (0.25 + 0.75 * k.y * k.y) * exp(-dot(d, d) / (r * r)) * (0.6 + 0.4 * sin(ph * (1.0 + floor(h.x * 2.0)) + h.y * TAU));
+  }
+  return sum;
+}
+// A cloud's rounded top: big heaps with small ones on them.
+float afHeap(float x, float s) {
+  float y = 0.0, a = 1.0;
+  for (int i = 0; i < 3; i++) {
+    float u = x + s * (1.3 + float(i)) + 0.3 * sin(x * 1.9 + s);
+    float c = fract(u) * 2.0 - 1.0;
+    float k = floor(u) + float(i) * 13.0 + floor(s * 7.0);
+    float m = mix(afHash(k), 0.5 * (afHash(k) + afHash(k + sign(c))), c * c);
+    y += a * sqrt(max(1.0 - c * c * 0.94, 0.0)) * (0.45 + 0.55 * m);
+    x *= 2.6; a *= 0.24;
+  }
+  return y;
+}
+vec3 afterlightView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0], S1 = u_style[1], S2 = u_style[2], S4 = u_style[4], S5 = u_style[5], S6 = u_style[6], S7 = u_style[7], S8 = u_style[8];
+  int lay = int(S0.x + 0.5);
+  float size = max(S0.y, 0.05), w = max(S0.z, 0.05), sh = 0.003 + 0.018 * S0.w;
+  // In a wide picture the planet grows and the others stretch, so that each fills it.
+  vec2 sky = p;
+  float wide = max(u_aspect / 0.8, 1.0);
+  if (lay == 0) p /= pow(wide, 0.5);
+  else p = vec2(p.x / pow(wide, lay == 6 ? 0.5 : lay == 5 ? 0.7 : lay == 1 || lay == 4 ? 0.95 : 0.75), p.y / (lay == 3 ? pow(wide, 0.38) : lay == 1 || lay == 2 || lay == 4 ? pow(wide, 0.12) : 1.0));
+  // Where each scene sits by itself: its place, its lean and how flat it is (the settings move it from there).
+  vec2 c = lay == 0 ? vec2(-0.53, -0.01) : lay == 1 ? vec2(0.58, 0.14) : lay == 4 ? vec2(0.078, -0.055) : lay == 5 ? vec2(0.0, -0.038) : lay == 6 ? vec2(0.0, 0.02) : lay == 7 ? vec2(0.1, 0.0) : vec2(0.0);
+  float tilt = S1.z + (lay == 1 ? 0.8727 : lay == 6 ? -0.2793 : lay == 7 ? 1.2915 : 0.0);
+  float squash = max(S1.w, 0.05) * (lay == 1 ? 0.61 : 1.0);
+  c = vec2(c.x * min(u_aspect, lay == 1 ? 0.64 : 1.0) + (S1.x - 0.5) * min(u_aspect, 1.0), c.y + S1.y - 0.5);
+  float ph = u_style[3].y;
+  float fl = S6.x;
+  float px = 1.0 / u_res.y;
+  float cor = S2.y, warm = S2.z, acc = S2.w, haze = S4.x, ember = S8.x;
+  float bend = S7.x, echo = S7.w;
+  for (int i = 0; i < 8; i++) afC[i] = linToSrgb(gradAt(curveAt(wrapT(float(i) / 7.0 + u_offset), 2.0)));
+  vec3 col = afC[0];
+  vec3 dark = col;
+  float hide = 0.0;
+  vec4 A = vec4(0.0), B = vec4(0.0);
+  vec2 g;
+  if (lay == 0) {
+    // Planet: the lit edge of a great dark ball, its light falling inward in bands.
+    vec2 q = p - c;
+    float R = 0.49 * size * (1.0 + 0.006 * fl * sin(ph));
+    float r = length(q);
+    float a = atan(q.y, q.x);
+    float wv = 1.0 + fl * (0.1 * sin(a * 2.0 + ph) + 0.05 * sin(a * 3.0 - ph)) * smoothstep(0.0, 0.7, r / R);
+    // (Rounded off at the heart, where a plain distance would come to a point.)
+    float d = R * (1.0308 - sqrt(r * r / (R * R) + 0.0625)) / w;
+    float s = sh / 0.012;
+    float br = mix(1.0, smoothstep(-0.35, 0.75, dot(q, vec2(cos(tilt), sin(tilt))) / R), S8.y);
+    float in0 = afRamp(d - 0.003, 0.006 * s);
+    A.x = br * in0 * afFall(d - 0.13 * wv, 0.2 * wv);
+    A.y = br * in0 * 0.95 * afFall(d - 0.055 * wv, 0.14 * wv) * smoothstep(0.012, 0.03, d);
+    A.z = br * cor * afBump(d - 0.024, 0.0105 * s, 0.021 * s);
+    A.w = br * warm * 0.92 * afBump(d - 0.05, 0.016, 0.022 * wv);
+    B.x = br * ember * 0.8 * afBump(d - 0.002, 0.006 * s, 0.005 * s) * smoothstep(-0.2, 1.0, q.y / R);
+    B.y = br * acc * 0.6 * afBump(d - 0.012, 0.005 * s, 0.006 * s);
+    B.z = haze * (d < 0.0 ? echo * br * afFall(-d, 0.22) : br * in0 * afFall(d - 0.17 * wv, 0.22 * wv));
+    hide = in0;
+    col = afPaint(col, A, B);
+  } else if (lay == 1) {
+    // Eclipse: a dark hollow with the light outside it, warm where it opens below and green above.
+    vec2 o = p - c;
+    vec2 q = rot(-tilt) * o;
+    float sq = squash;
+    float R = 0.36 * size * (1.0 + 0.01 * fl * sin(ph));
+    vec2 e = vec2(q.x, q.y / sq);
+    float f = length(e);
+    float d = (f - R) * f / max(length(vec2(q.x, q.y / (sq * sq))), 1e-4);
+    // (How far round from its near side, up or down.)
+    float u = atan(-o.y, -o.x) + 0.05 * fl * sin(ph);
+    u = mix(u, (u - 0.33) * 1.6, echo);
+    float dn = smoothstep(-0.05, -1.15, u), up = smoothstep(0.55, 1.45, u), top = smoothstep(-0.15, 0.7, u);
+    float br = smoothstep(2.9, 1.5, abs(u));
+    float wo = w * (1.0 + 0.1 * fl * sin(u * 2.0 - ph));
+    float s = sh * (1.0 + 0.5 * up + 1.2 * dn * bend);
+    float inn = afRamp(-d, s) * smoothstep(0.02, 0.4, f / R);
+    float out0 = 1.0 - afRamp(-d, s);
+    float open = dn * bend;
+    B.z = haze * out0 * (1.0 - smoothstep(-0.12, 0.42, p.y + 0.25 * o.x + 0.12)) * (0.72 + 0.28 * sin(p.x * 2.6 + p.y * 3.4 + 0.5 * sin(ph)));
+    B.z = max(B.z, br * haze * (0.95 - 0.55 * echo) * inn * afFall(-d - 0.05 * open, 0.13 * w));
+    float d1 = max(d, 0.0);
+    A.x = br * out0 * (1.0 - 0.92 * open) * afFall(d1, mix(0.36, 0.1, echo) * wo) * (1.0 - 0.7 * echo * top);
+    A.y = br * out0 * (1.0 - 0.8 * open) * afFall(d1, mix(0.24, 0.05, echo) * wo) * (1.0 - 0.5 * echo * top);
+    A.z = br * cor * (1.0 - 0.45 * echo * top) * afBump(d - 0.5 * s - 0.018 * open, 1.1 * s + 0.014 * open, 1.5 * s + 0.02 * open) * (1.0 - 0.6 * up * min(acc, 1.0) * (1.0 - echo)) * mix(1.0, smoothstep(-1.7, -0.3, u), echo);
+    A.w = (1.0 - smoothstep(-0.12, 0.6, o.x / R)) * smoothstep(0.02, 0.16, o.y / R + 0.3 * echo + 0.25) * warm * (0.15 + 0.85 * smoothstep(0.35, -0.6, u)) * smoothstep(0.2, 0.7, f / R) * afBump(-d - 0.9 * s - 0.05 * open * w, 1.3 * s + 0.05 * open, 1.3 * s + 0.058 * open * w) * mix(1.0, smoothstep(-2.3, -0.6, u), echo);
+    B.x = br * ember * max(open * afBump(d - 0.07 * w, 0.045 * w, 0.05 * w), 0.3 * dn * smoothstep(0.2, 0.7, f / R) * (1.0 - smoothstep(-0.12, 0.5, o.x / R)) * afBump(-d - 2.0 * s - 0.12 * open * w, 1.4 * s + 0.02 * open, 1.4 * s + 0.025 * open * w));
+    B.x = max(B.x, br * ember * 0.26 * (1.0 - echo) * smoothstep(0.2, 1.2, u) * out0 * afBump(d - 0.16 * w, 0.07 * w, 0.12 * w));
+    B.y = br * acc * up * (1.0 - echo) * afBump(-d - 1.2 * s, 2.2 * s, 0.034 * w + s);
+    if (echo > 0.0) {
+      // A second sheet of light, farther out, that opens away from the first; and the glow over the far end.
+      float d2 = d / (w * mix(0.28, 1.0, smoothstep(0.45, -0.7, u)));
+      float l2 = echo * smoothstep(0.5, 0.2, u) * smoothstep(-1.5, -0.25, u) * smoothstep(0.0, 0.03, d);
+      B.y = max(B.y, l2 * acc * 0.95 * afBump(d2 - 0.1, 0.035, 0.035));
+      A.x = max(A.x, l2 * 0.85 * afBump(d2 - 0.15, 0.1, 0.14));
+      A.y = max(A.y, l2 * 0.9 * afBump(d2 - 0.17, 0.045, 0.065));
+      float gl = echo * br * top * out0;
+      B.x = max(B.x, ember * gl * 0.95 * afFall(d1, 0.12 * w) * smoothstep(2.6, 0.6, u));
+      A.w = max(A.w, warm * gl * 0.85 * afFall(d1, 0.045 * w));
+    }
+    hide = 0.0;
+    col = afPaint(col, A, B);
+  } else if (lay == 2) {
+    // Swirl: arms of light that meet in a point, each a wide fan with one sharp edge.
+    vec2 q = p - c;
+    float r = length(q) / size;
+    float n = max(floor(S7.y + 0.5), 1.0);
+    float seg = TAU / n;
+    float th = -atan(q.y, q.x) - tilt - 1.02 + bend * 1.95 * (1.0 - exp(-r * 1.1)) + 0.09 * fl * sin(ph) + 0.05 * fl * sin(ph + r * 7.0);
+    // a runs from the sharp edge (0) into the fan.
+    float a = mod(th + 0.22 * seg, seg) - 0.22 * seg;
+    float k = floor((th + 0.22 * seg) / seg);
+    float odd = mod(n, 2.0) < 0.5 ? mod(k + 4.0, 2.0) : 0.5;
+    float end = 1.0 - smoothstep(0.5 * seg, 0.76 * seg, a);
+    float fan = min(w, 0.72 * seg / 1.25) * (1.25 - 0.6 * smoothstep(0.0, 0.5, r)) * (1.0 + 0.08 * fl * sin(ph + 1.0));
+    float x = a * r;
+    float s = sh * (0.25 + 1.5 * smoothstep(0.0, 0.3, r));
+    float far = 1.0 - smoothstep(0.34, 0.75, r);
+    float in0 = smoothstep(-s, s, x);
+    float u = max(a, 0.0) / fan;
+    A.x = in0 * far * afFall(u - 0.12, 0.95);
+    A.y = in0 * far * 0.95 * afFall(u, 0.72);
+    float tip = exp(-pow(r / 0.024, 1.5));
+    A.z = cor * max(tip, 0.55 * far * afBump(x - 0.4 * s, 0.9 * s, 1.3 * s + 0.02 * r) * exp(-r / 0.12));
+    A.w = warm * max(0.9 * far * afBump(x - 0.3 * s, 0.9 * s, 1.1 * s), 0.8 * odd * end * afBump(a - fan * 1.06, 0.22, 0.2) * smoothstep(0.004, 0.03, r) * afFall(r, 0.12));
+    B.x = ember * end * (0.25 + 0.75 * odd) * afBump(a - fan * 1.25, 0.26, 0.24) * smoothstep(0.006, 0.05, r) * afFall(r, 0.19);
+    float edge = smoothstep(-0.22 * seg, -0.1 * seg, a);
+    B.y = acc * 0.8 * far * edge * afBump(-x - 1.1 * s, 0.9 * s, 1.1 * s + 0.02 * r) * smoothstep(0.03, 0.14, r);
+    A.x = max(A.x, 0.5 * far * edge * (1.0 - in0) * afFall(-x, 0.09) * smoothstep(0.02, 0.2, r));
+    // (A warm shadow under the second arm, and a breath of color round the whole.)
+    B.z = haze * (1.0 - smoothstep(0.1, 0.55, r)) * 0.7;
+    col = afPaint(col, A, B);
+    col = max(col, mix(col, afC[6], ember * 0.14 * odd * end * afBump(a - fan * 1.5, 0.5, 0.5) * afFall(r, 0.6)));
+  } else if (lay == 3) {
+    // Ridges: sheets of light folded like hills, one under another. Each has its bright patch and its
+    // dim ends: the light lies thick where the sheet folds over and thins out along it.
+    vec2 q = rot(-tilt) * (p - c) / vec2(size * max(squash, 0.1), size);
+    float n = clamp(floor(S7.y + 0.5), 1.0, 5.0);
+    float k = 0.55 + 0.9 * S0.w;
+    B.z = haze * (0.16 + 0.14 * sin(q.x * 3.0 + q.y * 4.0 + 1.0) + 0.1 * smoothstep(0.1, 0.5, q.y));
+    col = afPaint(col, A, B);
+    if (echo > 0.0) {
+      // A far ridge behind, hardly lit.
+      float u = q.x - 0.44 - 0.01 * fl * sin(ph + 2.0);
+      float d = (q.y + 0.15 - 0.36 * S7.z * (1.0 - exp(-(sqrt(0.004 + u * u) - 0.063) / 0.42))) * 0.84;
+      float in0 = afRamp(d, 0.005 * k) * smoothstep(-0.36, -0.24, u);
+      A = vec4(0.0); B = vec4(0.0);
+      A.x = echo * 0.42 * in0 * afBump(d - 0.004, 0.006, 0.012 * k);
+      B.x = echo * ember * 0.6 * in0 * afBump(d - 0.014, 0.01, 0.02 * k);
+      A.w = echo * warm * 0.35 * in0 * afBump(d - 0.012, 0.006, 0.01 * k) * smoothstep(-0.25, -0.1, u);
+      B.z = haze * echo * 0.45 * in0 * afFall(d, 0.24);
+      col = afPaint(col, A, B);
+    }
+    for (int i = 4; i >= 0; i--) {
+      float fi = float(i);
+      if (fi >= n) continue;
+      bool sheet = mod(fi, 2.0) < 0.5;
+      float h1 = afHash(fi * 3.7 + 1.0) - 0.5, h2 = afHash(fi * 7.3 + 2.0) - 0.5;
+      float far = i < 2 ? 0.0 : 1.0;
+      // The crest: a rounded top, a steeper side and a longer one that levels out.
+      float xp = -0.129 + 0.041 * min(fi, 1.0) + far * (0.17 + 0.2 * h1) + 0.011 * fl * sin(ph + fi * 1.9);
+      float yp = -0.167 + 0.269 * fi + 0.008 * fl * sin(ph + 1.0 + fi * 2.1);
+      float u = (q.x - xp) * (i == 2 || i == 3 ? -1.0 : 1.0);
+      float rd = (sheet ? 0.06 : 0.2) * (0.06 + bend) + 0.02 * far;
+      float top = (sheet ? 0.45 : 0.34) * S7.z * (1.0 + 0.3 * far * h2);
+      float run = mix(sheet ? 0.36 : 0.4, sheet ? 0.5 : 0.42, smoothstep(-0.06, 0.06, u)) * (1.0 + 0.05 * fl * sin(ph + 2.0 + fi));
+      float root = sqrt(rd * rd + u * u);
+      float ex = exp(-(root - rd) / run);
+      float sl = top * ex * u / (root * run);
+      float cs = 1.0 / sqrt(1.0 + sl * sl);
+      float d = (q.y - yp - top * (1.0 - ex) - 0.006 * fl * sin(u * 9.0 + ph + fi)) * cs;
+      // (Where along the crest the light is: it slides a little, back and forth.)
+      float g1 = u + 0.022 * fl * sin(ph + 0.7 + fi);
+      float lit = 1.0 - 0.1 * fi;
+      A = vec4(0.0); B = vec4(0.0);
+      if (sheet) {
+        float th = w * cs * (0.034 + 0.118 * smoothstep(-0.14, 0.05, g1) * (1.0 - 0.9 * smoothstep(0.11, 0.45, g1)));
+        float e = th - d;
+        float mid = smoothstep(-0.05, 0.04, g1);
+        float in0 = afRamp(d, 0.0032 * k) * smoothstep(0.0, 1.0, 0.5 + e / mix(0.05, 0.014, mid) / k);
+        // Under the crest: a pale edge, then blue.
+        A.x = lit * in0;
+        float hot = 0.72 + 0.28 * sin(g1 * 11.0 + 0.9 + 0.5 * fl * sin(ph));
+        A.y = lit * in0 * max(afFall(d, 0.034 * k + 0.1 * th) * (0.55 + 0.45 * hot), afFall(e, 0.05 * k) * mid * 0.95);
+        A.z = lit * cor * in0 * 0.92 * afBump(d - 0.0075 * k, 0.005 * k, (0.009 + 0.01 * hot) * k) * mix(0.72, 1.0, mid) * (1.0 - 0.5 * smoothstep(0.05, 0.16, g1) * (1.0 - smoothstep(0.26, 0.4, g1)));
+        // The front of the fold: a white patch, brightest just past the top, that melts into the blue.
+        float fold = d - th * (0.37 + 0.03 * sin(g1 * 14.0 + ph));
+        float patch0 = smoothstep(-0.045, 0.02, g1) * (1.0 - smoothstep(0.07, 0.24, g1 + 0.9 * e));
+        float front = patch0 * afRamp(fold - 0.008, 0.012 * k) * in0;
+        float edge2 = smoothstep(0.02, 0.12, g1);
+        A.z = max(A.z, lit * cor * max(0.96 * front, 0.95 * edge2 * in0 * afBump(e - 0.012 * k, 0.011 * k, (0.016 + 0.014 * smoothstep(0.25, 0.42, g1)) * k)));
+        // Warm light: a hair along the crest, a soft line on the fold, and the glow that falls from the lower edge.
+        float glowy = smoothstep(-0.02, 0.07, g1) * (1.0 - smoothstep(0.15, 0.3, g1));
+        A.w = lit * warm * max(0.85 * afBump(-d - 0.0012, 0.0032 * k, 0.0034 * k) * (1.0 - smoothstep(0.27, 0.4, g1)), max(
+          0.9 * in0 * afBump(fold, 0.007 * k, 0.008 * k) * smoothstep(-0.07, -0.015, g1) * (1.0 - smoothstep(0.035, 0.115, g1)),
+          0.97 * glowy * afBump(-e - 0.009 * k, 0.009 * k, 0.0125 * k)));
+        float under = 1.0 - smoothstep(0.0, 1.0, 0.5 + e / (0.014 * k));
+        B.x = lit * ember * under * smoothstep(-0.06, 0.06, g1) * (1.0 - 0.85 * smoothstep(0.18, 0.42, g1)) * afFall(-e - 0.006, 0.058 * w * k) * 0.92;
+        // (Past the glow the lower edge is blue, and so is the air just over the crest.)
+        A.x = max(A.x, lit * 0.8 * under * smoothstep(0.17, 0.3, g1) * afFall(-e, 0.03 * k));
+        B.y = lit * acc * 0.3 * in0 * afBump(e - 0.03, 0.02, 0.03) * patch0;
+        B.z = haze * max(0.55 * (1.0 - in0) * afFall(abs(d), 0.07), 0.6 * under * afFall(-e, 0.16));
+      } else {
+        float side = smoothstep(-0.09, 0.07, g1);
+        float in0 = afRamp(d, mix(0.0045, 0.003, side) * k);
+        A.x = lit * max(in0 * afFall(d, mix(0.036, 0.02, side) * w * k), 0.5 * (1.0 - in0) * afFall(-d, 0.013 * k));
+        A.y = lit * in0 * mix(0.8, 0.95, side) * afBump(d - 0.007 * k, 0.006 * k, mix(0.013, 0.009, side) * k);
+        A.z = lit * cor * in0 * smoothstep(-0.13, 0.02, g1) * 0.96 * afBump(d - 0.0055 * k, 0.0045 * k, 0.0115 * k);
+        A.w = lit * warm * 0.97 * smoothstep(-0.05, 0.13, g1) * (1.0 - 0.35 * smoothstep(0.2, 0.45, g1)) * afBump(d - 0.0235 * w * k, 0.0125 * k, 0.0155 * w * k);
+        B.x = lit * ember * in0 * (0.6 + 0.4 * side) * afFall(d - 0.03 * w * k, 0.05 * w * k) * smoothstep(0.008, 0.03, d);
+        B.z = haze * in0 * 0.75 * afFall(d - 0.04, 0.16);
+      }
+      col = afPaint(col, A, B);
+    }
+  } else if (lay == 4) {
+    // Crossing: two great curves that touch, and the warm light that escapes between them.
+    vec2 q = rot(-tilt) * (p - c) / size;
+    float R1 = 0.297 * (1.0 + 0.01 * fl * sin(ph)), R2 = 1.1;
+    vec2 k1 = normalize(vec2(-0.289, 0.075 + 0.01 * fl * sin(ph + 1.0))) * R1;
+    vec2 k2 = normalize(vec2(-0.837, 0.713 + 0.03 * fl * sin(ph + 2.0))) * mix(R2, 0.5, clamp(bend, 0.0, 1.0));
+    float d1 = R1 - length(q - k1), d2 = length(k2) - length(q - k2);
+    float r = length(q);
+    float an = atan(q.y, -q.x) + 0.05 * fl * sin(ph);
+    float s = sh;
+    B.z = haze * afFall(r, 0.6) * 0.5;
+    col = afPaint(col, A, B);
+    // The lower curve.
+    float low = smoothstep(-0.02, 0.06, q.y);
+    float l2 = low * (1.0 - smoothstep(0.35, 0.95, r)) * smoothstep(-0.34, -0.06, q.x + 0.25 * q.y);
+    float in2 = afRamp(d2, s);
+    float w2 = 0.24 * w * (1.0 + 0.1 * fl * sin(ph + q.y * 5.0));
+    A = vec4(0.0); B = vec4(0.0);
+    A.x = l2 * max(in2 * afFall(d2 - 0.02, w2) , 0.5 * (1.0 - in2) * afFall(-d2, 0.05 * w)) * smoothstep(0.0, 0.12, r);
+    A.y = l2 * in2 * 0.92 * afFall(d2 - 0.01, 0.62 * w2) * smoothstep(0.03, 0.2, r);
+    A.z = l2 * cor * 0.8 * afBump(d2 - 0.6 * s, 0.8 * s, 1.4 * s) * smoothstep(0.05, 0.25, r);
+    A.w = l2 * warm * 0.95 * afBump(d2 - 0.016, 0.012, 0.045) * afFall(r, 0.27);
+    B.x = l2 * ember * afBump(d2 - 0.004, 0.011 + s * 0.4, 0.016) * afFall(r, 0.34);
+    col = afPaint(col, A, B);
+    // The upper curve.
+    float l1 = (1.0 + 0.05 * fl * sin(ph - q.y * 6.0)) * (1.0 - smoothstep(0.5, 0.86, an));
+    l1 *= smoothstep(-2.9, -1.9, an) * smoothstep(-0.66, -0.3, q.x);
+    float in1 = afRamp(d1, s);
+    float nr = smoothstep(-0.34, 0.0, q.x);
+    float w1 = (0.17 + 0.17 * nr) * w;
+    A = vec4(0.0); B = vec4(0.0);
+    A.x = l1 * max(in1 * afFall(d1 - 0.015, w1), 0.95 * (1.0 - in1) * afFall(-d1, (0.025 + 0.075 * nr * nr) * w) * smoothstep(0.02, -0.03, q.y));
+    A.y = l1 * max(in1 * 0.92 * afFall(d1, 0.72 * w1), 0.5 * (1.0 - in1) * afFall(-d1, 0.035 * w) * nr * smoothstep(0.02, -0.03, q.y));
+    A.z = l1 * cor * 0.85 * afBump(d1 - 0.5 * s, 0.8 * s, 1.6 * s + 0.02 * nr);
+    B.y = acc * 0.8 * l1 * afBump(-d1 - 0.012, 0.012, 0.016) * afFall(r, 0.09) * smoothstep(0.02, -0.02, q.y);
+    col = afPaint(col, A, B);
+    // The warm fan, from the point where they touch: gold on its upper side, red on its lower one.
+    float fan = afBump(an - 0.82, 0.24, 0.36) * afFall(r - 0.05, 0.38 * w) * smoothstep(-0.004, 0.03, q.y);
+    vec3 fc = mix(afC[5], afC[6], smoothstep(0.72, 1.2, an + 0.9 * r));
+    col = mix(col, fc, clamp(fan * 1.05 * max(warm, ember), 0.0, 1.0));
+    vec2 v = vec2(q.x - 0.003, q.y - 0.008);
+    col = mix(col, afC[5], clamp(warm * 0.9 * exp(-v.x * v.x / 0.00014 - v.y * v.y / 0.0016), 0.0, 1.0));
+    col = mix(col, afC[4], clamp(cor * 0.7 * exp(-v.x * v.x / 0.00005 - v.y * v.y / 0.0006), 0.0, 1.0));
+  } else if (lay == 5) {
+    // Tide: a river of light on a dark sea, under a star at dusk.
+    float t = p.y - c.y;
+    vec2 m = p - vec2(c.x, c.y);
+    B.z = haze * afFall(-t - 0.03, 0.32) * exp(-m.x * m.x * 1.6) * (0.12 + 0.88 * smoothstep(0.016, -0.012, t + 0.004 * sin(p.x * 9.0)));
+    col = afPaint(col, A, B);
+    if (t > 0.0) {
+      // The river winds toward the eye: quick and thin far off, slow and wide near.
+      float z = t / size;
+      float ps = z < 0.175 ? 9.0 * (log(z + 0.012) + 1.99) + 0.31 : PI + (z - 0.175) * 9.5;
+      ps -= (0.16 + 0.1 * sin(ph + z * 5.0)) * fl * sin(ph + z * 4.0);
+      float amp = bend * (z < 0.2 ? 0.045 + 0.85 * z : 0.215 + 0.1 * (z - 0.2));
+      float mid = c.x - 0.02 + 0.06 * smoothstep(0.0, 0.16, z) + 0.006 * fl * sin(ph + z * 9.0);
+      float xc = mid + amp * cos(ps);
+      // Where it runs to the right it faces the light; on the way back it is in the shade.
+      float face = smoothstep(-0.25, 0.75, -sin(ps));
+      float near = smoothstep(0.15, 0.28, z);
+      float lit = mix(mix(0.32, 0.05, near), 1.0, max(face, 0.9 * smoothstep(0.3, 0.42, z))) * smoothstep(0.0, 0.006, t);
+      float wd = w * (0.05 + 0.25 * z);
+      float x = (p.x - xc) / wd;
+      float sf = mix(0.75, 1.0, near);
+      float cool = mix(1.0, 0.9, near);
+      A = vec4(0.0); B = vec4(0.0);
+      B.x = ember * lit * afBump(x + 0.95, 0.38 * sf, 0.55);
+      A.w = warm * lit * afBump(x + 0.5, 0.45 * sf, 0.55);
+      A.z = cor * lit * 0.9 * afBump(x - 0.12, 0.42, 0.5);
+      A.y = lit * 0.9 * afBump(x - 0.75, 0.5, 0.45);
+      A.x = lit * cool * afBump(x - 1.25, 0.55, 0.65);
+      // (The green where it turns, over the shaded side.)
+      float turn = smoothstep(0.14, 0.2, z) * smoothstep(0.36, 0.2, z);
+      B.y = acc * max(0.75 * turn * afBump(x - 1.5, 0.8, 0.7), 0.35 * lit * (1.0 - near) * afBump(x + 1.1, 0.3, 0.3));
+      A.y = max(A.y, 0.0);
+      // A faint shine on the swells either side.
+      B.z = haze * 0.35 * (0.5 + 0.5 * sin(ps + 0.8)) * afFall(z, 0.35);
+      col = afPaint(col, A, B);
+    }
+  } else if (lay == 6) {
+    // Cloudbreak: lit clouds over the night, a spectrum caught along their tops.
+    vec2 q = rot(-tilt) * (p - c) / size;
+    B.z = haze * 0.9 * afFall(-(q.y + 0.13), 0.24);
+    col = afPaint(col, A, B);
+    float qx = q.x * min(1.0, 0.62 / u_aspect);
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float fr = 2.3 - 0.35 * fi;
+      float sd = S4.w + fi * 7.0 + 0.5;
+      float mv = 0.05 * fl * sin(ph + fi * 2.0);
+      float e0 = afHeap(q.x * fr + mv, sd);
+      float top = 0.155 * fi - 0.13 - S7.z * 0.1 * (e0 - 0.75) + 0.05 * sin(q.x * (4.0 + fi) + 2.0 + fi * 2.2 + 0.25 * fl * sin(ph + fi)) + 0.12 * fi * q.x * bend;
+      vec2 nq = vec2(q.x * 7.0 + fi * 9.0, q.y * 7.0);
+      float nz = psrd(nq, ph + fi, g) * 0.012 + psrd(nq * 2.3 + 4.0, ph + fi * 2.0, g) * 0.005;
+      float d = q.y - top + nz * (1.0 + S0.w);
+      float s = sh * (1.8 + 0.5 * fi);
+      float in0 = smoothstep(-s, s * 1.5, d);
+      float side = smoothstep(-0.2, 0.26, qx + 0.05 * fl * sin(ph + fi));
+      float d1 = max(d, 0.0);
+      // White on top, then blue, then the shade (deeper toward the far side).
+      float deep = clamp(d1 / (0.5 * w) * (0.45 + 1.1 * side) + 0.16 * side * fi, 0.0, 1.0);
+      vec3 cc = mix(afC[4], afC[3], smoothstep(0.0, 0.42, deep));
+      cc = mix(cc, afC[2], smoothstep(0.25, 0.75, deep));
+      cc = mix(cc, afC[1], smoothstep(0.55, 1.0, deep) * 0.85);
+      if (i == 0) {
+        // The spectrum: green at the edge, gold, then red, strongest on the far side; a flare on the near one.
+        float k = d / (0.19 * w);
+        vec3 sp = mix(afC[7], mix(afC[5], afC[4], 0.35), smoothstep(0.0, 0.4, k));
+        sp = mix(sp, afC[5], smoothstep(0.3, 0.62, k + 0.5 * side - 0.25));
+        sp = mix(sp, afC[6], smoothstep(0.5, 1.05, k + 0.7 * smoothstep(0.1, 0.3, qx)));
+        float am = clamp(max(acc, max(warm, ember)), 0.0, 1.0);
+        cc = mix(cc, sp, am * smoothstep(-0.16, 0.06, qx + 0.04 * fl * sin(ph)) * (1.0 - smoothstep(1.3, 2.4, k)));
+        cc = mix(cc, mix(afC[6], afC[4], 0.2), ember * 0.9 * afBump(qx + 0.14, 0.07, 0.05));
+        cc = mix(cc, mix(afC[5], afC[4], 0.6), warm * 0.8 * afBump(qx - 0.03, 0.08, 0.06));
+      } else if (i == 1) {
+        cc = mix(cc, mix(afC[5], afC[4], 0.72), warm * 0.8 * (1.0 - side) * afFall(d1, 0.16));
+        cc = mix(cc, mix(afC[6], afC[3], 0.55), ember * 0.55 * smoothstep(0.1, 0.3, qx) * afFall(d1, 0.1));
+      }
+      col = mix(col, cc, in0 * clamp(S2.x, 0.0, 1.0));
+      hide = max(hide, in0);
+    }
+  } else {
+    // Veil: a thread of warm light and the glow that falls away from one side of it.
+    vec2 q = rot(-tilt) * (p - c) / size;
+    float n = clamp(floor(S7.y + 0.5), 1.0, 4.0);
+    B.z = haze * (0.5 + 0.35 * sin(q.x * 2.2 - q.y * 3.1 + 0.6) + 0.2 * sin(q.y * 6.0 + 0.5 * sin(ph)));
+    col = afPaint(col, A, B);
+    for (int i = 3; i >= 0; i--) {
+      float fi = float(i);
+      if (fi >= n) continue;
+      float h1 = afHash(fi * 3.7 + 11.0), h2 = afHash(fi * 7.3 + 12.0);
+      float a = q.x * (3.4 + 1.4 * h1) + fi * 2.1 + 0.25 * fl * sin(ph + fi * 1.7);
+      float am = 0.12 * bend * (1.0 - 0.15 * fi);
+      float fq = 3.4 + 1.4 * h1;
+      float y = q.y - am * sin(a) - 0.04 * bend * sin(a * 1.9 + 1.0 + 0.3 * fl * sin(ph + 2.0)) - fi * 0.34 * S7.z + 0.01 * fl * sin(ph + fi);
+      float sl = am * cos(a) * fq + 0.076 * bend * cos(a * 1.9 + 1.0) * fq;
+      float d = y / sqrt(1.0 + sl * sl);
+      // (Thin and dim at its start; farther along it opens and burns.)
+      float amt = smoothstep(-0.32, 0.2, q.x + 0.05 * fl * sin(ph + 1.0 + fi));
+      float s = sh * (0.75 + 0.75 * amt);
+      float wd = w * (0.12 + 0.22 * amt);
+      A = vec4(0.0); B = vec4(0.0);
+      A.w = warm * (0.62 + 0.38 * amt) * afBump(d - 0.6 * s, 0.9 * s, 1.5 * s);
+      A.z = cor * afBump(d - 0.6 * s, 0.5 * s, 0.8 * s);
+      float in0 = afRamp(d - 0.5 * s, 1.5 * s);
+      B.x = ember * max(in0 * (0.1 + 0.9 * smoothstep(0.1, 0.65, amt)) * afFall(d - 0.03 * amt, wd), 0.9 * (1.0 - in0) * smoothstep(0.3, 1.0, amt) * afFall(-d, 0.12 * w));
+      A.y = in0 * (0.3 + 0.5 * amt) * afFall(d, 1.9 * wd) * (1.0 - B.x);
+      A.x = (1.0 - in0) * 0.7 * afFall(-d, 0.16 * w) * (1.0 - B.x);
+      B.y = acc * (1.0 - in0) * 0.35 * afFall(-d - 0.05, 0.4 * w) * (1.0 - amt);
+      col = afPaint(col, A, B);
+    }
+  }
+  float light = clamp(1.5 * max(max(col.r - dark.r, col.g - dark.g), col.b - dark.b), 0.0, 1.0);
+  // Stars where the sky is dark, and dust where the light falls.
+  float st = 0.0;
+  if (S4.y > 0.0) st += afStars(sky, S4.y, ph * max(floor(S6.z + 0.5), 0.0), px) * (1.0 - 0.95 * smoothstep(0.35, 0.95, light)) * (1.0 - clamp(hide, 0.0, 1.0));
+  if (S4.z > 0.0) st += S4.z * afDust(sky, ph, px) * (0.1 + 0.6 * light);
+  if (S5.x > 0.0) st += S5.x * (0.9 + 0.1 * sin(ph * max(floor(S6.z + 0.5), 0.0))) * afStar(sky - vec2((S5.y - 0.5) * u_aspect, S5.z - 0.5), 0.05 * max(S5.w, 0.05), px);
+  col = 1.0 - (1.0 - col) * (1.0 - clamp(st, 0.0, 1.0) * mix(vec3(1.0), afC[4], 0.5));
+  tv = clamp(dot(col, vec3(0.3, 0.55, 0.15)), 0.0, 1.0);
+  return srgbToLin(clamp(col, 0.0, 1.0));
+}
+
+// Garden: real flowers through a lens, after the user's nine references (flowers photographed through
+// prisms, old lenses, diffusion and wet glass). The petals are real: each flower is a petal map, a white
+// flower photographed on black and kept as light only (petals, heart, green, outline). All the rest is
+// made here: colors, sky, light from behind, distance from focus, bloom, color fringes, ghosts, glass
+// and movement. The scenes are lists of parts (Renderer.gardenScene). Colors, in order: dark, sky,
+// middle ground, petals, second petals, light, heart, green.
+// u_style: [0] camera movement, size, focus, across. [1] down, light through, patches, color fringe.
+// [2] sway, drops, dust, _. [4] angle of the light, of the fringe, where the patches lie, bloom.
+vec3 gdC[10]; // the eight colors, white and black, read once a pixel
+float gdPh;   // the loop's angle
+float gdFl;   // how far things sway
+float gdM;    // how much light reaches this spot, and
+float gdP;    // how much that counts
+vec2 gdL;     // where the light comes from
+vec2 gdD;     // which way the lens splits colors
+float gdHash(float n) { return fract(sin(n * 127.1 + 935.1) * 43758.5453); }
+float gdNoise(vec2 p) { vec2 g; return psrd(p, 0.0, g); }
+// A color of the picture: two of its colors mixed, lighter or darker.
+vec3 gdK(vec4 k) { return mix(gdC[int(k.x + 0.5)], gdC[int(k.y + 0.5)], k.z) * k.w; }
+// The color of a spot on a flower: its light is from the petal map, the colors are the picture's own.
+vec3 gdTint(vec4 m, vec3 petal, vec3 lit, float keep) {
+  // (Where its heart and green aren't kept, they count as petal too.)
+  float a = max(m.a, 0.004), t = clamp((m.r + (1.0 - keep) * (m.g + m.b) * 0.8) / a, 0.0, 1.0);
+  vec3 c = pow(max(petal, vec3(0.002)), vec3(1.0 + 0.8 * (1.0 - t))) * pow(t, 0.68) * 1.16;
+  c = mix(c, mix(petal, lit, 0.75) * 1.05, 0.55 * smoothstep(0.66, 1.0, t));
+  return c + keep * (gdC[6] * 1.15 * (m.g / a) + gdC[7] * 1.15 * (m.b / a));
+}
+vec4 gdPic(vec2 uv, float layer, float lod) {
+  // (Past the edge of the map there is nothing, however soft the copy.)
+  vec2 o = max(max(-uv, uv - 1.0), 0.0) * 1024.0 / exp2(max(lod, 0.0));
+  return textureLod(u_gdPics, vec3(uv, layer), lod) * clamp(1.0 - max(o.x, o.y), 0.0, 1.0);
+}
+// A real flower: petal map number B.z, turned by B.x, B.y high. It has its own distance from focus,
+// light from behind on its edges, a bloom round it, and the lens may smear, split or ghost it.
+void gdFlower(inout vec3 col, vec2 q, vec2 p, vec4 B, vec4 C, vec3 c0, vec3 c1, vec3 lit, float halo, vec4 G, vec4 H, float F, float T, float bloom, float camera) {
+  float sw = gdFl * sin(gdPh + G.x);
+  float layer = floor(B.z), flip = fract(B.z) > 0.25 ? -1.0 : 1.0;
+  float an = B.x + 0.022 * sw, ca = cos(an), sa = sin(an);
+  vec2 sz = vec2(B.y * B.w, B.y);
+  // (It leans from the foot of its stem, and its petals breathe.)
+  vec2 foot = vec2(-sin(B.x), cos(B.x)) * 0.5 * B.y;
+  q -= foot;
+  mat2 R = mat2(ca, -sa, sa, ca);
+  vec2 v = (R * q + vec2(0.0, 0.5 * B.y)) / sz;
+  v += 0.0045 * gdFl * (0.5 - v.y) * vec2(sin(gdPh + v.y * 7.0 + G.x), cos(gdPh + v.x * 8.0 + G.x));
+  v.x *= flip;
+  vec2 uv = v + 0.5;
+  float b = C.x * F;
+  // (Nothing of it, not even its bloom, reaches this spot.)
+  vec2 off = max(max(-uv, uv - 1.0), 0.0) * sz;
+  float spill = halo * bloom > 0.01 ? 0.17 : 0.012;
+  if (max(off.x, off.y) > spill + 1.3 * b + abs(G.y) * camera || uv.y > H.x + 0.3) return;
+  vec2 dir = vec2(cos(G.z), sin(G.z));
+  float len = G.y * camera;
+  if (G.w > 0.5) {
+    // (An old lens: everything turns round the middle of the picture, more toward its edges.)
+    vec2 o = p - vec2(0.02, 0.0);
+    dir = vec2(-o.y, o.x) / (length(o) + 0.05);
+    len *= 2.2 * length(o);
+  }
+  vec2 fl = vec2(flip, 1.0);
+  vec2 along = (R * dir) * len * fl / sz, split = (R * gdD) * (0.0016 + b * 0.5) * fl / sz;
+  vec2 rad = b * fl / sz;
+  float texel = 1024.0 / (min(sz.x, sz.y) * u_res.y);
+  float lod = max(log2(max(1024.0 * (b * 0.5 + len * 0.1) / min(sz.x, sz.y), 1.0)), log2(max(texel, 1.0)));
+  vec4 mr = vec4(0.0), mg = vec4(0.0), mb = vec4(0.0), mh = vec4(0.0);
+  vec3 wt = vec3(0.0);
+  // As many looks at the petals as the blur needs: few where it is sharp, and none off the map.
+  float reach = max(b, len * 0.5) + 0.004;
+  float blurry = (b + len * 0.5) * u_res.y;
+  int n = max(off.x, off.y) > reach * 1.3 ? 0 : blurry < 1.6 ? 3 : len > 0.01 ? 11 : blurry < 9.0 ? 6 : 8;
+  lod += n > 3 ? 0.35 : 0.0;
+  for (int i = 0; i < n; i++) {
+    float fi = float(i), t = (fi + 0.5) / float(n);
+    vec2 d = sqrt(t) * vec2(cos(fi * 2.39996), sin(fi * 2.39996));
+    float k = fract(fi * 0.381966 + 0.5);
+    vec4 m = gdPic(uv + d * rad + along * (fract(fi * 0.618034 + 0.3) - 0.5) + split * (k - 0.5) * 2.0, layer, lod);
+    vec3 w = max(vec3(0.0), vec3(1.0 - 1.9 * k, 1.0 - 3.0 * abs(k - 0.5), 1.9 * k - 0.9)) + 0.16;
+    mr += m * w.r;
+    mg += m * w.g;
+    mb += m * w.b;
+    wt += w;
+  }
+  wt = max(wt, 1e-4);
+  if (halo * bloom > 0.01) {
+    float hr = (0.03 + b) / B.y, hw = (0.085 + b) / B.y;
+    float hl = log2(1024.0 * hr * 0.95), hv = log2(1024.0 * hw * 0.8);
+    vec2 asp = vec2(1.0 / B.w, 1.0);
+    mh = 0.4 * gdPic(uv, layer, hl);
+    for (int i = 0; i < 5; i++) {
+      vec2 d = vec2(cos(float(i) * 1.2566), sin(float(i) * 1.2566));
+      mh += 0.12 * gdPic(uv + d * asp * (i % 2 == 0 ? hr * 1.5 : hw * 1.35), layer, i % 2 == 0 ? hl : hv);
+    }
+  }
+  mr /= wt.r;
+  mg /= wt.g;
+  mb /= wt.b;
+  // Stems fade out before the picture of them ends.
+  float fade = 1.0 - smoothstep(H.x, H.x + 0.14, uv.y);
+  mr *= fade;
+  mg *= fade;
+  mb *= fade;
+  mh *= 1.0 - smoothstep(H.x, H.x + 0.3, uv.y);
+  mh.rgb *= vec3(1.0, 1.0, 0.5);
+  float any = mr.a + mg.a + mb.a + mh.a;
+  if (any < 0.003) return;
+  vec3 petal = mix(c0, c1, H.z * smoothstep(-0.3, 0.3, dot(v * vec2(flip, 1.0) + vec2(0.0, 0.2), vec2(cos(H.y), sin(H.y)))));
+  float shade = mix(1.0, mix(0.22, 1.3, gdM), gdP);
+  // Light from behind and from the side: on edges that face it, outer and inner ones.
+  vec2 lq = (R * gdL) * fl / sz;
+  vec4 ms = C.w > 0.0 ? gdPic(uv, layer, lod + 3.2) : vec4(0.0);
+  float d1 = 0.007 + b * 0.8, d2 = 0.024 + b * 1.6;
+  float back = n > 0 && mg.a > 0.01 ? C.y * T : 0.0;
+  vec4 m1 = back <= 0.0 ? mg : gdPic(uv + lq * d1, layer, log2(1024.0 * d1 / B.y * 0.8)), m2 = back <= 0.0 ? mg : gdPic(uv + lq * d2, layer, log2(1024.0 * d2 / B.y * 0.8));
+  float ink = mg.r + mg.g + 0.3 * mg.b;
+  float rim = 0.7 * clamp(mg.a - m1.a, 0.0, 1.0) + 0.8 * clamp(mg.a - m2.a, 0.0, 1.0) + 0.9 * clamp(mg.r - m1.r, 0.0, 1.0) + 0.5 * clamp(mg.r - m2.r, 0.0, 1.0);
+  rim *= smoothstep(0.05, 0.8, ink / max(mg.a, 0.02)) * mg.a;
+  vec3 c = vec3(gdTint(mr, petal, lit, H.w).r, gdTint(mg, petal, lit, H.w).g, gdTint(mb, petal, lit, H.w).b) * shade;
+  float glowing = 0.9 * (1.0 - exp(-1.25 * C.y * T * rim * mix(0.55, 1.25, gdM) * (0.45 + 0.75 * mg.r / max(mg.a, 0.02))));
+  c = mix(c, lit * mix(1.0, shade, 0.4), glowing);
+  // Glass petals: thin where they are smooth, bright along veins and folds.
+  float t = mg.r / max(mg.a, 0.01), vein = clamp(mg.r - ms.r * mg.a / max(ms.a, 0.05), -0.5, 1.0);
+  float thin = mix(1.0, clamp(0.16 + 0.55 * t * t * t + 3.4 * max(vein, 0.0) + 0.6 * glowing + H.w * (mg.g + mg.b) * 1.5, 0.0, 1.0), C.w);
+  vec3 A = vec3(mr.a, mg.a, mb.a) * C.z * thin;
+  col = mix(col, c, clamp(A, 0.0, 1.0));
+  // The bloom: its light spills over everything round it.
+  vec3 hc = gdTint(mh, petal, lit, H.w) * mh.a * mix(1.0, shade, 0.6);
+  col = 1.0 - (1.0 - clamp(col, 0.0, 1.0)) * (1.0 - clamp(hc * halo * bloom * C.z, 0.0, 1.0));
+}
+// Water on a window: drops of every size that turn the picture's light upside down.
+void gdDrops(inout vec3 col, vec2 p, float amount, float px) {
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    float cell = i == 0 ? 0.04 : i == 1 ? 0.021 : i == 2 ? 0.0125 : 0.0082;
+    // (Drops too small for this picture fade out. Each size has its own turned grid, so no rows show.)
+    float seen = smoothstep(2.5, 7.0, cell / px);
+    if (seen <= 0.0) continue;
+    mat2 R = rot(0.5 + 0.9 * fi);
+    vec2 g = R * p / cell + fi * 13.7;
+    // (The big ones creep down the glass, a whole number of cells a loop.)
+    vec2 id = floor(g);
+    vec2 h = hash22(id + fi * 71.0), k = hash22(id * 1.3 + 17.0 + fi * 5.0);
+    float many = (i == 0 ? 0.16 : i == 1 ? 0.36 : i == 2 ? 0.6 : 0.72) * amount;
+    many *= 0.65 + 0.6 * gdNoise(p * 3.1 + 7.0);
+    if (k.x > many) continue;
+    float r = cell * (0.13 + 0.2 * k.y * k.y);
+    vec2 d = (transpose(R) * (g - id - 0.28 - 0.44 * h)) * cell;
+    d.y *= 0.9 - 0.12 * h.x;
+    d.x *= 1.0 + 0.1 * sin(h.y * 30.0);
+    float l = length(d) / r;
+    float in0 = 1.0 - smoothstep(1.0 - max(px / r, 0.12), 1.0 + max(px / r, 0.06), l);
+    if (in0 <= 0.0 && l > 1.7) continue;
+    float y = d.y / r;
+    vec3 c = col * mix(0.62, 1.2, smoothstep(-0.9, 0.9, y));
+    c = mix(c, gdC[5], 0.4 * smoothstep(0.25, 0.95, y) * smoothstep(1.02, 0.55, l));
+    c *= 1.0 - 0.45 * smoothstep(0.62, 1.0, l) * smoothstep(0.3, -0.6, y);
+    c = mix(c, vec3(1.0), 0.85 * (1.0 - smoothstep(0.08, 0.26, length(d / r - vec2(-0.32, -0.42)))));
+    col *= 1.0 - 0.14 * (1.0 - in0) * (1.0 - smoothstep(0.9, 1.6, length(d / r - vec2(0.12, 0.22))));
+    col = mix(col, c, in0 * seen);
+  }
+}
+// The picture is a list of parts, painted back to front (gardenScene makes it, eight texels a part):
+// washes of color, glows, flowers, stems, cut glass, arcs, grass, drops, strips of spectrum.
+vec3 gardenView(vec2 p, out float tv) {
+  vec4 S0 = u_style[0], S1 = u_style[1], S2 = u_style[2], S4 = u_style[4];
+  gdPh = u_style[3].y;
+  gdFl = S2.x;
+  float px = 1.0 / u_res.y;
+  for (int i = 0; i < 8; i++) gdC[i] = linToSrgb(gradAt(curveAt(wrapT(float(i) / 7.0 + u_offset), 2.0)));
+  gdC[8] = vec3(1.0);
+  gdC[9] = vec3(0.0);
+  vec2 pane = p;
+  p = (p - vec2((S0.w - 0.5) * min(u_aspect, 1.0), S1.x - 0.5)) / max(S0.y, 0.1);
+  float F = max(S0.z, 0.05), T = S1.y;
+  gdL = vec2(cos(S4.x), sin(S4.x));
+  gdD = vec2(cos(S4.y), sin(S4.y)) * 0.42 * S1.w;
+  gdP = S1.z;
+  // Light through leaves: patches of it, shifting slowly.
+  vec2 sh = 0.07 * gdFl * vec2(sin(gdPh), cos(gdPh));
+  gdM = smoothstep(-0.55, 0.6, gdNoise(p * 3.3 + S4.z + sh) + 0.45 * gdNoise(p * 7.7 - S4.z - sh));
+  vec3 col = gdC[0];
+  for (int i = 0; i < u_gdCount; i++) {
+    vec4 A = texelFetch(u_gdTex, ivec2(0, i), 0);
+    vec2 q = p - A.yz;
+    if (dot(q, q) > A.w * A.w) continue;
+    int type = int(A.x + 0.5);
+    vec4 B = texelFetch(u_gdTex, ivec2(1, i), 0);
+    vec4 C = texelFetch(u_gdTex, ivec2(2, i), 0);
+    vec3 c0 = gdK(texelFetch(u_gdTex, ivec2(3, i), 0));
+    if (type <= 3) {
+      // A wash from one side; a glow that covers; a shine that adds; a wash that follows noise.
+      float ca = cos(B.x), sa = sin(B.x);
+      vec2 h = vec2(ca * q.x + sa * q.y, -sa * q.x + ca * q.y);
+      if (type == 0) col = mix(col, c0, C.z * smoothstep(B.y, B.z, h.x + B.w * h.y * h.y + C.x * sin(h.y * 7.0 + C.w)));
+      else if (type == 3) col = mix(col, c0, C.z * smoothstep(B.y, B.z, gdNoise(q * B.w + C.w + sh) + C.x * gdNoise(q * B.w * 2.3 - C.w)));
+      else {
+        h /= B.yz;
+        float a = clamp(C.z * exp(-pow(dot(h, h), B.w)), 0.0, 1.0);
+        col = type == 1 ? mix(col, c0, a) : 1.0 - (1.0 - col) * (1.0 - c0 * a * T);
+      }
+      continue;
+    }
+    vec4 G = texelFetch(u_gdTex, ivec2(6, i), 0);
+    vec3 c1 = gdK(texelFetch(u_gdTex, ivec2(4, i), 0));
+    vec4 K = texelFetch(u_gdTex, ivec2(5, i), 0);
+    vec3 lit = mix(gdC[int(K.x + 0.5)], gdC[int(K.y + 0.5)], K.z);
+    float b = C.x * F, sw = gdFl * sin(gdPh + G.x);
+    if (type == 4) {
+      gdFlower(col, q, p, B, C, c0, c1, lit, K.w, G, texelFetch(u_gdTex, ivec2(7, i), 0), F, T, S4.w, S0.x);
+    } else if (type == 8) {
+      // A stem: a curve in seven straight pieces, lit on one side.
+      vec4 H = texelFetch(u_gdTex, ivec2(7, i), 0);
+      vec2 c = H.xy, e = H.zw + vec2(0.006, 0.002) * sw, a = vec2(0.0), near = vec2(1.0, 0.0);
+      float best = 9.0, at = 0.0;
+      for (int k = 1; k <= 7; k++) {
+        float t = float(k) / 7.0;
+        vec2 n = mix(mix(vec2(0.0), c, t), mix(c, e, t), t), h = n - a;
+        float u = clamp(dot(q - a, h) / max(dot(h, h), 1e-7), 0.0, 1.0);
+        vec2 o = q - a - h * u;
+        float l = length(o);
+        if (l < best) { best = l; near = o; at = (float(k) - 1.0 + u) / 7.0; }
+        a = n;
+      }
+      float wd = mix(B.y, B.z, at);
+      float side = dot(near, gdL) / max(wd + b, 1e-4);
+      vec3 cs = mix(c1, c0, smoothstep(-0.7, 0.8, side)) * mix(1.0, mix(0.3, 1.25, gdM), gdP);
+      col = mix(col, cs, C.z * (1.0 - smoothstep(-b, b, best - wd)));
+    } else if (type == 10) {
+      // A piece of cut glass: ribs, a sheen, a spectrum on one rim.
+      q -= 0.006 * vec2(sw, gdFl * cos(gdPh + G.x * 1.7));
+      float an = B.x + 0.05 * sw, ca = cos(an), sa = sin(an);
+      q = vec2(ca * q.x + sa * q.y, -sa * q.x + ca * q.y);
+      float t = q.x / B.y + 0.5, a = sign(t) * pow(abs(t) + 1e-4, B.w);
+      vec2 g = vec2(2.0 * a - 1.0, q.y / B.z);
+      float e = length(g) + 1e-4;
+      vec2 gr = vec2(g.x * 2.0 * B.w * pow(abs(t) + 1e-4, B.w - 1.0) / B.y, g.y / B.z);
+      float d = (e - 1.0) * e / (length(gr) + 1e-4);
+      float in0 = 1.0 - smoothstep(-b, b, d);
+      if (in0 < 0.002) continue;
+      vec2 N = normalize(gr + 1e-6);
+      float on = 0.5 + 0.5 * dot(N, vec2(cos(G.y), sin(G.y)));
+      float keen = smoothstep(0.012, 0.002, b), z = -d;
+      vec2 o = q + vec2(B.y * 0.72, 0.0);
+      float fan = atan(o.y, o.x) * 120.0 * G.z + 2.0 * gdNoise(q * 30.0 + C.w);
+      float rib = 0.5 + 0.5 * sin(fan), cell = 0.65 + 0.35 * sin(length(o) * 500.0 * G.z + 3.0 * rib);
+      float sheen = smoothstep(0.1, 1.0, on) * (0.25 + 0.75 * smoothstep(-B.z * 1.1, 0.0, d));
+      float body = (0.1 + 0.75 * sheen * sheen) * C.y * (1.0 - 0.42 * keen * (1.0 - rib * cell));
+      col = mix(col, col * 0.72, 0.5 * in0 * (1.0 - on) * C.z);
+      col = 1.0 - (1.0 - col) * (1.0 - mix(c1, c0, sheen) * clamp(body * in0 * T, 0.0, 1.0));
+      float w0 = B.y * 0.016 + 0.0012, part = smoothstep(0.55, 1.0, on) * keen * (0.5 + 0.5 * gdNoise(N * 1.7 + C.w));
+      vec3 spec = gdC[6] * exp(-pow((z - w0) / w0, 2.0)) + exp(-pow((z - 2.6 * w0) / (1.1 * w0), 2.0)) + gdC[7] * exp(-pow((z - 4.4 * w0) / (1.3 * w0), 2.0));
+      col = 1.0 - (1.0 - col) * (1.0 - clamp(spec * part * in0 * S1.w, 0.0, 1.0));
+      col = 1.0 - (1.0 - col) * (1.0 - c0 * 0.5 * in0 * keen * smoothstep(0.3, 0.9, on) * exp(-abs(z) / 0.0011));
+    } else if (type == 11) {
+      // An arc of light, as an old lens turns its highlights.
+      float l = length(q), da = mod(atan(q.y, q.x) - B.x - 0.03 * sw + PI, TAU) - PI;
+      float a = exp(-pow((l - B.y) / B.z, 2.0)) * exp(-pow(da / B.w, 2.0)) * (0.6 + 0.4 * sin(l * 900.0 + 9.0 * da));
+      col = 1.0 - (1.0 - col) * (1.0 - c0 * clamp(a * C.z * T, 0.0, 1.0));
+    } else if (type == 12) {
+      // Grass and stems on a slope, half in the dark. B: lean, density, top, bottom.
+      float hill = p.y + B.x * p.x + 0.02 * sin(p.x * 11.0);
+      for (int k = 0; k < 3; k++) {
+        float fk = float(k);
+        float sx = p.x * B.y * (1.0 + 0.35 * fk) + p.y * B.y * (0.3 - 0.25 * fk) + 1.3 * sin(p.y * 13.0 + fk * 2.0) + 0.8 * gdNoise(p * 8.0 + fk * 5.0) + 0.3 * sw * (B.w - hill);
+        float id = floor(sx), h = gdHash(id + fk * 60.0);
+        float ln = exp(-pow((fract(sx) - 0.5) / (0.09 + 0.1 * h), 2.0));
+        float ms = smoothstep(B.z - 0.05, B.z + 0.04, hill - 0.1 * h) * smoothstep(B.w, B.w * 0.3, hill + 0.08 * h);
+        col = mix(col, mix(c0, c1, h * h) * (0.3 + 0.9 * h) * mix(1.0, mix(0.2, 1.4, gdM), gdP), ln * ms * C.z * step(0.3, h));
+      }
+    } else if (type == 13) {
+      gdDrops(col, pane, S2.y * C.z, px);
+    } else if (type == 14) {
+      // A strip of spectrum.
+      vec2 h = rot(-B.x) * q;
+      float a = (1.0 - smoothstep(B.y * 0.7, B.y, abs(h.x))) * (1.0 - smoothstep(B.z * 0.3, B.z, abs(h.y + B.w * h.x * h.x)));
+      vec3 c = mix(mix(gdC[6], c0, smoothstep(-0.7, -0.1, h.x / B.y)), gdC[7], smoothstep(0.0, 0.8, h.x / B.y));
+      col = 1.0 - (1.0 - col) * (1.0 - c * a * C.z * S1.w);
+    }
+  }
+  // Dust on the film.
+  if (S2.z > 0.0) {
+    vec2 g = pane / 0.0085, id = floor(g), h = hash22(id + 3.0), k = hash22(id * 1.3 + 41.0);
+    vec2 d = (g - id - 0.15 - 0.7 * h) * 0.0085;
+    float r = max(0.0007, px * 0.55), fine = min(1.0, 0.0011 / r);
+    if (k.x < 0.3) col = 1.0 - (1.0 - col) * (1.0 - clamp(S2.z * fine * (0.12 + 0.75 * k.y * k.y * k.y) * exp(-dot(d, d) / (r * r)) * (0.75 + 0.25 * sin(gdPh + h.y * TAU)), 0.0, 1.0));
+  }
+  tv = clamp(dot(col, vec3(0.3, 0.55, 0.15)), 0.0, 1.0);
+  return srgbToLin(clamp(col, 0.0, 1.0));
+}
+
 // Flower blur: flowers photographed through a soft, moving lens (after the user's reference of
 // blurred cosmos and dahlias): layered petals round a warm center, curved stems, soft bokeh, on a
 // pale ground. The flowers are drawn soft here; Distort's blur and motion blur (line, zoom or spin)
@@ -6105,6 +6861,14 @@ void main() {
   } else if (u_mode == 30) {
     col = stormView(p, tv);
 #endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 31
+  } else if (u_mode == 31) {
+    col = afterlightView(p, tv);
+#endif
+#if !defined(STYLE_ONLY) || STYLE_ONLY == 32
+  } else if (u_mode == 32) {
+    col = gardenView(p, tv);
+#endif
 #endif
   } else {
     float t;
@@ -7710,6 +8474,11 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 4, Renderer.MAX_SHAPES, 0, gl.RGBA, gl.FLOAT, null);
+    // The garden's parts: eight RGBA texels each (texture unit 8, scene pass), made when first shown.
+    this.gardenTex = null;
+    this.gardenNow = null;
+    this.gardenPicTex = null;
+    this.gardenPics = '';
     this.shapeData = new Float32Array(16 * Renderer.MAX_SHAPES);
     this.shapeCount = 0;
     // Image and text layers: textures on units 3 and 4 in both passes.
@@ -8637,6 +9406,381 @@ void main() {
     return out;
   }
 
+  /** The garden's flowers: how wide each petal map's picture is for its height, its flower's middle and half width. */
+  static GARDEN_PICS = {
+    daisy: [0.6383, 0.501, 0.275, 0.27], anemone: [0.6433, 0.514, 0.256, 0.274], crocus: [0.7107, 0.5, 0.33, 0.307],
+    mum: [1.2044, 0.5, 0.42, 0.54], orchid: [0.8781, 0.5, 0.5, 0.44], lisianthus: [0.5927, 0.5, 0.5, 0.3],
+  };
+
+  /**
+   * The garden's scenes as lists of parts for gardenView, back to front, each of 32 numbers (see
+   * there), and the petal maps they use. Places are in heights of the picture from its middle; W (1 in
+   * a tall picture, more in a wide one) spreads them. Colors: two of the eight by name, how far to mix
+   * them, how light.
+   */
+  static gardenScene(layout, aspect = 0.5625, seed = 3, flower = 'own') {
+    const swap = Renderer.GARDEN_PICS[flower] ? flower : '';
+    const key = `${layout}|${aspect.toFixed(2)}|${seed}|${swap}`;
+    const memo = (Renderer._gardens ||= new Map());
+    if (memo.has(key)) return memo.get(key);
+    const N = { dark: 0, sky: 1, mid: 2, pet: 3, pet2: 4, lit: 5, heart: 6, green: 7, white: 8, black: 9 };
+    const k = (c) => (typeof c === 'string' ? [N[c], N[c], 0, 1] : [N[c[0]], N[c[1]], c[2], c[3] ?? 1]);
+    const out = [];
+    const pics = [];
+    const part = (type, x, y, reach, b, c, c0, c1, lit, last, g, h) => out.push([type, x, y, reach, ...b, ...c, ...k(c0), ...k(c1 || c0), ...k(lit || 'lit').slice(0, 3), last || 0, ...(g || [0, 0, 0, 0]), ...(h || [0, 0, 0, 0])]);
+    let s = (Math.round(seed) * 7919 + 13) % 2147483647;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const far = 9;
+    const D = Math.PI / 2;
+    const fill = (c) => part(0, 0, 0, far, [0, -9, -8, 0], [0, 0, 1, 0], c);
+    const wash = (angle, from, to, c, { a = 1, bend = 0, wob = 0, ph = 0 } = {}) => part(0, 0, 0, far, [angle, from, to, bend], [wob, 0, a, ph], c);
+    const cloud = (scale, from, to, c, a = 1, rough = 0.5, ph = 0) => part(3, 0, 0, far, [0, from, to, scale], [rough, 0, a, ph], c);
+    const glow = (x, y, rx, ry, c, a = 1, rot = 0, p = 1) => part(1, x, y, Math.max(rx, ry) * 2.6, [rot, rx, ry, p], [0, 0, a, 0], c);
+    const shine = (x, y, rx, ry, c, a = 1, rot = 0, p = 1) => part(2, x, y, Math.max(rx, ry) * 2.6, [rot, rx, ry, p], [0, 0, a, 0], c);
+    const ember = (x, y, q, a = 1, rot = 0, tall = 1.25) => {
+      shine(x, y, q * 3.4, q * 1.9 * tall, ['heart', 'green', 0.3], 0.55 * a, rot);
+      shine(x, y, q * 1.5, q * 1.25 * tall, 'heart', a, rot);
+      shine(x, y, q * 0.75, q * 0.85 * tall, ['lit', 'heart', 0.3], a, rot);
+      shine(x, y, q * 0.35, q * 0.55 * tall, ['lit', 'white', 0.4], a, rot);
+    };
+    const stem = (x, y, cx, cy, ex, ey, w0, w1, o = {}) => part(8, x, y, Math.hypot(ex - x, ey - y) + Math.hypot(cx - x, cy - y) + 0.06, [0, w0, w1, 0], [o.b ?? 0.006, 0, o.op ?? 1, 0], o.c0 || 'green', o.c1 || ['green', 'dark', 0.6], 'lit', 0, [o.sw ?? 0, 0, 0, 0], [cx - x, cy - y, ex - x, ey - y]);
+    const arc = (x, y, r, a, w, sp, c, op) => part(11, x, y, r + 0.06, [a, r, w, sp], [0, 0, op, 0], c, c, 'lit', 0, [rnd() * 6, 0, 0, 0]);
+    const lens = (x, y, an, L, w, b, body, way, fine, sd) => part(10, x, y, L * 0.62 + w * 0.3 + 2 * b, [an, L, w, 1.35], [b, body, 1, sd], ['pet', 'white', 0.3], ['pet2', 'sky', 0.4], 'lit', 0, [rnd() * 6, way, fine, 0]);
+    /**
+     * A real flower with the middle of its bloom at (x, y), R half its width, turned by rot (degrees).
+     * b: out of focus. th: light from behind. c0, c1: its colors, blending along `way`. halo: its bloom.
+     * glass: thin petals. smear (and its angle, or swirl): what the camera's movement does to it.
+     */
+    const fl = (own, x, y, R, rot = 0, o = {}) => {
+      // (Another flower can take the place of the scene's own.)
+      const name = swap || own;
+      if (swap && swap !== own) {
+        if (own === 'orchid') R *= swap === 'lisianthus' ? 0.75 : 0.62;
+        else if (own === 'lisianthus') R *= swap === 'orchid' ? 1.2 : 0.8;
+        else if (swap === 'orchid') R *= 1.5;
+        else if (swap === 'lisianthus') R *= 1.1;
+      }
+      if (!pics.includes(name)) pics.push(name);
+      const [asp, hx, hy, hw] = Renderer.GARDEN_PICS[name];
+      const size = R / hw;
+      const a = (rot * Math.PI) / 180;
+      const dx = (0.5 - hx) * (o.flip ? -1 : 1) * size * asp;
+      const dy = (0.5 - hy) * size;
+      const cx = x + Math.cos(a) * dx - Math.sin(a) * dy;
+      const cy = y + Math.sin(a) * dx + Math.cos(a) * dy;
+      const b = o.b ?? 0.004;
+      part(4, cx, cy, size * Math.hypot(0.5, 0.5 * asp) + b * 2 + 0.2 + (o.smear || 0) * 0.6, [a, size, pics.indexOf(name) + (o.flip ? 0.5 : 0), asp], [b, o.th ?? 0.6, o.op ?? 1, o.glass ?? 0],
+        o.c0 || 'pet', o.c1 || o.c0 || 'pet', o.lit, o.halo ?? 0.5, [o.sw ?? rnd() * 6, o.smear || 0, ((o.angle || 0) * Math.PI) / 180, o.swirl ? 1 : 0], [o.fade ?? 1.2, ((o.way ?? 90) * Math.PI) / 180, o.c1 ? (o.mix ?? 1) : 0, o.keep ?? 1]);
+      // Where a spot of its map lies in the picture.
+      return (u, v) => {
+        const ux = (u - 0.5) * (o.flip ? -1 : 1) * size * asp;
+        const uy = (v - 0.5) * size;
+        return [cx + Math.cos(a) * ux - Math.sin(a) * uy, cy + Math.sin(a) * ux + Math.cos(a) * uy];
+      };
+    };
+    const W = Math.max(aspect / 0.5625, 1);
+    const half = aspect / 2;
+    const big = Math.min(1.6, 1 + 0.3 * (W - 1)); // (in a wide picture there is room for larger ones)
+    let light = -2.2;
+    let split = -0.6;
+    let patch = 0;
+
+    if (layout === 'memory') {
+      light = -0.6; split = 2.2;
+      wash(D, -0.42, -0.08, 'sky', { bend: 0.3 / W });
+      wash(D, -0.2, 0.12, ['sky', 'mid', 0.42], { bend: 0.25 / W });
+      wash(D, -0.04, 0.34, 'mid', { bend: 0.15 / W });
+      wash(D, 0.22, 0.56, ['mid', 'lit', 0.3]);
+      glow(half * 1.06, 0.34, half * 0.2, 0.28, 'lit', 0.8, 0, 1.2);
+      glow(-half * 1.08, 0.38, half * 0.18, 0.24, 'lit', 0.65, 0, 1.2);
+      glow(0, 0.58, half * 1.2, 0.11, ['mid', 'lit', 0.65], 0.55);
+      const M = { c0: ['pet', 'white', 0.35], c1: ['pet', 'pet2', 0.75], way: 160, fade: 1.2, sw: 1 };
+      const at = fl('anemone', -0.02, -0.115, 0.215, 12, { ...M, b: 0.0098, th: 0.85, lit: ['pet2', 'lit', 0.55], halo: 0.5 });
+      // (The stem goes on out of the picture.)
+      const [ex, ey] = at(swap === 'daisy' ? 0.47 : 0.568, 0.935);
+      if (!swap || swap === 'daisy') stem(ex, ey, ex - 0.02, ey + 0.06, ex - 0.035, 0.66, 0.0078, 0.011, { b: 0.0098, c0: ['green', 'lit', 0.25], c1: ['green', 'dark', 0.25], sw: 1 });
+      fl('anemone', -0.02, -0.115, 0.215, 12, { ...M, b: 0.026, th: 0.5, op: 0.3, c1: ['pet2', 'lit', 0.3], halo: 0.3, smear: 0.03, angle: 60, fade: 0.45 });
+      glow(-0.045, -0.115, 0.032, 0.026, ['heart', 'lit', 0.3], 0.75, -0.5, 1.3);
+    } else if (layout === 'glass') {
+      light = 0.9; split = 0.4;
+      fill('dark');
+      wash(D, -0.5, 0.0, 'sky');
+      wash(D, 0.0, 0.34, ['sky', 'mid', 0.5]);
+      wash(D, 0.28, 0.56, 'mid');
+      const [x, y] = [0.0, -0.05];
+      const G = { c0: ['pet', 'white', 0.55], c1: ['pet', 'pet2', 0.3], way: -60, lit: ['lit', 'pet', 0.12], fade: 1.3, sw: 1 };
+      fl('anemone', x - 0.02, y - 0.02, 0.255, 24, { ...G, b: 0.01, glass: 0.75, th: 0.5, op: 0.6, halo: 0.35, smear: 0.3, angle: 62, keep: 0.1, fade: 0.5 });
+      fl('anemone', x + 0.03, y + 0.01, 0.25, 12, { ...G, b: 0.008, glass: 0.75, th: 0.7, op: 0.6, halo: 0.25, smear: 0.36, angle: 14, keep: 0.1, fade: 0.5 });
+      fl('anemone', x, y, 0.235, 18, { ...G, b: 0.0014, glass: 0.95, th: 1.3, halo: 0.5 });
+      shine(x - 0.03, y, 0.08, 0.07, 'pet', 0.25);
+      shine(x + 0.1, y + 0.03, 0.1, 0.025, 'lit', 0.3, 0.1);
+    } else if (layout === 'hillside') {
+      light = -1.9; split = 1.2; patch = 0.5;
+      const lean = 0.56 / Math.max(1, W * 0.62);
+      const down = Math.atan2(1, lean);
+      const hy = (x) => 0.0 - lean * x;
+      fill('sky');
+      wash(D, -0.5, 0.05, ['sky', 'white', 0.3]);
+      glow(-0.24 * W, 0.0, 0.17 * W, 0.14, ['mid', 'white', 0.35], 0.8);
+      glow(0.18 * W, -0.26, 0.11 * W, 0.17, ['mid', 'lit', 0.3], 0.85, 0.2, 1.1);
+      wash(down, -0.02, 0.14, ['green', 'dark', 0.55], { wob: 0.02, ph: 1 });
+      wash(down, 0.08, 0.25, 'dark', { wob: 0.03, ph: 2 });
+      glow(-0.2 * W, 0.2, 0.08, 0.03, ['sky', 'dark', 0.55], 0.6, -0.5);
+      part(12, 0, 0, far, [lean, 30, -0.02, 0.27], [0, 0, 0.6, 0], ['green', 'dark', 0.2], ['green', 'pet2', 0.55]);
+      // The bank: real blossoms, far ones soft as light.
+      const cs = [['pet', 'mid', 0.5], ['pet', 'mid', 0.2], ['pet2', 'mid', 0.25], ['heart', 'mid', 0.5], ['pet', 'pet2', 0.45]];
+      const list = [];
+      const many = Math.round(22 * W);
+      for (let i = 0; i < many; i++) {
+        const x = ((i + rnd()) / many - 0.5) * (aspect + 0.16);
+        const d = rnd();
+        list.push([x, hy(x) - 0.13 + 0.17 * d, (0.055 + 0.035 * rnd()) * big, 0.021 - 0.013 * d, cs[Math.floor(rnd() * cs.length)], (rnd() - 0.5) * 90, rnd() < 0.5]);
+      }
+      list.sort((a, b) => b[3] - a[3]).forEach(([x, y, R, b, c, r, flip], i) => {
+        fl('mum', x, y, R, r, { b, c0: c, c1: [c[0], 'mid', Math.min(1, c[2] + 0.25)], way: -90, flip, th: 0.25, halo: 0.3, fade: 0.72 });
+        if (i === Math.round(many * 0.45)) { glow(0.17 * W, -0.19, 0.19 * W, 0.12, ['mid', 'pet', 0.25], 0.6); glow(-0.22 * W, -0.01, 0.15 * W, 0.1, ['mid', 'pet2', 0.3], 0.5); }
+      });
+      const M = (x, dy, R, r, o) => fl('mum', x * W * 0.9, hy(x * W * 0.9) + dy, R * big, r, { fade: 0.9, th: 0.55, halo: 0.5, ...o });
+      M(-0.15, 0.03, 0.105, -28, { b: 0.0135, c0: 'pet2', c1: ['pet2', 'white', 0.3], way: -90, halo: 0.6, fade: 0.7 });
+      M(0.13, 0.02, 0.092, 12, { b: 0.007, c0: 'pet', c1: ['pet', 'mid', 0.35], way: -90, flip: true });
+      M(0.0, 0.055, 0.105, -16, { b: 0.0036, c0: 'pet', c1: ['pet', 'mid', 0.45], way: -110 });
+      M(-0.06, 0.265, 0.085, 10, { b: 0.0022, c0: ['heart', 'dark', 0.1], c1: ['heart', 'mid', 0.55], way: -100, halo: 0.4 });
+      M(0.07, 0.41, 0.055, -20, { b: 0.0045, c0: ['pet', 'dark', 0.25], c1: 'pet', flip: true, halo: 0.45 });
+      M(-0.25, 0.27, 0.032, 30, { b: 0.008, c0: ['pet', 'dark', 0.2], halo: 0.5 });
+      M(0.26, 0.17, 0.026, -30, { b: 0.008, c0: 'pet', halo: 0.5 });
+      if (W > 1.4) { M(-0.2, 0.2, 0.08, 20, { b: 0.01, c0: 'pet', c1: ['pet2', 'mid', 0.3], way: -90 }); M(0.17, 0.38, 0.07, -12, { b: 0.006, c0: ['heart', 'dark', 0.2], c1: ['heart', 'mid', 0.4], flip: true }); }
+      // Close to the lens, and the light over it all.
+      fl('mum', -0.3 * W, 0.36, 0.16, 40, { b: 0.05, c0: ['mid', 'pet', 0.35], halo: 0.5, op: 0.6, fade: 0.7 });
+      shine(0.16 * W, -0.24, 0.1 * W, 0.14, 'mid', 0.28);
+      shine(-0.25 * W, 0.0, 0.14 * W, 0.12, 'mid', 0.22);
+    } else if (layout === 'dusk') {
+      light = -0.7; split = 0.6; patch = 0.25;
+      fill('sky');
+      wash(D, -0.35, 0.08, 'mid');
+      wash(D, -0.06, 0.24, 'dark', { bend: 0.9 / (W * W) });
+      glow(0.03, -0.25, 0.12 * W, 0.15, ['sky', 'white', 0.35], 0.9);
+      glow(-0.3 * W, -0.05, 0.08, 0.16, ['dark', 'mid', 0.4], 0.85);
+      glow(0.11, 0.1, 0.14, 0.14, ['mid', 'sky', 0.35], 0.7);
+      const leaf = ['dark', 'mid', 0.14, 0.8];
+      const br = (x, y, cx, cy, ex, ey, w0, w1, b, op) => stem(x * W, y, cx * W, cy, ex * W, ey, w0, w1, { b, op, c0: leaf, c1: leaf, sw: 2 });
+      br(0.1, -0.56, 0.135, -0.45, 0.115, -0.33, 0.03, 0.022, 0.034, 0.95);
+      br(0.12, -0.33, 0.0, -0.37, -0.1, -0.27, 0.01, 0.003, 0.03, 0.75);
+      br(0.12, -0.33, 0.2, -0.29, 0.3, -0.33, 0.014, 0.01, 0.026, 0.88);
+      br(0.11, -0.19, 0.2, -0.235, 0.32, -0.22, 0.008, 0.018, 0.026, 0.88);
+      // Coral flowers behind, soft as smoke.
+      const P = { c0: 'pet2', c1: ['pet2', 'pet', 0.55], way: -90, fade: 0.5, th: 0.7, halo: 0.7 };
+      fl('anemone', -0.12, -0.27, 0.06, -12, { ...P, b: 0.014, c0: ['pet2', 'pet', 0.4] });
+      fl('anemone', -0.02, -0.2, 0.07, 20, { ...P, b: 0.02, c0: 'pet', op: 0.8 });
+      fl('anemone', -0.13, -0.14, 0.12, -6, { ...P, b: 0.0125, keep: 0.5 });
+      fl('anemone', -0.155, -0.065, 0.07, 8, { ...P, b: 0.009, c0: ['pet2', 'heart', 0.5], c1: 'heart' });
+      if (W > 1.3) { fl('anemone', half * 0.62, -0.1, 0.11, 14, { ...P, b: 0.016 }); fl('anemone', -half * 0.7, -0.16, 0.12, 10, { ...P, b: 0.02, c0: 'pet' }); fl('anemone', half * 0.85, 0.02, 0.09, -10, { ...P, b: 0.012, c0: ['pet2', 'heart', 0.4] }); }
+      const C = { fade: 0.78, th: 1.1, halo: 0.7, way: 90 };
+      fl('crocus', -0.145, 0.43, 0.075, -14, { ...C, b: 0.016, c0: ['pet', 'mid', 0.45], op: 0.9 });
+      fl('crocus', 0.01, 0.38, 0.065, 10, { ...C, b: 0.013, c0: ['pet', 'mid', 0.3], op: 0.9 });
+      fl('crocus', -0.21, 0.31, 0.07, -20, { ...C, b: 0.011, c0: ['pet', 'mid', 0.25], flip: true });
+      fl('crocus', -0.125, 0.235, 0.075, -8, { ...C, b: 0.0065, c0: 'pet', c1: ['pet', 'mid', 0.4] });
+      fl('crocus', -0.045, 0.23, 0.07, 14, { ...C, b: 0.0055, c0: 'pet', c1: ['pet', 'pet2', 0.25], flip: true });
+      fl('crocus', -0.095, 0.085, 0.082, -12, { ...C, b: 0.0022, c0: 'pet', c1: ['pet', 'mid', 0.35] });
+      fl('crocus', 0.02, 0.075, 0.072, 8, { ...C, b: 0.0016, c0: ['lit', 'heart', 0.12], c1: ['heart', 'lit', 0.25], flip: true });
+      fl('crocus', -0.01, -0.045, 0.085, 4, { ...C, b: 0.0016, c0: ['pet', 'lit', 0.5], c1: ['pet', 'heart', 0.4] });
+      if (W > 1.3) {
+        fl('crocus', half * 0.68, 0.1, 0.1, 14, { ...C, b: 0.005, c0: ['pet', 'lit', 0.3], c1: 'pet' });
+        fl('crocus', -half * 0.58, 0.16, 0.11, -10, { ...C, b: 0.012, c0: ['pet2', 'pet', 0.5], c1: 'pet2' });
+        fl('crocus', -half * 0.86, 0.3, 0.2, 8, { ...C, b: 0.034, c0: 'pet', op: 0.85 });
+        fl('crocus', half * 0.9, 0.3, 0.2, -16, { ...C, b: 0.036, c0: ['lit', 'heart', 0.3], c1: 'heart' });
+      }
+      // Close to the lens.
+      glow(0.0, 0.22, 0.085, 0.1, ['white', 'sky', 0.3], 0.7);
+      fl('crocus', 0.13, 0.17, 0.17, 10, { ...C, b: 0.028, c0: ['lit', 'pet', 0.35], c1: 'heart', halo: 0.7, flip: true });
+      fl('crocus', 0.16, 0.36, 0.11, -18, { ...C, b: 0.026, c0: ['heart', 'lit', 0.25], c1: 'heart', halo: 0.6 });
+      glow(0.2, 0.47, 0.03, 0.02, ['pet2', 'dark', 0.2], 0.5);
+    } else if (layout === 'prism') {
+      light = -2.5; split = 0.9; patch = 0.35;
+      fill('sky');
+      glow(-0.2 * W, -0.3, 0.16 * W, 0.2, ['sky', 'white', 0.3], 0.5);
+      glow(0.045 * W, -0.42, 0.055 * W, 0.24, ['sky', 'green', 0.0, 0.72], 0.85, 0.12, 1.4);
+      wash(0.34, -0.06, 0.12, 'mid', { wob: 0.03 });
+      wash(D, -0.02, 0.36, 'dark', { a: 0.96 });
+      glow(-0.24 * W, 0.24, 0.1 * W, 0.08, ['sky', 'dark', 0.6], 0.5);
+      glow(0.31 * W, 0.25, 0.06 * W, 0.3, ['mid', 'pet', 0.35, 0.7], 0.6);
+      glow(0.0, -0.15, 0.13, 0.13, ['pet2', 'pet', 0.5], 0.5, 0.5);
+      const d = { c0: 'pet', c1: ['pet', 'pet2', 0.5], way: -40, fade: 0.55, th: 1.1, halo: 0.95 };
+      // Each ghost is the same flower again, moved by the prism.
+      const ghost = (x, y, R, r, b, o = {}) => {
+        fl('daisy', x + 0.035, y - 0.045, R * 1.02, r + 3, { ...d, b: b * 1.7, op: 0.45, c0: 'pet2', keep: 0.4, sw: 2, ...o });
+        fl('daisy', x, y, R, r, { ...d, b, sw: 2, ...o });
+        fl('daisy', x - 0.02, y + 0.04, R * 0.98, r - 2, { ...d, b: b * 0.6, op: 0.4, c0: ['pet', 'lit', 0.5], smear: 0.05, angle: 75, keep: 0.5, sw: 2, ...o });
+      };
+      ghost(0.02, -0.15, 0.15, 24, 0.02);
+      ghost(-0.1, -0.04, 0.125, -18, 0.015);
+      ghost(0.16, 0.06, 0.11, 58, 0.012);
+      if (W > 1.3) { ghost(-half * 0.62, 0.1, 0.16, 12, 0.026); ghost(half * 0.66, -0.1, 0.14, -24, 0.024); fl('lisianthus', -half * 0.7, 0.42, 0.14, 10, { b: 0.02, c0: ['heart', 'green', 0.5], lit: ['heart', 'lit', 0.3], th: 1, halo: 0.3, op: 0.8 }); }
+      fl('lisianthus', 0.06, 0.38, 0.13, 12, { b: 0.0085, c0: ['heart', 'green', 0.3], lit: ['lit', 'heart', 0.35], th: 1.4, halo: 0.5, op: 0.9 });
+      fl('lisianthus', -0.08, 0.4, 0.1, -22, { b: 0.014, c0: ['heart', 'green', 0.5], lit: ['heart', 'lit', 0.3], th: 1.2, halo: 0.4, op: 0.8, flip: true });
+      fl('daisy', -0.005, 0.11, 0.13, -12, { ...d, b: 0.0022, fade: 0.95, c1: ['pet', 'pet2', 0.3], halo: 0.6, th: 1.1 });
+      for (let i = 0; i < 9; i++) shine((rnd() - 0.55) * 0.5, (rnd() - 0.2) * 0.56, 0.0013, 0.012 + 0.014 * rnd(), ['lit', 'pet', 0.3], 0.3 + 0.4 * rnd(), 0.35 + 0.25 * (rnd() - 0.5));
+      shine(-0.02, -0.12, 0.14, 0.13, ['pet2', 'pet', 0.6], 0.3);
+    } else if (layout === 'orchid') {
+      light = 2.3; split = 2.3; patch = 0.55;
+      fill('sky');
+      wash(0.5, -0.24, 0.0, 'mid', { wob: 0.05 });
+      wash(0.6, -0.1, 0.16, 'dark', { wob: 0.05, ph: 1 });
+      wash(D, 0.0, 0.3, ['dark', 'mid', 0.18], { a: 0.8 });
+      glow(-0.25 * W, -0.33, 0.13 * W, 0.1, ['sky', 'white', 0.3], 0.5);
+      glow(-0.3 * W, 0.0, 0.16 * W, 0.16, ['mid', 'dark', 0.4], 0.8);
+      glow(-0.02, -0.34, 0.1, 0.09, ['sky', 'pet2', 0.55], 0.6);
+      glow(0.24 * W, -0.2, 0.08, 0.09, 'green', 0.85);
+      glow(0.28 * W, 0.36, 0.11, 0.17, 'green', 0.9);
+      glow(0.17, 0.48, 0.13, 0.06, ['green', 'heart', 0.4], 0.8);
+      glow(-0.12, 0.47, 0.13, 0.05, ['heart', 'dark', 0.45], 0.7);
+      glow(-0.25, 0.14, 0.045, 0.06, ['heart', 'lit', 0.25, 0.8], 0.7, 0.7);
+      const fire = ['lit', 'heart', 0.3];
+      const O = { c0: ['pet', 'dark', 0.08], c1: ['pet', 'pet2', 0.3], way: 200, lit: fire, sw: 1, keep: 0.8 };
+      fl('orchid', 0.05, 0.03, 0.37, 17, { ...O, b: 0.02, th: 0.9, op: 0.8, halo: 0.4, smear: 0.14, swirl: true });
+      if (W > 1.3) { fl('orchid', -half * 0.68, 0.08, 0.42, -24, { ...O, b: 0.028, th: 1, halo: 0.5, flip: true }); fl('orchid', half * 0.68, -0.06, 0.4, 30, { ...O, b: 0.022, th: 1, halo: 0.5 }); }
+      fl('orchid', 0.01, 0.0, 0.36, 14, { ...O, b: 0.0026, th: 0.9, halo: 0.25 });
+      // Low sun on the edges that face it: small stretched sparks, each with its own glow.
+      for (const [x, y, q, a, rot, tall] of [[-0.184, -0.392, 0.008, 0.8, 0.2, 2.2], [-0.138, -0.25, 0.009, 0.85, 0.7, 2.4], [-0.193, -0.145, 0.011, 1, 0.15, 2.6], [-0.15, -0.096, 0.01, 0.9, 1.25, 2], [-0.1, -0.06, 0.009, 0.95, 0.2, 2.6],
+        [-0.162, 0.052, 0.011, 1, 0.9, 2.4], [-0.09, 0.094, 0.01, 0.95, 1.2, 2], [0.088, 0.012, 0.007, 0.75, -0.3, 2.4], [-0.026, 0.198, 0.012, 1, 0.8, 2.4], [0.055, 0.25, 0.01, 0.9, 1.1, 2.2], [0.088, 0.313, 0.012, 1, 0.8, 2.3], [0.16, 0.315, 0.008, 0.9, 0.1, 2], [0.208, 0.356, 0.009, 0.8, 1.3, 2]]) ember(x, y, q, a, rot, tall);
+      for (const [r, a, w, sp, c, op] of [[0.2, -0.35, 0.014, 0.28, fire, 0.35], [0.24, 3.1, 0.014, 0.3, fire, 0.35], [0.3, 0.9, 0.01, 0.25, 'heart', 0.4], [0.3, 2.2, 0.008, 0.2, 'green', 0.4]]) arc(0.02, 0.02, r, a, w, sp, c, op);
+    } else if (layout === 'buds') {
+      light = -2.66; split = 2.6; patch = 0.6;
+      wash(0.6, 0.3, -0.5, 'sky', { a: 0.5 });
+      glow(-0.27 * W, 0.06, 0.12 * W, 0.13, ['mid', 'pet', 0.2], 0.7);
+      glow(-0.2, 0.42, 0.15, 0.14, ['green', 'dark', 0.55], 0.6);
+      const B = { c0: 'pet', c1: ['pet', 'pet2', 0.5], way: -90, lit: ['lit', 'heart', 0.3], th: 0.9, halo: 0.4 };
+      glow(-0.245, 0.04, 0.065, 0.075, 'pet', 0.8, 0, 1.3);
+      fl('lisianthus', -0.14, 0.06, 0.24, -14, { ...B, b: 0.026, op: 0.85, flip: true });
+      fl('lisianthus', 0.14, 0.24, 0.22, 16, { ...B, b: 0.02, op: 0.7, c0: ['pet', 'dark', 0.45] });
+      if (W > 1.3) { fl('lisianthus', -half * 0.56, 0.08, 0.3, 10, { ...B, b: 0.02, op: 0.75 }); fl('lisianthus', half * 0.56, 0.1, 0.28, -12, { ...B, b: 0.026, op: 0.65, flip: true }); fl('lisianthus', -half * 0.9, 0.16, 0.26, -8, { ...B, b: 0.034, op: 0.5, flip: true }); }
+      fl('lisianthus', -0.03, 0.02, 0.27, -3, { ...B, b: 0.0026, th: 1.1, halo: 0.55 });
+      fl('lisianthus', 0.1, 0.42, 0.16, 24, { ...B, b: 0.007, c0: ['pet', 'dark', 0.2] });
+      wash(-D, 0.24, 0.5, 'dark', { a: 0.75 });
+      wash(0, 0.16 * W, 0.34 * W, 'dark', { a: 0.55 });
+    } else if (layout === 'crystal') {
+      light = -2.0; split = 0.7;
+      cloud(2.3, -0.9, 0.5, 'mid', 1, 0.5, 3);
+      cloud(3.4, -0.1, 0.9, 'sky', 0.7, 0.6, 9);
+      cloud(5.2, 0.15, 0.95, 'dark', 0.55, 0.5, 21);
+      glow(-0.02, -0.17, 0.17 * W, 0.24, 'sky', 0.6);
+      glow(0.18 * W, -0.05, 0.12 * W, 0.2, 'dark', 0.5, 0.4);
+      const I = { c0: ['pet', 'white', 0.3], c1: 'pet2', lit: 'white', glass: 0.9, fade: 0.44, keep: 0, th: 1, halo: 0.2 };
+      for (let i = 0; i < Math.round(8 * W); i++) fl(i % 2 ? 'anemone' : 'crocus', (rnd() - 0.5) * (aspect + 0.1), rnd() * 1.1 - 0.55, 0.13 + 0.12 * rnd(), rnd() * 360, { ...I, b: 0.008 + 0.022 * rnd(), op: 0.8, flip: rnd() < 0.5, way: rnd() * 360 });
+      for (let i = 0; i < Math.round(8 * W); i++) { const L = 0.1 + 0.16 * rnd(); lens((rnd() - 0.5) * (aspect + 0.1), rnd() - 0.5, rnd() * 6.28, L, L * (0.34 + 0.14 * rnd()), 0.002 + 0.006 * rnd(), 0.4 + 0.3 * rnd(), rnd() * 6.28, 0.9 + 0.4 * rnd(), rnd() * 90); }
+      fl('anemone', 0.15, 0.17, 0.2, 130, { ...I, b: 0.004, way: 30 });
+      fl('anemone', -0.16, -0.06, 0.17, -70, { ...I, b: 0.006, flip: true });
+      fl('mum', -0.01, 0.01, 0.13, 10, { ...I, b: 0.0016, glass: 0.9, fade: 0.9, halo: 0.3 });
+      fl('crocus', 0.0, -0.18, 0.13, 30, { ...I, b: 0.0026, glass: 0.88, fade: 0.7, halo: 0.4 });
+      shine(-0.01, -0.2, 0.05, 0.05, 'white', 0.35);
+      for (let i = 0; i < 14; i++) shine((rnd() - 0.5) * aspect, (rnd() - 0.5) * 0.95, 0.002 + 0.003 * rnd(), 0.006 + 0.016 * rnd(), i % 3 ? 'white' : 'heart', 0.5 + 0.45 * rnd(), rnd() * 3.1);
+      part(14, 0.03 * W, 0.465, 0.24, [0.14, 0.16, 0.02, 0.35], [0, 0, 0.85, 0], 'pet');
+      part(14, -0.25 * W, -0.17, 0.12, [-0.1, 0.06, 0.01, 1], [0, 0, 0.8, 0], 'pet');
+      part(14, 0.22 * W, 0.34, 0.1, [1.3, 0.045, 0.012, 1], [0, 0, 0.7, 0], 'pet');
+    } else {
+      // Rain: flowers pressed behind a cold wet window.
+      light = -0.9; split = 0.5; patch = 0.5;
+      fill('sky');
+      cloud(2, -0.5, 1.1, 'mid', 0.5);
+      glow(0.26 * W, -0.1, 0.13 * W, 0.16, 'lit', 0.85);
+      glow(-0.27 * W, -0.36, 0.17 * W, 0.17, ['heart', 'dark', 0.62], 1, 0, 1.3);
+      glow(-0.14 * W, -0.26, 0.075, 0.075, ['heart', 'lit', 0.25], 0.9);
+      glow(-0.3 * W, -0.07, 0.08, 0.14, ['heart', 'dark', 0.6], 0.9);
+      glow(-0.22 * W, 0.18, 0.22 * W, 0.19, ['dark', 'pet', 0.1], 1, 0, 1.5);
+      glow(-0.3 * W, 0.38, 0.22 * W, 0.18, ['dark', 'pet', 0.25], 1, 0, 1.3);
+      glow(0.25 * W, 0.06, 0.1, 0.09, ['heart', 'dark', 0.12], 0.92);
+      glow(0.25 * W, 0.2, 0.09, 0.09, ['pet2', 'lit', 0.3], 0.85);
+      const R = { th: 0.5, halo: 0.2, way: -90 };
+      const pale = { ...R, c0: ['green', 'white', 0.25], c1: ['sky', 'white', 0.2], lit: 'lit', fade: 0.5, keep: 0.35 };
+      const cold = { ...R, c0: 'pet', c1: ['pet', 'green', 0.55], lit: ['lit', 'green', 0.3], fade: 0.5, keep: 0.35 };
+      fl('mum', -0.25 * W, -0.36, 0.17, 30, { ...R, th: 0.15, b: 0.013, c0: ['pet2', 'dark', 0.55], c1: ['heart', 'dark', 0.25], fade: 0.8 });
+      fl('anemone', 0.03, -0.32, 0.11, 160, { ...pale, b: 0.0095 });
+      fl('crocus', 0.2, -0.27, 0.1, 205, { ...pale, b: 0.007, fade: 0.7, flip: true });
+      const br = { b: 0.0045, c0: ['dark', 'green', 0.15], c1: 'dark' };
+      const out0 = Math.max(0.32, half + 0.04);
+      stem(out0, -0.42 - (out0 - 0.32) * 0.2, 0.17 + (out0 - 0.32) * 0.4, -0.31 - (out0 - 0.32) * 0.1, 0.06, -0.235, 0.0065, 0.005, br);
+      stem(0.06, -0.235, 0.0, -0.2, -0.012, -0.11, 0.005, 0.0045, br);
+      stem(0.11, -0.3, 0.06, -0.27, 0.015, -0.19, 0.0035, 0.003, br);
+      fl('anemone', 0.1, -0.06, 0.125, 30, { ...pale, b: 0.007 });
+      fl('anemone', -0.23, 0.36, 0.16, -30, { ...cold, b: 0.021, c0: ['pet', 'dark', 0.25], c1: 'pet' });
+      fl('anemone', -0.15, 0.085, 0.12, 150, { ...cold, b: 0.0085, c0: ['pet', 'dark', 0.2], c1: 'pet' });
+      fl('anemone', -0.12, -0.05, 0.14, -16, { ...cold, b: 0.0052 });
+      if (W > 1.3) { fl('anemone', half * 0.62, -0.12, 0.16, 20, { ...pale, b: 0.011 }); fl('anemone', -half * 0.6, 0.06, 0.18, 40, { ...cold, b: 0.012, flip: true }); fl('crocus', -half * 0.42, -0.3, 0.1, 200, { ...pale, b: 0.01, fade: 0.7 }); fl('mum', half * 0.66, 0.26, 0.18, -20, { ...R, b: 0.016, c0: ['pet2', 'dark', 0.15], c1: 'pet2', fade: 0.8 }); }
+      fl('mum', 0.16, 0.12, 0.11, 40, { ...R, th: 0.2, b: 0.012, c0: 'pet2', c1: ['pet2', 'heart', 0.4], fade: 0.75 });
+      fl('mum', 0.1, 0.23, 0.13, -24, { ...R, b: 0.0062, c0: ['pet2', 'dark', 0.15], c1: ['pet2', 'heart', 0.15], fade: 0.8, th: 0.45, lit: ['heart', 'lit', 0.4] });
+      glow(0.3 * W, 0.46, 0.2 * W, 0.11, ['sky', 'white', 0.2], 0.8);
+      glow(0.03, 0.48, 0.13, 0.07, ['sky', 'mid', 0.4], 0.6);
+      cloud(6, -0.9, 0.9, ['mid', 'sky', 0.6], 0.07);
+      part(13, 0, 0, far, [0, 0, 0, 0], [0, 0, 1, 0], 'lit');
+    }
+    const scene = { parts: new Float32Array(out.flat()), count: out.length, pics, light, split, patch };
+    memo.set(key, scene);
+    return scene;
+  }
+
+  /** Which petal maps the garden shown needs (see gardenScene), as their asset ids. */
+  static gardenAssets(state) {
+    const k = state.shape?.mode === 'garden' && state.style?.garden;
+    if (!k) return [];
+    const { width = 9, height = 16 } = state.canvas || {};
+    return Renderer.gardenScene(k.layout, width / height, k.seed ?? 3, k.flower).pics.map((n) => `img-pic-petals-${n}`);
+  }
+
+  /** The texture of the petal maps, on unit 9 (left active). Empty until they come, so no flowers show. */
+  _gardenPicTexture() {
+    const gl = this.gl;
+    const S = 1024;
+    gl.activeTexture(gl.TEXTURE9);
+    if (!this.gardenPicTex) {
+      this.gardenPicTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.gardenPicTex);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 11, gl.RGBA8, S, S, Renderer.GARDEN_LAYERS);
+      // (A flower asks for one softness at a time, so the two nearest copies needn't be mixed.)
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.gardenPicTex);
+  }
+
+  /**
+   * Give the garden its petal maps (asset id -> picture, those that have loaded). A map's file holds
+   * the light of its petals, heart and green on the left and its outline on the right; here they
+   * become one layer of a texture, with ever softer copies for the blur.
+   */
+  setGardenPics(ids, get) {
+    const now = ids.map((id) => (get(id) ? id : '')).join();
+    if (this.gardenPics === now) return;
+    const gl = this.gl;
+    const S = 1024;
+    this._gardenPicTexture();
+    const had = (this.gardenPics || '').split(',');
+    const c = document.createElement('canvas');
+    c.width = S * 2;
+    c.height = S;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ids.slice(0, Renderer.GARDEN_LAYERS).forEach((id, i) => {
+      const img = get(id);
+      if (img && had[i] === id) return;
+      const px = new Uint8Array(S * S * 4);
+      if (img) {
+        ctx.drawImage(img, 0, 0, S * 2, S);
+        const a = ctx.getImageData(0, 0, S, S).data;
+        const b = ctx.getImageData(S, 0, S, S).data;
+        for (let j = 0; j < px.length; j += 4) {
+          px[j] = a[j];
+          px[j + 1] = a[j + 1];
+          px[j + 2] = a[j + 2];
+          px[j + 3] = b[j];
+        }
+      }
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    });
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.activeTexture(gl.TEXTURE0);
+    this.gardenPics = now;
+  }
+
   /** Pack the drawn shapes into their settings texture (four texels per shape). */
   _packShapes(state, loopT, aspect) {
     const R = Renderer;
@@ -9398,7 +10542,7 @@ void main() {
   }
 
   /** The style modes' settings: six vec4s (see skyT, auroraT, flowWarp, the Retro blobs, mistT, watercolor, silkT, skylineT and oceanView). */
-  _setStyle(p, state, loopT) {
+  _setStyle(p, state, loopT, aspect = 1) {
     const R = Renderer;
     const S = this.styleData;
     S.fill(0);
@@ -9406,6 +10550,7 @@ void main() {
     const rad = Math.PI / 180;
     const cyc = (v) => Math.max(0, Math.round(v ?? 1));
     const mode = state.shape.mode;
+    this._int(p, 'u_gdPics', 9);
     if (mode === 'sky' && st.sky) {
       const k = st.sky;
       S.set([k.scale, k.warp, k.wind, cyc(k.speed)], 0);
@@ -9535,6 +10680,40 @@ void main() {
       S.set([k.moonX ?? 0.5, k.moonY ?? 0.3, k.swirl || 0, k.shafts || 0], 36);
       S.set([k.funnel || 0, k.funnelX ?? 0.5, k.live ?? 1, 0], 40);
       S[15] = k.writhe ?? 0.3;
+    } else if (mode === 'garden' && st.garden) {
+      const k = st.garden;
+      const gl = this.gl;
+      const scene = R.gardenScene(k.layout, aspect, k.seed ?? 3, k.flower);
+      this._gardenPicTexture();
+      gl.activeTexture(gl.TEXTURE8);
+      if (!this.gardenTex) {
+        this.gardenTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, this.gardenTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, this.gardenTex);
+      if (this.gardenNow !== scene) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 8, scene.count, 0, gl.RGBA, gl.FLOAT, scene.parts);
+        this.gardenNow = scene;
+      }
+      gl.activeTexture(gl.TEXTURE0);
+      this._int(p, 'u_gdTex', 8);
+      this._int(p, 'u_gdCount', scene.count);
+      S.set([k.camera ?? 1, k.size ?? 1, k.focus ?? 1, k.cx ?? 0.5], 0);
+      S.set([k.cy ?? 0.5, k.through ?? 1, scene.patch * (k.shade ?? 1), k.fringe ?? 1], 4);
+      S.set([k.sway ?? 1, k.drops ?? 1, k.dust || 0, 0], 8);
+      S.set([scene.light + (k.turn || 0) * rad, scene.split, (k.seed ?? 3) * 1.7, k.bloom ?? 1], 16);
+    } else if (mode === 'afterlight' && st.afterlight) {
+      const k = st.afterlight;
+      S.set([R.AFTERLIGHT_LAYOUTS[k.layout] ?? 0, k.size ?? 1, k.spread ?? 1, k.softness ?? 0.5], 0);
+      S.set([k.cx ?? 0.5, k.cy ?? 0.5, (k.tilt || 0) * rad, k.squash ?? 1], 4);
+      S.set([k.light ?? 1, k.core ?? 1, k.warm ?? 1, k.accent ?? 1], 8);
+      S.set([k.haze ?? 0.5, k.stars || 0, k.dust || 0, k.seed ?? 3], 16);
+      S.set([k.star || 0, k.starX ?? 0.5, k.starY ?? 0.3, k.starSize ?? 1], 20);
+      S.set([k.flow ?? 1, 0, cyc(k.twinkle), 0], 24);
+      S.set([k.bend ?? 1, Math.round(k.count ?? 2), k.height ?? 1, k.echo || 0], 28);
+      S.set([k.ember ?? 1, k.sweep || 0, 0, 0], 32);
     } else if (mode === 'linefield' && st.linefield) {
       const k = st.linefield;
       S.set([R.LINEFIELD_LAYOUTS[k.layout] ?? 0, k.cell ?? 22, k.length ?? 0.75, k.weight ?? 2.2], 0);
@@ -9918,7 +11097,7 @@ void main() {
     this._arr(sp, 'u_meshPos', this.meshPos, 2);
     this._arr(sp, 'u_meshT', this.meshT, 1);
     this._set(sp, 'u_meshPow', s.meshSoftness);
-    this._setStyle(sp, state, loopT);
+    this._setStyle(sp, state, loopT, aspect);
 
     const seed = d.seed || 0;
     this._set(sp, 'u_seed', ((seed * 12.9898) % 97) + 0.5, ((seed * 78.233) % 89) + 0.5);
@@ -10178,6 +11357,8 @@ void main() {
     gl.deleteTexture(this.curveTex);
     gl.deleteTexture(this.lineTex);
     gl.deleteTexture(this.shapeTex);
+    gl.deleteTexture(this.gardenTex);
+    gl.deleteTexture(this.gardenPicTex);
     for (const map of Object.values(this.variants)) for (const v of map.values()) gl.deleteProgram(v.prog);
     if (this.globeProg) gl.deleteProgram(this.globeProg.prog);
     gl.getExtension('WEBGL_lose_context')?.loseContext();

@@ -3,7 +3,7 @@
 // 'edges': see CONTROLS in data.js), one of the panel's own parts ('chars', 'font', 'colors',
 // 'bg', 'algo', 'text'), or one of the style's four own settings: P(1, 'Label', min, max, hint).
 
-import { artDefaults, STYLE_KEYS, fxOn } from './data.js';
+import { artDefaults, STYLE_KEYS, FX_KEYS, fxOn } from './data.js';
 
 export const FAMILIES = [
   { id: 'text', label: 'Text' },
@@ -350,12 +350,16 @@ di('dither-auto', 'Dither, your palette', { algo: 'stucki', size: 3, colorMode: 
 
 export const styleById = (id) => STYLES.find((s) => s.id === id) || null;
 
-/** The settings after picking a style: the style's own start afresh, the finish stays as it was. */
+/**
+ * The settings after picking a style: the style's own start afresh. A finish you set yourself stays;
+ * one that came with a preset goes with it (its tint and glow would color every style after it).
+ */
 export function withStyle(art, id) {
   const st = styleById(id);
   const d = artDefaults();
   const next = { ...art };
   for (const k of STYLE_KEYS) next[k] = d[k];
+  if (art.preset) for (const k of FX_KEYS) next[k] = d[k];
   if (st) Object.assign(next, st.set);
   next.style = st ? st.id : '';
   return next;

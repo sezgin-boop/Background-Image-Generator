@@ -51,6 +51,20 @@ export const COLLECTIONS = {
     h1: 'Halftone backgrounds',
     lede: 'Soft pools of color printed through a halftone screen on paper: round dots, line screens, squares, diamonds, rings, plus signs and triangles that swell where the color deepens, in four inks on a paper of your choice, light or dark. The color drifts slowly under the screen. Animated and looping, as video, live wallpapers or images, with every ink, the mark, the screen size and its angle yours to change.',
   },
+  afterbloom: {
+    h1: 'Afterbloom flower backgrounds',
+    title: 'Afterbloom: Dreamy Blurred Flower Backgrounds That Move, 4K',
+    desc: 'Real flowers in soft, blooming light: crocuses at dusk, prism daisies, glowing orchids, glass petals, blossoms behind wet glass. Animated, looping, every color and the flower itself yours to change, up to 4K.',
+    presetTitle: (name) => `${name}: dreamy flower background, animated`,
+    lede: 'Real flowers through a soft lens: crocuses at dusk with a warm blossom close to the camera, daisies ghosted in a prism, orchids with low sun burning on their edges, petals of glass against the sky, a hillside that melts into haze, flowers behind a wet window. The petals are real and the rest is yours: every color, the light, the bloom, the focus, even which flower it is. They sway slowly and loop without a jump, as video, live wallpapers or images.',
+  },
+  afterlight: {
+    h1: 'Afterlight backgrounds',
+    title: 'Afterlight: Grainy Cosmic Gradient Backgrounds That Move, 4K',
+    desc: 'Soft pastel light in space, under film grain: a glowing planet edge, an eclipse, light trails, folded ridges, prism clouds and a river of light. Animated, looping, free to edit, as video, live wallpapers or images up to 4K.',
+    presetTitle: (name) => `${name}: grainy cosmic gradient, animated background`,
+    lede: 'Soft light in space, under film grain: the glowing edge of a planet, an eclipse that burns orange where it opens, two fans of light that meet in a point, ridges folded out of light, a river winding to one bright star, clouds with a spectrum along their tops. Each has a white-hot line, a pale blue glow on one side and a warm fringe on the other. They breathe slowly and loop without a jump, as video, live wallpapers or images, in any colors.',
+  },
   storm: {
     h1: 'Storm backgrounds',
     lede: 'Thunderclouds, lightning and rain that move: dark clouds lit from inside, forked bolts that grow, flicker and change with every strike, lightning crawling across the sky, a cloud deck over a band of light on the horizon, a moon behind the clouds, a swirl with an eye, a twister, heavy rain. Animated and looping, as video, live wallpapers or images, in any colors.',

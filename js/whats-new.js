@@ -8,6 +8,73 @@
 
 export const RELEASES = [
   {
+    id: '2027-01-02-afterlight',
+    date: '2027-01-02',
+    title: 'Afterbloom and Afterlight',
+    summary: 'Two new groups, 36 backgrounds: real flowers in blooming light, and soft light in space. Each one has color variations of its own. And every preset group has a button made of its own material.',
+    items: [
+      {
+        icon: 'sparkle', tone: 'pink', title: 'Afterbloom: 18 backgrounds of real flowers',
+        short: 'Crocuses at dusk, prism daisies, glowing orchids, petals of glass.',
+        text: 'Real petals in dreamy light: a windflower on faded film, daisies ghosted by a prism, orchids with low sun on their edges, buds in a dark room, a hillside melting into haze, flowers behind a wet window. They sway slowly and loop without a jump.',
+        try: { type: 'category', id: 'afterbloom', label: 'See Afterbloom' },
+      },
+      {
+        icon: 'sliders', tone: 'mint', title: 'Change anything, even the flower',
+        short: 'Six real flowers, nine scenes, and the whole lens in your hands.',
+        text: 'Put daisies where the crocuses were, or orchids, or chrysanthemums. Color the petals, the sky and the light; turn up the bloom, move the focus, add ghosts and color fringes, choose where the light comes from. Each background also has six color variations made by hand for it.',
+        try: { type: 'preset', id: 'ab-dusk-garden', label: 'Open Dusk Garden' },
+      },
+      {
+        icon: 'sparkle', tone: 'violet', title: 'Afterlight: 18 new backgrounds',
+        short: 'Planets, eclipses, light trails and prism clouds under film grain.',
+        text: 'The edge of a cobalt planet, an eclipse that burns orange where it opens, two comets that meet in a point, ridges folded out of light, a river that winds to one bright star, clouds with a spectrum along their tops. They breathe slowly and loop without a jump.',
+        try: { type: 'category', id: 'afterlight', label: 'See Afterlight' },
+      },
+      {
+        icon: 'sliders', tone: 'blue', title: 'The Afterlight style',
+        short: 'Eight scenes, and every part of the light has its own color.',
+        text: 'In Customize, pick a scene and set how far the light spreads, how crisp its edge is, how warm its fringe glows, and how many stars there are. Space, haze, body, glow, core, warm, ember and accent are each their own color, so one click on a palette changes the whole mood.',
+        try: { type: 'preset', id: 'af-soft-eclipse', label: 'Open Soft Eclipse' },
+      },
+      {
+        icon: 'palette', tone: 'pink', title: 'Color variations made for each one',
+        short: 'A Blood Moon for the eclipse, a Harvest Moon for the moon: 126 in all.',
+        text: 'Each Afterlight background has seven color variations made by hand for it, at the top of Customize: Soft Eclipse turns into a Blood Moon or a Corona, Lodestar into a Lava River, Blue Giant into Neptune. Remix picks from them too.',
+        try: { type: 'preset', id: 'af-pearl-moon', label: 'Open Pearl Moon' },
+      },
+      {
+        icon: 'grid', tone: 'mint', title: 'Preset groups you can see',
+        short: 'Every group’s button is now a tiny scene of what’s inside.',
+        text: 'Halftone is printed in dots, Dune has sand and a sun, Analog has film holes, Paper a torn edge, Neon a glowing heart. Every group has its own, in the studio, on the phone, in the plugin and on the home page.',
+      },
+    ],
+  },
+  {
+    id: '2026-12-30-original-colors',
+    date: '2026-12-30',
+    title: 'Your photo keeps its colors',
+    summary: 'In Edit, a style now adds its letters, dots, lines or tiles and leaves the colors of your photo exactly as they were. Want the style’s own inks back? One switch.',
+    items: [
+      {
+        icon: 'palette', tone: 'pink', title: 'Original colors in Edit',
+        short: 'Pick any style and your photo keeps its own colors and light.',
+        text: 'Most styles used to draw your photo again in one ink or on black, so a red flower came out grey. Now Original colors is on for every style: each letter, dot and line is a lighter or darker shade of the color that was there. The switch sits over the styles, and the small pictures follow it. Styles that are about color, such as Duotone and Thermal, keep theirs.',
+        try: { type: 'link', href: '/edit?sample=cafe', label: 'Try it on a photo' },
+      },
+      {
+        icon: 'sliders', tone: 'violet', title: 'As much as you like',
+        short: 'A slider in Tune goes from the style’s colors to your photo’s.',
+        text: 'Turn Original colors down in Tune to mix in the style’s own ink and paper. Presets still come with their own colors, as whole looks; their tab has the same switch if you want the photo’s instead.',
+      },
+      {
+        icon: 'reset', tone: 'mint', title: 'A preset’s glow and tint leave with it',
+        short: 'Picking a style after a preset starts clean.',
+        text: 'A preset’s tint, glow or grain used to stay on when you picked a style after it, and colored every style that followed. Now they go when the preset goes. What you set yourself in Finish still stays.',
+      },
+    ],
+  },
+  {
     id: '2026-12-23-new-year',
     date: '2026-12-23',
     title: 'Fireworks for New Year',

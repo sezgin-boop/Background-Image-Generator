@@ -4,6 +4,8 @@
 import { defaultState } from '../state.js';
 import { Develop } from './develop.js';
 import { artDefaults, hydrateArt } from './art/data.js';
+import { styleById } from './art/styles.js';
+import { keepsColors } from './art/keep.js';
 
 export const EDIT_VERSION = 2;
 
@@ -64,6 +66,8 @@ export function hydrateEdit(raw) {
   for (const sec of Object.keys(d)) {
     if (sec === 'art') {
       d.art = hydrateArt(raw.art);
+      // A style picked before Original colors was there gets it, as picking it now would.
+      if (raw.art && raw.art.keep === undefined && !d.art.preset && keepsColors(styleById(d.art.style))) d.art.keep = 1;
       continue;
     }
     if (typeof d[sec] !== 'object') {

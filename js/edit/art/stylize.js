@@ -5,6 +5,7 @@
 // taken from your picture are worked out in JavaScript, on a small copy.
 
 import { VS, COMMON, GRID, GLYPH, COPY, AREA, PRE, POST } from './shaders.js';
+import { KEEP, keepPlan } from './keep.js';
 import { FRAGS } from './shaders2.js';
 import { bakeGradient, toSrgb } from '../../color.js';
 import { charsetById, FONTS, paletteColors, mapColors, ANIM_IDS, fxOn, areaOn, areaByDepth, needsDepth, auraFinds, lightPts, DIFFUSION, DITHER_ALGOS } from './data.js';
@@ -212,6 +213,7 @@ export class Stylize {
     this.a = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
     this.b = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
     this.m = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
+    this.k = this._target(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
     this.depthTex = this._tex(gl.LINEAR, gl.LINEAR);
     this.depthVer = 0;
     this.depth2Tex = this._tex(gl.LINEAR, gl.LINEAR);
@@ -258,7 +260,7 @@ export class Stylize {
   _prog(name) {
     if (this.progs.has(name)) return this.progs.get(name);
     const gl = this.gl;
-    const srcs = { grid: COMMON + GRID, glyph: COMMON + GLYPH, copy: COMMON + COPY, area: COMMON + AREA, pre: PRE, post: POST };
+    const srcs = { grid: COMMON + GRID, glyph: COMMON + GLYPH, copy: COMMON + COPY, area: COMMON + AREA, keep: COMMON + KEEP, pre: PRE, post: POST };
     const fs = srcs[name] || (FRAGS[name] ? COMMON + FRAGS[name] : null);
     let p = null;
     if (fs) {
@@ -570,6 +572,9 @@ export class Stylize {
     const px = scale > 0 ? scale : Math.min(w, h) / 1080;
     const size = Math.max(1, art.size * px);
     const opts = { w, h, px, size, time, loop };
+    // Original colors: the style in the picture's own colors, and a last pass that gives every part its color back.
+    const keep = style && art.keep > 0 ? keepPlan(art, style, opts) : null;
+    if (keep) art = keep.art;
     // How light "light" is in this picture: its dark and light ends, read once per picture, so
     // Lights only and Light streaks pick out the lightest parts of a dark photo and of a bright one.
     this.srcNow = this.srcTex;
@@ -688,6 +693,9 @@ export class Stylize {
     const areaProg = style && areaOn(art) && (!masked || dm || art.area === 'select' || art.area === 'paint') ? this._prog('area') : null;
     const styled = areaProg ? this.m : target;
     if (areaProg) this._size(this.m, w, h);
+    const keepProg = keep?.pass ? this._prog('keep') : null;
+    const drawn = keepProg ? this.k : styled;
+    if (keepProg) this._size(this.k, w, h);
     let ok = false;
     this.lvNow = [0, 1];
     if (style && !this.broken.has(style.prog)) {
@@ -705,7 +713,18 @@ export class Stylize {
           this.auto = sm ? medianCut(sm, art.autoN) : null;
         }
         this._colors(art);
-        ok = style.prog === 'glyph' ? this._glyphs(art, style, styled, opts) : this._plain(art, style, styled, opts);
+        ok = style.prog === 'glyph' ? this._glyphs(art, style, drawn, opts) : this._plain(art, style, drawn, opts);
+        if (ok && keepProg) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.k.tex);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          this._use(keepProg);
+          this._common(art, style, opts);
+          this._t('u_m', this.k.tex);
+          this._f('u_keep', keep.mode, keep.mode === 1 ? keep.level : keep.reach, keep.soft, keep.least);
+          this._f('u_keepK', Math.min(1, art.keep));
+          this._quad(styled, w, h);
+        }
       } catch (e) {
         console.error(e);
         ok = false;

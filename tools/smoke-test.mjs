@@ -204,6 +204,53 @@ await test('studio: a Halftone preset draws', async () => {
 });
 
 // The New Year countdown (fireworks, and words that tick) opens from a link, draws and moves on.
+await test('studio: an Afterlight preset has its own variations, and the groups their scenes', async () => {
+  const o = await open('studio afterlight', '/studio?preset=af-soft-eclipse');
+  await o.page.locator('.var-chip:has-text("Blood moon")').first().waitFor({ timeout: 20000 });
+  await o.page.locator('.var-chip:has-text("Blood moon")').first().click();
+  await o.page.waitForFunction(() => document.querySelector('.var-chip.active')?.textContent.includes('Blood moon'), null, { timeout: 5000 });
+  const plain = () => [...document.querySelectorAll('.cat-strip [data-cat]')].filter((b) => !['all', 'favorites'].includes(b.dataset.cat) && !b.style.getPropertyValue('--art').startsWith('url(')).map((b) => b.dataset.cat);
+  await o.page.waitForFunction(`(${plain})().length === 0`, null, { timeout: 10000 }).catch(async () => {
+    throw new Error(`groups without a picture: ${(await o.page.evaluate(plain)).join(', ')}`);
+  });
+  return o;
+});
+
+// Afterbloom's flowers are pictures the style paints with: they load, and another flower takes their place.
+await test('studio: an Afterbloom preset draws its real flowers, and swaps them', async () => {
+  const o = await open('studio afterbloom', '/studio?preset=ab-dusk-garden');
+  await drawn(o.page, '#view');
+  const [own, none, daisy] = await o.page.evaluate(async () => {
+    const { SCENE_PRESETS } = await import('/js/presets.js');
+    const { hydrate, clone } = await import('/js/state.js');
+    const { renderPixels } = await import('/js/export.js');
+    const { fontsReady } = await import('/js/layers.js');
+    const sum = async (edit) => {
+      const s = hydrate(clone(SCENE_PRESETS.find((p) => p.id === 'ab-dusk-garden').state));
+      s.effects.grain = 0;
+      edit(s.style.garden);
+      await fontsReady(s);
+      const { data } = renderPixels(s, 90, 160, 0.1);
+      return Array.from(data).filter((_, i) => i % 97 === 0);
+    };
+    return [await sum(() => {}), await sum((k) => { k.size = 0.1; k.cx = 9; }), await sum((k) => { k.flower = 'daisy'; })];
+  });
+  const far = (a, b) => a.reduce((t, v, i) => t + Math.abs(v - b[i]), 0) / a.length;
+  if (far(own, none) < 8) throw new Error(`no flowers in the picture (${far(own, none).toFixed(1)})`);
+  if (far(own, daisy) < 2) throw new Error(`daisies changed nothing (${far(own, daisy).toFixed(1)})`);
+  // An exported live page carries its flowers inside, and the code that hands them to the renderer.
+  const inside = await o.page.evaluate(async () => {
+    const { SCENE_PRESETS } = await import('/js/presets.js');
+    const { hydrate, clone } = await import('/js/state.js');
+    const { exportHTML } = await import('/js/export.js');
+    const r = await exportHTML(hydrate(clone(SCENE_PRESETS.find((p) => p.id === 'ab-dusk-garden').state)));
+    const html = typeof r === 'string' ? r : await (r.blob || r).text();
+    return [(html.match(/"img-pic-petals-[a-z]+":"data:image/g) || []).length, html.includes('M_frame.prepareFrame(r')];
+  });
+  if (inside[0] !== 2 || !inside[1]) throw new Error(`the live page lacks its flowers (${inside.join(', ')})`);
+  return o;
+});
+
 await test('studio: the New Year countdown draws and ticks', async () => {
   const o = await open('studio countdown', '/studio?preset=ny-countdown');
   await drawn(o.page, '#view');
@@ -298,6 +345,28 @@ await test('edit: Stylize draws a style and a preset on the sample photo', async
   await o.page.click('.ed-art-tile:has(.ed-art-label:text-is("ASCII")) .ed-art-pick');
   await o.page.waitForSelector('.ed-frame.art-on', { timeout: 15000 });
   await drawn(o.page, '.ed-art-canvas');
+  // Original colors is on: under the letters every part of the photo keeps its color and light (and
+  // without it, ASCII is white on black).
+  const shift = () => o.page.evaluate(() => {
+    const small = (sel) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 8;
+      const x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(document.querySelector(sel), 0, 0, 8, 8);
+      return x.getImageData(0, 0, 8, 8).data;
+    };
+    const a = small('.ed-canvas');
+    const b = small('.ed-art-canvas');
+    return a.reduce((n, v, i) => n + (i % 4 === 3 ? 0 : Math.abs(v - b[i])), 0) / 192;
+  });
+  const kept = await shift();
+  await o.page.click('.ed-art-keep:visible');
+  await o.page.waitForTimeout(600);
+  const own = await shift();
+  await o.page.click('.ed-art-keep:visible');
+  await o.page.waitForTimeout(400);
+  if (kept > 9 || own < kept * 2) throw new Error(`Original colors: the photo moved by ${kept.toFixed(1)} with it on, ${own.toFixed(1)} with it off`);
   // A preset adds the finish (a second pass); Tune then shows the style's own settings.
   await o.page.click('.ed-art-tabs .seg-btn[data-t="presets"]');
   await o.page.click('.ed-art-tile:has(.ed-art-label:text-is("Arcade cabinet")) .ed-art-pick');

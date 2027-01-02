@@ -9,6 +9,7 @@ import { controlsOf } from './agent.js';
 import { getPath, setPath, clone, hydrate } from '../state.js';
 import { TEXTURES, applyTexture } from '../textures.js';
 import { presetVariations } from '../variations.js';
+import { presetLooks } from '../looks.js';
 import { applyPalette, previewPalette, paletteCss } from '../palettes.js';
 import { palettesFromColor } from '../color-match.js';
 import { PPRO } from './ae.js';
@@ -147,7 +148,7 @@ export function paintCustomize(body, { getState, setDesign, reset, thumb }) {
   function variations() {
     if (!preset) return null;
     const base = hydrate(clone(preset.state));
-    const list = presetVariations(base);
+    const list = presetVariations(base, presetLooks(preset.id));
     const cur = s0.variation || 'original';
     const chips = list.map((v) => {
       // A canvas, not a picture made from data: the Adobe panels' browser may not show those.

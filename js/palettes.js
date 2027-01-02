@@ -165,10 +165,17 @@ export function previewPalette(state, palette, { grade = true } = {}) {
   return state;
 }
 
+// Styles whose stops are parts, not steps from dark to light: where each part sits on a palette
+// (Afterlight: space, haze, body, glow, the white-hot core, warm, ember, accent. Afterbloom: shadow,
+// sky, middle, petals, second petals, light, heart, leaves).
+const PARTS = { afterlight: [0, 0.2, 0.42, 0.68, 1, 0.84, 0.58, 0.5], garden: [0, 0.72, 0.3, 0.86, 0.6, 1, 0.5, 0.18] };
+
 function recolor(state, palette, grade) {
   const labs = palette.colors.map(lab);
   const keep = palette.keep ?? DEFAULT_KEEP[palette.group] ?? 0.6;
   const stops = [...state.gradient.stops].sort((a, b) => a.pos - b.pos);
+  const parts = PARTS[state.shape?.mode]?.length === stops.length ? PARTS[state.shape.mode] : null;
+  const posOf = (s) => (parts ? parts[stops.indexOf(s)] : s?.pos);
   const Ls = stops.map((s) => lab(s.color)[0]);
   let lo = Math.min(...Ls);
   let hi = Math.max(...Ls);
@@ -200,12 +207,12 @@ function recolor(state, palette, grade) {
         best = st;
       }
     }
-    return best.pos;
+    return posOf(best);
   };
   const rc = state.recolor;
   const rcPos = rc ? { flower: rc.flower && nearestPos(rc.flower), ground: rc.ground && nearestPos(rc.ground) } : {};
   stops.forEach((s) => {
-    s.color = map(s.color, s.pos);
+    s.color = map(s.color, posOf(s));
   });
   if (rc) for (const k of ['flower', 'ground']) if (rc[k]) rc[k] = map(rc[k], rcPos[k]);
   for (const el of state.elements || []) {
@@ -218,7 +225,7 @@ function recolor(state, palette, grade) {
     const isEl = /^elements\.\d+\.(\w+)$/.test(tr.path) && ELEMENT_COLOR_KEYS.includes(tr.path.split('.')[2]);
     const isShape = /^shapes\.\d+\.color$/.test(tr.path);
     if (!m && !isEl && !isShape) continue;
-    const pos = m ? state.gradient.stops[+m[1]]?.pos : undefined;
+    const pos = m ? posOf(state.gradient.stops[+m[1]]) : undefined;
     const re = (v) => (typeof v === 'string' && v.startsWith('#') ? map(v, pos) : v);
     tr.keys.forEach((k) => (k.v = re(k.v)));
     if (tr.wave) {
