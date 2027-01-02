@@ -1039,6 +1039,54 @@ function afterlightPreset(id, name, colors, k = {}, o = {}) {
   };
 }
 
+// Afterbloom: real flowers through a lens (the Afterbloom style, mode `garden`, gardenView in
+// js/renderer.js). The petals are real (petal maps in /pictures), everything else is made: a preset is
+// its eight colors, by part (see AB_STOPS), a scene, and how the lens and the light treat it.
+const AB_SCENES = [['memory', 'Faded photo'], ['glass', 'Glass petals'], ['hillside', 'Hillside'], ['dusk', 'Dusk'], ['prism', 'Prism'], ['orchid', 'Spray'], ['buds', 'Dark room'], ['crystal', 'Crystal'], ['rain', 'Wet window']].map(([value, label]) => ({ value, label }));
+const AB_FLOWERS = [['own', 'Its own'], ['daisy', 'Daisy'], ['anemone', 'Windflower'], ['crocus', 'Crocus'], ['mum', 'Chrysanthemum'], ['orchid', 'Orchid'], ['lisianthus', 'Lisianthus']].map(([value, label]) => ({ value, label }));
+const AB_STOPS = ['Shadow', 'Sky', 'Middle', 'Petals', 'Second petals', 'Light', 'Heart', 'Leaves'];
+function afterbloomPreset(id, name, colors, k = {}, o = {}) {
+  return {
+    id, name, tags: ['new', 'afterbloom', ...(o.tags || [])], added: '2027-01-02', ...(o.pro ? { pro: true } : {}),
+    state: {
+      gradient: { space: 'oklab', stops: stops(colors.map((c, i) => [i / (colors.length - 1), c])) },
+      shape: { mode: 'garden', zoom: 1, wrap: 'clamp', repeat: 1, offset: 0 },
+      style: { garden: { layout: 'memory', flower: 'own', size: 1, focus: 1, bloom: 1, camera: 1, cx: 0.5, cy: 0.5, through: 1, shade: 1, turn: 0, fringe: 1, sway: 1, drops: 1, dust: 0, seed: 3, ...k } },
+      distort: { warp: 0, liquid: 0, motionBlur: o.swirl ?? 0, motionMode: o.motion || 'spin', motionX: 0.5, motionY: 0.5, motionAngle: o.angle ?? 60 },
+      effects: { grain: o.grain ?? 0.12, grainSize: 1.1, grainMono: true, glow: o.glow ?? 0.45, glowThreshold: o.from ?? 0.6, glowRadius: 0.7, soft: 0, chroma: 0, vignette: o.vignette ?? 0 },
+      anim: { evolve: 0, drift: 0, duration: o.duration ?? 14 },
+    },
+    controls: [
+      ...AB_STOPS.map((label, i) => C.stop(i, label)),
+      C.seg('style.garden.flower', 'Flower', AB_FLOWERS, { hint: 'Puts other real flowers in the same place and light' }),
+      C.seg('style.garden.layout', 'Scene', AB_SCENES),
+      C.head('Lens'),
+      C.num('style.garden.bloom', 'Bloom', 0, 3, 0.01, { hint: 'How far the light of the petals spills over everything round them' }),
+      C.num('style.garden.focus', 'Out of focus', 0, 4, 0.01, { hint: 'Zero is sharp from front to back' }),
+      C.num('style.garden.camera', 'Ghosts', 0, 4, 0.01, { hint: 'How far the doubled flowers are smeared' }),
+      C.num('style.garden.fringe', 'Color fringe', 0, 5, 0.01, { hint: 'Edges that split into warm and blue, as in old lenses and prisms' }),
+      C.num('distort.motionBlur', 'Camera movement', 0, 1, 0.005, { hint: 'Smears the whole picture, as if the camera moved' }),
+      C.seg('distort.motionMode', 'Movement', MOTION_KINDS, { when: (s) => s.distort.motionBlur > 0 }),
+      C.num('effects.glow', 'Glow', 0, 1),
+      ctl.grain,
+      C.head('Light'),
+      C.num('style.garden.through', 'Light through petals', 0, 3, 0.01, { hint: 'Light from behind, burning on the edges that face it' }),
+      C.num('style.garden.turn', 'Where it comes from', -180, 180, 1, { unit: '°' }),
+      C.num('style.garden.shade', 'Patches of light', 0, 2, 0.01, { hint: 'Light that falls through leaves, in patches' }),
+      C.head('Place'),
+      C.num('style.garden.size', 'Size', 0.4, 3),
+      C.num('style.garden.cx', 'Move across', -0.5, 1.5),
+      C.num('style.garden.cy', 'Move down', -0.5, 1.5),
+      C.int('style.garden.seed', 'Arrangement', 0, 60, { hint: 'Other places and turns for the small flowers' }),
+      C.num('style.garden.drops', 'Drops', 0, 1.5, 0.01, { when: (s) => s.style.garden.layout === 'rain' }),
+      C.num('style.garden.dust', 'Dust', 0, 1.5, 0.01, { hint: 'Fine white points, as on old film' }),
+      C.head('Motion', onMotion),
+      C.num('style.garden.sway', 'Sway', 0, 4, 0.01, { when: onMotion, hint: 'How far the flowers lean and breathe over the loop' }),
+      ctl.speed,
+    ],
+  };
+}
+
 // Storm: thunderclouds, lightning and rain (the Storm style, stormView in js/renderer.js). A preset
 // is its colors (from the darkest cloud to the lightning; the fifth is the light on the horizon)
 // and its settings.
@@ -1742,6 +1790,7 @@ function styled(id, name, mode, paletteName, style, extra = {}) {
 export const PRESET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'new', label: 'New' },
+  { id: 'afterbloom', label: 'Afterbloom' },
   { id: 'afterlight', label: 'Afterlight' },
   { id: 'newyear', label: 'New Year' },
   { id: 'halftone', label: 'Halftone' },
@@ -8083,6 +8132,49 @@ export const AFTERLIGHT_PRESETS = [
   afterlightPreset('af-gold-crossing', 'Gold Crossing', ['#0a0c0e', '#0f2630', '#1f7f8c', '#9ad8d2', '#fff8e6', '#ffc65a', '#e8702a', '#f2e0a0'], { layout: 'crossing', flow: 1.8, seed: 28, softness: 0.45, bend: 0.25, haze: 0.5, stars: 0.35, dust: 0.3, tilt: 12 }, { pro: true, tags: ['gold'] }),
 ];
 SCENE_PRESETS.push(...AFTERLIGHT_PRESETS);
+
+// ---- Afterbloom, 2027-01-02: real flowers through a lens, after the owner's nine references (flowers
+// photographed on expired film, in long exposures, through prisms, old lenses, crystal and wet glass).
+// The first nine keep close to them; the rest put other flowers and other light in the same scenes.
+export const AFTERBLOOM_PRESETS = [
+  // One flower out of focus on old film, the sky going from black to lilac behind it.
+  afterbloomPreset('ab-faded-polaroid', 'Faded Polaroid', ['#020206', '#0a34a8', '#a89ad0', '#e4def4', '#e6a0b4', '#e8642c', '#f6ae38', '#c89a6a'], { layout: 'memory' }, { glow: 0.35, from: 0.55 }),
+  // A windflower with sky in its petals, dragged by a long exposure.
+  afterbloomPreset('ab-glass-petals', 'Glass Petals', ['#204a94', '#2f66c0', '#9cc0ee', '#d4e4fb', '#7aa8ec', '#ff9a80', '#2c6a3a', '#28405c'], { layout: 'glass', dust: 0.7 }, { grain: 0.18, glow: 0.55, from: 0.65 }),
+  // Chrysanthemums on a slope, melting into pink haze above and shade below.
+  afterbloomPreset('ab-hillside-haze', 'Hillside Haze', ['#0d0a08', '#a6d4f2', '#f0bfd6', '#f6543a', '#fcc658', '#ffe8ea', '#c487cc', '#4a4a22'], { layout: 'hillside' }, { grain: 0.15, glow: 0.3, from: 0.7 }),
+  // Crocuses at blue hour, coral flowers behind them and a warm one close to the lens.
+  afterbloomPreset('ab-dusk-garden', 'Dusk Garden', ['#192226', '#88bfea', '#37727f', '#e6c8e2', '#f07f68', '#ffe0b0', '#f59430', '#4c5c46'], { layout: 'dusk' }),
+  // Daisies doubled and ghosted at the edge of a prism.
+  afterbloomPreset('ab-prism-daisies', 'Prism Daisies', ['#08222e', '#86d6de', '#2a3270', '#f2ac98', '#cc96b8', '#fff2d4', '#f6a81e', '#74701e'], { layout: 'prism' }, { grain: 0.1, glow: 0.6, from: 0.55 }),
+  // Blue orchids with low sun burning on their edges.
+  afterbloomPreset('ab-ember-orchid', 'Ember Orchid', ['#060e1e', '#6cc4d8', '#163468', '#1f4ad0', '#8f8cf0', '#ffe0a0', '#ff6420', '#c01a2c'], { layout: 'orchid' }, { grain: 0.1, glow: 0.6, from: 0.5 }),
+  // Closed buds and one open flower in a dark room.
+  afterbloomPreset('ab-quiet-buds', 'Quiet Buds', ['#090b10', '#26282c', '#433d37', '#d2c0b8', '#8f9060', '#f2ecda', '#b8c07c', '#56702c'], { layout: 'buds' }, { glow: 0.2, from: 0.7, tags: ['dark'] }),
+  // Petals of ice, one over another, with a spectrum on their rims.
+  afterbloomPreset('ab-crystal-bloom', 'Crystal Bloom', ['#173a4a', '#9fd0e2', '#4787a2', '#eaf8fc', '#7fb6ca', '#ffffff', '#ff9450', '#3ec4f6'], { layout: 'crystal' }, { grain: 0.1, glow: 0.5, from: 0.65 }),
+  // Flowers pressed behind a cold wet window.
+  afterbloomPreset('ab-rain-window', 'Rain Window', ['#0c2529', '#e6dacc', '#a6aaa2', '#3f8486', '#a5222a', '#faecda', '#dd6c42', '#b0aca4'], { layout: 'rain', drops: 0.8 }, { grain: 0.08, glow: 0.15, from: 0.8 }),
+  // White crocuses in mint and lilac air.
+  afterbloomPreset('ab-mint-crocus', 'Mint Crocus', ['#1c1a2e', '#c9f0e2', '#5f7fa0', '#d9c2ff', '#8fb8ff', '#f4ffe8', '#b48cff', '#3f5a58'], { layout: 'dusk', flower: 'crocus', size: 1.25, cx: 0.56, cy: 0.52, bloom: 1.3, seed: 9 }),
+  // Peach chrysanthemums on a warm morning.
+  afterbloomPreset('ab-peach-morning', 'Peach Morning', ['#5a3038', '#ffe3cf', '#e2a294', '#fff0e6', '#ff9a86', '#fff6df', '#ffb25c', '#7a7350'], { layout: 'prism', flower: 'mum', bloom: 1.2, seed: 12, turn: 30 }, { glow: 0.5, from: 0.65, tags: ['light'] }),
+  // Rose windflowers in the prism.
+  afterbloomPreset('ab-rose-prism', 'Rose Prism', ['#1d0f22', '#f2b8d0', '#5c2f78', '#ff9cb8', '#c48cf0', '#fff0e0', '#ffc24a', '#5a7a58'], { layout: 'prism', flower: 'anemone', camera: 1.6, fringe: 1.6 }, { glow: 0.6, from: 0.6 }),
+  // White orchids, gold light, a dark room.
+  afterbloomPreset('ab-gold-orchid', 'Gold Orchid', ['#0e0b08', '#a89878', '#3a2f20', '#f0e6d8', '#ffdcae', '#fff0cc', '#e89a30', '#7a4a22'], { layout: 'orchid', bloom: 1.2, seed: 5, turn: -20 }, { glow: 0.45, from: 0.65, tags: ['dark'] }),
+  // A daisy under the moon, its petals full of night.
+  afterbloomPreset('ab-moon-daisy', 'Moon Daisy', ['#04060f', '#0c1738', '#2a4474', '#dfe8ff', '#8fa8e8', '#fff6e0', '#f0c860', '#24382f'], { layout: 'glass', flower: 'daisy', dust: 1.1, bloom: 1.3, cy: 0.53 }, { grain: 0.2, glow: 0.5, from: 0.6, tags: ['dark'] }),
+  // A slope of pink windflowers under a pale sky.
+  afterbloomPreset('ab-sakura-hill', 'Sakura Hill', ['#2c1a2a', '#cfe6f6', '#fbd6e4', '#ff9ec0', '#ffd8e6', '#fff6f2', '#e6a0e0', '#6a7a5a'], { layout: 'hillside', flower: 'anemone', seed: 14, bloom: 1.2 }, { glow: 0.35, from: 0.7, tags: ['light'] }),
+  // A lilac crocus on old film, sunset behind it.
+  afterbloomPreset('ab-sunset-crocus', 'Sunset Crocus', ['#1a0a24', '#5a2470', '#f08a70', '#ecd2ff', '#ff9ac0', '#ffc46a', '#ff8a2a', '#8a6a4a'], { layout: 'memory', flower: 'crocus', focus: 0.8, bloom: 1.3, size: 1.45, cy: 0.63 }, { glow: 0.45, from: 0.55 }),
+  // Rose quartz petals.
+  afterbloomPreset('ab-rose-quartz', 'Rose Quartz', ['#4a1f34', '#f6c4d4', '#b06a8a', '#fff0f4', '#e8a0bc', '#ffffff', '#ffb070', '#a890ff'], { layout: 'crystal', seed: 21, flower: 'anemone' }, { grain: 0.1, glow: 0.45, from: 0.7 }),
+  // Violet flowers behind the rain.
+  afterbloomPreset('ab-violet-rain', 'Violet Rain', ['#100c22', '#b4b8e0', '#5a5c9a', '#7a5ce0', '#d04a9a', '#eee8ff', '#ff8ac0', '#a8a4d0'], { layout: 'rain', seed: 8, drops: 1 }, { grain: 0.08, glow: 0.25, from: 0.7 }),
+];
+SCENE_PRESETS.push(...AFTERBLOOM_PRESETS);
 
 // ---- New Year, 2026-12-23: the last night of the year. Fireworks (the object: golden willows, peonies,
 // rings, a grand finale, over a city and its reflection), champagne, silk and sparklers in midnight

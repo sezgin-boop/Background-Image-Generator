@@ -10,9 +10,21 @@ export const RELEASES = [
   {
     id: '2027-01-02-afterlight',
     date: '2027-01-02',
-    title: 'Afterlight',
-    summary: '18 backgrounds of soft light in space: grainy, pastel and slow, each with color variations of its own. And every preset group has a button made of its own material.',
+    title: 'Afterbloom and Afterlight',
+    summary: 'Two new groups, 36 backgrounds: real flowers in blooming light, and soft light in space. Each one has color variations of its own. And every preset group has a button made of its own material.',
     items: [
+      {
+        icon: 'sparkle', tone: 'pink', title: 'Afterbloom: 18 backgrounds of real flowers',
+        short: 'Crocuses at dusk, prism daisies, glowing orchids, petals of glass.',
+        text: 'Real petals in dreamy light: a windflower on faded film, daisies ghosted by a prism, orchids with low sun on their edges, buds in a dark room, a hillside melting into haze, flowers behind a wet window. They sway slowly and loop without a jump.',
+        try: { type: 'category', id: 'afterbloom', label: 'See Afterbloom' },
+      },
+      {
+        icon: 'sliders', tone: 'mint', title: 'Change anything, even the flower',
+        short: 'Six real flowers, nine scenes, and the whole lens in your hands.',
+        text: 'Put daisies where the crocuses were, or orchids, or chrysanthemums. Color the petals, the sky and the light; turn up the bloom, move the focus, add ghosts and color fringes, choose where the light comes from. Each background also has six color variations made by hand for it.',
+        try: { type: 'preset', id: 'ab-dusk-garden', label: 'Open Dusk Garden' },
+      },
       {
         icon: 'sparkle', tone: 'violet', title: 'Afterlight: 18 new backgrounds',
         short: 'Planets, eclipses, light trails and prism clouds under film grain.',

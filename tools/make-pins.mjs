@@ -33,7 +33,7 @@ const OUT = path.join(root, 'tools', 'pins', 'out');
 const GROUPS = [
   ['newyear', 'New Year'],
   ['halftone', 'Halftone'],
-  ['afterlight', 'Afterlight'], ['storm', 'Storm'],
+  ['afterbloom', 'Afterbloom'], ['afterlight', 'Afterlight'], ['storm', 'Storm'],
   ['dune', 'Dune'],
   ['coast', 'GTA 6'],
   ['holiday', 'Christmas & holiday'],

@@ -375,7 +375,7 @@ export function defaultState() {
     // Afterlight: soft glows in space (a planet's edge, an eclipse, a swirl, ridges, a crossing, a tide, clouds, a veil).
     afterlight: { layout: 'planet', size: 1, spread: 1, softness: 0.5, cx: 0.5, cy: 0.5, tilt: 0, squash: 1, light: 1, core: 1, warm: 1, ember: 1, accent: 1, haze: 0.6, stars: 0.3, dust: 0, star: 0, starX: 0.5, starY: 0.3, starSize: 1, flow: 1, twinkle: 1, bend: 1, count: 2, height: 1, echo: 0, sweep: 0, seed: 3 },
     // Garden: flowers through a lens (a daisy out of focus, a flower of glass, a hillside, dusk, a prism, orchids, buds, crystal, rain on a window).
-    garden: { layout: 'memory', size: 1, focus: 1, cx: 0.5, cy: 0.5, through: 1, shade: 1, turn: 0, fringe: 1, sway: 1, drops: 1, dust: 0, seed: 3 },
+    garden: { layout: 'memory', flower: 'own', size: 1, focus: 1, bloom: 1, camera: 1, cx: 0.5, cy: 0.5, through: 1, shade: 1, turn: 0, fringe: 1, sway: 1, drops: 1, dust: 0, seed: 3 },
     // Soft flame: a soft shape of light (plume, ribbons, wave, bloom, tongues) melted by a slow warp.
     flame: { layout: 'plume', size: 1, softness: 0.5, turbulence: 1, detail: 1.2, stretch: 2, lean: 0, width: 0.3, seed: 3, cx: 0.5, cy: 0.5, contrast: 1, vary: 0.3, count: 3, reach: 1, sway: 1, flow: 1, spray: 0 },
     dither: { layout: 'ribbon', cell: 3, matrix: 8, intensity: 1, drift: 1, shiftX: 0, shiftY: 0, size: 1, width: 1, glow: 1, third: 0, waves: 4, speed: 1, pulses: 0, pulse: 0.38, pulseX: 0.75, pulseY: 0.8 },

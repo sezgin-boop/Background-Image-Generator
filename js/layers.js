@@ -53,6 +53,17 @@ export const presetPictureUrl = (id) => {
   const m = PRESET_PICTURE.exec(id || '');
   return m ? `/pictures/${m[1]}.webp?v=${PICTURE_VERSION}` : '';
 };
+/** The petal maps each Garden scene uses (the flowers Renderer.gardenScene puts in it). */
+export const GARDEN_FLOWERS = {
+  memory: ['anemone'], glass: ['anemone'], hillside: ['mum'], dusk: ['anemone', 'crocus'], prism: ['daisy', 'lisianthus'],
+  orchid: ['orchid'], buds: ['lisianthus'], crystal: ['anemone', 'crocus', 'mum'], rain: ['anemone', 'crocus', 'mum'],
+};
+const gardenPictures = (state) => {
+  const k = state.shape?.mode === 'garden' && state.style?.garden;
+  if (!k) return [];
+  return (k.flower && k.flower !== 'own' ? [k.flower] : GARDEN_FLOWERS[k.layout] || []).map((n) => `img-pic-petals-${n}`);
+};
+
 /** Starts loading a preset's picture the first time it's asked for. */
 function ensureAsset(id) {
   if (id && !assets.has(id) && isPresetPicture(id) && typeof Image !== 'undefined') addAsset(presetPictureUrl(id), id);
@@ -88,6 +99,7 @@ export function shadowPictures(state) {
 export function usedAssets(state) {
   const ids = state.image && state.image.asset ? [state.image.asset] : [];
   for (const id of shadowPictures(state)) if (!ids.includes(id)) ids.push(id);
+  ids.push(...gardenPictures(state)); // the petal maps of its flowers
   return ids;
 }
 
@@ -258,7 +270,9 @@ export function loadFont(id, weight = 400, italic = false) {
 export function fontsReady(state) {
   const t = state.text;
   // A preset's own picture is waited for too, so thumbnails and exports have it.
-  const pic = state.image && state.image.on && isPresetPicture(state.image.asset) ? whenAssetsReady([state.image.asset]) : null;
+  const need = gardenPictures(state);
+  if (state.image && state.image.on && isPresetPicture(state.image.asset)) need.push(state.image.asset);
+  const pic = need.length ? whenAssetsReady(need) : null;
   if (!t?.on || typeof document === 'undefined') return pic ? pic.then(() => {}) : Promise.resolve();
   return Promise.all([pic, ...[t, ...(t.blocks || [])].map((b) => {
     const font = FONTS.find((f) => f.id === b.font);
@@ -485,6 +499,11 @@ export function syncLayers(renderer, state, renderH, at = {}) {
     const a = assets.get(id);
     if (a && a.ready && !renderer.hasShadowPicture(id)) renderer.setShadowPicture(id, a.img);
   }
+  const petals = renderer.constructor.gardenAssets(state);
+  if (petals.length) renderer.setGardenPics(petals, (id) => {
+    const a = getAsset(id);
+    return a && a.ready ? a.img : null;
+  });
   const im = state.image;
   const wantImg = im && im.on && im.asset ? im.asset : '';
   if (renderer.layerImage !== wantImg) {

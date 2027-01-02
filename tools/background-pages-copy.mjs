@@ -51,6 +51,13 @@ export const COLLECTIONS = {
     h1: 'Halftone backgrounds',
     lede: 'Soft pools of color printed through a halftone screen on paper: round dots, line screens, squares, diamonds, rings, plus signs and triangles that swell where the color deepens, in four inks on a paper of your choice, light or dark. The color drifts slowly under the screen. Animated and looping, as video, live wallpapers or images, with every ink, the mark, the screen size and its angle yours to change.',
   },
+  afterbloom: {
+    h1: 'Afterbloom flower backgrounds',
+    title: 'Afterbloom: Dreamy Blurred Flower Backgrounds That Move, 4K',
+    desc: 'Real flowers in soft, blooming light: crocuses at dusk, prism daisies, glowing orchids, glass petals, blossoms behind wet glass. Animated, looping, every color and the flower itself yours to change, up to 4K.',
+    presetTitle: (name) => `${name}: dreamy flower background, animated`,
+    lede: 'Real flowers through a soft lens: crocuses at dusk with a warm blossom close to the camera, daisies ghosted in a prism, orchids with low sun burning on their edges, petals of glass against the sky, a hillside that melts into haze, flowers behind a wet window. The petals are real and the rest is yours: every color, the light, the bloom, the focus, even which flower it is. They sway slowly and loop without a jump, as video, live wallpapers or images.',
+  },
   afterlight: {
     h1: 'Afterlight backgrounds',
     title: 'Afterlight: Grainy Cosmic Gradient Backgrounds That Move, 4K',

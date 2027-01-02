@@ -216,6 +216,31 @@ await test('studio: an Afterlight preset has its own variations, and the groups 
   return o;
 });
 
+// Afterbloom's flowers are pictures the style paints with: they load, and another flower takes their place.
+await test('studio: an Afterbloom preset draws its real flowers, and swaps them', async () => {
+  const o = await open('studio afterbloom', '/studio?preset=ab-dusk-garden');
+  await drawn(o.page, '#view');
+  const [own, none, daisy] = await o.page.evaluate(async () => {
+    const { SCENE_PRESETS } = await import('/js/presets.js');
+    const { hydrate, clone } = await import('/js/state.js');
+    const { renderPixels } = await import('/js/export.js');
+    const { fontsReady } = await import('/js/layers.js');
+    const sum = async (edit) => {
+      const s = hydrate(clone(SCENE_PRESETS.find((p) => p.id === 'ab-dusk-garden').state));
+      s.effects.grain = 0;
+      edit(s.style.garden);
+      await fontsReady(s);
+      const { data } = renderPixels(s, 90, 160, 0.1);
+      return Array.from(data).filter((_, i) => i % 97 === 0);
+    };
+    return [await sum(() => {}), await sum((k) => { k.size = 0.1; k.cx = 9; }), await sum((k) => { k.flower = 'daisy'; })];
+  });
+  const far = (a, b) => a.reduce((t, v, i) => t + Math.abs(v - b[i]), 0) / a.length;
+  if (far(own, none) < 8) throw new Error(`no flowers in the picture (${far(own, none).toFixed(1)})`);
+  if (far(own, daisy) < 2) throw new Error(`daisies changed nothing (${far(own, daisy).toFixed(1)})`);
+  return o;
+});
+
 await test('studio: the New Year countdown draws and ticks', async () => {
   const o = await open('studio countdown', '/studio?preset=ny-countdown');
   await drawn(o.page, '#view');

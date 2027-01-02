@@ -375,6 +375,28 @@ export function styleControls(store) {
     R('blooms', 'drift', { label: 'Drift', min: 0, max: 2, step: 0.01, format: offOr, when: (s) => is('blooms')(s) && motion(s), hint: 'How far the light behind drifts over the loop' }),
     R('blooms', 'sway', { label: 'Sway', min: 0, max: 2, step: 0.01, format: offOr, when: (s) => is('blooms')(s) && motion(s), hint: 'How far the flowers sway on their stems' }),
     R('blooms', 'speed', { label: 'Turn', min: 0, max: 3, step: 1, integer: true, when: (s) => is('blooms')(s) && motion(s), hint: 'How many times the flowers turn per loop', format: cycles('Still') }),
+    // Afterbloom
+    segmented(store, { path: 'style.garden.layout', label: 'Scene', when: is('garden'), hint: 'Where the flowers are and what they are seen through', options: [
+      { value: 'memory', label: 'Faded photo' }, { value: 'glass', label: 'Glass petals' }, { value: 'hillside', label: 'Hillside' }, { value: 'dusk', label: 'Dusk' }, { value: 'prism', label: 'Prism' },
+      { value: 'orchid', label: 'Spray' }, { value: 'buds', label: 'Dark room' }, { value: 'crystal', label: 'Crystal' }, { value: 'rain', label: 'Wet window' },
+    ] }),
+    segmented(store, { path: 'style.garden.flower', label: 'Flower', when: is('garden'), hint: 'Puts other real flowers in the same place and light', options: [
+      { value: 'own', label: 'Its own' }, { value: 'daisy', label: 'Daisy' }, { value: 'anemone', label: 'Windflower' }, { value: 'crocus', label: 'Crocus' }, { value: 'mum', label: 'Chrysanthemum' }, { value: 'orchid', label: 'Orchid' }, { value: 'lisianthus', label: 'Lisianthus' },
+    ] }),
+    R('garden', 'bloom', { label: 'Bloom', min: 0, max: 3, step: 0.01, format: offOr, hint: 'How far the light of the petals spills over everything round them' }),
+    R('garden', 'focus', { label: 'Out of focus', min: 0, max: 4, step: 0.01, hint: 'Zero is sharp from front to back' }),
+    R('garden', 'camera', { label: 'Ghosts', min: 0, max: 4, step: 0.01, format: offOr, hint: 'How far the doubled flowers are smeared' }),
+    R('garden', 'fringe', { label: 'Color fringe', min: 0, max: 5, step: 0.01, format: offOr, hint: 'Edges that split into warm and blue, as in old lenses and prisms' }),
+    R('garden', 'through', { label: 'Light through petals', min: 0, max: 3, step: 0.01, format: offOr, hint: 'Light from behind, burning on the edges that face it' }),
+    R('garden', 'turn', { label: 'Where it comes from', min: -180, max: 180, step: 1, unit: '°' }),
+    R('garden', 'shade', { label: 'Patches of light', min: 0, max: 2, step: 0.01, format: offOr, hint: 'Light that falls through leaves, in patches' }),
+    R('garden', 'size', { label: 'Size', min: 0.4, max: 3, step: 0.01 }),
+    R('garden', 'cx', { label: 'Move across', min: -0.5, max: 1.5, step: 0.01 }),
+    R('garden', 'cy', { label: 'Move down', min: -0.5, max: 1.5, step: 0.01 }),
+    R('garden', 'drops', { label: 'Drops', min: 0, max: 1.5, step: 0.01, format: offOr, when: (s) => is('garden')(s) && s.style.garden.layout === 'rain' }),
+    R('garden', 'dust', { label: 'Dust', min: 0, max: 1.5, step: 0.01, format: offOr, hint: 'Fine white points, as on old film' }),
+    R('garden', 'seed', { label: 'Arrangement', min: 0, max: 60, step: 1, integer: true, hint: 'Other places and turns for the small flowers' }),
+    R('garden', 'sway', { label: 'Sway', min: 0, max: 4, step: 0.01, format: offOr, when: (s) => is('garden')(s) && motion(s), hint: 'How far the flowers lean and breathe over the loop' }),
     // Afterlight
     segmented(store, { path: 'style.afterlight.layout', label: 'Scene', when: is('afterlight'), hint: 'What the light falls on', options: [
       { value: 'planet', label: 'Planet' }, { value: 'eclipse', label: 'Eclipse' }, { value: 'swirl', label: 'Swirl' }, { value: 'ridges', label: 'Ridges' },

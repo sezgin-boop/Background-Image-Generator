@@ -73,6 +73,13 @@ const ball = (x, y, r, light, mid, dark) => dot(x, y, r, rad([light, [mid, 0.45]
 
 const ART = {
   new: ['#ffffff', '#d05af0', () => bg(lin(['#3b1f86', '#8b3bdc', '#ec4899'])) + spark(150, 15, 10) + spark(166, 8, 4.5, '#ffe3f4') + spark(136, 24, 4, '#e6d4ff') + spark(168, 25, 3, '#fff')],
+  afterbloom: ['#fff3e6', '#ff9a70', () => {
+    // A windflower in focus, a warm blossom close to the lens, one more far behind, at dusk.
+    const near = blur(3.2);
+    const far = blur(1.7);
+    const petals = (x, y, r, n, c, lean, extra = '') => times(n, (i) => `<ellipse cx="${x}" cy="${f1(y - r * 0.56)}" rx="${f1(r * 0.27)}" ry="${f1(r * 0.54)}" fill="${c}" transform="translate(${x} ${y}) scale(1 .72) translate(${-x} ${-y}) rotate(${f1((i / n) * 360 + lean)} ${x} ${y})" ${extra}/>`);
+    return bg(lin(['#163049', '#4f7f9c', '#e39a86'], false)) + group(far, petals(118, 11, 12, 8, '#ff8f7c', 10)) + group(near, dot(176, 30, 15, '#ffab54', 'opacity=".95"') + dot(164, 36, 9, '#ffd29a')) + `<path d="M146 20Q150 30 143 42" fill="none" stroke="#2c4a3a" stroke-width="1.5"/>` + group(`${blur(2.4)} opacity=".75"`, petals(146, 18, 15, 9, '#fff', 0)) + petals(146, 18, 14, 9, lin(['#ffffff', '#f3c9e0'], true), 0, 'opacity=".94"') + dot(146, 17.6, 3, '#ffc24a');
+  }],
   afterlight: ['#eef3ff', '#5a84ff', () => {
     const soft = blur(3.4);
     const edge = blur(1.1);
